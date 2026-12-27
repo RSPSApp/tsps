@@ -4,7 +4,7 @@ const { randomUUID } = require("node:crypto");
 const Catalogue = require("./Catalogue.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
-const { playDig } = require("./Dig.TreasureTrails");
+const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
 const Mage = require("./Mage.TreasureTrails");
 const Tiers = require("./Tiers.TreasureTrails");
@@ -787,15 +787,13 @@ function killDrop({ killer, npc, npcId }) {
 }
 
 function dig(event) {
-  const I = core.ItemIdentifiers;
-  if (event.allow === false || !/\bdig\b/i.test(String(event.option)) || ![I.SPADE, I.EASTFLOOR_SPADE].includes(event.itemId)) return;
   const { player } = event;
-  if (!player.getInventory().getItems().some(item => item && item.getId() === event.itemId)) return;
+  if (!isDig(core, event, itemId => player.getInventory().getItems().some(item => item && item.getId() === itemId))) return;
   const trail = startedTrails(player).find(entry => ["map", "cryptic", "coordinate", "fairyring"].includes(entry.step.family) &&
     entry.step.target === "coord" && distance(location(player), entry.step.location) === 0);
   if (!trail) return;
   event.allow = false;
-  playDig(core, player);
+  playDig(core, event);
   // Wiki coordinates guide: the dig summons the step's wizard, who must be beaten before digging again.
   if (trail.step.encounter && trail.state.defeated !== true) {
     if (!encounterOn(player, trail)) summon(player, trail);
@@ -1072,7 +1070,7 @@ module.exports = function attachTreasureTrails(pluginApi) {
   api.onCustomEvent("npc-drops:add", keyDrop);
   api.onBeforeNpcInteraction(talk);
   api.onBeforeObjectInteraction(search);
-  api.onCanUseItem(dig);
+  attachDig(api, dig);
   api.onCustomEvent("player:emote", emote);
   api.onCustomEvent("audio:play-song", songPlayed);
   api.onCustomEvent("collection-log:category-count", categoryCount);

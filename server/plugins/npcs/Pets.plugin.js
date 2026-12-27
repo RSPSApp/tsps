@@ -2284,6 +2284,14 @@ function handlePetEmote(player, npc, pet) {
   return true;
 }
 
+/** Wiki (Bloodhound): its Dig is a spade's for a clue scroll's step, where the player stands. Elsewhere the line is ours. */
+function digForClue(player) {
+  const dig = { player, pet: true, allow: true };
+  pluginApi.emitCustomEvent("treasure-trails:pet-dig", dig);
+  if (dig.allow) player.sendMessage("Nothing interesting happens.");
+  return true;
+}
+
 /** Which pet action a click maps to, from the NPC's cached options, then the click index. */
 function handlePetClick(event) {
   if (!event?.player || !event.npc || !getPetByNpcId(event.npcId)) {
@@ -2310,6 +2318,7 @@ function handlePetClick(event) {
   if (lower === "emote") {
     return handlePetEmote(event.player, event.npc, getPetByNpcId(event.npcId));
   }
+  if (lower === "dig") return digForClue(event.player);
   if (action) return false;
   // The client injects Talk-to/Metamorphosis/Pick-up on pet definitions that predate them.
   if (event.clickType === 1) return interact(event.player, event.npc);

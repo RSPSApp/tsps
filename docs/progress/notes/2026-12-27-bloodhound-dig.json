@@ -1,0 +1,13 @@
+{
+  "item": "Pets/Quest & activity pets",
+  "note": "2026-12-27, branch fix/bloodhound-dig: the Bloodhound pet's Dig option digs up clue scroll steps in place of a spade, beginner to master, torn parts included (Wiki; no recording). Verified by server/tests/bloodhound-clue-dig.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Pets.plugin.js",
+    "server/plugins/treasuretrails/trails/Dig.TreasureTrails.js",
+    "server/plugins/treasuretrails/trails/Runtime.TreasureTrails.js",
+    "server/plugins/treasuretrails/trails/HotCold.TreasureTrails.js",
+    "server/plugins/treasuretrails/trails/Parts.TreasureTrails.js",
+    "server/plugins/treasuretrails/beginner/Runtime.BeginnerTreasureTrails.js",
+    "server/tests/bloodhound-clue-dig.test.cjs"
+  ]
+}

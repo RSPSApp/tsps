@@ -319,10 +319,10 @@ test("control: an Ironman can't take another player's drop into an open sack", a
   require("../plugins/modes/ironman/Common.Ironman").setMode(f.p, "ironman");
   await take(f, I.GRIMY_GUAM_LEAF, { owner: other.p, isPublic: true });
   // The click finds a ground item by id and tile, so a leftover herb would answer the next test's click.
-  t.after(() => { const left = onFloor(f, I.GRIMY_GUAM_LEAF); if (left) core.ItemOnGroundManager.deregister(left); });
+  t.after(() => { const left = onFloor(other, I.GRIMY_GUAM_LEAF); if (left) core.ItemOnGroundManager.deregister(left); });
   assert.equal(storedTotal(f), 0, "nothing stored");
   assert.equal(f.inv.getAmount(I.GRIMY_GUAM_LEAF), 0, "nothing in the pack");
-  assert.ok(onFloor(f, I.GRIMY_GUAM_LEAF), "the herb is still on the ground");
+  assert.ok(onFloor(other, I.GRIMY_GUAM_LEAF), "the herb is still on the ground, its owner's");
 });
 
 test("a herb with item metadata is not laundered into the sack", async (t) => {

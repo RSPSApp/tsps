@@ -37,6 +37,7 @@ const BLACK_DRAGON = { hitpoints: 190, attack: 200, strength: 200, defence: 200,
 const DRAGON_TILES = [[2283, 4705], [2262, 4704], [2262, 4688], [2284, 4688]];
 // From the easternmost brood tile (2284) to the centre of the King's spawn (2271).
 const BROOD_BREATH_RANGE = 13;
+const HALBERD_RANGE = 2;
 const ENRAGED_SPEED = 3;
 
 let api = null;
@@ -335,13 +336,21 @@ function attackSpeed(event) {
   if (session?.enraged && event.attacker === session.npc) event.speed = Math.min(event.speed, ENRAGED_SPEED);
 }
 
-/** The Echo black dragons' combat: melee up close, dragonfire at range, neither avoidable by moving. */
+/**
+ * The Echo black dragons' combat, neither attack avoidable by moving. Wiki, King Black Dragon (Echo): with the player
+ * under it or within halberd range a dragon gives up dragonfire for melee, and walks up to them, which is how they are
+ * stacked. Asked anew each time its reach is, as either side may have moved.
+ */
 function dragonMethod() {
   const { CombatMethod, CombatType, Animation, PendingHit, Projectile } = core;
   return class EchoBlackDragonMethod extends CombatMethod {
     constructor() { super(); this.kind = CombatType.MAGIC; }
     type() { return this.kind; }
-    attackDistance() { return this.kind === CombatType.MELEE ? 1 : BROOD_BREATH_RANGE; }
+    attackDistance(character) {
+      const target = character?.getCombat?.().getTarget();
+      if (target) this.kind = character.calculateDistance(target) <= HALBERD_RANGE ? CombatType.MELEE : CombatType.MAGIC;
+      return this.kind === CombatType.MELEE ? 1 : BROOD_BREATH_RANGE;
+    }
     start(character, target) {
       if (this.kind === CombatType.MELEE) { character.performAnimation(new Animation(91)); return; }
       character.performAnimation(new Animation(84));
@@ -353,9 +362,6 @@ function dragonMethod() {
       hit.markProtectionBypassed();
       hit.setTotalDamage(target.isPlayer() ? helpers.dragonfire(target.getAsPlayer(), character) : random(0, 50));
       return [hit];
-    }
-    finished(character, target) {
-      this.kind = character.calculateDistance(target) <= 1 && random(0, 1) === 0 ? CombatType.MELEE : CombatType.MAGIC;
     }
   };
 }

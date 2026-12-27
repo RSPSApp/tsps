@@ -190,6 +190,8 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
 import { environmentAt } from "../environment";
+import { visibleMapArea } from "../../MapAreas";
+import { sceneryRangeInArea } from "../../SceneryVisibility";
 
 export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boolean): void {
         const shadow = !!host.hdShadowFrustum;
@@ -406,6 +408,7 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
         const cullTile = host.getRenderCullTile();
         const lodThresholdTiles = Math.max(0, host.getFrameLodThresholdTiles() | 0);
         const renderDistanceTiles = Math.max(0, host.getFrameRenderDistanceTiles() | 0);
+        const area = visibleMapArea(host);
         const draws: { drawCall: DrawCall; drawRanges: DrawRange[]; indices: number[]; punchOnly: boolean }[] = [];
         const hdBlendReady = (slot: number) => host.osrsClient.clientPlugins.hdAuthoredAlphaReady(host, slot);
         let hdActive: boolean | undefined;
@@ -416,6 +419,7 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
             if (host.getMapTileDistanceFromPoint(map, cullTile.x, cullTile.y) > lodThresholdTiles) continue;
             if (!host.isMapWithinRenderDistance(map, cullTile.x, cullTile.y, renderDistanceTiles, 0)) continue;
             const roofMask = host.roofCutaway.getMask(map);
+            const baseX = map.getRenderBaseTileX(), baseZ = map.getRenderBaseTileY();
             for (const alpha of [false, true]) {
                 const batch = map.getLocDrawCall(alpha, false, false);
                 if (!batch) continue;
@@ -423,7 +427,8 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
                 const indices = sunkenRangeIndices(map.locsAnimated, alpha).filter((index) => {
                     const range = batch.drawRanges[index];
                     return !!range && hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
-                        roofRangeVisible(range, planes?.[index] ?? 0, roofPlaneLimit, roofMask);
+                        roofRangeVisible(range, planes?.[index] ?? 0, roofPlaneLimit, roofMask) &&
+                        (area === undefined || sceneryRangeInArea(range, baseX, baseZ, area));
                 });
                 if (indices.length === 0) continue;
                 if (alpha) {

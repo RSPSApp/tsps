@@ -457,7 +457,7 @@ function withoutOtherPlayers(table, player) {
       const remains = (entry.notes || []).map((note) => MONKEY_REMAINS_NOTE.exec(note)).find(Boolean);
       if (remains) {
         // A free world never has the members-only corpse (Wiki: Monkey corpse): its monkeys leave bones, whatever the quest says.
-        complete = pluginApi.core.WorldDefinition.isMembersWorld() === false ? false : ask("quest:is-started", { key: "tai_bwo_wannai_trio" });
+        complete = pluginApi.core.WorldDefinition?.isMembersWorld?.() === false ? false : ask("quest:is-started", { key: "tai_bwo_wannai_trio" });
         wanted = remains[2] !== "before";
       }
     }

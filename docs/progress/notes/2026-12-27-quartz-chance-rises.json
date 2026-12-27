@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Loot tables",
+  "note": "2026-12-27, branch fix/quartz-chance-rises: the Forgotten Four's quartz chance rises from 1/200 to 1/50 over a player's first 300 kills instead of jumping at the 300th. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/OrderedRewards.NpcDrops.js",
+    "server/tests/dt2-ordered-rewards.test.cjs"
+  ]
+}

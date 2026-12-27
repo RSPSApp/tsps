@@ -8808,6 +8808,7 @@
             "server/tests/clock-tower-capture.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26, fix/clock-tower-chosen-supplies: use the selected rat poison at the trough and keep the chosen water container through the black cog box. Normal rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11414&to=11424#t11414 shows poison slot 4 consumed and https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11284&to=11294#t11288 shows Take and the bucket emptied on Continue. Explicit water use, duplicate supplies and cancellation tested locally only. Live clients unchecked.",
             "Normal world rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11560&to=11561#t11560 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ClockTower.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the transcript dump has no post-quest Kojo variant, so a completed player replays \"starting-out\" (the start hook is guarded); the reference's lever/gate object swaps are not simulated - the cage gates pass the player through and the death-throes gate only opens once the rats are poisoned; the poisoned rats are removed without a death animation roll.",

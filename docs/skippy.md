@@ -25,6 +25,13 @@ The empty bucket goes where the pack puts a new item, not back into the water's 
 water sat in slot 4 with slot 1 free, and the same packet cleared slot 4 and filled slot 1 (3299 and
 101150 had no free slot ahead of the water, so they cannot tell the two apart).
 
+Direct item use keeps the selected bucket or bowl through the handover. In
+[normal-world recording 3e1b1cf9](https://rsprox.com/recordings/3e1b1cf9b3ea405c996e730b19cb059a/?from=15813&to=15832#t15815)
+the player uses tea from slot 2 at 15815 and that slot clears at 15830 as the stage becomes 2.
+[The same player uses the cure](https://rsprox.com/recordings/3e1b1cf9b3ea405c996e730b19cb059a/?from=15910&to=15915#t15912)
+from slot 0 at 15912 and the stage becomes 3 that tick. Duplicate items, interrupted handovers
+and the choice between ordinary and bottomless cures are local regression cases.
+
 The chathead follows the form of each line (2587 drunk, 2588 damp, 2589 hungover, 2590 sober), and
 every captured line has its own chathead animation, written beside it in the plugin.
 

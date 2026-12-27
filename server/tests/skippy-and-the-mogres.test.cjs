@@ -67,9 +67,9 @@ function until(p, text) {
   }
   throw new Error(`never reached "${text}"`);
 }
-const useItem = (p, itemId, npc) => PM.emitItemOnNpc({
+const useItem = (p, itemId, npc, slot = p.getInventory().getSlotForItemId(itemId)) => PM.emitItemOnNpc({
   player: p, target: npc, npcId: npc.getContentId(p), definition: npc.getCurrentDefinition(p),
-  item: new core.Item(itemId), itemId, handled: false,
+  item: p.getInventory().get(slot), itemId, slot, handled: false,
 });
 const talk = (p, npc, clickType = 1) => PM.emitNpcInteraction({
   player: p, npc, definition: npc.getCurrentDefinition(p), npcId: npc.getContentId(p), clickType, handled: false,
@@ -225,4 +225,73 @@ test('the post-quest talk and the forlorn boot', (t) => {
   useItem(p, FORLORN_BOOT, skippyAt(2976, 3196));
   assert.equal(shown(p).text, 'Thanks! Now I have two right boots!');
   assert.equal(amount(p, FORLORN_BOOT), 0);
+});
+
+test('using the second water bucket spends it and puts the empty bucket in the first gap', (t) => {
+  const { BUCKET, BUCKET_OF_WATER } = core.ItemIdentifiers;
+  const p = makePlayer(t, 0, [BUCKET_OF_WATER]);
+  const inv = p.getInventory();
+  inv.setItem(4, new core.Item(BUCKET_OF_WATER, 1));
+  useItem(p, BUCKET_OF_WATER, skippyAt(2976, 3196), 4);
+  advance(p);
+  advance(p);
+  assert.deepEqual([0, 1, 4].map(slot => inv.forSlot(slot).getId()), [BUCKET_OF_WATER, BUCKET, -1]);
+  assert.equal(stage(p), 1);
+});
+
+test('Skippy drinks the selected tea when its box is continued', (t) => {
+  const { NETTLE_TEA } = core.ItemIdentifiers;
+  const p = makePlayer(t, 1, [NETTLE_TEA, NETTLE_TEA]);
+  useItem(p, NETTLE_TEA, skippyAt(2976, 3196), 1);
+  until(p, 'Skippy drinks the tea and clutches his forehead in pain.');
+  assert.equal(amount(p, NETTLE_TEA), 2);
+  advance(p);
+  assert.equal(p.getInventory().forSlot(0).getId(), NETTLE_TEA);
+  assert.equal(p.getInventory().forSlot(1).getId(), -1);
+  assert.equal(stage(p), 2);
+});
+
+test('losing the selected tea before Continue does not spend another bowl or advance', (t) => {
+  const { NETTLE_TEA } = core.ItemIdentifiers;
+  const p = makePlayer(t, 1, [NETTLE_TEA, NETTLE_TEA]);
+  useItem(p, NETTLE_TEA, skippyAt(2976, 3196), 1);
+  until(p, 'Skippy drinks the tea and clutches his forehead in pain.');
+  p.getInventory().deleteAtSlot(1, 1);
+  advance(p);
+  assert.equal(amount(p, NETTLE_TEA), 1);
+  assert.equal(stage(p), 1);
+  assert.equal(shown(p), null);
+});
+
+test('using a second ordinary cure spends that cure immediately', (t) => {
+  const { HANGOVER_CURE } = core.ItemIdentifiers;
+  const p = makePlayer(t, 2, [HANGOVER_CURE, HANGOVER_CURE]);
+  useItem(p, HANGOVER_CURE, skippyAt(2976, 3196), 1);
+  assert.equal(p.getInventory().forSlot(0).getId(), HANGOVER_CURE);
+  assert.equal(p.getInventory().forSlot(1).getId(), -1);
+  assert.equal(stage(p), 3);
+});
+
+test('using a bottomless cure spends one charge from that bucket even with an ordinary cure', (t) => {
+  const { HANGOVER_CURE, BOTTOMLESS_MILK_BUCKET } = core.ItemIdentifiers;
+  const p = makePlayer(t, 2, [HANGOVER_CURE, BOTTOMLESS_MILK_BUCKET, BOTTOMLESS_MILK_BUCKET]);
+  const bucket = slot => p.getInventory().forSlot(slot);
+  for (const slot of [1, 2]) bucket(slot).setMetaValue('bottomless-milk', { uses: 3, type: HANGOVER_CURE });
+  useItem(p, BOTTOMLESS_MILK_BUCKET, skippyAt(2976, 3196), 2);
+  assert.equal(amount(p, HANGOVER_CURE), 1);
+  assert.equal(bucket(1).getMetaValue('bottomless-milk').uses, 3);
+  assert.equal(bucket(2).getMetaValue('bottomless-milk').uses, 2);
+  assert.equal(stage(p), 3);
+});
+
+test('using regular bottomless milk cannot spend a different bucket of cure', (t) => {
+  const { HANGOVER_CURE, BUCKET_OF_MILK, BOTTOMLESS_MILK_BUCKET } = core.ItemIdentifiers;
+  const p = makePlayer(t, 2, [BOTTOMLESS_MILK_BUCKET, BOTTOMLESS_MILK_BUCKET]);
+  const bucket = slot => p.getInventory().forSlot(slot);
+  bucket(0).setMetaValue('bottomless-milk', { uses: 3, type: HANGOVER_CURE });
+  bucket(1).setMetaValue('bottomless-milk', { uses: 3, type: BUCKET_OF_MILK });
+  useItem(p, BOTTOMLESS_MILK_BUCKET, skippyAt(2976, 3196), 1);
+  assert.equal(stage(p), 2);
+  assert.equal(bucket(0).getMetaValue('bottomless-milk').uses, 3);
+  assert.equal(bucket(1).getMetaValue('bottomless-milk').uses, 3);
 });

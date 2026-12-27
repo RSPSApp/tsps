@@ -51,11 +51,11 @@ const dropOn = (square: number) => {
     return findDropTarget([group.root], x, y, new Map(), childrenOf, (widget) => manager.getWidgetFlags(widget), cells[0].uid);
 };
 
-assert.equal(dropOn(16), null, "a square alone takes no drop");
+assert.ok(dropOn(16) === null, "a square alone takes no drop");
 for (let square = 0; square < 64; square++) manager.setWidgetFlagsByKey(SQUARES, square, 1 << 20);
 for (let cell = 0; cell < 8; cell++) manager.setWidgetFlagsByKey(CELLS, cell, 2 << 17);
 for (const square of [16, 10, 27, 33, 52, 62, 47]) {
-    assert.equal(dropOn(square), squares[square], `with the server's flags, square ${square} does`);
+    assert.ok(dropOn(square) === squares[square], `with the server's flags, square ${square} does`);
 }
 
 console.log("dt2 golem cells drop test passed");

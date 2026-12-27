@@ -5,7 +5,8 @@
  * and the nonlethal fight recover their earned checkpoints on login.
  */
 
-const { died } = require("../../world/Landing");
+const createTalks = require("../deathontheisle/Talk.DeathOnTheIsle");
+const { asRecorded } = require("../deathontheisle/Lines.DeathOnTheIsle");
 
 module.exports = function registerDeathOnTheIsleQuest(api) {
   const {
@@ -27,9 +28,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   } = api.core;
   const { refreshQuestList, registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-  const { createQuestScenes } = require('../QuestScenes');
+  const { createQuestScenes, holdSceneClicks } = require('../QuestScenes');
+  const { staying, aboard } = require('../../world/Landing');
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, ownHold: true });
   ObstacleRunner.init(api);
   const GEAR_ATTRIBUTE = 'death-on-the-isle:held-gear';
   const VILLA_GEAR_ATTRIBUTE = 'death-on-the-isle:villa-gear';
@@ -38,6 +40,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   const PAGE = "Death on the Isle";
   const START_HOOK = "quest:death-on-the-isle:start";
+  const Talk = createTalks(api, PAGE);
 
   // ==========================================================================
   // Ids (all from the generated cache identifiers unless noted)
@@ -150,6 +153,12 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const CELLAR_ENTRANCE = ObjectIdentifiers.CELLAR_ENTRANCE; // 55047, Enter
   const VILLA_STAIRCASE_UP = ObjectIdentifiers.STAIRCASE_241; // 54713, Climb-up (1442,2931 and 1442,2935)
   const STATUE_INACTIVE = ObjectIdentifiers.STATUE_273; // 54553, Activate
+  const QUEST_LOC_IDS = new Set([
+    HOUSE_WINDOW, ANTIQUE_WINE, JUG, BROKEN_POTTERY, WINE_STORAGE, SMALL_BOX, BROKEN_STOOL, CELLAR_STAIR_EXIT_VILLA, CELLAR_STAIR_EXIT_BACKSTAGE,
+    COSTUME_RACK, LOOSE_ROCKS_FIRST, LOOSE_ROCKS_SECOND, LOOSE_ROCKS_DOWN, WARDROBE_UNIFORM, WARDROBE_UNIFORM_TAKE, BOOKSHELF_CLOSED, BOOKSHELF_OPEN,
+    BOOKSHELF_PASSAGE, CRATE_POISON, BACKSTAGE_ENTRANCE, FANCY_CHEST, FOUNTAIN, FOUNTAIN_SEARCH, ENTRYWAY, INTERROGATION_DOOR, CELLAR_ENTRANCE,
+    VILLA_STAIRCASE_UP, STATUE_INACTIVE,
+  ]);
 
   // ==========================================================================
   // Varbits / stages
@@ -287,6 +296,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const WINDOW_MESSAGE = "It's a tight fit, but you manage to squeeze through the boards covering the window.";
   const WINDOW_SEQ = 828; // tick 6009, the move one tick later
   const WINDOW_SOUND = 9527;
+  const WINDOW_XP = 1; // each way (rsprox.net 1695 t5944 and t5961, f56c6e47712843e9a9e87cd26aec2db0 the same)
+  const WARDROBE_SOUND = 9529; // rsprox.net 1695 t5950
   const PICKPOCKET_SEQ = 881; // ticks 6474-6498: seq, sound and 10 Thieving XP per quest pickpocket
   const PICKPOCKET_SOUND = 2581;
   const PICKPOCKET_XP = 10;
@@ -557,8 +568,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     return EVIDENCE_ITEMS.every(id => hasItem(player, id));
   }
 
+  /** The quest's own talk: it has an owner, and ends with the player's stay where it began. */
   function playVariant(player, npcId, variant, select) {
-    return startTranscript(api, player, npcId, PAGE, variant, select);
+    player.getMovementQueue().reset();
+    return Talk.play(player, npcId, variant, select);
   }
 
   function ownGear(player) { return !!player.getAttribute(GEAR_ATTRIBUTE); }
@@ -589,10 +602,79 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const DIALOGUE_FADE_TICKS = 3;
   const LOC_FADE_TICKS = 2;
 
-  function fadeMove(player, move, resume, { changeTick = DIALOGUE_FADE_TICKS } = {}) {
-    Scenes.fade(player, true); Scenes.controls(player, true);
-    Scenes.later(player, changeTick, move);
-    Scenes.later(player, changeTick + 1, () => { Scenes.fade(player, false); Scenes.controls(player, false); resume?.(); });
+  /** The fade each player is in, and whether they are still where it has them. */
+  const fading = new WeakMap(), clearing = new WeakMap();
+  const FADE_SLOT = (161 << 16) | 1, FADE_GROUP = 174;
+
+  function fadeMove(player, move, resume, { changeTick = DIALOGUE_FADE_TICKS, eligible = null } = {}) {
+    letGo(player);
+    const current = player.getPacketSender().getSubInterfaceAt(FADE_SLOT);
+    if (current?.groupId === FADE_GROUP && current !== clearing.get(player)) return;
+    const scene = { here: Talk.here(player), owner: player.getDialogueManager().getOwner() };
+    const step = (ticks, run) => Scenes.later(player, ticks, () => { if (fading.get(player) === scene && inFade(player)) run(); });
+    scene.eligible = eligible;
+    scene.stage = stageOf(player);
+    fading.set(player, scene);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.adopt(player);
+    scene.hold = player.getMovementQueue().getBlockMovementGeneration();
+    scene.mount = Scenes.fade(player, true);
+    step(1, () => {
+      Scenes.controls(player, true);
+      scene.hold = player.getMovementQueue().getBlockMovementGeneration();
+    });
+    step(changeTick, () => {
+      // Equipment refreshes can mount the combat tab while the stage and tile are changing.
+      scene.eligible = null;
+      scene.moving = true;
+      const moved = move();
+      scene.moving = false;
+      if (fading.get(player) !== scene) return;
+      if (moved === false) return letGo(player);
+      scene.stage = stageOf(player);
+      scene.here = Talk.here(player);
+      if (inFade(player)) Talk.carried({ player });
+    });
+    step(changeTick + 1, () => {
+      fading.delete(player);
+      clearing.set(player, Scenes.fade(player, false));
+      Scenes.controls(player, false);
+      resume?.();
+    });
+  }
+
+  function inFade(player) {
+    const scene = fading.get(player);
+    if (!scene) return false;
+    const sender = player.getPacketSender();
+    const ownBox = sender.getChatboxGroupId() < 0 || (scene.owner && sender.getChatboxOwner() === scene.owner);
+    // Mounting the overlay can itself emit interface:opened before fade() returns.
+    const ours = !scene.mount || sender.getSubInterfaceAt(FADE_SLOT) === scene.mount;
+    if (ours && (!scene.eligible || scene.eligible()) && scene.stage === stageOf(player) && scene.here() && ownBox && !Talk.covered(player)) return true;
+    letGo(player);
+    return false;
+  }
+
+  function coverFade({ player }) {
+    if (player && !fading.get(player)?.moving) inFade(player);
+  }
+
+  /** The player was taken out of a fade, or something else opened over it: nothing more of it comes. */
+  function letGo(player) {
+    const scene = fading.get(player);
+    if (!scene) return;
+    fading.delete(player);
+    const protectedByTravel = !Talk.settled(player) && player.isUntargetable();
+    const sender = player.getPacketSender();
+    const replaced = sender.getSubInterfaceAt(FADE_SLOT) !== scene.mount;
+    sender.closeSubInterfaceMount(scene.mount);
+    if (scene.owner) Talk.cancel(player, scene.owner);
+    // A second cutscene has adopted the controls as well as the screen.
+    const queue = player.getMovementQueue();
+    if (replaced && queue.isMovementBlocked() && queue.getBlockMovementGeneration() !== scene.hold) return;
+    Scenes.controls(player, false);
+    // A death or a teleport keeps its own hold on them.
+    if (protectedByTravel) player.setUntargetable(true);
   }
 
   /** A transcript step played as a fade: the conversation waits for the fade in, as live's does. */
@@ -1156,6 +1238,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function handleNpcInteraction(event) {
     const { player, npcId, clickType } = event;
     if (!player || !npcId) return;
+    // Another chat opened on the way to them: it stays, and theirs waits for the next click.
+    if (QUEST_NPC_IDS.has(npcId) && Talk.busy(player)) { event.handled = true; return; }
     const action = event.definition?.getActions?.()?.[clickType - 1];
     if (GUEST_IDS.has(npcId)) {
       if (action === "Talk-to") talkGuest(event);
@@ -1285,7 +1369,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function handleChoice(event) {
     const { player, npcId, stepId, option } = event;
-    if (!player) return;
+    if (!player || !event.pages?.some(page => page.page === PAGE) || Talk.endsAt(event)) return;
     if (option === "Accuse Patzi.") {
       setFlag(player, "accused.patzi");
       return;
@@ -1301,7 +1385,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   function handleHook(event) {
-    if (event?.hook !== START_HOOK || !event.player) return;
+    if (event?.hook !== START_HOOK || !event.player || Talk.endsAt(event)) return;
     if (event.npcId !== PATZI && event.npcId !== PATZI_PICKPOCKET) return;
     const { player } = event;
     if (stageOf(player) !== 0 || !meetsRequirements(player)) return;
@@ -1312,7 +1396,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /** State changes when the captured line appears, so cancelling a conversation keeps its work. */
   function handleLine(event) {
-    if (!event.pages?.some(page => page.page === PAGE)) return;
+    if (!event.pages?.some(page => page.page === PAGE) || Talk.endsAt(event)) return;
+    asRecorded(api, event);
     const { player, npcId } = event;
     const text = event.step?.text ?? event.step?.player ?? event.step?.npc ?? event.text;
     const at = (line, minimum, maximum, callback, when = 'before') => {
@@ -1463,7 +1548,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       equipment[Equipment.WEAPON_SLOT] = [VILLA_TRAY, 1, null];
       swapGear(player, GEAR_ATTRIBUTE, VILLA_GEAR_ATTRIBUTE, { inventory: blank(player.getInventory()), equipment });
     }
-    fadeMove(player, () => { if (died(player)) return; if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
+    fadeMove(player, () => { if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
   }
 
   /** The villa and its theatre, and the cellars below both. */
@@ -1562,7 +1647,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.performAnimation(new Animation(WINE_PLAYER_SEQ));
     sender.sendObjectAnimation(new GameObject(-1, WINE_LOC.tile.clone(), WINE_LOC.shape, WINE_LOC.rotation, null), new Animation(WINE_LOC_ANIM));
     sender.sendGlobalGraphic(api.core.Graphic.delayed(WINE_MAP_ANIM, 90, 200), WINE_LOC.tile.clone());
-    Scenes.later(player, 2, () => sender.sendSound(WINE_SOUND, 1, 20));
+    Scenes.later(player, 2, Talk.during(player, () => sender.sendSound(WINE_SOUND, 1, 20)));
   }
 
   /** A quest pickpocket that works: the lift, its sound and 10 Thieving XP (1106 ticks 6474-6498). */
@@ -1575,8 +1660,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function leaveVilla(player) {
     if (!ownGear(player)) return;
     fadeMove(player, () => {
-      if (died(player)) return;
-      Scenes.end(player, false);
+      Scenes.end(player, false, { release: false });
       swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);
       player.moveTo(HEAD_BUTLER_TILE);
     });
@@ -1693,7 +1777,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (!player || !stepId || !event.pages?.some(page => page.page === PAGE)) return;
+    if (!player || !stepId || !event.pages?.some(page => page.page === PAGE) || Talk.endsAt(event)) return;
     const boxes = {
       '0NeKgL': [UNIFORM_TOP, UNIFORM_BOTTOM],
       '5z2Lhi': [WINE_LABELS], SsD2Fw: [THREATENING_NOTE], Adb65_: [DRINKING_FLASK], XXxTM6: [SHIPPING_CONTRACT],
@@ -1710,16 +1794,13 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       event.handled = true; event.end = true; player.sendMessage('You need some free inventory space.'); return;
     }
     switch (stepId) {
-      case "Uj6RhJ":
-        if (stageOf(player) < STAGE_WINDOW) quest.setStage(player, STAGE_WINDOW);
-        return;
       case "0NeKgL":
         if (stageOf(player) < STAGE_UNIFORM) quest.setStage(player, STAGE_UNIFORM);
         return;
       case "VOULZt":
-        event.handled = true; event.end = true;
-        fadeMove(player, () => { if (stageOf(player) < STAGE_ADALA_INSIDE) quest.setStage(player, STAGE_ADALA_INSIDE); },
-          () => playVariant(player, PATZI, UNIFORM_TALK_WITH, steps => steps.slice(6)));
+        // Shows through the fade, then Patzi goes on (rsprox.net 1695 t5982-5988, f56c6e47712843e9a9e87cd26aec2db0 t431-439).
+        event.box = { statement: true, holdTicks: FADE_BOX_HOLD };
+        fadeMove(player, () => { if (stageOf(player) < STAGE_ADALA_INSIDE) quest.setStage(player, STAGE_ADALA_INSIDE); });
         return;
       case "wNdlW9":
         if (!hasFlag(player, "wine")) playWineScene(player);
@@ -1839,7 +1920,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         });
         return;
       case "YgkOvV":
-        // 1106 tick 6296 (1695 tick 6272): the case file comes in a fade that moves only the guards.
+        // F1115 also moves the player outside the room. This step still only gives the file.
         fadeStep(event, () => {
           // Given once: with no room it lies by the player.
           if (!hasItem(player, CASE_FILE)) player.getInventory().forceAdd(player, new api.core.Item(CASE_FILE, 1));
@@ -1870,7 +1951,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         event.box = { statement: true, holdTicks: FADE_BOX_HOLD };
         fadeMove(player, () => {
           if (stageOf(player) < STAGE_ACCUSATION_DONE) quest.setStage(player, STAGE_ACCUSATION_DONE);
-          Scenes.end(player, false);
+          Scenes.end(player, false, { release: false });
         });
         return;
       case '33aVQJ':
@@ -1897,13 +1978,16 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         event.handled = true;
         setFlag(player, "on.stage", false);
         player.moveTo(BACKSTAGE_INSIDE);
+        Talk.carried(event);
         return;
       case "_CJ2qe":
       case "-y3JVZ":
         event.handled = true;
         setFlag(player, "on.stage");
         wieldPropSword(player);
+        openStage(player); // The first way on may have been broken off before its scene opened.
         player.moveTo(STAGE_LANDING);
+        Talk.carried(event);
         return;
       case "SWcdkt":
         event.handled = true;
@@ -1916,8 +2000,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
           setFlag(player, "on.stage", false);
           removeTracked(player, "naiatli");
           removeTracked(player, "clodius");
-          Scenes.end(player, false);
+          Scenes.end(player, false, { release: false });
           player.moveTo(FINAL_VILLA);
+          Talk.carried(event); // Gear refresh can open interfaces before the fade callback returns.
           if (stageOf(player) < STAGE_CASE_CLOSED) quest.setStage(player, STAGE_CASE_CLOSED);
           returnHeldGear(player);
         });
@@ -1960,6 +2045,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const info = INSPECT_ITEMS.get(itemId);
     if (!info) return;
     event.handled = true;
+    if (Talk.busy(player)) return;
     setFlag(player, info.flag);
     playVariant(player, STRADIUS, info.variant);
   }
@@ -1999,7 +2085,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       player.getLocation().getY() <= 2977;
     event.handled = true;
     if (inside) {
-      squeezeThroughWindow(player, WINDOW_OUTSIDE, () => player.sendMessage(WINDOW_MESSAGE));
+      squeezeThroughWindow(player, WINDOW_OUTSIDE);
       return;
     }
     if (wanderingGuardNear(player)) {
@@ -2010,15 +2096,22 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    squeezeThroughWindow(player, WINDOW_INSIDE, () => playVariant(player, PATZI, "getting-a-uniform-sneaking-in"));
+    squeezeThroughWindow(player, WINDOW_INSIDE);
   }
 
-  /** 1106 ticks 6009-6010 and 6024-6025: the squeeze, then the move and its line a tick later, both ways. */
-  function squeezeThroughWindow(player, destination, then) {
+  /** The squeeze, then the move, its chat message and 1 Agility XP a tick later, both ways (rsprox.net 1695 t5943-5944, t5960-5961). */
+  function squeezeThroughWindow(player, destination) {
+    const here = Talk.here(player), stage = stageOf(player);
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(WINDOW_SEQ));
     player.getPacketSender().sendSound(WINDOW_SOUND, 1, 0);
-    Scenes.later(player, 1, () => { if (died(player)) return; player.moveTo(destination); then(); });
+    Scenes.later(player, 1, () => {
+      if (!here() || stageOf(player) !== stage || Talk.busy(player)) return;
+      player.sendMessage(WINDOW_MESSAGE);
+      if (destination === WINDOW_INSIDE && stageOf(player) < STAGE_WINDOW) quest.setStage(player, STAGE_WINDOW);
+      player.moveTo(destination);
+      player.getSkillManager().addExperiences(Skill.AGILITY, WINDOW_XP);
+    });
   }
 
   function handleWardrobe(event) {
@@ -2033,6 +2126,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     if (player.getInventory().getFreeSlots() < 2) { player.sendMessage('You need two free inventory spaces.'); return; }
     addItem(player, UNIFORM_TOP);
     addItem(player, UNIFORM_BOTTOM);
+    player.getPacketSender().sendSound(WARDROBE_SOUND, 1, 0);
     playVariant(player, PATZI, "getting-a-uniform-stealing-a-uniform");
   }
 
@@ -2048,7 +2142,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     // (55379's transform table), so entering the cellar is the "in the cellar"
     // checkpoint (Quest Helper's getWineStep sits on 18 too).
     if (stage < STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_WINE_INVESTIGATED);
-    fadeMove(player, () => died(player) || player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The cellar stairs keep the player below until the wine and the crash are dealt with (Wiki transcript). */
@@ -2064,7 +2158,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-after-investigating-the-wine");
       return;
     }
-    fadeMove(player, () => died(player) || player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT), null, {
+      changeTick: LOC_FADE_TICKS, eligible: () => stage !== STAGE_WINE_INVESTIGATED || hasFlag(player, "wine"),
+    });
   }
 
   /** The villa's upper floors are off limits until the guards take everyone up (Wiki transcript). */
@@ -2121,9 +2217,24 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       if (east && stage < STAGE_THEATRE) quest.setStage(player, STAGE_THEATRE);
     }
     const ticks = loops === 3 ? 2 : 1;
-    ObstacleRunner.run({ player }, [
+    // Keep the runner's logout landing, but never overwrite a newer forced move.
+    // Stopping the run releases its exact move slot, so keep the replacement.
+    const sameTrip = staying(player), sameTile = aboard(player);
+    let climb;
+    const crossing = ObstacleRunner.run({ player }, [
       { sound: ROCKS_SOUND, loops, delay: 5 },
-      { move: destination, anim: ROCKS_SEQ, speed: [0, ticks * 30], dir, ticks },
+      { move: destination, anim: ROCKS_SEQ, speed: [0, ticks * 30], dir, ticks: 0 },
+      { run: () => { climb = player.getForceMovement(); } },
+      { wait: ticks },
+      { run: () => {
+        const current = player.getForceMovement();
+        const displaced = current && current !== climb;
+        if (displaced || !sameTrip() || !sameTile() || stageOf(player) < STAGE_ACCUSATION_DONE) {
+          crossing.stop();
+          if (displaced) player.setForceMovement(current);
+        }
+      } },
+      { land: destination },
     ], { agility: true });
   }
 
@@ -2153,7 +2264,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    fadeMove(player, () => !died(player) && player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE), null, {
+      changeTick: LOC_FADE_TICKS, eligible: () => hasFlag(player, "backstage.intro"),
+    });
   }
 
   /** The clicked loc's tile: event.location for real clicks, the object's location in tests. */
@@ -2255,6 +2368,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const { player } = event;
     if (!player) return;
     const objectId = event.definition?.id ?? event.objectId;
+    if (QUEST_LOC_IDS.has(objectId) && Talk.busy(player)) { event.handled = true; return; }
     switch (objectId) {
       case HOUSE_WINDOW:
         return handleHouseWindow(event);
@@ -2279,7 +2393,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return handleCellarStairs(event);
       case CELLAR_STAIR_EXIT_BACKSTAGE:
         event.handled = true;
-        fadeMove(player, () => died(player) || player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
+        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
         return;
       case VILLA_STAIRCASE_UP:
         return handleVillaStaircase(event);
@@ -2353,6 +2467,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
+    letGo(player);
     clearChangingBookshelf(player);
     removeAllSpawns(player);
     Scenes.end(player, true); Scenes.cancel(player);
@@ -2561,10 +2676,17 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onItemAction(handleItemAction);
   api.onNpcDialogueCondition(answerCondition);
   shutRemoteSupplies(api, heldInVilla);
+  api.onCustomEvent("npc-dialogue:menu", Talk.check);
   api.onCustomEvent("npc-dialogue:menu", costumerMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", Talk.hold);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.hold);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("interface:opened", Talk.windowOpened);
+  api.onCustomEvent("player:input", Talk.answered);
+  api.onCustomEvent("interface:opened", coverFade);
+  holdSceneClicks(api, inFade, letGo);
   api.onCustomEvent("death-on-the-isle:aldarin-statue", (request) => { request.found = statueActivated(request.player); });
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

@@ -372,7 +372,7 @@ test("Death on the Isle's villa: shut while the Head Butler holds everything", a
   setStage(f, "death_on_the_isle", 14);
   const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
   say("9kVMFj");
-  await keptOut(f, "at the door");
+  await keptOut(f, "at the door", { told: false });
   h.ticks(f, 6);
   assert.equal(lobsters(f), 0);
   assert.equal(f.player.getLocation().getX(), 1434);
@@ -633,16 +633,36 @@ for (const delay of [3, 7]) {
 }
 
 test("Death on the Isle's villa: items in Guide prices as the Head Butler takes everything come back on leaving", async (t) => {
-  const f = actor(t, [1426, 2918, 0]);
-  f.player.getInventory().adds(SWORD, 1);
+  const f = actor(t, [1425, 2919, 0]), player = f.player, held = "death-on-the-isle:held-gear";
+  player.getInventory().adds(SWORD, 1);
   setStage(f, "death_on_the_isle", 14);
-  const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
+  player.setAttribute("death-on-the-isle:stage-version", 1);
+  player.setAttribute("account:onboarded", true);
+  h.PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+  h.ticks(f, 3);
+  const outside = h.spawn(f, 14086, [1426, 2919, 0]);
   await guidePrices(f);
-  say("9kVMFj");
-  swordHeld(f, "death-on-the-isle:held-gear");
+  // An ordinary NPC click closes the window and returns its contents before the choice.
+  await h.talk(f, outside);
+  assert.notEqual(player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(player.getInventory().getAmount(SWORD), 1);
+  assert.equal(player.getAttribute(held) ?? null, null);
+  assert.equal(h.shown(f)?.text, "Ah, welcome back. Are you ready to enter?");
+  await h.continueLine(f);
+  await h.choose(f, "I am.");
+  await h.converse(f, async () => {});
   h.ticks(f, 6);
-  assert.equal(f.player.getLocation().getX(), 1434, "inside");
-  say("GMJFxO");
-  h.ticks(f, 6);
+  assert.equal(player.getLocation().getX(), 1434);
+  swordHeld(f, held);
+  assert.equal(player.__priceCheckerContainer.getAmount(SWORD), 0);
+  assert.equal(player.getAttribute(held).inventory.find(([id]) => id === SWORD)[1], 1);
+  player.moveTo(new h.core.Location(1427, 2920, 0));
+  h.ticks(f, 2);
+  await h.talk(f, h.spawn(f, 14086, [1427, 2919, 0]));
+  await h.converse(f, async () => {}, ["Yes."]);
+  h.ticks(f, 8);
+  assert.equal(player.getLocation().getX(), 1426);
+  assert.equal(player.getAttribute(held), null);
+  assert.equal(player.getInventory().getAmount(SWORD), 1);
   swordBack(f);
 });

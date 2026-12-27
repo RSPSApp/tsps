@@ -8,6 +8,7 @@ const { NpcIdentifiers: N } = require("../dist/util/NpcIdentifiers");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const { shelter, pathOf } = require("../plugins/bots/bot-scripts/boss-fighter/Shelter.BotScripts");
 const { siphon, sparing } = require("../plugins/bots/bot-scripts/boss-fighter/Siphon.BotScripts");
+const Siege = require("../plugins/bots/bot-scripts/boss-fighter/Siege.BotScripts");
 const Stand = require("../plugins/bots/bot-scripts/boss-fighter/Stand.BotScripts");
 const { remembered } = require("../plugins/bots/bot-scripts/boss-fighter/Waves.BotScripts");
 
@@ -154,4 +155,20 @@ test("under one that strikes with either style is no place to stay: it shuffles 
   const zek = { x: 100, y: 100, size: 4, order: 7, hitpoints: 200, uses: "magic", close: "melee", range: 15, hits: 70, every: 4, waits: 0 };
   const cost = (x, y) => Stand.costOf(open, [zek], { x, y, steps: 0, from: null }, { reach: 0 });
   assert.ok(cost(101, 101) > cost(110, 101) + 10);
+});
+
+test("Auto Retaliate, which walks it out from behind its cover, is off for the fight and back on after it, if it was on", () => {
+  let on = true;
+  const clicks = [];
+  const sdk = { client: { read: { self: () => 1, autoRetaliate: () => on }, write: { setAutoRetaliate: (value) => { on = value; clicks.push(value); } } } };
+  const state = {};
+  Siege.standFirm(sdk, state);
+  Siege.standFirm(sdk, state);
+  Siege.atEase(sdk, state);
+  Siege.atEase(sdk, state);
+  assert.deepEqual(clicks, [false, true]);
+  on = false;
+  Siege.standFirm(sdk, state);
+  Siege.atEase(sdk, state);
+  assert.deepEqual(clicks, [false, true], "one who has it off keeps it off");
 });

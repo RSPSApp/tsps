@@ -17,6 +17,20 @@ const inShotOf = (map, foes, me, distance) => foes.filter(({ body }) => {
   return !body.leave && tiles > 0 && tiles <= distance && Stand.strikes(map, { ...body, uses: "ranged", range: distance, told: false }, me.x, me.y);
 }).sort((a, b) => a.body.order - b.body.order || a.body.hitpoints - b.body.hitpoints);
 
+/** Auto Retaliate off: it walks a player who only stands behind something out to whoever shoots at it. */
+function standFirm({ client: { read, write } }, state) {
+  if (!read.autoRetaliate(read.self())) return;
+  write.setAutoRetaliate(false);
+  state.retaliates = true;
+}
+
+/** Outside, Auto Retaliate as it was. */
+function atEase({ client: { write } }, state) {
+  if (!state.retaliates) return;
+  write.setAutoRetaliate(true);
+  state.retaliates = false;
+}
+
 /**
  * Prays, then shoots or walks. `foes`: `{ npc, body }`, the body as Stand.choose takes it; `coming`: bodies without an NPC yet;
  * `style`: what to pray against; `own` and `distance`: the player's weapon's; `worth`, `every`, `shot`, `share`, `bad`, `covers` and `within` as Stand.choose has them.
@@ -24,6 +38,7 @@ const inShotOf = (map, foes, me, distance) => foes.filter(({ body }) => {
 function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [], style, own, distance: reach, worth, within = Stand.WITHIN_TILES, ...how }) {
   const { read, write, queries } = sdk.client;
   const { visit } = state;
+  standFirm(sdk, state);
   const loads = queries.attackDelay(read.self());
   // What heals it goes between two shots, and is no reason to stand elsewhere.
   const { shot: healing, distance: main } = siphon(sdk, visit, { map, foes, me, loads, tick, distance: reach, bad: how.bad });
@@ -63,4 +78,4 @@ function rest(visit) {
   visit.shotAt = null;
 }
 
-module.exports = { siege, rest };
+module.exports = { siege, rest, standFirm, atEase };

@@ -867,7 +867,10 @@ function turn(ctx, onMap, skill, random = Math.random) {
   }
 }
 
-/** Outside: every prayer the fight used goes off. */
-const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
+/** Outside: every prayer the fight used goes off, and Auto Retaliate is as it was. */
+function rest(ctx) {
+  Siege.atEase(ctx.sdk, ctx.state);
+  return Prayers.allOff(ctx.sdk, ctx.state);
+}
 
 module.exports = { leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed, STYLE_TICKS, pickTeleport, struggle };

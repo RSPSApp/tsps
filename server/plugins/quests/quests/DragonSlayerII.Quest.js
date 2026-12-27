@@ -3228,13 +3228,19 @@ module.exports = function registerDragonSlayerII(api) {
     if (orbFeltOn.get(p) === cycle) return;
     orbFeltOn.set(p, cycle);
     p.getPacketSender().sendSound(ORB_SOUND, 1, 0);
-    const hit = new HitDamage(ORB_DAMAGE, HitMask.RED);
-    hit.onApplied(() => (hit.getDamage() > 0 ? PlayerHitSounds.playOwnHurtSound(p) : PlayerHitSounds.playOwnBlockSound(p)));
+    const queue = p.getCombat().getHitQueue();
+    // Queued as what it can take: an escape crystal stands aside for a hit that would kill, and this one never does.
+    const hit = new HitDamage(Math.min(ORB_DAMAGE, Math.max(0, p.getHitpoints() - queue.getQueuedDamage() - 1)), HitMask.RED);
+    hit.selfInflicted = true; // a harder raid leaves a player's own damage alone (RaidDifficulty)
+    hit.onApplied(() => {
+      if (hit.getDamage() > 0) PlayerHitSounds.playOwnHurtSound(p);
+      else if (p.getHitpoints() > 0) PlayerHitSounds.playOwnBlockSound(p); // silent if an earlier hit of the tick killed them
+    });
     orbHits.add(hit);
-    p.getCombat().getHitQueue().addPendingDamage([hit]);
+    queue.addPendingDamage([hit]);
     p.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, orbReading(p));
   }
-  /** The orb never takes the last Hitpoint: at 1 it hits a 0. Judged as it lands, after any other hit of that tick. */
+  /** The orb never takes the last Hitpoint: at 1 it hits a 0. Judged again as it lands, after any other hit of that tick. */
   function spareLastHitpoint({ target, hit }) {
     if (orbHits.delete(hit)) hit.setDamage(Math.min(hit.getDamage(), Math.max(0, target.getHitpoints() - 1)));
   }

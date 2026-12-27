@@ -16384,7 +16384,7 @@ test('Dragon Slayer II locator orb points on eight compass directions', () => {
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, getFreeSlots: () => 20, adds: () => {} }),
     getLocation: () => ({ x: 0, y: 0, getX: () => 0, getY: () => 0 }),
     getHitpoints: () => 99,
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(...hits) }) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(...hits), getQueuedDamage: () => 0 }) }),
     sendMessage: (message) => messages.push(message),
     getPacketSender: () => ({ sendSound: () => {}, sendTypedMessage: (_type, message) => messages.push(message) }),
   };

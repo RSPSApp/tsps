@@ -101,6 +101,37 @@ test("another hit landing first on that tick leaves the orb less to take, so it 
   assert.equal(got.hitpoints, 1);
 });
 
+test("a worn escape crystal takes a player out before the orb leaves them on 1 Hitpoint: its hit is never a killing one", async (t) => {
+  for (const hitpoints of [15, 11, 10, 8, 5, 2]) {
+    const f = actor(t, { hitpoints, at: [3100, 3530, 0], attributes: { "tob:crystal-ring": true } });
+    const ring = core.Equipment.RING_SLOT, crystal = core.CacheDefinitions.getObjId("tob_teleport");
+    f.player.getEquipment().setItem(ring, new core.Item(crystal, 1));
+    const got = await feel(f, 1, () => assert.ok(f.player.getHitpointsAfterPendingDamage() >= 1, "queued as what it can take"));
+    assert.equal(got.hitpoints, hitpoints, `saved at ${hitpoints} Hitpoints`);
+    assert.notEqual(f.player.getEquipment().getItems()[ring]?.getId(), crystal, "the crystal is used up");
+    const { x, y } = f.player.getLocation();
+    assert.ok(x !== 3100 || y !== 3530, "taken out of the Wilderness");
+  }
+});
+
+test("a player another hit of the tick has killed hears no block sound from the orb", async (t) => {
+  const f = actor(t, { hitpoints: 6 });
+  f.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(6, core.HitMask.GREEN)]);
+  const got = await feel(f);
+  assert.equal(got.hitpoints, 0);
+  assert.ok(!got.sounds.some(([id]) => id === BLOCK), JSON.stringify(got.sounds));
+});
+
+test("a harder raid doesn't raise the orb's damage: it is the player's own", async (t) => {
+  const Raid = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+  const f = actor(t, { hitpoints: 50 });
+  let raid;
+  const got = await feel(f, 1, () => { raid = t.mock.method(Raid, "raidOf", () => ({ difficulty: { damage: 1.5 } })); });
+  raid.mock.restore();
+  assert.ok(raid.mock.callCount() > 0, "the raid was asked");
+  assert.deepEqual(got.hits, [[core.HitMask.RED, 10]]);
+});
+
 test("while the key piece is looked for the orb still points the way, filterable like the rest", async (t) => {
   const f = actor(t, { stage: 8, attributes: { "dragon-slayer-ii:morytania-step": 5, "dragon-slayer-ii:locator-target": [2737, 3503] } });
   const got = await feel(f, 3);

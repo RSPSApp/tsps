@@ -163,7 +163,11 @@ const TETHER = { x: 2210, y: 6433, severed: 49393, sound: 2566, snapSound: 2383 
  * line (type 105) on its tick with graphic 375 and sound 104 timed to the landing: the eight lines
  * follow the eight such casts, and the splash at 5728 (graphic 85 at height 124, sound 227) sends none.
  * The damage shows 1 + (1 + tiles) / 3 ticks later (3 at 5 tiles, 2 at 2 and 3) and heals the sphere
- * as much, as a heal splat of the same value (5678, 5682, 5702).
+ * as much, as a heal splat of the same value (5678, 5682, 5702). The recorded hits go up to 6, the
+ * highest of the nine casts, so that is the spell's maximum (the definition's max hit of 1, from the
+ * Wiki, is not what 1703 shows; Ours: no higher hit is known). A cast at a player praying Protect from Magic
+ * splashes (graphic 85, sound 227, no line), as 1703's cast made with the prayer on does (cited in the
+ * review of #10622).
  */
 const SANGUISPHERA = {
   line: "<col=e00a19>The Sanguisphera leeches some of your life using blood magic.",
@@ -181,6 +185,7 @@ const SANGUISPHERA = {
   splash: 85,
   splashHeight: 124,
   splashSound: 227,
+  maxHit: 6,
 };
 /** Hitsplat 6, the heal splat the spheres show (rsprox 1703 `hit id=6`). */
 const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
@@ -330,7 +335,9 @@ module.exports = function createScar(api, ctx) {
   let sanguispheraCombat = null;
   function sanguispheraCombatClass() {
     if (sanguispheraCombat) return sanguispheraCombat;
-    const { MagicCombatMethod, PendingHit, Projectile, Graphic, Sound, Sounds } = api.core;
+    const { MagicCombatMethod, PendingHit, Projectile, Graphic, Sound, Sounds, PrayerHandler } = api.core;
+    /** The spheres already given the spell's maximum (SANGUISPHERA.maxHit). */
+    const armed = new WeakSet();
     const sphereTiles = (npc, target) => Projectile.flightDistance(npc.getLocation(), target.getLocation(), target);
     const sphereLanding = (npc, target) => SANGUISPHERA.landingBase + sphereTiles(npc, target) * SANGUISPHERA.landingPerTile;
     sanguispheraCombat = class SanguispheraCombat extends MagicCombatMethod {
@@ -341,9 +348,14 @@ module.exports = function createScar(api, ctx) {
           .withAngle(SANGUISPHERA.angle).withProgress(0).sendProjectile();
       }
       hits(npc, target) {
+        if (!armed.has(npc)) {
+          npc.setCombatOverride({ maxHit: SANGUISPHERA.maxHit });
+          armed.add(npc);
+        }
         const hit = new PendingHit(npc, target, this, { delay: 1 + Math.floor((1 + sphereTiles(npc, target)) / 3), handleAfterHitEffects: true });
         const landing = sphereLanding(npc, target);
-        if (hit.isAccurate()) {
+        const prayed = target.isPlayer?.() && PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
+        if (hit.isAccurate() && !prayed) {
           target.performGraphic(Graphic.delayed(SANGUISPHERA.impact, landing));
           if (target.isPlayer?.()) {
             spam(target, SANGUISPHERA.line);

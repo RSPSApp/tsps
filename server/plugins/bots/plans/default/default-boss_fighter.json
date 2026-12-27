@@ -9707,9 +9707,19 @@
                 "Crystal legs",
                 "Pegasian boots",
                 "Zaryte vambraces",
-                "Venator ring"
+                "Lightbearer"
               ],
               "inventory": [
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
                 "Ranging potion(4)",
                 "Ranging potion(4)",
                 "Saradomin brew(4)",
@@ -9734,7 +9744,6 @@
                 "Super restore(4)",
                 "Super restore(4)",
                 "Super restore(4)",
-                "Anglerfish",
                 "Anglerfish",
                 "Anglerfish",
                 "Anglerfish"

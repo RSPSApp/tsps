@@ -40,6 +40,7 @@ function specialRecord(core, special, weaponId) {
     drain: special.getDrainAmountForWeaponId(weaponId),
     strengthMultiplier: special.getStrengthMultiplier(),
     finisherDamageMultiplier: Number.isFinite(finisher) && finisher > 0 ? finisher : 1,
+    healRatio: Number(special.getMetadata?.()?.healRatio ?? 0),
   });
 }
 
@@ -262,7 +263,8 @@ function build(core) {
     },
     /**
      * The special attack of a weapon: `{ style, drain, strengthMultiplier,
-     * finisherDamageMultiplier }` (drain: special energy it takes, in percent); null if none.
+     * finisherDamageMultiplier, healRatio }` (drain: special energy it takes, in percent; healRatio: how much of its damage
+     * heals the wielder, 0 for most); null if none.
      */
     special(weaponId) {
       return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId), weaponId) : null;

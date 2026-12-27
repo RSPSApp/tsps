@@ -123,6 +123,8 @@ function toSide(map, body, x, y) {
 /** One tick of a body's walk; whether it moved. */
 function walks(map, bodies, body, x, y, reached) {
   const { x: fromX, y: fromY } = body;
+  // One whose blows are told by its wind-up shoots from afar all the same, and comes no nearer to do so.
+  if (body.told && strikes(map, { ...body, told: false }, x, y)) return false;
   if (body.side) toSide(map, body, x, y);
   else if (!reached) step(map, bodies, body, x, y);
   return body.x !== fromX || body.y !== fromY;

@@ -21,7 +21,7 @@ before(async () => {
   await h.setup([[2598, 3084], [3315, 2778], [2795, 3420], [3609, 3186], [3522, 3357], [3572, 3331], [3391, 3480], [3617, 3530],
     [3378, 2792], [3340, 2725], [3412, 2848], [3437, 9245], [3400, 9248], [2809, 3354], [3158, 3430], [2333, 4646], [1465, 9632],
     [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260], [2958, 5809], [2081, 5344],
-    [3277, 9171], [1650, 3093], [1650, 9493], [3601, 9484], [3222, 3218], [1684, 2974]], { definitions: true });
+    [3277, 9171], [1650, 3093], [1650, 9493], [3601, 9484], [3222, 3218], [1684, 2974], [1366, 3367]], { definitions: true });
   api = h.PM.createApi("QuestSceneClicksTest");
   // The world tick's part the harness leaves out: a scene's own NPCs near the player, and their walks.
   const tick = h.tick;
@@ -156,6 +156,7 @@ const SCENES = [
   { name: "Romeo & Juliet, the crypt", key: "romeo_and_juliet", at: [3215, 3425, 0], stage: 60, done: 100, held: 12, start: action(5037, "UCaOJi") },
   { name: "Temple of the Eye, the incantation", key: "temple_of_the_eye", at: [3104, 9570, 0], stage: 85, done: 100, held: 24, start: (f) => action(h.core.NpcIdentifiers.ARCHMAGE_SEDRIDOR, "DLPFdT")(f) },
   { name: "Tower of Life, the creation", key: "tower_of_life", at: [2648, 3221, 2], stage: 10, done: 11, held: 42, start: click(17974, "Climb-up", [2647, 3221, 2]) },
+  { name: "Vale Totems, the break scene", key: "vale_totems", at: [1366, 3367, 0], stage: 20, done: 30, held: 2, start: talk(14577, [1366, 3366, 0]) },
 ];
 
 const blocked = (f) => f.player.getMovementQueue().isMovementBlocked();
@@ -231,6 +232,38 @@ for (const scene of SCENES) {
     assert.equal(lines.size, scene.held);
   });
 }
+
+test("Vale Totems: Escape and an object click leave the break scene's line up, and the scene goes on", async (t) => {
+  const scene = SCENES.find((entry) => entry.name === "Vale Totems, the break scene");
+  const f = await begin(t, { ...scene, items: ["LOBSTER"] });
+  for (let i = 0; i < 100 && h.shown(f)?.text !== "It's a beautiful totem."; i++) await step(f, scene);
+  assert.equal(h.shown(f)?.text, "It's a beautiful totem.");
+  assert.equal(blocked(f), true, "held by the scene");
+  const line = f.player.getDialogueManager().getCurrent();
+  const LOBSTER = h.core.ItemIdentifiers.LOBSTER;
+  const slot = f.player.getInventory().getSlotForItemId(LOBSTER);
+  assert.ok(slot >= 0, "carries food");
+  const PACK = 149;
+  const eat = { type: "widget_action", widgetId: PACK << 16, groupId: PACK, childId: 0, buttonNum: 2, opId: 2, slot,
+    itemId: LOBSTER, option: "Eat" };
+  // The scene closes the inventory tab, so a player has no food to click: the two Eat packets check the server side only.
+  for (const [name, packet] of [
+    ["Escape", CLICKS.Escape()],
+    ["a pack Eat packet", eat],
+    ["an inventory Eat packet", { type: "inventory_action", widgetId: 3214, slot, itemId: LOBSTER, option: "Eat" }],
+    ["an object click", CLICKS["a world click"](f)],
+  ]) {
+    await send(f, packet);
+    assert.equal(f.player.getDialogueManager().getCurrent(), line, `${name} leaves the line up`);
+    assert.notEqual(f.player.getPacketSender().getChatboxGroupId(), -1, `${name} leaves its chat open`);
+    assert.equal(f.player.getInventory().getAmount(LOBSTER), 1, `${name} leaves the food`);
+  }
+  for (let i = 0; i < 200 && inScene(f); i++) await step(f, scene);
+  assert.equal(inScene(f), false, "the scene ends");
+  assert.equal(blocked(f), false, "the player is released");
+  assert.equal(h.stage(f), 30);
+  assert.equal(h.shown(f)?.text, "Uh oh! The funny man broke the totem!", "Isadora's talk follows");
+});
 
 test("Romeo & Juliet: a window left open from before the scene closes no line with its cross or button", async (t) => {
   const scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");

@@ -262,14 +262,26 @@ test("a reaper strikes the tick after it appears", async (t) => {
   }
   assert.ok(W.until(() => alive(p, 1066).length === 1, 60));
   const [reaper] = alive(p, 1066);
-  assert.ok(W.until(() => log.some(([, kind, id]) => kind === "hit" && id === 1066), 60));
+  let engaged = null, clear = null;
+  const watch = () => {
+    if (reaper.getCombat().getTarget() === p) engaged ??= now();
+    const dx = p.getLocation().getX() - reaper.getLocation().getX(), dy = p.getLocation().getY() - reaper.getLocation().getY();
+    if (dx < 0 || dx > 1 || dy < 0 || dy > 1) clear ??= now(); // off its two by two tiles
+    return log.some(([, kind, id]) => kind === "hit" && id === 1066);
+  };
+  watch();
+  assert.ok(W.until(watch, 60));
   const struck = log.find(([, kind, id, animation]) => kind === "anim" && id === 1066 && animation === 3812)[0];
   // Beside the player it strikes at once. At two of the holes it lands on top of the player and has to step off first, as on
-  // live (00053d5d ticks 1220-1224); that step is random and may take several tries, so only its strike is checked.
+  // live (00053d5d ticks 1220-1224, 3 ticks from that step to the strike). The step is random and may take several tries, so
+  // there it has to turn on the player at once and strike soon after it has stepped off.
   const [x, y] = reaper.born.tile, [px, py] = source(p, p.getLocation());
   const beside = Math.max(x - px, px - x - 1, 0) + Math.max(y - py, py - y - 1, 0) === 1;
   if (beside) assert.equal(struck - reaper.born.tick, 1);
-  else assert.ok(struck - reaper.born.tick > 1, `${struck - reaper.born.tick}`);
+  else {
+    assert.ok(engaged !== null && engaged - reaper.born.tick <= 1, `turns on the player after ${engaged - reaper.born.tick}`);
+    assert.ok(struck - clear >= 1 && struck - clear <= 3, `strikes ${struck - clear} after stepping off`);
+  }
   assert.equal(log.find(([, kind, id]) => kind === "hit" && id === 1066)[0] - struck, 1);
 });
 

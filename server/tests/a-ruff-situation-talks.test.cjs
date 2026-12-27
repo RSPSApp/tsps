@@ -260,24 +260,42 @@ test("outside the crafting stages grain on each fur reaches the ordinary item fa
   });
 });
 
-test("the sniff is a three-tick box owned by the dog talk and can be retried", async () => {
-  for (const [way, leave] of Object.entries({ ...AWAY, ...WINDOWS, ...CHATS, logout: X.logout,
-    stage: (f) => h.quest().setStage(f.player, 70), control: () => {} })) await each(async (t) => {
-    const f = actor(t, { stage: 75, at: X.GOBLINS });
-    await click(f, 16504);
-    await until(f, (it) => it.boxes.at(-1)?.[4] === "The stray dog sniffs the air...");
-    tick(f, 2);
-    assert.equal(h.stage(f), 75);
+const SNIFF = "The stray dog sniffs the air...";
+const sniffing = async (t) => {
+  const f = actor(t, { stage: 75, at: X.GOBLINS });
+  await click(f, 16504);
+  await until(f, (it) => text(it) === SNIFF);
+  return f;
+};
+
+test("the sniff is an ordinary box: it waits for its Continue, and stage 80 comes with that", async (t) => {
+  const f = actor(t, { stage: 75, at: X.GOBLINS }), strings = [], sender = f.player.getPacketSender(), send = sender.sendString;
+  sender.sendString = function (words, uid) { strings.push([words, uid]); return send.apply(this, arguments); };
+  await click(f, 16504);
+  await until(f, (it) => text(it) === SNIFF);
+  assert.deepEqual(strings.slice(strings.findLastIndex(([words]) => words === SNIFF)), [[SNIFF, (229 << 16) | 3], ["Click here to continue", (229 << 16) | 4]]);
+  tick(f, 12);
+  assert.deepEqual([text(f), h.stage(f)], [SNIFF, 75], "no time closes it");
+  await goOn(f);
+  assert.deepEqual([h.shown(f), h.stage(f)], [null, 80]);
+});
+
+test("a Continue sent once the sniff's talk is over advances nothing, and the dog can be asked again", async () => {
+  for (const [way, leave] of Object.entries({ ...AWAY, ...WINDOWS, ...CHATS, logout: X.logout, stage: (f) => h.quest().setStage(f.player, 70) })) for (const wait of [0, 4]) await each(async (t) => {
+    const f = await sniffing(t), stale = answerFor(f, []), what = `${way}, ${wait} ticks on`;
     (Array.isArray(leave) ? leave[0] : leave)(f);
-    tick(f, 5);
-    assert.equal(h.stage(f), way === "control" ? 80 : way === "stage" ? 70 : 75, way);
-    if (WINDOWS[way]) assert.ok(WINDOWS[way][1](f), way);
-    if (CHATS[way]) assert.equal(f.player.getPacketSender().getChatboxGroupId(), leave[1], way);
-    if (way === "bank") {
-      f.player.getPacketSender().sendInterfaceRemoval();
-      await click(f, 16504);
-      await until(f, (it) => h.stage(it) === 80);
-    }
+    tick(f, wait);
+    if (WINDOWS[way]) assert.ok(WINDOWS[way][1](f), what);
+    if (CHATS[way]) assert.equal(f.player.getPacketSender().getChatboxGroupId(), leave[1], what);
+    await X.send(f, stale);
+    tick(f, 4);
+    assert.equal(h.stage(f), way === "stage" ? 70 : 75, what);
+    if (WINDOWS[way]) assert.ok(WINDOWS[way][1](f), `${what}: still open`);
+    if (["a death", "a spell", "a teleport tab", "logout", "stage"].includes(way)) return;
+    f.player.getPacketSender().sendInterfaceRemoval();
+    go(f, X.GOBLINS);
+    await click(f, 16504);
+    await until(f, (it) => h.stage(it) === 80);
   });
 });
 

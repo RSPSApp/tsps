@@ -246,8 +246,9 @@ test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy con
   h.namedNpcs.get('Stray dog').Interact({ player: q, npcId: N.STRAY_DOG_8 });
   assert.equal(transcripts.at(-1).variant, 'looking-for-the-third-puppy');
   const sniff = h.message(q, N.STRAY_DOG_8, 'The stray dog sniffs the air...');
-  assert.deepEqual(sniff.box, { statement: true, holdTicks: 3, advance: true });
-  h.tick(3);
+  assert.deepEqual(sniff.box, { statement: true }, 'an ordinary box: no timer closes it');
+  h.tick(12);
+  assert.equal(h.quest.getStage(q), 75, 'it waits for its Continue');
   sniff.after();
   assert.equal(h.quest.getStage(q), 80);
   assert.equal(q.varbits.get(STAGE_VARBIT), 80);

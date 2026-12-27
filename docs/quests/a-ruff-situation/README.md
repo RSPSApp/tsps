@@ -47,6 +47,9 @@ that one of them also has, by the same side.
 
 **The den.** Each thing is one box, and what it shows a second one, which sets its flag (A t2327 to t2360, B t666 to t697).
 
+**The sniff.** "The stray dog sniffs the air..." is an ordinary box with "Click here to continue", and stage 80 comes with its Continue: A shows it at
+t2971 and continues it at t2974, B shows it at t1290, continues it at t1292 and has the stage at t1293.
+
 **The dog who follows.** Varps 447 and 448 name her from stage 55 until the goblins are gone at 70 (A t2601 to t2944), with neither 15897
 nor 15898 set. She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
 talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.

@@ -1184,8 +1184,8 @@ module.exports = function registerARuffSituationQuest(api) {
         // Only the second-puppy conversation may advance the hunt; otherwise the
         // reminder would skip the goblin trade.
         if (event.text === "The stray dog sniffs the air..." && quest.getStage(player) === STAGE_SECOND_PUPPY) {
-          // Keep the timed statement in the scoped conversation. Its guarded after runs only for this box.
-          event.box = { statement: true, holdTicks: 3, advance: true };
+          // An ordinary box: the stage comes with its Continue (A t2971 to t2974, B t1290 to t1293), if the talk still goes on then.
+          event.box = { statement: true };
           event.after = () => {
             if (quest.getStage(player) !== STAGE_SECOND_PUPPY) return;
             setStage(player, STAGE_THIRD_SEARCH);

@@ -143,7 +143,7 @@ lost. Connad's "Could I have my current wave reset to one?" also puts it back to
 Each tier's table has 32 entries at 1/32, with the noted entries handed over noted.
 The high gamble first rolls a dragon med helm and a dragon chainbody at 1/16,000
 each; it also always rolls an elite clue at 1/15 (through Treasure Trails, as the
-Barrows chest does) and the Penance pet at 1/1000 (through the pet system). A granite
+Barrows chest does; past the clue cap the elite clue scroll warning says so) and the Penance pet at 1/1000 (through the pet system). A granite
 helm or dragon chainbody from a gamble is credited to the collection log; the pet
 credits itself.
 

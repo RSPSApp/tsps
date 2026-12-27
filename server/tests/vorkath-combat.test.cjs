@@ -38,7 +38,7 @@ test("leaving the crater removes owned spawn and acid state", () => {
     World: { getAddNPCQueue: () => addQueue, getRemoveNPCQueue: () => removeQueue },
     ObjectManager: { deregister: () => { deregistered++; } },
   };
-  const hooks = { onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onNpcBeforeDeath() {}, registerNpcCombatMethodProvider() {}, onCustomEvent() {}, onServerStartup() {}, onPlayerLogin() {} };
+  const hooks = { onItemDropPolicy() {}, onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onNpcBeforeDeath() {}, registerNpcCombatMethodProvider() {}, onCustomEvent() {}, onServerStartup() {}, onPlayerLogin() {} };
   const pluginApi = { core, getCombatFactory: () => ({}), ...hooks };
   Specials.fights.clear();
   Specials.attach(pluginApi);
@@ -93,7 +93,7 @@ test("Vorkath's crater refuses players before Dragon Slayer II and allows its qu
   Area.attach({
     core: { PrivateArea: class {}, Boundary: class {} },
     emitCustomEvent(name, request) { if (name === "quest:is-complete") request.complete = completed.has(request.key); },
-    onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onServerStartup() {}, onPlayerLogin() {},
+    onItemDropPolicy() {}, onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onServerStartup() {}, onPlayerLogin() {},
   });
   const player = (stage, trip = false) => ({ getAttribute: (key) => key === "quest.dragon_slayer_ii.stage" ? stage
     : key === "dragon-slayer-ii:ungael-trip" ? trip : undefined });

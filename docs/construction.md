@@ -564,9 +564,10 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   ticks 8112-8113 face 1536 then climb east; 2772 ticks 1243-1244 face 1024 then climb north).
   Exactmove angles are east 1536, west 512, north 1024 and
   south 0 (2770 ticks 2035 and 8198; 2772 ticks 1244 and 1253). A corner step keeps the east or
-  west angle of its sideways part (2772 tick 3732). Ours starts that climb from the click tile,
-  which may be beside the rope. Exit lands on the rope tile. Gloves still in the pack keep the
-  nogloves climb (2770 tick 8174).
+  west angle of its sideways part (2772 tick 3732). A south climb stores direction 2, because
+  PlayerSession sends a stored 0 as north 1024; the client then receives angle 0. Ours starts
+  that climb from the click tile, which may be beside the rope. Exit lands on the rope tile.
+  Gloves still in the pack keep the nogloves climb (2770 tick 8174).
   The boxing ring refuses "You can't wear weapons or armour in the boxing ring (except boxing
   gloves)." on the way in, and inside it Wear of anything else says "You can't equip any item
   other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses

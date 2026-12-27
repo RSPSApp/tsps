@@ -182,13 +182,15 @@ class RingClimbTask extends Task {
  * east 1536, west 512, north 1024, south 0 (rsprox.net 2770 ticks 2035 and 8198; 2772 ticks
  * 1244 and 1253). A corner step with an east or west part uses that side's angle
  * (2772 tick 3732, (2009, 5734) to (2010, 5733), angle 1536).
+ * PlayerSession sends a stored direction 0 as north 1024. South's live angle is 0, which
+ * that table stores at index 2, the same remap house chairs already use.
  */
 function climbAngle(dx, dy) {
   if (dx > 0) return 1536;
   if (dx < 0) return 512;
   if (dy > 0) return 1024;
-  if (dy < 0) return 0;
-  return 0;
+  if (dy < 0) return 2;
+  return 2;
 }
 
 function faceStep(angle) {

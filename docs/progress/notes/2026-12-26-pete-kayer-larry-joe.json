@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Last Man Standing",
+  "note": "2026-12-26, issue https://github.com/RSPSApp/tsps/issues/7855: Vengeance can be used in the extended training of Pete Kayer's Special Attacks, on Larry and Joe, whom the update of 25 November 2026 added (docs/pete-kayers-challenges.md). How the two fight is ours. Verified by server/tests/pete-kayers-special.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/petekayer/Fighters.PeteKayer.js",
+    "server/plugins/minigames/petekayer/Special.PeteKayer.js",
+    "server/tests/pete-kayers-special.test.cjs"
+  ]
+}

@@ -186,7 +186,7 @@ test("all six stand around the arena from the start, clear of everybody else's p
   const session = begin(f);
   assert.deepEqual(names(session), without());
   const { special, arena } = Common.data;
-  const others = [arena.player, arena.pete, ...special.stages.flatMap(({ foes }) => foes.map(([, tile]) => tile))].map(String);
+  const others = [arena.player, arena.pete, ...[...special.stages.flatMap(({ foes }) => foes), ...special.practice.fighters.entries].map(([, tile]) => tile)].map(String);
   const { tiles } = special.practice.roam;
   const [kevinX, kevinY] = arena.opponent;
   for (const pair of showcase.pairs) {

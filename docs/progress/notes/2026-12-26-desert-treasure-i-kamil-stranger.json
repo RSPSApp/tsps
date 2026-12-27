@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Desert Treasure I",
+  "note": "2026-12-26, branch wip/quest-gaps: Kamil's non-fire spells now lose their effects as well as their damage (Wiki, Kamil: immune to bind, snare, entangle and every other non-fire effect), refused through magic:hit-effects and the utility-effect check, fire spells keeping theirs, and an Arceuus grasp rolled on Kamil rolls no bind at all (CombatSpells grasp guard: a refused effect takes the roll with it); the Stranger punctures in combat (animation 1062, spotanim 252 at height 96, two hits, no special bar), his per-swing chance ours at the captured share of rsprox 231/00414 (3 punctures in 11 swings, ticks 1119/1131/1147), with no +15% stacked on his 115% max hit as that capture records no hitsplats. The pyramid's floor traps stay unmodelled: the renewed search of the local rsprox database and the public archive found no capture of one firing, so no source gives their chance or message. Verified by server/tests/desert-treasure-i-kamil-stranger.test.cjs (orchestrator to run).",
+  "implementedIn": ["server/tests/desert-treasure-i-kamil-stranger.test.cjs"]
+}

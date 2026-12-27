@@ -554,7 +554,7 @@ function awardCredits(player, amount) {
 
 function abandon({ player }) {
   const session = sessions.get(player);
-  if (!session) return;
+  if (!session || core.PlayerDeathTask.costsNothing(player)) return;
   sessions.delete(player);
   const inventory = player.getInventory();
   if (inventory.contains(BOX_ID)) inventory.deleteNumber(BOX_ID, 1);

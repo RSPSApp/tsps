@@ -20,6 +20,9 @@ away and nothing has to be pushed or undone when the plugin is turned off.
 - **Draw distance** replaces `OsrsClient.renderDistance` in the render-distance resolvers of
   both renderers and in scene picking. The full-detail (LOD) radius follows it at 2 tiles less,
   as the dev panel's slider does. Device caps for phones and low-end devices still apply.
+  Objects and ground items more than 50 tiles from the player on either axis are drawn but can't
+  be hovered or clicked, as in RuneLite (`checkClickbox`). Boats, NPCs and players have no such
+  limit, and neither does a player aboard a boat.
 - **FPS limit** replaces the client's own cap in `GameRenderer.getEffectiveFpsLimit`. Handhelds
   also honour a stricter mobile battery cap. Hidden tabs still drop to 30 fps. Saved graphics
   choices override the device defaults.

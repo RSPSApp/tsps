@@ -1345,7 +1345,10 @@ export class CombatFactory {
                 const fired = resolvedHit.getFiredRangedShot?.() ?? null;
 
                 if (combatType == CombatType.MELEE) {
-                    const meleeWeapon = playerAttacker.getEquipment().get(Equipment.WEAPON_SLOT);
+                    const swung = resolvedHit.getAttackWeapon?.();
+                    const meleeWeapon = swung === undefined
+                        ? playerAttacker.getEquipment().get(Equipment.WEAPON_SLOT)
+                        : swung ?? undefined;
                     applyPoison = Misc.getRandom(CombatPoisonData.getMeleeRollRange(meleeWeapon)) === 0;
                     poisonType = CombatPoisonData.getPoisonType(meleeWeapon);
                 } else if (combatType == CombatType.RANGED) {
@@ -2384,7 +2387,7 @@ export class CombatFactory {
             if (landed > 0 && landing) {
                 // The dropped shots keep the stack's meta: preset ammo (PvP presets) stays untradeable on the floor
                 // and comes back as preset ammo, owner-only like any untradeable ground item.
-                ItemOnGroundManager.registerLocation(player, new Item(ammoId, landed, firedMeta), landing, privateArea);
+                ItemOnGroundManager.registerFiredAmmo(player, new Item(ammoId, landed, firedMeta), landing, privateArea);
             }
         };
 

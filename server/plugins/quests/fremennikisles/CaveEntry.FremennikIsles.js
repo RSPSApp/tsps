@@ -84,7 +84,7 @@ const CAVE_GUARD_COMBAT = { maxHit: 11 };
 
 const SEEN_ATTRIBUTE = "quest.the_fremennik_isles.cave-scene";
 
-module.exports = function createCaveEntry(api, { trollKills, isOver, onSeen }) {
+module.exports = function createCaveEntry(api, { trollKills, isOver, onSeen, onOpen = () => {} }) {
   const { Location, NpcDefinition, NpcIdentifiers, PlayerSession } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:cave-mouth" });
   /** Players between the click and the copy. */
@@ -127,6 +127,7 @@ module.exports = function createCaveEntry(api, { trollKills, isOver, onSeen }) {
       beforeEnd: () => ObstacleRunner.completeNow(player),
       process(mobile) { if (mobile === player) listen(scenes.get(player)); },
     }, { instance: INSTANCE, at: ENTRANCE, exit: OUTSIDE });
+    onOpen(player);
     holdMusic(player, true);
     scenes.controls(player, true, true);
     scenes.hideTabs(player);

@@ -474,16 +474,17 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
   /**
    * The owner's items on the floor of `area`, which is about to go, that landed while the scene held them. They go to the
    * scene's exit (the tile they lie on, for a scene on the real map's tiles), then to the player's feet once the scene
-   * has put them where it leaves them.
+   * has put them where it leaves them. The bones of the owner's own death stay in the scene.
    */
   function keepHeldItems(scene, area) {
     const player = scene.owner;
-    const manager = api.core.ItemOnGroundManager;
+    const { ItemOnGroundManager: manager, PlayerDeathTask } = api.core;
     const held = heldTicks.get(player);
     if (!area || !held || !manager?.ownedBy || (held.until !== null && cycle() - held.until > 1)) return;
     // `createdTick` counts from the tick before for a stack this tick's floor pass has not aged yet.
     let kept = manager.ownedBy(player.getUsername()).filter((item) => item.getPrivateArea() === area && !item.isStaticSpawn()
-      && item.getEnabledOps() !== 0 && !floorProps.has(item) && manager.getTiming(item).createdTick >= held.from - 1);
+      && item.getEnabledOps() !== 0 && !floorProps.has(item) && !PlayerDeathTask?.isDeathBones(item)
+      && manager.getTiming(item).createdTick >= held.from - 1);
     if (!kept.length) return;
     kept = kept.map((item) => manager.relocate(item, scene.exit ? new Location(...scene.exit) : item.getPosition().clone(), null));
     TaskManager.submit(new CountdownTask({}, 1, () => {

@@ -132,6 +132,11 @@ test("seven attacks in eight are its melee, which Protect from Melee blocks", (t
 
 test("it walks up to its target before it casts", (t) => {
   const f = fight(t, { from: [2117, 3942, 0] });
+  // The player is still being placed on the first tick, so the Suqah drops its target then, and from 4 tiles away
+  // only a lucky wander brings it back: place the player first and let it attack again.
+  f.player.needsPlacement = false;
+  tick(f);
+  f.npc.getCombat().attack(f.player);
   until(f, () => f.projectiles.length === 1, 20);
   assert.equal(f.npc.getLocation().getX(), 2114, "cast from beside the player, not from afar (Wiki)");
 });

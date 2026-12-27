@@ -206,6 +206,12 @@ import { chatLineMenuEntriesAt } from "../../../game/widgets/interaction/chatLin
 /** OSRS adds no further player or NPC once the menu holds this many entries. */
 const MAX_ACTOR_MENU_ENTRIES = 400;
 
+/**
+ * RuneLite's checkClickbox leaves out locs and ground items more than this many tiles from the
+ * player on either axis, however far the world is drawn. NPCs and players have no such limit.
+ */
+export const SCENERY_PICK_RANGE = 50;
+
 /** What the last world interaction pass saw, per renderer host. */
 type InteractionPassInputs = {
     mouseX: number;
@@ -507,6 +513,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     ? host.sceneRaycaster.raycast(ray, {
                         maxHits: 1000,
                         basePlane: interactionPlane,
+                        sceneryRange: SCENERY_PICK_RANGE,
                     })
                     : [];
             raycastHitCount = raycastHits.length | 0;

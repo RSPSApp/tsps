@@ -8,6 +8,7 @@
  * staff. It spends 10 scales on entering combat and 10 more every 90 ticks.
  */
 const BankCharges = require("./BankCharges");
+const { attackWeaponId } = require("../combat/effects/AttackWeapon");
 
 const MAX_CHARGES = 11000;
 const COMBAT_CHARGE = 10;
@@ -90,7 +91,7 @@ function itemName(itemId) {
 }
 
 function venomChance(player, combatType, hit = null) {
-  const weaponId = Number(player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId?.() ?? -1);
+  const weaponId = attackWeaponId(hit, player);
   const name = itemName(weaponId);
   // An ornamented copy (the blazing blowpipe, an ItemAliases alias of the toxic blowpipe) counts as its base.
   const baseId = core.ItemAliases?.baseOf?.(weaponId) ?? null;

@@ -279,7 +279,7 @@ test("the cycle a stack is added in counts as its first tick, whichever phase ad
   assert.deepEqual(lifetime(drop), {publicAt: dropped + 99, goneAt: dropped + 299});
 }));
 
-// Wiki (Drops): a tradeable drop lasts 200 ticks, an untradeable one 300. A stack carried out of a closing
+// A monster's drop lasts 200 ticks, a stack with no lifetime of its own 300. A stack carried out of a closing
 // instance (Phantom Muspah's lair on a death, the Fight Cave) is the same stack: the move keeps its timer.
 test("a relocated stack keeps its owner, lifetime and the time it has already lain there", () => withWorld(() => {
   const area = {}, exit = new Location(3229, 3218);
@@ -302,7 +302,7 @@ test("a relocated stack keeps its owner, lifetime and the time it has already la
   assert.deepEqual(keptMoved.getTiming(), keptTiming);
   assert.equal(keptMoved.getgoesGlobal(), false);
   assert.equal(lifetime(moved).goneAt, timing.expiresTick);
-  assert.ok(World.getItems().includes(keptMoved), "the untradeable lasts 300");
+  assert.ok(World.getItems().includes(keptMoved), "the stack with no lifetime of its own lasts 300");
   assert.equal(lifetime(keptMoved).goneAt, keptTiming.expiresTick);
 }));
 

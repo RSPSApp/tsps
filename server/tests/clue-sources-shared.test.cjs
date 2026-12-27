@@ -22,6 +22,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
+  core.RegionManager.init(); // the Barrows chest redraws the tunnels
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -114,6 +115,11 @@ const SOURCES = {
     const Vault = require("../plugins/minigames/tfa/Vault.FracturedArchive");
     return Vault.toEntries(drawing(() => Vault.rollLoot(p))).entries.map((item) => [item.id, item.amount]);
   }],
+  "Barrows chest": ["elite", "Clue scroll", (p) => taken(p, () => {
+    const Barrows = require("../plugins/minigames/Barrows.plugin")._test;
+    Object.assign(Barrows.getRun(p), { killed: [0], points: 0, chestOpen: true, looted: false });
+    drawing(() => Barrows.searchChest(p, 1));
+  })],
   "Tempoross casket": ["hard", "Clue scroll", (p) => taken(p, () => {
     const { Casket } = handlers(require("../plugins/minigames/tempoross/Rewards.Tempoross").attachRewards);
     const { CASKET } = require("../plugins/minigames/tempoross/Shared.Tempoross").ITEM;
@@ -153,7 +159,52 @@ const SOURCES = {
     PM.emitCustomEvent("npc-drops:roll", { player: p, drops });
     return drops.map((item) => [item.id, item.amount]);
   }],
+  "Barbarian Assault high gamble": ["elite", "Clue scroll", (p) => taken(p, () => {
+    const Points = require("../plugins/minigames/barbarianassault/Points.BarbarianAssault");
+    const Gambles = require("../plugins/minigames/barbarianassault/Gambles.BarbarianAssault");
+    Points.setQueenKilled(p, true);
+    Points.setWave(p, 10);
+    Points.addPoints(p, "attacker", 500);
+    // Past the rares, the first row, its lowest amount, the clue, no pet.
+    const draws = [0.5, 0, 0, 0, 0.99];
+    assert.equal(Gambles.gamble(p, "high", "attacker", () => draws.shift()).allowed, true);
+  })],
+  // Past the baguette, the first clue slot, the lowest tier.
+  "mystery box": ["easy", "Clue scroll", (p) => drawing(() => require("../plugins/npcs/random-events/MysteryBox.RandomEvents").roll(PM.createApi("RandomEvents"), p), 0.5, 12.5 / 15)
+    .map((item) => [item.id, item.amount])],
+  "reward casket": ["master", "Clue scroll", (p) => require("../plugins/treasuretrails/trails/Caskets.TreasureTrails")
+    .clueRewards(p, [{ itemId: core.ItemIdentifiers.CLUE_SCROLL_MASTER_, amount: 1, noted: false }]).map((drop) => [drop.itemId, drop.amount])],
+  "kingdom of Miscellania": ["easy", "Clue scroll", (p) => collectKingdom(p, 1)],
+  "ent seed": ["beginner", "Clue nest", (p) => taken(p, () => {
+    const ent = core.NPC.create(core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"), p.getLocation().clone());
+    const { registers } = core.ItemOnGroundManager;
+    core.ItemOnGroundManager.registers = () => {};
+    p.getInventory().adds(31018, 1);
+    try {
+      drawing(() => PM.emitItemOnNpc({ player: p, target: ent, item: new core.Item(31018), itemId: 31018,
+        definition: ent.getCurrentDefinition(p), npcId: ent.getContentId(p), slot: 0, handled: false }), 0.99);
+    } finally { core.ItemOnGroundManager.registers = registers; }
+  })],
 };
+
+/** Collects a kingdom that has gathered `clues` easy clues, and takes them out of the bank again. */
+function collectKingdom(p, clues) {
+  const { Common, Ghrim } = require("../plugins/world/ManagingMiscellania.plugin")._test;
+  const { gather } = Common;
+  if (!Common.ruler(p)) {
+    const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "throne_of_miscellania");
+    assert.equal(quest.complete(p, { scroll: false, announce: false }), true);
+  }
+  Common.gather = () => new Map([["clue", clues]]);
+  Common.save(p, { ...Common.freshKingdom(Common.today()), points: 100 });
+  try { assert.equal(Ghrim.collect(p), true); } finally { Common.gather = gather; }
+  const got = [];
+  for (let tab = 0; tab < core.Bank.TOTAL_BANK_TABS; tab++) {
+    for (const item of p.getBank(tab).getValidItems()) if (isClue(item.getId())) got.push([item.getId(), item.getAmount()]);
+    p.getBank(tab).resetItems();
+  }
+  return got;
+}
 
 const clueOf = (rolled, tier) => rolled.filter(([id]) => isClue(id) && nameOf(id).endsWith(`(${tier})`)).map(([id, amount]) => `${nameOf(id)} x${amount}`);
 
@@ -184,13 +235,22 @@ for (const [source, [tier, plain, roll]] of Object.entries(SOURCES)) {
   });
 }
 
-test("a raid clue the player can hold no more of is mentioned once, with the tier's warning on", (t) => {
-  const p = character(t, "quest");
-  p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_ELITE_, 2), false);
-  p.getPacketSender().sendVarbit(10724, 1);
-  SOURCES["Tombs of Amascut"][2](p);
-  assert.deepEqual(p.lines.filter((line) => /suspicion/.test(line)), ["You have a sneaking suspicion that you would have received an elite scroll box."]);
-});
+for (const source of ["Tombs of Amascut", "Barrows chest"]) {
+  test(`${source}: an elite clue the player can hold no more of is mentioned once, with the tier's warning on`, (t) => {
+    const p = character(t, "quest");
+    const suspicions = () => p.lines.filter((line) => /suspicion/.test(line));
+    p.getPacketSender().sendVarbit(10724, 1);
+    SOURCES[source][2](p);
+    assert.deepEqual(suspicions(), [], "one that is given is not");
+    p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_ELITE_, 2), false);
+    p.getPacketSender().sendVarbit(10724, 0);
+    SOURCES[source][2](p);
+    assert.deepEqual(suspicions(), [], "nor is one with the warning off");
+    p.getPacketSender().sendVarbit(10724, 1);
+    SOURCES[source][2](p);
+    assert.deepEqual(suspicions(), ["You have a sneaking suspicion that you would have received an elite scroll box."]);
+  });
+}
 
 test("the Rogues' chest gives its prayer potion in place of a clue past the cap", (t) => {
   const p = character(t, "quest");
@@ -485,3 +545,54 @@ for (const [place, hold] of Object.entries(WAITING)) {
     assert.deepEqual(allowed(), [false, 0], "one waiting and one held");
   });
 }
+
+/** The clue scroll warnings' varbits, All Settings 374-379. */
+const WARNING = { beginner: 10693, easy: 10694, medium: 10695, hard: 10723, elite: 10724, master: 10725 };
+const missedLine = (tier, form = "scroll box") => `You have a sneaking suspicion that you would have received ${/^e/.test(tier) ? "an" : "a"} ${tier} ${form}.`;
+const suspicionsOf = (p) => p.lines.filter((line) => /suspicion/.test(line));
+
+for (const source of ["Barbarian Assault high gamble", "mystery box", "reward casket", "kingdom of Miscellania", "ent seed"]) {
+  test(`${source}: a clue past the cap gives the tier's warning once, when it is on`, (t) => {
+    const [tier, , roll] = SOURCES[source];
+    const p = character(t, "quest");
+    const warn = (on) => p.getPacketSender().sendVarbit(WARNING[tier], on);
+    warn(1);
+    roll(p);
+    assert.deepEqual(suspicionsOf(p), [], "one that is given is not mentioned");
+    p.getInventory().add(new core.Item(core.ItemIdentifiers[`SCROLL_BOX_${tier.toUpperCase()}_`], 2), false);
+    warn(0);
+    roll(p);
+    assert.deepEqual(suspicionsOf(p), [], "nor is one with the warning off");
+    warn(1);
+    roll(p);
+    assert.deepEqual(suspicionsOf(p), [missedLine(tier)]);
+  });
+}
+
+test("a kingdom's collection gives the clues there is room for and mentions the rest once", (t) => {
+  const p = character(t, "quest");
+  p.getPacketSender().sendVarbit(WARNING.easy, 1);
+  assert.deepEqual(collectKingdom(p, 5), [[core.ItemIdentifiers.SCROLL_BOX_EASY_, 2]]);
+  assert.deepEqual(suspicionsOf(p), [missedLine("easy")]);
+});
+
+test("an ent seed's clue nest past the cap becomes another nest, after the warning", (t) => {
+  const p = character(t, null);
+  p.getPacketSender().sendVarbit(WARNING.beginner, 1);
+  p.getInventory().add(new core.Item(core.ItemIdentifiers.CLUE_SCROLL_BEGINNER_, 1), false);
+  const [[nest]] = SOURCES["ent seed"][2](p);
+  assert.ok([5074, 22798, 5070, 5071, 5072].includes(nest));
+  assert.deepEqual(suspicionsOf(p), [missedLine("beginner", "clue scroll")]);
+});
+
+test("a mystery box's missed clue is mentioned before the box's own line", (t) => {
+  // rsprox 235/941, tick 795.
+  const p = character(t, "quest");
+  p.getPacketSender().sendVarbit(WARNING.easy, 1);
+  p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_EASY_, 2), false);
+  p.getInventory().add(new core.Item(core.ItemIdentifiers.MYSTERY_BOX, 1), false);
+  const slot = p.getInventory().getItems().findIndex((item) => item?.getId() === core.ItemIdentifiers.MYSTERY_BOX);
+  drawing(() => PM.emitItemAction({ player: p, item: p.getInventory().getItems()[slot], itemId: core.ItemIdentifiers.MYSTERY_BOX, slot, clickType: 1,
+    option: "Open", interfaceId: core.Inventory.INTERFACE_ID, handled: false }), 0.5, 12.5 / 15);
+  assert.deepEqual(p.lines.slice(-2), [missedLine("easy"), "Inside the box you find absolutely nothing! What a shame."]);
+});

@@ -147,6 +147,33 @@ async function abortStopsMidRegion(): Promise<void> {
     assert.equal(served.length, 1, "aborting must stop after the in-flight chunk");
 }
 
+async function keepsCallerOrderInsteadOfFileOrder(): Promise<void> {
+    // Models sit later in the file than sounds. The caller asks for models first.
+    const modelStart = 40;
+    const soundStart = 8;
+    const regionSectors = 4;
+    const totalSize = (modelStart + regionSectors + 10) * Sector.SIZE;
+    const buffer = new SparseDat2(totalSize, false);
+    const presence = PresenceBitset.forSectorCount(Math.ceil(totalSize / Sector.SIZE), false);
+    const served = stubFetch(totalSize, 0x11);
+
+    await prefetchIndexRegions(
+        "cache.dat2",
+        buffer,
+        totalSize,
+        presence,
+        { queue: () => {} },
+        new Map([
+            [7, idxFile(modelStart, regionSectors)],
+            [4, idxFile(soundStart, regionSectors)],
+        ]),
+        [7, 4],
+    );
+
+    assert.equal(served[0].start, modelStart * Sector.SIZE, "models download before sounds");
+    assert.equal(served[served.length - 1].start, soundStart * Sector.SIZE, "sounds download last");
+}
+
 async function ignoresRegionsBeyondTheFile(): Promise<void> {
     const totalSize = 100 * Sector.SIZE;
     const buffer = new SparseDat2(totalSize, false);
@@ -174,6 +201,7 @@ async function main(): Promise<void> {
     await skipsChunksAlreadyPresent();
     await abortStopsMidRegion();
     await ignoresRegionsBeyondTheFile();
+    await keepsCallerOrderInsteadOfFileOrder();
     console.log("cache-prefetch tests passed");
 }
 

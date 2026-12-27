@@ -47,7 +47,7 @@
  *   weapon-slot item with a melee attack or strength bonus above its ranged attack bonus. No animation or graphic: none recorded.
  * - 71 talent_2h_melee_echos: a landed two-handed melee hit (accurate, damaging, not a special,
  *   not on a player) has a 5% chance to emit `league:pact-ranged-echo` { player, target, source:
- *   "melee" } (Ranged unit). The text makes the echo count as one from a bow, crossbow and thrown
+ *   "melee", hit } (Ranged unit). The text makes the echo count as one from a bow, crossbow and thrown
  *   weapon, so the crossbow echo pact's extra chance is added (ours: no capture of the sum).
  * - 66 talent_hit_restore_spec_energy: each melee hitsplat that deals damage restores N% energy.
  * - 26 talent_melee_distance_healing_chance: each melee attack (once per attack) and each Thorns
@@ -81,6 +81,7 @@
  *   is not one.
  */
 const Common = require("./Common.LeaguePacts");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const EFFECTS = {
   meleeDamage: "talent_percentage_melee_damage",
@@ -173,6 +174,8 @@ function slotDefinition(player, slot) {
 }
 
 const weapon = (player) => slotDefinition(player, core.Equipment.WEAPON_SLOT);
+/** The weapon a landing hit was made with. */
+const attackDefinition = (hit, player) => definition({ getId: () => attackWeaponId(hit, player) });
 const isLight = (item) => item !== null && item.getWeight() < LIGHT_WEIGHT;
 const isHeavy = (item) => item !== null && item.getWeight() >= LIGHT_WEIGHT;
 const isTwoHanded = (item) => item !== null && item.isDoubleHanded();
@@ -542,8 +545,8 @@ function meleeLanded(player, target, hit) {
   // The text makes the echo count as one from a bow, crossbow and thrown weapon: the crossbow
   // pact's extra chance applies to the two-handed melee echo too.
   const chance = Math.min(1, ECHO_CHANCE * echoes + value(player, "crossbowEcho") / 100);
-  if (!isTwoHanded(weapon(player)) || Math.random() >= chance) return;
-  api.emitCustomEvent(RANGED_ECHO_EVENT, { player, target, source: "melee" });
+  if (!isTwoHanded(attackDefinition(hit, player)) || Math.random() >= chance) return;
+  api.emitCustomEvent(RANGED_ECHO_EVENT, { player, target, source: "melee", hit });
 }
 
 function resolved({ attacker, target, hit }) {

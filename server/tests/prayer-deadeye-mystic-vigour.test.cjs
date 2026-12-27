@@ -17,6 +17,9 @@ const { Graphic } = require("../dist/game/model/Graphic");
 const { ChatType } = require("../dist/net/protocol/ClientProtocol");
 const { DialogueChainBuilder } = require("../dist/game/model/dialogues/builders/DialogueChainBuilder");
 const { ItemStatementDialogue } = require("../dist/game/model/dialogues/entries/impl/ItemStatementDialogue");
+const { ActionDialogue } = require("../dist/game/model/dialogues/entries/impl/ActionDialogue");
+const { DialogueManager } = require("../dist/game/model/dialogues/DialogueManager");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { Dialogue } = require("../dist/game/model/dialogues/entries/Dialogue");
 
 const plugin = require("../plugins/skills/PrayerUnlocks.plugin");
@@ -31,10 +34,12 @@ const MYSTIC_VIGOUR_UNLOCKED = 16098;
 const itemActions = new Map();
 let prayerDisabledHook = null;
 let prompt = null;
+/** True shows the server's own menu in place of recording it in `prompt`. */
+let nativePrompt = false;
 plugin.register({
   core: {
     PrayerData, PrayerHandler, ItemIdentifiers: ItemIds, Skill,
-    Animation, Graphic, ChatType, DialogueChainBuilder, ItemStatementDialogue,
+    Animation, Graphic, ChatType, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue,
   },
   persistAttribute() {},
   onPlayerLogin() {},
@@ -43,6 +48,7 @@ plugin.register({
   onItemAction(name, actions) { itemActions.set(name, actions); },
   emitCustomEvent() {},
   sendMultiChatboxPrompt(player, title, ...pairs) {
+    if (nativePrompt) return MultiChatboxPrompt.showPrompt("PrayerUnlocks", player, title, pairs);
     prompt = { title, options: [] };
     for (let i = 0; i < pairs.length; i += 2) prompt.options.push({ text: pairs[i], callback: pairs[i + 1] });
     return true;
@@ -87,6 +93,13 @@ function nativePlayer(t, { prayer = 99, attributes = {}, items = [] } = {}) {
   return { player, varbits, messages, sent, dialogues };
 }
 
+/** Continues the scroll's intro box, which opens the menu, and forgets it. */
+function continueIntro({ player, dialogues, sent }) {
+  dialogues.at(-1).getDialogues().get(1).send(player);
+  dialogues.length = 0;
+  sent.length = 0;
+}
+
 const vigour = { "prayer:mystic-vigour-unlocked": true };
 const deadeye = { "prayer:deadeye-unlocked": true };
 
@@ -97,7 +110,8 @@ test("the scrolls teach Deadeye and Mystic Vigour without locking Eagle Eye or M
     ["Mystic vigour prayer scroll", ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL, "prayer:mystic-vigour-unlocked", MYSTIC_VIGOUR_UNLOCKED,
       "Learn Mystic vigour", "<col=7f0000>Mystic <col=7f0000>Vigour</col>", 12020, 3229],
   ]) {
-    const { player, varbits, sent, dialogues } = nativePlayer(t, { items: [item] });
+    const fixture = nativePlayer(t, { items: [item] });
+    const { player, varbits, sent, dialogues } = fixture;
     for (const prayer of ["EAGLE_EYE", "MYSTIC_MIGHT"]) {
       const event = { player, prayer: PrayerData[prayer] };
       prayerDisabledHook(event);
@@ -106,7 +120,9 @@ test("the scrolls teach Deadeye and Mystic Vigour without locking Eagle Eye or M
     prompt = null;
     sent.length = 0;
     assert.equal(itemActions.get(name).Read({ player, itemId: item }), true);
-    assert.match(prompt.title, /archaic invocation of the gods/);
+    assert.equal(prompt, null, "the menu waits for the intro box");
+    continueIntro(fixture);
+    assert.equal(prompt.title, "This will consume the scroll.");
     prompt.options.find((option) => option.text === learn).callback();
     assert.equal(player.getAttribute(attribute), true, name);
     assert.equal(player.getInventory().contains(item), false, "the scroll is consumed");
@@ -126,13 +142,71 @@ test("the scrolls teach Deadeye and Mystic Vigour without locking Eagle Eye or M
 });
 
 test("the Deadeye / Mystic vigour scroll's Learn box shows the scroll with the learned line", (t) => {
-  const { player, dialogues } = nativePlayer(t, { items: [ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL] });
+  const fixture = nativePlayer(t, { items: [ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL] });
+  const { player, dialogues } = fixture;
   itemActions.get("Mystic vigour prayer scroll").Read({ player, itemId: ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL });
+  continueIntro(fixture);
   prompt.options.find((option) => option.text === "Learn Mystic vigour").callback();
   const entry = dialogues[0].getDialogues().get(0);
   assert.ok(entry instanceof ItemStatementDialogue);
   assert.equal(entry.getItemId(), ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL);
   assert.equal(entry.getText(), "You study the scroll and learn a new prayer: <col=7f0000>Mystic <col=7f0000>Vigour</col>");
+});
+
+test("the intro box, then the menu: only Learn uses the scroll, and only one of two", (t) => {
+  // rsprox 235/03398.txt [474]-[479]; Wiki, Transcript:Mystic vigour prayer scroll.
+  const SCROLL = ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL;
+  const BOX = 193 << 16;
+  const MENU = MultiChatboxPrompt.OPTIONS_WIDGET_ID;
+  const player = new Player(null);
+  let chatbox = -1;
+  const scripts = [];
+  const lines = [];
+  const sender = new Proxy({}, { get: (_target, name) => (...args) => {
+    if (name === "isChatboxInterface") return chatbox === args[0];
+    if (name === "getChatboxGroupId") return chatbox;
+    if (name === "sendChatboxInterface") chatbox = args[0];
+    if (name === "sendInterfaceRemoval") chatbox = -1;
+    if (name === "sendClientScript") scripts.push(args);
+    if (name === "sendTypedMessage") lines.push(args);
+    return sender;
+  } });
+  const manager = new DialogueManager(player);
+  t.mock.method(player, "getPacketSender", () => sender);
+  t.mock.method(player, "getDialogueManager", () => manager);
+  t.mock.method(player, "performAnimation", () => {});
+  t.mock.method(player, "performGraphic", () => {});
+  t.mock.method(player, "busy", () => false);
+  const inventory = [SCROLL, SCROLL];
+  t.mock.method(player, "getInventory", () => ({
+    contains: (id) => inventory.includes(id),
+    deleteNumber: (id) => inventory.splice(inventory.indexOf(id), 1),
+  }));
+  player.setRegistered(true);
+  player.getSkillManager().setMaxLevel(Skill.PRAYER, 99, false);
+  const read = () => itemActions.get("Mystic vigour prayer scroll").Read({ player, itemId: SCROLL });
+  const answer = (slot) => MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MENU, slot });
+  const learnt = () => player.getAttribute("prayer:mystic-vigour-unlocked") === true;
+
+  nativePrompt = true;
+  t.after(() => { nativePrompt = false; });
+  read();
+  assert.equal(chatbox, 193);
+  assert.deepEqual(lines, [[ChatType.MESBOX, "You can make out some faded words on the ancient parchment. "
+    + "It appears to be an archaic invocation of the gods! Would you like to absorb its power?"]]);
+  assert.equal(answer(1), false, "nothing to answer before the box is continued");
+  assert.equal(manager.handleResume(BOX, 0), true);
+  assert.equal(chatbox, 219);
+  assert.deepEqual(scripts.at(-1), [58, "This will consume the scroll.", "Learn Mystic vigour|Cancel"]);
+  assert.equal(answer(2), true);
+  assert.deepEqual([inventory.length, learnt()], [2, false], "Cancel keeps the scroll");
+
+  read();
+  manager.handleResume(BOX, 0);
+  assert.equal(answer(1), true);
+  assert.deepEqual([inventory.length, learnt()], [1, true], "Learn uses one scroll");
+  assert.equal(answer(1), false, "a second click on the menu does nothing");
+  assert.equal(inventory.length, 1);
 });
 
 test("below 62 / 63 Prayer the scroll can't be read, so Eagle Eye and Mystic Might stay (Wiki)", (t) => {
@@ -228,10 +302,12 @@ test("Deadeye needs 62 Prayer and Mystic Vigour 63 where their slot shows them (
 });
 
 test("learning Deadeye with Eagle Eye already on lights the Deadeye varbit", (t) => {
-  const { player, varbits } = nativePlayer(t, { items: [ItemIds.DEADEYE_PRAYER_SCROLL] });
+  const fixture = nativePlayer(t, { items: [ItemIds.DEADEYE_PRAYER_SCROLL] });
+  const { player, varbits } = fixture;
   PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.EAGLE_EYE);
   varbits.length = 0;
   itemActions.get("Deadeye prayer scroll").Read({ player, itemId: ItemIds.DEADEYE_PRAYER_SCROLL });
+  continueIntro(fixture);
   prompt.options.find((option) => option.text === "Learn Deadeye").callback();
   assert.deepEqual(varbits, [[DEADEYE_UNLOCKED, 1], [PRAYER_DEADEYE, 1]]);
 });

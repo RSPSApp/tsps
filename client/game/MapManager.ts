@@ -615,6 +615,23 @@ export class MapManager<T extends MapSquare> {
         return !!map?.canRender(frameCount) && (!map.farOnly || !this.requiresFullDetail(mapId));
     }
 
+    /** The near squares a view centred on the tile needs in full detail and that aren't resident, nearest first. */
+    squaresToPrepare(tileX: number, tileY: number, rangeTiles: number): { mapX: number; mapY: number }[] {
+        const reach = Math.min(rangeTiles, MapManager.SCENE_READY_RANGE_TILES) + CHUNK_SIZE;
+        const size = Scene.MAP_SQUARE_SIZE;
+        const squares: { mapX: number; mapY: number }[] = [];
+        for (let mapX = Math.floor((tileX - reach) / size); mapX <= Math.floor((tileX + reach) / size); mapX++) {
+            for (let mapY = Math.floor((tileY - reach) / size); mapY <= Math.floor((tileY + reach) / size); mapY++) {
+                if (mapX < 0 || mapY < 0 || mapX >= MapManager.MAX_MAP_X || mapY >= MapManager.MAX_MAP_Y) continue;
+                const id = getMapSquareId(mapX, mapY);
+                const resident = this.mapSquares.get(id);
+                if (!this.invalidMapIds.has(id) && (!resident || resident.farOnly)) squares.push({ mapX, mapY });
+            }
+        }
+        const distance = (square: { mapX: number; mapY: number }) => getMapDistanceSq(tileX, tileY, square.mapX, square.mapY);
+        return squares.sort((a, b) => distance(a) - distance(b));
+    }
+
     isWaitingForFullScene(frameCount: number): boolean {
         return this.streamingPolicy?.waitForVisible === true && !ClientState.inInstance &&
             !this.isTargetGridReady(frameCount);

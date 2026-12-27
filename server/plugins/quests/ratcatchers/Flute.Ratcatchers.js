@@ -185,7 +185,7 @@ module.exports = function attachFlute(api, { state, talk, Scenes, show }) {
       Scenes.controls(player, true, true);
       show.closeTabs(player);
       for (const rat of heralds.splice(0)) if (rat?.isRegistered?.()) api.removeNpc(rat);
-      player.getPacketSender().sendJingle(JINGLE);
+      player.getPacketSender().sendJingle(JINGLE, 35249);
       const rats = Array.from({ length: RATS }, (_, index) => {
         const rat = Scenes.actor(scene, RAT, [PIER[0] - 1 - index, PIER[1], 0], [PIER[0], PIER[1]]);
         rat?.setScriptedMovement(true);

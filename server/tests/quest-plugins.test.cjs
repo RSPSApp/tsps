@@ -12711,7 +12711,7 @@ test('WGS super truth serum starts the captive conversation only for its owner a
  const {api,player,removed}=movarioFixture(), handlers=[],played=[];
  let progress=300,carrying=true;
  api.onItemOnNpc=h=>handlers.push(h);
- player.getLocation=()=>new api.core.Location(2987,3343,0);
+ player.getLocation=()=>new api.core.Location(2988,3344,0);
  require('../plugins/quests/wgs/Fellowship.WhileGuthixSleeps')({...api.context,stage:()=>progress,held:()=>carrying,play:(p,id,v)=>played.push([id,v])});
  const target={getId:()=>13546,getOwner:()=>player},handler=handlers.at(-1);
  const attempt=(itemId=29531,npc=target)=>{const e={player,itemId,target:npc};handler(e);return e;};
@@ -12960,8 +12960,11 @@ test('normal Arclight hits spend charges and preserve infusion at zero; special 
  const equipment=[];equipment[t.api.core.Equipment.WEAPON_SLOT]=sword;t.player.getEquipment=()=>({getItems:()=>equipment,refreshItems(){}});t.player.isPlayer=()=>true;t.player.getAsPlayer=()=>t.player;
  t.api.core.CombatSpecial={getById:()=>({getCombatMethod:()=>special})};
  const hit=(accurate,damage,method=normal)=>({isAccurate:()=>accurate,getTotalDamage:()=>damage,getCombatType:()=>t.api.core.CombatType.MELEE,getCombatMethod:()=>method});
- for(const h of[hit(false,0),hit(true,0),hit(true,5,special)])t.arc._test.hitResolved({attacker:t.player,hit:h});assert.deepEqual(t.arc.state(sword),{charges:1,infusion:300});
- t.arc._test.hitResolved({attacker:t.player,hit:hit(true,5)});assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
+ const queue=h=>t.arc._test.hitQueued({player:t.player,hit:h}),land=h=>t.arc._test.hitResolved({attacker:t.player,hit:h});
+ for(const h of[hit(false,0),hit(true,0),hit(true,5,special)]){queue(h);land(h);assert.equal(sword.getId(),I.ARCLIGHT);assert.deepEqual(t.arc.state(sword),{charges:1,infusion:300});}
+ // The charge is paid on the attack's tick; the emptied sword turns inactive when that hit has landed.
+ const last=hit(true,5);queue(last);assert.equal(sword.getId(),I.ARCLIGHT);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
+ land(last);assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
 });
 
 test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Amlodd', () => {

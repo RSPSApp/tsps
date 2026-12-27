@@ -1,6 +1,7 @@
 /** Desert Treasure II - The Fallen Empire. */
 const { died, landing, onTheWay, staying, taken } = require("../../world/Landing");
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
+const { attackBonusType } = require("../../combat/effects/AttackWeapon");
 
 module.exports = function registerDesertTreasureII(api) {
   const MAX_STACK_AMOUNT = 0x7fffffff;
@@ -7193,7 +7194,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (!npc?.__dt2FinalFigure || !hit) return;
     const attacker = hit.getAttacker?.();
     if (attacker?.isPlayer?.() !== true) return;
-    const attackType = attacker.getAsPlayer?.().getFightType?.()?.getBonusType?.();
+    const attackType = attackBonusType(hit, attacker.getAsPlayer?.());
     if (!Number.isInteger(attackType)) return;
     const style = attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
     if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.()) {

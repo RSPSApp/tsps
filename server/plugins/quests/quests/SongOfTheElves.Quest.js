@@ -197,6 +197,9 @@ module.exports = function registerSongOfTheElves(api) {
   ];
   const CHEMICALS = [ItemIdentifiers.BLUE_LIQUID, ItemIdentifiers.GREEN_POWDER, ItemIdentifiers.CLEAR_LIQUID, ItemIdentifiers.RED_POWDER];
   const SULPHURIC_ACID = ItemIdentifiers.SULPHURIC_ACID;
+  const ELENA_CABINET = ObjectIdentifiers.CABINET_23; // sote_chemical_cabinet
+  /** A game message on the tick of the search (rsprox recording 1002577, revision 242, tick 398: before Biohazard). */
+  const ELENA_CABINET_NOTHING = "You search the cabinet but find nothing of interest.";
   const DISGUISE_BRIEFED = "song-of-the-elves:disguise-briefed";
   const ELENA_ESCAPE_PROGRESS = "song-of-the-elves:elena-escape-progress";
   const PRISON_ENTRY = 35791;
@@ -957,6 +960,7 @@ module.exports = function registerSongOfTheElves(api) {
       const chemical = Number(player.getAttribute(CHEMICAL_CHOICE)) || ItemIdentifiers.CLEAR_LIQUID;
       if (inventory.getAmount(chemical) === 0) inventory.adds(chemical, 1);
       player.setAttribute(CHEMICAL_CHOICE, 0);
+      event.box = { items: [chemical] }; // rsprox recording 1001293, tick 1511; the box for a swapped chemical is ours
       if (chemical === ItemIdentifiers.CLEAR_LIQUID && currentChapter(player) === 2) {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 24);
         player.getPacketSender().sendVarbit(9016, 24);
@@ -3924,17 +3928,23 @@ module.exports = function registerSongOfTheElves(api) {
   }
 
   function chemicalCabinetSteps(steps) {
-    // The Wiki's other chemical options say "above"; all four share the first option's handout.
+    // The Wiki's other chemical options say "above"; all four share the first option's handout. Each of its branches ends
+    // the search: the second, for a player who holds a chemical, would otherwise be judged again with the one just taken.
     return steps.map(step => step.type === "choice" ? { ...step,
+      prompt: "Which would you like to take?", // rsprox recording 1001293, tick 1508
       options: step.options.map((option, index) => index < CHEMICALS.length
-        ? { ...option, steps: step.options[0].steps } : option),
+        ? { ...option, steps: step.options[0].steps.map((branch) => ({ ...branch, steps: [...branch.steps, { type: "end" }] })) }
+        : option),
     } : step);
   }
+  /** Elena's cabinet at 2590,3337: her chemicals while she is to be freed, nothing at any other time. */
   function searchElenaCabinet(event) {
     const player = event?.player;
-    const loc = event?.location;
-    if (!player || currentChapter(player) !== 2 || quest.isComplete(player)) return false;
-    if (loc && (loc.x < 2588 || loc.x > 2597 || loc.y < 3328 || loc.y > 3342)) return false;
+    if (!player || event.objectId !== ELENA_CABINET) return false;
+    if (currentChapter(player) !== 2 || quest.isComplete(player)) {
+      player.sendMessage(ELENA_CABINET_NOTHING);
+      return true;
+    }
     return startTranscript(api, player, 0, PAGE, "freeing-elena-searching-her-cabinet", chemicalCabinetSteps);
   }
 

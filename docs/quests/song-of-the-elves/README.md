@@ -40,6 +40,14 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   A player who finished Otto's planting lesson needs no seed dibber, and is still shown using one (Wiki,
   Song of the Elves, Trivia); ours asked for one. The refusals without a dibber and before Elena has
   prepared the patch are ours.
+- **fixed** (2026-12-27) Making the inversion potion. All three steps are answered on the tick of the click
+  with sound 2608 (rsprox 236/911323, world 514, ticks 4939, 4944 and 4948). The old crystal is ground with
+  animation 364 and "You grind the crystal into dust." (a filterable message). The elder cadantine in the
+  vial of water, and the dust in that, play animation 363 and say nothing. Each product takes the slot of
+  the crystal, the vial or the unfinished potion, and the finished potion gives 5 Herblore experience (as
+  the Wiki's Inversion potion page). Ours only swapped the items, into the first free slot, with a line of
+  its own each time and no experience. Only the clicks herb on vial and dust on potion are recorded: the
+  same slot for the reverse clicks is ours.
 
 ## Runs
 

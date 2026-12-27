@@ -682,35 +682,28 @@ function modifyHit({ npc, hit }) {
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);
 }
 
-const GHOSTLY_THRALLS = new Set([10878, 10879, 10880]);
-const ghostlyThralls = new WeakMap();
-
-/** "magic:thrall-attack": a player's new thrall only attacks after the last one's hits have landed. */
-function thrallAttacks({ player, thrall }) {
-  ghostlyThralls.set(player, GHOSTLY_THRALLS.has(thrall.getId()));
-}
-
 /**
- * "combat:locked-damage": damage a player deals her outside an attack passes no hit hook, so it is counted here: what
- * counts as theirs (a Flask of Fervour's explosion: 237/01156 ticks 29567 and 29569, 9 off her last hitpoints each) and
- * a thrall's hits, which come off her shield (227/00555 ticks 417-419, 618-619; Wiki, her page: immunethrall = No) and
- * charge the totems, a ghostly one's twice as fast (Wiki, The Nightmare/Strategies; 227/00555 ticks 448-462, by 4 and 6).
- * She is immune to recoil and Vengeance (docs/vengeance.md).
+ * "combat:locked-damage": damage a player deals her outside an attack of their own passes no hit hook, so it is counted
+ * here: what counts as theirs (a Flask of Fervour's explosion: 237/01156 ticks 29567 and 29569, 9 off her last hitpoints
+ * each) and the attacks of a thrall, a Leagues Guardian or a Minion, which have a style. Those come off her shield (227/00555
+ * ticks 417-419, 618-619; Wiki, her page: immunethrall = No; Minion: "will deal damage to targets which are immune to
+ * thralls") and charge the totems, magic such as a ghostly thrall's twice as fast (Wiki, The Nightmare/Strategies;
+ * 227/00555 ticks 448-462, by 4 and 6). She is immune to recoil and Vengeance (docs/vengeance.md).
  */
 function directDamage({ target, hit }) {
   const fight = fightOf(target);
-  const thrall = hit.getOrigin() === "thrall";
-  if (!fight || hit.isReflected() || !(thrall || hit.creditsItsSource())) return;
-  const source = hit.getSource();
+  const style = hit.getAttackStyle();
+  const attack = style !== undefined;
+  if (!fight || hit.isReflected() || !(attack || hit.creditsItsSource())) return;
   const pending = {
-    getAttacker: () => source,
+    getAttacker: () => hit.getSource(),
     getHits: () => [hit],
     getTotalDamage: () => hit.getDamage(),
-    getCombatType: () => (thrall && ghostlyThralls.get(source) ? Common.core.CombatType.MAGIC : null),
+    getCombatType: () => style,
     updateTotalDamage() {},
   };
   if (target === fight.boss) fight.hitBoss(pending, false);
-  else if (thrall && Number.isInteger(target.__nightmareTotem)) Totems.hit(fight, target, pending);
+  else if (attack && Number.isInteger(target.__nightmareTotem)) Totems.hit(fight, target, pending);
 }
 
 /** Phosani's perfection task allows damage from husks and weakened parasites. */
@@ -765,7 +758,6 @@ function attachFight(api) {
   api.registerNpcCombatOption("Charge", npcs.totems.flatMap(({ ready, charged }) => [ready, charged]));
   api.onNpcHitModify(modifyHit);
   api.onCustomEvent("combat:locked-damage", directDamage);
-  api.onCustomEvent("magic:thrall-attack", thrallAttacks);
   api.onCombatHitResolved(hitResolved);
   api.onCombatHitRoll(crushOnMinions);
   api.onCanAttack(canAttack);

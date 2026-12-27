@@ -1,6 +1,7 @@
 import { ActorPresentation } from '../../../model/ActorPresentation';
 import { HitMask } from './HitMask';
 import type { Mobile } from '../../../entity/impl/Mobile';
+import type { CombatType } from '../CombatType';
 
 /** A hit queued past the NPC hit-modify hooks: see `HitDamage.setOrigin`. */
 export type HitDamageOrigin = "thrall" | "recoil" | "vengeance";
@@ -342,6 +343,22 @@ export class HitDamage {
 
     public getOrigin(): HitDamageOrigin | null {
         return this.origin;
+    }
+
+    /**
+     * The style of an attack queued straight to the target by a player's thrall, guardian or minion, for content where
+     * the style matters (the Nightmare's totems take magic twice). Undefined for every other hit: an ordinary attack's
+     * style is its PendingHit's.
+     */
+    private attackStyle: CombatType | undefined;
+
+    public setAttackStyle(style: CombatType | undefined): HitDamage {
+        this.attackStyle = style;
+        return this;
+    }
+
+    public getAttackStyle(): CombatType | undefined {
+        return this.attackStyle;
     }
 
     /**

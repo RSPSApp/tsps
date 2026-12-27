@@ -2468,6 +2468,7 @@ const SHAREABLE = {
  * "potions:share" `{ player, slot, kind, targets }` from the Lunar share spells: the potion in
  * `slot` gives one dose to each eligible nearby target while it has doses, and the caster drinks one free.
  * Sets `valid` and `apply` (run once the spell is paid for), or `message` when it can't be shared.
+ * Everyone given a dose, the caster included, gets a "potions:shared-dose" `{ player, name }`, not "potions:drunk".
  */
 function sharePotion(request) {
   const { player, slot, kind, targets } = request;
@@ -2500,6 +2501,7 @@ function sharePotion(request) {
     let current = entry;
     for (const target of sharers) {
       current.potion.effect(target);
+      pluginApi.emitCustomEvent("potions:shared-dose", { player: target, name: entry.potion.name });
       target.sendMessage(`${player.getDisplayName()} shares a dose of ${entry.potion.name} with you.`);
       const next = POTION_BY_ITEM_ID.get(current.replacementId);
       player.getInventory().setItem(slot, new Item(current.replacementId, current.replacementId === NO_EMPTY_ITEM ? 0 : 1, item.getMeta()));
@@ -2507,6 +2509,7 @@ function sharePotion(request) {
       current = next;
     }
     entry.potion.effect(player);
+    pluginApi.emitCustomEvent("potions:shared-dose", { player, name: entry.potion.name });
     player.getInventory().refreshItems();
   };
 }

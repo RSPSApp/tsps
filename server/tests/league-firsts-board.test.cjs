@@ -44,7 +44,7 @@ test("each league's board, as placed, is read by a real click from the courtyard
   const Common = require("../plugins/modes/league/Common.LeagueMode");
   const { _test } = require("../plugins/modes/league/Records.LeagueMode");
   core.RegionManager.loadMapFiles(3223, 3211);
-  for (const [type, id, x, y] of [[2, 37482, 3225, 3212], [4, 49995, 3223, 3211]]) {
+  for (const [type, id, x, y] of [[2, 37482, 3225, 3212], [4, 49995, 3223, 3211], [5, 55874, 3223, 3211]]) {
     const mocked = t.mock.method(Common, "worldLeague", () => type);
     _test.placeBoard();
     const player = character(t, type);

@@ -429,3 +429,13 @@ while its slot still holds it, so the exit's fade plays out.
 
 Not done: synth 154 during a bind (live plays it after some clicks and not others; no rule found), the area sound `-1`,
 and the engine's player hurt voice.
+## Bots
+
+`boss_fighter` with `boss: "the-whisperer"` fights by the facts in `Facts.Whisperer.js` (`sdk.data.server.bossFight("The Whisperer")`), with the fragment in
+its bag and a staff, against which she has next to no defence. It goes by ring of shadows, walks through Lassar and in at the doorway, and disturbs the Odd
+Figure. It prays by what flies, steps out of the tentacles' lines (`rays`) and breaks her binding with an ice spell (`grasp`). Her specials
+(`specials`, `Whisper.BotScripts.js`) it knows by their announcement: it crosses over (`realm`) to tread on the light leeches and none of the dark, to see how
+long each column still stands and hide behind one that does for each screech, and to silence the souls a set at a time. The expert kit (Tumeken's shadow,
+ancestral) kills her in about 330 to 420 ticks.
+
+Her countdown over a special is a bar of its own: a script reads it in an NPC's `bars`, and `hitpoints` stays her health.

@@ -5,6 +5,8 @@
 
 const Aura = require("./Aura.BotScripts");
 const Stun = require("./Stun.BotScripts");
+const Siege = require("./Siege.BotScripts");
+const Whisper = require("./Whisper.BotScripts");
 const Cues = require("./Cues.BotScripts");
 const Phases = require("./Phases.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
@@ -87,10 +89,16 @@ const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.
 /** The map tile the player stands on: in a lair that is a copy of the map (an instance), the tile it copies. */
 const mapTile = (sdk) => sdk.client.read.getTemplateTile() ?? sdk.client.read.getPlayer();
 
+/** The same for a boss with a second lair under the first (`realm`), tile for tile: the one of the first it lies under. */
+function lairTile(sdk, { realm }) {
+  const map = mapTile(sdk);
+  return realm && sdk.client.read.getVarbit(realm.varbit) === 1 ? { ...map, x: map.x - realm.offset } : map;
+}
+
 /** The boss with its places where they are for this player: moved along when its lair is a copy of the map. */
 function placed(sdk, boss) {
   const at = sdk.client.read.getPlayer();
-  const map = mapTile(sdk);
+  const map = lairTile(sdk, boss);
   if (boss.lairs) {
     const lair = boss.lairs.find((bounds) => within(bounds, map)) ?? boss.lairs[0];
     return { ...boss, lair, floor: lair, centre: lair.centre };
@@ -114,7 +122,7 @@ function placed(sdk, boss) {
  * Whether the player is in the boss's lair. One laid over open ground (`exit.shows`) covers the same tiles as the world outside
  * it: its way out is there only inside.
  */
-const inLair = (sdk, boss) => (boss.lairs ?? [boss.lair]).some((lair) => within(lair, mapTile(sdk)))
+const inLair = (sdk, boss) => (boss.lairs ?? [boss.lair]).some((lair) => within(lair, lairTile(sdk, boss)))
   && (!boss.exit?.shows || !!sdk.client.read.findNearbyLoc(boss.exit.object, { radius: EXIT_SIGHT, option: boss.exit.option }));
 
 /** Whether a quest's boss is gone for this player: their quest list shows the quest complete. */
@@ -632,6 +640,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
     shelter: boss.shelter ? around.find((npc) => npc.id === boss.shelter.npc) : null,
     callers: boss.row ? around.filter((npc) => boss.row.styles[npc.id]) : [],
     sweepers: boss.sweeps ? around.filter((npc) => boss.sweeps[npc.id]) : [],
+    strikers: boss.rays ? around.filter((npc) => npc.id === boss.rays.npc) : [],
     bursters: boss.burster ? around.filter((npc) => npc.name === boss.burster.npc && npc.hitpoints > 0) : [],
     covers: boss.cover ? objects.filter((loc) => boss.cover.objects?.includes(loc.id)) : [], blocked,
     otherSign: !!boss.cover?.unless && around.some((npc) => npc.id === boss.cover.unless),
@@ -645,6 +654,9 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const place = form && `${main.id}@${main.x},${main.y}`;
   if (form?.takesTurns && visit.place !== place) visit.memory.styles = [];
   if (form) visit.place = place;
+  // In the form it comes to blows in, between what still flies.
+  const grasping = !!main && !!boss.grasp && [main.id, main.shownId].includes(boss.grasp.form);
+  if (grasping) boss = { ...boss, restingStyle: boss.grasp.style };
   const plan = main && boss.phases ? phasePlan(boss, visit, main) : null;
   if (plan) boss = { ...boss, nextStyle: Phases.turnStyle(plan.now, visit.memory.styles.at(-1)) };
   if (visit.killedAt === tick) {
@@ -687,6 +699,22 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const pruning = boss.minionWeapon && minions.length > 0 && !visit.leaving;
   if (pruning ? wieldFor(sdk, boss.minionWeapon) : !(boss.forms && visit.wounded && !visit.leaving) && !form && Supplies.wearAgain(sdk, state.worn)) return;
 
+  if (grasping && !visit.leaving && queries.attackDelay(read.self()) <= 1 && Cues.inReach(me, main, main.size, SPELL_REACH)) {
+    const spell = boss.grasp.spells.find((name) => queries.canCast(read.self(), name));
+    if (spell && clickDue(visit, "grasp", tick, boss.grasp.every)) {
+      write.spellOnNpc(main.index, spell);
+      return;
+    }
+  }
+  const special = boss.specials && Whisper.current(visit, boss.specials, read.getChat({ limit: 30 }), tick, skill, random);
+  if (special && !visit.leaving) {
+    // From where it shelters it shoots on.
+    const idle = () => {
+      if (main && Cues.inReach(me, main, boss.size, reach) && attackDue(sdk, visit, me, main, tick)) write.interactNpc(main.index, "Attack");
+      return true;
+    };
+    if (Whisper.play({ sdk, boss, visit, special, me, tick, around, blocked, clickDue, idle })) return;
+  }
   if (boss.stun && main && !visit.leaving && stunned(sdk, boss, visit, { main, me, tick, reach, blocked })) return;
   const striding = Cues.mustKeepMoving(visit.memory, tick);
   // What is thrown at where it stands takes long enough for a shot between two steps.

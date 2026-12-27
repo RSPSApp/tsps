@@ -9779,8 +9779,8 @@
                 "prayer:rigour-unlocked": true
               },
               "varbits": {
-                "5646": 2,
-                "5451": 1
+                "5451": 1,
+                "5646": 2
               }
             }
           },
@@ -11185,6 +11185,357 @@
               "attributes": {
                 "ring-of-shadows:unlocked": 4,
                 "prayer:rigour-unlocked": true
+              },
+              "spellbook": "ancient"
+            }
+          },
+          {
+            "params": {
+              "boss": "the-whisperer",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 99,
+                "defence": 99,
+                "attack": 75
+              },
+              "equipment": [
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 10000
+                  }
+                },
+                "Ancestral hat",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Tormented bracelet",
+                "Eternal boots",
+                "Magus ring"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                [
+                  "Death rune",
+                  100
+                ],
+                [
+                  "Water rune",
+                  300
+                ],
+                [
+                  "Blood rune",
+                  50
+                ],
+                "Blackstone fragment",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Chaos rune",
+                  2000
+                ],
+                [
+                  "Death rune",
+                  2000
+                ],
+                [
+                  "Water rune",
+                  5000
+                ],
+                [
+                  "Blood rune",
+                  1000
+                ]
+              ],
+              "varbits": {
+                "15126": 48
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 8,
+                "prayer:augury-unlocked": true
+              },
+              "spellbook": "ancient"
+            }
+          },
+          {
+            "params": {
+              "boss": "the-whisperer",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 85,
+                "defence": 85
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Mage's book",
+                "Ahrim's hood",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ahrim's robetop",
+                "Ahrim's robeskirt",
+                "Barrows gloves",
+                "Infinity boots",
+                "Seers ring (i)"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                [
+                  "Death rune",
+                  100
+                ],
+                [
+                  "Water rune",
+                  300
+                ],
+                [
+                  "Blood rune",
+                  50
+                ],
+                "Blackstone fragment",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Chaos rune",
+                  2000
+                ],
+                [
+                  "Death rune",
+                  2000
+                ],
+                [
+                  "Water rune",
+                  5000
+                ],
+                [
+                  "Blood rune",
+                  1000
+                ]
+              ],
+              "varbits": {
+                "15126": 48
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 8,
+                "prayer:augury-unlocked": true
+              },
+              "spellbook": "ancient"
+            }
+          },
+          {
+            "params": {
+              "boss": "the-whisperer",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 80,
+                "defence": 80
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Unholy book",
+                "Mystic hat",
+                "Amulet of glory(4)",
+                "Mystic robe top",
+                "Mystic robe bottom",
+                "Mystic gloves",
+                "Mystic boots"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                [
+                  "Death rune",
+                  100
+                ],
+                [
+                  "Water rune",
+                  300
+                ],
+                [
+                  "Blood rune",
+                  50
+                ],
+                "Blackstone fragment",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Chaos rune",
+                  2000
+                ],
+                [
+                  "Death rune",
+                  2000
+                ],
+                [
+                  "Water rune",
+                  5000
+                ],
+                [
+                  "Blood rune",
+                  1000
+                ]
+              ],
+              "varbits": {
+                "15126": 48
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 8,
+                "prayer:augury-unlocked": true
               },
               "spellbook": "ancient"
             }

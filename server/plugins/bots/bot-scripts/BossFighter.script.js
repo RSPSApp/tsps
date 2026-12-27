@@ -70,6 +70,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/vardorvis.json"),
   require("./boss-fighter/data/duke-sucellus.json"),
   require("./boss-fighter/data/leviathan.json"),
+  require("./boss-fighter/data/the-whisperer.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -235,7 +236,7 @@ async function enter(ctx, boss) {
   const { sdk, params, state, log } = ctx;
   const { read, write, queries, actions } = sdk.client;
   const { entrance } = boss;
-  if (!entrance.object && !entrance.item && !entrance.npc) {
+  if (!entrance.object && !entrance.item && !entrance.npc && !entrance.step) {
     await walkTo(ctx, entrance.inside, 1, boss.name);
     return undefined;
   }
@@ -252,6 +253,7 @@ async function enter(ctx, boss) {
     const item = entrance.item && read.getInventory().find((held) => held.name === entrance.item);
     const way = entrance.object && read.findNearbyLoc(entrance.object, entrance.item ? {} : { option });
     if (entrance.npc) askIn(sdk, entrance, option);
+    else if (entrance.step) write.walk(entrance.step.x, entrance.step.y, false);
     else if (item && way) write.useItemOnLoc(item.slot, way.x, way.y, way.id);
     else if (item) write.useItem(item.slot, option);
     // A lever someone just pulled has no options until it is up again.

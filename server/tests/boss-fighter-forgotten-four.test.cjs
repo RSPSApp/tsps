@@ -205,3 +205,74 @@ test("the Leviathan: from its blast only a rock of the same rain shelters", () =
   const { x, y } = memory.shelter;
   assert.ok(Leviathan.covered(arena.centre, [x, y], new Set([Leviathan.key([fresh.x, fresh.y])])), `${x},${y}`);
 });
+
+// ---- The Whisperer ----
+
+const Whisper = require("../plugins/bots/bot-scripts/boss-fighter/Whisper.BotScripts");
+const whisperer = require("../plugins/player-sdk/data/server.json").bossFights["The Whisperer"];
+const open = () => false;
+
+test("the Whisperer's facts name her specials as the game announces them", () => {
+  const visit = {};
+  const said = (text, tick) => [{ text: `${text} and more`, tick }];
+  const { specials } = whisperer;
+  for (const [index, kind] of Object.keys(specials).entries()) {
+    const at = 100 + index * 100;
+    const special = Whisper.current(visit, specials, said(specials[kind].says, at), at, SHARP, () => 0);
+    assert.deepEqual([special.kind, special.at], [kind, at]);
+    assert.equal(Whisper.current(visit, specials, said(specials[kind].says, at), at + specials[kind].over + 1, SHARP, () => 0), null, "over");
+  }
+});
+
+test("a column that wears out is kept for the screech it still stands at", () => {
+  const columns = [[0, 60], [4, 20], [8, 40], [40, 60], [44, 20]].map(([x, hp], index) => ({ index, x, y: 0, hp }));
+  const standing = new Map(columns.map(({ index, hp }) => [index, hp]));
+  const plan = Whisper.columnPlan(columns, standing, 3, 20, { x: 0, y: 4 }).map(({ index }) => index);
+  assert.deepEqual(plan, [1, 2, 0], "20, then 40, then 60, all near one another");
+  const unseen = Whisper.columnPlan(columns, new Map(), 3, 20, { x: 0, y: 4 });
+  assert.ok(unseen[0], "one it never saw the strength of is good for one screech");
+});
+
+test("it runs past a dark leech, not over it, and treads on every light one", () => {
+  const dark = new Set(["1,0", "1,1", "3,2"]);
+  const memory = { ...Cues.newMemory(), pools: dark };
+  const light = [{ x: 2, y: 0 }, { x: 4, y: 2 }, { x: 2, y: 3 }].map((tile) => ({ ...tile, z: 0 }));
+  let me = { x: 0, y: 0, z: 0 };
+  const left = new Set(light.map(({ x, y }) => `${x},${y}`));
+  for (let tick = 0; tick < 20 && left.size; tick++) {
+    const order = Whisper.treadOrder(me, light.filter(({ x, y }) => left.has(`${x},${y}`)));
+    const next = Whisper.carefulStep(memory, { me, to: order[0], blocked: open });
+    const far = Math.max(Math.abs(next.x - me.x), Math.abs(next.y - me.y));
+    assert.ok(far <= 2 && !dark.has(`${next.x},${next.y}`));
+    // Every tile the server might run it over on the way is clean.
+    if (far === 2) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const [x, y] = [me.x + dx, me.y + dy];
+      if ((dx || dy) && Math.max(Math.abs(next.x - x), Math.abs(next.y - y)) === 1) assert.ok(!dark.has(`${x},${y}`), `over ${x},${y}`);
+    }
+    me = next;
+    left.delete(`${me.x},${me.y}`);
+  }
+  assert.equal(left.size, 0);
+});
+
+test("souls are silenced a set at a time, the smallest first", () => {
+  const { sets } = whisperer.specials.souls;
+  const chants = ["Mors!", "Vita!", "Mors!", "Vita!", "Mors!"];
+  const souls = chants.map((_, index) => ({ index, distance: index }));
+  const told = new Map(chants.map((chant, index) => [index, chant]));
+  assert.equal(Whisper.soulToSilence(souls, sets, new Map(), null), null, "none has said whose it is");
+  assert.equal(chants[Whisper.soulToSilence(souls, sets, told, null).index], "Vita!");
+  assert.equal(Whisper.soulToSilence(souls, sets, told, 2).index, 2, "the one it is on");
+});
+
+test("a tentacle strikes through where the player stood, also one that comes up under a number seen before", () => {
+  const memory = Cues.newMemory();
+  const step = (tick, me, strikers) => Cues.remember(memory, whisperer, { tick, myIndex: 0, projectiles: [], graphics: [], me, strikers }, { ...SHARP, reactionTicks: [0, 0], mistakePercent: 0 }, () => 0.5);
+  step(10, { x: 10, y: 10, z: 0 }, [{ index: 7, id: 12208, x: 13, y: 13, size: 3 }]);
+  assert.equal(Cues.landsOnIn(memory, { x: 10, y: 10 }, 10), 3);
+  assert.equal(Cues.landsOnIn(memory, { x: 13, y: 13 }, 10), 3);
+  assert.equal(Cues.landsOnIn(memory, { x: 11, y: 10 }, 10), null);
+  step(14, { x: 11, y: 10, z: 0 }, []);
+  step(15, { x: 11, y: 10, z: 0 }, [{ index: 7, id: 12208, x: 14, y: 5, size: 3 }]);
+  assert.equal(Cues.landsOnIn(memory, { x: 11, y: 10 }, 15), 3);
+});

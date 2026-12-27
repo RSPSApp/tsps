@@ -1,0 +1,16 @@
+{
+  "id": "the-whisperer",
+  "name": "The Whisperer",
+  "npc": "The Whisperer",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom",
+    "Chromium ingot",
+    "Siren's staff",
+    "Bellator vestige",
+    "Shadow quartz",
+    "Awakener's orb"
+  ]
+}

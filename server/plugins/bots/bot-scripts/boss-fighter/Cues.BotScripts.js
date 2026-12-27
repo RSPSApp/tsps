@@ -113,7 +113,7 @@ const SHAPES = {
 };
 
 /** Adds what the client shows now to the memory and forgets what has landed. `me` and `bodies` (the boss) are for its wind-ups, `pools` the objects that hurt whoever stands on them, `bursters` the living helpers that burst by the player, `callers` the row that attacks one after another. */
-function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [], bursters = [], callers = [], sweepers = [], markers = [], shelter = null, covers = [], otherSign = false, blocked = () => false }, skill, random = Math.random) {
+function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [], bursters = [], callers = [], sweepers = [], markers = [], strikers = [], shelter = null, covers = [], otherSign = false, blocked = () => false }, skill, random = Math.random) {
   memory.pools = new Set(pools.map(({ x, y }) => `${x},${y}`));
   const firstSight = (key) => {
     if (memory.seen.has(key)) return false;
@@ -226,8 +226,9 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   }
   // One that throws a blade over the floor: every tile of its lane from when the blade gets there.
   // They come and go so fast that the next one can go by the number of the last: new is one that was not there the tick before.
-  const standing = new Set([...sweepers, ...markers].map((npc) => `${npc.index}:${npc.id}`));
-  const comesUp = (npc) => !memory.standing.has(`${npc.index}:${npc.id}`);
+  // One that stands still where it comes up is known by its place too.
+  const nameOf = (npc) => `${npc.index}:${npc.id}${strikers.includes(npc) ? `@${npc.x},${npc.y}` : ""}`;
+  const comesUp = (npc) => !memory.standing.has(nameOf(npc));
   for (const npc of sweepers.filter(comesUp)) {
     const sweep = boss.sweeps[npc.id];
     for (const { tiles, after } of lane(boss, npc, sweep)) falls(tick, sweep.landsAfter + after, tiles, 1);
@@ -237,7 +238,13 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     const mark = boss.marks[npc.id];
     falls(tick, mark.landsAfter, mark.cone ? coneTiles(boss, npc, mark.cone) : bodyTiles(npc, npc.size ?? 1), mark.lasts, inBeat(memory, `m${npc.id}@${npc.x},${npc.y}`, tick, mark.beat));
   }
-  memory.standing = standing;
+  // One that strikes along a line, from the middle of its body through where the player stood as it came up.
+  for (const npc of me ? strikers.filter(comesUp) : []) {
+    const middle = { x: npc.x + ((npc.size ?? 1) - 1) / 2, y: npc.y + ((npc.size ?? 1) - 1) / 2 };
+    const [dx, dy] = [Math.sign(me.x - middle.x), Math.sign(me.y - middle.y)];
+    falls(tick, boss.rays.landsAfter, Array.from({ length: boss.rays.length }, (_, step) => `${middle.x + dx * (step + 1)},${middle.y + dy * (step + 1)}`));
+  }
+  memory.standing = new Set([...sweepers, ...markers, ...strikers].map(nameOf));
   memory.falling.push(...showers.values());
   for (const attack of memory.attacks) {
     if (attack.counted || attack.noticedAt > tick) continue;

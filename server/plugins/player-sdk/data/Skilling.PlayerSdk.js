@@ -103,6 +103,11 @@ class QueriesDataSkilling {
    * or later with another. A `keepMoving` animation that `pauses` leaves time for a shot between two steps. An `arena` that comes `first` is climbed into before the boss is there.
    * `stun`: once its attacks fly no longer than `flies` ticks, and `above` that share of its hitpoints, one of the `spells` stuns it, which the game `says`, for as long as it `lasts`: only a blow
    * from behind it hurts it then, so far `back` from its middle and no more than so far `aside`. `aura`: near this NPC (`reach` tiles from its middle) prayers hold again; its middle walks `round` that rectangle.
+   * `realm`: a second lair under the first, tile for tile (`offset` along x, its `varbit` at 1 while there), crossed to with an `item`'s `option` while the player holds that id of it.
+   * `rays`: an NPC that strikes the `length` tiles from its middle through where the player stood as it came up, `landsAfter` ticks later. `grasp`: in this `form` it holds the player fast and
+   * comes to blows (`style`) unless one of the `spells` hits it. An entrance with a `step` is a tile to walk onto.
+   * `specials`: attacks the game `says` are coming, each `over` so many ticks later: `leeches` (the `light` ones to tread on, the `dark` ones not, both told apart in the realm), a `screech` to stand
+   * behind `columns` for (`blasts`: on which ticks; each takes `wear` of what a column has, which its `bar` shows in the realm; `until` when the item works), `souls` to silence by `sets`, known by what each `says`.
    * `struggle`: an `interface` over the game that holds the player while bits of its `varp` are set: a click on the component of each frees them.
    * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
    * An exit that is `shut` opens only once the boss is dead.

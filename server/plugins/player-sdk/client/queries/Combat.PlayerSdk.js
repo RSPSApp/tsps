@@ -22,9 +22,6 @@ function chosenStyle(weaponInterface, view) {
   return Object.values(weaponInterface.getFightType?.() ?? {}).find((type) => type.getChildId() === chosen) ?? null;
 }
 
-/** The ticks a bite or a dose keeps the next one from going down. */
-const CONSUME_TICKS = 3;
-
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesCombat {
   /**

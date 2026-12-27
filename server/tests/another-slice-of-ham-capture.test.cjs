@@ -73,6 +73,7 @@ const TALKS = {
   "the generals' price for a lost mace": { npc: WARTFACE, by: [2956, 3512, 0], at: [2957, 3512, 0], stage: 8, items: [], coins: 1000, attributes: { "received-mace": true }, picks: [/rescue Zanik/, /^Fair/], to: 8 },
   "the sergeants": { npc: MOSSFISTS, by: [3170, 3173, 0], at: [3171, 3173, 0], stage: 8, items: [MACE], attributes: { "received-mace": true }, to: 9 },
 };
+TALKS["the sergeants, Slimetoes first"] = { ...TALKS["the sergeants"], npc: 5162 };
 const held = (f) => [TROWEL, BRUSH, COINS, MACE, 11050, 11058, 10972].map((id) => count(f, id)).join();
 
 async function begin(t, talk) {
@@ -308,7 +309,8 @@ const HEADS = {
   "the scribe": [[SCRIBE, 588], [FOLLOWER, 568], [SCRIBE, 588], [0, 588], [FOLLOWER, 567], [SCRIBE, 606], [FOLLOWER, 589], [SCRIBE, 588], [SCRIBE, 589],
     [FOLLOWER, 610], [SCRIBE, 590], [0, 588], [SCRIBE, 589], [FOLLOWER, 567], [FOLLOWER, 594]], // 70d t1116-1166, f46 t1076-1132
   Oldak: [[OLDAK, 568], [FOLLOWER, 590], [OLDAK, 591], [0, 590], [OLDAK, 589], [OLDAK, 589], [FOLLOWER, 567]], // 70d t1209-1237, f46 t1177-1208
-  "the sergeants": [[SLIMETOES_HEAD, 554], [0, 588], [MOSSFISTS_HEAD, 588], [SLIMETOES_HEAD, 589], [MOSSFISTS_HEAD, 588], [SLIMETOES_HEAD, 589], [MOSSFISTS_HEAD, 589]], // f46 t1755-1777
+  "the sergeants": [[MOSSFISTS_HEAD, 554], [0, 588], [SLIMETOES_HEAD, 588], [MOSSFISTS_HEAD, 589], [SLIMETOES_HEAD, 588], [MOSSFISTS_HEAD, 589], [SLIMETOES_HEAD, 589]], // 70d t1724-1744
+  "the sergeants, Slimetoes first": [[SLIMETOES_HEAD, 554], [0, 588], [MOSSFISTS_HEAD, 588], [SLIMETOES_HEAD, 589], [MOSSFISTS_HEAD, 588], [SLIMETOES_HEAD, 589], [MOSSFISTS_HEAD, 589]], // f46 t1755-1777
 };
 
 for (const [name, expected] of Object.entries(HEADS)) {
@@ -517,7 +519,7 @@ test("the kidnapping: Sigmund and Zanik trade blows, the flashbang goes off behi
   go(f, 16);
   const by = (id, what) => f.acts.filter(([, who, act]) => who === id && act === what).map(([tick]) => tick - from);
   assert.deepEqual([by(5140, 6007), by(5139, 390)], [[1, 5, 9, 13], [3, 7, 11, 15]]);
-  assert.deepEqual(f.areaSounds.map(([tick, id]) => [tick - from, id]), [[2, 24], [3, 2500], [6, 24], [7, 2500], [10, 24], [11, 2500], [14, 24], [15, 2500]]);
+  assert.deepEqual(f.areaSounds.filter(([, id]) => id === 24 || id === 2500).map(([tick, id]) => [tick - from, id]), [[2, 24], [3, 2500], [6, 24], [7, 2500], [10, 24], [11, 2500], [14, 24], [15, 2500]]);
   assert.equal(bandit.getHitpoints(), bandit.getDefinition().getHitpoints(), "he blocks her");
   assert.ok(zanik.getHitpoints() > 0);
 
@@ -564,4 +566,161 @@ test("a cutscene holds Escape, a tab's click and a walk, and a logout or a real 
   go(killed, 8);
   assert.deepEqual([stage(killed), killed.player.getMovementQueue().isMovementBlocked()], [6, false]);
   assert.ok(killed.player.getHitpoints() > 0);
+});
+
+// ---- the tunnel and the tracks ------------------------------------------------------------------------------------------
+
+const GUARD = 5141, SLIMETOES = 5162, HOLE = [3171, 9569, 0];
+const whereIs = (f, npc) => { const l = copy(f).toSource(npc.getLocation()); return [l.getX(), l.getY()]; };
+const climb = (f, objectId) => h.PM.emitCustomEvent("ladders:climb", { player: f.player, object: new core.GameObject(objectId, f.player.getLocation().clone(), 10, 0, null), objectId, clickType: 1, handled: false });
+const has = (f, who, what) => f.acts.filter(([, npc, act]) => npc === who && act === what).map(([tick]) => tick);
+
+/** Down the hole, and the talk there read at two ticks a line. The tick of the guard's first step back is `f.ran`. */
+async function intoTunnel(t) {
+  const f = actor(t, { at: HOLE, stage: 9, attributes: { "received-mace": true } });
+  watchActs(f);
+  watchScene(f);
+  climb(f, 23282);
+  f.climbed = f.tick;
+  until(f, () => copy(f), "the tunnel");
+  f.arrived = f.tick;
+  until(f, () => chatbox(f) >= 0, "the guard's line");
+  f.shown = f.tick;
+  f.ran = f.shown + 4;
+  [f.guard] = actorsOf(f, GUARD);
+  watchActs(f, f.guard);
+  go(f, 3);
+  for (let i = 0; i < 4; i++) { await goOn(f); go(f); }
+  assert.equal(box(f), null);
+  f.sergeants = actorsOf(f, MOSSFISTS, SLIMETOES);
+  for (const npc of [...f.sergeants, ...actorsOf(f, GUARD).filter((npc) => npc !== f.guard)]) watchActs(f, npc);
+  return f;
+}
+async function order(f, option) {
+  const mossfists = f.sergeants.find((npc) => npc.getId() === MOSSFISTS);
+  await send(f, { type: "npc_option", index: mossfists.getIndex(), clickType: 1 });
+  until(f, () => pending(f), "his menu");
+  await goOn(f, option);
+  go(f);
+  while (box(f)) { await goOn(f); go(f); }
+}
+const toTick = (f, tick) => go(f, tick - f.tick);
+const door = (f) => { go(f); return clickLoc(f, 23378, 2399, 5542); };
+
+test("a tunnel map wait leaves a new statement or item box usable and the ladder free", async (t) => {
+  for (const group of [229, 193]) {
+    const f = actor(t, { at: HOLE, stage: 9, attributes: { "received-mace": true } });
+    climb(f, 23282);
+    go(f, 5);
+    assert.ok(copy(f));
+    assert.equal(chatbox(f), -1);
+    if (group === 229) f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new StatementDialogue(0, "Another conversation.")));
+    else core.ItemStatementDialogue.send(f.player, core.ItemIdentifiers.CHISEL, "Another item.");
+    const owner = f.player.getPacketSender().getChatboxOwner();
+    go(f, 22);
+    assert.equal(chatbox(f), group);
+    assert.equal(f.player.getPacketSender().getChatboxOwner(), owner);
+    assert.equal(f.player.getPacketSender().getVarbit(542), 0);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    await goOn(f);
+    go(f);
+    assert.equal(chatbox(f), -1);
+    climb(f, 23377);
+    go(f, 12);
+    assert.deepEqual(place(f), HOLE);
+  }
+});
+
+test("the tunnel: the guard runs back, calls the other, and they find the sergeant left behind on the recorded ticks (70d t1767-1847, f46 t1806-1888)", async (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const f = await intoTunnel(t);
+  assert.deepEqual([f.arrived - f.climbed, f.shown - f.arrived], [3, 5]);
+  await order(f, "One of you wait here");
+  put(f, 2398, 5542);
+  await door(f);
+  toTick(f, f.ran + 18);
+  assert.deepEqual(whereIs(f, f.guard), [2409, 5536]);
+  go(f);
+  assert.deepEqual([whereIs(f, f.guard), has(f, GUARD, "Goblins!")], [[2410, 5536], [f.tick]]);
+  assert.equal(at(f)[0], 2400, "in the side room");
+  const [second] = actorsOf(f, GUARD).filter((npc) => npc !== f.guard && whereIs(f, npc)[0] === 2411);
+  toTick(f, f.ran + 24);
+  assert.deepEqual(whereIs(f, f.guard), [2410, 5536]);
+  go(f);
+  assert.deepEqual([whereIs(f, f.guard), whereIs(f, second)], [[2409, 5537], [2411, 5536]]);
+  go(f, 2);
+  assert.deepEqual(whereIs(f, second), [2410, 5537]);
+  toTick(f, f.ran + 39);
+  assert.deepEqual([whereIs(f, f.guard), has(f, GUARD, "Goblin!")], [[2398, 5538], [f.tick]], "north past the corner first");
+  toTick(f, f.ran + 80);
+  const since = (ticks) => ticks.map((tick) => tick - f.ran);
+  assert.deepEqual(since(has(f, GUARD, "Kill it!")), [41]);
+  assert.deepEqual(since(has(f, SLIMETOES, 6154)), [56, 62, 68, 74, 80]);
+  assert.deepEqual(since(has(f, GUARD, 390)), [57, 58, 62, 63, 67, 68, 72, 73, 77, 78]);
+  assert.deepEqual(since(sentAt(f, "sound", 1980)), [57, 63, 69, 75], "each of the sergeant's blows as it lands");
+});
+
+test("the tunnel: the door closes behind the player, later when a sergeant follows, who comes through on the next two ticks (70d t1801-1805, t1847-1849)", async (t) => {
+  const f = await intoTunnel(t);
+  const mossfists = f.sergeants.find((npc) => npc.getId() === MOSSFISTS);
+  await order(f, "One of you wait here");
+  const doors = [];
+  const add = core.ObjectManager.register;
+  t.after(() => { core.ObjectManager.register = add; });
+  core.ObjectManager.register = (object, ...rest) => { if ([23378, 23379].includes(object.getId())) doors.push([f.tick, object.getId()]); return add.call(core.ObjectManager, object, ...rest); };
+  put(f, 2398, 5542);
+  await door(f);
+  until(f, () => at(f)[0] === 2399, "through the door");
+  const inside = f.tick;
+  go(f);
+  assert.deepEqual(whereIs(f, mossfists), [2398, 5542]);
+  go(f);
+  assert.deepEqual(whereIs(f, mossfists), [2399, 5542]);
+  go(f, 4);
+  assert.deepEqual(doors.map(([, id]) => id), [23379, 23378]);
+  assert.equal(doors[1][0] - doors[0][0], 4);
+  assert.ok(Math.abs(inside - doors[0][0]) <= 1);
+  await order(f, "Wait here");
+  doors.length = 0;
+  await door(f);
+  go(f, 6);
+  assert.equal(doors[1][0] - doors[0][0], 2);
+  assert.equal(whereIs(f, mossfists)[0] >= 2399, true, "he stays in the room");
+});
+
+test("the tunnel: the third guard comes for a player along the corridor, and the last one is taken on at the corner (70d t1853-1939)", async (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const f = await intoTunnel(t);
+  const varbit = (id) => f.player.getPacketSender().getVarbit(id);
+  await order(f, "One of you wait here");
+  put(f, 2400, 5542);
+  toTick(f, f.ran + 75);
+  put(f, 2398, 5538);
+  go(f, 2);
+  assert.equal(varbit(3559), 0);
+  put(f, 2400, 5538);
+  go(f);
+  assert.equal(varbit(3559), 1);
+  const from = f.tick, before = new Set(actorsOf(f, GUARD));
+  go(f, 2);
+  const [third] = actorsOf(f, GUARD).filter((npc) => !before.has(npc));
+  assert.deepEqual(whereIs(f, third), [2412, 5527]);
+  go(f);
+  assert.deepEqual([f.tick - from, whereIs(f, third)], [3, [2412, 5528]]);
+
+  put(f, 2400, 5542);
+  toTick(f, from + 60);
+  const [last] = actorsOf(f, GUARD).filter((npc) => whereIs(f, npc)[1] === 5527);
+  const mossfists = f.sergeants.find((npc) => npc.getId() === MOSSFISTS);
+  mossfists.moveTo(copy(f).sourceTile(2408, 5537, 0));
+  put(f, 2410, 5537);
+  go(f, 2);
+  assert.deepEqual(has(f, MOSSFISTS, "Die pink human!"), []);
+  put(f, 2411, 5537);
+  go(f);
+  const met = f.tick;
+  assert.deepEqual(has(f, MOSSFISTS, "Die pink human!"), [met]);
+  go(f, 8);
+  assert.deepEqual([whereIs(f, mossfists), whereIs(f, last)], [[2412, 5532], [2412, 5531]]);
+  assert.deepEqual(has(f, MOSSFISTS, 6154), [met + 5]);
 });

@@ -253,6 +253,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const HAND_IN_ACTION_ID = "slice-hand-in"; // added by handInSteps, one per artefact
   const ANCIENT_MACE_SPECIAL_ID = "ancient_mace";
 
+  /** The heads of the sergeants' lines, whichever of them says it (rsprox.com 70d75f90 t1724-1744, f46dc501 t1755-1777). */
+  const SERGEANT_HEADS = [554, 588, 589, 588, 589, 589];
   /** Live's line for stage 9; the Wiki's transcript stops one short of it. */
   const DISTRACT_LINE = "We distract guards for you. If we see them, we attack them so you get past while we fighting!";
 
@@ -640,15 +642,25 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     event.speakerId = opposed ? (red ? GREEN_GOBLIN_NPC_IDS : RED_GOBLIN_NPC_IDS).values().next().value : event.npcId;
   }
 
+  /**
+   * The sergeants take turns, the one talked to first (rsprox.com 70d75f90 t1723 Mossfists, f46dc501 t1754 Slimetoes): the
+   * transcript was written down with Slimetoes.
+   */
+  function sergeantLines(npcId, steps) {
+    const lines = [...steps, { type: "line", speaker: "Sergeant Mossfists", text: DISTRACT_LINE }];
+    const [first, second] = npcId === NpcIdentifiers.SERGEANT_MOSSFISTS ? ["Sergeant Mossfists", "Sergeant Slimetoes"] : ["Sergeant Slimetoes", "Sergeant Mossfists"];
+    let said = 0;
+    return lines.map((step) => (step.speaker
+      ? { ...step, speaker: step.speaker === "Sergeant Slimetoes" ? first : second, expression: SERGEANT_HEADS[said++] } : step));
+  }
+
   function talkSergeant(event) {
     const { player, npcId, npc } = event;
     if (!SERGEANT_NAMES.has(npcId)) return false;
     if (scenes.stateOf(player)) return tunnel.talkToSergeant(player, npc) ? undefined : false;
     const stage = stageOf(player);
     if (stage === STAGE.KIDNAPPED) {
-      talks.play(player, npcId, "talking-to-the-sergeants-in-the-lumbridge-swamp", { npc, select: (steps) => [
-        ...steps, { type: "line", speaker: "Sergeant Mossfists", text: DISTRACT_LINE, speaker_ids: [NpcIdentifiers.SERGEANT_MOSSFISTS] },
-      ] });
+      talks.play(player, npcId, "talking-to-the-sergeants-in-the-lumbridge-swamp", { npc, select: (steps) => sergeantLines(npcId, steps) });
       return;
     }
     if (stage !== STAGE.TUNNEL) return false;

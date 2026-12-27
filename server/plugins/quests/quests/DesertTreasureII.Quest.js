@@ -7127,7 +7127,7 @@ module.exports = function registerDesertTreasureII(api) {
 
   function talkRamarno({ player: p, npcId }) {
     if (!inChapter(p, "whisperer")) return false;
-    // His own talk first, about the forge (varbit 12068 from 1 to 2, rsprox 1636, tick 3169): he answers questions once a player has heard it.
+    // His own talk first, about the forge (varbit 12068 from 1 to 2, rsprox recording 1636 (revision 226), tick 3169): he answers questions once a player has heard it.
     if ((Number(p.getAttribute("quest.below_ice_mountain.met-ramarno")) || 0) < 2) return false;
     talk(p, npcId, "the-whisperer-talking-to-ramarno");
   }

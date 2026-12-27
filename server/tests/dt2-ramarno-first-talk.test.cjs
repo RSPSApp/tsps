@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/dt2-ramarno-first-talk.test.cjs
-// Desert Treasure II's Whisperer chapter: Ramarno explains his forge first (varbit 12068 from 1 to 2, rsprox 1636, tick 3169) to a player who
+// Desert Treasure II's Whisperer chapter: Ramarno explains his forge first (varbit 12068 from 1 to 2, rsprox recording 1636 (revision 226), tick 3169) to a player who
 // finished Below Ice Mountain without asking about it, and answers the chapter's questions after that.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

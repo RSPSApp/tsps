@@ -32,8 +32,11 @@ const TALKS = {
   "the dog in her den": [{ stage: 25, at: X.DEN }, npc(16504), []],
   "the den, seen": [{ stage: 30, at: X.DEN }, npc(16504), []],
   "after the first puppy": [{ stage: 50, at: X.COOKS, items: () => [DOGS()[0]] }, npc(16504), []],
+  "the dog who follows": [{ stage: 55, at: X.COOKS }, npc(16505), []],
   goblins: [{ stage: 55, at: X.GOBLINS }, npc(16523), []],
   "the goblins, empty-handed": [{ stage: 60, at: X.GOBLINS }, npc(16524), []],
+  "the goblins' trade": [{ stage: 65, at: X.GOBLINS, items: () => [I.STUFFED_DOG] }, npc(16523), []],
+  "the second puppy": [{ stage: 70, at: X.GOBLINS }, npc(16516), []],
   "Talia, after two": [{ stage: 75 }, npc(16486), []],
   "Talia, long after": [{ stage: 60 }, npc(16486), []],
   "Talia, after the quest": [{ stage: 120 }, npc(16486), []],
@@ -125,6 +128,65 @@ test("each thing in the den is a box, and marked as the second box shows", async
   }
   assert.equal(h.stage(f), 30);
   assert.equal(text(f), "I think I'm starting to understand what's got you so upset.");
+});
+
+test("she barks at the bank every six ticks and mutters in her den every ten", async (t) => {
+  for (const [stage, at_, words, every] of [[15, X.BANK, "Bark bark", 6], [25, X.DEN, "Mrrph", 10]]) {
+    const f = actor(t, { stage, at: at_ });
+    tick(f, 45);
+    const barks = f.log.filter(([, kind, id, said]) => kind === "say" && id === 16504 && said === words).map(([when]) => when);
+    assert.ok(barks.length >= 3);
+    assert.deepEqual(barks.slice(1).map((when, i) => when - barks[i]), Array(barks.length - 1).fill(every));
+  }
+});
+
+test("the dog who follows: the client's follower and its item until the goblins go, and neither den flag", async (t) => {
+  const f = actor(t, { stage: 50, at: X.COOKS, items: [I.STRAY_PUPPY] });
+  await click(f, 16504);
+  await until(f, says("The stray dog barks in the direction"));
+  const varp = (id) => f.player.getPacketSender().getVarp(id);
+  const dog = own(f, 16505);
+  assert.deepEqual([h.stage(f), varp(447), varp(448)], [55, (16505 << 16) | dog.getIndex(), 34601]);
+  assert.deepEqual([varbit(f, 15897), varbit(f, 15898)], [0, 0]);
+  for (const stage of [60, 65, 66]) {
+    h.quest().setStage(f.player, stage);
+    assert.equal(varp(448), 34601, `stage ${stage}`);
+  }
+  await until(f, (it) => !h.shown(it));
+  await click(f, 16505, 5);
+  assert.equal(text(f), "I need to do something else. Can you wait for me at your den?");
+  assert.deepEqual([varp(447), varp(448), varbit(f, 15897)], [-1, -1, 1]);
+  assert.deepEqual(spot(own(f, 16504)), [3197, 3414]);
+});
+
+test("the goblins' puppy: a click opens the recorded line, down with its Continue and in the pack a tick later", async (t) => {
+  const f = actor(t, { stage: 70, at: X.GOBLINS });
+  await click(f, 16516);
+  assert.equal(text(f), "They're finally gone. Come with us, little guy. We'll keep you safe.");
+  await goOn(f);
+  const from = f.tick;
+  assert.deepEqual([f.animations.at(-1), f.log.findLast(([, kind]) => kind === "say").slice(2)], [{ tick: from, id: 827 }, [16516, "Yop yop!"]]);
+  assert.equal(pack(f, I.STRAY_PUPPY_2), 0);
+  tick(f);
+  assert.deepEqual([h.stage(f), pack(f, I.STRAY_PUPPY_2)], [75, 1]);
+});
+
+test("the goblins' puppy with a full pack, and moved off as it is picked up: not taken, and there to be taken later", async (t) => {
+  const f = actor(t, { stage: 70, at: X.GOBLINS, items: Array(28).fill(I.BRONZE_DAGGER) });
+  await click(f, 16516);
+  await goOn(f);
+  assert.equal(text(f), "You don't have enough inventory space to pick up the stray puppy.");
+  assert.deepEqual([h.stage(f), pack(f, I.STRAY_PUPPY_2)], [70, 0]);
+  await goOn(f);
+  f.player.getInventory().deleteNumber(I.BRONZE_DAGGER, 5);
+  await click(f, 16516);
+  await goOn(f);
+  await AWAY["a move by the server"](f);
+  tick(f, 4);
+  assert.deepEqual([h.stage(f), pack(f, I.STRAY_PUPPY_2)], [70, 0]);
+  go(f, X.GOBLINS);
+  await click(f, 16516);
+  await until(f, (it) => h.stage(it) === 75);
 });
 
 test("the stuffed dog is made with its recorded sound, and the needle and thread are kept", async (t) => {
@@ -251,6 +313,21 @@ test("a craft uses the very grain and fur that were clicked, or nothing", async 
     const f = await craft(t, I.BEAR_FUR, [I.FUR, I.GRAIN]);
     await choose(f, "Yes.");
     assert.deepEqual([I.STUFFED_DOG, I.BEAR_FUR, I.FUR, I.GRAIN].map((id) => pack(f, id)), [1, 0, 1, 1]);
+  });
+});
+
+test("the goblins' puppy is not taken by a pick-up that something has come over since its Continue", async () => {
+  const ways = Object.fromEntries([...Object.entries(CHATS), ...Object.entries(WINDOWS)].map(([kind, [show]]) => [kind, show]));
+  for (const [way, over] of Object.entries({ ...ways, "a step": (f) => f.player.moveTo(new core.Location(at(f)[0], at(f)[1] + 1, 0)) })) for (const down of [0, 1]) await each(async (t) => {
+    const f = actor(t, { stage: 70, at: X.GOBLINS });
+    await click(f, 16516);
+    await X.proceed(f);
+    tick(f, down); // 1: the player is down already, and the puppy comes on the next tick
+    if (down) assert.equal(f.animations.at(-1)?.id, 827);
+    over(f);
+    tick(f, 5);
+    assert.deepEqual([h.stage(f), pack(f, I.STRAY_PUPPY_2)], [70, 0], `${way}, ${down} ticks after`);
+    if (WINDOWS[way]) assert.ok(WINDOWS[way][1](f), way);
   });
 });
 

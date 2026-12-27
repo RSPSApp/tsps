@@ -221,11 +221,13 @@ function logout(f) {
 }
 
 /** The player's save, written and read again as the server's files are, on a new login. `last`: what an older save holds. */
-function relog(t, f, last = {}) {
+function relog(t, f, last = {}, extra = {}) {
   const { PlayerSave } = require("../../dist/game/entity/impl/player/persistence/PlayerSave");
   const codec = new (require("../../plugins/persistence/JsonPlayerPersistence.plugin").JsonPlayerPersistence)();
   for (const [key, value] of Object.entries(last)) f.player.setAttribute(key, value);
-  const written = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  const save = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec)));
+  Object.assign(save.attributes, extra);
+  const written = JSON.stringify(save);
   const next = actor(t, { at: [...at(f), 0], login: false, done: [] });
   next.player.setAttribute("a-ruff-situation:stage-version", undefined); // set with the actor's stage
   codec.hydratePlayerSave(JSON.parse(written, codec.reviver.bind(codec))).applyToPlayer(next.player);

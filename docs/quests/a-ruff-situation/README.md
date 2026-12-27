@@ -26,7 +26,7 @@ Two recordings of the whole quest are public, both revision 243 on normal worlds
 [A](https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1971&to=3482#t1971) (2026-12-12, world 566, ticks
 1971 to 3482) and [B](https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=300&to=1780#t300) (2026-12-22,
 world 426, ticks 300 to 1780). Where they differ it says so.
-The code is `server/plugins/quests/quests/ARuffSituation.Quest.js`.
+The code is `server/plugins/quests/quests/ARuffSituation.Quest.js`, with the parts named below in `server/plugins/quests/ruff/`.
 
 **Boxes.** A shows 255 chat boxes with words and B 254, the same but for one line only A's player clicked for (A t2320); three of
 them come twice, so 252 and 251 without the repeats. Each repeat is a talk the player closed and began again: by a click on the dog (A t2587
@@ -47,18 +47,32 @@ that one of them also has, by the same side.
 
 **The den.** Each thing is one box, and what it shows a second one, which sets its flag (A t2327 to t2360, B t666 to t697).
 
+**The dog who follows.** Varps 447 and 448 name her from stage 55 until the goblins are gone at 70 (A t2601 to t2944), with neither 15897
+nor 15898 set. She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
+talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
+
+**Limits of this part.** The guided walks, other private scenes, combat, hand-in and public shelter are still main's.
+A walk and another click after the third rescue can stall at stage 105. The uninterrupted route test credits both kills directly.
+The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
+The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
+The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
+
 **Ours, with no public recording:**
 
-- Every way out of a talk but a walk and another click. It ends when its player dies, teleports, is moved or is in a forced move, or when
-  another chat or window opens; what is still on screen does nothing then.
-- A craft's menu makes something only of the very grain and fur that were clicked, still in their slots.
+- Scoped dialogue checks movement and replacement windows before continuing. Adoption and pet release have separate handlers.
+- The craft choice checks the grain and fur objects in their clicked slots. The stuffed dog consumes those slots immediately.
+  Grain only triggers the pouch menu. Shared Leather Crafting takes four furs by id two ticks later and can spend different copies.
+  Moving the same object away and back between checks is invisible.
 - The words of every refusal, reminder and talk the two runs did not have are the Wiki's.
+- A dismissed dog waits in her den with varbit 15897 set: the name (`dogq_stray_follower`) and the cache's NPC 16503 suggest it.
+- At stage 66 the goblins resume after the gift. Before the fourth tick of the fade, interruption leaves the gift resumable. Once the goblins have left, the puppy is available.
+  A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
 
 ## Runs
 
 ### 2026-10-30 · agent · claude-haiku-5-5
 
-- **Source:** full start-to-finish run on the `Tester` account from `upstream/main` `f4d1ea6cb`, after the 2026-10-25 pass. The quest's own file had not changed since that pass; this run was made because shared transcript and chatbox code changed on 2026-10-30.
+- **Source:** full start-to-finish run from `upstream/main` `f4d1ea6cb`, after the 2026-10-25 pass. The quest's own file had not changed since that pass; this run was made because shared transcript and chatbox code changed on 2026-10-30.
 - **Start:** fresh (varbit 15889 = 0, varp 5742 = 0, empty inventory).
 - **Setup declared:** coins (100), grain, needle, thread and bear fur for the stuffed dog. Bear fur was supplied rather than taken from a grizzly drop.
 - **Stages:** 0 → 5 (Talia) → 10 (Gertrude's "Gertrude.") → 15 (Gertrude's lost dogs) → 20 (dog leads) → 25 (den) → 30–35 (three den inspections) → 40 (cook scene) → 50 (first puppy) → 55 → 60 (goblin plan) → 65 (stuffed dog) → 75 (goblin trade, second puppy) → 80 (third search) → 85 (outlaw scene) → 90 (both outlaws killed) → 95 (rescue) → 120 (shelter handover).

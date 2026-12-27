@@ -289,7 +289,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const REDEEMED_LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.redeemed_lamps";
   const BIRD_ATTRIBUTE = "the-path-of-glouphrie:terrorbird";
   const MONOLITH_ATTRIBUTE = "the-path-of-glouphrie:monoliths";
-  const LAMP_VARBITS = [15305, 15306, 15307, 15308]; // pog_strength/slayer/thieving/magic_lamp
+  /** pog_strength/slayer/thieving/magic_lamp: 1 once that lamp is used (rsprox 1694 ticks 4407 to 4414), not as it is given. */
+  const LAMP_VARBITS = [15305, 15306, 15307, 15308];
+  const LAMP_SOUND = 2655;
   const BIT_BOWL_EXAMINED = 1 << 0;
   const BIT_CHIME = 1 << 1;
   const BIT_GATE = 1 << 2;
@@ -512,7 +514,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     sendVarbit(player, VARBIT_LONGRAMBLE_DONE, hasBit(player, BIT_LONGRAMBLE_MET) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, hasBit(player, BIT_LONGRAMBLE_TRADED) ? 1 : 0);
     sendVarbit(player, VARBIT_KING_BOLREN_DONE, hasBit(player, BIT_BOLREN_DONE) ? 1 : 0);
-    LAMP_VARBITS.forEach((varbitId, index) => sendVarbit(player, varbitId, lampCount(player) > index ? 1 : 0));
+    LAMP_VARBITS.forEach((varbitId, index) => sendVarbit(player, varbitId, (redeemedLampBits(player) >> index) & 1));
   }
 
   // ==========================================================================
@@ -608,33 +610,46 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       }
       inventory.adds(LAMP_ITEM_IDS[index], 1);
       if (!previouslyGranted) setLampCount(player, index + 1);
-      sendVarbit(player, LAMP_VARBITS[index], 1);
     }
   }
 
+  /** Rubbing a lamp asks first (rsprox 1694 ticks 4405 to 4414). */
   function handleLampAction(event) {
     const { player, itemId, slot } = event;
     const reward = LAMP_XP.get(itemId);
     if (!reward) return false;
     event.handled = true;
-    const lampIndex = LAMP_ITEM_IDS.indexOf(itemId);
-    if (lampIndex !== -1 && (redeemedLampBits(player) & (1 << lampIndex)) !== 0) {
+    if (lampRedeemed(player, itemId)) {
       player.sendMessage("You have already claimed this experience.");
       return true;
     }
+    talks.ask(player, `Use the lamp to receive ${lampExperience(reward)}?`, () => useLamp(player, itemId, slot));
+    return true;
+  }
+
+  const lampExperience = ({ amount, label }) => `${amount.toLocaleString("en-US")} ${label} experience`;
+
+  function lampRedeemed(player, itemId) {
+    return (redeemedLampBits(player) & (1 << LAMP_ITEM_IDS.indexOf(itemId))) !== 0;
+  }
+
+  /** The lamp rubbed must still be in its slot when the question is answered. */
+  function useLamp(player, itemId, slot) {
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== itemId || lampRedeemed(player, itemId)) return;
+    const reward = LAMP_XP.get(itemId), lampIndex = LAMP_ITEM_IDS.indexOf(itemId);
     const manager = player.getSkillManager();
     const before = manager.getExperience(reward.skill);
     manager.addExperiences(reward.skill, reward.amount);
     if (manager.getExperience(reward.skill) === before) {
       player.sendMessage("Your experience cannot be increased right now.");
-      return true;
+      return;
     }
-    player.getInventory().deleteAtSlot(slot, 1);
-    if (lampIndex !== -1) {
-      player.setAttribute(REDEEMED_LAMPS_ATTRIBUTE, redeemedLampBits(player) | (1 << lampIndex));
-    }
-    player.sendMessage(`You rub the lamp and gain ${reward.amount.toLocaleString("en-US")} ${reward.label} experience.`);
-    return true;
+    inventory.deleteAtSlot(slot, 1);
+    player.setAttribute(REDEEMED_LAMPS_ATTRIBUTE, redeemedLampBits(player) | (1 << lampIndex));
+    sendVarbit(player, LAMP_VARBITS[lampIndex], 1);
+    player.getPacketSender().sendSound(LAMP_SOUND);
+    talks.showBox(player, new StatementDialogue(0, `<col=0000ff>Your wish has been granted!</col><br>You have been awarded ${lampExperience(reward)}!`));
   }
 
   // ==========================================================================

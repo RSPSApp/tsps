@@ -42,6 +42,10 @@ const useOn = (itemId, objectId, [ox, oy]) => async (f) => {
   for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
 };
 const look = (f) => h.clickObject(f, BOWL, [2793, 4256]);
+const rub = async (f) => {
+  await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(SLAYER_LAMP), itemId: SLAYER_LAMP, widgetId: 149 << 16, option: "Rub" });
+};
+const LAMP = { at: HOUSE, stage: 50, items: [SLAYER_LAMP], attributes: { [LAMPS]: 4, [REDEEMED]: 0 } };
 
 const button = (groupId, childId) => ({ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, slot: -1, itemId: -1 });
 async function reset(f) {
@@ -67,6 +71,8 @@ const OURS = {
   "the gate's box": { at: BY_GATE, stage: 12, items: [STRONGROOM_KEY], attributes: { [MONOLITHS]: PUSHED }, open: (f) => h.clickObject(f, 49657, [2782, 4255]), moves: false },
   "the monoliths' question": { at: BY_GATE, stage: 12, attributes: { [MONOLITHS]: PUSHED }, open: reset, moves: true },
   "Hazelmere's talk in his house": { at: HOUSE, stage: 48, open: talkTo(1422, "Now, I'm sure you have more important matters"), moves: true },
+  "a lamp's question": { ...LAMP, open: rub, moves: true },
+  "a lamp's box": { ...LAMP, open: async (f) => { await rub(f); await h.choose(f, "Yes."); }, moves: false },
   "the look at the bowl": { at: BY_BOWL, stage: 12, items: [SEED], open: look, moves: false },
   "the bowl's question": { at: BY_BOWL, stage: 12, items: [SEED], open: async (f) => { await look(f); await h.continueLine(f); }, moves: true },
   "the bowl's last box": { at: BY_BOWL, stage: 12, items: [SEED], open: useOn(SEED, BOWL, [2793, 4256]), moves: false },

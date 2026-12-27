@@ -1278,7 +1278,9 @@ test('POG reclaims a destroyed lamp without reissuing a rubbed lamp or paying tw
   const rub = (itemId) => {
     const slot = [...p.items.entries()].filter(([, amount]) => amount > 0).findIndex(([id]) => id === itemId);
     const event = { player: p, itemId, slot, handled: false };
+    p.prompt = null;
     for (const handler of h.hooks.onItemFirstAction ?? []) handler(event);
+    p.prompt?.pairs[1](); // Yes.
     return event;
   };
   assert.equal(rub(lamps[0]).handled, true);

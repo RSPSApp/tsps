@@ -26,7 +26,7 @@ after(() => PM.emitServerShutdown({}));
 
 const itemId = (name) => [...Array(40000).keys()].find((id) => core.ItemDefinition.forId(id)?.getName?.() === name);
 
-function scene(t, { at = [3170, 2980, 0], npcAt = [3172, 2980, 0], combatLevel = 126 } = {}) {
+function scene(t, { at = [3170, 2980, 0], npcAt = [3172, 2980, 0], combatLevel = 126, id = 690 } = {}) {
   const player = new Player(null);
   player.setUsername("bandit-aggression");
   const sender = new Proxy({ getVarbit: () => 0, getVarp: () => 0 }, { get: (object, key) => object[key] ?? (() => sender) });
@@ -40,7 +40,6 @@ function scene(t, { at = [3170, 2980, 0], npcAt = [3172, 2980, 0], combatLevel =
     player.getSkillManager().setCurrentLevel(skill, combatLevel === 126 ? 99 : 1);
     player.getSkillManager().setMaxLevel(skill, combatLevel === 126 ? 99 : 1);
   }
-  const id = [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === "Bandit");
   const npc = core.NPC.create(id, new core.Location(...npcAt));
   npc.setSpawnPosition(new core.Location(...npcAt));
   npc.isRegistered = () => true;
@@ -99,4 +98,53 @@ test("a god-item player far from a bandit's spawn is not hunted (the aggression 
   near.settle();
   near.hunt();
   assert.equal(near.npc.getCombat().getTarget(), near.player, "next to its spawn, any combat level is hunted");
+});
+
+// The plugins only read a blow's figures; the camp's rule needs none of them.
+const HIT = { getTotalDamage: () => 0, isAccurate: () => false, getCombatType: () => null, getHits: () => [], getHandleAfterHitEffects: () => false };
+
+test("a blow at one bandit sets the standing ones nearby on the player, each shouting once; the sitting ones stay out", (t) => {
+  const s = scene(t, { combatLevel: 3 });
+  const attacked = scene(t, { npcAt: [3169, 2980, 0] });
+  const sitting = scene(t, { npcAt: [3171, 2981, 0], id: 694 });
+  const hunt = () => NpcAggression.runAggression(s.player, [s.npc, sitting.npc]);
+  s.settle();
+  hunt();
+  assert.ok(s.npc.getCombat().getTarget() == null, "no fight yet");
+  PM.emitCombatHitResolved({ attacker: s.player, target: attacked.npc, hit: HIT });
+  assert.deepEqual(attacked.shouts, [], "the one attacked says nothing");
+  // rsprox 227/01757: the blow lands on tick 20256, the others join on 20258; a second blow does not put it off.
+  const now = core.World.getProcessCycle();
+  const clock = t.mock.method(core.World, "getProcessCycle", () => now + 1);
+  PM.emitCombatHitResolved({ attacker: s.player, target: attacked.npc, hit: HIT });
+  hunt();
+  assert.ok(s.npc.getCombat().getTarget() == null, "not on the next tick");
+  clock.mock.mockImplementation(() => now + 2);
+  hunt();
+  assert.ok(s.npc.getCombat().getTarget() === s.player, "joins in");
+  assert.deepEqual(s.shouts, ["You picked the wrong place to start trouble!"]);
+  hunt();
+  assert.equal(s.shouts.length, 1, "it has the player already");
+  assert.ok(sitting.npc.getCombat().getTarget() == null);
+  assert.deepEqual(sitting.shouts, []);
+});
+
+test("bandits do not join in long after the last blow, nor for a bandit elsewhere", (t) => {
+  const later = scene(t);
+  later.settle();
+  PM.emitCombatHitResolved({ attacker: later.player, target: later.npc, hit: HIT });
+  const now = core.World.getProcessCycle();
+  const clock = t.mock.method(core.World, "getProcessCycle", () => now + 16);
+  later.hunt();
+  assert.ok(later.npc.getCombat().getTarget() == null);
+  clock.mock.mockImplementation(() => now + 15);
+  later.hunt();
+  assert.ok(later.npc.getCombat().getTarget() === later.player, "still in time");
+  const elsewhere = scene(t);
+  const other = scene(t, { npcAt: [3302, 2975, 0] });
+  elsewhere.settle();
+  PM.emitCombatHitResolved({ attacker: elsewhere.player, target: other.npc, hit: HIT });
+  clock.mock.mockImplementation(() => now + 17);
+  elsewhere.hunt();
+  assert.ok(elsewhere.npc.getCombat().getTarget() == null);
 });

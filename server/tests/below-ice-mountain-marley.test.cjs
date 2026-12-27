@@ -58,3 +58,25 @@ for (const kind of ["npc_option", "item_on_npc", "inventory_use_on"]) test(`${ki
   assert.equal(f.player.getAttribute(MARLEY), 40);
   assert.equal(f.player.getInventory().getAmount(itemId), 1);
 });
+
+// 47c392ab t1290 (bread), 0a5a5e4d t16448 (meat). Add a spare before the clicked ingredient.
+for (const ingredient of ["BREAD", "COOKED_MEAT"]) {
+  for (const [from, to] of [[17, 6], [6, 17]]) {
+    test(`Marley's sandwich uses the selected ${ingredient} with slots ${from} on ${to}`, async t => {
+      const I = h.core.ItemIdentifiers;
+      const items = Array(28).fill(I.LOGS);
+      items[0] = items[6] = I[ingredient];
+      items[4] = ingredient === "BREAD" ? I.COOKED_MEAT : I.BREAD;
+      items[17] = I.KNIFE;
+      const f = h.actor(t, { stage: 1, at: [3085, 3471, 0], attributes: { [MARLEY]: 10 }, items });
+      await h.dispatch(f, { type: "inventory_use_on", slot: from, itemId: items[from],
+        target: { kind: "inventory", slot: to, itemId: items[to] } });
+      const inv = f.player.getInventory();
+      assert.equal(inv.getAmount(I.STEAK_SANDWICH), 1);
+      assert.equal(inv.get(0).getId(), I[ingredient]);
+      assert.equal(inv.get(4).getId(), I.STEAK_SANDWICH);
+      assert.equal(inv.get(6).getId(), -1);
+      assert.equal(inv.get(17).getId(), I.KNIFE);
+    });
+  }
+}

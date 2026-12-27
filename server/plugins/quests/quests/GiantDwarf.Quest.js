@@ -16,8 +16,8 @@
  * support at the meeting, 50 complete.
  *
  * Sibling varbits of varp 482, from cache 571-584/2781-2782: 576 model_state bits
- * 11-14 (Riki's model: 1 clothes, 2 boots, 4 axe - the spawn 3197 transforms on
- * it), 577 original_company / 578 current_company bits 15-22 (company ids 1-8 per
+ * 11-14 (Riki's model: 1 boots, 2 clothes, 4 axe - the spawn 3197 transforms on
+ * it; the saved attribute has 1 clothes, 2 boots), 577 original_company / 578 current_company bits 15-22 (company ids 1-8 per
  * RuneLite quest helper), 580 pie_given, 584 vermundi_givenbook, 2781 had the axe
  * fully fixed, 2782 got the boot pair.
  *
@@ -357,6 +357,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const MODEL_CLOTHES = 1;
   const MODEL_BOOTS = 2;
   const MODEL_AXE = 4;
+  /** What Riki is handed, in live's order, and the all-items transcript's step for each. */
+  const RIKI_ITEMS = [
+    { item: EXQUISITE_BOOTS_ITEM, bit: MODEL_BOOTS, give: "LnIhkv" },
+    { item: CLOTHES_ITEM, bit: MODEL_CLOTHES, give: "vjghj9" },
+    { item: AXE_RESTORED_ITEM, bit: MODEL_AXE, give: "RPHNH1" },
+  ];
   const MODEL_ALL = MODEL_CLOTHES | MODEL_BOOTS | MODEL_AXE;
   const SECRETARY_TASK_POINTS = 20;
   const DIRECTOR_TASK_POINTS = 12;
@@ -603,6 +609,14 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return numberAttribute(player, MODEL_ATTRIBUTE);
   }
 
+  /**
+   * The varbit Riki's looks follow counts the boots as 1 and the clothes as 2 (8017ab22 t1891-t1903; the cache gives his
+   * form 1 other legs, form 2 another torso). Saves have the two the other way round.
+   */
+  function modelVarbit(state) {
+    return (state & MODEL_BOOTS ? 1 : 0) | (state & MODEL_CLOTHES ? 2 : 0) | (state & MODEL_AXE);
+  }
+
   function hasModelBit(player, bit) {
     return (modelState(player) & bit) !== 0;
   }
@@ -610,7 +624,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   function setModelBit(player, bit) {
     const next = modelState(player) | bit;
     player.setAttribute(MODEL_ATTRIBUTE, next);
-    player.getPacketSender().sendVarbit(VARBIT_MODEL_STATE, next);
+    player.getPacketSender().sendVarbit(VARBIT_MODEL_STATE, modelVarbit(next));
   }
 
   function axeStarted(player) {
@@ -763,7 +777,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     sender.sendVarbit(VARBIT_STATUE_INVIS, stage >= STAGE_STARTED && stage < STAGE_CONSORTIUM ? 1 : 0);
     sender.sendVarbit(VARBIT_RED_TRADERS_GONE, complete ? 1 : 0);
     sender.sendVarbit(VARBIT_RED_AXE_GONE, complete ? 1 : 0);
-    sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelState(player));
+    sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelVarbit(modelState(player)));
     sender.sendVarbit(VARBIT_ORIGINAL_COMPANY, stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0);
     // The company counts from joining it, not from running errands for it: Quest Helper takes any company here as joined
     // and sent the player to the director after the secretary's first task.
@@ -899,19 +913,40 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (missing.length) notice.options = [...options, ...missing];
   }
 
+  /** What the player has for Riki, in the order he is handed it: the model bits. */
+  function broughtForRiki(player) {
+    return RIKI_ITEMS.filter(({ item, bit }) => hasItem(player, item) && !hasModelBit(player, bit)).map(({ bit }) => bit);
+  }
+
   function rikiItemVariant(player) {
-    const clothes = hasItem(player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
-    const boots = hasItem(player, EXQUISITE_BOOTS_ITEM) && !hasModelBit(player, MODEL_BOOTS);
-    const axe = hasItem(player, AXE_RESTORED_ITEM) && !hasModelBit(player, MODEL_AXE);
-    const count = [clothes, boots, axe].filter(Boolean).length;
-    if (count === 3) return RIKI_ALL_VARIANT;
-    if (count === 2) return RIKI_TWO_VARIANT;
-    if (count === 1) {
-      if (clothes) return RIKI_CLOTHES_VARIANT;
-      if (axe) return RIKI_AXE_VARIANT;
-      return RIKI_ONE_VARIANT;
-    }
-    return RIKI_NOTHING_VARIANT;
+    const brought = broughtForRiki(player);
+    if (!brought.length) return RIKI_NOTHING_VARIANT;
+    if (brought.length === 1 && brought[0] === MODEL_CLOTHES) return RIKI_CLOTHES_VARIANT;
+    if (brought.length === 1 && brought[0] === MODEL_AXE) return RIKI_AXE_VARIANT;
+    return RIKI_ALL_VARIANT;
+  }
+
+  /**
+   * Riki takes each item the player has, then hears how many are still to come. The transcript's "with two items left" and
+   * "with one item left" have only that last line. Ours: the words for the boots alone or for two items are those for all three.
+   */
+  function rikiSteps(player, variant) {
+    const brought = broughtForRiki(player);
+    const left = RIKI_ITEMS.filter(({ bit }) => !hasModelBit(player, bit)).length - brought.length;
+    const closing = brought.length && loadTranscripts(api)[PAGE]?.variants?.[{ 1: RIKI_ONE_VARIANT, 2: RIKI_TWO_VARIANT }[left]];
+    return (steps) => {
+      if (variant !== RIKI_ALL_VARIANT) return [...steps, ...(closing || [])];
+      const parts = [];
+      let part = [];
+      for (const step of steps) {
+        part.push(step);
+        const given = RIKI_ITEMS.find(({ give }) => give === step.id);
+        if (!given) continue;
+        if (brought.includes(given.bit)) parts.push(...part);
+        part = [];
+      }
+      return [...parts, ...(closing || [])];
+    };
   }
 
   // ==========================================================================
@@ -1877,7 +1912,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return talks.start({ player, npc, npcId, select: (steps) =>
         imcando && JSON.stringify(steps) === JSON.stringify(imcando) ? steps : null });
     }
-    return talks.start({ player, npc, npcId });
+    const select = RIKI_NPC_IDS.has(npcId) && stageOf(player) === STAGE_ITEMS ? rikiSteps(player, selectVariant(event)) : null;
+    return talks.start({ player, npc, npcId, select });
   }
 
   /** A declined task leaves stage 5 with no transcript hook; offer it again. */

@@ -33,7 +33,7 @@ const SUPPORT = ["", "{I need to get the [support {of the population."];
 const PRINCESS = ["", "~The Princess agreed to me becoming steward of the realm."];
 
 /** The page at stage 50, Prince Brand's awful anthem taken; `brand` when Prince Brand is the heir courted. */
-function anthemPage(brand) {
+function awfulAnthemPage(brand) {
   return page(DONE.slice(0, 7), ["", "{Maybe I should find someone to correct it."], brand ? [] : PRINCESS);
 }
 
@@ -42,4 +42,4 @@ function treatyPage(complete, brand) {
   return page(DONE, complete ? [] : SUPPORT, brand ? [] : PRINCESS, complete ? ["", "<col=ff0000>QUEST COMPLETE!"] : []);
 }
 
-module.exports = { anthemPage, treatyPage };
+module.exports = { awfulAnthemPage, treatyPage };

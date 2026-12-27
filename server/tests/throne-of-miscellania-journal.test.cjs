@@ -63,3 +63,10 @@ test("stage 50 with Princess Astrid courted sends the recorded awful-anthem page
   quest().setStage(f.player, 50);
   assert.deepEqual(journal(f), [...DONE.slice(0, 7), "", "<col=000080>Maybe I should find someone to correct it.", ...PRINCESS]);
 });
+
+test("stage 50 with Prince Brand courted leaves out the Princess's line", (t) => {
+  const f = H.actor(t, { at: [2504, 3860, 1] });
+  f.player.setAttribute("throne-of-miscellania:partner", 1);
+  quest().setStage(f.player, 50);
+  assert.deepEqual(journal(f), [...DONE.slice(0, 7), "", "<col=000080>Maybe I should find someone to correct it."]);
+});

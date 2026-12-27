@@ -565,6 +565,38 @@ test("the Wyrd's ear protection counts an unworn slayer helmet (slayer:helmet, C
   assert.equal(hasWyrdEarProtection(bare), true);
 });
 
+test("the Wyrd turns along y to a player on its north-east or south-west diagonal, along x on the other two", () => {
+  harness();
+  const { stepPlayerBack, wyrdSlamWave } = require('../plugins/quests/quests/TheBloodMoonRises.Quest')._test;
+  const at = (x, y) => new core.Location(x, y, 0);
+  const wyrd = (x, y) => ({ getLocation: () => at(x, y), getArea: () => null });
+  const push = (boss, [x, y]) => {
+    let location = at(x, y);
+    const p = { getLocation: () => location, setLocation: (to) => { location = to; },
+      getMovementQueue: () => ({ canWalk: () => true, holdStepsFor() {} }) };
+    assert.equal(stepPlayerBack(p, wyrd(...boss)), true);
+    return [location.getX() - x, location.getY() - y];
+  };
+  // rsprox 239/4288 tick 27842: the Wyrd at (2978, 7452) pushes a player on its north-east corner (2981, 7455) north.
+  assert.deepEqual(push([2978, 7452], [2981, 7455]), [0, 1]);
+  // Tick 27874: the Wyrd at (2973, 7450) pushes a player on its south-east corner (2976, 7449) east.
+  assert.deepEqual(push([2973, 7450], [2976, 7449]), [1, 0]);
+  // No push from the other two corners is recorded: they follow the slams' facing below, south and west.
+  assert.deepEqual(push([2973, 7450], [2972, 7449]), [0, -1]);
+  assert.deepEqual(push([2973, 7450], [2972, 7453]), [-1, 0]);
+
+  // A slam hits the half of the room on its arm's side, the way the Wyrd faces. Blood_moon_rises_p4 tick 2232: the Wyrd
+  // at (2980, 7453) faced south to a player south-west at (2978, 7451), and its left arm's slam missed them (no hit at
+  // 2233). Blood_moon_rises_p5 tick 742: at (2971, 7455) it faced north to a player north-east at (2974, 7458), and
+  // the left arm missed them too (no hit at 743).
+  const caught = (boss, [x, y], arm) => wyrdSlamWave({ boss: wyrd(...boss),
+    player: { getLocation: () => at(x, y), getPacketSender: () => ({ sendGraphic() {} }) } }, arm);
+  assert.equal(caught([2980, 7453], [2978, 7451], 'left'), false);
+  assert.equal(caught([2980, 7453], [2978, 7451], 'right'), true);
+  assert.equal(caught([2971, 7455], [2974, 7458], 'left'), false);
+  assert.equal(caught([2971, 7455], [2974, 7458], 'right'), true);
+});
+
 test('repeated gather input spawns one boss and logout cleans every actor', () => {
   const h = harness(), p = player();
   enablePrereqs(h, new Set(PREREQS));
@@ -1560,10 +1592,13 @@ test('Wyrd normal 80/50/10 story thresholds play in order without duplicates', (
     assert.equal(boss.chat, 'Your blood... I... Hunger!', 'the captured 55% overhead line plays');
     const said = [], forceChat = boss.forceChat;
     boss.forceChat = (text) => { said.push(text); return forceChat?.call(boss, text); };
-    // The stand-in's attacks themselves are not rolled here; only its shouts are counted.
-    const { MELEE_COMBAT, MAGIC_COMBAT } = h.api.core.CombatFactory, hits = [MELEE_COMBAT.hits, MAGIC_COMBAT.hits];
-    MELEE_COMBAT.hits = MAGIC_COMBAT.hits = () => [];
-    try { for (let i = 0; i < 20; i++) area.process(boss); } finally { [MELEE_COMBAT.hits, MAGIC_COMBAT.hits] = hits; }
+    // The stand-in's attacks themselves are not rolled or queued here; only its shouts are counted.
+    const factory = h.api.core.CombatFactory;
+    const saved = [factory.MELEE_COMBAT.hits, factory.duringHitRoll, factory.addPendingHit];
+    factory.MELEE_COMBAT.hits = () => [];
+    factory.duringHitRoll = () => []; // the lightning's roll
+    factory.addPendingHit = () => {};
+    try { for (let i = 0; i < 20; i++) area.process(boss); } finally { [factory.MELEE_COMBAT.hits, factory.duringHitRoll, factory.addPendingHit] = saved; }
     boss.forceChat = forceChat;
     assert.equal(said.filter((text) => /Leave!|Hunger!/.test(text)).length, 0, 'each shout plays once, over 20 ticks of the fight after it');
 

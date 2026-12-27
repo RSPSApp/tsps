@@ -866,7 +866,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         if (shout.seen === 55) encounter.thresholdsSeen.add(80);
         encounter.thresholdsSeen.add(shout.seen);
         mobile.performAnimation(new Animation(14023));
+        // Over its head and, on the same tick, in the chatbox as its npc_say line, as other bosses' shouts
+        // (rsprox_transcripts/239/4288.txt ticks 27865 and 27964; Blood_moon_rises_p4 ticks 1655 and 1821).
         mobile.forceChat?.(shout.wyrd);
+        player.getPacketSender?.()?.sendTypedMessage?.(api.core.ChatType.NPC_SAY, shout.wyrd, "Wyrd");
         encounter.playerLine = shout.player;
         encounter.playerLineAt = now + 2;
         encounter.half = "A";
@@ -974,7 +977,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     for (const slam of encounter.slams) slam.at += ticks;
   }
 
-  /** A screech hit on a player praying an overhead: 18-23 damage, 10 Prayer points and 13948 on each hit. */
+  /**
+   * A screech hit on a player praying an overhead: 18-23 damage, Prayer drained by half the hit rounded down, and
+   * 13948 on each hit (rsprox_transcripts/239/4288.txt ticks 27804-27805: 20 and 18 take 10 and 9 points;
+   * Blood_moon_rises_p4 tick 1691 and p5 tick 223: 23 takes 11; p5 tick 1020: 16 takes 8).
+   */
   function wyrdScreechHit(encounter, first) {
     const { player, boss } = encounter;
     // The 18-23 damage is the range of the screech hits the captures show
@@ -982,7 +989,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     let damage = 18 + Math.floor(Math.random() * 6);
     if (hasWyrdEarProtection(player)) damage = Math.ceil(damage / 2);
     wyrdDamage(player, boss, damage);
-    player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, 10, 0);
+    player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, Math.floor(damage / 2), 0);
     player.performAnimation?.(new Animation(13948));
     if (!first) return;
     player.sendMessage("<col=ff0000>The Wyrd's screech disrupts your concentration!");
@@ -1003,11 +1010,18 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (encounter?.boss === attacker && encounter.player === target) event.bypassProtectionPrayer = true;
   }
 
+  /**
+   * A combat-engine hit from the Wyrd, rolled as usual. A punch is the melee attack's own hit. The lightning is the magic
+   * attack's roll without a spell's flight: it lands a tick after the strike however far away the player stands
+   * (66 of 66 strikes in rsprox_transcripts/239/4288.txt and Blood_moon_rises_p5, e.g. 4288 ticks 27860-27861 at 4 tiles
+   * and 29216-29217 at 6).
+   */
   function queueWyrdCombatHit(encounter, type, maxDamage, multiplier = 1) {
-    const method = type === api.core.CombatType.MAGIC
-      ? api.core.CombatFactory.MAGIC_COMBAT
-      : api.core.CombatFactory.MELEE_COMBAT;
-    const hit = method.hits(encounter.boss, encounter.player)[0];
+    const { boss, player } = encounter;
+    const hit = type === api.core.CombatType.MAGIC
+      ? new api.core.PendingHit(boss, player, api.core.CombatFactory.MAGIC_COMBAT,
+        { delay: 1, handleAfterHitEffects: true, ordinary: true })
+      : api.core.CombatFactory.MELEE_COMBAT.hits(boss, player)[0];
     if (!hit) return;
     hit.changeRolls((rolled) => Math.min(maxDamage, rolled) * multiplier);
     api.core.CombatFactory.addPendingHit(hit);
@@ -1028,18 +1042,33 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   /**
-   * A punch pushes the player one tile straight away from the side of the 3x3 they stand on, never diagonally
-   * (every knockback in rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5). Ours: from a corner, along x.
+   * The way the Wyrd turns to a player, from the middle of its 3x3: along the axis the player is further out on. On a
+   * diagonal it turns along y when the player is north-east or south-west of it, and along x when north-west or
+   * south-east. That gives all 266 punch pushes in rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5
+   * (north-east pushed north: 4288 ticks 27842, 28657, 28869, p5 252, 857; south-east pushed east: 4288 tick 27874,
+   * p4 2522) and the facing of all 114 slams, read from where the player stood before their own step that tick
+   * (p4 tick 2232: south to a player south-west; p5 742: north to one north-east; p5 2255: east to one south-east).
+   * Ours: east for a player on the middle tile; no push from the south-west or north-west corner is recorded.
+   */
+  function wyrdFacing(boss, x, y) {
+    const rx = x - (boss.getLocation().getX() + 1);
+    const ry = y - (boss.getLocation().getY() + 1);
+    const alongY = Math.abs(ry) > Math.abs(rx) || (Math.abs(ry) === Math.abs(rx) && rx * ry > 0);
+    return alongY ? [0, Math.sign(ry)] : [Math.sign(rx) || 1, 0];
+  }
+
+  /**
+   * A punch pushes the player one tile straight away from the Wyrd, never diagonally (wyrdFacing). The push is
+   * taken in the Wyrd's turn, ahead of the player's own: they stand on the new tile on the punch's tick, and the
+   * route they are walking, or click that tick, goes on from it on the next (rsprox_transcripts/239/4288.txt ticks
+   * 29006-29007 and 29011-29012).
    */
   function stepPlayerBack(player, boss) {
-    const { x: px, y: py } = { x: player.getLocation().getX(), y: player.getLocation().getY() };
-    const bx = boss.getLocation().getX();
-    const by = boss.getLocation().getY();
-    const dx = px < bx ? -1 : px > bx + 2 ? 1 : 0;
-    const dy = dx !== 0 ? 0 : py < by ? -1 : 1;
+    const [dx, dy] = wyrdFacing(boss, player.getLocation().getX(), player.getLocation().getY());
     const queue = player.getMovementQueue?.();
     if (!queue?.canWalk?.(dx, dy)) return false;
-    queue.walkStep(dx, dy);
+    player.setLocation(player.getLocation().transform(dx, dy));
+    queue.holdStepsFor(1);
     return true;
   }
 
@@ -1121,8 +1150,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const cy = by + 1;
     const px = player.getLocation().getX();
     const py = player.getLocation().getY();
-    // Ours: when the player is as far along x as along y, the Wyrd faces along x.
-    const facing = Math.abs(px - cx) >= Math.abs(py - cy) ? [Math.sign(px - cx) || 1, 0] : [0, Math.sign(py - cy)];
+    const facing = wyrdFacing(boss, px, py);
     const right = [facing[1], -facing[0]];
     const side = arm === "right" ? right : [-right[0], -right[1]];
     const area = boss.getArea?.() ?? null;
@@ -9360,7 +9388,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onNpcDeath(handleWyrdDeath);
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
-  module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors };
+  module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors, stepPlayerBack, wyrdSlamWave };
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });

@@ -20,15 +20,21 @@ after(() => h.teardown());
 const text = (f) => h.shown(f)?.text ?? null;
 const mine = (f) => [...h.core.World.getNpcs()].filter((n) => n?.isRegistered?.() && n.getOwner?.() === f.player);
 
-/** One server tick: the tasks, the NPCs, then the player. The player is kept alive: only the Wyrd is watched. */
+/**
+ * One server tick: the cycle count, the tasks, the NPCs, then the player. The player is kept alive: only the Wyrd is
+ * watched. With `f.landHits` the hits due land at the start of the player's turn, as in Player.process.
+ */
 function turn(f, count = 1) {
-  const { TaskManager } = h.core;
+  const { TaskManager, World } = h.core;
   for (let i = 0; i < count; i++) {
+    World.processCycle++; // World.process counts the cycle before its tasks and NPCs
     TaskManager.process();
     for (const npc of mine(f)) npc.process(); // the NPC's own tick: its steps, then its area
+    if (f.landHits) f.player.getCombat().getHitQueue().process(World.getProcessCycle());
     h.PM.emitPlayerProcess({ player: f.player });
     const process = TaskManager.process;
     TaskManager.process = () => {};
+    World.processCycle--; // h.tick counts it again for the player's turn
     try { h.tick(f); } finally { TaskManager.process = process; }
     f.player.setNeedsPlacement(false);
     f.player.setHitpoints(99);
@@ -95,4 +101,106 @@ test("the Wyrd stands for 7 ticks after its 14024 screech, then walks after the 
     steps.push([f.turns - 1 - screech[0], tile(wyrd).join() !== from]); // ticks after the screech
   }
   assert.deepEqual(steps.filter(([, moved]) => moved).map(([after]) => after)[0], 7, `first step: ${JSON.stringify(steps)}`);
+});
+
+test("the lightning hits a tick after the strike, however far away the player stands", async (t) => {
+  const { f, wyrd } = await fight(t);
+  const { CombatFactory, CombatType } = h.core;
+  const strikes = [], landed = [];
+  const graphic = wyrd.performGraphicInSlot.bind(wyrd);
+  wyrd.performGraphicInSlot = (slot, g) => {
+    if (g.getId() === 3852) strikes.push([f.turns, reach(f, wyrd)]);
+    return graphic(slot, g);
+  };
+  const execute = CombatFactory.executeHit;
+  CombatFactory.executeHit = (hit) => {
+    if (hit?.getAttacker?.() === wyrd && hit.getCombatType() === CombatType.MAGIC) landed.push(f.turns);
+    return execute.call(CombatFactory, hit);
+  };
+  t.after(() => { CombatFactory.executeHit = execute; });
+  f.landHits = true;
+  // Kited: the player stands on whichever corner of the room is furthest from the Wyrd.
+  const corners = [[2964, 7449], [2985, 7449], [2964, 7461], [2985, 7461]];
+  const furthest = () => {
+    const [bx, by] = tile(wyrd);
+    return corners.reduce((a, b) => Math.max(Math.abs(b[0] - bx - 1), Math.abs(b[1] - by - 1))
+      > Math.max(Math.abs(a[0] - bx - 1), Math.abs(a[1] - by - 1)) ? b : a);
+  };
+  for (let i = 0; i < 120 && strikes.length < 4; i++) {
+    const spot = furthest();
+    if (tile(f.player).join() !== spot.join()) { put(f, ...spot); f.player.setNeedsPlacement(false); }
+    turn(f);
+  }
+  turn(f, 2);
+  assert.ok(strikes.length >= 4, `lightning strikes: ${JSON.stringify(strikes)}`);
+  assert.ok(strikes.some(([, tiles]) => tiles >= 8), `struck from 8 tiles or more: ${JSON.stringify(strikes)}`);
+  // rsprox 239/4288: the hitsplat is on the next tick for all 65 strikes, at 2-6 tiles (ticks 27860-27861, 29216-29217).
+  assert.deepEqual(landed, strikes.map(([turnNo]) => turnNo + 1), `strikes ${JSON.stringify(strikes)}, landed ${landed}`);
+});
+
+/** A punch's push, checked against where the player stood before it: one tile straight out from the Wyrd's 3x3. */
+function assertPushed(f, wyrd, before, after, why) {
+  const [bx, by] = tile(wyrd);
+  const out = ([x, y]) => Math.max(0, bx - x, x - (bx + 2), by - y, y - (by + 2));
+  assert.equal(Math.abs(after[0] - before[0]) + Math.abs(after[1] - before[1]), 1, `one straight tile from ${before} to ${after}: ${why}`);
+  assert.equal(out(after), out(before) + 1, `away from the Wyrd at ${tile(wyrd)}, from ${before} to ${after}: ${why}`);
+}
+const punches = (animations) => animations.filter(([, id]) => id === 14018 || id === 14019).length;
+
+test("a punch pushes a walking player on its own tick, and their route goes on from the new tile", async (t) => {
+  const { f, wyrd, animations } = await fight(t);
+  const queue = f.player.getMovementQueue();
+  // Back and forth along the column west of the Wyrd, in its reach, until a punch lands with a route still queued.
+  let pushed = null;
+  for (let i = 0; i < 200 && !pushed; i++) {
+    const [bx, by] = tile(wyrd);
+    if (!queue.getDestination()) queue.requestWalk(new h.core.Location(bx - 1, tile(f.player)[1] <= by + 1 ? by + 3 : by - 1, 0));
+    const before = tile(f.player), destination = queue.getDestination(), count = punches(animations);
+    turn(f);
+    const [wx, wy] = tile(wyrd);
+    const inReach = Math.max(wx - before[0], before[0] - (wx + 2), wy - before[1], before[1] - (wy + 2)) === 1;
+    if (punches(animations) > count && inReach && destination
+      && Math.max(Math.abs(destination.getX() - before[0]), Math.abs(destination.getY() - before[1])) >= 2) {
+      pushed = { before, destination: [destination.getX(), destination.getY()], after: tile(f.player) };
+    }
+  }
+  assert.ok(pushed, "a punch landed on a walking player");
+  const { before, destination, after } = pushed;
+  // On the punch's tick the player only takes the push, no step of their route (rsprox 239/4288 tick 29006: pushed
+  // from (2976, 7454) to (2977, 7454); on 29007 they run on to (2979, 7453) with no new click).
+  assertPushed(f, wyrd, before, after, `walking to ${destination}`);
+  // Then the route goes on from the pushed tile and ends where they clicked: nobody walks them back.
+  const walked = [];
+  for (let i = 0; i < 20 && queue.getDestination(); i++) { turn(f); walked.push(tile(f.player).join(" ")); }
+  assert.equal(walked.at(-1), destination.join(" "), `walked ${walked.join(", ")}`);
+});
+
+test("a click on the punch's tick does not cancel the push", async (t) => {
+  const { f, wyrd, animations } = await fight(t);
+  const queue = f.player.getMovementQueue();
+  let pushed = null;
+  for (let i = 0; i < 150 && !pushed; i++) {
+    const before = tile(f.player), count = punches(animations);
+    const tick = h.tick;
+    h.tick = (fixture) => {
+      if (punches(animations) > count) {
+        // The player's turn of the punch's tick starts with a walk click (rsprox 239/4288 tick 29011), across the
+        // way they are pushed so that a step of it cannot pass for the push.
+        const [bx, by] = tile(wyrd);
+        const rx = before[0] - (bx + 1), ry = before[1] - (by + 1);
+        const to = Math.abs(rx) >= Math.abs(ry) ? [before[0], before[1] + (before[1] < 7455 ? 3 : -3)]
+          : [before[0] + (before[0] < 2974 ? 3 : -3), before[1]];
+        queue.requestWalk(new h.core.Location(to[0], to[1], 0));
+        pushed = { before, to };
+      }
+      tick(fixture);
+      if (pushed) pushed.at = tile(f.player);
+    };
+    try { turn(f); } finally { h.tick = tick; }
+  }
+  assert.ok(pushed, "a punch landed");
+  assertPushed(f, wyrd, pushed.before, pushed.at, `clicked ${pushed.to} on the punch's tick`);
+  // The click is walked from the pushed tile on the next tick.
+  turn(f);
+  assert.ok(tile(f.player).join() !== pushed.at.join(), `walks on to ${pushed.to} from ${pushed.at}`);
 });

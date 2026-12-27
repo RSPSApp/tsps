@@ -5997,6 +5997,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
   const nativeVarbits = [];
   const nativeStagesAtTranscript = [];
   const bossGraphics = [], playerGraphics = [], bossSays = [], playerSays = [], messages = [], prayerDrains = [], playerAnimations = [];
+  const chatLines = [];
   let transcriptStarts = 0;
   let dialogueActive = false;
   let canKnockback = true;
@@ -6004,9 +6005,8 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
   let nextMagicDamage = 28;
   const combatFactory = api.core.CombatFactory;
   const meleeMethod = combatFactory.MELEE_COMBAT;
-  const magicMethod = combatFactory.MAGIC_COMBAT;
   const oldMeleeHits = meleeMethod.hits;
-  const oldMagicHits = magicMethod.hits;
+  const oldDuringHitRoll = combatFactory.duringHitRoll;
   const oldAddPendingHit = combatFactory.addPendingHit;
   const combatHit = damage => ({
     damage,
@@ -6015,7 +6015,9 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     changeRolls(change) { this.damage = Math.floor(change(this.damage)); },
   });
   meleeMethod.hits = () => [combatHit(nextMeleeDamage)];
-  magicMethod.hits = () => [combatHit(nextMagicDamage)];
+  // The lightning is its own magic hit, without a spell's flight: its roll is the stand-in's (the real one is in
+  // blood-moon-wyrd-fight).
+  combatFactory.duringHitRoll = () => [new api.core.HitDamage(nextMagicDamage, api.core.HitMask.RED)];
   combatFactory.addPendingHit = hit => combatHits.push(hit);
   let playerCombatResets = 0, bossCombatResets = 0;
   const boss = {
@@ -6072,9 +6074,12 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     performAnimation: (animation) => playerAnimations.push(animation.getId()),
     forceChat: (text) => playerSays.push(text),
     getEquipment: () => ({ get: () => null }),
-    getMovementQueue: () => ({ canWalk: () => canKnockback, walkStep: (dx, dy) => {
-      stepsBack.push([dx, dy]); playerLocation = new api.core.Location(playerLocation.getX() + dx, playerLocation.getY() + dy, 0);
-    }, reset() { return this; }, setBlockMovement(value) { movementBlocked = value; return this; } }),
+    getMovementQueue: () => ({ canWalk: () => canKnockback, holdStepsFor() {},
+      reset() { return this; }, setBlockMovement(value) { movementBlocked = value; return this; } }),
+    setLocation: (location) => {
+      stepsBack.push([location.getX() - playerLocation.getX(), location.getY() - playerLocation.getY()]);
+      playerLocation = location;
+    },
     setUntargetable() {},
     getCombat: () => ({
       reset() { playerCombatResets++; },
@@ -6084,6 +6089,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => nativeVarbits.push([id, value]),
       sendGraphic: (graphic, location) => graphics.push([graphic.getId(), location.getX(), location.getY()]),
+      sendTypedMessage: (type, text, name) => chatLines.push([type, text, name]),
     }, { get: (target, prop, sender) => prop in target ? target[prop] : () => sender }),
     moveTo: (location) => {
       player.destination = [location.getX(), location.getY(), location.getZ()];
@@ -6142,6 +6148,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     assert.deepEqual(bossGraphics.at(-1), [2, 3852]);
     assert.deepEqual(playerGraphics.at(-1), [2, 3866]);
     assert.equal(combatHits.at(-1).getTotalDamage(), 29, 'the lightning hit is capped at the highest captured hit');
+    assert.equal(combatHits.at(-1).getDelay(), 1, 'and lands a tick after the strike, with no spell flight (rsprox 239/4288)');
 
     // In reach: two silent punches, each pushing straight back, then a screech.
     prayers[api.core.PrayerHandler.PROTECT_FROM_MELEE] = true;
@@ -6174,13 +6181,16 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     tick();
     assert.equal(messages.at(-1), '<col=ff0000>The Wyrd\'s screech disrupts your concentration!');
     assert.equal(pendingDamage.at(-1).getDamage(), 21, 'the screech hits an overhead-praying player for 18-23');
-    assert.deepEqual(prayerDrains, [10], 'and drains 10 Prayer points');
+    assert.deepEqual(prayerDrains, [10], 'and drains half the hit, 10 Prayer points of 21');
     assert.deepEqual(playerAnimations, [13948], 'the player reels from the hit');
     assert.deepEqual(attackDelays, [3], 'the screech delays the next player attack');
     const beforeSecondRoar = pendingDamage.length;
+    Math.random = () => 0;
     tick();
+    Math.random = () => 0.5;
     assert.equal(pendingDamage.length, beforeSecondRoar + 1, '14024 hits a second time a tick later while the overhead is still on');
-    assert.deepEqual(prayerDrains, [10, 10]);
+    assert.equal(pendingDamage.at(-1).getDamage(), 18);
+    assert.deepEqual(prayerDrains, [10, 9], 'a hit of 18 drains 9 (rsprox 239/4288 tick 27805)');
     assert.deepEqual(playerAnimations, [13948, 13948]);
     assert.equal(messages.length, 2, 'with no second message');
 
@@ -6227,6 +6237,8 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     tick();
     assert.equal(animations.at(-1), 14023);
     assert.equal(bossSays.at(-1), 'WyrdFightTest... Leave!', 'the Wyrd shouts the player name at 80%');
+    assert.deepEqual(chatLines, [[api.core.ChatType.NPC_SAY, 'WyrdFightTest... Leave!', 'Wyrd']],
+      'and the same line is in the chatbox as its npc_say message, unlike Grah!/Ragh! (rsprox 239/4288 tick 27865)');
     tick(2);
     assert.deepEqual(playerSays, ['No! Safalaan, stay with me!'], 'the player answers two ticks later');
     assert.equal(animations.at(-1), 14021, 'with a harmless tantrum');
@@ -6236,6 +6248,8 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     assert.equal(bossSays.at(-1), 'Your blood... I... Hunger!', 'the Wyrd shouts again at 55%');
     tick(2);
     assert.deepEqual(playerSays, ['No! Safalaan, stay with me!', 'You can beat this Safalaan!']);
+    assert.deepEqual(chatLines.map(([, text]) => text), ['WyrdFightTest... Leave!', 'Your blood... I... Hunger!'],
+      'the 55% shout is in the chatbox too, and the player\'s answers are not (rsprox 239/4288 tick 27964)');
     boss.hitpoints = 549;
     reach();
     tick(4);
@@ -6341,7 +6355,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     api.core.World.getProcessCycle = oldCycle;
     Math.random = originalRandom;
     meleeMethod.hits = oldMeleeHits;
-    magicMethod.hits = oldMagicHits;
+    combatFactory.duringHitRoll = oldDuringHitRoll;
     combatFactory.addPendingHit = oldAddPendingHit;
   }
 });

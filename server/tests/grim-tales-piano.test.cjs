@@ -216,6 +216,20 @@ test("playing and closing the piano twice brings the area's song back both times
   }
 });
 
+test("after the piano is closed, the area's song is sent again once it has played through", async (t) => {
+  const f = actor(t, 4, [2907, 9874, 0]);
+  const before = f.player.getSession().getCurrentMusicTrack();
+  assert.equal(before, 178);
+  await clickPiano(f, 1);
+  await h.dispatch(f, { type: "widget", action: "close", groupId: PIANO, modal: true });
+  assert.equal(f.songs.at(-1)?.[0], before, "the area's song is back");
+  const sent = f.songs.length;
+  const length = h.core.Music.lengthTicks(before);
+  assert.ok(length > 0, "the cache gives the song's length");
+  h.ticks(f, length + 10);
+  assert.ok(f.songs.slice(sent).some(([id]) => id === before), `song ${before} starts again after its ${length} ticks`);
+});
+
 test("Miazrqa's lines through the drain pipe carry her own chathead, not the pipe's", async (t) => {
   const f = actor(t, 1, [2968, 3464, 0]);
   await h.dispatch(f, { type: "object_option", id: 24723, x: 2966, y: 3465, clickType: 1 });

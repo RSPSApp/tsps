@@ -914,3 +914,109 @@ test("with a full pack Gerrant and Trobert hand nothing over, on the floor neith
     assert.deepEqual([count(f, I[item]), h.stage(f)], [1, after], who);
   }
 });
+
+// --- Two players ----------------------------------------------------------------------------------------
+
+const keyringOnFloor = () => floor(I.GRIPS_KEYRING);
+function clearKeyrings() {
+  for (const item of keyringOnFloor()) core.ItemOnGroundManager.deregister(item);
+}
+const take = (f, item) => f.connection.dispatch([{ type: "ground_item_action", itemId: item.getItem().getId(), x: item.getPosition().getX(), y: item.getPosition().getY(), optionIndex: 3 }]);
+
+for (const stage of [4, 15]) {
+  test(`a Phoenix member's kill at stage ${stage}: the keyring lies in the partner's sight at once, for 199 ticks, and the partner takes it (138 t587-593)`, async (t) => {
+    t.after(clearKeyrings);
+    const shooter = actor(t, { at: [2780, 3198, 0], stage });
+    const partner = actor(t, { at: [2776, 3197, 0], gang: BLACK_ARM, stage: 11 });
+    settle(shooter, partner);
+    for (const lasts of [true, false]) {
+      const grip = h.spawn(shooter, NPC.GRIP[0], [2774, 3197, 0]);
+      equip(shooter);
+      grip.setHitpoints(1);
+      const dying = deathBegins(grip, 836);
+      await shooter.connection.dispatch([{ type: "npc_option", index: grip.getIndex(), clickType: 2 }]);
+      for (let i = 0; i < 90 && grip.isRegistered(); i++) together(shooter, partner);
+      assert.equal(grip.isRegistered(), false);
+      assert.equal(core.World.getProcessCycle() - dying.at, 2);
+      assert.equal(keyringOnFloor().length, 1);
+      const [keyring] = keyringOnFloor();
+      // A missed arrow can give Grip time to pursue the shooter before he dies.
+      const at = grip.getLocation();
+      assert.deepEqual([keyring.getPosition().getX(), keyring.getPosition().getY(), keyring.getPosition().getZ()],
+        [at.getX(), at.getY(), at.getZ()]);
+      if (lasts) {
+        assert.deepEqual([keyring.getOwner(), keyring.getState(), keyring.getDespawnDelay()], [undefined, core.GroundItemState.SEEN_BY_EVERYONE, 199]);
+        for (let i = 0; i < 197; i++) together(shooter, partner);
+        assert.equal(keyringOnFloor().length, 1, "still there");
+        together(shooter, partner);
+        assert.equal(keyringOnFloor().length, 0, "gone by then");
+        continue;
+      }
+      await take(partner, keyring);
+      for (let i = 0; i < 12; i++) together(shooter, partner);
+      assert.equal(count(partner, I.GRIPS_KEYRING), 1);
+      assert.equal(keyringOnFloor().length, 0);
+    }
+    assert.equal(count(shooter, I.PETES_CANDLESTICK), stage === 4 ? 1 : 0);
+    assert.equal(h.stage(shooter), stage === 4 ? 5 : 15);
+    assert.equal(h.stage(partner), 11, "the partner's own stage waits for the chest");
+  });
+}
+
+test("a killer who goes as Grip falls: one keyring for the partner at most, and Grip is gone", async (t) => {
+  t.after(clearKeyrings);
+  for (const [way, leave] of Object.entries({ ...WAYS_OUT, "one step away": (f) => f.player.moveTo(new core.Location(2781, 3197, 0)) })) {
+    const shooter = actor(t, { at: [2780, 3198, 0], stage: 4 });
+    const partner = actor(t, { at: [2776, 3197, 0], gang: BLACK_ARM, stage: 11 });
+    settle(shooter, partner);
+    equip(shooter);
+    const grip = h.spawn(shooter, NPC.GRIP[0], [2774, 3197, 0]);
+    grip.setHitpoints(1);
+    await shooter.connection.dispatch([{ type: "npc_option", index: grip.getIndex(), clickType: 2 }]);
+    for (let i = 0; i < 90 && grip.getHitpoints() > 0; i++) together(shooter, partner);
+    assert.equal(grip.getHitpoints(), 0);
+    await leave(shooter);
+    for (let i = 0; i < 12; i++) together(shooter, partner);
+    assert.equal(grip.isRegistered(), false, way);
+    // Nobody is credited with a kill whose killer has left the world: no keyring, and the quest where it was.
+    const credited = way !== "logged out";
+    assert.deepEqual([keyringOnFloor().length, h.stage(shooter)], credited ? [1, 5] : [0, 4], way);
+    if (!credited) continue;
+    await take(partner, keyringOnFloor()[0]);
+    for (let i = 0; i < 6; i++) together(partner);
+    assert.deepEqual([count(partner, I.GRIPS_KEYRING), keyringOnFloor().length], [1, 0], way);
+    for (const left of floor(I.PETES_CANDLESTICK)) core.ItemOnGroundManager.deregister(left);
+  }
+});
+
+test("Grip's death is one player's: who hurt him most, by arrow, recoil or Vengeance, whoever's hit is the last", async (t) => {
+  const { CombatFactory } = core;
+  const last = {
+    recoil: (who, grip) => CombatFactory.handleRecoil(who.player, grip, 10),
+    vengeance: (who, grip) => CombatFactory.handleVengeance(who.player, grip, 4),
+  };
+  // Who has done the most, and who gives the last points of damage: the Phoenix member, the deputy, or a third player no part of this.
+  for (const most of ["phoenix", "black", "third"]) for (const finisher of ["phoenix", "black", "third"]) for (const [how, finish] of Object.entries(last)) {
+    const players = {
+      phoenix: actor(t, { at: [2780, 3198, 0], stage: 4 }), black: actor(t, { at: [2776, 3197, 0], gang: BLACK_ARM, stage: 11 }),
+      third: actor(t, { at: [2775, 3198, 0], stage: 0 }),
+    };
+    const { phoenix, black, third } = players, label = `${most}, ${finisher}'s ${how}`;
+    settle(phoenix, black, third);
+    const grip = h.spawn(phoenix, NPC.GRIP[0], [2774, 3197, 0]);
+    grip.getCombat().addDamage(players[most].player, 30);
+    grip.setHitpoints(1);
+    finish(players[finisher], grip);
+    for (let i = 0; i < 12; i++) together(phoenix, black, third);
+    assert.equal(grip.isRegistered(), false, label);
+    assert.deepEqual([h.stage(phoenix), h.stage(black), h.stage(third)], [most === "phoenix" ? 5 : 4, 11, 0], label);
+    assert.deepEqual([count(phoenix, I.PETES_CANDLESTICK), count(black, I.PETES_CANDLESTICK), count(third, I.PETES_CANDLESTICK)], [most === "phoenix" ? 1 : 0, 0, 0], label);
+    const lying = keyringOnFloor();
+    assert.equal(lying.length, most === "third" ? 0 : 1, label);
+    if (!lying.length) continue;
+    assert.equal(core.ItemOnGroundManager.canSee(third.player, lying[0]), most === "phoenix", label);
+    await take(black, lying[0]);
+    for (let i = 0; i < 5; i++) together(phoenix, black, third);
+    assert.equal(count(black, I.GRIPS_KEYRING), 1, `${label}: the deputy has the keyring`);
+  }
+});

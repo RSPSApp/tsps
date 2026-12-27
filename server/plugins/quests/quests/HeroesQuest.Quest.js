@@ -51,7 +51,7 @@
  */
 
 module.exports = function registerHeroesQuest(api) {
-  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, CacheDefinitions, ItemStatementDialogue } = api.core;
+  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, CacheDefinitions, ItemStatementDialogue, ItemOnGround, GroundItemState } = api.core;
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const Herblore = require("../../skills/herblore/Common.Herblore");
@@ -720,10 +720,18 @@ module.exports = function registerHeroesQuest(api) {
   const mayKillGrip = (player) => isBlackArm(player)
     && (quest.getStage(player) === STAGE_BLACK_GRIP || quest.getStage(player) === STAGE_BLACK_CANDLESTICK);
 
+  // Recording 138 t589. A public drop with the killer as owner would still restrict this untradeable item.
+  const KEYRING_TICKS = 199;
+  function dropPublicKeyring(at, area) {
+    const keyring = new ItemOnGround(GroundItemState.SEEN_BY_EVERYONE, undefined, at, new Item(KEYRING, 1), false, -1, area);
+    keyring.setDespawnDelay(KEYRING_TICKS);
+    api.getItemOnGroundManager().register(keyring);
+  }
+
   /**
    * Grip's death. Pt2 tick 189: the Phoenix member's kill (stage 4, through the side room's arrowslit) writes stage 5
-   * and Grip's keyring falls on his tile for the killer, where live's Black Arm partner picks it up. The Black Arm
-   * member's own kill (stages 11 and 12, the solo deviation) drops it the same way, in reach. The Phoenix member who owns no
+   * and Grip's keyring falls on his tile for anyone to take. The Black Arm
+   * member's own kill (stages 11 and 12, the solo deviation) leaves it private, in reach. The Phoenix member who owns no
    * candlestick is handed one (the solo stand-in for the partner's candlestick, see the header).
    */
   function handleNpcDeath(event) {
@@ -733,12 +741,16 @@ module.exports = function registerHeroesQuest(api) {
     const stage = quest.getStage(player);
     const phoenix = isPhoenix(player) && (stage === STAGE_PHOENIX_CHARLIE || stage === STAGE_PHOENIX_GRIP);
     const blackArm = mayKillGrip(player);
-    if (!phoenix && !blackArm) return;
+    // The Wiki's finished Phoenix helper earns no new stage or solo reward.
+    const helper = isPhoenix(player) && stage === STAGE_COMPLETE;
+    if (!phoenix && !helper && !blackArm) return;
     const at = event.location
       ? new Location(event.location.x, event.location.y, event.location.z)
       : event.npc?.getLocation?.()?.clone?.();
     if (at && !api.core.Bank.owns(player, KEYRING)) {
-      api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at, event.npc?.getPrivateArea?.());
+      const area = event.npc?.getPrivateArea?.() ?? null;
+      if (blackArm) api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at, area);
+      else dropPublicKeyring(at, area);
     }
     if (!phoenix) return;
     if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);

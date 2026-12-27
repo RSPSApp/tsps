@@ -79,7 +79,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { page } = require("../JournalPage");
-  const { treatyPage } = require("../throneofmiscellania/Journal.ThroneOfMiscellania");
+  const { anthemPage, treatyPage } = require("../throneofmiscellania/Journal.ThroneOfMiscellania");
   // Every talk before the quest is complete ends with the player taken out of it.
   const talks = require("../throneofmiscellania/Talk.ThroneOfMiscellania")(api);
 
@@ -1508,6 +1508,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (stage >= STAGE_GOOD_ANTHEM) {
       return page(["{Advisor Ghrim improved the anthem.", "{I should show the good anthem to [Queen Sigrid{."]);
     }
+    if (stage === STAGE_AWFUL_ANTHEM) return anthemPage(partner(player) === PARTNER_BRAND);
     if (stage >= STAGE_ANTHEM_WANTED) {
       return page([
         "{Queen Sigrid wants a new Etceterian anthem.",

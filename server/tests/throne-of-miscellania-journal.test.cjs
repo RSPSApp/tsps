@@ -1,8 +1,10 @@
 // Run after `yarn build`: node --test tests/throne-of-miscellania-journal.test.cjs
 //
-// Throne of Miscellania's journal as rsprox 227/91 (Leagues V world) sends it at stage 90, after courting Princess
-// Astrid (the journal opened at ticks 19162 and 19825, the same page both times), read off the real openJournal's
-// strings. The between-a-rock harness boots the real plugins, cache and map.
+// Throne of Miscellania's journal as live sends it (Leagues V world recordings), read off the real openJournal's
+// strings: at stage 90 after courting Princess Astrid as rsprox 227/91 sends it (the journal opened at ticks 19162 and
+// 19825, the same page both times), and at stage 50 as rsprox 227/910365 tick 5838 and 227/910508 tick 1120 send it
+// (lines as quoted by the review of PR #10879; those two recordings are not in our local copy). The between-a-rock
+// harness boots the real plugins, cache and map.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
@@ -53,4 +55,11 @@ test("the completed page strikes the recorded parts and adds no support line", (
   f.player.setAttribute("throne-of-miscellania:partner", 0);
   quest().setStage(f.player, 100);
   assert.deepEqual(journal(f), [...DONE, ...PRINCESS, "", "<col=ff0000>QUEST COMPLETE!"]);
+});
+
+test("stage 50 with Princess Astrid courted sends the recorded awful-anthem page", (t) => {
+  const f = H.actor(t, { at: [2504, 3860, 1] });
+  f.player.setAttribute("throne-of-miscellania:partner", 0);
+  quest().setStage(f.player, 50);
+  assert.deepEqual(journal(f), [...DONE.slice(0, 7), "", "<col=000080>Maybe I should find someone to correct it.", ...PRINCESS]);
 });

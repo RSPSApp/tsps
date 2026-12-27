@@ -7,7 +7,9 @@ function bonus(value) { return color(`${value >= 0 ? '+' : ''}${value}`, value >
 function level(current, max) { return color(`${current}/${max}`, current < max ? COLOR.low : current > max ? COLOR.good : COLOR.value); }
 function summary(npc, definition) {
   const healthColor = npc.getHitpoints() * 4 < npc.getMaxHitpoints() ? COLOR.low : COLOR.good;
-  return `${color(`Level ${definition.getCombatLevel()}`, COLOR.heading)}    HP ${color(`${npc.getHitpoints()}/${npc.getMaxHitpoints()}`, healthColor)}`;
+  // Some forms have no combat level in the cache (0): show none.
+  const combat = definition.getCombatLevel() > 0 ? `${color(`Level ${definition.getCombatLevel()}`, COLOR.heading)}    ` : '';
+  return `${combat}HP ${color(`${npc.getHitpoints()}/${npc.getMaxHitpoints()}`, healthColor)}`;
 }
 
 function combatFacts(core, player, npc, definition) {

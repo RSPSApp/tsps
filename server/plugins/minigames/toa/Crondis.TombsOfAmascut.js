@@ -51,6 +51,8 @@
  *   player with no water gets no line).
  * - A trap's hit plays the player's own block pose (52 live hits: block, spear, shield or parry,
  *   following the weapon) and spills the water as a filtered spam line (10 of 10 captures).
+ * - A failed attempt leaves the container in the inventory, emptied: the capture's stays through the reset and goes as
+ *   the raid is left, with nothing sent for the pair on the floor, and the next attempt's 16 trap hits spill nothing.
  * Wiki (numbers):
  * - 175 water and 125 for each extra player. 2025 recordings agree for solo (100 fills 69/120: 234/00844,
  *   234/03280, 235/03431); the 2024 party recordings show the old 200 a player.
@@ -167,7 +169,7 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.acid = [];
     this.crocodiles = new Set();
     this.recentHits = new Map();
-    this.floorContainers = new Map();
+    this.floorContainers ??= new Map(); // a failed attempt leaves them lying
     this.steps = new Map();
     for (const tile of STATUE_SOUTH) this.setObject(STATUE, { ...tile, z: 0 }, 10, 0);
     for (const tile of STATUE_NORTH) this.setObject(STATUE, { ...tile, z: 0 }, 10, 2);
@@ -191,7 +193,9 @@ class CrondisPuzzleRoom extends Raid.Room {
   }
 
   onPlayerArrive(player) {
-    this.placeContainers(player);
+    // Back from a logout after the party grew the palm: the container goes, as it did for everyone else.
+    if (this.isCompleted()) player.getInventory().delete(CONTAINER, 28);
+    else this.placeContainers(player);
   }
 
   /** Each player sees their own pair of containers to pick up (untradeables only show to their owner). */
@@ -215,6 +219,7 @@ class CrondisPuzzleRoom extends Raid.Room {
     if (Shared.cycle() - this.startCycle < PERFECT_TICKS) this.raid.completeTask(PERFECT);
     this.killCrocodiles();
     this.clear();
+    this.removeContainers();
     for (let y = 0; y < 3; y++) this.setObject(-1, { x: END_BARRIER.x, y: END_BARRIER.y + y, z: 0 }, 10);
   }
 
@@ -226,7 +231,6 @@ class CrondisPuzzleRoom extends Raid.Room {
     }
     this.build();
     for (const corner of this.corners) corner.ticks -= CROCODILE_RESET_SOONER;
-    for (const player of this.roomPlayers()) this.placeContainers(player);
   }
 
   clear() {
@@ -234,14 +238,18 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.crocodiles.clear();
     this.acid = [];
     this.steps.clear();
-    for (const player of this.roomPlayers()) player.getInventory().delete(CONTAINER, 28);
     this.water.clear();
-    const { ItemOnGroundManager } = Shared.core();
-    for (const items of this.floorContainers.values()) for (const item of items) ItemOnGroundManager.deregister(item);
-    this.floorContainers.clear();
     for (const tiles of [WATERFALL_SOUTH, WATERFALL_NORTH]) {
       tiles.forEach((tile) => this.setObject(WATERFALL_FULL, { ...tile, z: 0 }, 10, tiles === WATERFALL_SOUTH ? 0 : 2));
     }
+  }
+
+  /** Only a grown palm takes the containers back; leaving the raid takes them too (`Raid.registerRaidItems`). */
+  removeContainers() {
+    for (const player of this.roomPlayers()) player.getInventory().delete(CONTAINER, 28);
+    const { ItemOnGroundManager } = Shared.core();
+    for (const items of this.floorContainers.values()) for (const item of items) ItemOnGroundManager.deregister(item);
+    this.floorContainers.clear();
   }
 
   /** They die a few ticks after the palm is grown (235/03431 tick 145). */
@@ -769,11 +777,17 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.CROCODILE_5]) npcIds.add(id);
 }
 
+/** Back from a logout with the party gone on: the container stays behind, as everyone else's did. */
+function rejoined({ raid, player }) {
+  if (raid.roomKey !== "CRONDIS_PUZZLE") player.getInventory().delete(CONTAINER, 28);
+}
+
 module.exports = function registerCrondisPuzzle(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("CRONDIS_PUZZLE", CrondisPuzzleRoom);
   Raid.registerRaidItems(CONTAINER);
+  api.onCustomEvent("toa:rejoined", rejoined);
   Shared.onObject(api, "Waterfall", useWaterfall);
   api.onNpcInteraction("<col=00ffff>Palm of Resourcefulness</col>", { Water: waterPalm });
   api.onItemOnNpc(containerOnPalm);

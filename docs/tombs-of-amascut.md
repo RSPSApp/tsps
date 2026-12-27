@@ -1012,6 +1012,9 @@ The first version was written without access to the Wiki or the cache, so it fol
   - A palm bite is 2–5 from a solo palm in that capture: of its 31 bites the splats read 2 ten times, 3 seven, 4 nine
     and 5 five. The public rooms' eight solo bites are 3, 4 and 5, so 3–5 is the floor the archive itself shows; the
     party figures below stay a fit.
+  - A failed attempt leaves the water container in the inventory, emptied, and the pair on the floor where it lies. In a solo
+    capture (rev 243) the container stays through the reset and goes only as the raid is left; the next attempt's 16 trap
+    hits spill nothing, where all 23 taken with water in the first one did (the container read 13 % just before it failed).
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
   - On a Diet blocks all food, honey locusts and Guthix rest included, but not Saradomin brews (Wiki, Changes: hotfix of

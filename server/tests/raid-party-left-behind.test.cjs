@@ -263,6 +263,69 @@ test("Tombs of Amascut: a wipe while a dead member is away leaves them standing 
   assert.equal(await eats(back), true);
 });
 
+const CONTAINER = 27295;
+const containers = ({ player }) => player.getInventory().getAmount(CONTAINER);
+const floorContainers = ({ player }) => core.World.getItems().filter((ground) => ground.getItem().getId() === CONTAINER
+  && ground.getOwner() === player.getUsername()).length;
+
+test("Path of Crondis: a failed attempt leaves the container, emptied; growing the palm or leaving takes it", async (t) => {
+  const { raid, party: [leader, other] } = await tombs(t, 2);
+  const room = begin(raid, [leader, other], "CRONDIS_PUZZLE");
+  leader.player.getInventory().adds(CONTAINER, 1);
+  room.setWater(leader.player, 100);
+  assert.equal(floorContainers(leader), 2);
+  for (const { player } of [leader, other]) player.setHitpoints(0);
+  ticks(25);
+  assert.equal(room.isStarted(), false, "the attempt is over");
+  assert.deepEqual([containers(leader), containers(other)], [1, 0], "whoever had one still has it");
+  assert.equal(room.waterOf(leader.player), 0, "with no water in it");
+  assert.deepEqual([floorContainers(leader), floorContainers(other)], [2, 2], "the pair on the floor is not doubled");
+  room.start();
+  other.player.getInventory().adds(CONTAINER, 1);
+  await logout(other);
+  room.complete();
+  ticks(2);
+  assert.deepEqual([containers(leader), floorContainers(leader)], [0, 0], "grown: none left");
+  const back = login(other.name);
+  ticks(8);
+  assert.deepEqual([containers(back), floorContainers(back)], [0, 0], "nor for a member back from a logout");
+  raid.dispose();
+});
+
+test("Path of Crondis: a member back from a logout keeps the container only while the party is still there", async (t) => {
+  const { raid, party: [leader, other] } = await tombs(t, 2);
+  const room = begin(raid, [leader, other], "CRONDIS_PUZZLE");
+  other.player.getInventory().adds(CONTAINER, 1);
+  await logout(other);
+  const back = login(other.name);
+  ticks(8);
+  assert.equal(containers(back), 1, "the palm is not grown yet");
+  await logout(back);
+  room.complete();
+  ticks(2);
+  assert.ok(raid.enterRoom(leader.player, "MAIN_HALL", { leaderOnly: false }));
+  ticks(2);
+  assert.equal(raid.roomKey, "MAIN_HALL");
+  const later = login(other.name);
+  ticks(8);
+  assert.equal(containers(later), 0, "the party has gone on");
+  raid.dispose();
+});
+
+test("Path of Crondis: a container kept through a failed attempt stays in the tombs", async (t) => {
+  const { raid, party: [leader, other] } = await tombs(t, 2);
+  begin(raid, [leader, other], "CRONDIS_PUZZLE");
+  for (const { player } of [leader, other]) { player.getInventory().adds(CONTAINER, 1); player.setHitpoints(0); }
+  ticks(25);
+  assert.deepEqual([containers(leader), containers(other)], [1, 1]);
+  raid.leave(leader.player, { teleport: true });
+  ticks(8);
+  assert.equal(containers(leader), 0, "left behind");
+  raid.fail();
+  ticks(8);
+  assert.equal(containers(other), 0, "and as the raid fails");
+});
+
 /** The leader's "Yes, abandon any stragglers." at the first path. */
 async function abandon(raid, leader) {
   raid.abandonPrompt(leader.player, "Do you wish to proceed", () => {});

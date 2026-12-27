@@ -3060,15 +3060,13 @@ module.exports = function registerSongOfTheElves(api) {
     return startTranscript(api,player,event.npcId,PAGE,"preparing-to-enter-prifddinas-finding-lady-trahaearn-inspecting-the-elderly-elf");
   }
   function fixTrahaearn(event) { return handleItemOnNpc({...event,itemId:ItemIdentifiers.HAMMER,target:event.npc}); }
-  function plantPreparationSeed(event) {
-    const player=event?.player,loc=event?.location;
-    if(!player || currentChapter(player)!==11 || event.itemId!==ItemIdentifiers.CADANTINE_SEED || loc?.x!==2321 || loc?.y!==3151 || loc?.z!==0)return false;
-    event.handled=true;
-    if(preparationProgress(player)!==76){player.sendMessage("Ask Elena to prepare the patch before planting the seed.");return true;}
-    if(!hasItems(player,[ItemIdentifiers.CADANTINE_SEED,ItemIdentifiers.SEED_DIBBER])){player.sendMessage("You need a cadantine seed and a seed dibber.");return true;}
-    player.getInventory().deleteNumber(ItemIdentifiers.CADANTINE_SEED,1);setPreparationProgress(player,78);
-    startTranscript(api,player,NpcIdentifiers.ELENA_3,PAGE,"preparing-to-enter-prifddinas-talking-to-elena-planting-the-cadantine-seed");return true;
-  }
+  const herbPatch = require("../songoftheelves/HerbPatch.SongOfTheElves")(api, {
+    inChapter: (player) => currentChapter(player) === 11,
+    progress: preparationProgress,
+    record: (player, value) => player.setAttribute(PREPARATION_PROGRESS, value),
+    show: (player) => player.getPacketSender().sendVarbit(9016, preparationProgress(player)),
+    talk: (player, variant) => startTranscript(api, player, NpcIdentifiers.ELENA_3, PAGE, variant),
+  });
   function randomizeFallsOrder(player) {
     const order=PILLAR_ITEMS.map((_,i)=>i);
     for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
@@ -4401,7 +4399,9 @@ module.exports = function registerSongOfTheElves(api) {
   api.onCustomEvent("npc-dialogue:line", finishEssylltChallengeLine);
   api.onCustomEvent("npc-dialogue:line", finishPreparationLine);
   api.onCustomEvent("npc-dialogue:line", followStoryLine);
-  api.onItemOnObject("Cadantine seed", "Farming patch", plantPreparationSeed, {noted:false});
+  api.onItemOnObject("Cadantine seed", "Farming patch", herbPatch.useSeed, {noted:false});
+  api.onCustomEvent("npc-dialogue:line", herbPatch.setHead);
+  api.onCustomEvent("interface:closed", herbPatch.chatClosed);
   api.persistAttribute(PREPARATION_PROGRESS);
   api.persistAttribute(PREPARATION_ELDERS);
   api.persistAttribute(TRAHAEARN_CREVICE);

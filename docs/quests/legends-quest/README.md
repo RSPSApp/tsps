@@ -81,7 +81,7 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   with the box that says so instead of as Nezikchened comes, whose first line, "A terrible fear comes over you...", was
   missing ([rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t1356, worn slot 3 on Continue).
   [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) shows 747 in pack slot 2 at t7148,
-  Continue at t7198 and removal at t7199. Adjacent Attack changes the weapon on the thrust and removes Viyeldi 14 ticks later (e3c9417b t1174?1188, fa746e61 t6852?6866).
+  Continue at t7198 and removal at t7199. Adjacent Attack changes the weapon on the thrust and removes Viyeldi 14 ticks later (e3c9417b t1174-1188, fa746e61 t6852-6866).
   **Ours:** Echned checks all stores before replacing a dark dagger. Each dagger handed to Echned, Ungadulu or
   Viyeldi is the very one offered, or nothing is taken.
 - **fixed** (2026-12-27) Radimus, talked to between two training claims, welcomed the player to the hall again. He says "Hello

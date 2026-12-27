@@ -185,6 +185,8 @@
     "countMessage": "Your Lunar Chest count is: <col=ff0000>{count}</col>.",
     "takeMessage": "You take the items from the chest.",
     "bankMessage": "You deposit your items into the bank.",
+    "sealed": "It's sealed tightly shut.",
+    "$sealed": "message box on Claim before Perilous Moons is complete (rsprox 1693 tick 3408)",
     "noMoons": "You need to subdue at least one of the Moons before you can claim a reward.",
     "$noMoons": "estimate (not captured)",
     "uniqueChance": 56,

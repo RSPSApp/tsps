@@ -88,7 +88,7 @@
  *    1693; the transcript dump has no such lines.
  *  - The long-winding tunnels at 51377 (1527,9670) -> (1513,9596) and
  *    (1512,9560) -> (1355,9538) use the captured fade and message; the 1493,9579
- *    gate is a walk-through opening, not a tunnel, and stays unteleported.
+ *    passage is blocked: a message box and no move (rec 1693 tick 3414-3423).
  *  - The knife cuts the scales and the tail as rec 1693 ticks 2095 and 2180 (its animation, three
  *    scrapes and the line; the dump has neither line). The lizard traps are the Hunter plugin's (Dungeon.Hunter), and
  *    the supply crates, grubby saplings and river fishing spot (62193, unnamed in the
@@ -2253,6 +2253,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (entrance.kind === "tunnel") {
       handleTunnelGate(player, entrance.landing, event, location);
     }
+    if (entrance.kind === "blocked") {
+      api.core.StatementDialogue.send(player, PASSAGE_BLOCKED, true);
+    }
   }
 
   /**
@@ -2529,7 +2532,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
     [`${ENTRANCE_3X3_OBJECT_ID}:1419:9631:0`, { kind: "tunnel", landing: { x: 1387, y: 9591, z: 0 } }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1439:9650:0`, { kind: "tunnel", landing: { x: 1403, y: 9704, z: 0 } }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1458:9631:0`, { kind: "tunnel", landing: { x: 1510, y: 9675, z: 0 } }],
+    // Blocked: rec 1693 ticks 3414-3423 (stage 29), a message box and the player stays put.
+    [`${ENTRANCE_3X3_OBJECT_ID}:1493:9579:0`, { kind: "blocked" }],
   ]);
+  const PASSAGE_BLOCKED = "You look through the passage and see that it's blocked. There won't be any way for you to get through.";
 
   // ==========================================================================
   // Bosses

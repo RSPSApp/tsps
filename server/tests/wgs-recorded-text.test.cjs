@@ -259,6 +259,53 @@ test("the orb tile, the inner base door and the key rack give the recorded boxes
   assert.match(journal(), catacombs, "the journal at 510");
 });
 
+// rsprox 226/01698: the inner base's searches give live's item boxes (the elite wardrobe t4478, the desk t4510, the rune table
+// t4568, the supply table t4594), and with too little room the box says so and nothing is taken (desk t4508, supply table t4579).
+test("the inner base's wardrobe, desk and tables give the recorded item boxes, full packs included", async (t) => {
+  const disguised = (items = []) => {
+    const f = h.actor(t, { stage: 500, at: [4122, 4844, 1], done: [], items });
+    const E = h.core.Equipment;
+    for (const [slot, id] of [[E.HEAD_SLOT, 29560], [E.BODY_SLOT, 29562], [E.LEG_SLOT, 29564]]) f.player.getEquipment().setItem(slot, new h.core.Item(id, 1));
+    h.tick(f);
+    return f;
+  };
+  const at = (f, x, y) => { f.player.moveTo(new h.core.Location(x, y, 1)); h.ticks(f, 2); };
+  /** The box shown, its text and its item or items; then it is continued, so the next search opens its own. */
+  const box = async (f) => {
+    const current = f.player.getDialogueManager().getCurrent();
+    const shown = [h.shown(f)?.who, said(f), current?.getItemIds?.() ?? current?.getItemId?.()];
+    await h.continueLine(f);
+    return shown;
+  };
+  const ROOM = "However, you don't have enough room to take";
+
+  const full = disguised(Array(28).fill(1351));
+  await h.clickObject(full, 54077, [4119, 4844]);
+  assert.deepEqual(await box(full), ["ItemStatementDialogue", `You search the desk and find a strange orb. ${ROOM} it.`, 29535]);
+  assert.equal(carried(full, 29535), 0);
+  at(full, 4124, 4850);
+  await h.clickObject(full, 54079, [4124, 4851]);
+  assert.deepEqual(await box(full), ["DoubleItemStatementDialogue", `You search the table and find a lobster and a restoration potion. ${ROOM} them.`, [379, 2430]]);
+  assert.deepEqual([carried(full, 379), carried(full, 2430)], [0, 0]);
+
+  const f = disguised();
+  await h.clickObject(f, 54077, [4119, 4844]);
+  assert.deepEqual(await box(f), ["ItemStatementDialogue", "You search the desk and find a strange orb.", 29535]);
+  assert.equal(carried(f, 29535), 1);
+  at(f, 4124, 4850);
+  await h.clickObject(f, 54079, [4124, 4851]);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the table and find a lobster and a restoration potion.", [379, 2430]]);
+  at(f, 4114, 4850);
+  await h.clickObject(f, 54080, [4113, 4849]);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the table and find a law rune and a death rune.", [563, 560]]);
+  assert.deepEqual([carried(f, 563), carried(f, 560)], [1, 1]);
+  at(f, 4119, 4856);
+  await h.clickObject(f, 53361, [4119, 4857]);
+  await h.clickObject(f, 53362, [4119, 4857], 2);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the wardrobe and find some elite black armour.", [29562, 29564]]);
+  assert.ok(!f.messages.some(({ text }) => /free inventory spaces/.test(text)));
+});
+
 test("the journal tells the Wiki's paragraphs for the state", (t) => {
   const f = h.actor(t, { stage: 100, at: [2519, 3248, 0], done: [], attributes: { [A("in-base")]: 1 }, items: [NOTES_1] });
   const lines = h.quest().buildJournal(f.player);

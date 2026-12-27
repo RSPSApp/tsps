@@ -114,15 +114,34 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   const destination=n===BASE_DOOR?[4113,4842,1]:n===BASE_EXIT?[4104,4798,2]:n===SHORTCUT_INNER?[4117,4690,1]:[4097,4791,2];
   p.moveTo(new Location(...destination));return true;
  }
+ // rsprox 226/1698 (main game): each search's item box, the two items it shows (11) or its one (193): the wardrobes t4478
+ // and t4501, the desk t4510, the key rack t4524, the rune table t4568 and t6286, the supply table t4594. Too little room
+ // takes nothing and adds "However, you don't have enough room to take it/them." (desk t4508, supply table t4579); ours for
+ // the wardrobes and the rune table and key rack, which no recording shows full.
+ const FINDS=[
+  [[ELITE_WARDROBE_OPEN],ELITE,[ELITE[1],ELITE[2]],'You search the wardrobe and find some elite black armour.'],
+  [[SQUALL_WARDROBE_OPEN,EMPTY_SQUALL_WARDROBE],SQUALL,[SQUALL[1],SQUALL[2]],'You search the wardrobe and find some Dark Squall robes.'],
+  [[DESK,EMPTY_DESK],[STRANGE_ORB],[STRANGE_ORB],'You search the desk and find a strange orb.'],
+  [[KEY_RACK,EMPTY_KEY_RACK],[CELL_KEY],[CELL_KEY],'You search the key rack and find a key.'],
+  [[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE],[FOOD,RESTORE],[FOOD,RESTORE],'You search the table and find a lobster and a restoration potion.'],
+  [[RUNE_TABLE,EMPTY_RUNE_TABLE],[563,560],[563,560],'You search the table and find a law rune and a death rune.'],
+ ];
+ function findBox(p,[first,second],text){
+  if(second===undefined){itemBox(p,first,text);return;}
+  const {DialogueChainBuilder,DoubleItemStatementDialogue,EndDialogue}=api.core;
+  p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0,first,second,text)).add(new EndDialogue(1)));
+ }
  function search(e){
   const n=id(e),p=e.player;if(!active(p)||stage(p)<490)return false;
-  const items=n===ELITE_WARDROBE_OPEN?ELITE:[SQUALL_WARDROBE_OPEN,EMPTY_SQUALL_WARDROBE].includes(n)?SQUALL:[DESK,EMPTY_DESK].includes(n)?[STRANGE_ORB]:[KEY_RACK,EMPTY_KEY_RACK].includes(n)?[CELL_KEY]:[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?[FOOD,RESTORE]:[RUNE_TABLE,EMPTY_RUNE_TABLE].includes(n)?[563,560]:null;
-  if(!items)return false;
+  const find=FINDS.find(([ids])=>ids.includes(n));
+  if(!find)return false;
+  const [,items,shown,text]=find;
   if(!disguise(p)){p.sendMessage('You need a disguise before searching the Dark Squall’s supplies.');return true;}
-  const missing=items.filter(item=>!held(p,item));if(p.getInventory().getFreeSlots()<missing.length){p.sendMessage(`You need ${missing.length} free inventory spaces.`);return true;}
+  const missing=items.filter(item=>!held(p,item));
+  if(p.getInventory().getFreeSlots()<missing.length){findBox(p,shown,`${text} However, you don't have enough room to take ${items.length>1?'them':'it'}.`);return true;}
   for(const item of missing)give(p,item);
-  // rsprox_transcripts/226/1698.txt tick 4524: the key's item box; live's stage goes 500 -> 510 with it (Progress).
-  if(items[0]===CELL_KEY&&missing.length)itemBox(p,CELL_KEY,'You search the key rack and find a key.');
+  // The key's box comes with live's stage 500 -> 510 (Progress).
+  if(missing.length)findBox(p,shown,text);
   const table=[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?1:[RUNE_TABLE,EMPTY_RUNE_TABLE].includes(n)?(stage(p)>=630?4:2):0;
   mark(p,TABLES_ATTRIBUTE,val(p,TABLES_ATTRIBUTE)|table);return true;
  }

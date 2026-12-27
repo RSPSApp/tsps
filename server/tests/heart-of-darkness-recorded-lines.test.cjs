@@ -39,7 +39,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
     attrs, items,
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getLocation: () => new core.Location(1606, 9631, 0), isRegistered: () => true,
-    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 28, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); } }),
+    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 28, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
     sendMessage: (text) => sent.messages.push({ tick: now, text }),
     performAnimation: (animation) => sent.animations.push({ tick: now, id: animation.getId() }),
     getPacketSender: () => ({
@@ -47,6 +47,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
       sendSound: (id, volume, delay) => sent.sounds.push({ tick: now, id, delay }),
       sendProjectile: (...args) => sent.projectiles.push({ tick: now, args }),
       sendObjectAnimation: (object, animation) => sent.objectAnimations.push({ tick: now, id: object.getId(), animation: animation.getId() }),
+      sendObject: (object) => (sent.objects ??= []).push({ tick: now, id: object.getId() }),
       sendCameraReset: () => sent.shakes.push({ tick: now, reset: true }),
       sendCameraShake: (slot, random) => sent.shakes.push({ tick: now, slot, random }),
     }),
@@ -186,4 +187,19 @@ test("Heal with no bandages says so, instead of touching anything", () => {
   assert.equal(event.handled, true);
   assert.deepEqual(f.sent.messages, [{ tick: 0, text: "You need some bandages in order to heal Itzla." }]);
   assert.deepEqual(heals, []);
+});
+
+test("searching an urn finds its icon and shows the empty urn for 49 ticks", () => {
+  // RSProx 1140 tick 7408-7410 (air urn), fire 7452-7501, water 7458-7507: the box line, the empty loc, then back.
+  const f = units({ stage: 64, order: [0, 1, 2, 3] });
+  f.player.attrs.set("the-heart-of-darkness:ruins", { order: [0, 1, 2, 3], intact: 0, repaired: 0, levers: 15, touches: [] });
+  const object = new core.GameObject(55358, new core.Location(1647, 9622, 0), 10, 2, null);
+  assert.equal(f.handlers.Urn.Search({ player: f.player, objectId: 55358, object }), true);
+  assert.equal(f.player.items.get(29887), 1);
+  assert.ok(f.sent.boxes.some((box) => box.text === "You find an icon inside the urn."));
+  assert.deepEqual(f.sent.objects, [{ tick: 0, id: 54486 }]);
+  f.tick(48);
+  assert.equal(f.sent.objects.length, 1);
+  f.tick(1);
+  assert.deepEqual(f.sent.objects.at(-1), { tick: 49, id: 55358 });
 });

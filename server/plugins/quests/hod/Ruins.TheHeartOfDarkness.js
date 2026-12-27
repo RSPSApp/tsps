@@ -10,6 +10,8 @@ module.exports = function ruins(shared) {
   const PICKAXE = 1265, BARREL = 54517, ROCKS = 54501, DOOR = 55355, CHAIN = 55375, CHAIN_TOP = 54527;
   const LEVERS = [55365, 55366, 55367, 55368], MURALS = [55361, 55362, 55363, 55364];
   const URNS = [55356, 55357, 55358, 55359], ICONS = [29885, 29888, 29887, 29886];
+  /** vmq3_ruins_<element>_urn_empty, in URNS order; shown for EMPTY_URN_TICKS after the icon is taken (RSProx 1140 ticks 7410-7507). */
+  const EMPTY_URNS = [54480, 54483, 54486, 54489], EMPTY_URN_TICKS = 49;
   const STATUES = [54459, 54465, 54471, 54477], ELEMENTS = ['fire', 'water', 'air', 'earth'];
   const STATUE_VARBITS = [11124, 11127, 11125, 11126];
   const STATUE_TILES = [[1605,9627,2],[1608,9624,3],[1608,9638,2],[1605,9635,3]];
@@ -261,7 +263,15 @@ module.exports = function ruins(shared) {
     }
     if (held(player, ICONS[index]) || (state(player).repaired & (1 << index))) { box(player, 'You search the urn, but find nothing of interest.'); return true; }
     if (player.getInventory().getFreeSlots() < 1) { player.sendMessage('You need some free inventory space.'); return true; }
-    player.getInventory().adds(ICONS[index], 1); box(player, 'You search the urn and find an icon.', [ICONS[index]]); return true;
+    player.getInventory().adds(ICONS[index], 1); box(player, 'You find an icon inside the urn.', [ICONS[index]]);
+    if (object) showEmptyUrn(player, object, index);
+    return true;
+  }
+  /** RSProx 1140: the urn turns to its empty version for the finder, and back 49 ticks later (fire 7452-7501, water 7458-7507). */
+  function showEmptyUrn(player, object, index) {
+    const urnAs = (id) => new api.core.GameObject(id, object.getLocation(), object.getType(), object.getFace(), object.getPrivateArea?.() ?? null);
+    player.getPacketSender().sendObject(urnAs(EMPTY_URNS[index]));
+    Scenes.later(player, EMPTY_URN_TICKS, () => { if (player.isRegistered()) player.getPacketSender().sendObject(urnAs(URNS[index])); });
   }
 
   function statueIndex(event) {

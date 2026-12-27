@@ -10378,6 +10378,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/demon-slayer-drain.test.cjs) The palace drain consumes water from the clicked slot and shows the two-line sewer hint with expression 568. Normal world https://rsprox.com/recordings/62814c9635394087902d4feae4c1123e/?from=629&to=647#t634 shows slot 11 at t634 and the empty bucket and hint at t635. Duplicate containers and the other three water types tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/6b362d4666b3425d8978126d75a5a5d9/?from=571&to=575#t573 shows completion model 2402 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in DemonSlayer.plugin.js: registerQuest key demon_slayer, varp 222, start hook, key/bone hand-ins and the drain/water sub-objective (drainState attribute).",
             "Delrith is an owner-only spawned encounter with a weakened phase and an incantation choice (banishWeakenedDelrith); zone events are in DELRITH_ZONE.",

@@ -369,7 +369,7 @@ test('the Feldip cave Enter needs the tall vine, like the Climb; its Exit leads 
   assert.equal(player.messages.at(-1), Common.message('vineNotReady'));
   assert.deepEqual(at(player), start);
   assert.equal(tasks.length, 0);
-  // Leaving from inside is allowed before the vine is tall (Wiki Growing_vine), by the cave Exit.
+  // Leaving from inside is allowed before the vine is tall (Wiki Eagle transport system), by the cave Exit.
   player.moveTo(loc(2525, 9324, 0));
   assert.equal(Eyries.exitCave({ player, objectId: locs.feldipExit }), true);
   advance(1);

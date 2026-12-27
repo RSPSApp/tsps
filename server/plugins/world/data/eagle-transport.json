@@ -65,7 +65,7 @@
     "endTicks": 6,
     "resetCheckTicks": 5
   },
-  "_vine": "Wiki Growing_vine: an item stuck in by the young vine guides it; it grows within a couple of minutes, and is climbable after about 40 (the Wiki's figure), with the line below. Wiki Cave_(Feldip_Hills_eagle_transport): the cave Enter needs the vine grown to full size too. Varbit eaglepeak_jungle_vine (3109) transforms eaglepeak_vines_patch (19993) into young/growing/tall (19985-19988): 1 guided, 2 growing, 3 tall. The growing step is calibrated; the cave Enter's refusal line is Ours (it reuses vineNotReady).",
+  "_vine": "Wiki Growing_vine: an item stuck in by the young vine guides it; it grows within a couple of minutes, and is climbable after about 40 (the Wiki's figure), with the line below. Wiki Cave_(Feldip_Hills_eagle_transport): the cave Enter needs the vine grown to full size too; Wiki Eagle_transport_system: the cave Exit leads down before the vine is fully grown. Varbit eaglepeak_jungle_vine (3109) transforms eaglepeak_vines_patch (19993) into young/growing/tall (19985-19988): 1 guided, 2 growing, 3 tall. The growing step is calibrated; the cave Enter's refusal line is Ours (it reuses vineNotReady).",
   "vine": { "bankEveryTicks": 50, "growingTicks": 200, "tallTicks": 4000, "stages": { "guided": 1, "growing": 2, "tall": 3 } },
   "messages": {
     "questIncomplete": "You must have completed the Eagles' Peak quest before you can try to lasso a giant eagle.",

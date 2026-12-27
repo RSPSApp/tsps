@@ -1479,6 +1479,12 @@ test("Feldip cave Enter and vine Climb need the tall vine, through the real obje
   await H.objectOption(g, 19993, [2512, 2927]);
   H.ticks(g, 4);
   assert.deepEqual(H.xy(g.player.getLocation()), [2525, 9324, 0]);
+
+  // From inside, the real Exit click leads down before the vine is tall (Wiki: Eagle transport system).
+  const e = eagles(t, { stage: 40, at: [2526, 9324, 0] });
+  await H.objectOption(e, 19759, [2527, 9324]);
+  H.ticks(e, 3);
+  assert.deepEqual(H.xy(e.player.getLocation()), [2514, 2927, 0], "the cave Exit leads down before the vine is grown");
 });
 
 test("a full pack at the ferret lesson: the box trap and the ferret land on the real camp, not in the copy", async (t) => {

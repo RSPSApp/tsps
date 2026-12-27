@@ -405,8 +405,14 @@ test("crewmates carrying crates: the ledger counts theirs, says they'll help, an
     player.setAttribute(common.SLOTS_ATTRIBUTE, [{ id: SCIMITARS, taken: 3, delivered: 0 }]);
     common.setCrewCargo(player, 0, { crate, amount: 2, boatSlot: 0 });
     player.log.length = 0;
-    hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: { x: 2577, y: 2840, z: 0 } });
-    nextTick();
+    const random = Math.random;
+    Math.random = () => 0.5; // a coin bag, no shark paint line in between
+    try {
+      hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: { x: 2577, y: 2840, z: 0 } });
+      nextTick();
+    } finally {
+      Math.random = random;
+    }
     const delivered = events.find(([event]) => event === "port-tasks:crew-delivered")?.[1];
     assert.deepEqual([delivered?.crate, delivered?.amount, delivered?.boatSlot], [crate, 2, 0]);
     const messages = player.log.filter((line) => line.startsWith("message "));

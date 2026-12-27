@@ -48,9 +48,11 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    and closes the hold.
 6. **Ledger table** at the destination (Deposit-cargo): "You deliver the crate of <cargo>.",
    "There is one more crate of this type to deliver." while more are left. The animation, sound 2739 and
-   `_cargo_delivered` come on the deposit's tick, the box and all that follows on the next
-   (rsprox 235/03449 t300-301). A player who left in between is paid at the next login. Ours: the crate
-   leaves the hands on the first tick, live's on the second. The last completes the task: Sailing XP, a port coin bag (4 in 5) or the destination's reward bag (1 in 5),
+   `_cargo_delivered` come on the deposit's tick (`port_task_last_cargo_taken` clears there), the box, the crate
+   leaving the hands and all that follows on the next (rsprox 235/03449 t300-301; a return to the port it came from
+   the same, 235/03461 t6085-6086). While it waits that tick the crate cannot be delivered, returned, stored in the hold or
+   confiscated again, and a logout in between takes it away: the next login pays a last crate, once.
+   The last completes the task: Sailing XP, a port coin bag (4 in 5) or the destination's reward bag (1 in 5),
    sized by the task's base XP (tiny below 400, small 1,000, medium 2,500, large 6,000, else
    huge), shark paint 1 in 36 with "@mes_hl_pur@You've received some paint!" (after its
    collection log line, before the counters: rsprox 242/912183 t1742), `port_tasks_completed` (varp 5207) and

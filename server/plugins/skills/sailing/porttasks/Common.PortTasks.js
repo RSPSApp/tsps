@@ -18,6 +18,8 @@ const COMPLETED_ATTRIBUTE = "port-tasks:completed";
 const CREW_CARGO_ATTRIBUTE = "port-tasks:crew-cargo";
 /** Saved task slot owning the physical crate in the player's weapon slot. */
 const CARRIED_SLOT_ATTRIBUTE = "port-tasks:carried-slot";
+/** Not saved: `{ crate, cycle }` while a delivered or returned crate waits one tick to leave the hands. */
+const SETTING_DOWN_ATTRIBUTE = "port-tasks:setting-down";
 
 const MAX_SLOTS = 5;
 /** Tasks a player may hold: 1, and one more at Sailing 7, 28, 56 and 84 (Wiki; not boostable). */
@@ -188,8 +190,33 @@ function putDown(player) {
   clearCarrying(player);
 }
 
+/** The crate being set down, while it is still in the hands for its last tick, or undefined. Stale after two cycles. */
+function settingDown(player) {
+  const state = player.getAttribute(SETTING_DOWN_ATTRIBUTE);
+  return state && core.World.getProcessCycle() - state.cycle <= 2 ? state.crate : undefined;
+}
+
+/**
+ * The tick of the click: only `port_task_last_cargo_taken` clears. The crate leaves the hands on the next tick with
+ * the box and the pay (rsprox 235/03449 t300-301, 235/03461 t6085-6086), `finishSettingDown`.
+ */
+function beginSettingDown(player) {
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, { crate: heldCrate(player), cycle: core.World.getProcessCycle() });
+  player.getPacketSender().sendVarbit(VARBIT.LAST_CARGO_TAKEN, 0);
+}
+
+/** Puts the crate down for good. False when something else already took it (a cancelled task, a confiscation). */
+function finishSettingDown(player) {
+  const state = player.getAttribute(SETTING_DOWN_ATTRIBUTE);
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, null);
+  if (!state || heldCrate(player) !== state.crate) return false;
+  putDown(player);
+  return true;
+}
+
 /** Clear only hand-cargo bookkeeping after another shared owner removed the equipment. */
 function clearCarrying(player) {
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, null);
   player.setAttribute(CARRIED_SLOT_ATTRIBUTE, -1);
   player.getPacketSender().sendVarbit(VARBIT.LAST_CARGO_TAKEN, 0);
   player.getPacketSender().sendVarbit(VARBIT.CARRYING_CARGO, 0);
@@ -235,6 +262,9 @@ module.exports = {
   handsFree,
   carry,
   putDown,
+  settingDown,
+  beginSettingDown,
+  finishSettingDown,
   clearCarrying,
   crateName,
   blue,

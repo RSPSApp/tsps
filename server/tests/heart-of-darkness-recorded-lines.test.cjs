@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/heart-of-darkness-recorded-lines.test.cjs
-// The murals, statue touches, gate pick-lock, bandage refusal and chain pull as RSProx 1695 ticks 3274-3277,
-// 3523, 4568 and 4589-4746 (RSProx 1140 ticks 7392-7523) record them. The mural riddles name their element and
+// The murals, statue touches, gate pick-lock, bandage refusal, chain pull, blockage and medical box as RSProx 1695 ticks
+// 3274-3277, 3523, 3728-3729, 4228-4236, 4568 and 4589-4746 (RSProx 1140 ticks 7392-7523) record them. The mural riddles name their element and
 // only the number word differs between players, so every touch order reads out of the four murals.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
@@ -51,7 +51,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
       sendCameraReset: () => sent.shakes.push({ tick: now, reset: true }),
       sendCameraShake: (slot, random) => sent.shakes.push({ tick: now, slot, random }),
     }),
-    getSkillManager: () => ({ addExperiences: (skill, amount) => sent.xp.push([skill === core.Skill.THIEVING, amount]) }),
+    getSkillManager: () => ({ getMaxLevel: () => 99, addExperiences: (skill, amount) => sent.xp.push([skill === core.Skill.THIEVING, amount]) }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => sent.damage.push(hits[0].getDamage()) }) }),
   };
   const Scenes = {
@@ -66,7 +66,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
     onNpcsInteraction: (_names, actions) => { npcs.actions = actions; },
     onItemOnNpc: (fn) => { npcs.itemOnNpc = fn; },
     onItemOnObject: () => {}, onCustomEvent: () => {}, onObjectRoute: () => {},
-    emitCustomEvent: () => {}, sendMultiChatboxPrompt: () => {},
+    emitCustomEvent: (name, request) => { if (name === "mining:best-pickaxe") request.pickaxe = { id: 1265 }; }, sendMultiChatboxPrompt: () => {},
   }, { get: (known, key) => known[key] ?? (() => {}) });
   const shared = {
     api, PAGE: "The Heart of Darkness",
@@ -209,4 +209,31 @@ test("searching an urn finds its icon and shows the empty urn for 49 ticks", () 
   assert.equal(f.sent.objects.length, 1);
   f.tick(1);
   assert.deepEqual(f.sent.objects.at(-1), { tick: 49, id: 55358 });
+});
+
+test("mining the blockage swings with its line and clears the rocks eight ticks on with the second", () => {
+  // RSProx 1695 ticks 4228 (seq 625 and the first line) and 4236 (varbit 11117 58 -> 60 and the second line).
+  const f = units({ stage: 58 });
+  assert.equal(f.handlers.Rocks.Mine({ player: f.player, objectId: 54501, definition: { id: 54501 } }), true);
+  assert.deepEqual(f.sent.messages, [{ tick: 0, text: "You swing your pickaxe at the rocks..." }]);
+  assert.deepEqual(f.sent.animations, [{ tick: 0, id: 625 }]);
+  f.tick(7);
+  assert.equal(f.stage(), 58, "the rocks still stand a tick before");
+  assert.equal(f.sent.messages.length, 1);
+  f.tick();
+  assert.equal(f.stage(), 60);
+  assert.deepEqual(f.sent.messages.at(-1), { tick: 8, text: "...and successfully mine them away." });
+});
+
+test("after the second trial the medical box says the bandages are no longer needed, for both options", () => {
+  // RSProx 1695 ticks 3728 (Take-from) and 3729 (Take-many) at stage 38: a box each, no bandages and no amount prompt.
+  const f = units({ stage: 38, scene: { name: "tower", bandages: new Map() } });
+  const object = new core.GameObject(54378, new core.Location(1645, 3224, 2), 10, 0);
+  const prompts = [];
+  f.player.setEnteredAmountAction = (action) => prompts.push(action);
+  assert.equal(f.handlers["Medical box"]["Take-from"]({ player: f.player, objectId: 54378, object }), true);
+  assert.equal(f.handlers["Medical box"]["Take-many"]({ player: f.player, objectId: 54378, object }), true);
+  assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You no longer have any need for these bandages.", "You no longer have any need for these bandages."]);
+  assert.equal(f.player.items.get(29884) ?? 0, 0);
+  assert.deepEqual(prompts, []);
 });

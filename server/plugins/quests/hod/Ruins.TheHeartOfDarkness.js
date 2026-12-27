@@ -8,6 +8,10 @@ module.exports = function ruins(shared) {
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const STATE_ATTRIBUTE = 'the-heart-of-darkness:ruins';
   const PICKAXE = 1265, BARREL = 54517, ROCKS = 54501, DOOR = 55355, CHAIN = 55375, CHAIN_TOP = 54527;
+  // Mining the blockage (RSProx 1695 ticks 4228-4236, main game; RSProx 1140 ticks 7106-7114 agrees): the swing with its
+  // line as the player gets there, the rocks gone and the second line eight ticks on.
+  const MINE_ANIMATION = 625, MINE_TICKS = 8;
+  const MINE_START = 'You swing your pickaxe at the rocks...', MINE_DONE = '...and successfully mine them away.';
   const LEVERS = [55365, 55366, 55367, 55368], MURALS = [55361, 55362, 55363, 55364];
   const URNS = [55356, 55357, 55358, 55359], ICONS = [29885, 29888, 29887, 29886];
   /** vmq3_ruins_<element>_urn_empty, in URNS order; shown for EMPTY_URN_TICKS after the icon is taken (RSProx 1140 ticks 7410-7507). */
@@ -160,10 +164,11 @@ module.exports = function ruins(shared) {
     api.emitCustomEvent('mining:best-pickaxe', request);
     if (!request.pickaxe) { player.sendMessage('You need a pickaxe to mine these rocks.'); return true; }
     if (player.getSkillManager().getMaxLevel(Skill.MINING) < 55) return true;
-    mining.add(player); player.performAnimation(new Animation(625));
-    Scenes.later(player, 3, () => {
+    mining.add(player); player.performAnimation(new Animation(MINE_ANIMATION)); player.sendMessage(MINE_START);
+    Scenes.later(player, MINE_TICKS, () => {
       mining.delete(player);
       if (stage(player) !== S.RUINS || !player.isRegistered()) return;
+      player.sendMessage(MINE_DONE);
       advance(player, S.MINED); stopFollowing(player);
       naguaScene(player);
     });

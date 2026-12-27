@@ -2122,6 +2122,23 @@ test('only the owner can start or cancel a resignation', () => {
   assert.equal(clan.resignDueAt, 0);
 });
 
+test('Talk in chat goes back to Guest, which a row without a minimum does not offer', () => {
+  const { owner, member, clan } = clanOfThree();
+  const permission = (slot) => hooks.clicks.forEach((handler) => handler({ player: owner, groupId: 706, childId: 12, slot }));
+  permission(7);
+  owner.amountAction.execute(11);
+  assert.equal(clan.talkRank, 10);
+  permission(7);
+  owner.amountAction.execute(0);
+  assert.equal(clan.talkRank, -1);
+  const lines = chatText(owner).length;
+  say(member, 'hello');
+  assert.equal(chatText(owner).length, lines + 1);
+  permission(8);
+  owner.amountAction.execute(0);
+  assert.equal(clan.kickRank, 100);
+});
+
 test('a rank popup\'s answer is checked: range, the row\'s minimum, and real ranks', () => {
   const { owner, clan } = clanOfThree();
   clickGroup(owner, 690, 15);

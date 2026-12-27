@@ -92,10 +92,12 @@ function entryOf(core, record, now) {
   const looks = record.appearance;
   const equipment = looks?.equipment ?? [];
   const bar = record.bar && now - record.bar.tick <= BAR_TICKS ? { hp: record.bar.health, max: record.bar.width || 30, tick: record.bar.tick } : null;
+  const bars = [...(record.bars?.values() ?? [])].filter((meter) => now - meter.tick <= BAR_TICKS)
+    .map(({ id, health, width }) => ({ id, percent: Math.min(100, Math.round((100 * health) / (width || 30))) }));
   const prayerIcon = looks?.headIconPrayer ?? -1;
   const entry = {
     kind: record.kind, index: record.index, x: record.x, y: record.y, z: record.z,
-    faces: null, rawFaces: record.faces, forced: record.forcedUntil > now, bar,
+    faces: null, rawFaces: record.faces, forced: record.forcedUntil > now, bar, bars,
     casting: recentAnim(record, CAST_ANIMATIONS, CAST_TICKS, now),
     teleporting: recentAnim(record, TELEPORT_ANIMATIONS, TELEPORT_TICKS, now)
       || record.spots.some((spot) => TELEPORT_GRAPHICS.has(spot.id) && now - spot.tick <= TELEPORT_TICKS),

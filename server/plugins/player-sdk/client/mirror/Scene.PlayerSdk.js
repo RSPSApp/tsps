@@ -59,6 +59,8 @@ function newScene() {
     /** The map the client's scene is built from: `{ regionX, regionY, instance }` (`instance`: the palette, `[plane][x][y]` packed chunks). */
     region: null,
     players: new Map(), npcs: new Map(),
+    // Which bar is a type of NPC's health: the one that comes with a hit, by type id.
+    healthBarOf: new Map(),
     /** Locs the client was sent since its scene was built, by `x,y,z,layer`: `{ id, x, y, z, shape, rotation }`, `id` -1 when removed. */
     locs: new Map(),
     /** Boats in view, in the order the client keeps them, by entity index. */
@@ -237,8 +239,16 @@ function applyBlock(scene, record, block, cycle) {
   }
   while (record.hits.length > HITS_KEPT) record.hits.shift();
   // The first bar of a block is the health bar (the encoder writes it before any other headbar).
+  // One that comes without a hit may be another meter (a boss's countdown): not its health once a hit has shown which bar that is.
+  const shown = (bar) => ({ id: bar.id, health: bar.health2 ?? bar.health, width: barWidth(bar.id), tick });
   const bar = block.healthBars?.[0];
-  if (bar) record.bar = bar.removed ? null : { id: bar.id, health: bar.health2 ?? bar.health, width: barWidth(bar.id), tick };
+  if (bar && block.hitsplats?.length && record.kind === "npc") scene.healthBarOf.set(record.typeId, bar.id);
+  const known = record.kind === "npc" ? scene.healthBarOf.get(record.typeId) : undefined;
+  if (bar && (known === undefined || known === bar.id)) record.bar = bar.removed ? null : shown(bar);
+  for (const meter of block.healthBars ?? []) {
+    if (meter.removed) record.bars?.delete(meter.id);
+    else (record.bars ??= new Map()).set(meter.id, shown(meter));
+  }
   const animation = block.animation ? block.animation.seqId : block.seq ? block.seq.id : undefined;
   if (animation !== undefined) record.anim = animation >= 0 ? { id: animation, tick } : null;
   for (const spot of block.spotAnimations ?? block.spotAnims ?? []) {
@@ -316,7 +326,7 @@ function applyNpcs(scene, body) {
   for (const index of decoded.removals) scene.npcs.delete(index);
   for (const spawn of decoded.spawns) {
     const record = actorRecord(scene.npcs, spawn.npcId, "npc");
-    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, headIcons: null, custom: null, enabledOps: undefined });
+    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, bars: null, headIcons: null, custom: null, enabledOps: undefined });
     Object.assign(record, { typeId: spawn.typeId, x: spawn.tileX, y: spawn.tileY, z: spawn.level, worldView: spawn.worldViewId });
   }
   for (const move of decoded.movements) {

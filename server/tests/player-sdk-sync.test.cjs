@@ -828,3 +828,26 @@ test("chat a client is sent as a raw frame reaches the mirror: friends chat, cla
     { type: "game", from: null, channel: undefined, text: "Welcome to the game." },
   ], "each line once: a raw frame decoded, a sender's line recorded once (not again from its frame)");
 });
+
+test("another meter over an NPC than its health is read apart from it", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const me = player(0);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 2, y: AT.y + 2, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  try {
+    ClientView.track(me, core.World);
+    const sdk = new PlayerSDK({ core, username: me.getUsername(), owner: me });
+    tick(2);
+    const most = npc.getHitpoints();
+    npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(Math.floor(most / 2), core.HitMask.RED)]);
+    tick(2);
+    const seen = () => sdk.client.read.getNearbyNpcs({ radius: 10 }).find(({ index }) => index === npc.getIndex());
+    const health = seen().hitpoints;
+    assert.ok(health < most && health > 0, `its health after a hit: ${health}`);
+    npc.showHeadbar(81, { fill: 100 });
+    tick(2);
+    assert.equal(seen().hitpoints, health, "a countdown is not its health");
+    assert.equal(seen().bars.find(({ id }) => id === 81)?.percent, 100);
+  } finally {
+    PM.removeNpc(npc);
+  }
+});

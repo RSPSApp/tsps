@@ -126,6 +126,7 @@ function clientWorld(core, p, radius) {
       index: entry.index, id: entry.typeId, shownId: definition?.getId?.() ?? entry.typeId, name: entry.name ?? definition?.getName?.(),
       // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum.
       hitpoints: entry.bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
+      bars: entry.bars,
       combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,

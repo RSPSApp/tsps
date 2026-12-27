@@ -48,7 +48,8 @@ const INNER_DOOR = [56513, [1649, 3093], 56514, [1648, 3093], 3]; // vmq4_janus_
 const SOUND = { WOOF: 3717, DOORS: 62, SACK: 59, WHACK: 2512, FALL: 2727 };
 const ANIMATION = { SACK: 832, WHACK: 12300, FALL: 836 }; // human_pickuptable, vmq4_slap_anim, human_death
 const STUNNED = 2373, STUNNED_HEIGHT = 92; // stunned_5cycle
-const CHATSHOCK1 = 571;
+const CHATSHOCK1 = 571, CHATNEU1 = 588;
+const SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
 
 /**
  * `vibiaIds`: the ids she is talked to by. `ready(player)`: at the stage, in the house, with the sack given and the blackjack held. `caught(player)`: Janus is down.
@@ -63,18 +64,32 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
   /** The empty chatbox live keeps up between the lines, with nothing to continue. */
   const emptyBox = (player) => StatementDialogue.send(player, "", false);
 
+  /** The area's track again, as live sends it with each map: into the copy, and back in the house. */
+  function areaSong(player) {
+    const track = player.getSession().getCurrentMusicTrack();
+    if (track >= 0) player.getPacketSender().sendSong(track, SONG_FADES);
+  }
+
+  /** Taken out of the copy on this very tick, before the scene has noticed: it ends here, and they stay where they are. */
+  function taken(player, { scene }) {
+    if (scene.area?.contains(player.getLocation())) return false;
+    Scenes.end(player, false);
+    return true;
+  }
+
   function dropLines(player) {
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
   }
 
-  /** The screen goes dark in the house, and two ticks later the player waits in the hall of its copy. */
+  /** The screen goes dark in the house, and two ticks later the player waits in the hall of its copy. The map and the tabs go with the house. */
   function begin(player, resume) {
     if (springing.has(player)) return;
     if (!ready(player)) { dropLines(player); return; }
     const state = { scene: null, vibia: null, janus: null, dog: null, goOn: null, struck: false, out: false };
     springing.set(player, state);
-    Scenes.controls(player, true, true);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.adopt(player);
     Scenes.fade(player, true);
     emptyBox(player);
     Scenes.later(player, 2, () => {
@@ -99,6 +114,7 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
     };
     const scene = state.scene = Scenes.open(player, SCENE, BOUNDS, rules, { instance: INSTANCE, at: PLAYER_TILE, exit: PLAYER_TILE });
     Scenes.controls(player, true, true);
+    areaSong(player);
     Scenes.face(player, VIBIA_BEHIND_JANUS);
     state.vibia = Scenes.actor(scene, VIBIA, VIBIA_TILE, VIBIA_BEHIND_JANUS);
     state.dog = Scenes.actor(scene, DOG, DOG_ENDS[1], [1645, 3096]);
@@ -177,17 +193,23 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
       sound(player, SOUND.FALL);
     });
     Scenes.later(scene, 3, () => {
+      if (taken(player, state)) return;
       caught(player);
       Scenes.fade(player, true);
     });
     Scenes.later(scene, 5, () => {
+      if (taken(player, state)) return;
       state.out = true;
       Scenes.place(player, PLAYER_TILE);
       Scenes.end(player, false);
-      player.getPacketSender().sendInterfaceRemoval();
+      areaSong(player);
       back(player);
-      Scenes.later(player, 2, () => Scenes.fade(player, false));
-      resume();
+      const talk = player.getDialogueManager().getCurrent();
+      Scenes.later(player, 2, () => {
+        Scenes.fade(player, false);
+        // The empty box goes as the lines end, unless the player has already opened something else.
+        if (talk && player.getDialogueManager().getCurrent() === talk) resume();
+      });
     });
   }
 
@@ -236,6 +258,8 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
     } else if (step.speaker === "Forebearer Janus") {
       event.speakerId = state.janus?.getNpcTransformationId?.() === JANUS_SACK ? JANUS_SACK : JANUS;
       event.expression = CHATSHOCK1;
+    } else if (!overhead) {
+      event.expression = CHATNEU1;
     }
   }
 

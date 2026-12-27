@@ -9,6 +9,8 @@ const VIBIA = 14303, JANUS = 14241, JANUS_SACK = 14242, JANUS_OUT = 14243, DOG =
 const EMPTY_SACK = 5418, BLACKJACK = 30944;
 const HOUSE = [1650, 3093, 0], HALL = [1646, 3093, 0];
 const MINIMAP = 6719, CUTSCENE = 542;
+const TRACK = 787; // The City of Sun
+const SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
 const RETURNS = /^I believe you're right\. Now just to wait for him to return home/;
 
 before(async () => {
@@ -49,21 +51,25 @@ function note(f, npc) {
 }
 
 function watch(f) {
-  Object.assign(f, { camera: [], fades: [], locs: [], steps: {}, shouts: [], acts: [] });
+  Object.assign(f, { camera: [], fades: [], locs: [], steps: {}, shouts: [], acts: [], songs: [], heads: [] });
   const sender = f.player.getPacketSender();
   const spy = (name, note_) => { const own_ = sender[name].bind(sender); sender[name] = (...args) => { note_(args); return own_(...args); }; };
   spy("sendCameraMoveTo", ([x, y, height]) => f.camera.push([f.tick, ...source(f, [x, y, 0]).slice(0, 2), height]));
   spy("sendCameraReset", () => f.camera.push([f.tick, "reset"]));
   spy("mountSubInterface", ([, group, , options]) => { if (group === 174) f.fades.push([f.tick, options.postScripts[0].args[1] === 255 ? "out" : "in"]); });
   spy("sendObject", ([object]) => f.locs.push([f.tick, object.getId(), ...source(f, [object.getLocation().getX(), object.getLocation().getY(), 0]).slice(0, 2), object.getFace()]));
+  spy("sendSong", (args) => f.songs.push([f.tick, ...args]));
+  spy("sendInterfaceAnimation", ([, animation]) => f.heads.push([f.tick, animation?.getId?.() ?? animation]));
   return f;
 }
+const box = (f) => f.player.getPacketSender().getChatboxGroupId();
 
 /** At stage 22 in the house, with Vibia. */
 function wait(t, { items = [EMPTY_SACK, BLACKJACK], stage = 22 } = {}) {
   const f = watch(h.actor(t, { stage, at: HOUSE, items, done: ["the_heart_of_darkness", "perilous_moons"] }));
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   h.ticks(f, 3);
+  f.player.getSession().setCurrentMusicTrack(TRACK);
   return f;
 }
 /** Talks to Vibia up to the line the scene follows on, which is left open. */
@@ -87,7 +93,10 @@ async function go(f) {
 async function begin(f) {
   await talkUp(f);
   await go(f);
-  for (let i = 0; i < 6 && !inCopy(f); i++) tick(f);
+  for (let i = 0; i < 6 && !inCopy(f); i++) {
+    assert.deepEqual([varbit(f, MINIMAP), varbit(f, CUTSCENE), f.player.getMovementQueue().isMovementBlocked()], [0, 0, true]);
+    tick(f);
+  }
   assert.ok(inCopy(f));
   f.area = f.player.getArea();
   f.start = f.tick;
@@ -109,6 +118,7 @@ test("the talk is had in the house; the screen goes dark on its last line and th
   assert.deepEqual(tile(f), HALL);
   assert.equal(varbit(f, MINIMAP), 2);
   assert.equal(varbit(f, CUTSCENE), 1);
+  assert.deepEqual(since(f, f.songs, f.from), [[2, TRACK, SONG_FADES]]);
   assert.deepEqual(actors(f).map((npc) => [npc.getId(), ...tile(f, npc)]).sort(),
     [[DOG, 1645, 3097, 0], [JANUS, 1648, 3104, 0], [VIBIA, 1649, 3092, 0]]);
   const floor = h.core.World.getItems().filter((item) => item.getPrivateArea?.() === f.area).map((item) => [item.getItem().getId(), ...source(f, real({ getLocation: () => item.getPosition() })).slice(0, 2)]);
@@ -176,11 +186,14 @@ test("the sack goes over his head and the blow puts him out", async (t) => {
   await go(f);
   from = f.from;
   assert.equal(h.stage(f), 22);
-  const player = [];
+  const player = [], boxes = [];
   for (let i = 1; i <= 7; i++) {
     tick(f);
     player.push([i, ...tile(f).slice(0, 2), inCopy(f), h.stage(f), has(f, BLACKJACK)]);
+    boxes.push(box(f));
   }
+  assert.deepEqual(boxes, [229, 229, 229, 229, 229, 229, -1]);
+  assert.deepEqual(since(f, f.songs, from), [[5, TRACK, SONG_FADES]]);
   assert.deepEqual(player, [[1, 1647, 3093, true, 22, 1], [2, 1647, 3093, true, 22, 1], [3, 1647, 3093, true, 23, 0], [4, 1647, 3093, true, 23, 0],
     [5, 1646, 3093, false, 23, 0], [6, 1646, 3093, false, 23, 0], [7, 1646, 3093, false, 23, 0]]);
   assert.deepEqual(since(f, acts, from), [[2, "janus", 836], [2, "janus", 2373]]);
@@ -232,6 +245,41 @@ for (const [name, leave] of [
     });
   }
 }
+
+for (const [ticks, stage] of [[1, 22], [2, 22], [3, 23], [4, 23], [5, 23]]) {
+  test(`moved away ${ticks} tick(s) after the blow: the player stays there, at stage ${stage}`, async (t) => {
+    const f = await begin(wait(t));
+    await until(f, /^Whack him!/);
+    await go(f);
+    tick(f, ticks);
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    tick(f, 8);
+    assert.deepEqual(real(f.player), [3222, 3218, 0]);
+    assert.deepEqual([h.stage(f), has(f, BLACKJACK), actors(f).length, box(f)], [stage, stage === 22 ? 1 : 0, 0, -1]);
+    assert.deepEqual([varbit(f, MINIMAP), varbit(f, CUTSCENE), f.player.getMovementQueue().isMovementBlocked()], [0, 0, false]);
+  });
+}
+
+test("a talk begun while the house is still dark is not closed as it lights up", async (t) => {
+  const f = await begin(wait(t));
+  await until(f, /^Whack him!/);
+  await go(f);
+  tick(f, 5);
+  f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Mine.")));
+  tick(f, 4);
+  assert.equal(h.shown(f)?.text, "Mine.");
+  assert.equal(f.fades.at(-1)[1], "in");
+});
+
+test("the heads are live's: calm for the player and Vibia, shocked for Janus", async (t) => {
+  const f = await begin(wait(t));
+  const seen = [];
+  for (const text of [/^Hey, look!/, /^What the/, /^Hey! Get/, /^Whack him!/]) {
+    await until(f, text);
+    seen.push(f.heads.at(-1)?.[1]);
+  }
+  assert.deepEqual(seen, [588, 571, 571, 588]);
+});
 
 test("taken elsewhere as the screen goes dark, the player stays there", async (t) => {
   const f = wait(t);

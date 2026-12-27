@@ -1657,8 +1657,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getSkillManager().addExperiences(Skill.THIEVING, PICKPOCKET_XP);
   }
 
+  /** Out by the staff entrance; the swap does nothing for a player whose own things are back already. */
   function leaveVilla(player) {
-    if (!ownGear(player)) return;
     fadeMove(player, () => {
       Scenes.end(player, false, { release: false });
       swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);

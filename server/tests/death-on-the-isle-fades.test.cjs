@@ -86,6 +86,21 @@ const inVilla = async (f) => {
   tick(f, 2);
   await X.talkTo("HEAD_BUTLER")(f);
 };
+/** doti head butler, as placed at 1445,2940; shown there once the case is closed. */
+const KITCHEN_BUTLER = 14088;
+test("the Head Butler in the kitchen lets out a player whose own things are back already, and leaves those alone", async t => {
+  const f = actor(t, { stage: 49, at: [1444, 2940, 0] });
+  f.player.getInventory().setItem(3, new core.Item(core.ItemIdentifiers.COINS, 25));
+  await toFade(f, X.talkTo(KITCHEN_BUTLER), ["Yes."]);
+  tick(f, 6);
+  assert.deepEqual(at(f), [1426, 2919, 0]);
+  assert.equal(h.stage(f), 49);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 25);
+  assert.equal(f.player.getAttribute("death-on-the-isle:held-gear") ?? null, null);
+  assert.equal(f.player.getAttribute("death-on-the-isle:villa-gear") ?? null, null);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 /** Fade -> [the player, how it starts, the menus' picks, the stage after it, the tile after it, the ticks to the change, which fade of the talk]. */
 const FADES = {
   "Adala heads inside": [{ stage: 6, items: X.UNIFORM }, X.talkTo("ADALA"), [], 8, X.PATZI, 3],

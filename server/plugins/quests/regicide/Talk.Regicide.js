@@ -598,7 +598,7 @@ function register(api, common) {
 
   /** The talks that stop at a scene and what plays there: Isafdar's goes on with Morvran's line, the letter's close with Arianwyn's. */
   const SCENES = new Map([
-    [V.ELVES, [STEP.IDRIS_KILLED, (player) => api.emitCustomEvent("regicide:idris-attacked", { player })]],
+    [V.ELVES, [STEP.IDRIS_KILLED, (player, npc) => api.emitCustomEvent("regicide:idris-attacked", { player, npc })]],
     [V.ARIANWYN, [STEP.OPENS_MESSAGE, openLetter]],
   ]);
   /** Plays `{ page, variant }`, or the part of it `select` takes. */

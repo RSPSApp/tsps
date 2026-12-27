@@ -152,6 +152,7 @@ const LEGACY_BRIBED_ATTRIBUTE = "quest.regicide.guard_bribed";
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { taken } = require("../../world/Landing");
 const createGuard = require("./Guard.Regicide");
 
 function createCommon(api) {
@@ -269,10 +270,22 @@ function createCommon(api) {
    * still within sight of `npc`, so a death or teleport in the wait never opens the chat at the respawn or in Varrock.
    */
   function present(player, npc, range = 15) {
-    if (player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints() <= 0) return false;
+    if (player.isRegistered?.() === false || taken(player) || player.getForceMovement() != null) return false;
     if (!npc || npc.isRegistered?.() === false) return false;
     const [a, b] = [player.getLocation(), npc.getLocation()];
     return a.getZ() === b.getZ() && Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) <= range;
+  }
+  /**
+   * A line somebody in a scene says by themselves: `speak` as soon as nothing is open that it would take the place of but the
+   * quest's own message box, `gone` once the player is no longer there. `on` is whether the scene still stands; a talk begun
+   * meanwhile is in its place.
+   */
+  function whenClear(player, npc, { on, speak, gone }) {
+    const box = guard.ownBox(player);
+    if (!on() || (guard.talking(player) && !box)) return;
+    if (!present(player, npc)) return gone();
+    if (box || guard.clear(player)) return speak();
+    later(player, 1, () => whenClear(player, npc, { on, speak, gone }));
   }
   const anim = (mobile, id, delay = 0) => mobile.performAnimation(new Animation(id, delay));
   const gfx = (mobile, id, height = 0, delay = 0) =>
@@ -322,7 +335,7 @@ function createCommon(api) {
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
     has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
     guard, mesbox, itemBox,
-    later, present, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
+    later, present, whenClear, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
   };
 }
 

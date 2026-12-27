@@ -183,14 +183,24 @@ function register(api, common, talk) {
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
     if (!idris) return;
-    elves.set(player, { idris });
+    const scene = { idris };
+    elves.set(player, scene);
+    const watch = () => {
+      if (elves.get(player) !== scene || stage(player) !== STAGE.STARTED) return;
+      if (!Object.values(scene).every((npc) => !npc || common.present(player, npc))) return removeElves(player);
+      common.later(player, 1, watch);
+    };
+    common.later(player, 1, watch);
     common.walkNpc(idris, [at.getX(), at.getY() + 1]);
     common.later(player, 2, () => {
-      if (elves.get(player)?.idris !== idris || stage(player) !== STAGE.STARTED) return;
-      // Died or teleported in the wait: the scene is dropped, and coming back to the exit starts it again.
-      if (!common.present(player, idris)) return removeElves(player);
-      idris.setPositionToFace?.(player.getLocation());
-      talk.play(player, NPC.IDRIS, talk.V.ELVES, idris);
+      common.whenClear(player, idris, {
+        on: () => elves.get(player) === scene && !scene.essyllt && stage(player) === STAGE.STARTED,
+        gone: () => removeElves(player),
+        speak: () => {
+          idris.setPositionToFace?.(player.getLocation());
+          talk.play(player, NPC.IDRIS, talk.V.ELVES, idris);
+        },
+      });
     });
   }
 
@@ -210,7 +220,8 @@ function register(api, common, talk) {
    */
   function elvesTalk({ player, npc }) {
     const out = elves.get(player);
-    if (out?.idris) {
+    if (!out || !Object.values(out).includes(npc) || (out.idris && out.essyllt)) return;
+    if (out.idris) {
       talk.play(player, NPC.IDRIS, talk.V.ELVES, out.idris);
       return;
     }
@@ -221,41 +232,42 @@ function register(api, common, talk) {
       });
       return;
     }
-    removeElves(player);
-    meetIdris(player, true);
-    if (!elves.has(player)) talk.play(player, NPC.IDRIS, talk.V.ELVES, npc);
   }
 
   /** t1095-t1100, raised by Talk when Idris's second line is continued. */
-  function idrisAttacked({ player }) {
+  function idrisAttacked({ player, npc }) {
     const out = elves.get(player);
     const idris = out?.idris;
-    if (!idris) return;
+    if (!idris || idris !== npc || out.essyllt || !common.present(player, idris)) return;
     const at = player.getLocation();
     const [px, py] = [at.getX(), at.getY()];
     const essyllt = spawn(player, NPC.ESSYLLT, [px - 4, py - 3, 0]);
     const morvran = spawn(player, NPC.MORVRAN, [px + 1, py + 5, 0]);
     Object.assign(out, { essyllt, morvran });
+    if (!essyllt || !morvran) return removeElves(player);
     if (essyllt) shoot(essyllt, idris, 66);
     if (morvran) shoot(morvran, idris, 71);
     common.later(player, 1, () => {
+      if (elves.get(player) !== out) return;
       idris.addTickHit(new HitDamage(28, HitMask.RED));
       idris.addTickHit(new HitDamage(23, HitMask.RED));
       common.walkNpc(essyllt, [px - 1, py + 1]);
       common.walkNpc(morvran, [px - 1, py + 2]);
     });
-    common.later(player, 2, () => idris.performAnimation(new Animation(SEQ.DEATH)));
+    common.later(player, 2, () => elves.get(player) === out && idris.performAnimation(new Animation(SEQ.DEATH)));
     common.later(player, 4, () => {
+      if (elves.get(player) !== out) return;
       api.removeNpc(idris);
       out.idris = null;
     });
     common.later(player, 5, () => {
-      if (stage(player) !== STAGE.STARTED || elves.get(player) !== out) return;
-      if (!common.present(player, morvran ?? essyllt)) return removeElves(player);
-      for (const npc of [essyllt, morvran]) npc?.setPositionToFace?.(player.getLocation());
-      talk.play(player, NPC.MORVRAN, talk.V.ELVES, morvran, (list) => {
-        const index = list.findIndex((step) => step.id === talk.STEP.IDRIS_KILLED);
-        return index >= 0 ? list.slice(index + 1) : list;
+      common.whenClear(player, morvran, {
+        on: () => elves.get(player) === out && stage(player) === STAGE.STARTED,
+        gone: () => removeElves(player),
+        speak: () => {
+          for (const npc of [essyllt, morvran]) npc.setPositionToFace?.(player.getLocation());
+          elvesTalk({ player, npc: morvran });
+        },
       });
     });
   }
@@ -272,7 +284,7 @@ function register(api, common, talk) {
     };
     from(out.essyllt, [-1, -2], [-3, -4], [-6, -4]);
     from(out.morvran, [-2, -2], [-2, -3], [-3, -3], [-5, -4]);
-    common.later(player, ELVES_LEAVE_TICKS, () => removeElves(player));
+    common.later(player, ELVES_LEAVE_TICKS, () => elves.get(player) === out && removeElves(player));
   }
 
   // ---- the footprints -------------------------------------------------------------------------

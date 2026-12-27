@@ -1,0 +1,58 @@
+const assert = require("node:assert/strict");
+const { test, before, after, afterEach } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+const { setup, AT, NPC, ITEM, HAD_TAR, DOWN_WELL, DEATH, STILL, LETTER, INDEXED_BOOK, actor, sender, slot, count, bits, tile, move, mine,
+  login, logout, until, press, click, useOnLoc, LEAVE, STAY, COVER, forced, free } = require("./helpers/regicide-exits.cjs");
+
+before(setup);
+after(() => h.teardown());
+// The world frees the slots of NPCs gone at the end of its cycle, which the harness does not run: over this file they would run out.
+afterEach(() => h.core.World.getNpcs().releaseHeldSlots());
+
+const elves = (f) => mine(f, NPC.IDRIS, NPC.MORVRAN, NPC.ESSYLLT);
+async function challenge(t) {
+  const f = actor(t, "cave", { stage: 2, bits: DOWN_WELL });
+  login(f);
+  until(f, () => h.shown(f), 50);
+  return f;
+}
+
+for (const lines of [0, 2]) test(`leaving the ambush after ${lines} lines retires it and returning starts a new one`, async (t) => {
+  for (const act of Object.values(LEAVE)) {
+    const f = await challenge(t);
+    for (let i = 0; i < lines; ++i) await h.continueLine(f);
+    until(f, () => h.shown(f), 12);
+    await act(f);
+    h.ticks(f, 50);
+    assert.equal(elves(f).length, 0);
+    if (act === LEAVE["a death"]) continue;
+    move(f, AT.cave);
+    until(f, () => h.shown(f)?.npcId === NPC.IDRIS, 50);
+    assert.equal(elves(f).length, 1);
+    logout(f);
+  }
+});
+
+test("a second click while Idris dies cannot summon another pair of scouts", async (t) => {
+  for (const complete of [true, false]) {
+    const f = await challenge(t), [idris] = elves(f);
+    for (let i = 0; i < 3; i++) idris.process();
+    await h.continueLine(f);
+    await h.continueLine(f);
+    h.tick(f);
+    await f.connection.dispatch([{ type: "npc_option", index: idris.getIndex(), clickType: 1 }]);
+    h.ticks(f, 2);
+    assert.notEqual(h.shown(f)?.npcId, NPC.IDRIS, "no second challenge on the dying actor");
+    h.ticks(f, 9);
+    assert.equal(elves(f).length, 2);
+    if (complete) {
+      for (let i = 0; i < 40 && h.stage(f) === 2; i++) {
+        if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+      }
+      assert.equal(h.stage(f), 3);
+      h.ticks(f, 12);
+    } else logout(f);
+    assert.equal(elves(f).length, 0);
+  }
+});

@@ -5029,16 +5029,19 @@ module.exports = function registerDesertTreasureII(api) {
   /** Ketla's fragment is replaced only when none is carried or banked. */
   const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => ownsAnywhere(api, p, id));
   function talk(p, npcId, variant, next) {
-    const select = variant === "the-desert-treasure-aftermath" ? (steps) => {
+    startTranscript(api, p, npcId, PAGE, variant);
+    if (next) setStage(p, next);
+  }
+  /** The quest's last talk, from its start or from the step that follows `after`. */
+  function talkAftermath(p, npcId, after) {
+    startTranscript(api, p, npcId, PAGE, "the-desert-treasure-aftermath", (steps) => {
       const selected = steps.slice();
       const end = selected.findIndex(step => step.type === "end");
       const completion = selected.findIndex(step => step.id === "xGIiPZ");
       // The Wiki export puts the completion marker after `end`, where the dialogue runner cannot reach it.
       if (end >= 0 && completion > end) selected.splice(end, 0, selected.splice(completion, 1)[0]);
-      return selected;
-    } : undefined;
-    startTranscript(api, p, npcId, PAGE, variant, select);
-    if (next) setStage(p, next);
+      return after ? selected.slice(selected.findIndex(step => step.id === after) + 1) : selected;
+    });
   }
   /** Smith while the medallions are looked for, by how many are placed (Wiki transcript, rev 15410007). */
   const SMITH_CHAPTER_TALKS = [
@@ -5053,7 +5056,7 @@ module.exports = function registerDesertTreasureII(api) {
       return talk(p, npcId, SMITH_CHAPTER_TALKS[Math.min(placedCount(p), SMITH_CHAPTER_TALKS.length - 1)]);
     }
     if (stage(p) === S.FINALE && p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
-      talk(p, npcId, "the-desert-treasure-aftermath");
+      talkAftermath(p, npcId);
       return;
     }
     if (stage(p) === S.STARTED && !p.getAttribute(ATTR_SMITH_INTRO)) {
@@ -8010,7 +8013,7 @@ module.exports = function registerDesertTreasureII(api) {
     const vault = p.getAttribute(ATTR_VAULT_AREA);
     return vault instanceof AncientVaultArea && !vault.isDestroyed() && p.getPrivateArea?.() === vault;
   }
-  holdSceneClicks(api, (p) => rides.has(p) || (inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true));
+  holdSceneClicks(api, (p) => rides.has(p) || finale.inCutscene(p) || (inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true));
   /** No trade in a scene, whoever asks: the window would open over its talk, and take the talk along when it closes. */
   api.onCanTrade((event) => {
     if ([event.player, event.target].some((p) => p && (inDt2Scene(p) || p.__dt2VaultScenePlaying === true || finale.inScene(p)))) event.allow = false;
@@ -8018,7 +8021,7 @@ module.exports = function registerDesertTreasureII(api) {
 
   stranglewood = require("../dt2/Stranglewood.DesertTreasureII")(api, {
     I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, openAfterLanding, ghorrock, nextTicks, infection,
-    copyTemple: copyStranglewoodTemple,
+    copyTemple: copyStranglewoodTemple, spawnTempleKasonde,
     spawned: () => spawned,
     keys: { VARDORVIS_PROGRESS, STRANGLEWOOD_CITY_ENTERED, ATTR_VARDORVIS_AREA, ATTR },
   });
@@ -8041,7 +8044,7 @@ module.exports = function registerDesertTreasureII(api) {
       FINAL_CELL_ACTIVE, FINAL_CELL_OPEN, FINAL_CELL_GEAR, FINAL_CELL_CHEST, FINAL_CELL_GATE_OPENED, FINAL_FIGURE_STARTED,
       FINAL_FIGURE_DEFEATED, FINAL_ROOM, FINAL_WIGHTS_STARTED, FINAL_WIGHTS_COMPLETE, FINAL_AFTERMATH_PROGRESS, REWARD_LAMP_USED,
     },
-    quest: () => quest, spawned: () => spawned, stage, has, statement, itemStatement, talk, syncNativeProgress,
+    quest: () => quest, spawned: () => spawned, stage, has, statement, itemStatement, talkAftermath, syncNativeProgress,
     inLastMedallionTrial, lastMedallion, lastMedallionUnclaimed, storeFinalCellGear, restoreFinalCellGear,
     spawnFinalFigure, dismissFinalFigure, enterVault, vaultSmith: (p) => p.getAttribute(ATTR_VAULT_SMITH),
     giveSmithLastMedallion, enterFinalRoom, spawnFinalActor, startFinalWights, setFinalAftermath, rewardFinalQuest,

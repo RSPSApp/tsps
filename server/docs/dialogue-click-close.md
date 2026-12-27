@@ -50,9 +50,28 @@ the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey C
 ## Scenes that wait for a line
 
 Many quest scenes go on only from the continue of their own line, so a click that closed it would leave the player held.
-They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`): while `inScene(player)` is true, Escape,
-a world click, the run toggle and the clicks that close a chat above do nothing. Ours: no recording shows a player trying
-them there. Leave out the parts where the player is free, such as a fight or a menu that can be walked off.
+They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`). While `inScene(player)` is true, these do
+nothing:
+
+- Escape, a world click, walking by key, the run toggle and the clicks that close a chat above;
+- a button that puts a question in the line's place, teleports, or opens a window over the scene that takes the chat with
+  it when it is closed: All Settings, the XP drops' setup, the grid's orb on a Grid Master world, and whatever page stands
+  in the journal's and the channels' tab, also one that only some worlds or players have (the character summary, the
+  diaries, Adventure Paths, a league's panel, the custom character summary, a raid's party). The journal's stones still
+  change the page; Disable on the one for Adventure Paths asks a question, so it is held;
+- a typed command that asks something or opens a window, such as `::skull` or `::settings`. A new command of that kind goes
+  into `CHAT_CLOSING_COMMANDS`.
+
+Only the talk's own buttons, logging out and, where the scene lets the player teleport, `::home` still end it. Most scenes
+don't, as the player can't move in them; Desert Treasure II's last three cutscenes and Kasonde's do, and begin again on the
+way back. The last tests of `quest-scene-clicks.test.cjs` press every button of the side tabs and the orbs over such a line,
+on an ordinary, a league and a Grid Master world, so a new panel that ends it is noticed there.
+
+Buttons that close nothing keep working: the settings tab's sliders and switches, the attack styles, the music. A window
+that was up before the scene can't be closed in it, so a scene that can begin under one closes it first
+(`sendInterfaceRemoval`). A click on the ground is refused in a recorded cutscene (rsprox 1703, revision 226, world 367, an
+ordinary members' world, tick 17316); the rest is ours, as no recording shows a player trying it there. Leave out the parts
+where the player is free, such as a fight or a menu that can be walked off.
 
 A quest that keeps its own record of who is in a scene drops it on every way out, not only at the scene's last line, or the
 clicks stay held outside. `holdSceneClicks`' third argument, `died(player)`, runs when a player dies in the scene, and

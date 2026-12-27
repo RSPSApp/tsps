@@ -140,8 +140,7 @@ module.exports = function createScenes(api, { recoveryAttribute, queenDies, quee
       sound: (id, delay, loops) => sender.sendSoundEffect(id, loops, delay, 255),
       near: (id, x, y, range, delay, loops) => sender.sendAreaSound(id, tile(x, y).getX(), tile(x, y).getY(), 0, loops, delay, range),
       song(id) {
-        scene.rules.musicTrack = id;
-        player.getSession().setCurrentMusicTrack(id);
+        Scenes.song(player, id);
         if (id === LAST_STAND) api.emitCustomEvent("music:unlock-track", { player, trackId: id });
       },
       jingle: (id) => sender.sendJingle(id),

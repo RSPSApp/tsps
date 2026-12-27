@@ -59,7 +59,7 @@ const api = {
   onPlayerLogout: handler => logoutHandlers.push(handler),
   onPlayerDisconnect: handler => disconnectHandlers.push(handler),
   onPlayerDeath() {}, onServerShutdown: handler => shutdownHandlers.push(handler), onCustomEvent() {}, onNpcAttackOption() {}, onItemAction() {},
-  onAttackTiming() {}, onCombatAttackDistance() {}, onPlayerHitModify() {}, onCombatHitDamage() {}, onCombatHitResolved() {},
+  onAttackTiming() {}, onPlayerProcess() {}, onCombatAttackDistance() {}, onPlayerHitModify() {}, onCombatHitDamage() {}, onCombatHitResolved() {},
   registerCombatMethodResolver() {},
   emitCustomEvent(name, event) {
     if (name === "quest:is-complete" && event.key === Common.data.questKey) {

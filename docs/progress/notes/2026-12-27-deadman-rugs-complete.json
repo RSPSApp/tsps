@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, main 6267015760, https://github.com/RSPSApp/tsps/pull/10836: the Deadman rug is ordinary POH furniture on rug and hall/dungeon stair spaces (cache row 5527; Wiki: Deadman rug). Building, Remove returning the Armageddon rug, and the menu order are in. rsprox 229/00263 t4761-t4768 shows Remove returning item 29619 once and the menu listing the Deadman rug after the opulent rug; rsprox 225/01579 t1026 draws locs 54114-54116. Room-delete loss stays Wiki-only. The dungeon corridor and junction still have no rug space. Verified by server/tests/construction-deadman-rugs.test.cjs. Construction's four tasks were already done; the Deadman rug slice is complete.",
+  "implementedIn": [
+    "server/plugins/skills/construction/data/furniture.json",
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/construction-deadman-rugs.test.cjs",
+    "docs/construction.md"
+  ]
+}

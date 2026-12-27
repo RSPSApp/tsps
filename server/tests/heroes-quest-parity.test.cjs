@@ -812,3 +812,54 @@ test("no recorded head for another person who says the words, nor for any talk o
   const f = actor(t, { at: beside(NPC.ACHIETTIES), stage: 15 });
   assert.deepEqual(await headsOf(f, h.spawn(f, ...NPC.ACHIETTIES)), [[DEFAULT, "npc", "Greetings. Welcome to the Heroes' Guild."]]);
 });
+
+test("an armband on the floor, in a grave or at Death's Office is not lost (Straven, Katrine)", async (t) => {
+  const stored = (f) => {
+    const state = { player: f.player, grave: null, office: [] };
+    h.PM.emitCustomEvent("gravestones:state", state);
+    const holds = (entries) => (entries ?? []).some((entry) => entry?.id === I.THIEVES_ARMBAND);
+    return holds(state.grave?.items) ? "grave" : holds(state.office) ? "office" : null;
+  };
+  for (const [who, gang, stage] of [["STRAVEN", PHOENIX, 6], ["KATRINE", BLACK_ARM, 13]]) {
+    const f = actor(t, { at: beside(NPC[who]), gang, stage, items: [I.THIEVES_ARMBAND] });
+    settle(f);
+    const askAgain = async (where) => {
+      const npc = h.spawn(f, ...NPC[who]);
+      f.player.moveTo(new core.Location(...beside(NPC[who])));
+      settle(f);
+      await h.converse(f, () => h.talk(f, npc));
+      core.World.getNpcs().remove(npc);
+      assert.equal(count(f, I.THIEVES_ARMBAND), 0, `${who}, ${where}`);
+    };
+    f.player.getInventory().deleteNumber(I.THIEVES_ARMBAND, 1);
+    core.ItemOnGroundManager.registerLocation(f.player, new core.Item(I.THIEVES_ARMBAND, 1), f.player.getLocation().clone());
+    await askAgain("floor");
+    for (const item of floor(I.THIEVES_ARMBAND)) core.ItemOnGroundManager.deregister(item);
+    // A real death with dearer things to keep, and the grave's end.
+    for (const id of [I.THIEVES_ARMBAND, I.ABYSSAL_WHIP, I.DRAGON_BATTLEAXE, I.RUNE_PLATEBODY, I.RUNE_PLATELEGS]) give(f, id);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    for (let i = 0; i < 20; i++) together(f);
+    assert.equal(stored(f), "grave", who);
+    await askAgain("grave");
+    h.PM.emitCustomEvent("gravestones:expire", { player: f.player });
+    assert.equal(stored(f), "office", who);
+    await askAgain("office");
+  }
+});
+
+test("with a full pack Gerrant and Trobert hand nothing over, on the floor neither, and do with room", async (t) => {
+  for (const [who, gang, stage, item, picks, after] of [
+    ["GERRANT", PHOENIX, 1, "BLAMISH_SNAIL_SLIME", ["I want to find out how to catch a lava eel."], 1],
+    ["TROBERT", BLACK_ARM, 8, "ID_PAPERS", ["So can you help me get Scarface Pete's candlesticks?", "I volunteer to undertake that mission!"], 9],
+  ]) {
+    const f = actor(t, { at: beside(NPC[who]), gang, stage });
+    const npc = h.spawn(f, ...NPC[who]);
+    give(f, I.BRONZE_DAGGER, 28);
+    await h.converse(f, () => h.talk(f, npc), picks);
+    assert.deepEqual([count(f, I[item]), floor(I[item]).length, h.stage(f), texts(f)], [0, 0, stage, ["You don't have enough inventory space."]], who);
+    f.player.getInventory().deleteAtSlot(0, 1);
+    await h.converse(f, () => h.talk(f, npc), picks);
+    assert.deepEqual([count(f, I[item]), h.stage(f)], [1, after], who);
+  }
+});

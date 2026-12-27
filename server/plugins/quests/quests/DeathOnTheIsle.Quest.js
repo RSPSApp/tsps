@@ -1538,7 +1538,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   /** Past the case's close the hold only remains when it could not come back. */
   function keptByButler(player) { return ownGear(player) && stageOf(player) >= STAGE_CASE_CLOSED; }
 
-  /** 1106 ticks 7059-7067: the Head Butler offers the kept items back; Yes. returns them all. */
+  /**
+   * 1106 ticks 7059-7067: the Head Butler offers the kept items back; Yes. returns them all. It goes
+   * through returnHeldGear so a player who went back into the villa after the case closed also
+   * leaves the villa outfit behind instead of it blocking the claim.
+   */
   function offerHeldGear(player, npcId) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new NpcDialogue(0, npcId, "I seem to still have some of your items. I assume you want them back?"))
@@ -1546,7 +1550,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         executeOption(option) {
           player.getPacketSender().sendInterfaceRemoval();
           // Ours: a refused claim repeats the tick 6955 messages; no capture shows one.
-          if (Number(option) === 1 && !restoreHeldGear(player)) sendNoSpaceForHeld(player);
+          if (Number(option) === 1) returnHeldGear(player);
         },
       }, "Yes.", "No.").setTitle("Collect your items?")));
     return true;

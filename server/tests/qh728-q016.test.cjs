@@ -354,6 +354,34 @@ test('DOTI hold: a stackable carried in a free slot that the hold also has keeps
   assert.equal(p.inventory.getAmount(995), 500);
 });
 
+test('DOTI hold: a claim after going back into the villa returns the hold and leaves the villa outfit behind', () => {
+  const { WEAPON_SLOT, BODY_SLOT, LEG_SLOT, HEAD_SLOT } = core.Equipment;
+  const VILLA_ITEMS = [I.RAM_MASK, I.BUTLERS_TRAY_3, I.BUTLERS_UNIFORM, I.BUTLERS_UNIFORM_2];
+  for (const [held, label] of [
+    [{ [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1, null], [HEAD_SLOT]: [I.RUNE_FULL_HELM, 1, null], [BODY_SLOT]: [I.RUNE_PLATEBODY, 1, null], [LEG_SLOT]: [I.RUNE_PLATELEGS, 1, null] }, 'armour and a weapon held'],
+    [{}, 'nothing worn in the hold'],
+  ]) {
+    // Case closed, then held again on going back in: the Head Butler's outfit is worn (review).
+    const { h, p } = doti();
+    h.quest.setStage(p, 49);
+    const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
+    p.attrs.set('death-on-the-isle:held-gear', { inventory: slots(28, {}), equipment: slots(14, held) });
+    p.varbits.set(14283, 5);
+    p.equipment.setItem(HEAD_SLOT, new core.Item(I.RAM_MASK, 1));
+    p.equipment.setItem(WEAPON_SLOT, new core.Item(I.BUTLERS_TRAY_3, 1));
+    p.equipment.setItem(BODY_SLOT, new core.Item(I.BUTLERS_UNIFORM, 1));
+    p.equipment.setItem(LEG_SLOT, new core.Item(I.BUTLERS_UNIFORM_2, 1));
+    claim(h, p);
+    assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, `${label}: claimed`);
+    assert.notDeepEqual(p.messages.slice(-2), KEPT, `${label}: not refused`);
+    const worn = p.equipment.getItems().map(item => item?.getId() ?? -1);
+    for (const id of VILLA_ITEMS) {
+      assert.equal(worn.includes(id) || p.inventory.getAmount(id) > 0, false, `${label}: villa item ${id} stays behind`);
+    }
+    for (const [slot, [id]] of Object.entries(held)) assert.equal(worn[slot], id, `${label}: slot ${slot} back`);
+  }
+});
+
 test('DOTI wardrobe gives the captured stolen uniform (29916/29918) and its box matches', () => {
   const { h, p } = doti();
   h.quest.setStage(p, 6);

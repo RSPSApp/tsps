@@ -208,6 +208,48 @@ test("the Varrock tramp and Charlie each take the coin they thank for, and none 
   assert.match(await talk(f, N.CHARLIE_THE_TRAMP, ["Ok. Here you go."]), /I haven't got any, sorry\.\nThanks anyway\./);
 });
 
+// rsprox 232/03216 (normal world 367): turned down at ticks 2626 and 2832, he shouts the refuser's name every 25 ticks
+// from 2841, asks them "I know I've asked you before..." (2629, 2890) and, paid, forgets them (2632, then 2829). The
+// next player hears the name he is shouting (Leagues V 227/20241127T174836 ticks 2149-2156, 20241209T073519 2340-2365).
+test("the Varrock tramp shouts about the last player who turned him down, names them to others, and asks them again", async (t) => {
+  const TRAMP = 3255;
+  const refuser = someone(t);
+  refuser.player.getAppearance().setPronouns(1);
+  const name = refuser.player.getDisplayName();
+  assert.match(await talk(refuser, TRAMP), /^Got any spare change, mate\?\nI haven't got any\.\nYeah, right, they all say that\./);
+  const tramp = refuser.talkedTo;
+  const shouts = [];
+  const say = tramp.forceChat.bind(tramp);
+  tramp.forceChat = (text) => { shouts.push([h.core.World.getProcessCycle(), text]); return say(text); };
+  const beats = (ticks) => { shouts.length = 0; h.ticks(refuser, ticks); return shouts.map(([, text]) => text); };
+
+  let roll = 0.99;
+  t.mock.method(Math, "random", () => roll);
+  const stingy = `Don't ask ${name} for anything - she's stingy!`;
+  assert.deepEqual(beats(50), [stingy, stingy], "a shout every 25 ticks");
+  assert.ok(shouts.every(([tick]) => tick % 25 === 0));
+  roll = 0.5;
+  assert.deepEqual(beats(25), [`${name} is mean!`]);
+
+  const other = someone(t, { [I.COINS]: 5 });
+  other.talkedTo = tramp;
+  const named = await talk(other, TRAMP, ["Yes, I can spare a little money."]);
+  assert.ok(named.startsWith(`Got any spare change, mate? That stingy ${name} wouldn't give me anything.\n`), named);
+  assert.equal(amount(other, I.COINS), 4);
+  assert.deepEqual(beats(25), [`${name} is mean!`], "another player's coin doesn't change whom he shouts about");
+
+  refuser.player.getInventory().adds(I.COINS, 1);
+  const again = await talk(refuser, TRAMP, ["Yes, I can spare a little money."]);
+  assert.ok(again.startsWith("I know I've asked you before, but have you any spare change this time?\n"), again);
+  assert.match(again, /Yes, I can spare a little money\.\nThanks, mate!/);
+  assert.equal(amount(refuser, I.COINS), 0);
+  assert.deepEqual(beats(50), [], "paid, he forgets them");
+  const plain = await talk(other, TRAMP, ["Sorry, you'll have to earn it yourself, just like I did."]);
+  assert.ok(plain.startsWith("Got any spare change, mate?\n"), plain);
+  assert.match(plain, /Please yourself\./);
+  assert.deepEqual(beats(25), [`${other.player.getDisplayName()} is mean!`], "the newest refusal is the one he shouts");
+});
+
 test("Gunnhild sells a rake and an iron sickle for 15 coins each, and says so without them", async (t) => {
   const f = someone(t, { [I.COINS]: 40 });
   finish(f, "Throne of Miscellania");

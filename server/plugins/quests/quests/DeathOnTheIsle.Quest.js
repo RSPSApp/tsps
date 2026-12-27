@@ -2061,10 +2061,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       case "YgkOvV":
         // The case file comes in a fade, which leaves the player outside the room (rsprox.net 1695 t6272, f56c6e47712843e9a9e87cd26aec2db0 t1115).
         fadeStep(event, () => {
-          // Given once: with no room it lies by the player.
+          player.moveTo(ROOM_OUTSIDE);
+          // Given once: with no room it lies by the player, outside too (ours: no public recording has a full pack).
           if (!hasItem(player, CASE_FILE)) player.getInventory().forceAdd(player, new api.core.Item(CASE_FILE, 1));
           if (stageOf(player) < STAGE_CELLAR_DONE) quest.setStage(player, STAGE_CELLAR_DONE);
-          player.moveTo(ROOM_OUTSIDE);
         });
         return;
       case "saoG_F":

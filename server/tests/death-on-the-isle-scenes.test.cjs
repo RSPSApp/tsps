@@ -381,6 +381,16 @@ test("the questioning over: the case file, the stage and the way out come togeth
   assert.deepEqual([h.stage(f), at(f), X.pack(f, I.CASE_FILE)], [22, [1438, 2940, 0], 1]);
 });
 
+// Ours: no public recording has a full pack here.
+test("the case file with a full pack: it lies where the player comes out, once", async (t) => {
+  const f = actor(t, { ...X.TALKS["the man on the floor"][0], items: () => Array(28).fill(I.LOBSTER) });
+  await toFade(f, X.TALKS["the man on the floor"][1], [], 2);
+  tick(f, 3);
+  const files = core.World.getItems().filter((item) => item.getItem().getId() === I.CASE_FILE && !item.isPendingRemoval())
+    .map((item) => { const l = item.getPosition(); return [l.getX(), l.getY(), l.getZ()]; });
+  assert.deepEqual([h.stage(f), at(f), X.pack(f, I.CASE_FILE), files], [22, [1438, 2940, 0], 0, [[1438, 2940, 0]]]);
+});
+
 const where = (f, name) => { const l = X.ownActor(f, name).getLocation(); return [l.getX(), l.getY()]; };
 const forms = (f) => Object.fromEntries([...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player).map((npc) => [npc.getDefinition().getName(), npc.getId()]));
 /** Hits of these sizes from one on the other, queued and landed in one tick by the engine's own combat. */

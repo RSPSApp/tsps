@@ -437,6 +437,14 @@ function stripSavedPits(save) {
  * leaving also takes any raised cage off and shuts the pit, so a guest moved out with the
  * house is not left unable to walk, and the next visit draws the floor shut.
  */
+/** True while a raised cage or the trapdoor fall still holds this player. */
+function holdsPlayer(player) {
+  if (falling.has(player)) return true;
+  const house = player.getPrivateArea?.();
+  const held = house && caged.get(house);
+  return !!(held?.prisoners.includes(player));
+}
+
 function leftHouse(player, house) {
   if (falling.has(player)) finishFall(player);
   const held = caged.get(house);
@@ -550,4 +558,4 @@ function attachThroneRoom(api) {
   api.onObjectInteraction("Lever", { Pull: pull, "Challenge-mode": challengeMode });
 }
 
-Object.assign(module.exports, { attachThroneRoom, leftHouse, released, stripSavedPits });
+Object.assign(module.exports, { attachThroneRoom, leftHouse, released, stripSavedPits, holdsPlayer });

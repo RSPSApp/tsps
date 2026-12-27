@@ -132,7 +132,7 @@ function upcoming({ foe }, stage) {
 function fight(session, stage) {
   const { player, foe, pete, tick } = session;
   const attack = upcoming(session, stage);
-  if (attack.outfit) draw(foe, attack.outfit, foe.due - tick);
+  if (attack.outfit) change(foe, attack.outfit);
   const [at, to] = [foe.npc.getLocation(), player.getLocation()];
   if (stage.dare && !Session.nextTo(session, at, to)) {
     if (tick % vengeance.dareEvery === 0) foe.npc.forceChat(stage.dare);
@@ -144,15 +144,11 @@ function fight(session, stage) {
   if (tick >= foe.due && reaches) strike(session, stage, attack);
 }
 
-/** Kasper changes for his next blow as Pete does in the Penultimate Challenge: half of it two ticks before, all of it a tick before. */
-function draw(foe, outfit, lead) {
-  const { drawTicks, outfits } = vengeance.extended;
-  if (lead > drawTicks) return;
-  const { form, from } = outfits[outfit];
-  const halfway = lead > 1 ? from[foe.outfit] : null;
-  if (halfway) return wear(foe.npc, halfway);
+/** Kasper changes for his next blow right after the last: a tick half-changed, where the cache has that, and then wholly. */
+function change(foe, outfit) {
+  const { form, from } = vengeance.extended.outfits[outfit];
+  wear(foe.npc, from[foe.outfit] ?? form);
   foe.outfit = outfit;
-  wear(foe.npc, form);
 }
 
 function wear(npc, form) {

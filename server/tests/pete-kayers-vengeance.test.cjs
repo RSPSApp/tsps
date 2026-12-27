@@ -723,30 +723,40 @@ async function trained(t) {
   return { f, session };
 }
 
-test("in the extended training Kasper fights in three styles, with his special after a hard hit, and changes as Pete does", async (t) => {
+test("in the extended training Kasper fights in three styles, with his special after a hard hit, and changes right after each blow", async (t) => {
   const { f, session } = await trained(t);
   assert.deepEqual([stage(f), session.stage, nameOf(session)], [7, EXTENDED, "Kasper"]);
   const form = (name) => D().getNpcId(`pvptut_vengeance_extended_npc_${name}`);
   const styles = { whip: "melee", crossbow: "ranged", barrage: "magic" };
   const names = Object.values(styles);
   const halves = names.flatMap((most) => names.filter((least) => least !== most).map((least) => form(`more_${most}_than_${least}`)));
-  const worn = [];
+  const seen = new Set();
+  const changes = new Set();
+  let worn = [];
   let last = "melee";
-  for (let i = 0; i < 5000 && new Set(worn).size < 10; i++) {
+  // Between his three styles, and from and to the special with each.
+  for (let i = 0; i < 5000 && changes.size < 12; i++) {
     heal(f);
     const { foe } = session;
     const { due } = foe;
     const next = foe.follows ? "special" : styles[foe.style];
     await tick(f, session);
     worn.push(foe.npc.getId());
+    seen.add(foe.npc.getId());
     if (foe.due === due) continue;
-    // He struck: his last outfit until three ticks before, half of the new one at two, all of it from one.
-    const melee = next === "special" ? "melee" : next;
-    const half = [melee, "special"].includes(last) ? form(next) : form(`more_${last}_than_${melee}`);
-    assert.deepEqual(worn.slice(-4), [form(last), half, form(next), form(next)], `${last} to ${next}`);
+    // He struck. In the tick after his last blow he was half changed, where the cache has that, and wholly from the next.
+    // It has nothing half for the special: only from the barrage does the one for the whip fit it as well.
+    const inOneGo = last === next || last === "special" || (next === "special" && last !== "magic");
+    const [first, ...others] = worn;
+    assert.equal(first, inOneGo ? form(next) : form(`more_${last}_than_${next === "special" ? "melee" : next}`), `${last} to ${next}`);
+    assert.ok(others.length >= 2);
+    assert.deepEqual([...new Set(others)], [form(next)], `${last} to ${next}`);
+    if (last !== next) changes.add(`${last} to ${next}`);
+    worn = [];
     last = next;
   }
-  assert.deepEqual([...new Set(worn)].sort(), [...halves, ...[...names, "special"].map(form)].sort());
+  assert.equal(changes.size, 12);
+  assert.deepEqual([...seen].sort(), [...halves, ...[...names, "special"].map(form)].sort());
 });
 
 test("there his hitpoints are real: he falls when they are gone, and comes back", async (t) => {

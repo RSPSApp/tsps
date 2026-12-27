@@ -347,6 +347,7 @@ captured firing in 89).
   (17779) and 910414 (3771), and neither in the eleven kills of 910469, where Prime was never hurt.
   In 910477, kill 12 gave Rapid Succession alone (each king went on a tick of its own), kill 13 no
   Toppling (Prime went with Rex, unhurt) and kill 14 gave it (both hurt).
+- An Echo kill finishes "A Frozen King" when Rex is struck last while held in place (910520 tick 17425).
 - "Death to the Seer/Archer/Warrior King" (Elite): kill while under attack by the
 other two; "A Frozen King" (Medium) and "From One King to Another" (Elite). All of the
 fight tasks are in `combatachievements/tasks/DagannothKings.CombatAchievements.js`.

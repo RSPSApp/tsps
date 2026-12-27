@@ -314,3 +314,60 @@ test("house entry does not leave the servant on an enclosed garden tile", (t) =>
   assert.equal(inBuiltRoom(house, at), true);
   assert.equal(canStepFrom(house, at), true, `loaded on ${at.getX()},${at.getY()},${at.getZ()} with no step out`);
 });
+
+function chat(t, p) {
+  const log = [];
+  let choices = null;
+  const Core = require("../plugins/skills/construction/Core.Construction");
+  t.mock.method(Core.api, "sendMultiChatboxPrompt", (player, title, ...pairs) => {
+    if (player !== p) return true;
+    log.push({ menu: title, options: pairs.filter(x => typeof x === "string") });
+    choices = pairs.filter(x => typeof x === "function");
+    return true;
+  });
+  return {
+    log,
+    choose(n) { const list = choices; choices = null; assert.ok(list, "a menu is open"); list[n - 1](p, n - 1, ""); },
+  };
+}
+
+test("a walk guide still reaches the owner when the servant wanders every tick", (t) => {
+  const previous = NPCMovementCoordinator.WANDER_CHANCE;
+  NPCMovementCoordinator.WANDER_CHANCE = 1;
+  t.after(() => { NPCMovementCoordinator.WANDER_CHANCE = previous; });
+  const owner = player(t);
+  const save = servantSave();
+  save.doorMode = 1;
+  owner.setAttribute("construction:house", save);
+  t.after(() => House.releaseHouse(owner, true));
+  t.mock.method(House, "saveHouse", () => {});
+  const house = enter(t, owner);
+  const parlour = builtRooms(house).find(room => house.getRoom(room)?.roomKey === "PARLOUR");
+  const offset = openOffset(house, parlour);
+  const corner = house.roomCorner(parlour);
+  owner.moveTo(new core.Location(corner.getX() + offset.dx, corner.getY() + offset.dy, corner.getZ()));
+  owner.setNeedsPlacement(false);
+  Servants.callServant(owner);
+  const guest = player(t);
+  guest.moveTo(new core.Location(2954, 3224, 0));
+  guest.setNeedsPlacement(false);
+  House.visitHouse(guest, owner.getUsername(), 1);
+  assert.equal(House.houseFor(guest), house);
+  const npc = servantOf(house);
+  guest.moveTo(house.getEntryLocation().clone());
+  guest.setNeedsPlacement(false);
+  npc.moveTo(guest.getLocation().clone());
+  const talk = chat(t, guest);
+  Servants.talk({ player: guest, npc, npcId: npc.getId() });
+  assert.deepEqual(talk.log.at(-1).options, ["Take me to the owner", "Show me the way out", "Nothing, thanks"]);
+  talk.choose(1);
+  assert.equal(npc.isScriptedMovement(), true);
+  let arrived = 0;
+  for (let tick = 1; tick <= 15 && !arrived; tick++) {
+    core.World.process();
+    if (guest.getFollowing() == null && npc.getLocation().getDistance(owner.getLocation()) <= 1
+      && guest.getLocation().getDistance(npc.getLocation()) <= 2) arrived = tick;
+  }
+  assert.ok(arrived > 0 && arrived <= 15, `the guest reached the owner in ${arrived} ticks`);
+  assert.equal(npc.isScriptedMovement(), false);
+});

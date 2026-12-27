@@ -1314,8 +1314,10 @@ with a radius equal to the house width, so the spawn tile does not cap how far t
 Wander destinations and wander steps stay on built rooms of the current floor, so a garden
 does not open onto the unbuilt filler. After a house rebuild, a servant left outside a built
 room, or on a blocked tile after a room is removed, is placed on a load tile again. Guiding
-a guest, carrying goods and a call keep the servant where that work puts them. No recording
-shows a servant using the stairs while watched, so wandering stays on one floor.
+a guest, carrying goods and a call keep the servant where that work puts them. A walk guide
+pauses the wander until the guest arrives or stops following, then wandering resumes from
+that tile. No recording shows a servant using the stairs while watched, so wandering stays
+on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,

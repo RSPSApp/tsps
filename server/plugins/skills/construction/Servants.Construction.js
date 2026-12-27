@@ -172,7 +172,7 @@ function removeNpc(runtime) {
   const npc = runtime.npc;
   runtime.npc = undefined;
   if (runtime.guide?.guest.getFollowing() === npc) runtime.guide.guest.setFollowing(null);
-  runtime.guide = undefined;
+  endGuide(runtime);
   runtime.house.leave(npc, false);
   PluginManager.removeNpc(npc);
 }
@@ -950,8 +950,17 @@ function guide(guest, runtime, outside) {
   if (guest.getPrivateArea() !== runtime.house || runtime.due !== undefined || runtime.guide || !runtime.npc || !runtime.house.owner
     || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner)) || runtime.house.save.servant?.cargo) return;
   runtime.guide = { guest, outside };
+  // A wander step resets the route, so the existing walk would not reach the owner.
+  runtime.npc.setScriptedMovement(true);
   guest.setFollowing(runtime.npc);
   guest.sendMessage("Follow me, please.");
+}
+function endGuide(runtime) {
+  const npc = runtime.npc;
+  runtime.guide = undefined;
+  if (!npc) return;
+  npc.setScriptedMovement(false);
+  wanderFrom(npc, runtime.house, npc.getLocation());
 }
 /** Back from an errand: the money bag pays a wage that is due, then the servant hands over what it brought. */
 function returnFromErrand(player, runtime) {
@@ -1005,12 +1014,12 @@ function processServant(player) {
   if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
   if (runtime.guide && runtime.npc) {
     const { guest, outside } = runtime.guide;
-    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { runtime.guide = undefined; return; }
+    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { endGuide(runtime); return; }
     const target = outside ? runtime.house.getEntryLocation() : player.getLocation();
-    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); runtime.guide = undefined; return; }
+    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); endGuide(runtime); return; }
     if (runtime.npc.getLocation().getDistance(target) <= 1 && guest.getLocation().getDistance(runtime.npc.getLocation()) <= 2) {
       guest.setFollowing(null);
-      runtime.guide = undefined;
+      endGuide(runtime);
       if (outside) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save));
     } else if (cycle % 2 === 0 && runtime.npc.getLocation().getDistance(guest.getLocation()) < 6) PathFinder.calculateWalkRoute(runtime.npc, target.x, target.y);
   }

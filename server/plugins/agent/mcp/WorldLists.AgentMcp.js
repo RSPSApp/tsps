@@ -92,6 +92,11 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
       sceneObjects.delete(keyOf(removed));
     }
   }
+  // Map locs hidden from this player alone: their client has had a removal for each.
+  for (const hidden of core.ObjectManager?.hiddenMapObjectsFor(p) ?? []) {
+    const listed = sceneObjects.get(keyOf(hidden));
+    if (listed && !listed.getOwner?.() && listed.getId() === hidden.getId()) sceneObjects.delete(keyOf(hidden));
+  }
   const objects = [];
   for (const object of sceneObjects.values()) {
     if (object.getId() < 0) continue;

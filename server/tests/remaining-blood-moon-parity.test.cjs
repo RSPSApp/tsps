@@ -1546,19 +1546,19 @@ test('Wyrd normal 80/50/10 story thresholds play in order without duplicates', (
   let cycle = 2000;
   h.api.core.World.getProcessCycle = () => ++cycle;
   const finish = () => { let guard = 100; while (p.manager.isActive() && guard-- > 0) { h.tick(2); p.manager.advance(); } };
+  // The shouts come at the Wyrd's next attack, not in a chatbox (Blood_moon_rises_p4 ticks 1655 and 1821).
+  const untilShout = (words) => { for (let i = 0; i < 20 && !boss.chat?.includes(words); i++) area.process(boss); };
   try {
     boss.setHitpoints(880);
-    area.process(boss);
-    h.tick(2);
-    assert.ok(boss.chat?.includes('Leave!'), 'the captured 80% overhead line plays');
-    finish();
-    assert.equal(p.manager.isActive(), false, 'the 80% conversation completes once');
+    untilShout('Leave!');
+    assert.equal(boss.chat, 'WyrdNormal... Leave!', 'the captured 80% overhead line plays');
+    assert.equal(p.manager.isActive(), false, 'the 80% shout opens no chatbox');
 
     boss.setHitpoints(550);
-    area.process(boss);
-    h.tick(2);
-    assert.ok(boss.chat?.includes('Hunger!'), 'the captured 50% overhead line plays');
-    finish();
+    untilShout('Hunger!');
+    assert.equal(boss.chat, 'Your blood... I... Hunger!', 'the captured 55% overhead line plays');
+    for (let i = 0; i < 4; i++) area.process(boss);
+    assert.ok(boss.chat?.includes('Hunger!'), 'each shout plays once');
 
     boss.setHitpoints(110);
     area.process(boss);

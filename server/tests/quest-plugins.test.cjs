@@ -5996,6 +5996,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
   const prayers = [];
   const nativeVarbits = [];
   const nativeStagesAtTranscript = [];
+  const bossGraphics = [], playerGraphics = [], bossSays = [], playerSays = [], messages = [], prayerDrains = [];
   let transcriptStarts = 0;
   let dialogueActive = false;
   let canKnockback = true;
@@ -6031,7 +6032,8 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     setScriptedMovement(value) { this.scriptedMovement = value; },
     getCombat: () => ({ reset() { bossCombatResets++; }, getLastAttack: () => ({ reset() {} }) }),
     performAnimation(animation) { animations.push(animation.getId()); },
-    forceChat() {},
+    performGraphicInSlot(slot, graphic) { bossGraphics.push([slot, graphic.getId()]); },
+    forceChat(text) { bossSays.push(text); },
     setMaxHitpoints(value) { this.maxHitpoints = value; },
     setHitpoints(value) { this.hitpoints = value; },
     getMaxHitpoints() { return this.maxHitpoints; },
@@ -6064,8 +6066,10 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     getLocation: () => playerLocation,
     getHitpoints: () => playerHitpoints,
     setHitpoints: value => { playerHitpoints = value; },
-    getSkillManager: () => ({ getMaxLevel: () => 99 }),
+    getSkillManager: () => ({ getMaxLevel: () => 99, decreaseCurrentLevel: (skill, amount) => prayerDrains.push(amount) }),
     getPrayerActive: () => prayers,
+    performGraphicInSlot: (slot, graphic) => playerGraphics.push([slot, graphic.getId()]),
+    forceChat: (text) => playerSays.push(text),
     getEquipment: () => ({ get: () => null }),
     getMovementQueue: () => ({ canWalk: () => canKnockback, walkStep: (dx, dy) => {
       stepsBack.push([dx, dy]); playerLocation = new api.core.Location(playerLocation.getX() + dx, playerLocation.getY() + dy, 0);
@@ -6084,7 +6088,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
       player.destination = [location.getX(), location.getY(), location.getZ()];
       playerLocation = new api.core.Location(location.getX(), location.getY(), location.getZ());
     },
-    sendMessage() {},
+    sendMessage: (message) => messages.push(message),
   };
   require('./side-tabs-stand-in.cjs')(player);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: '4G5OZg' });
@@ -6124,81 +6128,103 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     assert.equal(animations.length, 0, 'the Wyrd remains harmless while the opening transcript is still displayed');
     dialogueActive = false;
     introEnd.after();
-    worldCycle += 3;
-    bossArea.process(boss);
+    assert.equal(messages.length, 0, 'the Wyrd breaking free sends no instruction message');
+    const tick = (count = 1) => { for (let i = 0; i < count; i++) { worldCycle++; bossArea.process(boss); } };
+    tick(3);
     assert.equal(animations.length, 0, 'the opening attacks wait until the post-transcript grace period expires');
-    worldCycle++;
-    bossArea.process(boss);
-    assert.equal(animations.at(-1), 14020, 'the initial distance uses the Wyrd’s magic attack');
-    assert.ok(combatHits.at(-1).getTotalDamage() <= 25, 'the unprayerable ranged magic hit stays within its max hit');
-    assert.equal(combatHits.at(-1).getTotalDamage(), 25, 'magic damage is capped without bypassing its normal hit roll');
+    nextMagicDamage = 40;
+    tick();
+    assert.equal(animations.at(-1), 14021, 'out of reach the Wyrd strikes with its lightning tantrum');
+    assert.deepEqual(bossGraphics.at(-1), [2, 3852]);
+    assert.deepEqual(playerGraphics.at(-1), [2, 3866]);
+    assert.equal(combatHits.at(-1).getTotalDamage(), 29, 'the lightning hit is capped at the highest captured hit');
+
+    // In reach: two silent punches, then a screech.
     prayers[api.core.PrayerHandler.PROTECT_FROM_MELEE] = true;
     playerLocation = new api.core.Location(2976, 7455, 0);
-    worldCycle += 5;
-    bossArea.process(boss);
-    assert.equal(animations.at(-1), 14018, 'first attack is the right-arm punch');
+    tick(9);
+    assert.equal(animations.at(-1), 14019, 'the lightning keeps the cycle at its first punch');
     assert.equal(combatHits.at(-1).getTotalDamage(), 6, 'Protect from Melee reduces an accurate 18-damage punch to one third');
     assert.equal(stepsBack.length, 1, 'each punch knocks the player back one walkable tile');
-    worldCycle += 5;
-    nextMeleeDamage = 0;
+    assert.deepEqual(bossSays, [], 'the first half of the cycle punches without a shout');
+    playerLocation = new api.core.Location(2976, 7455, 0);
     canKnockback = false;
-    const beforeBlockedPunch = pendingDamage.length;
-    bossArea.process(boss);
-    assert.equal(animations.at(-1), 14019, 'the next attack uses the other arm');
-    assert.equal(pendingDamage.length, beforeBlockedPunch + 1,
-      'a blocked knockback causes the guide-described light recoil; the punch uses normal combat damage');
-    assert.equal(combatHits.at(-1).getTotalDamage(), 0,
-      'a missed ordinary accuracy roll remains a zero-damage punch');
-    canKnockback = true;
-    worldCycle += 5;
-    prayers[api.core.PrayerHandler.PROTECT_FROM_MELEE] = true;
-    bossArea.process(boss);
-    assert.equal(animations.at(-1), 14023, 'two punches lead into a normal screech');
-    worldCycle += 2;
-    bossArea.process(boss);
-    const screechHit = pendingDamage.at(-1).getDamage();
-    assert.ok(screechHit >= 15 && screechHit <= 20, 'an active overhead takes the Wiki screech hit');
+    const animationsBeforeSecondPunch = animations.length;
+    tick(4);
+    assert.equal(animations.length, animationsBeforeSecondPunch, 'punches are five ticks apart before the first shout');
+    tick();
+    assert.equal(animations.at(-1), 14019, 'second punch');
+    assert.equal(messages.length, 0);
+    const beforeWall = pendingDamage.length;
+    tick();
+    assert.deepEqual(messages, ['You hit the wall behind you painfully.'], 'a blocked knockback hits the wall a tick later');
+    assert.equal(pendingDamage.length, beforeWall);
+    tick();
+    assert.equal(pendingDamage.length, beforeWall + 1, 'the wall hurts the tick after its message');
+    assert.equal(pendingDamage.at(-1).getDamage(), 8);
+    tick(3);
+    assert.equal(animations.at(-1), 14024, 'the first half ends in a screech');
+    tick(2);
+    assert.equal(messages.length, 1, 'the screech lands three ticks after it starts');
+    tick();
+    assert.equal(messages.at(-1), '<col=ff0000>The Wyrd\'s screech disrupts your concentration!');
+    assert.equal(pendingDamage.at(-1).getDamage(), 22, 'the screech hits an overhead-praying player for 20-23');
+    assert.deepEqual(prayerDrains, [10], 'and drains 10 Prayer points');
     assert.deepEqual(attackDelays, [3], 'the screech delays the next player attack');
 
-    const beforeEightyPercent = transcriptStarts;
+    // Second half: shouted punches, a screech, then two slams.
+    canKnockback = true;
+    tick(6);
+    assert.equal(animations.at(-1), 14019);
+    assert.deepEqual(bossSays, ['Ragh!'], 'second-half punches shout: Ragh! with the left arm');
+    playerLocation = new api.core.Location(2976, 7455, 0);
+    Math.random = () => 0.2;
+    tick(5);
+    assert.equal(animations.at(-1), 14018);
+    assert.deepEqual(bossSays, ['Ragh!', 'Grah!'], 'Grah! with the right arm');
+    playerLocation = new api.core.Location(2976, 7455, 0);
+    tick(5);
+    assert.equal(animations.at(-1), 14023, 'the second half ends in the other screech');
+    tick(7);
+    assert.equal(animations.at(-1), 14021, 'the first slam comes seven ticks after the screech');
+    tick(2);
+    assert.equal(animations.at(-1), 14021, 'the second slam two ticks later');
+    assert.equal(messages.filter(message => !message.includes('screech')).length, 1, 'the slams send no instruction message');
+
+    // Shouts at 80% and 55%, each where a new half of the cycle begins.
+    boss.hitpoints = 870;
+    const beforeShout = animations.length;
+    const transcriptsBeforeShout = transcriptStarts;
+    tick(3);
+    assert.equal(animations.length, beforeShout);
+    tick();
+    assert.equal(animations.at(-1), 14023);
+    assert.equal(bossSays.at(-1), 'WyrdFightTest... Leave!', 'the Wyrd shouts the player name at 80%');
+    tick(2);
+    assert.deepEqual(playerSays, ['No! Safalaan, stay with me!'], 'the player answers two ticks later');
+    assert.equal(animations.at(-1), 14021, 'with a harmless tantrum');
+    assert.equal(transcriptStarts, transcriptsBeforeShout, 'the threshold opens no chatbox');
     boss.hitpoints = 600;
-    assert.equal(boss.getHitpoints() / boss.getMaxHitpoints(), 600 / 1100);
-    worldCycle += 3;
-    bossArea.process(boss);
-    assert.equal(transcriptStarts, beforeEightyPercent + 1,
-      'a hit that crosses 80% starts the Wyrd cutscene before the next attack');
-    const attacksAtThreshold = animations.length;
-    const hitsAtThreshold = combatHits.length;
-    worldCycle += 5;
-    bossArea.process(boss);
-    assert.equal(animations.length, attacksAtThreshold,
-      'the Wyrd pauses attacks while its 80% threshold conversation is open');
-    assert.equal(combatHits.length, hitsAtThreshold,
-      'the Wyrd queues no combat hits during the threshold conversation');
-    dialogueActive = false;
-    worldCycle += 5;
-    bossArea.process(boss);
-    worldCycle += 5;
-    bossArea.process(boss);
-    worldCycle += 5;
-    const oldRandom = Math.random;
-    Math.random = () => 0;
-    try { bossArea.process(boss); } finally { Math.random = oldRandom; }
-    assert.equal(animations.at(-1), 14025, 'the sub-60% screech can become bloody');
+    tick(4);
+    assert.equal(bossSays.at(-1), 'Your blood... I... Hunger!', 'the Wyrd shouts again at 55%');
+    tick(2);
+    assert.deepEqual(playerSays, ['No! Safalaan, stay with me!', 'You can beat this Safalaan!']);
+    boss.hitpoints = 549;
+    playerLocation = new api.core.Location(2976, 7455, 0);
+    tick(4);
+    assert.equal(animations.at(-1), 14018);
+    playerLocation = new api.core.Location(2976, 7455, 0);
+    const beforeFastPunch = animations.length;
+    tick(3);
+    assert.equal(animations.length, beforeFastPunch + 1, 'after the second shout punches are three ticks apart');
+    tick(5);
+    assert.equal(animations.at(-1), 14021, 'below half health the first half ends in a tantrum');
+    tick();
+    assert.equal(animations.at(-1), 14025, 'and a bloody screech a tick later');
     assert.equal(graphics.filter(([id]) => id === 3856).length, 200,
       'the bloody screech creates five visible pool layers around the 3x3 boss');
-    worldCycle += 5;
-    bossArea.process(boss);
-    worldCycle++;
-    bossArea.process(boss);
+    tick(4);
     assert.ok(graphics.some(([id]) => id === 3861), 'the blast uses lightning to clear an escape lane');
-
-    const beforeFiftyPercent = transcriptStarts;
-    boss.hitpoints = 549;
-    worldCycle++;
-    bossArea.process(boss);
-    assert.equal(transcriptStarts, beforeFiftyPercent + 1,
-      'crossing 50% starts the Wyrd cutscene before the next attack');
     dialogueActive = false;
 
     boss.hitpoints = 0;

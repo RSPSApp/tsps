@@ -1175,6 +1175,27 @@ module.exports = function registerBiohazardQuest(api) {
     });
   }
 
+  // Keep the click on this playback's message, including the cage's conditional branch.
+  function withItemSlot(slot) {
+    return function select(steps) {
+      return steps.map(step => step.steps ? { ...step, steps: select(step.steps) } : { ...step, itemSlot: slot });
+    };
+  }
+
+  function takeQuestItem(event, id) {
+    const inventory = event.player.getInventory();
+    const slot = event.step?.itemSlot;
+    if (slot == null) {
+      // Inspect on the cauldron has no inventory selection.
+      if (!held(event.player, id)) return false;
+      inventory.deleteNumber(id, 1);
+    } else {
+      if (inventory.get(slot)?.getId() !== id) return false;
+      inventory.deleteAtSlot(slot, 1);
+    }
+    return true;
+  }
+
   /**
    * Message steps the scenes act on; true when the step was one of them. The box each shows
    * is chosen afterwards (messageBox).
@@ -1206,15 +1227,15 @@ module.exports = function registerBiohazardQuest(api) {
         quest.setStage(player, STAGE_USED_BIRD_FEED);
         return true;
       case "NoNFvc": // the pigeons fly
-        if (stage !== STAGE_USED_BIRD_FEED || !held(player, PIGEON_CAGE_ITEM_ID)) return stop();
-        player.getInventory().deleteNumber(PIGEON_CAGE_ITEM_ID, 1);
+        if (stage !== STAGE_USED_BIRD_FEED || !takeQuestItem(event, PIGEON_CAGE_ITEM_ID)) return stop();
+        event.text = event.text?.replace("frantically try", "frantically<br>try");
         player.getInventory().adds(PIGEON_CAGE_EMPTY_ITEM_ID, 1);
         quest.setStage(player, STAGE_RELEASED_PIGEONS);
         launchPigeons(player);
         return true;
       case "fCdVDF": // the apple in the stew
-        if (stage !== STAGE_CLIMBED_LADDER || !held(player, ROTTEN_APPLE_ITEM_ID)) return stop();
-        player.getInventory().deleteNumber(ROTTEN_APPLE_ITEM_ID, 1);
+        if (stage !== STAGE_CLIMBED_LADDER || !takeQuestItem(event, ROTTEN_APPLE_ITEM_ID)) return stop();
+        event.text = event.text?.replace("the stew.", "the<br>stew.");
         quest.setStage(player, STAGE_POISONED_STEW);
         return true;
       case "KKqqBk": // the cage gate opens: live says this too, as the box is continued (3dbbd0ed t825, a8eb6d76 t976)
@@ -1335,7 +1356,7 @@ module.exports = function registerBiohazardQuest(api) {
     const { player, itemId } = event;
     if (itemId !== PIGEON_CAGE_ITEM_ID) return false;
     event.handled = true;
-    startTranscript(api, player, JERICO_NPC_ID, "Biohazard", "getting-started-opening-pigeon-cage");
+    startTranscript(api, player, JERICO_NPC_ID, "Biohazard", "getting-started-opening-pigeon-cage", withItemSlot(event.slot));
     return true;
   }
 
@@ -1389,7 +1410,7 @@ module.exports = function registerBiohazardQuest(api) {
     if (itemId !== ROTTEN_APPLE_ITEM_ID || objectId !== CAULDRON_OBJECT_ID) return;
     event.handled = true;
     if (quest.getStage(player) !== STAGE_CLIMBED_LADDER || !held(player, ROTTEN_APPLE_ITEM_ID)) return;
-    startTranscript(api, player, HQ_DOOR_MOURNER_NPC_ID, "Biohazard", "infiltrating-the-mourner-hq-using-rotten-apple-on-cauldron");
+    startTranscript(api, player, HQ_DOOR_MOURNER_NPC_ID, "Biohazard", "infiltrating-the-mourner-hq-using-rotten-apple-on-cauldron", withItemSlot(event.itemSlot));
   }
 
 

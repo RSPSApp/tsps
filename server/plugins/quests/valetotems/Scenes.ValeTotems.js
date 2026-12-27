@@ -16,7 +16,7 @@
  * A logout mid-scene ends it: the player is put back on the scene's exit tile and the quest
  * keeps whichever stage the scene had reached (its `action`s are the checkpoints).
  */
-const { createQuestScenes, standsIn } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks, standsIn } = require("../QuestScenes");
 const SCENES = require("./data/scenes.json").scenes;
 
 module.exports = function createValeTotemsScenes(api) {
@@ -294,6 +294,12 @@ module.exports = function createValeTotemsScenes(api) {
     const scene = playing.get(player);
     if (scene) finish(scene, logout);
   }
+
+  /**
+   * The scenes move on from their own lines or timers: a click that closed the chat while the scene
+   * holds the player would leave the player held in it (the break scene waits on its two lines).
+   */
+  holdSceneClicks(api, active);
 
   return { active, play, end };
 };

@@ -59,14 +59,10 @@ Mid-teleport, held by a loc's delay, or while dying, the click is dropped. An ob
 from in reach on the same tick still runs, and the screen stays shut. A route with steps left is
 cancelled instead. These are recorded only in Leagues V (corroboration only: 228/02229
 t236-238, a passageway; 227/1000370 t25076-25080, dying; 227/1000561 t12352, the route); tsps
-follows them (`inDelayedAction` and `interactionDueNow` in `EquipmentStats.plugin.js`). Ours:
-tsps also drops the click during a forced move such as a ditch jump, which is not recorded. On
-one tick during the passageway, a mix of worn-items clicks got "Please finish what you're doing
-before opening this menu." (228/02229 t238, Leagues V, corroboration only). That capture can't
-tell which button sent it, so tsps sends nothing. A normal-world recording shows the same
-message when two worn-items buttons arrive on one tick: in 228/02246 t566 the Guide prices and
-Items kept on death clicks land together, Guide prices opens and the message is sent. tsps does
-not send it there yet.
+follows them (`inDelayedAction` in `WornItemsDelay.js`, shared by the three worn-items screens, and
+`interactionDueNow` in `EquipmentStats.plugin.js`). A player just placed (a login, a teleport, a
+respawn) is held on that tick only; the end of the tick clears it. Ours:
+tsps also drops the click during a forced move such as a ditch jump, which is not recorded.
 
 In tsps this is `Player.stopAction()`, which also ends every task keyed to the player, as a walk
 click does, so a make-X loop (a fletching Make-All) stops too. Live's make-X case is not recorded.
@@ -82,6 +78,24 @@ Refused with "You cannot open the price checker screen while in combat." while f
 something alive, then opened on a later click once the fight was over (240/1001355 t1964
 refused, t1969 opened). tsps uses the same in-combat rule as View equipment stats
 (`CombatFactory.inLiveCombat`). No capture shows whether opening it stops a walk or a route.
+
+During a delayed action the click is dropped without a word, as for the equipment stats: nothing
+opened when all three buttons were pressed in the passageway's delay (228/02229 t238, Leagues V,
+corroboration only). That check comes before the combat one, as it does for the stats. Guide prices
+tells Items kept on death that it opened (`worn-items:screen-opened`), as the equipment stats do.
+
+## Items kept on death (worn-items 387:5), refused
+
+"Please finish what you're doing before opening this menu." with sound 2277, the screen stays shut
+and the first one stays open, when Guide prices or the equipment stats open on the same tick, clicked
+first (228/02246 t518 and t566: Guide prices opens), and during a delayed action (228/02229 t238,
+Leagues V). All five recorded lines have this button on their tick. The other two buttons pressed
+second never send it (228/02246 t811, t823 and t827 after Items kept; t510 the stats then Guide
+prices). A tick later it opens. tsps follows this in `ItemsKeptOnDeath.plugin.js`.
+
+Two recorded refusals are not followed, because no cause shows in the recordings: one as a bank
+closed (236/911325 t4876: the click came with the bank open, and the bank shut) and one with no
+visible cause (237/01084 t2326). Items kept on death still opens in those cases.
 
 ## Other side-tab interfaces (recorded, not yet changed here)
 

@@ -142,6 +142,7 @@ function fakePlayer(name, location = new Location(1234, 3566, 0)) {
         sendAreaSound: () => sender,
         sendEnterAmountPrompt: () => sender,
         sendObjectAnimation: () => sender,
+        sendGraphic: () => sender,
         sendGlobalGraphic: () => sender,
         sendCameraShake: (...shake) => { (p.camera ??= []).push(shake); return sender; },
         sendCameraReset: () => { (p.camera ??= []).push('reset'); return sender; },

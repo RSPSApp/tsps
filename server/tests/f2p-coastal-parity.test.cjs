@@ -78,6 +78,8 @@ function player() {
   let location = new core.Location(3228, 3369, 0), area = null, transform = -1, running = false;
   const index = actorIndex++;
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) || 0,
     getAddableAmount: (item) => {
       assert.equal(item.getId(), core.ItemIdentifiers.COINS, 'this mock only models coin capacity');
@@ -178,13 +180,13 @@ test("Pirate's Treasure crate packing uses the captured message boxes and Luthas
 
   // Without Luthas's employment the crate refuses the banana (rsprox 4287).
   p.items.set(1963, 1);
-  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963 });
+  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963, itemSlot: 0 });
   assert.deepEqual(p.messages, ['The crate is completely empty.', 'Why would I want to do that?']);
   assert.equal(p.items.get(1963), 1);
 
   // A single banana is a message box, not game chat.
   p.attributes.set('pirates-treasure.employment', 1);
-  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963 });
+  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963, itemSlot: 0 });
   assert.equal(p.attributes.get('pirates-treasure.bananas'), 1);
   const boxes = () => p.packets.filter(([method, , uid]) => method === 'sendString' && uid === ((229 << 16) | 3))
     .map(([, text]) => text);

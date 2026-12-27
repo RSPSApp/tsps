@@ -16718,7 +16718,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
       core.NpcIdentifiers.GREEN_DRAGON_11, core.NpcIdentifiers.BLUE_DRAGON_14,
       core.NpcIdentifiers.GREEN_DRAGON_11, core.NpcIdentifiers.BLACK_DRAGON_13,
       core.NpcIdentifiers.STEEL_DRAGON_5, core.NpcIdentifiers.BRUTAL_RED_DRAGON_2,
-      core.NpcIdentifiers.MITHRIL_DRAGON_3, core.NpcIdentifiers.ADAMANT_DRAGON,
+      core.NpcIdentifiers.MITHRIL_DRAGON_3, core.NpcIdentifiers.ADAMANT_DRAGON_2,
       core.NpcIdentifiers.RUNE_DRAGON_3];
     for (let index = 0; index < 7; index++) {
       const dragon = attributes.get('dragon-slayer-ii:instance-boss');
@@ -17329,7 +17329,7 @@ test('Dragon Slayer II ship wave NPC variants expose the cache Attack option', (
   register(api);
   const { NpcDefinition } = require('../dist/game/definition/NpcDefinition');
   const dragons = register._test.assaultDragons;
-  assert.deepEqual(dragons.slice(3).map(({ id }) => id), [8083, 8082, 8083, 8082, 8085, 8086, 8087, 8089, 8030, 8091]);
+  assert.deepEqual(dragons.slice(3).map(({ id }) => id), [8083, 8082, 8083, 8082, 8085, 8086, 8087, 8089, 8090, 8091]);
   for (const { id } of dragons) {
     assert.ok(NpcDefinition.forId(id).getActions().some(action => action?.toLowerCase() === 'attack'),
       `ship dragon ${id} must be a combat variant, not a cutscene-only NPC`);

@@ -92,7 +92,7 @@ module.exports = function registerDragonSlayerII(api) {
     { id: N.STEEL_DRAGON_5, x: 1668, y: 5698, z: 1 },
     { id: N.BRUTAL_RED_DRAGON_2, x: 1679, y: 5708, z: 2 },
     { id: N.MITHRIL_DRAGON_3, x: 1698, y: 5710, z: 1 },
-    { id: N.ADAMANT_DRAGON, x: 1705, y: 5722, z: 0 },
+    { id: N.ADAMANT_DRAGON_2, x: 1705, y: 5722, z: 0 },
     { id: N.RUNE_DRAGON_3, x: 1666, y: 5734, z: 0 },
   ];
   const FLEET_BOUNDARIES = [0, 1, 2, 3].map((plane) => new Boundary(1600, 1726, 5520, 5758, plane));

@@ -8,7 +8,7 @@ h.key = "song_of_the_elves";
 const ELENA = 1150, CELL = [2574, 9714, 0], BESIDE = [2574, 9713, 0];
 const FREEING_ELENA = 30, PROGRESS = "song-of-the-elves:elena-escape-progress", VARBIT = 9016;
 const CHEMICAL_TAKEN = 24, CHEMICAL_GIVEN = 26;
-const BLUE = 23792, GREEN = 23793, CLEAR = 23794, RED = 23795, ACID = 25966;
+const BLUE = 23792, GREEN = 23793, CLEAR = 23794, RED = 23795, THEATRE_ACID = 25966;
 const SHOW = "ItemStatementDialogue: You show Elena the chemical you found.", GIVE = "ItemStatementDialogue: You give Elena the chemical.";
 const MENU = "MENU[Give Elena the chemical?]: Yes.|No.";
 before(() => h.setup([CELL], { definitions: true }));
@@ -21,7 +21,12 @@ async function talk(t, items, picks = [], progress = CHEMICAL_TAKEN) {
   const f = h.actor(t, { stage: FREEING_ELENA, at: BESIDE, items, attributes: { [PROGRESS]: progress } });
   const elena = h.spawn(f, ELENA, CELL);
   h.ticks(f, 3);
-  const boxes = [], shown = h.shown;
+  const boxes = [], heads = [], shown = h.shown, sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (widget, animation) => {
+    heads.push(typeof animation === "number" ? animation : animation.getId());
+    return animate(widget, animation);
+  };
   h.shown = (actor) => {
     const line = shown(actor), current = actor.player.getDialogueManager().getCurrent?.();
     const item = current?.getItemId?.();
@@ -33,7 +38,7 @@ async function talk(t, items, picks = [], progress = CHEMICAL_TAKEN) {
   t.after(() => { h.shown = shown; });
   const said = await h.converse(f, () => h.talk(f, elena), picks);
   h.shown = shown;
-  return { f, said, boxes };
+  return { f, said, boxes, heads };
 }
 
 test("the acid is shown in a box, asked for by name and given in a box as it leaves the pack", async (t) => {
@@ -82,10 +87,16 @@ test("with a wrong chemical as well as the acid, the box shows the one she turns
   assert.deepEqual([held(f, CLEAR), held(f, RED)], [1, 1]);
 });
 
-test("sulphuric acid by its own name is shown and taken as itself", async (t) => {
-  const { f, boxes } = await talk(t, [ACID], ["Yes."]);
-  assert.deepEqual(boxes.map(({ item }) => item), [ACID, ACID]);
-  assert.equal(held(f, ACID), 0);
+test("A Night at the Theatre's sulphuric acid is not taken for hers", async (t) => {
+  const { f, said, boxes } = await talk(t, [THEATRE_ACID], [], 22);
+  assert.equal(boxes.length, 0);
+  assert.ok(said.includes("PLAYER: What do I need to do again?"), JSON.stringify(said));
+  assert.deepEqual([held(f, THEATRE_ACID), f.player.getAttribute(PROGRESS)], [1, 22]);
+});
+
+test("the heads are the recorded ones, line by line", async (t) => {
+  const { heads } = await talk(t, [CLEAR], ["Yes."]);
+  assert.deepEqual(heads, [614, 588, 554, 554, 567, 567, 568, 567]);
 });
 
 test("once she has it, she only sends the player to her father", async (t) => {

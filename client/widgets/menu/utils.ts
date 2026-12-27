@@ -623,8 +623,7 @@ function applyScreenTransformToWidgetAbs(w: any, transform: RootRenderTransform)
  * @param visible Visibility map
  * @param getStaticChildren Static children lookup
  * @param getWidgetFlags Function to get widget flags (for drop capability check)
- * @param excludeWidget The dragged widget. Dynamic children share uid -1, so this is
- *        the widget itself, as the native client skips only Client.clickedWidget.
+ * @param excludeUid Widget UID to exclude (the dragged widget)
  * @returns The topmost widget that can receive drops, or null
  */
 export function findDropTarget(
@@ -634,7 +633,7 @@ export function findDropTarget(
     visible: Map<number, boolean>,
     getStaticChildren: (uid: number) => any[],
     getWidgetFlags: (w: any) => number,
-    excludeWidget: any,
+    excludeUid: number,
     getInterfaceParentRoots?: (containerUid: number) => any[],
 ): any | null {
     let queryX = px;
@@ -669,8 +668,8 @@ export function findDropTarget(
         if (!w) return null;
         const uid = (w.uid ?? 0) | 0;
 
-        // Skip only the dragged widget. Dynamic children all have uid -1.
-        if (w === excludeWidget) return null;
+        // Skip the dragged widget
+        if (uid === excludeUid) return null;
 
         const selfVisible = visible.get(uid) !== false && !w.hidden;
         if (!selfVisible) return null;
@@ -732,9 +731,30 @@ export function findDropTarget(
 
         // Check if THIS widget is a valid drop target
         if (inRect(x, y, width, height) && inClip(clip)) {
-            // Native draggedOnWidget: a hovered widget other than the one held, and only
-            // when bit 20 (DRAG_ON) is set. Handlers and ops do not make a drop target.
-            if (isDropTarget(getWidgetFlags(w) | 0)) {
+            const flags = getWidgetFlags(w) | 0;
+            const canReceiveDrop = isDropTarget(flags);
+            // Multiple mechanisms make a widget a valid drop target:
+            // 1. Bit 20 of flags set (explicit drop capability)
+            // 2. onTargetEnter/onTargetLeave/onDragComplete handlers (receives drag events)
+            // 3. isDraggable widgets (can both drag and receive drops from similar widgets)
+            // 4. onOp/actions (interactive widget - server validates if drop is valid)
+            const hasTargetHandler = !!(
+                w.onTargetEnter ||
+                w.onTargetLeave ||
+                w.onDragComplete ||
+                w.eventHandlers?.onTargetEnter ||
+                w.eventHandlers?.onTargetLeave ||
+                w.eventHandlers?.onDragComplete
+            );
+            // Draggable widgets can receive drops from other draggable widgets
+            const isDraggable = !!(w.isDraggable || w.onDrag || w.eventHandlers?.onDrag);
+            // Widgets with onOp/actions can be drop targets - server validates the drop
+            const hasInteraction = !!(
+                w.onOp ||
+                w.eventHandlers?.onOp ||
+                (Array.isArray(w.actions) && w.actions.length > 0)
+            );
+            if (canReceiveDrop || hasTargetHandler || isDraggable || hasInteraction) {
                 w._absX = x;
                 w._absY = y;
                 return w;

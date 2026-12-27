@@ -80,9 +80,10 @@ sets 12200 from the Edit rank titles permission (setting 16, Administrator by de
 `set_varbit` (script 4305), which leaves bit 31 alone. A member below that rank still opens the
 screen, read-only, as Hall settings does. Script 4307 builds 28 hierarchy rows on `695:6`
 (enum 3795's count minus 2). Script 4313 applies a drop only when the drag target is one of
-those row backgrounds, child index equal to the slot. The native client records a drag target
-only when the hovered widget has bit 20 (`DRAG_ON`). `695:6` has no cache flags and the scripts
-do not set them, so opening Rank Titles sends that bit on rows 0-27. Script 4314 places the
+those row backgrounds, child index equal to the slot. This client also records a drop on a
+widget with bit 20 (`DRAG_ON`), a drag handler, a draggable widget, or an op. `695:6` has no
+cache flags and the scripts do not set them, so opening Rank Titles sends bit 20 on rows 0-27
+and a drop aimed at a rank lands on that row's background. Script 4314 places the
 dragged title on `695:3` and scrolls `695:6` only while the title is over the left column and
 within 15px of that list's top or bottom. The client reports the drag position relative to the
 parent named by bits 17-19. A title-list child is four parents below `695:3`, and a hierarchy
@@ -93,8 +94,7 @@ Those children get no depth: a depth makes this client take the press, and they 
 script, so the drop never runs. With depth 0 the position is relative to the list the title
 came from, the ghost is drawn on the left of the screen, and the hierarchy scrolls while a
 title is aimed at an upper rank. No recording shows the live packet; the masks are what the
-cache scripts and the client check require. The client also used to skip every dynamic child
-while a title was held, because those children share uid -1.
+cache scripts and the client check require. `CC_CREATE` gives each dynamic child its own uid.
 The Wiki and the
 [2021 clans guide](https://oldschool.runescape.wiki/w/Update:A_Guide_to_the_Clans_System) say titles
 are dragged onto a rank, swapped between ranks, and kept with Save; Guest, Administrator, Deputy

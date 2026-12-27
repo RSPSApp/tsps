@@ -60,9 +60,11 @@ const TITLES_SAVE = 14;
 /**
  * Script 4307 draws enum 3795's count minus 2 rows, slots 0 to 27. Script 4313 applies a drop
  * only when the target is one of those row backgrounds, whose child index is the slot.
- * The native client sets draggedOnWidget only for a hovered widget with bit 20 (DRAG_ON).
- * 695:6 and the rows it creates have no cache flags, and the scripts never set them.
- * No recording shows the live IF_SETEVENTS; without this mask a drop reports no target.
+ * This client records a drop on a widget with bit 20 (DRAG_ON), a drag handler, a draggable
+ * widget, or an op. Script 4313 applies the drop only when that target is a hierarchy row
+ * background. 695:6 and the rows it creates have no cache flags, and the scripts never set
+ * them. No recording shows the live IF_SETEVENTS; without bit 20 a drop aimed at a rank
+ * does not land on the row background script 4313 reads.
  */
 const TITLE_ROW_DRAG_ON = 1 << 20;
 const LAST_TITLE_ROW = 27;

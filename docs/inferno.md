@@ -330,6 +330,6 @@ round of notes, the last with all of this in.
 - In the waves it stands behind the supports, where a look-ahead (`bot-scripts/boss-fighter/Stand.BotScripts.js`) says the least gets
   past one prayer. It remembers what each monster had left when its health bar is gone again, and heals with the blowpipe's special.
 - Against Zuk (`Shelter.BotScripts.js`) it is behind the shield on the tick of each blow. Of a set it draws Jal-Zek first and leaves
-  Jal-Xil to the shield until Zek is dead or the shield is under 30%: two at once on the player strike together, and one prayer stops
-  only one. It holds Zuk above 240 hitpoints while a set is out or due, so that none comes while he is enraged. Each Jal-MejJak is shot once.
+  Jal-Xil to the shield until Zek is dead or the shield is under 45%: two at once on the player strike together, and one prayer stops
+  only one, so then the ranger, whose shots the prayer is not for, goes first. Auto Retaliate is off meanwhile. It holds Zuk above 240 hitpoints while a set is out or due, so that none comes while he is enraged. Each Jal-MejJak is shot once.
 - A shot goes out before it walks, and it does not heal while a blow is due where it stands.

@@ -11,7 +11,7 @@ const ORDER_SHARE = 0.01;
 /** Next: the first of those it called, before the boss itself. */
 const FIRST_ORDER = -0.5;
 /** A shield with less than this of its health is worn: everything that shoots at it is turned on the player at once. */
-const WORN_RATIO = 0.3;
+const WORN_RATIO = 0.45;
 /** What one shot may take off the boss, and how long its last part takes: with those it calls due sooner, it waits for them before it enrages it. */
 const SHOT_HITPOINTS = 70;
 const LAST_PART_TICKS = 190;
@@ -87,7 +87,9 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   // Those it calls go for the shield until they are shot at: one after the other, or two of them shoot at once,
   // in the order they are killed in anywhere else.
   const called = foes.filter(({ npc, monster }) => npc !== boss && !monster.mends && !monster.draw);
-  const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
+  // They came up together and strike together, and the prayer is for the hardest hitter: with all of them on the player, the other goes first.
+  const both = called.length > 1 && called.every(({ onMe }) => onMe);
+  const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || (both ? a.hits - b.hits : 0) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
   if (boss) countSets(memory, finale, boss.hitpoints, called.length > 0, tick);
   const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS);
   for (const foe of foes) {

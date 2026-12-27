@@ -64,6 +64,13 @@ test("of a set the mage comes first, and the other is left to the shield until t
   assert.ok(worn[2].order < worn[1].order, "the mage first still");
 });
 
+test("with both of a set on the player, the one its prayer is not for goes first", () => {
+  const both = [zuk(1200), { ...foe(N.JAL_XIL_2, { onMe: true }), hits: 46 }, { ...foe(N.JAL_ZEK_2, { onMe: true }), hits: 70 }];
+  look({}, both, 100, { health: 200 });
+  assert.ok(both[1].order < monsters[N.JAL_ZEK_2].order, "the ranger, whose shots hurt");
+  assert.equal(both[2].order, undefined, "the mage, prayed against, in its own place");
+});
+
 test("one that others heal is not shot before they are drawn off it", () => {
   const jad = foe(N.JALTOK_JAD_2, { npc: { hitpoints: 300 } });
   look({}, [zuk(470), jad], 100);

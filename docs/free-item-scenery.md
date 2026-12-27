@@ -79,7 +79,7 @@ From rsprox 232/03179 (ticks 15055-15186):
 
 ## Logs with a bronze axe
 
-The loc `log_withaxe` (5581, Take-axe) stands at Fred's farm and Groats' farm by Lumbridge, Draynor Village, Seers' Village, the Feldip Hills, Neitiznot, Prifddinas and the Avium Savannah (Wiki, Logs (bronze axe), revision 15371887). From rsprox 226/1695:
+The loc `log_withaxe` (5581, Take-axe) stands at ten places in the cache: Fred's farm and Groats' farm by Lumbridge, Draynor Village, Seers' Village, the Feldip Hills, Prifddinas, the Avium Savannah, Auburnvale (1366, 3362), another spot in Varlamore (1350, 3298) and the Great Conch (3127, 2414). The Wiki (Logs (bronze axe), revision 15371887) also lists Neitiznot, where the cache has the empty logs (`log_withoutaxe`, no option). From rsprox 226/1695:
 
 | Tick | What the server sends |
 | --- | --- |

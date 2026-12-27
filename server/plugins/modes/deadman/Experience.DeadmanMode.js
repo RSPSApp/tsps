@@ -106,6 +106,13 @@ function chestAccess(request) {
   if (request.player.getProfile?.() === PROFILE) request.value = DEADMAN_CHESTS;
 }
 
+/** A Deadman chest's "Open", its left click (Wiki, Deadman chest, Trivia). */
+function openChest({ player }) {
+  if (player.getProfile?.() !== PROFILE) return false;
+  player.sendMessage("You can't open this chest in Deadman.");
+  return true;
+}
+
 /**
  * A Deadman chest's "Toggle XP" (Wiki, Update:Permanent Deadman: World 345 Improvements: "use a Deadman chest to toggle
  * off Combat XP, or just Hitpoints XP individually"). No source shows its menu: Nigel's prompts, and his answers without
@@ -136,7 +143,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("npc-dialogue:menu", noteToggle);
   api.onCustomEvent("npc-dialogue:choice", chooseToggle);
   api.onCustomEvent("bank:chest-access", chestAccess);
-  api.onObjectInteraction("Deadman chest", { "Toggle XP": toggleAtChest });
+  api.onObjectInteraction("Deadman chest", { Open: openChest, "Toggle XP": toggleAtChest });
 };
 Object.assign(module.exports, {
   multiplierFor, COMBAT_XP_LOCKED_ATTRIBUTE, HITPOINTS_XP_OFF_ATTRIBUTE,

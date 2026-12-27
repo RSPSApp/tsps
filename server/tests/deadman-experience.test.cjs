@@ -235,6 +235,23 @@ test("a Deadman chest by a bank shows, and its Toggle XP turns combat or Hitpoin
     await choose(f, answer);
   };
   const xp = (skill) => gained(f.player, skill, 1, 10);
+  // The left click, "Open" (Wiki, Deadman chest): refused in Deadman, and nothing for any other character.
+  const REFUSAL = "You can't open this chest in Deadman.";
+  const open = async () => {
+    await f.connection.dispatch([{ type: "object_option", id: CHEST, x: TILE[0], y: TILE[1], clickType: 1 }]);
+    for (let i = 0; i < 30; i++) {
+      core.TaskManager.process();
+      f.connection.processTurnPackets();
+      f.player.getMovementQueue().process();
+      core.TaskManager.processWalkTo(f.player.getIndex());
+    }
+  };
+  await open();
+  assert.equal(said.filter((text) => text === REFUSAL).length, 1);
+  const profile = t.mock.method(f.player, "getProfile", () => "main");
+  await open();
+  profile.mock.restore();
+  assert.equal(said.filter((text) => text === REFUSAL).length, 1);
   await toggle("Combat experience.", "No.");
   assert.ok(xp(core.Skill.ATTACK) > 0);
   await toggle("Combat experience.", "Yes.");

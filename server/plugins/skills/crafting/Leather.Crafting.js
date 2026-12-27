@@ -181,8 +181,8 @@ function handleNeedleOnLeather(event) {
 
 /**
  * "crafting:sew-menu" { player, needleId, recipes, maxAmount, refuse? }: another plugin's hide sews as leather does (menu,
- * pace, animation, reel). A recipe is { itemId, needs: [[id, amount]], level, xp, made, label? }; `refuse(recipe)` gives
- * the plugin's own line for a choice that cannot be made, or null.
+ * pace, animation, reel). A recipe is { itemId, needs: [[id, amount]], level, xp, made, label? }; for a choice that
+ * cannot be made, `refuse(recipe)` tells the player why in the plugin's own way and returns true.
  */
 function openSewMenu({ player, needleId, recipes, maxAmount, refuse }) {
   Shared.stopCrafting(player);
@@ -192,9 +192,7 @@ function openSewMenu({ player, needleId, recipes, maxAmount, refuse }) {
     items: recipes,
     maxAmount,
     choose: (recipe, amount) => {
-      const refusal = refuse?.(recipe);
-      if (refusal) return void player.sendMessage(refusal);
-      startLeatherCrafting(player, recipe, amount, needleId);
+      if (!refuse?.(recipe)) startLeatherCrafting(player, recipe, amount, needleId);
     },
   });
 }

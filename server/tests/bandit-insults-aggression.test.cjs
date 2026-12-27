@@ -129,6 +129,37 @@ test("a blow at one bandit sets the standing ones nearby on the player, each sho
   assert.deepEqual(sitting.shouts, []);
 });
 
+// rsprox 227/01757 and 227/01845: they join a fight, and first shout at a god item, from up to 5 tiles.
+test("a standing bandit joins a fight, or hunts a god item, from 5 tiles and not from 6", (t) => {
+  for (const id of [690, 695]) {
+    for (const [tiles, joins] of [[5, true], [6, false]]) {
+      const offended = scene(t, { npcAt: [3170 + tiles, 2980, 0], id });
+      offended.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(itemId("Holy symbol")));
+      offended.settle();
+      offended.hunt();
+      assert.equal(offended.npc.getCombat().getTarget() === offended.player, joins, `${id}, god item, ${tiles} tiles`);
+      const fighting = scene(t, { npcAt: [3170 + tiles, 2980, 0], id });
+      const attacked = scene(t, { npcAt: [3169, 2980, 0] });
+      fighting.settle();
+      PM.emitCombatHitResolved({ attacker: fighting.player, target: attacked.npc, hit: HIT });
+      const clock = t.mock.method(core.World, "getProcessCycle", ((now) => () => now + 2)(core.World.getProcessCycle()));
+      fighting.hunt();
+      clock.mock.restore();
+      assert.equal(fighting.npc.getCombat().getTarget() === fighting.player, joins, `${id}, fight, ${tiles} tiles`);
+    }
+  }
+});
+
+test("with no god item and no blow struck, a bandit 5 tiles away leaves every player alone", (t) => {
+  for (const combatLevel of [3, 126]) {
+    const s = scene(t, { npcAt: [3175, 2980, 0], combatLevel });
+    s.settle();
+    s.hunt();
+    assert.ok(s.npc.getCombat().getTarget() == null, `combat ${combatLevel}`);
+    assert.deepEqual(s.shouts, []);
+  }
+});
+
 test("bandits do not join in long after the last blow, nor for a bandit elsewhere", (t) => {
   const later = scene(t);
   later.settle();

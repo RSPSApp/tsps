@@ -2008,6 +2008,13 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     { itemId: YAK_HIDE_BODY, needs: [[CURED_YAK_HIDE, 2]], level: 46, xp: YAK_HIDE_ARMOUR_XP, made: "yak-hide body armour", label: "Yak hide body armour" },
   ];
 
+  /** A refusal the transcript gives in a message box, the thread one with the thread's picture. */
+  function refusalBox(player, text, itemId) {
+    const { DialogueChainBuilder, ItemStatementDialogue, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      itemId ? new ItemStatementDialogue(0, itemId, text) : new StatementDialogue(0, text)));
+  }
+
   /** A needle on yak-hide: the make menu, or one of the transcript's refusals. Before the decree it is any other pair. */
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
@@ -2017,23 +2024,26 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (stageOf(player) < STAGE_DECREE_DELIVERED) return;
     event.handled = true;
     if (hideId === YAK_HIDE) {
-      player.sendMessage(hideOnNeedle ? "You must cure this hide before you may fashion it into armour." : "You need to cure this hide first.");
+      if (hideOnNeedle) player.sendMessage("You must cure this hide before you may fashion it into armour.");
+      else refusalBox(player, "You need to cure this hide first.");
       return;
     }
     if (needleId === NEEDLE && !hasItem(player, THREAD)) {
-      player.sendMessage("You need some thread to make armour from yak hide.");
+      refusalBox(player, "You need some thread to make armour from yak hide.", THREAD);
       return;
     }
     if (yakHideCraftingLevel(player) < 43) {
-      player.sendMessage("You need a Crafting level of 43 to make armour from yak hide.");
+      refusalBox(player, "You need a Crafting level of 43 to make armour from yak hide.");
       return;
     }
     api.emitCustomEvent("crafting:sew-menu", {
       player, needleId, recipes: YAK_HIDE_PIECES, maxAmount: player.getInventory().getAmount(CURED_YAK_HIDE),
       refuse: ({ itemId, level }) => {
-        if (itemId !== YAK_HIDE_BODY) return null;
-        if (yakHideCraftingLevel(player) < level) return "You need a Crafting level of 46 to make yak-hide body armour.";
-        return hasItem(player, CURED_YAK_HIDE, 2) ? null : "You need 2 pieces of cured yak hide to make yak-hide body armour.";
+        if (itemId !== YAK_HIDE_BODY) return false;
+        if (yakHideCraftingLevel(player) < level) refusalBox(player, "You need a Crafting level of 46 to make yak-hide body armour.");
+        else if (!hasItem(player, CURED_YAK_HIDE, 2)) player.sendMessage("You need 2 pieces of cured yak hide to make yak-hide body armour.");
+        else return false;
+        return true;
       },
     });
   }

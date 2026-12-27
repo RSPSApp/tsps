@@ -10,8 +10,9 @@
  * exists (the Leagues V ones, 227/00559, show them as the bandits come into view).
  * "If a player ... attacks other bandits, the bandits will exclaim "You picked the wrong place to start
  * trouble!" and become aggressive": a blow at one sets the standing ones within hunting range on the player, by the
- * same rules. The one attacked only fights back, and those sitting at the tables stay seated. Recorded (227/01757,
- * Leagues V): the first blow lands on tick 20256, and six shout and turn on the player on 20258. TROUBLE_TICKS is ours.
+ * same rules (5 tiles, npc-combat-defs.json). The one attacked only fights back, and those sitting at the
+ * tables stay seated. Recorded (227/01757, Leagues V): the first blow lands on tick 20256, and six shout and
+ * turn on the player on 20258. TROUBLE_TICKS is ours.
  * "bandit:offended" { player }.
  */
 const { isGodItem, factionByKey } = require("../bosses/godwars/Common.GodWars");

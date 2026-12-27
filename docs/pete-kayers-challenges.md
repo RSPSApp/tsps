@@ -153,8 +153,7 @@ do the fuller brews its doses pour into.
 ## Special Attacks
 
 `Special.PeteKayer.js`. Stage 1 has the row's own kit, an Armadyl godsword and a granite maul. After it the player
-carries the client's list for this challenge (enum 6015) with nothing wielded, less its rune pouch (see Not done).
-Special energy costs nothing here.
+carries the client's list for this challenge (enum 6015) with nothing wielded. Special energy costs nothing here.
 
 | Stage | Opponents | Ends with |
 | --- | --- | --- |
@@ -166,15 +165,33 @@ From stage 2 an opponent prays against the weapon the player holds, by what its 
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
 the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
 monster's would block the hit. In stages 1 and 2 a special that does what is asked always beats its opponent, and
-nothing else does. Nobody here strikes the player, but one who does reach 0 hitpoints is filled up and goes on,
-since the server takes no clicks from a player at 0. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
+nothing else does. Nobody strikes the player in the three stages, but one who does reach 0 hitpoints is filled up and
+goes on, since the server takes no clicks from a player at 0. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
 dropped or used up some of it.
 
-Then Kevin can be practised on. Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
+Then comes the extended training. Kevin can be practised on: Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
 Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past a prayer he had
 up, and keeps the best. Talking to Pete offers more of it or the way out. A player who has completed the challenge can
 ask him in any stage to start this extended training straight away. The first completion gives 20 blighted super
 restores.
+
+Vengeance can be used in the extended training, against Larry and Joe (`Fighters.PeteKayer.js`): the update of 25
+November 2026 brought both, in the cache as in the Wiki's changes. The Lunar spellbook is lent when the training begins.
+The kit's rune pouch pays for Vengeance, as long as it is carried, and the cooldown is the ordinary 30 seconds, since the
+5 seconds are Taste Vengeance's. Neither the Wiki nor the client asks for Taste Vengeance to be complete, as they do for
+the two fights with Pete.
+
+| | Wields | Hitpoints | Attack speed | Strikes back with |
+| --- | --- | --- | --- | --- |
+| Larry | an Armadyl godsword | 99 | 6 ticks | three ordinary blows of up to 25, then the godsword's special for 45 to 55 |
+| Joe | a Voidwaker and an Avernic defender | 99 | 4 ticks | three ordinary blows of up to 25, then the Voidwaker's special for 45 to 60 |
+
+What they wield, their hitpoints, speed and defences (200 against stab, slash and crush, none against magic and ranged)
+are the cache's; so is the Kevin of the extended training (16985), who is the same but for his number. No source says how
+the two fight, so that is ours: they strike back at a player who attacks them, one at a time, come after them, and leave
+off when the player turns to another, hasn't attacked for 16 ticks, or falls. Then they walk home and are whole again.
+Their hitpoints are real and they don't pray, so any blow can beat them; they come back after a moment, and it doesn't
+count on the scoreboard.
 
 ## Gear Switching
 
@@ -317,6 +334,10 @@ at 1; Justine and the crate read the same varbit on the server.
 - Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
   stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
   way to the list in stage 2.
+- All of how Larry and Joe fight, where they stand, that they don't pray, and that they come back when beaten. Also that
+  the Lunar spellbook comes with the extended training, and that the rune pouch pays for Vengeance alone and only there.
+  Larry's examine text on the live game is "Likes to be in a corner.", which may say where he stands there, or be a joke
+  on a name. Here he stands in the open, beside Kevin and Joe.
 - Kevin's practice: his answers to the four options, how he moves, and what scores. That Pete is the one to ask for it
   straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
 - Gear Switching's ticks (how long there is for each attack, and how far the partner can be sped up or slowed down),
@@ -364,6 +385,4 @@ at 1; Justine and the crate read the same varbit on the server.
   granite maul specials, Adam (16621) uses a dragon claws special into a granite maul special on Kimmie (16622), she a
   dark bow special into a dragon thrownaxe special on him, and Jack (16623) and Kate (16624) an abyssal whip into a
   dragon dagger special on each other.
-- Vengeance in Special Attacks' extended training, against Larry (16986) and Joe (16987): the update of 25 November 2026
-  added both. The rune pouch in the client's list of weapons waits for it, as nothing else there takes runes.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.

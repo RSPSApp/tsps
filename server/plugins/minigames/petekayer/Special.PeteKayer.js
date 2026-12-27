@@ -2,13 +2,15 @@
  * Special Attacks (pvptut_special_attack), as Transcript:Pete Kayer's Challenges, the Wiki's page and the client's own
  * tell it. Stage 1: Blink falls to a godsword special with a granite maul special straight after it. Stage 2: five
  * opponents pray against the weapon they see, so each has to be switched to and struck with in one go. Stage 3: Kevin
- * sees it a tick sooner, and has to be caught out five times. After that he can be practised on for as long as the
- * player likes, with or without his prayers and his moving about; a player who has done it all before can ask Pete for
- * that straight away. The words and numbers are in data/pete-kayers-challenges.json.
+ * sees it a tick sooner, and has to be caught out five times. After that comes the extended training, for as long as the
+ * player likes: on Kevin, with or without his prayers and his moving about, and with Vengeance on two who strike back
+ * (Fighters.PeteKayer.js). A player who has done it all before can ask Pete for that straight away. The words and numbers
+ * are in data/pete-kayers-challenges.json.
  */
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
+const Fighters = require("./Fighters.PeteKayer");
 const Guard = require("./Guard.PeteKayer");
 const Practice = require("./Practice.PeteKayer");
 const Talk = require("./Talk.PeteKayer");
@@ -34,8 +36,8 @@ const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1,
 const objId = (name) => Common.core.CacheDefinitions.getObjId(name);
 const npcId = (name) => Common.core.CacheDefinitions.getNpcId(name);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
-/** Practice goes on with the third stage's opponent. */
-const stageOf = (session) => special.stages[Math.min(session.stage, FASTER) - 1];
+/** The extended training has a line-up of its own. */
+const stageOf = (session) => special.stages[session.stage - 1] ?? practice;
 
 function specialSession(player) {
   const session = Session.sessionOf(player);
@@ -45,10 +47,9 @@ function specialSession(player) {
 /** The client's list of weapons and supplies for this challenge: [inventory id, slot, item id, amount]. */
 function armoury() {
   const { CacheDefinitions, ItemDefinition } = Common.core;
-  const without = new Set(special.leftOut.map(objId));
   return [...CacheDefinitions.getEnumValues(special.kitEnum)]
     .map(([slot, id]) => [CARRIED, Number(slot), Number(id), ItemDefinition.forId(Number(id))?.isStackable() ? special.stack : 1])
-    .filter(([, , id]) => id > 0 && !without.has(id));
+    .filter(([, , id]) => id > 0);
 }
 
 /** Stage 1 has the row's own godsword and maul. After it the whole list is carried, and nothing is wielded yet. */
@@ -59,7 +60,7 @@ function kitOf({ row, stage }) {
 
 function begin(session) {
   const given = [...session.row.items, ...armoury()].map(([, , id]) => id);
-  Object.assign(session, { handsOut: withDoses(Common.core, given), foes: [], process, practising: false, prays: true, roams: true });
+  Object.assign(session, { handsOut: withDoses(Common.core, given), foes: [], process, practising: false, prays: true, roams: true, fighting: null });
   session.pete = Session.spawn(session, npcId(data.arenaPete), data.arena.pete, SOUTH);
   startStage(session, COMBO);
 }
@@ -77,12 +78,20 @@ function startStage(session, stage) {
   Session.refill(player);
   handKit(session);
   Guard.start(session);
-  session.talkTo = stage === PRACTICE ? offerLeave : askPete;
+  session.talkTo = askPete;
   session.foes = stageOf(session).foes.map(([name, tile]) => {
     const npc = Session.opponent(session, name, tile);
     return { npc, prayer: null, falls: null, down: 0 };
   });
+  if (stage === PRACTICE) openTraining(session);
   Talk.converse(session, stage === PRACTICE ? practice.opening : stageOf(session).talk);
+}
+
+/** Wiki (25 November 2026): Vengeance can be used in the extended training, "against two new NPCs". */
+function openTraining(session) {
+  session.talkTo = offerLeave;
+  session.foes.push(...practice.fighters.entries.map((entry) => Fighters.enter(session, entry)));
+  Session.useSpellbook(session.player, practice.spellbook);
 }
 
 function setStage(session, stage) {
@@ -114,7 +123,7 @@ function train(session) {
 }
 
 function process(session) {
-  Session.recover(session);
+  if (session.fallen) giveIn(session);
   Guard.fillEnergy(session.player);
   Guard.watch(session, stageOf(session).reaction);
   if (!Talk.listening(session) && !session.briefed) {
@@ -125,8 +134,16 @@ function process(session) {
   if (session.foes.length === 0) startStage(session, session.stage + 1);
 }
 
+/** Struck down by Larry or Joe, the player is back to full where they stand, and he leaves off. */
+function giveIn(session) {
+  if (session.fighting) session.player.getCombat().reset();
+  Fighters.letGo(session);
+  Session.recover(session);
+}
+
 function live(session, foe) {
   const { npc } = foe;
+  if (foe.blows) return Fighters.live(session, foe);
   if (foe.down > 0) {
     if (--foe.down === 0) remove(session, foe);
     return;
@@ -159,12 +176,13 @@ function roam(session, npc) {
   const { everyTicks, tiles } = practice.roam;
   if (!session.practising || !session.roams || session.tick % everyTicks !== 0) return;
   const at = npc.getLocation().clone();
-  const home = session.area.at(stageOf(session).foes[0][1]);
-  const others = [session.player, session.pete];
+  const home = session.area.at(practice.foes[0][1]);
+  const isTaken = Fighters.taken(session, npc, session.player);
   const step = pickOne(STEPS.filter(([dx, dy]) => {
     const to = at.transform(dx, dy);
-    return Session.free(session, at, dx, dy) && to.isWithinDistance(home, tiles) && !others.some((other) => other.getLocation().equals(to));
+    return Session.free(session, at, dx, dy) && to.isWithinDistance(home, tiles) && !isTaken(to);
   }));
+  npc.getMovementQueue().reset();
   if (step) npc.getMovementQueue().walkStep(step[0], step[1]);
 }
 
@@ -185,7 +203,8 @@ function attackStarted({ attacker, target }) {
   const session = attacker.isPlayer() ? specialSession(attacker) : null;
   if (!session) return;
   const foe = session.foes.find(({ npc }) => npc === target);
-  session.blow = foe ? { foe, prayer: foe.prayer, left: foe.npc.getHitpoints() - 1, lands: null, ...judge(session, foe) } : null;
+  if (foe) Fighters.attacked(session, foe);
+  session.blow = foe && !foe.blows ? { foe, prayer: foe.prayer, left: foe.npc.getHitpoints() - 1, lands: null, ...judge(session, foe) } : null;
 }
 
 function judge(session, foe) {
@@ -209,7 +228,10 @@ function sureHit(roll) {
   roll.forceMaxHit = true;
 }
 
-/** Only the blow that beats an opponent takes his last hitpoint: at none he couldn't be attacked again. */
+/**
+ * Only the blow that beats an opponent takes his last hitpoint: at none he couldn't be attacked again. Larry and Joe have
+ * no such `blow`, so any beats them.
+ */
 function leaveOne({ attacker, target, damage }) {
   const blow = attacker.isPlayer() ? specialSession(attacker)?.blow : null;
   if (!blow || blow.wins || blow.foe.npc !== target) return;
@@ -252,10 +274,12 @@ function catchOut(session, { isSpecial, wins }) {
   complete(session);
 }
 
+/** Kevin stays, as the one the cache has for the extended training. */
 function complete(session) {
   Completion.complete(session.player, NAME);
   setStage(session, PRACTICE);
-  session.talkTo = offerLeave;
+  session.foes[0].npc.setNpcTransformationId(npcId(practice.foes[0][0]));
+  openTraining(session);
   Talk.converse(session, special.won);
 }
 
@@ -279,7 +303,16 @@ const toggle = (key, [on, off]) => (session) => {
   return session[key] ? on : off;
 };
 
+const inTraining = (player) => specialSession(player)?.stage === PRACTICE;
+
+/** The kit's rune pouch pays for Vengeance in the extended training, as Last Man Standing's does: as long as it is carried. */
+function freeVengeance(cost) {
+  if (cost.spell !== Common.core.EffectSpells.VENGEANCE || !inTraining(cost.player)) return;
+  if (cost.player.getInventory().contains(objId(practice.runePouch))) cost.items = [];
+}
+
 function attachSpecial(api) {
+  api.onCustomEvent("magic:spell-cost", freeVengeance);
   api.onCustomEvent("combat:attack-started", attackStarted);
   api.onCombatHitRoll(sureHit);
   api.onCustomEvent("combat:hit-finalize", leaveOne);

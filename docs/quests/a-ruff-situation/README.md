@@ -96,7 +96,7 @@ On an uninterrupted run after Chase's last line the client has the quest done at
 line in A (t3473 to t3479), seven in B (t1757 to t1764). Live takes the quest off the list of recent quests in progress with that
 first varbit (A t3473, B t1757); here `Recent.QuestRuntime` sees the saved stage, which changes with the reward.
 
-**Limits of this part.** Combat credit and the public shelter are still main's.
+**Remaining differences.**
 The uninterrupted route test credits both kills directly.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
 The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
@@ -104,6 +104,10 @@ The generated dialogue also inherits the spelling “apprencticeship”. Both da
 
 The first scene and shelter each face west on entry and return (A2523/2585/3305/3475 and B862/922/1593/1759). The player faces west on outlaw entry (A3106/B1425), north at combat (A3164/B1483) and west on rescue return (A3257/B1544).
 Login only resumes on scene staging or route tiles. Elsewhere the player returns to the dog or shelter independently.
+
+**The outlaws.** Both have 20 Hitpoints, attack with 390 and parry with 388; hit 3533, attack 2500, death 3532. `monsters-complete.json` gives
+16528 13 Hitpoints and neither animation; its home is osrsreboxed-db (live: 20, A t3193, B t1505). Until it is mended there the quest sets
+these on its own two outlaws and on no other NPC: for a maintainer to replace.
 
 **Ours, with no public recording:**
 

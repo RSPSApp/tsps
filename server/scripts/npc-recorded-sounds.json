@@ -240,6 +240,12 @@
   {"npc": 13812, "name": "mag_direwolf", "kind": "death", "sound": 911, "soundName": "wolf_death", "delay": 0, "ticks": "3/3", "recordings": 3, "at": ["d53c688b24434f6e8f477502f0e8de91@1621", "8b105f45c5924287a09411ccef9d1f0d@6891"]},
   {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "hit", "sound": 311, "soundName": "seagull_hit", "delay": 0, "ticks": "13/13", "recordings": 2, "at": ["local:1002457@932", "local:1002490@1221"]},
   {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "attack", "sound": 309, "soundName": "seagull_attack", "delay": 0, "ticks": "10/10", "recordings": 1, "at": ["local:1002490@1225", "local:1002490@1229"]},
-  {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "death", "sound": 310, "soundName": "seagull_death", "delay": 0, "ticks": "2/2", "recordings": 2, "at": ["local:1002457@935", "local:1002490@1270"]}
+  {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "death", "sound": 310, "soundName": "seagull_death", "delay": 0, "ticks": "2/2", "recordings": 2, "at": ["local:1002457@935", "local:1002490@1270"]},
+  {"npc": 16527, "name": "dogq_outlaw1", "kind": "hit", "sound": 3533, "soundName": "surok_outlaw_hit", "delay": 0, "ticks": "6/6", "recordings": 2, "at": ["669f0e7b69064cc08e0d278cd38744bd@3169", "888015630a794f03acbd58de3a13f651@1492"]},
+  {"npc": 16527, "name": "dogq_outlaw1", "kind": "attack", "sound": 2500, "soundName": "hacksword_slash", "delay": 0, "ticks": "10/10", "recordings": 2, "at": ["669f0e7b69064cc08e0d278cd38744bd@3167", "888015630a794f03acbd58de3a13f651@1488"]},
+  {"npc": 16527, "name": "dogq_outlaw1", "kind": "death", "sound": 3532, "soundName": "surok_outlaw_death", "delay": 0, "ticks": "2/2", "recordings": 2, "at": ["669f0e7b69064cc08e0d278cd38744bd@3189", "888015630a794f03acbd58de3a13f651@1503"]},
+  {"npc": 16528, "name": "dogq_outlaw2", "kind": "hit", "sound": 3533, "soundName": "surok_outlaw_hit", "delay": 0, "ticks": "12/12", "recordings": 2, "at": ["669f0e7b69064cc08e0d278cd38744bd@3196", "888015630a794f03acbd58de3a13f651@1508"]},
+  {"npc": 16528, "name": "dogq_outlaw2", "kind": "attack", "sound": 2500, "soundName": "hacksword_slash", "delay": 0, "ticks": "14/14", "recordings": 2, "at": ["669f0e7b69064cc08e0d278cd38744bd@3198", "888015630a794f03acbd58de3a13f651@1510"]},
+  {"npc": 16528, "name": "dogq_outlaw2", "kind": "death", "sound": 3532, "soundName": "surok_outlaw_death", "delay": 0, "ticks": "2/2", "recordings": 2, "at": ["669f0e7b69064cc08e0d278cd38744bd@3236", "888015630a794f03acbd58de3a13f651@1523"]}
  ]
 }

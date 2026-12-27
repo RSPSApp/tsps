@@ -1,0 +1,5 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: Both outlaws of the quest have the recorded 20 Hitpoints, swing (390), parry (388) and sounds (hit 3533, attack 2500, death 3532). The Hitpoints and animations are the quest's own until osrsreboxed-db has them. No status change.",
+  "implementedIn": []
+}

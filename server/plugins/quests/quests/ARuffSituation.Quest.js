@@ -201,7 +201,19 @@ module.exports = function registerARuffSituationQuest(api) {
     if (map.get(key)) return map.get(key);
     const npc = api.spawnNpc({ ...definition, owner: player, ownerOnly: true });
     if (npc) map.set(key, npc);
+    if (npc && OUTLAW_BITS.has(definition.id)) asRecorded(npc);
     return npc;
+  }
+
+  /**
+   * Both outlaws as recorded: 20 Hitpoints, a sword's slash and its parry. On these two alone, until osrsreboxed-db has them: its
+   * data gives the second 13, and neither these animations.
+   */
+  const OUTLAW_COMBAT = { hitpoints: 20, slash: 390, parry: 388 };
+  function asRecorded(npc) {
+    npc.setMaxHitpoints(OUTLAW_COMBAT.hitpoints).setHitpoints(OUTLAW_COMBAT.hitpoints);
+    npc.getAttackAnim = () => OUTLAW_COMBAT.slash;
+    npc.getBlockAnim = () => OUTLAW_COMBAT.parry;
   }
 
   function removeTracked(player, key) {

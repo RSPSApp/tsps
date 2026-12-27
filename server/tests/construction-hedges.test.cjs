@@ -3,8 +3,8 @@
 // to put an end piece on a middle tile and a middle piece on an end tile.
 // Live tall box hedges: rsprox 231/412 and 230/2857, corner on the corner tiles, middle on the
 // straight tiles, end beside each gap, shape 10, rotation equal to the hotspot face.
-// rsprox 230/2855 builds all seven hedge types with that same layout. A formal garden turned by
-// 90 or 180 degrees keeps each hedge's template face (rsprox 229/2568).
+// rsprox 230/2855 builds all seven hedge types with that same layout. A turned formal garden
+// draws each hedge with the hotspot face plus the room rotation, so the piece follows the fence.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -174,7 +174,7 @@ test("a built nice hedge and garden fence are sent on the same tiles, with the h
 });
 
 for (const rotation of [1, 2]) {
-  test(`a formal garden turned by ${rotation} keeps each hedge piece and its template face`, (t) => {
+  test(`a formal garden turned by ${rotation} keeps each hedge piece and turns its face with the room`, (t) => {
     const { save } = gardenSave(rotation, "TALL_BOX_HEDGE");
     const { house } = owner(t, save);
     furnish(house, "TALL_BOX_HEDGE");
@@ -188,7 +188,7 @@ for (const rotation of [1, 2]) {
         && object.getLocation().getY() === corner.getY() + local.y
         && object.getType() === 10);
       assert.equal(drawn?.getId(), ids[PIECE[piece.sourceObjectId]], `tall box hedge piece ${piece.sourceObjectId} at ${piece.localX},${piece.localY}`);
-      assert.equal(drawn?.getFace(), piece.face, `tall box hedge face ${piece.localX},${piece.localY} rotation ${rotation}`);
+      assert.equal(drawn?.getFace(), (piece.face + rotation) & 3, `tall box hedge face ${piece.localX},${piece.localY} rotation ${rotation}`);
     }
   });
 }

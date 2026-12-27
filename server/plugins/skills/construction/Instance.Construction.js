@@ -77,11 +77,10 @@ const HOME_SWEET_HOME_TRACK = 454;
 const HEDGE_PIECE_BY_HOTSPOT = new Map([[15370, 0], [15372, 1], [15371, 2]]);
 
 /** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room.
- * A formal-garden hedge keeps the hotspot face when the room turns (rsprox 229/2568). */
+ * The client draws a spawned loc at that face, so a turned room turns the piece with it. */
 function furnitureFacing(furniture, roomRotation) {
   const league = require("./LeagueHall.Construction").facing(furniture, roomRotation);
   if (league != null) return league;
-  if (furniture.hotspotKey === "HEDGING") return (furniture.face + (furniture.turn || 0)) & 3;
   return (furniture.face + (furniture.turn || 0) + roomRotation) & 3;
 }
 

@@ -1206,11 +1206,19 @@ test('titles open from the settings, take the client\'s edits, and save', () => 
   const { owner, clan } = clanOfThree();
   clickGroup(owner, 690, 24);
   assert.equal(owner.mounted.at(-1), 695);
-  assert.deepEqual(owner.flagRanges.slice(-3), [
-    [(695 << 16) | 6, 0, 27, 1 << 20],
-    [(695 << 16) | 6, 28, 28 + 28 * 4 - 1, 3 << 17],
-    [(695 << 16) | 11, 265, 265 + 265 * 3 - 1, 4 << 17],
-  ], 'script 4313 drops onto hierarchy rows 0-27, and script 4314 reads drag coordinates in 695:3');
+  const titlesFlags = owner.flagRanges.slice(owner.flagRanges.findIndex((range) =>
+    range[0] === ((695 << 16) | 6) && range[1] === 0 && range[3] === (1 << 20)));
+  assert.equal(titlesFlags.length, 1 + 28 + 265,
+    'drop flags on the row backgrounds, then drag depth on each rectangle script 4311 drags');
+  assert.deepEqual(titlesFlags[0], [(695 << 16) | 6, 0, 27, 1 << 20],
+    'script 4313 drops onto hierarchy rows 0-27, and the client accepts a drop only with bit 20');
+  assert.deepEqual(titlesFlags[1], [(695 << 16) | 6, 28, 28, 3 << 17]);
+  assert.deepEqual(titlesFlags[28], [(695 << 16) | 6, 28 + 27 * 4, 28 + 27 * 4, 3 << 17]);
+  assert.deepEqual(titlesFlags[29], [(695 << 16) | 11, 265, 265, 4 << 17]);
+  assert.deepEqual(titlesFlags.at(-1), [(695 << 16) | 11, 265 + 264 * 3, 265 + 264 * 3, 4 << 17],
+    'script 4314 reads drag coordinates in 695:3, and only the dragged rectangle carries that depth');
+  assert.equal(titlesFlags.some((range) => range[0] === ((695 << 16) | 11) && range[1] <= 266 && range[2] >= 266), false,
+    'the title text sits above the rectangle and has no drag script');
   assert.equal(owner.varbits.get(12200), 1, 'script 4311 drags and saves only while clan_editing_permitted is 1');
   assert.equal(owner.configs.get(3023), 24, 'Recruit as rank 0');
   const edit = { player: owner, varpId: 3023, value: 25, handled: false };

@@ -4,8 +4,8 @@
  * No capture opens Rank Titles; dragging needs varbit 12200, which script 4311 reads, and the Wiki
  * describes the drag, the swap and Save (docs/clans.md). That varbit is bit 31 of varp 3026, so it
  * is written after the title varps. A drop needs bit 20 on the hierarchy rows, which script 4313
- * reads as the slot. A drag needs the drag-parent depth on the row the player picks up, so the
- * client passes script 4314 coordinates in 695:3 and the ghost stays with the title.
+ * reads as the slot. A drag needs the drag-parent depth on the rectangle script 4311 drags, so
+ * the client passes script 4314 coordinates in 695:3 and the ghost stays with the title.
  */
 
 const Core = require("./Core.Clans");
@@ -76,16 +76,20 @@ const LAST_TITLE_ROW = 27;
  * 695:11 sits four parents below 695:3 (11, 9, 8, 3). 695:6 sits three below (6, 4, 3).
  * Script 4307 creates 265 title backgrounds, then a rectangle, text and icon for each title;
  * script 4311 puts the drag on the rectangle, child 265 + index * 3. The hierarchy creates
- * 28 backgrounds, then four children per row; the drag is on child 28 + slot * 4. Depth is
- * set on every child of those rows so the pressed widget carries it. No recording shows the
- * live mask; the depths are the parent chain the cache scripts and the client require.
+ * 28 backgrounds, then four children per row; the drag is on child 28 + slot * 4. Depth goes
+ * only on that rectangle. A drag depth makes this client treat the widget as the press target,
+ * and the text and icon sit above the rectangle with no onDrag of their own, so a depth on
+ * them starts a drag that never runs script 4314 and the drop does nothing. No recording shows
+ * the live mask; the depths are the parent chain the cache scripts and the client require.
  */
 const TITLE_LIST_DRAG_DEPTH = 4 << 17;
 const HIERARCHY_DRAG_DEPTH = 3 << 17;
-const FIRST_TITLE_DRAG_CHILD = 265;
-const LAST_TITLE_DRAG_CHILD = 265 + 265 * 3 - 1;
-const FIRST_HIERARCHY_DRAG_CHILD = 28;
-const LAST_HIERARCHY_DRAG_CHILD = 28 + 28 * 4 - 1;
+const TITLE_COUNT = 265;
+const TITLE_ROW_CHILDREN = 3;
+const FIRST_TITLE_DRAG_CHILD = TITLE_COUNT;
+const HIERARCHY_ROWS = 28;
+const HIERARCHY_ROW_CHILDREN = 4;
+const FIRST_HIERARCHY_DRAG_CHILD = HIERARCHY_ROWS;
 /**
  * clan_editing_permitted. Script 4311 offers a drag and Save only while this is 1.
  * It is bit 31 of varp 3026 (`clan_editing_3`), which also holds three title indices in bits 0-29.
@@ -405,10 +409,14 @@ function openTitles(player, clan) {
   titleEdits.set(player, edits);
   sender.sendSubInterface(MODAL_UID, TITLES_GROUP, 0);
   sender.sendInterfaceFlagsRange(titles(TITLES_HIERARCHY), 0, LAST_TITLE_ROW, TITLE_ROW_DRAG_ON);
-  sender.sendInterfaceFlagsRange(
-    titles(TITLES_HIERARCHY), FIRST_HIERARCHY_DRAG_CHILD, LAST_HIERARCHY_DRAG_CHILD, HIERARCHY_DRAG_DEPTH);
-  sender.sendInterfaceFlagsRange(
-    titles(TITLES_LIST), FIRST_TITLE_DRAG_CHILD, LAST_TITLE_DRAG_CHILD, TITLE_LIST_DRAG_DEPTH);
+  for (let slot = 0; slot < HIERARCHY_ROWS; slot++) {
+    const child = FIRST_HIERARCHY_DRAG_CHILD + slot * HIERARCHY_ROW_CHILDREN;
+    sender.sendInterfaceFlagsRange(titles(TITLES_HIERARCHY), child, child, HIERARCHY_DRAG_DEPTH);
+  }
+  for (let index = 0; index < TITLE_COUNT; index++) {
+    const child = FIRST_TITLE_DRAG_CHILD + index * TITLE_ROW_CHILDREN;
+    sender.sendInterfaceFlagsRange(titles(TITLES_LIST), child, child, TITLE_LIST_DRAG_DEPTH);
+  }
 }
 
 /** The screen's scripts change these varps as titles are dragged, and the client passes them on. */

@@ -183,14 +183,16 @@ test("his casts and stones land two ticks later, with the recorded graphics, sou
   const f = battle(t, 1);
   h.ticks(f, 2); // the last of the opening's lands
   const [man] = own(f, WISE_OLD_MAN), [troll] = own(f, SEA_TROLL);
-  const graphics = [];
+  const graphics = [], flinches = [], flinch = troll.performAnimation.bind(troll);
+  troll.performAnimation = (animation) => { flinches.push([animation.getId(), animation.getDelay()]); return flinch(animation); };
+  const hits = () => calls(f, "sendSoundEffect", 856).length;
   for (const npc of [man, troll]) {
     const show = npc.performGraphic.bind(npc);
     npc.performGraphic = (graphic) => { graphics.push([npc.getId(), graphic.getId(), graphic.getDelay(), graphic.getHeight()]); return show(graphic); };
   }
   /** Ticks to his next go and gives what it sent; the troll is hurt two ticks on, and not before. */
   const next = (damage) => {
-    const heard = calls(f, "sendAreaSound").length, before = troll.getHitpoints();
+    const heard = calls(f, "sendAreaSound").length, before = troll.getHitpoints(), hit = hits();
     graphics.length = 0;
     until(f, () => graphics.length > 0);
     const seen = [...graphics], sound = calls(f, "sendAreaSound").slice(heard).map(({ args }) => args[0]);
@@ -198,6 +200,7 @@ test("his casts and stones land two ticks later, with the recorded graphics, sou
     assert.equal(troll.getHitpoints(), before);
     h.tick(f);
     assert.equal(before - troll.getHitpoints(), damage);
+    assert.equal(hits() - hit, damage > 0 ? 1 : 0, "the player hears it take the hit");
     return { seen, sound };
   };
   assert.deepEqual(next(23), { seen: [[SEA_TROLL, 76, 64, 128]], sound: [1659] });
@@ -207,6 +210,7 @@ test("his casts and stones land two ticks later, with the recorded graphics, sou
   f.player.setAttribute(CASTS, 0);
   assert.deepEqual(next(1), { seen: [[WISE_OLD_MAN, 663, 14, 0]], sound: [2693] });
   const [from, to] = [man, troll].map((npc) => npc.getLocation()), { args } = calls(f, "sendProjectile", undefined).at(-1);
+  assert.deepEqual(flinches, [[3986, 60 + from.getDistance(to)]]);
   assert.deepEqual([args[3], args[4], args[5] * 4, args[6] * 4, args[8], args[9], args[10]], [60 + from.getDistance(to), 32, 163, 146, 31, 5, 11]);
 });
 
@@ -226,6 +230,20 @@ test("a player moved away while the battle opens is let go, and has it from the 
   assert.equal(own(f, SEA_TROLL).length, 3);
   assert.equal(own(f, WISE_OLD_MAN).length, 1);
 });
+
+for (const [name, leave] of [["move", (f) => f.player.moveTo(new h.core.Location(2344, 3640, 0))], ["death", (f) => f.player.setHitpoints(0)]]) {
+  test(`a ${name} on any tick of the opening ends it there, with nobody left and nothing held`, (t) => {
+    for (let ticks = 0; ticks <= 13; ticks++) {
+      const f = opening(t);
+      h.ticks(f, ticks);
+      leave(f);
+      h.ticks(f, 16);
+      assert.deepEqual([own(f).length, varbit(f, BUSY), f.player.getMovementQueue().isMovementBlocked()], [0, 0, false], `after ${ticks} ticks`);
+      assert.equal(left(f), 7);
+      logout(f);
+    }
+  });
+}
 
 test("a logout as the battle opens takes everyone with it; a login has it open again, once", (t) => {
   const f = opening(t);

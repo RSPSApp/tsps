@@ -48,10 +48,13 @@ What is known to differ is under "Findings". None of it has been watched in a cl
   ashore ("Grrr!") on ticks 11, 12 and 13, and the player is free from the first leap on.
 - **The rest:** seven in all, in both recordings. On the tick each of the first four dies the next one rises at 2349,3656 or 2349,3657, and it is one tile ashore
   three ticks later. Varbit 2111 counts the dead.
+- **Their sounds:** 853 with each attack, 856 with each hit they take, his too, and 854 as they die, the three that come for the fish as well.
+- **Wiki:** eight trolls of level 79; both recordings have seven.
 - **The Wise Old Man:** his first cast is 8 ticks after his line, then one every 5. A strike, a splash or a stone lands two ticks later, with the recorded
   graphics, sounds and flight. He stays until the player goes in through the gate.
 - **Ours:** which of the two tiles a later troll rises on. A player who comes back after a logout, or was moved away while the battle opened, has the opening
   again with the trolls still to be beaten; one who walks off after the talk takes the hole by themselves, and the battle begins once they are through.
+  Once it has opened, the trolls and the Wise Old Man wait in the yard for a player who leaves by a teleport or a death, until they log out.
 
 ## Netting for Arnold (`Netting.SwanSong.js`)
 

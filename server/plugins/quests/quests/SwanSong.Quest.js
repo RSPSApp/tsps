@@ -88,6 +88,7 @@ module.exports = function registerSwanSongQuest(api) {
     ItemDefinition,
     ItemIdentifiers,
     Location,
+    NpcCombatSounds,
     NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
@@ -1550,10 +1551,11 @@ module.exports = function registerSwanSongQuest(api) {
       const { anim, gfx, delay, projectile: flight } = WOM_STONE;
       wom.performAnimation(new Animation(anim, delay));
       wom.performGraphic(Graphic.delayed(gfx, delay));
-      sender.sendProjectile(at, target.getLocation(), 0, flight.endBase + flight.endPerTile * at.getDistance(target.getLocation()), flight.id,
-        flight.startHeight, flight.endHeight, target, flight.start, flight.angle, flight.progress, null);
+      const to = target.getLocation(), ends = flight.endBase + flight.endPerTile * at.getDistance(to);
+      target.performAnimation(new Animation(target.getBlockAnim(), ends));
+      sender.sendProjectile(at, to, 0, ends, flight.id, flight.startHeight, flight.endHeight, target, flight.start, flight.angle, flight.progress, null);
       sound(WOM_STONE.sound);
-      strikeTroll(target, Math.floor(Math.random() * (WOM_STONE_MAX_HIT + 1)));
+      strikeTroll(player, target, Math.floor(Math.random() * (WOM_STONE_MAX_HIT + 1)));
       return;
     }
     const splashes = Math.random() < WOM_SPLASH_CHANCE, { gfx, delay, height, sound: heard } = splashes ? WOM_SPLASH : WOM_STRIKE;
@@ -1561,18 +1563,20 @@ module.exports = function registerSwanSongQuest(api) {
     target.performGraphic(Graphic.delayed(gfx, delay, height));
     sound(heard);
     if (splashes) return;
-    strikeTroll(target, 1 + Math.floor(Math.random() * WOM_STRIKE_MAX_HIT));
+    strikeTroll(player, target, 1 + Math.floor(Math.random() * WOM_STRIKE_MAX_HIT));
     setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, casts - 1);
     if (casts > 1) return;
     wom.forceChat(variantSteps(OUT_OF_RUNES_VARIANT)[0].text);
     player.sendMessage(OUT_OF_RUNES_MESSAGE);
   }
 
-  function strikeTroll(troll, amount) {
+  /** The player hears the troll take it, as when they strike it themselves (recorded). */
+  function strikeTroll(player, troll, amount) {
     TaskManager.submit(new CountdownTask({}, WOM_HIT_AFTER, () => {
       if (!troll.isRegistered() || troll.getHitpoints() <= 0) return;
       const hitpoints = Math.max(0, troll.getHitpoints() - amount);
       troll.showHitsplat(amount, amount > 0 ? DAMAGE_SPLAT : BLOCK_SPLAT, { current: hitpoints, max: troll.getMaxHitpoints() });
+      NpcCombatSounds.hit(troll, player);
       troll.setHitpoints(hitpoints);
     }));
   }

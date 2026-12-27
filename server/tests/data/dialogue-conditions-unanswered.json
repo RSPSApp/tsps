@@ -360,11 +360,6 @@
     "If the player has items in Arno's Item Retrieval Service": 1
    }
   },
-  "Artur Hosidius": {
-   "scene": {
-    "If the player has lost Lunch by the Lancalliums:": 1
-   }
-  },
   "Assistant Marrow": {
    "items": {
     "If the player does not have the required logs": 1

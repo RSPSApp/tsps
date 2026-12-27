@@ -125,6 +125,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const CameraShake = require("../../interface/CameraShake.plugin");
+  const { memoirPageLost } = require("../OwnedItems.Quests");
   const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
   const { cinematicState, createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
@@ -156,6 +157,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
   const ASTEROS_PAGE = "Asteros Arceuus";
+  const VARBIT_DISPOSITION_ADDED = 7917; // kourend_diary_arc_teleport, set as A Dark Disposition goes into the book
 
   // Varbit 12296 "akd" (varp 3063, bits 0-8); the stage map above is its real
   // threshold table from the cache's multi-loc/NPC transforms.
@@ -605,6 +607,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return true;
     }
     return false;
+  }
+
+  /** Wiki (Asteros Arceuus): he gives A Dark Disposition only "if not done already". */
+  function lostDarkDisposition(player) {
+    return memoirPageLost(api, player, ItemIdentifiers.A_DARK_DISPOSITION,
+      (player.getPacketSender().getVarbit(VARBIT_DISPOSITION_ADDED) ?? 0) !== 0);
   }
 
   function countAttribute(player, key) {
@@ -1096,7 +1104,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return held(player, MOLTEN_GLASS_ITEM_ID) && held(player, DARK_ESSENCE_BLOCK_ITEM_ID);
     }
     // Asteros' "lost A Dark Disposition" branch.
-    if (stepId === "ozExts") return !held(player, ItemIdentifiers.A_DARK_DISPOSITION);
+    if (stepId === "ozExts") return lostDarkDisposition(player);
     // Fuggy's standard chat asks how far along the Kourend quest chain the player is.
     if (stepId === "AmPebY") return !questStarted(player, "client_of_kourend");
     if (stepId === "9d4A3N") return !questStarted(player, "the_queen_of_thieves");
@@ -1158,7 +1166,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     ["xgb3ZY", (p) => held(p, ItemIdentifiers.A_DARK_DISPOSITION)],
     ["j5_KeL", (p) => held(p, MOLTEN_GLASS_ITEM_ID) && held(p, DARK_ESSENCE_BLOCK_ITEM_ID)],
     ["ljMJ1O", (p) => !(held(p, MOLTEN_GLASS_ITEM_ID) && held(p, DARK_ESSENCE_BLOCK_ITEM_ID))],
-    ["ozExts", (p) => !held(p, ItemIdentifiers.A_DARK_DISPOSITION)],
+    ["ozExts", (p) => lostDarkDisposition(p)],
     ["IB9NlH", (p) => respawnPoint(p) !== RESPAWN_KOUREND],
     ["3vRQ9o", (p) => respawnPoint(p) === RESPAWN_KOUREND],
     ["k0ZSJE", (p) => respawnPoint(p) !== RESPAWN_KOUREND],
@@ -2438,7 +2446,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         event.box = { statement: true };
         return;
       case "8TtRNo": // Asteros replaces a lost A Dark Disposition
-        if (!held(player, ItemIdentifiers.A_DARK_DISPOSITION)) {
+        if (lostDarkDisposition(player)) {
           give(player, ItemIdentifiers.A_DARK_DISPOSITION, 1, "Asteros gives you a replacement page.");
         }
         return;

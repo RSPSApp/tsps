@@ -86,6 +86,7 @@
 module.exports = function registerAscentOfArceuusQuest(api) {
   const { settleAtShutdown } = require("../QuestShutdown");
   const { giveReward } = require("../QuestRuntime");
+  const { memoirPageLost, ownsMemoirBook } = require("../OwnedItems.Quests");
   const {
     Location,
     Skill,
@@ -360,18 +361,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return Number(player.getAttribute(`quest.${key}.stage`)) || 0;
   }
 
-  function bankHasItem(player, itemId) {
-    if (typeof player.getBanks === "function") {
-      const banks = player.getBanks() ?? [];
-      if (banks.some((bank) => bank?.getAmount?.(itemId) > 0)) return true;
-    }
-    return (player.getBank?.()?.getAmount?.(itemId) ?? 0) > 0;
-  }
-
-  function ownsItem(player, itemId) {
-    return player.getInventory().getAmount(itemId) > 0 || bankHasItem(player, itemId);
-  }
-
   /** Grants an item the way QuestRuntime does: a full bag drops it, never loses it. */
   function grantItem(player, itemId, amount = 1) {
     const inventory = player.getInventory();
@@ -384,22 +373,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       (player.getPacketSender().getVarbit(MEMOIR_ARC_TELEPORT_VARBIT) ?? 0) !== 0;
   }
 
-  function pageAwaitingPickup(player) {
-    const username = player.getUsername();
-    return api.core.World.getItems().some((groundItem) =>
-      !groundItem.isPendingRemoval() &&
-      groundItem.getOwner() === username &&
-      groundItem.getItem().getId() === DARK_DISPOSITION_ITEM_ID
-    );
-  }
-
   /** The canonical lost-page branch applies only before the page is added to the memoir. */
   function lostPagePending(player) {
     return quest.getStage(player) >= STAGE_COMPLETE &&
-      !ownsItem(player, DARK_DISPOSITION_ITEM_ID) &&
-      !pageAwaitingPickup(player) &&
-      [...MEMOIRS_ITEM_IDS].some((id) => ownsItem(player, id)) &&
-      !pageAddedToMemoir(player);
+      memoirPageLost(api, player, DARK_DISPOSITION_ITEM_ID, pageAddedToMemoir(player)) &&
+      ownsMemoirBook(api, player);
   }
 
   function meetsRequirements(player) {

@@ -36,4 +36,17 @@ function ownsOnGround(api, player, itemId) {
   return api.getItemOnGroundManager().ownedBy(player.getUsername()).some((ground) => ground.getItem().getId() === itemId);
 }
 
-module.exports = { ownsAnywhere, amountAnywhere, ownsOnGround };
+/** Kharedst's memoirs (21760, 21761) and the Book of the Dead (25818) they become. */
+const MEMOIR_BOOK_IDS = [21760, 21761, 25818];
+
+/** Whether a torn memoir page is lost, so may be given again: never added to the book, and not the player's to have anywhere. */
+function memoirPageLost(api, player, pageId, added) {
+  return !added && !ownsAnywhere(api, player, pageId);
+}
+
+/** Whether the player still has a book for the page, worn included. */
+function ownsMemoirBook(api, player) {
+  return MEMOIR_BOOK_IDS.some((id) => ownsAnywhere(api, player, id));
+}
+
+module.exports = { ownsAnywhere, amountAnywhere, ownsOnGround, memoirPageLost, ownsMemoirBook };

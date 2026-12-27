@@ -77,6 +77,9 @@ function setup(options = {}) {
       }
       for (const fn of hooks.customs.get(name) ?? []) fn(event);
     },
+    getItemOnGroundManager: () => ({
+      ownedBy: (username) => core.World.getItems().filter((item) => !item.isPendingRemoval() && item.getOwner() === username),
+    }),
     spawnNpc(def) {
       const npc = {
         def,
@@ -120,6 +123,7 @@ function setup(options = {}) {
   const messages = [];
   const inventory = new Map();
   const bank = new Map();
+  const worn = new Map();
   const dropped = [];
   const prompts = [];
   const xp = [];
@@ -169,6 +173,7 @@ function setup(options = {}) {
     }),
     getBank: () => ({ getAmount: (id) => bank.get(id) ?? 0 }),
     getBanks: () => [player.getBank()],
+    getEquipment: () => ({ getAmount: (id) => worn.get(id) ?? 0 }),
     getSkillManager: () => ({
       getMaxLevel: () => options.hunter ?? 99,
       addExperiences(skill, amount) { xp.push([skill, amount]); },

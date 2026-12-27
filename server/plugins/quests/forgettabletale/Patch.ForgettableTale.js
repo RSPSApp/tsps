@@ -81,6 +81,12 @@ module.exports = function createPatch(api, deps) {
     return { nextAt: (Math.floor(at / GROWTH_MS) + 1) * GROWTH_MS, period: GROWTH_MS };
   }
 
+  /** The player's `n`th growth tick after `at`. */
+  function growthTick(player, at, n) {
+    const { nextAt, period } = clock(player, at, false);
+    return nextAt + (n - 1) * period;
+  }
+
   const growing = (value) => value >= PLANTED && value < GROWN;
   const weedsReturn = (value) => value > 0 && value <= RAKED;
 
@@ -88,10 +94,7 @@ module.exports = function createPatch(api, deps) {
   function dueAt(player) {
     const value = farming(player), at = since(player);
     if (!at) return 0;
-    if (growing(value)) {
-      const { nextAt, period } = clock(player, at, false);
-      return nextAt + (value - PLANTED) * period;
-    }
+    if (growing(value)) return growthTick(player, at, value - PLANTED + 1);
     return weedsReturn(value) ? clock(player, at, true).nextAt : 0;
   }
 
@@ -288,7 +291,7 @@ module.exports = function createPatch(api, deps) {
     refresh(player);
   }
 
-  return { farming, send, login, settlePlanting, interact, rake, plant, clickedAway, leave, advance };
+  return { farming, growthTick, send, login, settlePlanting, interact, rake, plant, clickedAway, leave, advance };
 };
 
 Object.assign(module.exports, { FARMING_ATTRIBUTE, CLOCK_ATTRIBUTE });

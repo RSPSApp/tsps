@@ -117,13 +117,19 @@ test("the Kelda hops keep their 15 to 20 minutes: the saved planting time is rea
   assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 8, "grown by 20 minutes");
 });
 
-test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, not cut to 32 bits", (t) => {
+test("the Kelda stout is done on the player's third growth tick: the saved brew time is read whole, not cut to 32 bits", (t) => {
   const p = talePlayer(t, 9054);
   QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 7);
   const sender = p.getPacketSender();
   const said = [];
   t.mock.method(sender, "sendMessage", (text) => { said.push(text); return sender; });
   core.ObjectDefinition.init(); // the vat's definitions, as the server's startup loads them
+  const clock = { player: p, at: Date.now(), weeds: false };
+  PM.emitCustomEvent("farming:growth-clock", clock);
+  // Start one minute into a cycle so the old flat 15 minutes can never pass by coincidence.
+  const at = clock.nextAt + 60_000;
+  t.mock.method(Date, "now", () => at);
+  const left = 14 * 60_000;
   // Water, malt and the Kelda hops (Cooking 22) into Brewing's Keldagrim vat (vat value 68).
   p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 22, false);
   for (const [itemId, amount] of [[I.BUCKET_OF_WATER, 2], [I.BARLEY_MALT, 2], [I.KELDA_HOPS, 1]]) {
@@ -134,13 +140,13 @@ test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, n
   p.getInventory().setItem(0, new core.Item(I.ALE_YEAST, 1));
   useOnVat(p, I.ALE_YEAST, 0);
   assert.equal(sender.getVarbit(736), 69, "the yeast is in and the stout ferments");
-  const advance = (minutes) => PM.emitCustomEvent("agent:advance-time", { player: p, ms: minutes * 60_000, handledBy: [] });
+  const advance = (ms) => PM.emitCustomEvent("agent:advance-time", { player: p, ms, handledBy: [] });
   said.length = 0;
-  advance(14);
-  assert.notEqual(sender.getVarbit(736), 71, "14 minutes in, still fermenting");
+  advance(left - 1000);
+  assert.notEqual(sender.getVarbit(736), 71, "a second before, still fermenting");
   assert.deepEqual(said, []);
-  advance(1);
-  assert.equal(sender.getVarbit(736), 71, "brewed at 15 minutes");
+  advance(1000);
+  assert.equal(sender.getVarbit(736), 71, "and brewed with it");
   assert.deepEqual(said, ["Perhaps I should have a look and see if my Kelda Stout has brewed..."]);
 });
 

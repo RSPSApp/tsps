@@ -49,8 +49,8 @@
  *    (pouring the barrel needs one).
  *  - The King's Axe Inn barman's and the Laughing Miner barmaid's after-brewing talks are this quest's page, so
  *    this plugin sells their drinks there, at the prices of their own pages.
- *  - The stout ferments in 15 minutes (the Wiki's 15-20); agent:advance-time moves it and the hops
- *    (../forgettabletale/Patch.ForgettableTale.js).
+ *  - The stout is done on the third of the player's growth ticks (questBrew) and the hops on the fourth
+ *    (../forgettabletale/Patch.ForgettableTale.js); agent:advance-time moves both.
  */
 module.exports = function registerForgettableTaleQuest(api) {
   const { giveReward } = require("../QuestRuntime");
@@ -358,7 +358,8 @@ const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
 const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
 const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-room";
 
-  const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
+  const BREW_GROWTH_TICKS = 3;
+  const BREW_TIME_MS = 15 * 60 * 1000; // for a stout begun before Brewing had the vat
 
   const BOARDING_TILE = [2926, 10158, 0];
   const DWARF_HOUSE_TILE = new Location(2913, 10224, 0);
@@ -1687,7 +1688,9 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   /**
    * The Kelda hops in a vat: only Keldagrim's (the transcript's line for another brewery) and only after
-   * Rind has asked and before the quest is complete; they brew in 15 minutes (the Wiki's 15-20).
+   * Rind has asked and before the quest is complete. They are done on the third of the player's growth ticks, ten to fifteen
+   * minutes (A t4677-5829, B t13369-14659; the Wiki says 15 to 20). Ours: Brewing asks as the hops go in and counts from the
+   * yeast, so a player who takes a while between the two has the tick that much later.
    */
   function questBrew(request) {
     if (request.brew !== KELDA_BREW) return;
@@ -1698,7 +1701,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       return;
     }
     request.allow = true;
-    request.durationMs = BREW_TIME_MS;
+    const now = Date.now();
+    request.durationMs = Patch.growthTick(player, now, BREW_GROWTH_TICKS) - now;
   }
 
   function stoutBrewed({ player, brew }) {

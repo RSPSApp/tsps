@@ -235,6 +235,16 @@ function noTeleporting(event) {
   event.allow = false;
 }
 
+/**
+ * Wiki (Imp-in-a-box): the imp refuses to bank anything from the chambers, the first room included. So from the moment
+ * the raid takes the player in until they are moved out; the mountain outside is not the chambers. Our wording.
+ */
+function refuseImp(event) {
+  if (event.source !== "imp-in-a-box" || !(Raid.raidOf(event.player) || Raid.leaving.has(event.player))) return;
+  event.player.sendMessage("The imp refuses to bank from the Chambers of Xeric.");
+  event.allow = false;
+}
+
 function inLobby(player) {
   return inside(player)?.stage === Raid.STAGE.WAITING;
 }
@@ -416,6 +426,7 @@ module.exports = function registerCoxRaid(api) {
   api.onPlayerLogout(({ player }) => Raid.raidDeaths.delete(player));
   api.onPlayerDealtDamage(damagePoints);
   Raid.onRaidArea("canTeleport", noTeleporting);
+  api.onCanBank(refuseImp);
   api.onItemDropPolicy(tidyUntilStarted);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);

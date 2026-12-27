@@ -21,7 +21,7 @@ after(h.teardown);
 test("each saved stage sends the step that follows it", (t) => {
   const f = h.actor(t, { at: [2354, 3681, 0], done: [] });
   const sent = (stage) => {
-    if (stage === 40) f.player.setAttribute(TROLLS_LEFT, 8);
+    if (stage === 40) f.player.setAttribute(TROLLS_LEFT, 7);
     h.quest().setStage(f.player, stage);
     return f.calls.findLast((c) => c.name === "sendVarbit" && c.args[0] === SWANSONG)?.args[1];
   };
@@ -57,17 +57,24 @@ function kill(f) {
   death.execute();
 }
 
+/** The battle's opening: until the first of the trolls are up. */
+function untilTheyRise(f) {
+  const first = Math.min(3, f.player.getAttribute(TROLLS_LEFT));
+  for (let i = 0; i < 40 && trolls(f).length < first; i++) h.tick(f);
+  assert.equal(trolls(f).length, first);
+}
+
 // Quest Helper has "Kill the sea trolls" at 50 for as long as the player stands outside the gate, and Herman at 55.
-test("the battle's step lasts until the eighth troll is dead, and the next is sent there and then", async (t) => {
-  const f = h.actor(t, { at: [2344, 3654, 0], stage: 30, done: [] });
-  const said = await h.converse(f, () => h.talk(f, h.spawn(f, 2112, [2344, 3655, 0])), ["I'm ready to fight."]);
+test("the battle's step lasts until the seventh troll is dead, and the next is sent there and then", async (t) => {
+  const f = h.actor(t, { at: [2344, 3651, 0], stage: 30, done: [] });
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, 4300, [2345, 3651, 0])), ["I'm ready to fight."]);
   assert.equal(h.stage(f), 40, JSON.stringify(said));
   assert.equal(varbit(f), 50, "the battle has begun");
-  assert.equal(trolls(f).length, 8);
-  for (let left = 7; left > 0; left--) {
+  untilTheyRise(f);
+  for (let left = 6; left > 0; left--) {
     kill(f);
     assert.equal(varbit(f), 50, `${left} left`);
-    assert.equal(trolls(f).length, left);
+    assert.equal(trolls(f).length, Math.min(left, 3));
   }
   kill(f);
   assert.equal(h.stage(f), 40, "the colony is not entered yet");
@@ -75,18 +82,18 @@ test("the battle's step lasts until the eighth troll is dead, and the next is se
 });
 
 test("a player who logs out with trolls left has only those back, at the battle's step", (t) => {
-  const f = h.actor(t, { at: [2344, 3654, 0], stage: 40, done: [], attributes: { [TROLLS_LEFT]: 4 } });
+  const f = h.actor(t, { at: [2344, 3657, 0], stage: 40, done: [], attributes: { [TROLLS_LEFT]: 3 } });
   const who = { player: f.player, username: f.player.getUsername() };
   h.PM.emitPlayerLogin(who);
-  assert.equal(trolls(f).length, 4);
+  untilTheyRise(f);
   kill(f);
   h.PM.emitPlayerLogout(who);
   assert.equal(trolls(f).length, 0, "they leave with the player");
   f.player.getPacketSender().sendVarbit(SWANSONG, 0);
   h.PM.emitPlayerLogin(who);
   assert.equal(varbit(f), 50);
-  assert.equal(trolls(f).length, 3);
-  for (let i = 0; i < 3; i++) kill(f);
+  untilTheyRise(f);
+  for (let i = 0; i < 2; i++) kill(f);
   assert.equal(varbit(f), 55);
 });
 

@@ -614,7 +614,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
         StatementDialogue.send(event.player, "You cannot tie Keli up until you have all equipment and disabled the guard!");
         return;
       }
-      if (tieKeli(event.player)) StatementDialogue.send(event.player, "You overpower Keli, tie her up, and put her in a cupboard.");
+      if (tieKeli(event.player, event.slot)) StatementDialogue.send(event.player, "You overpower Keli, tie her up, and put her in a cupboard.");
     }
     if (PRINCE_ALI_NPC_IDS.has(npcId) && stage === STAGE_KELI_TIED && [BLONDE_WIG_ITEM_ID, PINK_SKIRT_ITEM_ID, SKIN_PASTE_ITEM_ID].includes(event.itemId)) {
       event.handled = true;
@@ -622,13 +622,22 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     }
   }
 
-  function tieKeli(player) {
+  function tieKeli(player, slot) {
     if (quest.getStage(player) !== STAGE_GUARD_DRUNK || !held(player, ROPE_ITEM_ID) || tying.has(player)) return false;
+    // Using a rope selects a particular item. The dialogue route has no selection.
+    const selected = slot === undefined ? undefined : player.getInventory().get(slot);
+    if (slot !== undefined && selected?.getId() !== ROPE_ITEM_ID) return false;
     tying.add(player);
     later(player, 3, () => {
       tying.delete(player);
       if (quest.getStage(player) !== STAGE_GUARD_DRUNK || !held(player, ROPE_ITEM_ID)) return;
-      player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      if (slot === undefined) {
+        inventory.deleteNumber(ROPE_ITEM_ID, 1);
+      } else {
+        if (inventory.get(slot) !== selected || selected.getId() !== ROPE_ITEM_ID || selected.getAmount() <= 0) return;
+        inventory.deleteAtSlot(slot, 1);
+      }
       quest.setStage(player, STAGE_KELI_TIED);
     });
     return true;

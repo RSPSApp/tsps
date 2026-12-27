@@ -18,6 +18,8 @@ const NO_CLAN = 1;
 const CLAN_LOADED = 3;
 const HOME_WORLD_VARBIT = 12167; // clan_transmit_homeworld
 const GUEST_HOME_WORLD_VARBIT = 12168; // clan_transmit_guest_homeworld
+const LOAD_AS_GUEST_VARBIT = 12165; // clan_transmit_loadasguest
+const APPLYING_VARBIT = 12166; // clan_transmit_guestisapplying
 /** The clan is inviting applications (rsprox 2778 tick 181 sets it in varp 3019). */
 const RECRUITER_VARBIT = 12170; // clan_i_am_recruiter
 
@@ -337,6 +339,19 @@ function removeGuestViewer(player) {
   guestViewers.get(clan.key)?.delete(player);
   send(player, core.encodeClanSettingsFull(LISTENED_CLAN, null));
   player.getPacketSender().sendVarbit(GUEST_CLAN_STATUS_VARBIT, NO_CLAN).sendVarbit(GUEST_HOME_WORLD_VARBIT, 0);
+  clearGuestScreenVarbits(player);
+}
+
+/** The Guest Info screen's "loaded as guest" and "applying" flags go back to 0. */
+function clearGuestScreenVarbits(player) {
+  player.getPacketSender().sendVarbit(LOAD_AS_GUEST_VARBIT, 0).sendVarbit(APPLYING_VARBIT, 0);
+}
+
+/** The account's pending application to the clan, if any, is withdrawn (it became a member). */
+function dropApplication(clan, account) {
+  if (!(clan.applicants ?? []).some((entry) => entry.account === account)) return;
+  clan.applicants = clan.applicants.filter((entry) => entry.account !== account);
+  Store.save();
 }
 
 /** A login's starting point: nothing up on the Guest Clan tab, and the client told so. */
@@ -472,7 +487,10 @@ function createClan(name, players) {
   return clan;
 }
 
+/** A guest of the clan leaves its guest channel first (a member is in its channel once), and its application is withdrawn. */
 function enterClan(player, clan) {
+  if (guestClanOf(player)?.key === clan.key) removeGuestViewer(player);
+  dropApplication(clan, accountOf(player));
   sendClan(player, clan);
   joinChannel(player, clan, memberOf(clan, accountOf(player)));
   sendNotice(player, CHANNEL_INTRO);
@@ -489,6 +507,7 @@ function addMember(clan, player, rank = RANK_RECRUIT) {
 /** An application accepted while its maker is away. */
 function addOfflineMember(clan, account, name) {
   const day = runeDay();
+  dropApplication(clan, account);
   clan.members.push({ account, name, rank: RANK_RECRUIT, joinRuneDay: day, lastSeenDay: day, muted: false, leftChannel: false });
   sendSettingsDelta(clan, [{ type: "add_member", name, joinRuneDay: day }]);
   onJoined(clan, name);
@@ -591,6 +610,7 @@ module.exports = {
   channelFor,
   channelOf,
   clanOf,
+  clearGuestScreenVarbits,
   createClan,
   deleteClan,
   enterClan,

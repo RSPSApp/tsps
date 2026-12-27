@@ -155,6 +155,7 @@ function player(name) {
       },
       sendInterfaceFlagsRange(uid, start, end, flags) {
         self.flags = [uid, flags];
+        (self.flagRanges ??= []).push([uid, start, end, flags]);
         return this;
       },
       sendInterfaceDisplayState(uid, hidden) {
@@ -1205,6 +1206,8 @@ test('titles open from the settings, take the client\'s edits, and save', () => 
   const { owner, clan } = clanOfThree();
   clickGroup(owner, 690, 24);
   assert.equal(owner.mounted.at(-1), 695);
+  assert.deepEqual(owner.flagRanges.at(-1), [(695 << 16) | 6, 0, 27, 1 << 20],
+    'script 4313 drops onto hierarchy rows 0-27, and the client accepts a drop only with bit 20');
   assert.equal(owner.varbits.get(12200), 1, 'script 4311 drags and saves only while clan_editing_permitted is 1');
   assert.equal(owner.configs.get(3023), 24, 'Recruit as rank 0');
   const edit = { player: owner, varpId: 3023, value: 25, handled: false };

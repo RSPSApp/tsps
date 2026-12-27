@@ -78,10 +78,18 @@ which also holds three title indices, so opening Rank Titles sends the title var
 sets 12200 from the Edit rank titles permission (setting 16, Administrator by default:
 [Clan Settings](https://oldschool.runescape.wiki/w/Clan_Settings)). Dragging writes titles with
 `set_varbit` (script 4305), which leaves bit 31 alone. A member below that rank still opens the
-screen, read-only, as Hall settings does. The Wiki and the
+screen, read-only, as Hall settings does. Script 4307 builds 28 hierarchy rows on `695:6`
+(enum 3795's count minus 2). Script 4313 applies a drop only when the drag target is one of
+those row backgrounds, child index equal to the slot. The native client records a drag target
+only when the hovered widget has bit 20 (`DRAG_ON`). `695:6` has no cache flags and the scripts
+do not set them, so opening Rank Titles sends that bit on rows 0-27. No recording shows the
+live packet; the mask is what the cache script and the client check require. The client also
+used to skip every dynamic child while a title was held, because those children share uid -1.
+The Wiki and the
 [2021 clans guide](https://oldschool.runescape.wiki/w/Update:A_Guide_to_the_Clans_System) say titles
 are dragged onto a rank, swapped between ranks, and kept with Save; Guest, Administrator, Deputy
-Owner and Owner cannot be renamed. All refusal lines are ours: no capture has them. The default
+Owner and Owner cannot be renamed. Slot 26 of enum 3795 is Deputy Owner (rank 125), so a drop
+there leaves the title unchanged. All refusal lines are ours: no capture has them. The default
 title pack of a new clan is not in the archive or on the Wiki, so it is not guessed here. Rank 0
 stays Recruit (enum 3797 index 24), which script 4302 reads from setting 1 bits 0-9.
 
@@ -176,7 +184,8 @@ Built:
   toggle saves nothing, since tsps has one world.
 - Rank Titles for every rank: ranks 96-124 use varps 733, 736 and 737, shared with a quest's names.
   Opening the screen sends the title varps, then sets varbit 12200 from Edit rank titles, so the
-  cache's script lets an authorised member drag a title and press Save.
+  cache's script lets an authorised member drag a title and press Save. It also marks hierarchy
+  rows 0-27 as drop targets, which script 4313 needs before a dragged title can land on a rank.
 
 These screens have no recording anywhere in the archive, so all of it is from the cache's scripts.
 

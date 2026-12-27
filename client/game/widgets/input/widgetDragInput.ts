@@ -330,7 +330,7 @@ export function processWidgetDragInput(
                     visibleMap,
                     getStaticChildren,
                     getFlags,
-                    w.uid,
+                    w,
                     getInterfaceParentRoots,
                 );
             }

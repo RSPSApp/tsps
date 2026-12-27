@@ -3,7 +3,8 @@
  * (695), and what they change. rsprox 2778, 2896 and 3086 show opening Members and setting a rank.
  * No capture opens Rank Titles; dragging needs varbit 12200, which script 4311 reads, and the Wiki
  * describes the drag, the swap and Save (docs/clans.md). That varbit is bit 31 of varp 3026, so it
- * is written after the title varps.
+ * is written after the title varps. A drop needs bit 20 on the hierarchy rows, which script 4313
+ * reads as the slot.
  */
 
 const Core = require("./Core.Clans");
@@ -49,8 +50,19 @@ const BAN_ADD = 14;
 const MAX_BANS = 100; // Wiki: Clan Settings
 
 const TITLES_GROUP = 695;
+const titles = (child) => (TITLES_GROUP << 16) | child;
+const TITLES_HIERARCHY = 6; // clans_ranktitles:hierarchy, the rows script 4307 creates
 const TITLES_CANCEL = 13;
 const TITLES_SAVE = 14;
+/**
+ * Script 4307 draws enum 3795's count minus 2 rows, slots 0 to 27. Script 4313 applies a drop
+ * only when the target is one of those row backgrounds, whose child index is the slot.
+ * The native client sets draggedOnWidget only for a hovered widget with bit 20 (DRAG_ON).
+ * 695:6 and the rows it creates have no cache flags, and the scripts never set them.
+ * No recording shows the live IF_SETEVENTS; without this mask a drop reports no target.
+ */
+const TITLE_ROW_DRAG_ON = 1 << 20;
+const LAST_TITLE_ROW = 27;
 /**
  * clan_editing_permitted. Script 4311 offers a drag and Save only while this is 1.
  * It is bit 31 of varp 3026 (`clan_editing_3`), which also holds three title indices in bits 0-29.
@@ -369,6 +381,7 @@ function openTitles(player, clan) {
   sender.sendVarbit(EDITING_PERMITTED_VARBIT, canEditTitles(player, clan) ? 1 : 0);
   titleEdits.set(player, edits);
   sender.sendSubInterface(MODAL_UID, TITLES_GROUP, 0);
+  sender.sendInterfaceFlagsRange(titles(TITLES_HIERARCHY), 0, LAST_TITLE_ROW, TITLE_ROW_DRAG_ON);
 }
 
 /** The screen's scripts change these varps as titles are dragged, and the client passes them on. */

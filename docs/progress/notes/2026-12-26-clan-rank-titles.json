@@ -1,9 +1,12 @@
 {
   "item": "Social & multiplayer/Clan system",
-  "note": "2026-12-26, branch cursor/clan-rank-titles-ace1: Rank Titles (interface 695) sends the title varps and then sets varbit 12200 clan_editing_permitted from the Edit rank titles permission. That varbit is bit 31 of varp 3026, so writing 3026 after it left the screen read-only even for the owner. Cache script 4311 offers a title drag and Save only while 12200 is 1; a member below the permission opens the screen read-only. No public RSProx recording opens interface 695, sets varbit 12200, or edits a title. The drag, swap and Save behaviour is the Wiki's Clan Settings page and the 2021 clans guide. The default title pack of a new clan is not recorded and is not guessed. Tests: clans.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-26, branch cursor/clan-rank-titles-ace1: Rank Titles (interface 695) sends the title varps and then sets varbit 12200 clan_editing_permitted from the Edit rank titles permission. That varbit is bit 31 of varp 3026, so writing 3026 after it left the screen read-only even for the owner. Cache script 4311 offers a title drag and Save only while 12200 is 1; a member below the permission opens the screen read-only. Opening the screen also marks hierarchy rows 0-27 on 695:6 with bit 20, the only flag the native client treats as a drag target, so script 4313 can apply a drop to that row. The client skips only the held widget; dynamic rows share uid -1 and were all skipped before. No public RSProx recording opens interface 695, sets varbit 12200, sends the row flags, or edits a title. The drag, swap and Save behaviour is the Wiki's Clan Settings page and the 2021 clans guide. Slot 26 of enum 3795 is Deputy Owner and cannot be renamed. The default title pack of a new clan is not recorded and is not guessed. Tests: clans.test.cjs, client/tests/widget-drop-target.test.ts. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/interface/clans/Management.Clans.js",
     "server/tests/clans.test.cjs",
-    "server/docs/clans.md"
+    "server/docs/clans.md",
+    "client/widgets/menu/utils.ts",
+    "client/game/widgets/input/widgetDragInput.ts",
+    "client/tests/widget-drop-target.test.ts"
   ]
 }

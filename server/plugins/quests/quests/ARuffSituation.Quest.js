@@ -966,6 +966,8 @@ module.exports = function registerARuffSituationQuest(api) {
       return;
     }
     if (stage === STAGE_THIRD_PICKUP || stage === STAGE_THIRD_PUPPY) {
+      // The rescue sets 100 and 105 together. A save at exactly 100 is taken on here, so that her den has the third puppy too.
+      if (stage === STAGE_THIRD_PICKUP) setStage(player, STAGE_THIRD_PUPPY);
       // One who has been sent for the other puppies is asked whether they are off; anyone else has their talk again.
       if (sentForPuppies.has(player) && hasPuppies(player)) {
         say(player, npcId, "looking-for-the-third-puppy-talking-to-the-stray-dog-with-the-puppies");

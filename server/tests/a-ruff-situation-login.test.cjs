@@ -150,6 +150,27 @@ test("a scene that a login takes up waits for another chat or a window to go", a
   });
 });
 
+for (const count of [2, 3]) test(`a save at exactly stage 100 with ${count} puppies goes on from its dog`, async (t) => {
+  const f = X.relog(t, actor(t, { at: X.RESCUE, items: X.PUPPIES().slice(0, count) }), { [VERSION]: 1, [KEYS.stage]: 100 });
+  assert.equal(h.stage(f), 100);
+  const inventory = () => X.PUPPIES().map((id) => pack(f, id));
+  const expected = [1, 1, count - 2];
+  assert.deepEqual(inventory(), expected);
+  await click(f, 16504);
+  assert.equal(text(f), "Is that all of them?");
+  assert.equal(h.stage(f), 105);
+  assert.deepEqual(inventory(), expected);
+  if (count === 2) {
+    await until(f, (it) => !h.shown(it));
+    X.go(f, X.DEN);
+    await click(f, 16517, 1, 6);
+    X.go(f, X.RESCUE);
+    await click(f, 16504);
+  }
+  assert.deepEqual(inventory(), [1, 1, 1]);
+  await until(f, (it) => h.stage(it) === 110);
+});
+
 test("the two abandoned review flags survive JSON without changing the quest", (t) => {
   const flags = { "quest.a_ruff_situation.talia-intro": true, "quest.a_ruff_situation.collect-first": true };
   const f = actor(t);

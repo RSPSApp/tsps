@@ -494,6 +494,7 @@ test("Radimus in the guild: a player who left mid-training is offered what is le
   await until(f, "Yes, I'll train now.");
   await h.choose(f, "Yes, I'll train now.");
   assert.equal(h.shown(f).text, "You can choose two skills to increase your abilities in.");
+  assert.equal(current(f).getNpcId(), NPC.RADIMUS);
 
   const g = actor(t, { stage: STAGE.TRAINED_4, at: HALL });
   const xpBefore = xp(g, "ATTACK");
@@ -502,6 +503,27 @@ test("Radimus in the guild: a player who left mid-training is offered what is le
   await h.continueLine(g);
   assert.equal(h.stage(g), STAGE.COMPLETE);
   assert.equal(xp(g, "ATTACK"), xpBefore);
+});
+
+test("Radimus between two claims: \"Hello again!\" and the Yes/No, not the welcome to the hall (fa746e61 t8632-8637, t8656-8660, t8679-8683)", async (t) => {
+  for (const stage of [STAGE.TRAINED_1, STAGE.TRAINED_2, STAGE.TRAINED_3]) {
+    const f = actor(t, { stage, at: HALL });
+    const npc = h.spawn(f, NPC.RADIMUS_GUILD, HALL);
+    await h.talk(f, npc);
+    assert.deepEqual([h.shown(f).who, h.shown(f).text, current(f).getNpcId(), Number(current(f).expression?.getAnimation?.() ?? current(f).expression)],
+      [RADIMUS, "Hello again! Would you like to continue with your training?", NPC.RADIMUS_GUILD, 589]);
+    await h.continueLine(f);
+    assert.deepEqual([h.shown(f).title, h.shown(f).text], ["Select an option", "Yes, I'll train now.|No, I've got something else to do at the moment."]);
+    await h.choose(f, "No, I've got something else to do at the moment.");
+    assert.equal(h.shown(f).who, "PLAYER");
+    await h.continueLine(f);
+    assert.ok(h.shown(f).text.startsWith("Very well. Return when you are able"));
+    assert.equal(h.stage(f), stage);
+  }
+  // Before the first claim he still welcomes the player to the hall (t8320, fa746e61 t8602).
+  const f = actor(t, { stage: STAGE.RETURNED, at: HALL });
+  await h.talk(f, h.spawn(f, NPC.RADIMUS_GUILD, HALL));
+  assert.ok(h.shown(f).text.startsWith("Welcome to the Legends' Guild Main Hall."), h.shown(f).text);
 });
 
 test("a claim needs the menu's own stage: a stale skill click after the fourth claim gives nothing", async (t) => {

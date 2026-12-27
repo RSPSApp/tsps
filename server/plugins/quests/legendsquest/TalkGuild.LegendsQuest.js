@@ -25,7 +25,8 @@
  *   - Training in the guild (t8320-8400): Yes/No, "You can choose N skills...", four skill menus that lead
  *     round to the first; a skill gives 30,000 XP, the next stage and its messagebox on the click's tick;
  *     continuing the box closes the chat and the next line comes a tick later. Continuing "Right, that's all
- *     the training I can offer you..." completes the quest (t8401).
+ *     the training I can offer you..." completes the quest (t8401). Talked to again between two claims he asks
+ *     "Hello again! ..." and the Yes/No (rsprox.com fa746e61 t8632-8637, the one recording of it).
  *   - After the quest (t8417-8445): his question, three answers with the one reply, and the dark dagger:
  *     the objectbox, the "How many would you like?" skillmulti and the hand-over box.
  * - The jungle foresters 3954/3955 (t893-1020): Talk-to; the completed notes used on one (the bullroarer and
@@ -119,6 +120,7 @@ const TEXT = Object.freeze({
   // t8417-8445: Radimus after the quest (his page words several of these differently).
   ENJOYING: "Hello there! How are you enjoying the Legends' Guild?",
   ENJOYING_OPTIONS: Object.freeze(["It's legendary.", "It's okay.", "It's kind of lame."]),
+  HELLO_AGAIN: "Hello again! Would you like to continue with your training?", // fa746e61 t8632, t8656, t8679
   ANYTHING: "Have you got anything for me?",
   THATS_NICE: "That's nice. If you'll excuse me, I have other matters to attend to. Please feel free to explore the rest of the building.",
   DAGGERS: "One of our other members visited the Kharazi Jungle, following in your illustrious footsteps, and they found some weird daggers. Would you like one?",
@@ -127,8 +129,8 @@ const TEXT = Object.freeze({
   ANOTHER_DAGGER: "Radimus gives you another dagger.",
 });
 
-/** Chathead animations of the lines this unit words itself (t8417-8438). */
-const EXPRESSION = Object.freeze({ NEUTRAL: 588, SHIFTY: 592, QUIZ: 554, BORED: 564, CONFIDING: 577 });
+/** Chathead animations of the lines this unit words itself (t8417-8438, fa746e61 t8632). */
+const EXPRESSION = Object.freeze({ NEUTRAL: 588, CALM: 589, SHIFTY: 592, QUIZ: 554, BORED: 564, CONFIDING: 577 });
 
 const SCHEMA_ATTRIBUTE = "quest.legends_quest.schema";
 /** Schema 1: stage 70 is the fourth training claim and 75 the finished quest, as live's varp. */
@@ -539,14 +541,16 @@ function register(api, common) {
   }
 
   /** The Yes/No of the training offer (t8324): the dump has the "No" in a skill menu. */
-  function trainingMenu(notice, convo) {
-    if (notice.options?.[0]?.text !== OPTION.TRAIN) return false;
-    const { player } = notice;
-    notice.handled = true;
-    common.menu(player, notice.prompt, [
+  function askTraining(player, convo, prompt = "Select an option") {
+    common.menu(player, prompt, [
       [OPTION.TRAIN, () => offerTraining(player, convo)],
       [OPTION.NOT_NOW, () => converse(player, "radimus", convo.npc, V.RADIMUS_GUILD, { select: () => training().decline, contentId: convo.contentId })],
     ]);
+  }
+  function trainingMenu(notice, convo) {
+    if (notice.options?.[0]?.text !== OPTION.TRAIN) return false;
+    notice.handled = true;
+    askTraining(notice.player, convo, notice.prompt);
     return true;
   }
 
@@ -618,7 +622,12 @@ function register(api, common) {
       finishTraining(player, talking.get(player));
       return true;
     }
-    if (s >= STAGE.RETURNED) {
+    if (s > STAGE.RETURNED) {
+      const convo = { who: "radimus", npc, spawn: npc?.getId?.() ?? NPC.RADIMUS, contentId: NPC.RADIMUS };
+      common.chain(player, [radimusLine(convo, TEXT.HELLO_AGAIN, EXPRESSION.CALM)], () => askTraining(player, convo));
+      return true;
+    }
+    if (s === STAGE.RETURNED) {
       // The first lines and the offer; its menu is answered in trainingMenu.
       return converse(player, "radimus", npc, V.RADIMUS_GUILD, { ...options, select: (list) => list.slice(0, list.findIndex((step) => step.type === "choice") + 1) });
     }

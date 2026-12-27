@@ -84,6 +84,10 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   Continue at t7198 and removal at t7199. Adjacent Attack changes the weapon on the thrust and removes Viyeldi 14 ticks later (e3c9417b t1174?1188, fa746e61 t6852?6866).
   **Ours:** Echned checks all stores before replacing a dark dagger. Each dagger handed to Echned, Ungadulu or
   Viyeldi is the very one offered, or nothing is taken.
+- **fixed** (2026-12-27) Radimus, talked to between two training claims, welcomed the player to the hall again. He says "Hello
+  again! Would you like to continue with your training?" and asks Yes or No
+  ([rsprox.com fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t8632-8637, t8656-8660 and t8679-8683, one
+  recording).
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

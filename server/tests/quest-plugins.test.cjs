@@ -852,11 +852,7 @@ test('Fellowship seed enrichment requires the seed on Betty’s counter and the 
   attributes.set('while-guthix-sleeps:seed-on-counter', 1);
   player.getLocation = () => new api.core.Location(3014, 3259, 0);
   enrich({ player, itemId: 6956, object });
-  assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 1);
-  player.getLocation = () => new api.core.Location(3016, 3259, 0);
-  enrich({ player, itemId: 6956, object });
-  assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 2);
-  assert.equal(player.varbits.get(1537), 3);
+  assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 1); // from the doorway: wgs-seed-beam.test.cjs
 });
 
 test('Movario rune door checks the symbol, takes its rune and then opens to a click by real carried weight', () => {

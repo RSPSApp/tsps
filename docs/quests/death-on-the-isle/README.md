@@ -17,14 +17,17 @@ The earlier headless run checked rewards, repeat talks and a relog. The normal-w
 [F](https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/) (310) and
 [B](https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/) (358) use revision 243.
 See also the [Wiki](https://oldschool.runescape.wiki/w/Death_on_the_Isle).
-The earlier reports about rsprox.net 1695 and 1106 remain unverified. Recording 1106 is
-Leagues VI and supplies no normal-world evidence. Search hit 2246 was also undecoded.
+rsprox.net 1695 (revision 226, world 367) is a normal-world recording too: the maintainers'
+reviewer of #10898 confirmed it, with all 469 of its dialogue rows matching the table and 1 Agility
+XP on each window squeeze (1695 ticks 5944 and 5961). It was not decoded again here. The earlier
+reports about 1106 remain unverified; it is Leagues VI and supplies no normal-world evidence.
+Search hit 2246 was also undecoded.
 The historical run log below describes its original build.
 
 ## Dialogue and movement
 
 - The first 475 speaker and text keys grew to 485. The prior comparison matched 484
-  against F or B. The Fremennik reply attributed to 1695 remains unverified. The two-row
+  against F or B. The Fremennik reply is from 1695 alone. The two-row
   window reply uses animation 589 (F416/B3110). Five commas follow F2188, 2237, 2471,
   2487 and 2610. Unrecorded branches retain default heads.
 - F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on eleven routes, excluding the case file and two post-fight departures. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move.
@@ -38,11 +41,12 @@ The historical run log below describes its original build.
 - Returning private cast, aftermath at 32-33, prop ownership across the Butler stores, delayed sword checks and the wine stage recheck and the final Continue before the fall are outstanding. F2590-2607 and B5491-5497 show the final exchange.
 - The Butler takes gear at fade-out here. F568/B3275 show it changing with the move three ticks later. A stale admission can still close Guide prices. The case file arrives without the room exit to 1438,2940 shown at F1115. Rechecking the uniform and held gear remains open.
 - Missing song overrides for the upstairs accusation (F1652-2009/B4497-4861) and admitted performance (F2494-2607/B5380-5497). The fight still lacks the recorded HUD, watcher movement and two calls, delayed surrender and its interruption handling (F1941-2016/B4800-4868).
-- Pickpockets always succeed here. The observed failures do not establish a rate. The reported level 99 run without failures in 1695 is unverified.
+- Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.
 - When the watchers call out in Adala's fight is a guess. No public recording loses the fight.
 - The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.
 - Not sent: the second song (774) under 810, Adala's form 13824 already at "Murder!" (ours at the fight's first tick), and the combat-mode varps with the prop sword.
 - The scenes use the world's own tiles in a private area; live uses an instance.
+- The villa's cupboard door does not give its line ("'Cupboard, keep out!' Why does it say keep out?"). A guest questioned but not yet accused upstairs repeats the whole talk, and so do Patzi and Adala; the Wiki has a short accusation menu.
 - The quest does not reproduce every busy (12393) change or the temporary varp 6230 transition at F369 (2949315 to 2949120 and back). Shared recent-quest updates still run.
 
 ## Runs
@@ -53,7 +57,7 @@ The historical run log below describes its original build.
   shortsword and iron platebody worn and 500 coins held. It was placed by Patzi at 1414,2936 with
   `::tele`; every later move was `travel_to` or a click.
 - **Recordings:** local RSProx 1106 (revision 237, ticks 5949-6964) and 1695 (revision 226, ticks
-  5884-7030), reported as full runs, unverified here. The seasonal run supplies no normal-world evidence. Instance tiles were mapped to world tiles by matching locs in the
+  5884-7030), reported as full runs. 1695 is confirmed as a normal-world recording (above); 1106 is unverified. The seasonal run supplies no normal-world evidence. Instance tiles were mapped to world tiles by matching locs in the
   cache map.
 - **Route:** Patzi (2, 4), the window and wardrobe (6), Patzi and Adala (8, 10), the Head Butler (12,
   14), the guests and Patzi (16), the cellar wine (18, 19) and the body (20, 21, 22), the clues, the
@@ -74,7 +78,7 @@ The historical run log below describes its original build.
   `server/tests/p2p-varlamore-group-2-parity.test.cjs` (79/79).
 - **Not checked:** visuals, audio and camera in a real client.
 
-### 2026-11-03 — capture/source audit (1695 header, digest and ticks unverified here)
+### 2026-11-03 — capture/source audit (1695 confirmed as a normal-world recording; digest and ticks not rechecked here)
 
 - **Capture:** [RSProx 1695](https://rsprox.net/download/1695), revision 226.1, world 367,
   `rsprox-1695.bin` size 2,503,774, SHA-256

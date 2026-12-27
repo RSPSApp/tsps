@@ -34,7 +34,7 @@ for (const wait of [0, 1, 3]) test(`a second cutscene keeps its overlay and cont
   other.controls(player, true, true);
   const count = f.fades.length;
   tick(f, 12);
-  assert.equal(player.getPacketSender().getSubInterfaceAt(mount.targetUid), mount);
+  assert.ok(player.getPacketSender().getSubInterfaceAt(mount.targetUid) === mount);
   assert.equal(player.isUntargetable(), true);
   assert.equal(player.getMovementQueue().isMovementBlocked(), true);
   assert.deepEqual([varbit(f, 6719), varbit(f, 542), varbit(f, 12139)], [2, 1, 1]);

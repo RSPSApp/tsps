@@ -25374,7 +25374,7 @@
             "searchHints": [
               "text:Death on the Isle"
             ],
-            "verifiedCommit": "bb6813e4a81276a43cd3d02c174cf362ed4e17f4",
+            "verifiedCommit": "7a35636e5af3ed3f67a6b60ea16736bacb786889",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25466,7 +25466,7 @@
                 "uncovered": [
                   "Unrecorded branches, including some repeat talks and wrong accusations, retain transcript wording and default heads.",
                   "Leaving a talk by a move, a teleport, a death or a logout is in no public recording: ending it there is our choice.",
-                  "The Fremennik Isles variant and the reported older wording at the five punctuation differences depend on 1695. No independent decode here."
+                  "The Fremennik Isles variant and the reported older wording at the five punctuation differences depend on rsprox.net 1695, a normal-world recording whose 469 rows the maintainers' reviewer found matching the table. It was not decoded again here."
                 ],
                 "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface.",
                 "audit": {
@@ -25507,7 +25507,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Pickpockets always succeed here. The observed failures do not establish a rate. The reported level 99 run without failures in 1695 is unverified.",
+                  "Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.",
                   "When the watchers call out in Adala's fight is a guess. No public recording loses the fight.",
                   "The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.",
                   "Not sent: the second song (774) under 810, Adala's form 13824 already at \"Murder!\" (ours at the fight's first tick), and the combat-mode varps with the prop sword.",
@@ -25516,7 +25516,7 @@
                   "Returning private cast, aftermath at 32-33, prop ownership across the Butler stores, delayed sword checks and the wine stage recheck and the final Continue before the fall are outstanding. F2590-2607 and B5491-5497 show the final exchange.",
                   "The Butler takes gear at fade-out here. F568/B3275 show it changing with the move three ticks later. A stale admission can still close Guide prices. The case file arrives without the room exit to 1438,2940 shown at F1115. Rechecking the uniform and held gear remains open.",
                   "Missing song overrides for the upstairs accusation (F1652-2009/B4497-4861) and admitted performance (F2494-2607/B5380-5497). The fight still lacks the recorded HUD, watcher movement and two calls, delayed surrender and its interruption handling (F1941-2016/B4800-4868).",
-                  "No independent decode of rsprox.net 1695, 1106 or 2246. The reported older ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
+                  "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. It was not decoded again here. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
                 ],
                 "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on eleven routes, excluding the case file and two post-fight departures. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move.",
                 "audit": {

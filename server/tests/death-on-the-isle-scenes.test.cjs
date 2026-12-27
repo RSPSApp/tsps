@@ -74,7 +74,7 @@ test("a shove during a loose-rock crossing owns the landing in either direction"
     X.force(f, 4);
     const shove = f.player.getForceMovement();
     tick(f, 2);
-    assert.equal(f.player.getForceMovement(), shove);
+    assert.ok(f.player.getForceMovement() === shove);
     tick(f, 5);
     assert.deepEqual(at(f), [fromX, fromY + 2, 0]);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);

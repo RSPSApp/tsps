@@ -1211,12 +1211,14 @@ when drunk from, with no message or sound (captures).
 
 Chapel lamps (`Altars`), from rsprox captures 230/2850, 227/86 and 227/572: Light on a torch or
 candlestick needs a tinderbox, says "You light the torch." (also for candlesticks), plays synth
-2596 and leaves the lit loc, which stays lit. Light or Re-light on an incense burner uses one clean
+2596 and leaves the lit loc, which goes out after 262 ticks (230/02850 t5357-5620, t5387-5649: steel
+torches at 99 Firemaking). Light or Re-light on an incense burner uses one clean
 marrentill: "You burn some marrentill in the incense burner." (spam), synth 2066, the lit loc, with
 `human_light_torch` for both. Neither gives experience. Refusals: "You can't light that in
 building mode.", "You need a tinderbox to light the fire." and "Incense burners must be lit with
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
-checks after building mode, and lit torches lasting until the house unloads.
+checks after building mode, and the torches' 262 ticks at every level and for the wooden torches and
+candlesticks.
 
 Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
 stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,

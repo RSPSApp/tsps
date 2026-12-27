@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch fix/poh-torch-burn-time: a chapel torch or candlestick lit in a player-owned house goes out after 262 ticks and can be lit again (rsprox 230/02850 t5357-5620 and t5387-5649, steel torches at 99 Firemaking). Before, it burned until the house unloaded. Verified by server/tests/construction-chapel-lamps.test.cjs. Ours: the same time at every Firemaking level, and for the wooden torches and candlesticks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Altars.Construction.js",
+    "server/tests/construction-chapel-lamps.test.cjs"
+  ]
+}

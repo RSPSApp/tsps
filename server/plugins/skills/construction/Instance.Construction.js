@@ -84,7 +84,7 @@ class PlayerHouseInstance extends PrivateArea {
   pluginName = "Construction";
   owner = null;
   buildingMode = false;
-  /** Lit chapel lamps: furniture to the cycle it goes out at (Infinity for torches and candlesticks). */
+  /** Lit chapel lamps: furniture to the cycle it goes out at. */
   litBurners = new Map();
   static templateObjects = new Map();
   roomDoors = [];

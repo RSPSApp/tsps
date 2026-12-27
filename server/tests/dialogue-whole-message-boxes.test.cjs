@@ -46,3 +46,19 @@ test('Efaritay shows you some old coins in The Blood Moon Rises', () => {
   assert.ok(texts.includes('Efaritay shows you some old coins.'));
   assert.ok(!texts.includes('Efaritay shows you some hallowed marks.'), 'Wiki wording no longer shown');
 });
+
+function* npcLines(value) {
+  if (Array.isArray(value)) {
+    for (const child of value) yield* npcLines(child);
+  } else if (value && typeof value === 'object') {
+    if (typeof value.npc === 'string') yield value.npc;
+    for (const child of Object.values(value)) yield* npcLines(child);
+  }
+}
+
+// rsprox 234/787 (Grid Master world 679) tick 1957: the Wilderness Diary hard reward line, without the Wiki's typos.
+test('the Lesser Fanatic says Wine of Zamorak is telegrabbed from spawns in banknote form', () => {
+  const lines = [...npcLines(data['Lesser Fanatic'])];
+  assert.ok(lines.includes('You can also telegrab Wine of Zamorak from spawns in the Wilderness in banknote form, and control which Obelisk you want to travel to.'));
+  assert.ok(!lines.some((line) => line.includes('spanws') || line.includes('banknote for,')), 'Wiki typos no longer said');
+});

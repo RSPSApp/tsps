@@ -986,7 +986,7 @@
   {"id":314,"location":{"x":1253,"y":3692,"z":0},"amt":1,"respawn":100,"members":true,"description":"Kebos Lowlands"},
   {"id":314,"location":{"x":1254,"y":3688,"z":0},"amt":1,"respawn":100,"members":true,"description":"Kebos Lowlands"},
   {"id":314,"location":{"x":1751,"y":3585,"z":1},"amt":1,"respawn":100,"members":true,"description":"Hosidius"},
-  {"id":10179,"location":{"x":2004,"y":4983,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
+  {"id":10179,"location":{"x":2004,"y":4983,"z":3},"amt":1,"respawn":100,"members":true,"description":"Eagles' Peak: the eyrie"},
   {"id":2384,"location":{"x":2505,"y":9441,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":2384,"location":{"x":2517,"y":9453,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":272,"location":{"x":3109,"y":3357,"z":1},"amt":1,"respawn":100,"description":"Draynor Manor"},

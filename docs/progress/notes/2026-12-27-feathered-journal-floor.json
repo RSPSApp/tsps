@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Eagles' Peak",
+  "note": "2026-12-27, branch fix/feathered-journal-floor: the feathered journal's ground spawn is on the eyrie's plane 3 instead of plane 0. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/ground-items.json",
+    "server/tests/eagles-peak-capture.test.cjs"
+  ]
+}

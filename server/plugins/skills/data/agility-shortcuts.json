@@ -4100,7 +4100,7 @@
       ],
       "script": "meiyerditchMediumCave",
       "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
-      "note": "rsprox captures local 1000270, 1000279, 1000302, 1000542 (rev 227, Leagues V)"
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (2)",
@@ -4120,7 +4120,7 @@
       ],
       "script": "meiyerditchMediumCave",
       "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
-      "note": "rsprox captures local 1000270, 1000279, 1000302, 1000542 (rev 227, Leagues V)"
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (3)",
@@ -4140,7 +4140,7 @@
       ],
       "script": "meiyerditchMediumCave",
       "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
-      "note": "rsprox captures local 1000270, 1000279, 1000302, 1000542 (rev 227, Leagues V)"
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (4)",
@@ -4160,7 +4160,7 @@
       ],
       "script": "meiyerditchMediumCave",
       "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
-      "note": "rsprox captures local 1000270, 1000279, 1000302, 1000542 (rev 227, Leagues V)"
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Rocks (The Darkfrost)",

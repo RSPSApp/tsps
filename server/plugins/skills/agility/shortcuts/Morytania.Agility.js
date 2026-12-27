@@ -54,8 +54,8 @@ module.exports = {
   },
 
   /**
-   * The Meiyerditch Laboratories' medium caves: `ends` are the tiles before each pair's two caves. rsprox local 1000270
-   * ticks 11800-11803, 11922-11925 and 11936-11939, 1000279, 1000302, 1000542 (rev 227, Leagues V), every one going south,
+   * The Meiyerditch Laboratories' medium caves: `ends` are the tiles before each pair's two caves. rsprox 227/910303
+   * ticks 11800-11803, 11922-11925 and 11936-11939, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V), every one going south,
    * by ticks from the arrival: +1 faces the cave; +2 the long crawl, its sound and BUSY; +3 past the pair with BUSY off,
    * still facing south. Tick 0 here is +1. The way back north mirrors it (ours: not recorded).
    */
@@ -73,7 +73,7 @@ module.exports = {
         { faceDir: to[1] < from[1] ? "south" : "north" },
       ],
     }),
-    // Each cave is entered from its own side: the end nearer to the player can be behind the wall (1000279 tick 1259).
+    // Each cave is entered from its own side: the end nearer to the player can be behind the wall (227/910312 tick 1259).
     route: ({ obj }) => ordered(obj, ends)[0],
   }),
 };

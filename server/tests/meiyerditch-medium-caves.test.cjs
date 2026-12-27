@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/meiyerditch-medium-caves.test.cjs
 //
-// The Meiyerditch Laboratories' two 74 Agility caves, as recorded (rsprox local 1000270, 1000279, 1000302, 1000542,
+// The Meiyerditch Laboratories' two 74 Agility caves, as recorded (rsprox 227/910303, 227/910312, 227/910335, 227/910575,
 // rev 227, Leagues V; every crossing goes south). Real plugins, player, cache and map; the caves are clicked with
 // object_option packets. No client ran.
 const assert = require("node:assert/strict");
@@ -91,7 +91,7 @@ for (const { north, south } of PAIRS) {
   });
 }
 
-test("cave 43755 is walked to round the wall when its far end is the nearer one, as recorded (1000279 tick 1259)", async (t) => {
+test("cave 43755 is walked to round the wall when its far end is the nearer one, as recorded (227/910312 tick 1259)", async (t) => {
   const [{ north, south }] = PAIRS;
   for (const start of [[3553, 9810, 0], [3550, 9807, 0], [3554, 9811, 0]]) {
     const f = actor(t, start);

@@ -307,8 +307,8 @@ class Fight {
     this.nextAttackTick = this.tick + 1;
   }
 
-  /** A hit on her, by stage: her shield, nothing at all, or (desperate) her hitpoints. */
-  hitBoss(hit) {
+  /** A hit on her, by stage: her shield, nothing at all, or (desperate) her hitpoints. Only an attack is told it has no effect. */
+  hitBoss(hit, attack = true) {
     const total = hit.getTotalDamage();
     const attacker = hit.getAttacker?.();
     const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
@@ -345,7 +345,7 @@ class Fight {
     }
     for (const part of hit.getHits()) part.setDamage(0);
     hit.updateTotalDamage();
-    if (player && total >= 0) player.sendMessage(Common.data.fight.messages.noEffect);
+    if (attack && player && total >= 0) player.sendMessage(Common.data.fight.messages.noEffect);
   }
 
   healthBar() {
@@ -682,6 +682,21 @@ function modifyHit({ npc, hit }) {
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);
 }
 
+/**
+ * "combat:locked-damage": damage a player deals her outside an attack that counts as theirs (a Flask of Fervour's
+ * explosion: 237/01156 ticks 29567 and 29569, 9 off her last hitpoints each) passes no hit hook, so it is counted here.
+ */
+function directDamage({ target, hit }) {
+  const fight = fightOf(target);
+  if (!fight || target !== fight.boss || !hit.creditsItsSource() || hit.isReflected()) return;
+  fight.hitBoss({
+    getAttacker: () => hit.getSource(),
+    getHits: () => [hit],
+    getTotalDamage: () => hit.getDamage(),
+    updateTotalDamage() {},
+  }, false);
+}
+
 /** Phosani's perfection task allows damage from husks and weakened parasites. */
 function hitResolved({ attacker, target, hit }) {
   const fight = fightOf(attacker);
@@ -733,6 +748,7 @@ function attachFight(api) {
   for (const id of minions) api.registerNpcCombatMethodProvider(id, minion);
   api.registerNpcCombatOption("Charge", npcs.totems.flatMap(({ ready, charged }) => [ready, charged]));
   api.onNpcHitModify(modifyHit);
+  api.onCustomEvent("combat:locked-damage", directDamage);
   api.onCombatHitResolved(hitResolved);
   api.onCombatHitRoll(crushOnMinions);
   api.onCanAttack(canAttack);

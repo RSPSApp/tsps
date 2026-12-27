@@ -445,8 +445,13 @@ test("Adala's fight: her bar, the others a step back, and three ticks from her l
   tick(f);
   assert.equal(h.shown(f)?.text, "Stop! You're too good for me! You win!");
   assert.deepEqual([h.stage(f), varbit(f, 11229)], [32, 1]);
-  for (const [name, [before]] of Object.entries(STEPS)) assert.deepEqual(where(f, name), before, name);
-  tick(f, 6);
+  // f56c6e47712843e9a9e87cd26aec2db0 t2009-2010, 38f9b57f0467402589c594a3266f8584 t4861-4862.
+  for (const [name, [, back]] of Object.entries(STEPS)) assert.deepEqual(where(f, name), back, `${name}, as she speaks`);
+  assert.deepEqual([forms(f).Hutza, forms(f).Patzi], [13850, 13844]);
+  tick(f);
+  for (const [name, [before]] of Object.entries(STEPS)) assert.deepEqual(where(f, name), before, `${name}, a tick later`);
+  assert.deepEqual([forms(f).Hutza, forms(f).Patzi], [13835, 13818]);
+  tick(f, 5);
   assert.equal(varbit(f, 12401), 1);
   tick(f, 1);
   assert.deepEqual(bar(f), [-1, 0, 0, 0], "seven ticks after her words");

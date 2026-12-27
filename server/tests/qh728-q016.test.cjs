@@ -227,7 +227,8 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 30, 'three ticks to her words');
   h.tick(3);
   assert.equal(h.quest.getStage(p), 32, 'Adala fight won');
-  assert.equal(watcher.getId(), N.PATZI, 'the spectators return to their own forms');
+  h.tick(1);
+  assert.equal(watcher.getId(), N.PATZI, 'the spectators return to their own forms a tick later');
   assert.equal(p.varbits.get(11229), 1, 'fight outcome');
   assert.deepEqual(h.action(p, N.ADALA, 'k5CJTB').box, { statement: true, holdTicks: 4 }, 'the escort box shows through the fade');
   h.tick(4);

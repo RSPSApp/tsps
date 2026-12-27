@@ -1858,8 +1858,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       return;
     }
     setFlag(player, outcome === FIGHT_WON ? "fight.won" : "fight.lost");
-    setSpectators(player, false);
     const scene = Scenes.get(player);
+    // The watchers go back a tick after her words (f56c6e47712843e9a9e87cd26aec2db0 t2010, 38f9b57f0467402589c594a3266f8584 t4862).
+    if (scene) Scenes.later(scene, 1, () => setSpectators(player, false));
     if (scene) Scenes.later(scene, BAR_FADE_AFTER_TICKS, () => hideBar(player));
     else hideBar(player, 0);
     if (stageOf(player) < STAGE_ADALA_BEATEN) quest.setStage(player, STAGE_ADALA_BEATEN);

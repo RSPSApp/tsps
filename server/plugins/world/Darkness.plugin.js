@@ -387,10 +387,14 @@ function createDarkArea(api, dark) {
   return new DarkArea();
 }
 
+/** An item that lights a dark area, carried or worn (the Wiki's Light sources). */
+const isLightSource = (itemId) => CARRIED_LIGHT_SOURCE_IDS.has(itemId) || EQUIPPED_LIGHT_SOURCE_IDS.has(itemId);
+
 module.exports = {
   name: "Darkness",
   description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah, the Sophanem Dungeon and the Lost Tribe tunnel and mine dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
+  isLightSource,
   darkAreaAt,
   canSee,
   canSeeAt,

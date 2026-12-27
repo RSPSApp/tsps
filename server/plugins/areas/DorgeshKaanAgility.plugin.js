@@ -46,6 +46,8 @@ const DELICATE_PARTS = [
   { name: "meter", id: 10987, broken: 10988 },
 ];
 const ALL_PARTS = [...HEAVY_PARTS, ...DELICATE_PARTS];
+/** The course's own items, which an imp-in-a-box refuses (MagicBoxes.Hunter.js). */
+const COURSE_ITEM_IDS = [SPANNER, ...ALL_PARTS.flatMap(({ id, broken }) => [id, broken])];
 
 /** Persisted: { heavy, delicate }, indices into the two lists, of the parts Turgall wants. */
 const REQUEST_ATTRIBUTE = "dorgesh-kaan-agility:request";
@@ -259,6 +261,7 @@ module.exports = {
   name: "DorgeshKaanAgility",
   description: "Dorgesh-Kaan Agility Course: Turgall's part requests, the spanner, the old generator's parts and the delivery bonus.",
   members: true,
+  COURSE_ITEM_IDS,
   _test: { TURGALL, SPANNER, HEAVY_PARTS, DELICATE_PARTS, REQUEST_ATTRIBUTE, WAY_THERE_ATTRIBUTE, LAST_WAY_ATTRIBUTE, AGILITY_WAY_XP, GRAPPLE_WAY_XP },
   register(pluginApi) {
     api = pluginApi;

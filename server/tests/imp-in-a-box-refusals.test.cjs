@@ -23,12 +23,13 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 let next = 2750;
-async function useOnBox(t, itemId) {
+async function useOnBox(t, itemId, { at = [3222, 3218, 0], prepare = () => {} } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel)); p.setIndex(next++); p.setUsername('impbox' + p.getIndex());
-  p.setRegistered(true); p.setLocation(new core.Location(3222, 3218, 0)); p.needsPlacement = false;
+  p.setRegistered(true); p.setLocation(new core.Location(...at)); p.needsPlacement = false;
   const c = new ClientConnection(channel); c.player = p;
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
+  prepare(p);
   const messages = [];
   t.mock.method(p.getPacketSender(), 'sendMessage', (message) => { messages.push(message); return p.getPacketSender(); });
   p.getInventory().add(new core.Item(itemId, 1), true);
@@ -59,4 +60,42 @@ test("the Wiki's Lamp (2528) is refused; a Tombs of Amascut item is refused by t
   assert.ok(lamp.messages.includes('The imp refuses to bank that.'), lamp.messages.join(' | '));
   const nectar = await useOnBox(t, core.ItemIdentifiers.NECTAR_4_);
   assert.equal(nectar.banked, false, nectar.messages.join(' | '));
+});
+
+test("the Wiki's kinds are refused: light sources, house drinks, Dorgesh-Kaan Agility Course items, and the Guthixian root", async (t) => {
+  const I = core.ItemIdentifiers;
+  const obj = (name) => core.CacheDefinitions.getObjId(name);
+  const course = [10975, 10983, 10984, 10985, 10986, 10987, 10988, 10989, 10990, 10991, 10992, 10993, 10994];
+  for (const id of course) assert.match(core.CacheDefinitions.getItem(id).name, /^(Spanner|Cog|Fuse|Meter|Capacitor|Lever|Powerbox)$/);
+  for (const id of [I.LIT_CANDLE, I.BULLSEYE_LANTERN_3, I.MINING_HELMET, I.GUTHIXIAN_ROOT, I.CUP_OF_TEA_9, I.CHEFS_DELIGHT_3, ...course]) {
+    const { banked, messages } = await useOnBox(t, id);
+    assert.equal(banked, false, `item ${id}`);
+    assert.ok(messages.includes('The imp refuses to bank that.'), `item ${id}: ${messages.join(' | ')}`);
+  }
+  for (const id of [I.CANDLE, I.BULLSEYE_LANTERN, obj('blankrune')]) {
+    const { banked, messages } = await useOnBox(t, id);
+    assert.equal(banked, true, `item ${id}: ${messages.join(' | ')}`);
+  }
+});
+
+test('in the Wilderness it banks out of combat and refuses in combat; elsewhere combat is no bar', async (t) => {
+  const whip = core.ItemIdentifiers.ABYSSAL_WHIP;
+  const fighting = (p) => {
+    const rat = core.NPC.create(2510, p.getLocation().clone());
+    t.after(() => core.World.unregisterNpcPosition(rat));
+    p.getCombat().setUnderAttack(rat);
+    assert.equal(core.CombatFactory.inCombat(p), true);
+  };
+  const wild = [3100, 3600, 0];
+  assert.equal((await useOnBox(t, whip, { at: wild })).banked, true);
+  const refused = await useOnBox(t, whip, { at: wild, prepare: fighting });
+  assert.equal(refused.banked, false);
+  assert.deepEqual(refused.messages, ['The imp refuses to bank while you are in combat.']);
+  assert.equal((await useOnBox(t, whip, { prepare: fighting })).banked, true);
+});
+
+test('it refuses on Vampyrium', async (t) => {
+  const { banked, messages } = await useOnBox(t, core.ItemIdentifiers.ABYSSAL_WHIP, { at: [2551, 7826, 0] });
+  assert.equal(banked, false);
+  assert.deepEqual(messages, ['The imp refuses to bank from Vampyrium.']);
 });

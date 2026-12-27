@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-27, branch fix/imp-in-a-box-remaining: the imp-in-a-box also refuses lit light sources, house cups and drinks, the Dorgesh-Kaan Agility Course's items and the Guthixian root, and banks nothing in combat in a PvP area or on Vampyrium (Wiki; the two place lines are ours). Verified by server/tests/imp-in-a-box-refusals.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/hunter/MagicBoxes.Hunter.js",
+    "server/plugins/world/Darkness.plugin.js",
+    "server/plugins/areas/DorgeshKaanAgility.plugin.js",
+    "server/plugins/skills/construction/Servants.Construction.js",
+    "server/tests/imp-in-a-box-refusals.test.cjs"
+  ]
+}

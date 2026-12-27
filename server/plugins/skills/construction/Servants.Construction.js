@@ -1078,6 +1078,8 @@ function attachServants(api) {
   api.onItemOnNpc(itemOnServant);
   api.onItemAction("Demonic pacts demon butler scroll", { Read: readScroll });
   api.onPlayerLogin(login);
+  // "construction:stays-in-house" { itemId, stays }: cups and drinks that cannot be taken out of the house.
+  api.onCustomEvent("construction:stays-in-house", (request) => { if (HOUSE_ITEMS.includes(request.itemId)) request.stays = true; });
 }
 
 Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, afterHouseRebuild, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });

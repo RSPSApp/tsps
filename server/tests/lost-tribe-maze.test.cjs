@@ -150,6 +150,26 @@ test("stepping on a ceiling tile: the two lines, knocked back to the tile entere
   assert.equal(f.p.getHitpoints(), 99, "the evade costs no health (every recorded ceiling trap evades)");
 });
 
+test("a logout while the boulder is down still clears it, and the trap works again (review: 9 of 9 boulders stayed)", (t) => {
+  const f = actor(t, [3254, 9616, 0], { items: [LIT_CANDLE] });
+  walk(f, 3255, 9616);
+  ticks(f, 6);
+  const boulder = () => core.MapObjects.get(6950, new core.Location(3255, 9616, 0), null);
+  assert.ok(boulder(), "the boulder is down");
+  // The player logs out with the boulder on the tile; the world goes on ticking without them.
+  f.p.setRegistered(false);
+  core.World.getPlayers().remove(f.p);
+  for (let i = 0; i < 30; i++) { core.World.processCycle++; core.TaskManager.process(); }
+  assert.equal(boulder(), null, "the boulder is gone without the player");
+  // A new player on the same tiles sets the trap off again.
+  const g = actor(t, [3254, 9616, 0], { items: [LIT_CANDLE] });
+  walk(g, 3255, 9616);
+  ticks(g, 6);
+  assert.deepEqual(g.messages.slice(-2), ["The ceiling suddenly collapses!", "You manage to evade the falling rocks."]);
+  assert.ok(boulder(), "and drops its boulder");
+  ticks(g, 30);
+});
+
 test("stepping on a floor tile: the floor goes, the river takes the player to 3231,9579 and washes them up at 3230,9582, the candle out (rec 3199 ticks 5951-5961)", (t) => {
   const f = actor(t, [3275, 9629, 0], { items: [LIT_CANDLE] });
   walk(f, 3275, 9630);

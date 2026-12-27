@@ -118,20 +118,29 @@ module.exports = function createMaze(api) {
         sender.sendSound(ROOF_SOUND, 255, 0);
         return true;
       }
-      // Once the boulder is down (tick 4) only its removal matters; the player is free to move on and hit a floor.
-      if (!alive(player)) return tick >= 4;
+      // The boulder comes away whatever became of the player: a logout or death must not leave it on the tile.
+      if (tick === BOULDER_TICKS) {
+        if (boulders.get(key) === boulder) {
+          boulders.delete(key);
+          ObjectManager.deregister(boulder, true);
+        }
+        return false;
+      }
+      if (!alive(player)) {
+        // Dead or gone before the boulder lands: stop the shake (if they are still online) and drop nothing.
+        if (tick < 4) {
+          if (player.isRegistered()) sender.sendCameraReset();
+          return false;
+        }
+        // Once the boulder is down only its removal matters; the player is free to move on and hit a floor.
+        return true;
+      }
       if (tick === 2) {
         for (const viewer of viewersOf(player)) viewer.getPacketSender().sendGraphic(Graphic.atHeight(ROOF_COLLAPSE_2, 128), tile);
       } else if (tick === 4) {
         ObjectManager.register(boulder, true);
         boulders.set(key, boulder);
         sender.sendCameraReset();
-      } else if (tick === BOULDER_TICKS) {
-        if (boulders.get(key) === boulder) {
-          boulders.delete(key);
-          ObjectManager.deregister(boulder, true);
-        }
-        return false;
       }
       return true;
     });

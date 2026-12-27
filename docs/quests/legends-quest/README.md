@@ -46,8 +46,10 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   boulder and gate failure rates (from the recorded swings), burn and fall damage, level refusals' wording.
 - **Viyeldi caves:** capture t4800-7200. Wiki: the hat's later texts, the heroes when their piece is held, stabbing Viyeldi.
   Ours: the obstacles' chances and damage, where the boulder can be pushed from, where Echned appears.
-- **Nezikchened:** capture t3369-3660, t6872-7122 and t8005-8154. Wiki: the dark path with its three heroes, the dagger,
-  holy water's lines. Ours: the drains' remainders, bolt hits of 1 to 20, the dagger's rate, when he leaves.
+- **Nezikchened:** capture t3369-3660, t6872-7122 and t8005-8154. The dark path with its three heroes:
+  [rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t2186-2755 and
+  [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t7889-8251. Wiki: the dagger, holy water's lines, and that
+  the heroes stay beaten. Ours: the drains' remainders, bolt hits of 1 to 20, the dagger's rate, when he or a hero leaves.
 - **Yommi tree and totem:** capture t7200-8180. Wiki: 45 Herblore, a seed's chance of growing, 50 Woodcutting and a rune axe, the log table. Ours: the
   rot time past the sapling (53 ticks, the sapling's), one tree per player.
 
@@ -58,7 +60,6 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 - Smashing the barrels by the winch: the Wiki lists monsters and items with no rates for most and no texts.
 - A failed blessing (Wiki: drains 5 Prayer points): no source has its chance or its text. The long rope rock's refusal.
 - Ranalph Devere attacking by himself while his piece is missing (Wiki).
-- The heroes' attack sound (776): `npc-combat-sounds.json` is generated.
 - The dialogue page still differs from the capture in places; the units play the recorded words over it.
 
 ## Findings
@@ -97,6 +98,15 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   [rsprox.com 189a3dd8](https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/) t4931-4935 and e3c9417b t1342, t1352 and t2796.
 - **fixed** (2026-12-27) Radimus took any gilded totem and any finished notes in the pack at the hand-in. **Ours:** he takes the
   two he was shown, or neither.
+- **fixed** (2026-12-27) At the totem on the dark path the heroes came with the Wiki's words at the server's own pace, on the player's
+  tile, with Nezikchened standing by. Live has other words; he speaks for 18 ticks, is gone as the hero comes, and is back with the
+  whole speech three ticks after a hero's last line. The scripted lines and handoffs agree (e3c9417b t2186-2554,
+  fa746e61 t7889-8161). Approaches, first swings and fight lengths vary. Four hits land with each hero. Only San and
+  Irvig keep swinging without damage during their farewells. On the final return, three hits land at +16 and one at +17.
+  **Ours** (no public recording of an interruption): a forced move ends the dark-path encounter in a hold or in combat.
+  Each hero stays beaten however he reaches zero. The Wiki covers retention of all three together. At 20 tiles from the
+  current NPC (larger coordinate difference) or 1,000 ticks since the hero appeared or the demon was released, combat
+  continues. At 21 tiles or +1,001 it ends. Use the totem again to resume. Spawn selection and fallback are inferred.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

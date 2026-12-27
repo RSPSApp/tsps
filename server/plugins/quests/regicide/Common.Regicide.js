@@ -237,12 +237,48 @@ function createCommon(api) {
   }
   const give = (player, id, amount = 1) => giveReward(player, id, amount);
   const take = (player, id, amount = 1) => { inventory(player).delete(id, amount); };
+  const slotOf = (player, id) => inventory(player).getItems().findIndex((item) => item?.getId() === id);
+  const inSlot = (player, slot, id) => inventory(player).getItems()[slot]?.getId() === id;
+  // The same object may be moved out and back between two ticks. Invalidate at the
+  // move packet, and also check identity at the actual hand-over (drop, bank, etc.).
+  const clicks = new WeakMap(), tracked = new WeakMap();
+  function offer(player, id, slot = slotOf(player, id)) {
+    const item = inventory(player).getItems()[slot];
+    if (!item || item.getId() !== id) return null;
+    const token = { id, slot, valid: () => tracked.get(item) === token
+      && inventory(player).getItems()[slot] === item && item.getId() === id && item.getAmount() > 0 };
+    tracked.set(item, token);
+    return token;
+  }
+  const inputs = new Set([ITEM.BARREL, ITEM.BARREL_TAR, ITEM.LIMESTONE, ITEM.BOMB_FUSED, ITEM.COOKED_RABBIT, ITEM.ROAST_RABBIT]);
+  function inventoryInput({ player, packet }) {
+    if (packet.type === "inventory_move" || packet.type === "widget_drag") {
+      const from = packet.from ?? packet.sourceSlot, to = packet.to ?? packet.targetSlot;
+      const items = inventory(player).getItems();
+      if (from === to || !items[from] || !items[to] || items[from].getId() < 0) return;
+      tracked.delete(items[from]);
+      tracked.delete(items[to]);
+    } else if (inputs.has(packet.itemId) && ["inventory_use_on", "item_on_object", "item_on_npc"].includes(packet.type)) {
+      clicks.set(player, offer(player, packet.itemId, packet.slot));
+    }
+  }
+  api.onCustomEvent("player:input", inventoryInput);
+  function clicked({ player, itemId, itemSlot, slot = itemSlot }) {
+    const click = clicks.get(player);
+    clicks.delete(player);
+    if (!click) return offer(player, itemId, slot);
+    return click.id === itemId && click.slot === slot && click.valid() ? click : null;
+  }
+  /** Takes the item offered from `slot`; false, and no other copy goes, when it is no longer there. */
+  function takeFrom(player, slot, id) {
+    if (!inSlot(player, slot, id)) return false;
+    inventory(player).deleteAtSlot(slot);
+    return true;
+  }
   /** Swaps an item in its own slot (the capture's objs updates keep the slot). */
-  function replaceInSlot(player, fromId, toId) {
+  function replaceInSlot(player, fromId, toId, slot = slotOf(player, fromId)) {
     const inv = inventory(player);
-    const items = inv.getItems();
-    const slot = items.findIndex((item) => item && item.getId() === fromId);
-    if (slot < 0) return false;
+    if (!inSlot(player, slot, fromId)) return false;
     inv.set(slot, new Item(toId, 1));
     inv.refreshItems();
     return true;
@@ -332,7 +368,7 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
-    has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
+    has, wearing, owns, freeSlots, give, take, takeFrom, slotOf, inSlot, offer, clicked, takeEverywhere, replaceInSlot, heldRabbit,
     guard, mesbox, itemBox,
     later, present, whenClear, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, minimap, run, questComplete, walkNpc,
   };

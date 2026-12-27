@@ -42,7 +42,7 @@ module.exports = function createGuard(api) {
   /** Whether the player has died, left or been moved since, or a chatbox that is not the talk's or a window is up. */
   function over(player, talk) {
     const sender = player.getPacketSender();
-    return player.isRegistered() === false || taken(player) || player.getForceMovement() != null
+    return (talk.valid && !talk.valid()) || player.isRegistered() === false || taken(player) || player.getForceMovement() != null
       || player.getTeleportSerial() !== talk.serial
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner)
       || covered(player);
@@ -99,8 +99,9 @@ module.exports = function createGuard(api) {
    * Plays `{ page, variant }`; false when there is none. `select` narrows its steps, and `then` runs once the last of them has
    * been continued.
    */
-  function play(player, npcId, variant, { select, npc = null, then } = {}) {
+  function play(player, npcId, variant, { select, npc = null, then, valid } = {}) {
     const talk = begin(player);
+    talk.valid = valid;
     talk.npc = npc;
     // The last step ends the talk itself: the transcript's own end would close every interface the player has open.
     const finish = { type: "play", play: () => { end(player, talk, then); return []; } };

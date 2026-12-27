@@ -649,7 +649,8 @@ test("a death before the catapult fires ends the shot: the bomb is back and a la
 
 test("a logout while the bribed guard is away gives the rabbit back, as he is back on login", async (t) => {
   const f = actor(t, "catapult", { stage: 11, items: [ITEM.RABBIT], spawn: NPC.LAZY_GUARD });
-  h.PM.emitCustomEvent("regicide:guard-bribed", { player: f.player });
+  await h.talk(f, f.npc);
+  await finish(f);
   h.ticks(f, 3);
   assert.equal(count(f, ITEM.RABBIT), 0);
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
@@ -742,3 +743,19 @@ for (const [name, id, stage, given, bits] of [["pendant", ITEM.PENDANT, 5, /^You
     assert.equal(count(full, id), 1);
   });
 }
+
+for (const replacement of [false, true]) test(`Lathas rejects a ${replacement ? "replacement" : "returned"} message and accepts a fresh talk`, async (t) => {
+  const f = actor(t, "lathas", { stage: 14, spawn: NPC.LATHAS, items: [ITEM.IORWERTHS_MESSAGE, ITEM.IORWERTHS_MESSAGE] });
+  await h.talk(f, f.npc);
+  assert.ok(h.shown(f));
+  await f.connection.dispatch([{ type: "inventory_move", from: 0, to: 8 }, { type: "inventory_move", from: replacement ? 1 : 8, to: 0 }]);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 14);
+  assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 2);
+  assert.ok(!f.said.some(({ text }) => text.startsWith("Anyway, I'll send word")));
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.equal(h.stage(f), 15);
+});

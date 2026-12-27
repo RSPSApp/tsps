@@ -337,7 +337,9 @@ function register(api, common) {
   const handingIn = new WeakMap();
   const stillThere = (player) => handingIn.get(player)?.() === true && player.getForceMovement() == null;
   function handIn(player) {
-    common.take(player, ITEM.IORWERTHS_MESSAGE);
+    const message = offered.get(player);
+    if (!message?.valid() || !common.takeFrom(player, message.slot, message.id)) return;
+    offered.delete(player);
     // Wiki (Regicide): a crystal pendant still held or banked is removed at the end.
     common.takeEverywhere(player, ITEM.PENDANT);
     handingIn.set(player, staying(player));
@@ -352,6 +354,9 @@ function register(api, common) {
   const finishHandIn = (player) => { if (stillThere(player)) complete(player); };
   api.onPlayerLogout(({ player }) => finishHandIn(player));
   settleAtShutdown(api, finishHandIn);
+
+  /** The item backing this conversation, until it is consumed or the talk ends. */
+  const offered = new WeakMap();
 
   let effects = null;
   function table() {
@@ -386,7 +391,7 @@ function register(api, common) {
     // The Chemist: t2599.
     add(SHOWN, lineOf(V.CHEMIST, /^You'll also need plenty of coal/), (player) => common.setFlag(player, "CHEMIST_CHAT"));
     // The catapult guard: t4405 (Catapult's fade).
-    add(AFTER, lineOf(V.BRIBE, /^You cooked me a rabbit!/), (player) => api.emitCustomEvent("regicide:guard-bribed", { player }));
+    add(AFTER, lineOf(V.BRIBE, /^You cooked me a rabbit!/), (player) => api.emitCustomEvent("regicide:guard-bribed", { player, offered: offered.get(player) }));
     // Arianwyn: t4770.
     // Stage 14 as the line shows (t4770); she leaves once it is continued (t4772), or closed any other way.
     add(SHOWN, lineOf(V.ARIANWYN, /^Deliver your message, act normal/), at(STAGE.SCROLL, (player) => {
@@ -617,8 +622,14 @@ function register(api, common) {
   ]);
   /** Plays `{ page, variant }`, or the part of it `select` takes. */
   function converse(player, npcId, own, npc = null, select) {
+    offered.delete(player);
+    const id = own.variant === V.LATHAS_END ? ITEM.IORWERTHS_MESSAGE
+      : own.variant === V.BRIBE ? common.heldRabbit(player) : null;
+    const item = id && common.offer(player, id);
+    if (item) offered.set(player, item);
+    const valid = () => offered.get(player)?.valid() ?? true;
     const [step, scene] = select ? [] : SCENES.get(own.variant) ?? [];
-    if (!scene) return guard.play(player, npcId, own, { select, npc });
+    if (!scene) return guard.play(player, npcId, own, { select, npc, valid });
     const upTo = (list) => list.slice(0, list.findIndex(({ id }) => id === step));
     return guard.play(player, npcId, own, { select: upTo, npc, then: () => scene(player, npc) });
   }
@@ -632,11 +643,13 @@ function register(api, common) {
    * guard"), then his answer and the hand-over as the bribe's rabbit branch has them (t4400-t4405).
    * Ours: joining the two; the Wiki's transcript stops at the player's line.
    */
-  function rabbitOnGuard(player, npc) {
+  function rabbitOnGuard(player, npc, rabbit) {
     const branch = flat(steps(V.BRIBE)).find((entry) => entry.id === STEP.RABBIT)?.steps ?? [];
     const answer = branch.slice(branch.findIndex((entry) => entry.type === "line"));
     const select = () => [...steps(V.RABBIT), ...answer];
-    return play(player, npc?.getId?.() ?? NPC.LAZY_GUARD, V.RABBIT, npc, select);
+    const played = play(player, npc?.getId?.() ?? NPC.LAZY_GUARD, V.RABBIT, npc, select);
+    offered.set(player, rabbit);
+    return played;
   }
   /** The fight's overhead (t1696) as the dump writes it. */
   const guardShout = () => flat(steps(V.GUARD_FIGHT)).find((step) => step.type === "line")?.text;

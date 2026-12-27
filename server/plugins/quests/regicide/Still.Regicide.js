@@ -213,10 +213,10 @@ function register(api, common, { random = Math.random } = {}) {
     if (box && common.guard.clear(player)) common.itemBox(player, ITEM.BARREL_NAPHTHA, "You get a barrel of naphtha from the still.");
   }
 
-  function fill(player) {
+  function fill(player, slot) {
+    if (!common.takeFrom(player, slot, ITEM.BARREL_TAR)) return;
     common.setFlag(player, "HAD_TAR");
     common.message(player, "You add the coal tar to the still.");
-    common.take(player, ITEM.BARREL_TAR);
     common.give(player, ITEM.BARREL);
     open(player);
   }
@@ -233,7 +233,7 @@ function register(api, common, { random = Math.random } = {}) {
     if (!player || objectId !== LOC.STILL || itemId !== ITEM.BARREL_TAR) return;
     event.handled = true;
     if (common.flag(player, "HAD_TAR")) return open(player);
-    fill(player);
+    if (common.clicked(event)) fill(player, event.itemSlot);
   }
 
   api.onObjectInteraction(objectInteraction);

@@ -219,6 +219,7 @@ function forget(player) {
 }
 
 module.exports = {
+  ATTR_SETTINGS,
   LobbyParty,
   lobbyParties,
   stateOf,

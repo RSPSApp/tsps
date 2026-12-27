@@ -1024,6 +1024,8 @@ module.exports = function registerTombsLobby(api) {
   api.onInterfaceActionButton(MANAGEMENT_BUTTONS_UID, clickManagementButton);
   api.onInterfaceActionButton(MANAGEMENT_REWARD_INFO_UID, showRewardPotential);
   api.onInterfaceActionButton(MANAGEMENT_PRESETS_UID, clickPreset);
+  // The board itself: live fills a new party with the invocations last set.
+  api.persistAttribute(Parties.ATTR_SETTINGS, null);
   api.persistAttribute("toa:invocation-presets", Array.from({ length: 5 }, () => [0, 0, 0]));
   api.persistAttribute("toa:completions");
   api.persistAttribute(ATTR_WARNED, 0);

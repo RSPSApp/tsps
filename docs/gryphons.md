@@ -52,7 +52,11 @@ The dire gryphon (14859), the superior, has the same special from 40 kg, and thr
 
 Troubled Tortugans' lair Gryphon (15009) has the ordinary gryphon's knockback (Wiki: Troubled Tortugans,
 "Tracking the attacker"); its recording shows none, so its numbers are the ordinary gryphon's. In its
-private lair a throw or a shove stops at the lair's edge.
+private lair a throw or a shove stops at the lair's edge. The same Wiki section says standing next to a
+wall with Protect from Melee on avoids all damage in this fight, so a throw a wall stops on its first
+step does no damage (a 0 hit) while the prayer is on; in the open, or without the prayer, it hurts as
+ever. No recording shows a player with a wall behind them, so this follows the Wiki. Ours: "next to a
+wall" is read as a throw that cannot move the player at all; one stopped after a tile or two hurts.
 
 ## Not covered
 

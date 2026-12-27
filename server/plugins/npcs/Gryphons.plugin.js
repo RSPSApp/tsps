@@ -10,6 +10,9 @@
  * whoever misses the chance after all, and without a tortugan shield worn its melee is devastating.
  * Troubled Tortugans' lair Gryphon (15009) has the ordinary knockback (Wiki: Troubled_Tortugans,
  * "Tracking the attacker"); inside a private area (its quest lair) a throw or shove never leaves it.
+ * The same Wiki section says standing next to a wall with Protect from Melee on avoids all damage, so
+ * its throw does none when a wall stops it on the first step and the prayer is on at the hit (Ours:
+ * "next to a wall" read as a throw that cannot move the player at all; no recording shows it).
  */
 const Knockback = require("./gryphons/Knockback.Gryphons");
 
@@ -34,15 +37,23 @@ function insideArea(player) {
   return (tile) => !area || area.getBoundaries().some((boundary) => boundary.inside(tile));
 }
 
-/** Thrown from the gryphon's own (south-west) tile, not the middle of its body (recorded); the hit is a tick later. */
+/**
+ * Thrown from the gryphon's own (south-west) tile, not the middle of its body (recorded); the hit is a tick later.
+ * The lair Gryphon's throw against a wall does nothing to a player praying Protect from Melee (see above).
+ */
 function throwPlayer(npc, player, method, kind, message) {
   const at = npc.getLocation();
-  Knockback.throwBack(core, player, { centre: [at.getX(), at.getY()], allowed: insideArea(player), message });
+  const centre = [at.getX(), at.getY()];
+  const from = player.getLocation().clone();
+  const againstWall = npc.getId() === core.NpcIdentifiers.GRYPHON_3
+    && (from.getX() !== centre[0] || from.getY() !== centre[1]) && Knockback.landing(core, from, centre).to.equals(from);
+  Knockback.throwBack(core, player, { centre, allowed: insideArea(player), message });
   // Queued now, it would be dropped while the player is between tiles.
   Knockback.nextTick(core, () => {
     if (!player.isRegistered()) return;
+    const guarded = againstWall && core.PrayerHandler.isActivated(player, core.PrayerHandler.PROTECT_FROM_MELEE);
     core.CombatFactory.addPendingHit(new core.PendingHit(npc, player, method, {
-      delay: 0, damage: randomInt(kind.damage), rollAccuracy: false, handleAfterHitEffects: false, bypassProtectionPrayer: true,
+      delay: 0, damage: guarded ? 0 : randomInt(kind.damage), rollAccuracy: false, handleAfterHitEffects: false, bypassProtectionPrayer: true,
     }));
   });
 }

@@ -44,13 +44,13 @@ after(() => PM.emitServerShutdown({}));
 const tick = (n = 1) => { for (let i = 0; i < n; i++) core.World.process(); };
 const tiles = (location) => [location.getX(), location.getY()];
 
-/** The lair Gryphon fighting a light player; `area` puts both in a private area first. */
-function fight(t, { area = null } = {}) {
+/** The lair Gryphon fighting a light player; `area` puts both in a private area first, `gryphon` and `at` move them. */
+function fight(t, { area = null, gryphon = GRYPHON, at = PLAYER } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setUsername("lairgryphon");
   player.setAttribute("bot-skip-persistence", true);
-  player.setLocation(new core.Location(PLAYER.x, PLAYER.y, 0));
+  player.setLocation(new core.Location(at.x, at.y, 0));
   for (const skill of core.Skill.values()) {
     player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   }
@@ -77,7 +77,7 @@ function fight(t, { area = null } = {}) {
   record(player.getPacketSender(), "sendMessage", log.messages, (text) => text);
   record(player, "addTickHit", log.hits, (hit) => hit.getDamage());
 
-  const npc = PM.spawnNpc({ id: core.NpcIdentifiers.GRYPHON_3, x: GRYPHON.x, y: GRYPHON.y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true }, "LairGryphonTest");
+  const npc = PM.spawnNpc({ id: core.NpcIdentifiers.GRYPHON_3, x: gryphon.x, y: gryphon.y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true }, "LairGryphonTest");
   npc.setNeedsPlacement?.(false);
   if (area) area.add(npc);
   record(npc, "performAnimation", log.attacks, (animation) => (animation.getId() === SEQ_ATTACK ? SEQ_ATTACK : undefined));
@@ -122,6 +122,50 @@ test("a throw never leaves the player's private area: its edge stops them", (t) 
   const at = f.untilAttack(5);
   assert.deepEqual(f.log.messages.at(-1), [at, Knockback.DATA.throw.message], "the knockback, all the same");
   assert.deepEqual(tiles(f.player.getLocation()), [PLAYER.x, PLAYER.y]);
+  tick();
+  assert.deepEqual(f.log.hits.at(-1), [at + 1, Knockback.DATA.knockback.damage[0]]);
+});
+
+/** Puts Protect from Melee on. */
+function protect(player) {
+  const { PrayerHandler } = core;
+  PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.PROTECT_FROM_MELEE);
+  assert.equal(PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE), true, "Protect from Melee on");
+}
+
+/** A player on the lair's west edge, the Gryphon just east of them: its throw west runs into the wall at once. */
+const WALL = { gryphon: { x: FLOOR.minX + 1, y: 8873 }, at: { x: FLOOR.minX, y: 8873 } };
+
+test("against a wall with Protect from Melee on, the lair Gryphon's throw does no damage (Wiki: Troubled Tortugans)", (t) => {
+  const start = new core.Location(WALL.at.x, WALL.at.y, 0);
+  assert.ok(Knockback.landing(core, start, [WALL.gryphon.x, WALL.gryphon.y]).to.equals(start), "a wall right behind the player");
+  const f = fight(t, WALL);
+  protect(f.player);
+  f.untilAttack(4);
+  f.player.getCombat().attack(f.npc);
+  const at = f.untilAttack(5);
+  assert.deepEqual(f.log.messages.at(-1), [at, Knockback.DATA.throw.message], "the knockback, all the same");
+  assert.deepEqual(tiles(f.player.getLocation()), [WALL.at.x, WALL.at.y], "not moved");
+  tick();
+  assert.deepEqual(f.log.hits.at(-1), [at + 1, 0], "no damage");
+});
+
+test("in the open, Protect from Melee does not stop the lair Gryphon's throw from hurting", (t) => {
+  const f = fight(t);
+  protect(f.player);
+  f.untilAttack(4);
+  f.player.getCombat().attack(f.npc);
+  const at = f.untilAttack(5);
+  assert.ok(f.player.getLocation().getX() < PLAYER.x, "thrown");
+  tick();
+  assert.deepEqual(f.log.hits.at(-1), [at + 1, Knockback.DATA.knockback.damage[0]]);
+});
+
+test("against a wall without the prayer, the throw still hurts", (t) => {
+  const f = fight(t, WALL);
+  f.untilAttack(4);
+  f.player.getCombat().attack(f.npc);
+  const at = f.untilAttack(5);
   tick();
   assert.deepEqual(f.log.hits.at(-1), [at + 1, Knockback.DATA.knockback.damage[0]]);
 });

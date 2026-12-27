@@ -49,7 +49,9 @@ Newest first.
   refusal line; no source has its own ([gryphons.md](../../gryphons.md#the-caves)).
 - **fixed** The lair gryphon had no knockback special (OSRS Wiki, Troubled Tortugans, "Tracking
   the attacker"). It now has the ordinary gryphon's ([gryphons.md](../../gryphons.md)); the capture
-  shows none, so how often and how hard are the ordinary gryphon's.
+  shows none, so how often and how hard are the ordinary gryphon's. A throw that a wall stops on its
+  first step does no damage while Protect from Melee is on, as the same Wiki section advises; no
+  capture shows it.
 - **fixed** The journal from stage 36 on was our own text. It now has the Wiki's words
   (Transcript:Troubled_Tortugans/Journal), broken where live breaks lines; no capture has those pages.
 - **open** The cutscene's crewmate line ("Er... Problem over here, Captain!") is not played; the

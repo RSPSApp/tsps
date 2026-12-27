@@ -405,7 +405,15 @@ function register(api, common) {
 
   function handleLine(request) {
     const { player } = request;
-    if (!player || !ours(request)) return;
+    if (!player) return;
+    if (!ours(request)) {
+      // The temple greeting belongs to Koftik's own page (2968 t3988), including after Regicide.
+      if (request.playing?.page === KOFTIK_PAGE && request.playing.variant === KOFTIK_AFTER
+          && request.step?.npc === "Hello [player name]. How's things?") {
+        request.expression = LINES[`Koftik|${request.step.npc}`];
+      }
+      return;
+    }
     const own = typeof request.step?.player === "string";
     const text = String(request.text ?? "");
     const speaker = request.step?.speaker ?? request.definition?.getName?.();
@@ -414,13 +422,13 @@ function register(api, common) {
       const head = HEAD[speaker] ?? (GROUP.has(clicked) ? clicked : undefined);
       if (head != null) request.speakerId = head;
     }
-    const key = own ? `player|${text}` : `${speaker}|${text}`;
-    const anim = LINES[key] ?? (own ? undefined : LINES[`Tyras guard|${text}`]);
+    // The record's own words: a shown line has "[player name]" filled in (t2198), which the tables keep.
+    const raw = request.step?.text ?? request.step?.npc ?? request.step?.player;
+    const said = own ? "player" : speaker;
+    const anim = LINES[`${said}|${text}`] ?? LINES[`${said}|${raw}`] ?? (own ? undefined : LINES[`Tyras guard|${text}`]);
     if (Number.isInteger(anim)) request.expression = anim;
     const { SHOWN, AFTER } = table();
     for (const [map, slot] of [[SHOWN, "before"], [AFTER, "after"]]) {
-      // The table holds the record's own words; a shown line has "[player name]" filled in (t2198).
-      const raw = request.step?.text ?? request.step?.npc ?? request.step?.player;
       const runs = map.get(text) ?? (typeof raw === "string" ? map.get(raw) : undefined);
       if (!runs) continue;
       const earlier = request[slot];

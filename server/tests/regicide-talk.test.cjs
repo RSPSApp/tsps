@@ -7,7 +7,7 @@ const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
-const AT = { koftik: [2012, 4713, 1], chemist: [2934, 3207, 0], hining: [2186, 3150, 0], tent: [2186, 3146, 0],
+const AT = { exit: [2311, 3216, 0], koftik: [2012, 4713, 1], chemist: [2934, 3207, 0], hining: [2186, 3150, 0], tent: [2186, 3146, 0],
   lathas: [2579, 3292, 1], road: [2600, 3297, 0], iorwerth: [2205, 3252, 0], tracker: [2242, 3150, 0],
   catapult: [2183, 3188, 0], swamp: [2262, 3128, 0] };
 const NPC = { KOFTIK: 3413, CHEMIST: 1146, HINING: 3437, LATHAS: 9228, MESSENGER: 3439, IORWERTH: 638, TRACKER: 889, LAZY_GUARD: 1114, ARIANWYN: 3432 };
@@ -133,6 +133,69 @@ test("Lathas starts it on Yes, with the start message as the player's next line 
   assert.ok(texts(f).some((text) => /You've started a new quest: .*Regicide/.test(text)));
   assert.ok(texts(f).some((text) => /\|Very well\. Anything else I should know\?$/.test(text)), "the player's line after Yes");
   assert.ok(heads(f).includes(9228), "if_setnpchead kinglathas");
+});
+
+test("each head moves as live's does, a line with the player's name in it too (8085 t1162-t1173, t2185, t2468)", async (t) => {
+  /** Talks to `npc` and returns the head's animation with each line shown until `last`. */
+  const heads = async (where, stage, npc, last, picks, extra = {}) => {
+    const f = actor(t, where, { stage, spawn: npc, ...extra });
+    const sender = f.player.getPacketSender(), original = sender.sendInterfaceAnimation.bind(sender), sent = [];
+    sender.sendInterfaceAnimation = (uid, anim) => { sent.push(typeof anim === "number" ? anim : anim.getId()); return original(uid, anim); };
+    await h.talk(f, f.npc);
+    await until(f, last, picks);
+    return sent;
+  };
+  assert.deepEqual((await heads("lathas", 1, NPC.LATHAS, "I assume you have a plan?", ["I assume you have a plan?"])).slice(0, 3), [589, 590, 567]);
+  assert.deepEqual((await heads("iorwerth", 3, NPC.IORWERTH, "Ahh... ")).slice(0, 2), [589, 590], "Hello there, I'm ...; Ahh... ...");
+  assert.equal((await heads("tracker", 4, NPC.TRACKER, "No I'm "))[2], 589, "No I'm ...!");
+  assert.equal((await heads("iorwerth", 11, NPC.IORWERTH, "Good day ", undefined, { bits: 1 << 15, items: [ITEM.BOOK] }))[1], 589, "Good day ... (8085 t3271, bc56 t5237)");
+});
+
+test("every named line uses the recorded speaker, words and head, including calm defaults", async (t) => {
+  const expected = {
+    "Arianwyn|Are you the human by the name [player name]?": 588,
+    "Koftik|Hello [player name]. How's things?": 567,
+    "Lord Iorwerth|Ahh... [player name]. Welcome to Tirannwn. I understand you've been sent here to rid us of that criminal Tyras. I offer my full support.": 590,
+    "Lord Iorwerth|Good day [player name]. Have you had any luck with that book?": 589,
+    "Lord Iorwerth|Good day [player name]. How may I help you now?": 588,
+    "Lord Iorwerth|[player name] how goes your search... Any luck hunting down that brigand?": 555,
+    "Morvran|Are you the human by the name of [player name]?": 592,
+    "player|Hello there, I'm [player name]. Your scouts said that I should come and see you.": 589,
+    "player|No I'm [player name]! Lord Iorwerth said you might be able to help me.": 589,
+  };
+  const lines = require("../plugins/quests/regicide/data/lines.json").lines;
+  assert.deepEqual(Object.fromEntries(Object.entries(lines).filter(([key]) => key.includes("[player name]"))), expected);
+  const seen = new Set();
+  for (const [where, stage, spawn, bits, items] of [
+    ["iorwerth", 3, NPC.IORWERTH], ["iorwerth", 5, NPC.IORWERTH], ["iorwerth", 10, NPC.IORWERTH],
+    ["iorwerth", 11, NPC.IORWERTH, 1 << 15, [ITEM.BOOK]], ["tracker", 4, NPC.TRACKER],
+    ["koftik", 15, NPC.KOFTIK], ["exit", 2, null, 2], ["road", 13, null, 0, [ITEM.IORWERTHS_MESSAGE]],
+  ]) {
+    const f = actor(t, where, { stage, spawn, bits, items });
+    const sender = f.player.getPacketSender(), send = sender.sendInterfaceAnimation.bind(sender);
+    let animation;
+    sender.sendInterfaceAnimation = (uid, anim) => { animation = typeof anim === "number" ? anim : anim.getId(); return send(uid, anim); };
+    if (spawn) await h.talk(f, f.npc);
+    else if (where === "exit") login(f);
+    else {
+      f.player.moveTo(new core.Location(2603, 3297, 0));
+      h.tick(f);
+      await h.dispatch(f, { type: "move", worldX: 2599, worldY: 3297, modifierFlags: 0, run: false });
+    }
+    for (let i = 0; i < 60; i++) {
+      const line = h.shown(f);
+      if (!line) { h.tick(f); continue; }
+      if (line.who === "menu") break;
+      const key = (line.who === "PLAYER" ? "player" : line.who) + "|" + line.text.replace(f.player.getDisplayName(), "[player name]");
+      if (key in expected) {
+        assert.equal(animation, expected[key], key);
+        seen.add(key);
+        if (!(stage === 3 && line.who === "PLAYER")) break;
+      }
+      await h.continueLine(f);
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.keys(expected)));
 });
 
 test("without 10 Crafting Lathas's Yes is refused; 56 Agility is not needed to start (Wiki requirements)", async (t) => {

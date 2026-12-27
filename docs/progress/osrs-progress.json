@@ -41781,7 +41781,7 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Another weapon takes his last hitpoint: \"You can't kill Agrith-Naar except with Silverlight.\" a tick later, and he fights on (t267-268).",
+                      "Another weapon takes his last hitpoint: \"You can't kill Agrith-Naar except with Silverlight.\" a tick later, and he fights on (t267-268). He is given back 9 hitpoints: the boss bar has him at 0 at t267 and at 10 at t280 before any new hit, a blow of 11 ends him at t294, and he regains one every 20 ticks (t274 and t294 here). The Wiki says 12.",
                       "Silverlight takes it: he falls at t295 and is gone at t300.",
                       "He stands still from t13 to t22 with the player 5 to 15 tiles off. A pull cast at t14 from 15 tiles puts the player at 2720,4899, a tile east of his south-west one, at t23, and he goes after them: south-west on that tick, towards the tile they were taken from, then east (t24), south-east (t27), south (t28) and south-west (t30), with a cast at 4 tiles (t26). He strikes as the player steps beside him (t31-32) and neither walks nor casts while they stand on a corner (from t33; they step in again from t152). Fire Blast cast at t18 from 13 tiles hits at t26."
                     ],
@@ -41790,13 +41790,13 @@
                 ],
                 "uncovered": [
                   "Clicks held in the escort, the first ritual's end and the summoning, and what a death, a move, a shove, a logout, another chat, a window or another feature's fade there leaves: our choice, no public recording. So are the waits of Denath's call, an arrival, Tanya's death and the Darklight boxes for a chat or window to close.",
-                  "The last hitpoint taken by recoil, poison or another player's blow (judged by the summoner's sword and place), and a player who dies with him: our choice. The message from too far away and his 12 hitpoints follow main's own capture and the Wiki.",
+                  "The last hitpoint taken by recoil, poison or another player's blow (judged by the summoner's sword and place), and a player who dies with him: our choice. The message from too far away follows main's own capture and the Wiki; that he is given back 9 there too, as without Silverlight, is inferred from e188f12e.",
                   "Not settled: Father Badden and Father Reen arrive after 32 and 22 ticks, one sample each in main's own capture. In both public recordings an open talk hides their own time, and 20, as for the golem, would fit as well.",
                   "Not settled: whether the pull or the distance starts Agrith-Naar walking, a cast at 3 tiles, and later pulls. Without a pull he stands where he was summoned (e188f12e t13-22 and the Wiki); db1de8c7 has no pull and the player beside him throughout.",
                   "Inferences of the fight: what he casts takes effect a tick for every 20 cycles of its projectile, rounded down (samples: the grab at 196 cycles after 9 ticks, Fire Blast at 176 after 8, both e188f12e, and nine at 56 after 2, db1de8c7); he casts at 32 tiles (the longest recorded is 15); after a pull he walks up without a cast within 2 tiles (one at 4, none at 2, nothing at 3); a grab answers every attack out of melee against Protect from Magic (the Wiki; one recorded, that player's prayers unknown).",
-                  "Whether he hits is main's roll from levels and equipment. Recorded: 10 of 25 Fire Blasts and 6 of 15 blows, for 1 to 10, the Wiki's most. The 12 hitpoints given back are the Wiki's; e188f12e's last blow after them shows 11 (t294), unexplained.",
+                  "Whether he hits is main's roll from levels and equipment. Recorded: 10 of 25 Fire Blasts and 6 of 15 blows, for 1 to 10, the Wiki's most. The Wiki's 12 hitpoints given back are not followed: one recording, e188f12e t267-294, has 9.",
                   "After a pull the server ends his fight for that tick and he turns on the player again a tick later; under him he tries one straight side at random a tick, and red X holds him there: main's rules, not recorded for him.",
-                  "His health bar stands at 0 at the unarmed last blow (e188f12e t267); ours may show 12 at once and was not checked in a client.",
+                  "His health bar stands at 0 at the unarmed last blow (e188f12e t267); ours may show 9 at once and was not checked in a client.",
                   "Hits of 1 in Uzer during the sandstorm (6fda120d t4387, t4419, t4424, t4435; db1de8c7 t14002, t14032, t14229) are not explained and not sent. One of them closes an open box.",
                   "Varbit 12393 (busy) and client script 5931 around the scenes (6fda120d t2776, db1de8c7 t13181) are not sent. The Fire Blast on Matthew sounds 155 for the player alone (db1de8c7 t14311); ours is an area sound. Live fades back in three or four ticks after the escort's box and ours after two.",
                   "Matthew's bones are public with 299 ticks to go in the recordings; here they lie for the player alone first."

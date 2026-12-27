@@ -227,7 +227,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const VARBIT_QUEST_FINISHED = 125;
 
   const COMBAT_XP = 10000;
-  const DEMON_HP_ON_REGEN = 12;
+  /** Rev 243, e188f12e: 0 at t267, 10 at t280 with one regained, and an 11 kills him at t294 with two. The Wiki says 12. */
+  const DEMON_HP_ON_REGEN = 9;
 
   const HELPERS_ATTRIBUTE = "quest.shadow_of_the_storm.helpers";
   const KILN_ATTRIBUTE = "quest.shadow_of_the_storm.kiln";
@@ -3223,7 +3224,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   /**
    * His last hitpoint, whatever took it: a blow, a spell, poison, recoil, Vengeance. He is his summoner's, so the
-   * summoner alone answers for it. The Wiki: Silverlight equipped and in melee distance, or his health is restored to 12.
+   * summoner alone answers for it. The Wiki: Silverlight equipped and in melee distance, or he is given
+   * hitpoints back (DEMON_HP_ON_REGEN).
    */
   function handleAgrithNaarBeforeDeath(event) {
     const npc = event.npc;

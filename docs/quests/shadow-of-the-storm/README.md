@@ -128,9 +128,9 @@ Fire Blast is launched at 51 and lands at 46 + 10 a tile, as the capture's proje
 nearest of his tiles (e188f12e 18: 176 from 13; db1de8c7 14326: 66 from 2, 14338: 56 from 1). The grab flies the same way (e188f12e 14: 196 from 15).
 A landed blast shows 128 with fireblast_hit (156) as it lands (2513); a miss splashes, 85 with
 spellfail (227) and no hitsplat (2235 and 42 more). The cast sound 155 is an area sound. The Wiki's
-rules decide the rest: Telekinetic Grab against Protect from Magic out of melee, his hitpoints back to
-12 for a last blow out of melee or without Silverlight, whatever lands it (recoil and poison too; another player's
-blow is judged by the summoner's sword and place, which is ours).
+rules decide the rest: Telekinetic Grab against Protect from Magic out of melee, and hitpoints given back
+for a last blow out of melee or without Silverlight, whatever lands it (recoil and poison too; another player's
+blow is judged by the summoner's sword and place, which is ours). How many is recorded: 9, where the Wiki says 12.
 
 - He stands where he was summoned until he has pulled the player (e188f12e 13-22, the player 5 to 15 tiles off; the
   Wiki's north-western torch safespot). A pull puts the player on the tile east of his south-west one, under him
@@ -152,7 +152,7 @@ blow is judged by the summoner's sword and place, which is ours).
 | Grab | at every attack out of melee against Protect from Magic (the Wiki) | one, e188f12e 14; the prayers of that player are not in the recording |
 | Reach of his casts | 32 tiles, the whole room (ours) | 15 tiles, e188f12e 14 |
 | Walks up without casting | within 2 tiles, after a pull (ours) | cast at 4 (e188f12e 26), none at 2 (27-30), nothing at 3 |
-| Hitpoints given back | 12 (the Wiki, and the user's capture) | e188f12e 267; its last blow then shows 11 (294), unexplained |
+| Hitpoints given back | 9 (the Wiki says 12) | one, e188f12e 267-294: the boss bar has him at 0 at 267 and at 10 at 280, before any new hit, and a blow of 11 ends him at 294. He regains one every 20 ticks (274 and 294 here), so he was given 9 |
 
 - Ours: after a pull his fight stops for that tick and he turns on the player again a tick later, for one moved in a tick cannot be
   fought in it. If the step towards their old tile is blocked he takes none. While the player is under him he tries one of
@@ -170,7 +170,7 @@ blow is judged by the summoner's sword and place, which is ours).
   the first (e188f12e 295-300, db1de8c7 14467-14472). Ours: with another chat or window up as he falls (a level-up box,
   a bank) the boxes wait until it is gone, for one who has not left; the journal has him slain from stage 124 on and says to
   take Darklight off for the talk that ends the quest (the Wiki). Live's health bar
-  stands at 0 at the unarmed blow (e188f12e 267); ours may show 12 at once and was not checked in a client.
+  stands at 0 at the unarmed blow (e188f12e 267); ours may show 9 at once and was not checked in a client.
 
 ## Uzer during the storm (stages 90-110)
 
@@ -237,7 +237,7 @@ transcript returns to his opening question.
 - Denath's call, a helper's arrival and the falling rocks are for one who is there: the first two wait for any chat, window,
   shove or teleport to be over, the rocks pass over them.
 - A sword on the ground counts as lost, a tome on the ground does not.
-- One who falls with Agrith-Naar has not beaten him: he is restored to 12 with no message.
+- One who falls with Agrith-Naar has not beaten him: he is given back the same 9 hitpoints with no message.
 - The journal at stages 30, 50, 70, 80, 100, 124 and after the quest (the capture opens it at 10, 20, 40, 60,
   90 and 120).
 - Another feature's fade over a cutscene, or in the place of the escort's own, ends it and is left as it is.

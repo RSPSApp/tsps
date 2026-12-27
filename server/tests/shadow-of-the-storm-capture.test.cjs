@@ -839,7 +839,7 @@ function landHit(attacker, target, damage) {
   target.getCombat().getHitQueue().addPendingHit(hit, 0);
 }
 
-test("t2709 and the Wiki: the last hitpoint off with the player out of melee: 'Silverlight's power can't affect...' and back to 12", async (t) => {
+test("t2709 and e188f12e t267-t294: the last hitpoint off with the player out of melee: 'Silverlight's power can't affect...' and back to 9", async (t) => {
   const f = secondActor(t, S.READY);
   await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
   const demon = [...h.core.World.getNpcs()].find((n) => n?.getOwner?.() === f.player && n.getRealId() === N.AGRITH_NAAR);
@@ -850,7 +850,7 @@ test("t2709 and the Wiki: the last hitpoint off with the player out of melee: 'S
   demon.setHitpoints(3);
   landHit(f.player, demon, 3);
   h.ticks(f, 3);
-  assert.equal(demon.getHitpoints(), 12);
+  assert.equal(demon.getHitpoints(), 9);
   assert.ok(demon.isRegistered(), "he lives on");
   assert.deepEqual(texts(f).filter((text) => text.startsWith("Silverlight")), ["Silverlight's power can't affect Agrith-Naar from this far away."]);
   assert.equal(stage(f), S.SUMMONED);

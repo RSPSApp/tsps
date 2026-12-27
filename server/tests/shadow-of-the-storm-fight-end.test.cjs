@@ -67,13 +67,14 @@ test("whatever takes his last hitpoint beside a player with Silverlight: he fall
   });
 });
 
-test("without Silverlight in hand he is back at 12 hitpoints, with the recorded message the tick after", async () => {
+// e188f12e t267-t294: the boss bar has him at 0, at 10 by t280 with one hitpoint regained, and an 11 ends him at t294 with two.
+test("without Silverlight in hand he is back at 9 hitpoints, with the recorded message the tick after", async () => {
   for (const held of [0, I.RUNE_SCIMITAR]) for (const [name, land] of Object.entries(BLOWS)) await each(async (t) => {
     const { f, demon } = fight(t, { weapon: held });
     f.player.getInventory().adds(I.SILVERLIGHT_2, 1);
     demon.setHitpoints(4);
     land(f, demon);
-    const back = until(f, () => demon.getHitpoints() === 12);
+    const back = until(f, () => demon.getHitpoints() === 9);
     assert.ok(back >= 0, `${name}: ${demon.getHitpoints()}`);
     tick(f, 2);
     assert.deepEqual(said(f), [UNARMED], name);
@@ -88,12 +89,12 @@ test("without Silverlight in hand he is back at 12 hitpoints, with the recorded 
   });
 });
 
-test("from too far away he is back at 12 hitpoints whatever took the last one, with that message only", async () => {
+test("from too far away he is back at 9 hitpoints whatever took the last one, with that message only", async () => {
   for (const [name, land] of Object.entries(BLOWS)) await each(async (t) => {
     const { f, demon } = fight(t, { far: true });
     demon.setHitpoints(4);
     land(f, demon);
-    assert.ok(until(f, () => demon.getHitpoints() === 12) >= 0, name);
+    assert.ok(until(f, () => demon.getHitpoints() === 9) >= 0, name);
     tick(f, 6);
     assert.deepEqual(said(f), [FAR], name);
     assert.equal(h.stage(f), S.SUMMONED, name);

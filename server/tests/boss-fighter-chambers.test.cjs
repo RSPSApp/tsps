@@ -1,0 +1,175 @@
+// The Chambers of Xeric as the boss fighter plays them: turned rooms, the crabs' orb, latecomers and the way to the chest.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { boot } = require("./helpers/scenario.cjs");
+const Crabs = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Crabs.BotScripts");
+const Errand = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Errand.BotScripts");
+const Frame = require("../plugins/bots/bot-scripts/boss-fighter/raid/Frame.BotScripts");
+const Olm = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Olm.BotScripts");
+const Prayers = require("../plugins/bots/bot-scripts/pvp-fighter/Prayers.BotScripts");
+
+let facts;
+let Thieving;
+let templateTile;
+
+test.before(async () => {
+  const core = await boot();
+  require("../plugins/minigames/cox/Shared.ChambersOfXeric").bind({ core, emitCustomEvent() {} });
+  facts = require("../plugins/minigames/cox/Facts.ChambersOfXeric").bossFight(core).chambers;
+  Thieving = require("../plugins/minigames/cox/Thieving.ChambersOfXeric");
+  ({ templateTile } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk").shared);
+});
+
+const key = ({ x, y }) => `${x},${y}`;
+
+test("a turned room is seen as it lies on the map, and what is clicked in it is turned back", () => {
+  for (let rotation = 0; rotation < 4; rotation++) {
+    const here = { x: 9003, y: 1702, z: 0 };
+    const on = { x: 3281, y: 5250, z: 1, rotation };
+    const clicks = [];
+    const read = { getTemplateTile: () => on, getPlayer: () => ({ ...here }), getNearbyNpcs: () => [{ id: 7, size: 3, x: here.x + 4, y: here.y + 2 }] };
+    const sdk = { client: Object.freeze({ read, queries: {}, write: { walk: (x, y) => clicks.push({ x, y }) } }) };
+    const frame = Frame.frameOf(sdk.client);
+    assert.equal(frame.z, 1);
+    for (const at of [{ x: 9003, y: 1702 }, { x: 9010, y: 1699 }, { x: 8990, y: 1720 }]) assert.deepEqual(frame.toHere(frame.toMap(at)), at, `quarter turns: ${rotation}`);
+    // Turned clockwise, what lies north on the map lies east, south and west here.
+    const north = frame.toHere({ x: on.x, y: on.y + 1 });
+    assert.deepEqual([north.x - here.x, north.y - here.y], [[0, 1], [1, 0], [0, -1], [-1, 0]][rotation]);
+    const { client } = Frame.turned({ sdk }, frame).sdk;
+    const [npc] = client.read.getNearbyNpcs();
+    // Its south-west tile on the map is the lowest of all the tiles it stands on.
+    const tiles = [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => frame.toMap({ x: here.x + 4 + dx, y: here.y + 2 + dy })));
+    assert.deepEqual([npc.x, npc.y], [Math.min(...tiles.map(({ x }) => x)), Math.min(...tiles.map(({ y }) => y))]);
+    client.write.walk(on.x, on.y + 5);
+    assert.deepEqual(clicks, [{ x: here.x + 5 * (north.x - here.x), y: here.y + 5 * (north.y - here.y) }]);
+  }
+});
+
+test("the client's read of a turned room's tile is the one the raid turned there", () => {
+  const { rotateRoomTile } = require("../plugins/minigames/cox/Map.ChambersOfXeric");
+  const [chunkX, chunkY, plane] = [410, 656, 1];
+  for (let rotation = 0; rotation < 4; rotation++) {
+    const instance = [Array.from({ length: 13 }, () => Array(13).fill(-1))];
+    const region = { instance, regionX: 6, regionY: 6 };
+    const spots = [];
+    for (let x = 0; x < 32; x++) for (let y = 0; y < 32; y++) {
+      const [toX, toY] = rotateRoomTile(x, y, rotation);
+      instance[0][toX >> 3][toY >> 3] = (plane << 24) | ((chunkX + (x >> 3)) << 14) | ((chunkY + (y >> 3)) << 3) | (rotation << 1);
+      spots.push({ x, y, toX, toY });
+    }
+    for (const { x, y, toX, toY } of spots) {
+      const tile = { x: chunkX * 8 + x, y: chunkY * 8 + y, z: plane };
+      assert.deepEqual(templateTile({ region }, toX, toY, 0, true), { ...tile, rotation });
+      assert.deepEqual(templateTile({ region }, toX, toY, 0), rotation ? null : tile, "without asking for it a turned one is none");
+    }
+  }
+});
+
+/** The orb by itself: straight on, clockwise at each crab, until it reaches the crystal, a wall or nothing. */
+function orbReaches({ start, way, goal, crabs, open }) {
+  const ways = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+  let [at, dir] = [start, way];
+  for (let steps = 0; steps < 200; steps++) {
+    const next = { x: at.x + ways[dir][0], y: at.y + ways[dir][1] };
+    if (key(next) === key(goal)) return true;
+    if (crabs.has(key(next))) dir = (dir + 1) % 4;
+    else if (open(next)) at = next;
+    else return false;
+  }
+  return false;
+}
+
+test("the turns worked out for the orb bring it to the crystal", () => {
+  let found = 0;
+  let seed = 11;
+  const random = (below) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * below); };
+  for (let round = 0; round < 80; round++) {
+    const walls = new Set(Array.from({ length: 30 }, () => `${random(20)},${random(20)}`));
+    const [start, goal, way] = [{ x: random(20), y: random(20) }, { x: random(20), y: random(20) }, random(4)];
+    walls.delete(key(start));
+    const open = (at) => at.x >= 0 && at.y >= 0 && at.x < 20 && at.y < 20 && !walls.has(key(at)) && key(at) !== key(goal);
+    if (key(start) === key(goal)) continue;
+    for (const { turns } of Crabs.orbWays({ start, way, goal, others: new Set(), open }).slice(0, 5)) {
+      found += 1;
+      assert.ok(turns.length <= 3);
+      assert.ok(orbReaches({ start, way, goal, crabs: new Set(turns.map(key)), open }), `round ${round}: ${JSON.stringify(turns)}`);
+    }
+  }
+  assert.ok(found > 40, `only ${found} ways to check`);
+});
+
+test("a crab is lured from where it follows the player onto the tile", () => {
+  const open = ({ x, y }) => x >= 0 && y >= 0 && x < 20 && y < 20;
+  const free = () => true;
+  for (const [crab, spot] of [[{ x: 3, y: 3 }, { x: 9, y: 3 }], [{ x: 15, y: 12 }, { x: 10, y: 5 }], [{ x: 2, y: 17 }, { x: 2, y: 9 }]]) {
+    const to = Crabs.lureTo(crab, spot, { x: 10, y: 10 }, { open, free });
+    assert.ok(to, "there is a tile to lure it from");
+    const end = Crabs.followed(crab, to, open);
+    const again = Crabs.lureTo(end, spot, to, { open, free });
+    assert.ok(key(end) === key(spot) || key(Crabs.followed(end, again, open)) === key(spot), `${key(crab)} to ${key(spot)} by ${key(to)}`);
+  }
+});
+
+test("no more grubs are waited for than the chests give", () => {
+  const { grubs } = facts.rooms.thieving;
+  assert.equal(grubs.alone, Thieving.GRUB_CAP);
+  assert.ok(grubs.each <= Thieving.GRUB_CAP);
+});
+
+/** A stand-in for the bottom of the chambers with the raid done, the player on one side of the barrier. */
+function below(y, { chest = true } = {}) {
+  const { olm } = facts;
+  const did = [];
+  const x = olm.rewards.landing.x;
+  const me = { x, y, z: 0, index: 1, hitpoints: 99, maxHitpoints: 99 };
+  const locs = [{ id: olm.gate.loc, x, y: olm.gate.y, options: ["Pass", "Quick-pass"] }, ...(chest ? [{ id: olm.rewards.chest, x, y: olm.floor.maxY + 2, options: ["Search"] }] : [])];
+  const write = { walk: (...at) => did.push(["walk", ...at]), interactLoc: (atX, atY, id, option) => did.push([option, id]) };
+  const client = { read: { getPlayer: () => me, isInterfaceOpen: () => false, getNearbyLocs: () => locs, getDialog: () => null, getInventory: () => [] }, write, queries: {}, actions: {} };
+  const visit = { killedAt: -Infinity };
+  const fight = { pray() {}, clickDue: () => true, DONE: "done", KILLED: "killed" };
+  const stage = { sdk: { client }, state: { visit, kills: 0 }, skill: {}, room: olm, known: {}, me, locs, npcs: [], players: [], visit, tick: 100, write };
+  return { did, visit, run: () => Olm.turn({ sdk: { client }, state: { visit, kills: 0 }, params: { kills: 1 }, log() {} }, { name: "Great Olm", chambers: facts }, stage, { rested: () => false, fight }) };
+}
+
+test("whoever fell as the Olm did passes the barrier first, though the chest already shows", () => {
+  const late = below(facts.olm.gate.y - 4);
+  late.run();
+  assert.deepEqual(late.did, [[facts.olm.gate.option, facts.olm.gate.loc]]);
+  assert.equal(late.visit.killedAt, -Infinity, "and the raid is not over for them yet");
+  const inside = below(facts.olm.floor.maxY);
+  inside.run();
+  assert.equal(inside.visit.killedAt, 100, "past the barrier it is");
+  assert.ok(!inside.did.some(([, id]) => id === facts.olm.gate.loc));
+});
+
+test("a full pack makes room by the emptiest potion once there is no vial and no food", () => {
+  const did = [];
+  const pack = Array.from({ length: 28 }, (_, slot) => ({ slot, id: 5000 + slot, name: slot === 9 ? "Bastion potion(1)" : slot % 2 ? "Super restore(4)" : "Elder maul", amount: 1 }));
+  const read = { getInventory: () => pack, inventory: () => pack, self: () => "me", tick: () => 1 };
+  const sdk = { client: { read, write: { useItem: (slot, option) => did.push([slot, option]) }, queries: {}, actions: {} }, data: { db: { item: () => null }, server: { isFood: () => false }, cache: {} } };
+  const stage = { sdk, read, fight: { clickDue: () => true }, visit: {}, tick: 1, write: sdk.client.write };
+  assert.equal(Errand.room(stage), false);
+  assert.deepEqual(did, [[9, "Drop"]]);
+  pack.pop();
+  assert.equal(Errand.room(stage), true, "a free slot is room");
+});
+
+test("a prayer that was shut out is tried again after a while, not on every tick and not never", () => {
+  const P = { PROTECT_FROM_MELEE: 2, PROTECT_FROM_MISSILES: 3, PROTECT_FROM_MAGIC: 4, SMITE: 5 };
+  const world = { tick: 0, shut: true, on: new Set(), clicks: [], state: {} };
+  const read = {
+    self: () => "me", tick: () => world.tick, equipment: () => [], inventory: () => [], prayerActive: (_, id) => world.on.has(id), target: () => null, attacker: () => null,
+    casting: () => false, autocastSpell: () => null, overheadPrayers: () => [],
+  };
+  const write = { togglePrayer: (id) => { world.clicks.push([world.tick, id]); if (!world.shut && !world.on.delete(id)) world.on.add(id); } };
+  const sdk = {
+    client: { read, write, queries: { canPray: () => true } },
+    data: { server: { prayers: P, overheadPrayers: Object.values(P), protectionPrayers: [2, 3, 4], protectingPrayer: () => 2 }, db: { itemValue: () => null } },
+  };
+  const pray = () => { world.tick += 1; Prayers.set(sdk, world.state, P.PROTECT_FROM_MELEE, true); };
+  for (let n = 0; n < 20; n++) pray();
+  assert.ok(world.clicks.length > 2 && world.clicks.length <= 8, `${world.clicks.length} clicks in 20 ticks`);
+  world.shut = false;
+  for (let n = 0; n < 6; n++) pray();
+  assert.ok(world.on.has(P.PROTECT_FROM_MELEE), "on again soon after what shut it is over");
+});

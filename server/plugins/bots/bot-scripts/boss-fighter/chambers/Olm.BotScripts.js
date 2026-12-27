@@ -159,18 +159,21 @@ function fightOn(stage) {
 function turn(ctx, boss, stage, { rested, fight }) {
   const { chambers } = boss;
   const { room, known, me, locs, npcs, players, visit, tick, write } = stage;
-  if (locs.some(({ id }) => id === room.rewards.chest)) {
+  // The chest shows over the barrier, too: whoever fell as it did still has to pass that.
+  const inChamber = inside({ ...room.floor, minY: room.gate.y + 1 }, me) || me.y > room.floor.maxY;
+  const chest = locs.some(({ id }) => id === room.rewards.chest);
+  if (inChamber && chest) {
     fight.pray(stage.sdk, stage.state, { style: null, fighting: false }, "melee", stage.skill);
     collect(ctx, boss, fight, room.rewards, tick, () => ({ locs: [room.rewards.chest], options: room.rewards.options }), chambers.yes);
     return;
   }
-  if (inside({ ...room.floor, minY: room.gate.y + 1 }, me)) {
+  if (inChamber) {
     known.within = true;
     fightOn(stage);
     return;
   }
   if (answer(stage.sdk.client, chambers.yes)) return;
-  const begun = known.within || players.some(({ y }) => y > room.gate.y) || npcs.length > 0;
+  const begun = chest || known.within || players.some(({ y }) => y > room.gate.y) || npcs.length > 0;
   if (!begun && !rested()) return;
   const gate = locs.filter(({ id }) => id === room.gate.loc).sort((a, b) => gap(a, me) - gap(b, me))[0];
   if (!gate) write.walk(room.rewards.landing.x, room.gate.y - 2, true);

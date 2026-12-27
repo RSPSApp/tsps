@@ -1016,7 +1016,7 @@
   },
   "read_getNearbyPlayers": {
     "signature": "sdk.client.read.getNearbyPlayers({ radius = DEFAULT_RADIUS } = {})",
-    "description": "Other players the player can see within `radius` tiles.",
+    "description": "Other players the player can see within `radius` tiles; `graphics` are those last shown on each (`{ id, tick, slot }`).",
     "section": "read"
   },
   "read_getNewChat": {
@@ -1095,8 +1095,8 @@
     "section": "read"
   },
   "read_getTemplateTile": {
-    "signature": "sdk.client.read.getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z)",
-    "description": "The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.",
+    "signature": "sdk.client.read.getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z, { turned = false } = {})",
+    "description": "The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null, or with `turned` their tile as well, and how they are turned: `rotation`, quarter turns clockwise.",
     "section": "read"
   },
   "read_getTradeState": {

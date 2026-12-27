@@ -329,4 +329,4 @@ module.exports = function registerCoxThieving(api) {
   api.onItemOnObject(lockpickOnChest);
 };
 
-Object.assign(module.exports, { ThievingRoom, openChance, grubsFound, OBJECT, NPC, ITEM, SCAVENGER_TILES });
+Object.assign(module.exports, { GRUB_CAP, ThievingRoom, openChance, grubsFound, OBJECT, NPC, ITEM, SCAVENGER_TILES });

@@ -1,0 +1,38 @@
+{
+  "id": "chambers-of-xeric-team",
+  "name": "Chambers of Xeric team",
+  "description": "A party that forms in the lobby on Mount Quidamortem, fights and puzzles its way down whatever floors the raid is made of, brings down the Great Olm, opens its chest and packs again for the next raid.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Players in the party",
+      "default": 5,
+      "min": 1,
+      "max": 5
+    }
+  },
+  "onDeath": false,
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "chambers-of-xeric",
+        "skill": "expert",
+        "party": "$bots"
+      },
+      "location": {
+        "x": 1246,
+        "y": 3560,
+        "z": 0
+      },
+      "prefix": "XericBot"
+    }
+  ]
+}

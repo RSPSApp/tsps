@@ -136,6 +136,12 @@ class QueriesDataSkilling {
    * `began` or is `lost`. `rooms`: the `nexus` with its `doors` in the order they are taken; the puzzles: Crondis' `container`, `waterfall`, `lanes`, `palm`, `spears` and `acid`; Scabaras' `chambers` with the plates of
    * `lights`, `sums` and `memory`, the `obelisks`, the `crossings` between its `sides` and the boards to `match`; Apmeken's `crates`, `vents`, `supports`, the `hazards` (what the one with Sight is `shown` and `says`) and
    * its `baboons` with the style each is `weak` to; Het's `walls`, `mirrors`, `beam` and `shield`; then each path's boss by its forms, lights and blows, the Wardens and the chests of the `rewards`.
+   * `chambers`: a raid whose floors are made of other rooms each time (the Chambers of Xeric). `party` with the board, its screens and what the leader `says`, `weakens` and `yes` as above, `begin` the button and the
+   * varbits of who leads, how many there are and the `stage`. A room is described as it lies on the map (`getTemplateTile` with `turned` tells which way it was turned): `rooms` by name, each its south row (`y`) and
+   * plane, `posts` (where to look for what is fought, for each version), what `shut`s its way out or `guards` it until it is done, the `gates` that close behind whoever goes in, and what its fight or puzzle shows and
+   * needs; `versions` where each of the three alike lies in its row of the map and by which side it leads `on`, `passage` the way through and `size` its tiles. `spoils`: the potions its fights leave that heal or restore.
+   * `olm`: the chamber at the bottom, its `gate`, `floor`, the head and claws and when they are `down`, its `shots` and `spheres` by the style each asks for, the ticks from a shadow, `bomb`, `siphon`, `swap` or `wall`
+   * of fire until it `lands`, the `acid`, `clusters` and `burning` to keep off, and the chest of the `rewards`.
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

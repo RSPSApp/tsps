@@ -25,7 +25,7 @@ class SdkReadScene {
     return pickByName(this.getNearbyNpcs({ radius }), pattern, (npc) => hasOption(npc, option));
   }
 
-  /** Other players the player can see within `radius` tiles. */
+  /** Other players the player can see within `radius` tiles; `graphics` are those last shown on each (`{ id, tick, slot }`). */
   getNearbyPlayers({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this._withDistance(p, clientWorld(this.core, p, radius).players);

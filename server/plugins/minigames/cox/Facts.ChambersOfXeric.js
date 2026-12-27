@@ -79,7 +79,7 @@ function rooms() {
       throws: [{ projectile: IceDemon.PROJECTILE.BOULDER.id, radius: 1 }, { projectile: IceDemon.PROJECTILE.BURST.id, radius: 1 }],
     }),
     thieving: room("CREATURE_KEEPER", {
-      title: "Thieving", guards: [Thieving.NPC.SCAVENGER], posts: Thieving.SCAVENGER_TILES.map(({ at }) => [at]), chest: Thieving.OBJECT.CHEST, empty: Thieving.OBJECT.CHEST_EMPTY, troughs: [Thieving.OBJECT.TROUGH, Thieving.OBJECT.TROUGH_FULL], grubs: { item: Thieving.ITEM.GRUBS, each: 16, alone: 30 },
+      title: "Thieving", guards: [Thieving.NPC.SCAVENGER], posts: Thieving.SCAVENGER_TILES.map(({ at }) => [at]), chest: Thieving.OBJECT.CHEST, empty: Thieving.OBJECT.CHEST_EMPTY, troughs: [Thieving.OBJECT.TROUGH, Thieving.OBJECT.TROUGH_FULL], grubs: { item: Thieving.ITEM.GRUBS, each: 16, alone: Thieving.GRUB_CAP },
     }),
     tightrope: room("DEATHLY_ROOM", {
       title: "Tightrope", shut: [Tightrope.OBJECT.BARRIER], npcs: [Tightrope.NPC.RANGER, Tightrope.NPC.MAGE], posts: Tightrope.ROPE_TILES.map((at) => [at]), rope: Tightrope.OBJECT.TIGHTROPE, stone: { loc: Tightrope.OBJECT.KEYSTONE, item: Tightrope.KEYSTONE }, barrier: Tightrope.OBJECT.BARRIER,

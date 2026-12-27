@@ -51,6 +51,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const Talks = require("../shadowofthestorm/Talk.ShadowOfTheStorm")(api);
 
   const PAGE = "Shadow of the Storm";
@@ -488,9 +489,9 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   /** Carried or worn, as the ritual needs it. */
   const hasSilverlight = (player) =>
     ownsItem(player, SILVERLIGHT_ITEM_ID) || ownsItem(player, DYED_SILVERLIGHT_ITEM_ID);
-  /** Carried, worn or banked in any form, so Reen never hands out a second sword. */
+  /** In any form, in the grave or Death's Office too, so Reen never hands out a second sword. One on the ground is lost, as it was. */
   const ownsSilverlight = (player) =>
-    SILVERLIGHT_FORMS.some((itemId) => ownsItem(player, itemId) || bankedItem(player, itemId));
+    SILVERLIGHT_FORMS.some((itemId) => ownsAnywhere(api, player, itemId, { ground: false }));
   const hasDyedSilverlight = (player) => ownsItem(player, DYED_SILVERLIGHT_ITEM_ID);
 
   function silverlightEquipped(player) {
@@ -2888,7 +2889,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       messageBox(player, "You look in the kiln but you see only sand and fragments of ancient golems.");
       return;
     }
-    if (api.core.Bank.owns(player, DEMONIC_TOME_ITEM_ID)) {
+    if (ownsAnywhere(api, player, DEMONIC_TOME_ITEM_ID)) {
       messageBox(player, "You have already found the book.");
       return;
     }
@@ -2920,7 +2921,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const LOST_TOME_STEP = { type: "message", id: "shadow-lost-tome", text: "Matthew hands you another copy of the Demonic tome." };
   function lostTome(player) {
     const stage = quest.getStage(player);
-    return stage >= STAGE_BOOK_SHOWN && stage < STAGE_SUMMONED && !api.core.Bank.owns(player, DEMONIC_TOME_ITEM_ID);
+    return stage >= STAGE_BOOK_SHOWN && stage < STAGE_SUMMONED && !ownsAnywhere(api, player, DEMONIC_TOME_ITEM_ID);
   }
 
   /** The box of LOST_TOME_STEP; with a full inventory he keeps the tome and his talk goes on. */

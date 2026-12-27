@@ -1,12 +1,13 @@
 "use strict";
 /**
  * Throne of Miscellania's quest journal from the treaty on, as live sends it (RSProx 91, rev 227, Leagues V world,
- * ticks 19162 and 19826: the journal opened twice at stage 90, after courting Princess Astrid). The OSRS Wiki has no
- * transcript of it.
+ * ticks 19162 and 19825: the journal opened twice at stage 90, after courting and marrying Princess Astrid). The OSRS
+ * Wiki has no transcript of it.
  * Ours: no page was recorded before stage 90, so earlier stages keep TSPS's wording (ThroneOfMiscellania.Quest.js);
  * no page was recorded after completion, so the completed page strikes the recorded parts and leaves out the support
- * line, whose struck words no recording shows; and no recording courted Prince Brand, so his pages leave out the
- * Princess's line rather than guess his.
+ * line, whose struck words no recording shows; no recording courted Prince Brand, so his pages leave out the
+ * Princess's line rather than guess his; and only the married path was recorded, so the Princess's line (which says
+ * nothing about marriage) is also shown on the not-married path.
  */
 const { page } = require("../JournalPage");
 

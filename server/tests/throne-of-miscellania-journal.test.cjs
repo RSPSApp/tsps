@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/throne-of-miscellania-journal.test.cjs
 //
 // Throne of Miscellania's journal as rsprox 227/91 (Leagues V world) sends it at stage 90, after courting Princess
-// Astrid (the journal opened at ticks 19162 and 19826, the same page both times), read off the real openJournal's
+// Astrid (the journal opened at ticks 19162 and 19825, the same page both times), read off the real openJournal's
 // strings. The between-a-rock harness boots the real plugins, cache and map.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

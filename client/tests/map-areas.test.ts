@@ -8,6 +8,7 @@ const { newDrawRange } = require("../render/DrawRange");
 const { drawWithRoofPlaneFilter } = require("../render/render/draw2");
 const { pickSceneTerrain } = require("../render/render/terrain/pick");
 const { WebGPUMapSquare } = require("../render/webgpu/WebGPUMapSquare");
+const { GroundItemMeshes } = require("../render/webgpu/overlays/GroundItemMeshes");
 const { SceneRaycaster } = require("../game/scene/SceneRaycaster");
 const { Ray } = require("../game/math/Raycast");
 
@@ -137,6 +138,34 @@ test("WebGPU draws only the player's own area", () => {
     const boat = load(49, 150, ranges());
     boat.setWorldEntityTransform(new Float32Array(16));
     assert.deepEqual(draws(boat, CELLAR, cellar), [0, 12], "a boat's deck is never filtered");
+});
+
+test("WebGPU draws only the player's own area's ground items", () => {
+    const draws = (mapX: number, mapY: number, ranges: any[], area?: number, boats: number[] = []) => {
+        const world = {
+            opaquePipeline: "opaque", alphaPipeline: "alpha", sceneBindGroup: {}, mapWorldTextureBindGroup: {},
+        };
+        const meshes = new GroundItemMeshes({
+            world, resources: world, worldEntityOverlays: new Map(), osrsClient: {},
+            mapManager: { worldEntityMapIds: new Set(boats) },
+        }, { queue: { writeBuffer() {} } });
+        const id = (mapX << 8) | mapY;
+        meshes.maps.set(id, { mapId: id, rangeCount: ranges.length, opaque: { ranges }, alpha: { ranges } });
+        const drawn: string[] = [];
+        let pipeline = "";
+        meshes.drawWorld({
+            setPipeline: (next: string) => { pipeline = next; }, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {},
+            drawIndexed: (_count: number, _instances: number, index: number) => drawn.push(`${pipeline} ${index}`),
+        }, area);
+        return drawn;
+    };
+    const cellar = mapAreaAt(...CELLAR);
+    assert.deepEqual(draws(50, 150, [range(0, 8, 16)], cellar), ["opaque 0", "alpha 0"], "the cellar's own item");
+    assert.deepEqual(draws(49, 150, [range(0, 40, 24)], cellar), [], "an item in the hideout, seen from the cellar");
+    assert.deepEqual(draws(49, 150, [range(0, 40, 24)]), ["opaque 0", "alpha 0"], "no area: everything");
+    assert.deepEqual(draws(49, 150, [range(0, 40, 24)], cellar, [(49 << 8) | 150]), ["opaque 0", "alpha 0"], "a boat's deck");
+    const altar = mapAreaAt(39 * 64 + 20, 75 * 64 + 20);
+    assert.deepEqual(draws(39, 75, [range(0, 16, 0), range(48, 16, 16)], altar), ["opaque 12", "alpha 12"], "a split square");
 });
 
 const west = () => new Ray([3208.5, -4, 9620.5], vec3.normalize(vec3.create(), [-1, 0.05, 0]));

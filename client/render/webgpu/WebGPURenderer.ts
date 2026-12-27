@@ -1395,7 +1395,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 }
             }
             recorder?.mark("worldOverlays");
-            this.overlays?.drawGroundItems(pass);
+            this.overlays?.drawGroundItems(pass, this.frameScenery?.area);
             this.actors?.drawAlpha(pass, this.frameSnowActors);
             this.overlays?.drawWorld(pass);
             this.editorOverlays.draw(pass, this.frameScenery);

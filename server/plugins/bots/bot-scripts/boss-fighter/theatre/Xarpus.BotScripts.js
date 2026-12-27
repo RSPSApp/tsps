@@ -31,7 +31,7 @@ function safeBlow({ staring, turned, first, every, from: started }, mine, tick, 
 function turn(stage) {
   const { room, known, npcs, me, players, locs, projectiles, tick, read } = stage;
   const body = npcs.find(({ id }) => [room.waiting, room.feeding, room.fighting].includes(id));
-  keepUp(stage, { protect: null, style: "ranged" });
+  keepUp(stage, { protect: null, style: "ranged", target: body?.id });
   if (!body) return;
   const pools = new Set(locs.filter(({ id }) => id === room.pool).map(({ x, y }) => key(x, y)));
   const spits = projectiles.filter(({ id, tick: at, to }) => id === room.spit && to && tick - at <= SPIT_TICKS).map(({ to }) => to);

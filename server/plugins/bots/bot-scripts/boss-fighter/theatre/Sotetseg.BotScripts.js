@@ -3,15 +3,16 @@
 // Sotetseg: the whole team on one tile, out of reach of its horns, so that the great ball is everyone's to share; each prays against the
 // ball that is on its way to it. Whoever it sends to the shadow realm takes the portal back, and the others wait for that beside the maze.
 
-const { act, from, inside, keepUp } = require("./Stage.BotScripts");
+const { act, from, keepUp, CYCLES_PER_TICK } = require("./Stage.BotScripts");
 
-/** From a ball's start to its landing at the most. */
-const BALL_TICKS = 8;
+/** A maze is on its way from his cry to its tiles; so long after it goes the floor is clear again. */
+const FLOOR_SIGHT = 1;
 
-/** The style of the ball that gets to the player first. */
+/** The style of the ball that gets to the player first, of those a prayer clicked now is in time for. */
 function incoming({ balls }, { projectiles, me, tick }) {
-  const mine = projectiles.filter((ball) => balls[ball.id] && ball.target?.index === me.index && ball.tick + (ball.lands ?? BALL_TICKS) > tick);
-  return mine.length ? balls[mine.sort((a, b) => a.tick - b.tick)[0].id] : "magic";
+  const lands = ({ speed, tick: thrown }) => thrown + Math.ceil(speed / CYCLES_PER_TICK);
+  const mine = projectiles.filter((ball) => balls[ball.id] && ball.target?.player && ball.target.index === me.index && lands(ball) > tick).sort((a, b) => lands(a) - lands(b));
+  return mine.length ? balls[mine[0].id] : "magic";
 }
 
 function turn(stage) {
@@ -24,14 +25,11 @@ function turn(stage) {
     return;
   }
   const sotetseg = npcs.find(({ id }) => id === room.fighting);
-  keepUp(stage, { protect: incoming(room, stage), style: "ranged" });
+  keepUp(stage, { protect: incoming(room, stage), style: "ranged", target: sotetseg?.id });
   const [x, y] = room.stack;
-  if (!sotetseg) {
-    // The maze is on the floor, or about to be: nobody moves until it is gone.
-    if (inside({ ...room.floor, maxY: room.wait[1] }, me)) return;
-    return;
-  }
-  act(stage, { target: sotetseg, style: "ranged", floor: room.floor, far: (tx, ty) => from({ x: tx, y: ty }, { x, y, size: 1 }) });
+  // The maze is on the floor: nobody moves until whoever is in it has found the way out.
+  if (npcs.some(({ id }) => id === room.waiting) || locs.filter(({ id }) => id === room.dark).length > FLOOR_SIGHT) return;
+  act(stage, { target: sotetseg ?? null, style: "ranged", floor: room.floor, far: (tx, ty) => from({ x: tx, y: ty }, { x, y, size: 1 }) });
 }
 
 module.exports = { turn, incoming };

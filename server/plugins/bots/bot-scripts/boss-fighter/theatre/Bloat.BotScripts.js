@@ -59,7 +59,7 @@ function sees(tank, body, size, x, y) {
 function turn(stage) {
   const { room, known, npcs, tick, graphics } = stage;
   const body = npcs.find(({ id }) => id === room.npc);
-  keepUp(stage, { protect: "ranged", style: "melee" });
+  keepUp(stage, { protect: "ranged", style: "melee", target: body?.id });
   if (!body) return;
   const asleep = body.animation === room.asleep.animation && tick - body.animationTick < room.asleep.ticks ? body.animationTick : null;
   if (known.last && (known.last.x !== body.x || known.last.y !== body.y)) known.before = known.last;

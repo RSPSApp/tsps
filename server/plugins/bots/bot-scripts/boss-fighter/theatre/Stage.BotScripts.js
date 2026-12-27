@@ -41,11 +41,13 @@ function stage(ctx, room, known, { skill, fight, safeHitpoints }) {
   };
 }
 
-/** Prays, eats and drinks for a tick of the fight; `style` is what it fights with here. */
-function keepUp({ sdk, state, me, fight, skill, hurt, own }, { protect, style = own }) {
+/** Prays, eats and drinks for a tick of the fight; `style` is what it fights with here and `target` (an NPC id) whom. */
+function keepUp({ sdk, state, me, fight, skill, hurt, own, tick }, { protect, style = own, target = null }) {
   fight.pray(sdk, state, { style: protect, fighting: true }, own, skill);
   if (!Supplies.curePoison(sdk)) Supplies.sustain(sdk, style, hurt, hurt && me.hitpoints <= me.maxHitpoints * DIRE_RATIO);
   Supplies.keepRunning(sdk);
+  Supplies.dropVial(sdk);
+  if (skill.picksStyle && target && fight.clickDue(state.visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, target);
 }
 
 /** Draws the weapon of a style that strikes fastest or, as a rule, hardest, and puts on what goes with it. True once it is in hand. */

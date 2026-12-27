@@ -11,9 +11,9 @@ const Sotetseg = require("./Sotetseg.TheatreOfBlood");
 const Xarpus = require("./Xarpus.TheatreOfBlood");
 const Verzik = require("./Verzik.TheatreOfBlood");
 const Rewards = require("./Rewards.TheatreOfBlood");
+const Supplies = require("./Supplies.TheatreOfBlood");
 
 const { ITEM, INTERFACE, OBJECT, OUTSIDE, ROOMS, SCRIPT, THEATRE, VARBIT } = Shared;
-const CYCLES_PER_TICK = 30;
 /** Where a player reads the notice board and searches the retrieval chest from. */
 const BOARD_SIDE = [3662, 3217, 0];
 const RETRIEVAL_SIDE = [3658, 3215, 0];
@@ -25,9 +25,9 @@ const NYLOCAS_FLOOR = { minX: 3290, maxX: 3301, minY: 4243, maxY: 4254 };
 const SOTETSEG_STACK = [3279, 4319];
 /** South of the maze, off its tiles. */
 const SOTETSEG_WAIT = [3279, 4308];
-const SOTETSEG_FLOOR = { minX: 3272, maxX: 3287, minY: 4308, maxY: 4331 };
+/** From the tiles a team is pulled back to as the maze comes, to his own. */
+const SOTETSEG_FLOOR = { minX: 3272, maxX: 3287, minY: 4307, maxY: 4331 };
 
-const flight = ({ delay, duration }) => Math.floor((delay + duration) / CYCLES_PER_TICK);
 const forms = ({ melee, ranged, magic }) => ({ [melee]: "melee", [ranged]: "ranged", [magic]: "magic" });
 
 function bossFight({ CacheDefinitions: cache }) {
@@ -52,7 +52,7 @@ function bossFight({ CacheDefinitions: cache }) {
       },
       slots: VARBIT.SLOT_BASE, mySlot: VARBIT.MY_SLOT, dead: 30,
       barrier: OBJECT.BARRIER, passages: [OBJECT.PASSAGE, OBJECT.XARPUS_DOOR, OBJECT.TREASURE_ROOM],
-      supplies: { closed: OBJECT.SUPPLY_CHEST, open: OBJECT.SUPPLY_CHEST_OPEN, interface: INTERFACE.SUPPLIES, points: VARBIT.SUPPLY_POINTS },
+      supplies: { closed: OBJECT.SUPPLY_CHEST, open: OBJECT.SUPPLY_CHEST_OPEN, interface: INTERFACE.SUPPLIES, points: VARBIT.SUPPLY_POINTS, items: Supplies.ITEMS_UID, buy: Supplies.OPS.BUY_ONE, stock: Supplies.STOCK.map(({ id, cost }, slot) => ({ id, cost, slot })) },
       yes: ["Yes.", "Yes, let's begin."],
       won: { starts: "Wave", says: "complete!" },
       // Each room: the box it lies in, the tile a party arrives on and the one it goes on from.
@@ -65,7 +65,7 @@ function bossFight({ CacheDefinitions: cache }) {
         },
         bloat: {
           box: { minX: 3260, maxX: 3330, minY: 4430, maxY: 4465, z: 0 }, gate: { x: 3305, y: 4448 }, out: { x: 3288, y: 4448 }, on: { x: 3270, y: 4448 },
-          npc: Bloat.BLOAT, corners: Bloat.CORNERS, tank: Bloat.FLOOR.tank, floor: { minX: Bloat.FLOOR.minX, maxX: Bloat.FLOOR.maxX, minY: Bloat.FLOOR.minY, maxY: Bloat.FLOOR.maxY },
+          npc: Bloat.BLOAT, chest: true, corners: Bloat.CORNERS, tank: Bloat.FLOOR.tank, floor: { minX: Bloat.FLOOR.minX, maxX: Bloat.FLOOR.maxX, minY: Bloat.FLOOR.minY, maxY: Bloat.FLOOR.maxY },
           asleep: { animation: Bloat.ANIMATION.ASLEEP, stomps: Bloat.SLEEP.normal.stomp, ticks: Bloat.SLEEP.normal.ticks }, dying: Bloat.ANIMATION.DYING,
           hands: { graphics: Bloat.GRAPHIC.FLESH, lands: Bloat.HANDS.landAfter },
         },
@@ -78,7 +78,7 @@ function bossFight({ CacheDefinitions: cache }) {
         },
         sotetseg: {
           box: { minX: 3264, maxX: 3300, minY: 4291, maxY: 4340, z: 0 }, gate: { x: 3280, y: 4306 }, out: { x: 3280, y: 4308 }, on: { x: 3279, y: 4294 },
-          waiting: Sotetseg.NPC.WAITING, fighting: Sotetseg.NPC.FIGHTING, floor: SOTETSEG_FLOOR, stack: SOTETSEG_STACK, wait: SOTETSEG_WAIT,
+          chest: true, waiting: Sotetseg.NPC.WAITING, fighting: Sotetseg.NPC.FIGHTING, floor: SOTETSEG_FLOOR, stack: SOTETSEG_STACK, wait: SOTETSEG_WAIT,
           balls: { [Sotetseg.GRAPHIC.MAGIC]: "magic", [Sotetseg.GRAPHIC.RANGED]: "ranged" },
           realm: Sotetseg.REALM, portal: Sotetseg.OBJECT.PORTAL, dark: Sotetseg.OBJECT.DARK,
         },
@@ -111,7 +111,6 @@ function bossFight({ CacheDefinitions: cache }) {
           crystal: OBJECT.TELEPORT_CRYSTAL, leave: "Leave the Theatre.",
         },
       },
-      ballTicks: flight(Sotetseg.PROJECTILE.BALL),
     },
   };
 }

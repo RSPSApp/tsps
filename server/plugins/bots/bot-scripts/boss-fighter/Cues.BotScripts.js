@@ -27,7 +27,7 @@ const awaited = (skill) => ({ ...skill, reactionTicks: [0, 0] });
 /** Whether the wind-up that tells of an attack was seen a moment ago. */
 const foretold = (memory, { foretold: sign }, tick) => !!sign && tick - (memory.wound?.get(sign.animation) ?? -Infinity) <= sign.within;
 
-const aimedAt = (projectile, myIndex) => projectile.target?.index === undefined || projectile.target.index === myIndex;
+const aimedAt = ({ target }, myIndex) => target?.index === undefined || (target.index === myIndex && target.player !== false);
 
 /** The ticks a projectile flies: the table's, else as long as the client draws it (30 client cycles a tick). */
 const flightTicks = (projectile, cue) => cue.landsAfter ?? Math.max(1, Math.ceil(projectile.speed / 30));
@@ -144,7 +144,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   for (const projectile of projectiles) {
     const attack = boss.projectiles[projectile.id];
     // It bursts where it lands (`area`: how far): step out of it. Else it follows a player: protect from it.
-    if (attack?.area !== undefined && (projectile.target?.index === undefined || !attack.style)) {
+    if (attack?.area !== undefined) {
       if (firstSight(`p${projectile.id}@${projectile.tick}:${projectile.to.x},${projectile.to.y}`)) {
         falls(projectile.tick, flightTicks(projectile, attack), tilesAround(projectile.to, attack.area));
       }

@@ -25,6 +25,9 @@ const LAST_TICKS = 100;
 const PASS_TICKS = 5;
 const TALK_TICKS = 6;
 const CHAT_LINES = 60;
+const BAG_SLOTS = 28;
+const SHOP_TICKS = 60;
+const LEAST_RESTORES = 4;
 
 const plain = (text) => String(text).replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ").trim();
 const rowsOf = ({ box }, at) => at.z === box.z && Stage.inside(box, at);
@@ -226,6 +229,7 @@ function turn(ctx, boss, skill, fight) {
     known.told = true;
     fight.pray(sdk, state, { style: null, fighting: false }, "melee", skill);
     if (answer(sdk.client, theatre)) return;
+    if (room.chest && !within && !known.shopped && buys(ctx, fight, theatre.supplies, known, tick)) return;
     if (room.skeleton && !within && takesStaff(ctx, fight, room.skeleton, tick)) return;
     if (within && room.gate) go(sdk.client, visit, fight, [theatre.barrier], room.out, ["Pass"], tick);
     else go(sdk.client, visit, fight, theatre.passages, room.on, ["Quick-Enter", "Quick-enter", "Enter"], tick);
@@ -248,6 +252,35 @@ function turn(ctx, boss, skill, fight) {
     const host = stage.npcs.find(({ id }) => id === room.forms.waiting);
     if (host) write.interactNpc(host.index, "Talk-to");
   }
+}
+
+/** What to spend the points of the chest on: what is running out first, then what heals. */
+function wish({ data: { server }, client: { read } }, stock, points) {
+  const has = (kind) => read.getInventory().filter(({ id }) => server.potionName(id) === kind).length;
+  const affordable = stock.filter(({ cost }) => cost <= points);
+  const potion = (kind) => affordable.find(({ id }) => server.potionName(id) === kind);
+  const wanted = has("Super restore") < LEAST_RESTORES ? ["Super restore", "Saradomin brew"] : ["Saradomin brew", "Super restore"];
+  return potion(wanted[0]) ?? potion(wanted[1]) ?? affordable.filter(({ id }) => server.isFood(id)).sort((a, b) => b.cost - a.cost)[0] ?? null;
+}
+
+/** Spends the party's points at the open chest, as far as the bag has room; true while it is at that. */
+function buys({ sdk, state: { visit } }, fight, supplies, known, tick) {
+  const { read, write } = sdk.client;
+  const points = read.getVarbit(supplies.points);
+  const item = read.getInventory().length < BAG_SLOTS ? wish(sdk, supplies.stock, points) : null;
+  known.shops ??= tick;
+  if (!item || tick - known.shops > SHOP_TICKS) {
+    known.shopped = true;
+    if (read.isInterfaceOpen(supplies.interface)) write.closeModal();
+    return false;
+  }
+  if (read.isInterfaceOpen(supplies.interface)) write.clickComponentWithOption(supplies.items, supplies.buy, item.slot, item.id);
+  else {
+    const chest = read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === supplies.open || id === supplies.closed);
+    if (!chest) return false;
+    if (fight.clickDue(visit, "chest", tick, PASS_TICKS)) write.interactLoc(chest.x, chest.y, chest.id, chest.id === supplies.open ? "Search" : "Open");
+  }
+  return true;
 }
 
 /** The first of the party takes the staff the skeleton holds; true while it is at that. */

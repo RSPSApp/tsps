@@ -67,7 +67,7 @@ function onThrone(stage, body) {
   if (staff) Gear.equip(stage.sdk, staff.id);
   else if (holds && read.specialEnergy(read.self()) >= SPECIAL_ENERGY && !read.specialActive(read.self()) && fight.clickDue(visit, "special", tick)) write.specialAttack();
   const dropped = !holds && read.getGroundItems({ radius: 16 }).find(({ id }) => id === room.dawnbringer);
-  keepUp(stage, { protect: "magic", style: "melee" });
+  keepUp(stage, { protect: "magic", style: "melee", target: body.id });
   if (dropped && rank(stage) === 0 && fight.clickDue(visit, "staff", tick)) {
     write.pickup(dropped.x, dropped.y, dropped.id);
     return;
@@ -113,7 +113,7 @@ function flying(stage, body) {
   if (body.animation === room.call.animation) known.calledAt = body.animationTick;
   const shielded = known.calledAt !== undefined && tick - known.calledAt < room.call.ticks;
   // From the first call on it is blood she throws, which magic's prayer halves.
-  keepUp(stage, { protect: known.calledAt === undefined ? "ranged" : "magic", style: "ranged" });
+  keepUp(stage, { protect: known.calledAt === undefined ? "ranged" : "magic", style: "ranged", target: body.id });
   const alive = npcs.filter(({ hitpoints }) => hitpoints > 0);
   const poisoned = read.getEquipment().some(({ name }) => /\(p\+*\)/.test(name));
   const red = alive.filter(({ id }) => id === room.matomenos).sort((a, b) => a.x - b.x);
@@ -129,7 +129,7 @@ function spider(stage, body) {
   const { room, known, npcs, tick, me, players, graphics, projectiles, write } = stage;
   const drawn = room.casts[body.animation];
   if (drawn) known.cast = drawn;
-  keepUp(stage, { protect: known.cast ?? "magic", style: "ranged" });
+  keepUp(stage, { protect: known.cast ?? "magic", style: "ranged", target: body.id });
   const web = npcs.find((npc) => npc.id === room.web.npc && npc.x === me.x && npc.y === me.y);
   if (web) {
     if (me.targetIndex !== web.index) write.interactNpc(web.index, "Attack");
@@ -145,7 +145,7 @@ function spider(stage, body) {
   }
   const ball = projectiles.filter(({ id }) => id === room.green.projectile).at(-1);
   if (ball && (known.green === undefined || ball.tick - known.green.at > GREEN_TICKS)) {
-    const first = [me, ...players].find(({ index }) => index === ball.target?.index);
+    const first = [me, ...players].find(({ index }) => ball.target?.player && index === ball.target.index);
     if (first) known.green = { at: ball.tick, x: first.x, y: first.y };
   }
   const together = known.green && ball && tick - ball.tick <= GREEN_TICKS / 3 ? known.green : null;

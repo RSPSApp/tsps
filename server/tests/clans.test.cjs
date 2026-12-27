@@ -3058,3 +3058,48 @@ test('an account with no display name is shown as the game shows it, whatever lo
   pause(owner, 699, 1, 3);
   assert.equal(owner.messages.at(-1), 'Bob Smith is banned from Blur, so their application has been withdrawn.');
 });
+
+for (const login of ['Grey  Cat', ' Grey Cat', 'Grey Cat ', '_Grey__Cat']) {
+  test(`an older login name kept as ${JSON.stringify(login)} is one account to bans, the channel menu, ranks and expelling`, () => {
+    const { owner, clan } = clanOfThree();
+    const cat = player(login);
+    cat.getDisplayName = () => 'Grey Cat';
+    const Core = CoreClans();
+    const unbanned = () => {
+      owner.syntaxAction.execute('Grey Cat');
+      assert.deepEqual(clan.banned, []);
+    };
+    for (const ban of [() => channelOp(owner, 'ban', 'Grey Cat'), () => banTyped(owner, 'grey cat'), () => banTyped(owner, login)]) {
+      Core.joinGuestChannel(cat, clan);
+      ban();
+      assert.equal(Core.guestChannelOf(cat), undefined, 'a banned guest goes at once');
+      assert.equal(Core.isBanned(clan, login), true);
+      banTyped(owner, 'Grey Cat');
+      assert.equal(clan.banned.length, 1, 'not twice');
+      unbanned();
+    }
+    clan.banned = ['Grey Cat', login];
+    delete clan.bansByAccount;
+    Core.settleStoredBans();
+    assert.equal(clan.banned.length, 1);
+    unbanned();
+
+    addMember(owner, { getUsername: () => 'Grey_Cat' });
+    const member = Core.memberOf(clan, Core.accountOf(cat));
+    assert.equal(Core.clanOf(cat), clan);
+    banTyped(owner, 'Grey Cat');
+    assert.match(owner.messages.at(-1), /must be expelled/);
+    assert.deepEqual(clan.banned, []);
+    channelOp(owner, 'mute', 'Grey Cat', 1);
+    assert.equal(member.muted, true);
+    channelOp(owner, 'kick', 'Grey Cat');
+    assert.equal(Core.channelOf(cat), undefined);
+    Core.setMemberRank(clan, member, 100);
+    clan.ownerLastSeen = 0;
+    Core.settleOwnership(clan);
+    assert.equal(Core.ownerOf(clan), member);
+    assert.match(cat.messages.at(-1), />Grey Cat</, 'told as the new owner');
+    Core.removeMember(clan, member.account);
+    assert.equal(Core.clanOf(cat), undefined);
+  });
+}

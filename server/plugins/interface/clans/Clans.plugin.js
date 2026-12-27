@@ -432,7 +432,7 @@ function createClanCommand({ player, parts }) {
 /** Skips the invite, for testing: adds an online player to the commander's clan. */
 function addMemberCommand({ player, parts }) {
   const clan = Core.clanOf(player);
-  const target = Core.onlinePlayer(parts.slice(1).join(" ").trim().replace(/_/g, " ").toLowerCase());
+  const target = Core.playerNamed(parts.slice(1).join(" "));
   if (!clan || !target) {
     player.sendMessage(clan ? "That player is not online." : "You are not in a clan.");
     return true;

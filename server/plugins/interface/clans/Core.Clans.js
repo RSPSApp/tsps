@@ -137,6 +137,20 @@ function onlinePlayer(account) {
   return core.World.getPlayers().search((player) => accountOf(player) === account) ?? null;
 }
 
+/**
+ * An account is saved in the spelling its login name has, and an older one can have extra spaces
+ * ("Grey  Cat"). accountOf gives that spelling back; a name from anywhere else goes through these two.
+ */
+function memberNamed(clan, name) {
+  const key = core.DisplayNames.key(name);
+  return clan.members.find((member) => core.DisplayNames.key(member.account) === key);
+}
+
+function playerNamed(name) {
+  const key = core.DisplayNames.key(name);
+  return core.World.getPlayers().search((player) => core.DisplayNames.key(player.getUsername()) === key) ?? null;
+}
+
 function isOnline(player) {
   return core.World.getPlayers().search((other) => other === player) != null;
 }
@@ -652,11 +666,13 @@ module.exports = {
   joinChannel,
   joinGuestChannel,
   loginNameOf,
+  memberNamed,
   memberOf,
   noteSeen,
   onlinePlayer,
   ownerOf,
   permissionRank,
+  playerNamed,
   refreshClan,
   removeFromChannel,
   removeFromGuestChannel,

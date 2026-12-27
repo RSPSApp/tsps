@@ -339,7 +339,7 @@ function unban(player, clan, name) {
 
 /** A banned guest goes at once: from the channel, and from the hall if they're in it. */
 function removeBannedGuest(clan, username) {
-  const guest = Core.onlinePlayer(core.DisplayNames.key(username));
+  const guest = Core.playerNamed(username);
   if (!guest) return;
   if (Core.guestChannelOf(guest)?.clan === clan) Core.removeFromGuestChannel(guest);
   Hall.sendOut(guest, clan);
@@ -356,7 +356,7 @@ function addBan(player, clan, username) {
     player.sendMessage(`The ban list can't hold more than ${MAX_BANS} names.`);
     return;
   }
-  if (Core.memberOf(clan, core.DisplayNames.key(username))) {
+  if (Core.memberNamed(clan, username)) {
     player.sendMessage("That player must be expelled from the clan before they can be banned.");
     return;
   }

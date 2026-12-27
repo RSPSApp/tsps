@@ -307,6 +307,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const mining = new WeakMap();
   const storyScenes = new Map();
   const offeredDrinks = new WeakMap();
+  const marleyMeals = new WeakMap();
   let quest;
 
   // ==========================================================================
@@ -849,12 +850,14 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const area = player.getPrivateArea();
     player.getDialogueManager().reset();
     StatementDialogue.send(player, "", false);
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
+    const resume = new CountdownTask(player, ticks, () => {
       if (player.isRegistered?.() === false || player.getPrivateArea() !== area) return;
       beforeResume?.();
       startTranscript(api, player, npcId, PAGE, variant, (steps) => [...prefix, ...(sceneTail(steps, tailStepId) ?? [])]);
-    }));
+    });
+    TaskManager.submit(resume);
     event.handled = true;
+    return resume;
   }
 
   function startRpsScene(event) {
@@ -1411,7 +1414,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
       bite();
       TaskManager.submit(new CountdownTask(player, 2, bite));
       TaskManager.submit(new CountdownTask(player, 4, bite));
-      pauseSceneAction(event, "marley-the-thief-returning-to-marley", 6, null, [], ACTION_MARLEY_HANDOVER);
+      const resume = pauseSceneAction(event, "marley-the-thief-returning-to-marley", 6,
+        () => marleyMeals.delete(player), [], ACTION_MARLEY_HANDOVER);
+      marleyMeals.set(player, resume);
       return;
     }
     if (stepId === BAG_WALK_STEP) {
@@ -1754,7 +1759,20 @@ module.exports = function registerBelowIceMountainQuest(api) {
     defeatGuardian(player);
   }
 
+  // Talk-to at 1342, 1344 and 1346 in 47c392ab leaves the blank box up until 1347.
+  function protectMarleyMeal(input) {
+    const { player, packet } = input;
+    if (!marleyMeals.get(player)?.isRunning()) return;
+    let index;
+    if (packet.type === "npc_option" && packet.clickType === 1) index = packet.index;
+    else if (packet.type === "item_on_npc") index = packet.targetIndex;
+    else if (packet.type === "inventory_use_on" && packet.target.kind === "npc") index = packet.target.id;
+    else return;
+    if (api.core.World.getNpcs().get(index)?.getContentId(player) === MARLEY_NPC_ID) input.handled = true;
+  }
+
   function handlePlayerLogout({ player }) {
+    marleyMeals.delete(player);
     inCutscene.delete(player); // a new login starts with the client's own state
     const npc = guardians.get(player);
     if (npc) {
@@ -2241,6 +2259,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onCustomEvent("interface:closed", handleRewardClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handlePlayerLogout);
+  api.onCustomEvent("player:world-input", protectMarleyMeal);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleRamarnoTalk);

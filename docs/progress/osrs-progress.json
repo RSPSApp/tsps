@@ -6957,7 +6957,7 @@
             "server/tests/qh728-q094.test.cjs"
           ],
           "devNotes": [
-            "Marley takes one steak sandwich, even if Talk-to restarts the conversation at his handover box. Normal-world revision 243 https://rsprox.com/recordings/0a5a5e4d9cec43a49fb253eb2fd4ef22/?from=16547&to=16569 shows the sandwich removed and varbit 12064 changing from 10 to 35 at tick 16557. Restart and spare sandwich tested locally only. Live clients unchecked.",
+            "Marley takes one steak sandwich, even if Talk-to restarts the conversation at his handover box. Normal-world revision 243 https://rsprox.com/recordings/0a5a5e4d9cec43a49fb253eb2fd4ef22/?from=16547&to=16569 shows the sandwich removed and varbit 12064 changing from 10 to 35 at tick 16557. During the six-tick eating pause, repeat clicks leave one reply on schedule (https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1340&to=1347). Restart at the handover box, item use and spare sandwich tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=2291&to=2295#t2293 shows completion model 25631 at zoom 400 and (78,128), jingle 152 lasting 6325 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Main sync 9949ef068: PR #601 reworks Below Ice Mountain against capture 1636: the 16 quest-point start gate, Flex requirement, recipe/RPS/workout scenes, the private Guardian arena and distinct pillar mining, with one reward (docs/below-ice-mountain.md).",
             "Remaining limits are visual (actor microsteps, crew trap choreography, lighting); the pillar mining delay follows the Wiki.",

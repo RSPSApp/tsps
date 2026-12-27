@@ -28,3 +28,33 @@ for (const count of [1, 2]) test(`restarting at Marley's handover box takes only
   assert.equal(f.player.getAttribute(MARLEY), 40);
   assert.equal(remaining(), count - 1);
 });
+
+for (const kind of ["npc_option", "item_on_npc", "inventory_use_on"]) test(`${kind} during Marley's bites leaves one scheduled reply`, async (t) => {
+  const itemId = h.core.ItemIdentifiers.STEAK_SANDWICH;
+  const f = h.actor(t, { stage: 1, at: [3085, 3471, 0], attributes: { [MARLEY]: 10 }, items: [itemId, itemId] });
+  const marley = h.spawn(f, 10642, [3086, 3471, 0]);
+  const index = marley.getIndex();
+  await h.talk(f, marley);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "You give the steak sandwich to Marley.");
+  await h.continueLine(f);
+  const start = f.tick;
+  const clicks = {
+    npc_option: { type: kind, index, clickType: 1 },
+    item_on_npc: { type: kind, targetIndex: index, itemId, slot: 1, widgetId: 149 << 16 },
+    inventory_use_on: { type: kind, itemId, slot: 1, target: { kind: "npc", id: index } },
+  };
+  for (let tick = 1; tick <= 5; tick++) {
+    if (tick % 2) await f.connection.dispatch([clicks[kind]]);
+    h.tick(f);
+    assert.equal(h.shown(f), null, `still eating at +${tick}`);
+  }
+  h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /hit the spot/);
+  await h.converse(f, () => h.continueLine(f));
+  assert.deepEqual(f.said.filter(line => line.text.includes("hit the spot")).map(line => line.tick), [start + 6]);
+  assert.equal(f.said.filter(line => line.text.includes("Excellent! I'll be on my way then.")).length, 1);
+  assert.equal(f.player.getAttribute(MARLEY), 40);
+  assert.equal(f.player.getInventory().getAmount(itemId), 1);
+});

@@ -253,9 +253,9 @@ test("Kimmie's bow and axe look as a player's do from where she stands", async (
   };
   const flights = watchFlights(t);
   const hers = look(kimmie, [{}]);
-  for (let moves = 0; moves < 2;) {
+  for (let i = 0; i < 3 * showcase.turnTicks && hers.length < 3; i++) {
     await tick(f, session);
-    if (Object.keys(hers.at(-1)).length > 0) moves = hers.push({}) - 1;
+    if (Object.keys(hers.at(-1)).length > 0) hers.push({});
   }
   const own = look(f.p, []);
   f.p.setLocation(kimmie.getLocation().clone());

@@ -1272,7 +1272,14 @@ module.exports = function registerDragonSlayerQuest(api) {
       if (stage < STAGE_OZIACH || oracleState(player) < 2 || !hasItem(player, itemId)) return;
       const bit = OFFERINGS.indexOf(itemId);
       if (offerings(player) & (1 << bit)) { player.sendMessage("You have already put that into the opening in the door."); return; }
-      player.getInventory().deleteNumber(itemId, 1);
+      const inventory = player.getInventory();
+      const slot = event.itemSlot;
+      if (inventory.get(slot)?.getId() !== itemId) return;
+      if (itemId === ITEM.wizardMindBomb) {
+        inventory.setItem(slot, new Item(ItemIdentifiers.BEER_GLASS, 1)).refreshItems();
+      } else {
+        inventory.deleteAtSlot(slot, 1);
+      }
       player.setAttribute(OFFERINGS_ATTRIBUTE, offerings(player) | (1 << bit));
       player.getPacketSender().sendVarbit(OFFERING_VARBITS[bit], 1);
       player.sendMessage([

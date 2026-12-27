@@ -66,6 +66,8 @@ function player() {
     getAddableAmount(item) { return item.getAmount(); },
     add(item) { this.adds(item.getId(), item.getAmount()); },
     get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    setItem(slot, item) { this.deleteAtSlot(slot, 1); this.add(item); return this; },
+    refreshItems() {},
     deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
   };
@@ -157,7 +159,7 @@ test('Oracle recites two four-line verses and unlocks the riddle on the first re
 test('Dragon Slayer deposits Oracle offerings individually and repairs ship only with a hammer and two-tick delay', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,3);p.attrs.set('dragon-slayer.oracle',2);
   const object={getLocation:()=>new core.Location(3050,9839,0)};
-  const put=id=>h.hooks.onItemOnObject[0]({player:p,itemId:id,objectId:core.ObjectIdentifiers.MAGIC_DOOR_6,object});
+  const put=id=>h.hooks.onItemOnObject[0]({player:p,itemId:id,itemSlot:[...p.items.keys()].indexOf(id),objectId:core.ObjectIdentifiers.MAGIC_DOOR_6,object});
   const offerings=[I.SILK,I.UNFIRED_BOWL,I.LOBSTER_POT,I.WIZARDS_MIND_BOMB];
   for(const id of offerings)p.items.set(id,1);put(offerings[0]);assert.equal(p.items.get(offerings[0]),0);assert.equal(p.items.get(offerings[1]),1);
   for(const id of offerings.slice(1))put(id);assert.equal(p.attrs.get('dragon-slayer:offerings'),15);h.tick(1);assert.equal(p.attrs.get('dragon-slayer.oracle'),3);
@@ -1225,8 +1227,9 @@ test('Riddle door: the offerings are spent first, the door opens a tick later, a
   p.attrs.set('dragon-slayer.oracle', 2); p.moveTo(new core.Location(3049, 9839, 0));
   const object = doorObject(3050, 9839), offerings = [I.SILK, I.UNFIRED_BOWL, I.LOBSTER_POT, I.WIZARDS_MIND_BOMB];
   for (const id of offerings) p.items.set(id, 1);
-  for (const id of offerings) h.hooks.onItemOnObject[0]({ player: p, itemId: id, objectId: O.MAGIC_DOOR_6, object });
+  for (const id of offerings) h.hooks.onItemOnObject[0]({ player: p, itemId: id, itemSlot: [...p.items.keys()].indexOf(id), objectId: O.MAGIC_DOOR_6, object });
   for (const id of offerings) assert.equal(p.items.get(id), 0);
+  assert.equal(p.items.get(I.BEER_GLASS), 1);
   assert.deepEqual(at(p), [3049, 9839]); assert.ok(!p.messages.includes('The door opens...')); assert.equal(p.forceMovement ?? null, null);
   h.tick(1);
   assert.equal(p.messages.at(-1), 'The door opens...'); assert.ok(p.log.some(row => row[0] === 'sendObjectAnimation'));

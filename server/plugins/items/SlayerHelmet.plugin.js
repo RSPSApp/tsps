@@ -496,6 +496,21 @@ function customise(request) {
   request.done = true;
 }
 
+/**
+ * "slayer-helmet:revert" { player, item, done }: a worn helmet loses its colour and becomes the helmet of its own form
+ * (plain, or either imbue), its mark kept (Wiki, Tzkal slayer helmet (i)). Not done, and nothing changes, for one not worn
+ * or without a known form.
+ */
+function revert(request) {
+  const { player, item } = request;
+  const base = helmetTable().byId.get(Number(item.getId()))?.base;
+  if (!(base > 0) || !player.getEquipment().getItems().includes(item)) return;
+  item.setId(base);
+  player.getEquipment().refreshItems();
+  player.getUpdateFlag().flag(pluginApi.core.Flag.APPEARANCE);
+  request.done = true;
+}
+
 /** Check (inventory or worn): the task, as the enchanted gem inside it shows (Slayer.plugin.js). */
 function check({ player }) {
   pluginApi.emitCustomEvent("slayer:check", { player, handled: false });
@@ -791,6 +806,7 @@ module.exports = {
     api.onItemOnItem(recolour, { noted: false });
     api.onCustomEvent("slayer-helmet:is-plain", isPlainHelmet);
     api.onCustomEvent("slayer-helmet:customise", customise);
+    api.onCustomEvent("slayer-helmet:revert", revert);
     // Partner is co-op Slayer's panel (slayer/Partner.Slayer.js); the Log is the Slayer Kill Log.
     // Handling both keeps the worn click from taking the helmet off.
     const actions = { Disassemble: disassemble, Check: check, Partner: openPartner, Log: openKillLog };

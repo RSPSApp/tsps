@@ -119,6 +119,11 @@ function player(name) {
       getVarbit: (id) => self.varbits.get(id) ?? 0,
       sendVarbit(id, value) {
         self.varbits.set(id, value);
+        // clan_editing_permitted is bit 31 of clan_editing_3, as the cache has it.
+        if (id === 12200) {
+          const current = (self.configs ??= new Map()).get(3026) ?? 0;
+          self.configs.set(3026, (current & ~(1 << 31)) | ((value & 1) << 31));
+        }
         return this;
       },
       sendPlayerOption(slot, text) {
@@ -150,6 +155,7 @@ function player(name) {
       },
       sendInterfaceFlagsRange(uid, start, end, flags) {
         self.flags = [uid, flags];
+        (self.flagRanges ??= []).push([uid, start, end, flags]);
         return this;
       },
       sendInterfaceDisplayState(uid, hidden) {
@@ -180,6 +186,8 @@ function player(name) {
       },
       sendConfig(id, value) {
         (self.configs ??= new Map()).set(id, value);
+        // A full varp write replaces bit 31, so Rank Titles must set 12200 after sending 3026.
+        if (id === 3026) self.varbits.set(12200, (value >>> 31) & 1);
         return this;
       },
       sendInventory(id, capacity, items) {
@@ -1198,16 +1206,54 @@ test('titles open from the settings, take the client\'s edits, and save', () => 
   const { owner, clan } = clanOfThree();
   clickGroup(owner, 690, 24);
   assert.equal(owner.mounted.at(-1), 695);
+  const titlesFlags = owner.flagRanges.slice(owner.flagRanges.findIndex((range) =>
+    range[0] === ((695 << 16) | 6) && range[1] === 0 && range[3] === ((1 << 20) | (3 << 17))));
+  assert.equal(titlesFlags.length, 2,
+    'drop and drag flags on the hierarchy backgrounds, then drag depth on the title backgrounds');
+  assert.deepEqual(titlesFlags[0], [(695 << 16) | 6, 0, 27, (1 << 20) | (3 << 17)],
+    'script 4313 drops onto hierarchy rows 0-27, and script 4311 drags those same backgrounds');
+  assert.deepEqual(titlesFlags[1], [(695 << 16) | 11, 0, 264, 4 << 17],
+    'script 4314 reads drag coordinates in 695:3, and script 4311 drags title backgrounds 0-264');
+  assert.equal(titlesFlags.some((range) => range[0] === ((695 << 16) | 11) && range[2] >= 265), false,
+    'the rectangle, text and icon sit above the title background and have no drag script');
+  assert.equal(owner.varbits.get(12200), 1, 'script 4311 drags and saves only while clan_editing_permitted is 1');
   assert.equal(owner.configs.get(3023), 24, 'Recruit as rank 0');
   const edit = { player: owner, varpId: 3023, value: 25, handled: false };
   hooks.custom.get('player:varp-transmit')(edit);
   assert.equal(edit.handled, true);
+  const packed = { player: owner, varpId: 3026, value: (1 << 31) | 25, handled: false };
+  hooks.custom.get('player:varp-transmit')(packed);
   clickGroup(owner, 695, 14);
   assert.equal(CoreClans().titleSetting(clan, 1), 25);
+  assert.equal(CoreClans().titleSetting(clan, 4), 25, 'bit 31 of 3026 is the edit permission, not a title');
   assert.equal(owner.mounted.at(-1), 690);
   const other = { player: owner, varpId: 3023, value: 30, handled: false };
   hooks.custom.get('player:varp-transmit')(other);
   assert.equal(other.handled, false, 'no longer editing');
+});
+
+test('a member below Edit rank titles opens Rank Titles read-only', () => {
+  const { member, clan } = clanOfThree();
+  clickGroup(member, 690, 24);
+  assert.equal(member.mounted.at(-1), 695);
+  assert.equal(member.varbits.get(12200), 0);
+  assert.equal((member.flagRanges ?? []).some((range) => range[0] === ((695 << 16) | 6) || range[0] === ((695 << 16) | 11)), false,
+    'a read-only Rank Titles screen gets no drop or drag flags');
+  const before = CoreClans().titleSetting(clan, 1);
+  hooks.custom.get('player:varp-transmit')({ player: member, varpId: 3023, value: 25, handled: false });
+  clickGroup(member, 695, 14);
+  assert.match(member.messages.at(-1), /high enough rank to edit the rank titles/);
+  assert.equal(CoreClans().titleSetting(clan, 1), before);
+});
+
+test('opening Rank Titles writes clan_editing_permitted even when it was left set', () => {
+  const { owner, member } = clanOfThree();
+  member.varbits.set(12200, 1);
+  clickGroup(member, 690, 24);
+  assert.equal(member.varbits.get(12200), 0, 'a member below Edit rank titles');
+  owner.varbits.set(12200, 0);
+  clickGroup(owner, 690, 24);
+  assert.equal(owner.varbits.get(12200), 1);
 });
 
 test('titles Cancel (695:13, rev 241 clans_ranktitles:cancel) throws the edits away', () => {

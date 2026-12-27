@@ -440,8 +440,9 @@ test('native slots release clicks and drags through the real widget packet path'
             const click=sent().find((packet:any)=>packet.widgetId===source.uid);
             assert.ok(click,'the released slot emits a native widget action');
             assert.equal(click.groupId,GROUP_ID);assert.equal(click.childId,start);
-            press();interaction.isDraggingWidget=true;interaction.draggedOnWidget=target;
-            processWidgetReleaseInput(deps,{mx:60,my:10} as any,wm,interaction,primary,false);
+            press();interaction.isDraggingWidget=true;
+            processWidgetReleaseInput(deps,{mx:60,my:10,allRoots:[Object.assign(target,{x:50,y:0,width:36,height:32})],
+                visibleMap:new Map(),getStaticChildren:()=>[]} as any,wm,interaction,primary,false);
             const drag=sent().find((packet:any)=>packet.type==='widget_drag');
             assert.ok(drag);assert.equal(drag.sourceWidgetId,source.uid);assert.equal(drag.targetWidgetId,target.uid);
             assert.equal(drag.sourceItemId,882);assert.equal(drag.targetItemId,65535,'empty slots use the native unsigned sentinel');

@@ -12,6 +12,10 @@
 // docked at another port or lost at sea, the boat too far from the dock to disembark, or the
 // port's Sailing level (lost at sea: beside the shipwright icon). A port's gangplank answers a
 // click from the deck however far off the boat is; other gangplanks (a ship's Cross) don't.
+//
+// Disembark within reach lowers the sails on the click, whatever comes next (rsprox, 75 recorded clicks
+// under way): going ashore, the level refusal (235/3837 t8996 and t9435) or the cargo question (3467 t1120).
+// The helmsman keeps the helm.
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../../src/main/typescript/elvarg/game/task/TaskManager");
 const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
@@ -21,8 +25,10 @@ const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/c
 const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/StatementDialogue");
 const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
+const { BoatMoveMode } = require("../../../src/main/typescript/elvarg/game/content/sailing/Boat");
 const { content, boatType, suppliedBoatAboard, dockAtGangplank, dockAtBuoy, fade, playSound, spam } = require("./SailingContent.Sailing");
 const { sendBoatVarbits } = require("./BoatVarbits.Sailing");
+const { setSailMode } = require("./Helm.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const holdWarning = require("./porttasks/HoldWarning.PortTasks");
 const { setLanding, warnLeaving } = require("./trawling/Storage.Trawling");
@@ -318,6 +324,7 @@ function disembarkBoat({ player, location }) {
     messageBox(player, TOO_FAR);
     return;
   }
+  lowerSails(player);
   const docked = Sailing.lastPortOf(Sailing.activeBoat(player)) === dock.id;
   const refusal = docked ? null : levelRefusal(player, dock, "disembark");
   if (refusal) {
@@ -337,6 +344,12 @@ function disembarkBoat({ player, location }) {
   };
   if (holdWarning.warn(player, Sailing.activeBoat(player), dock.id, leaveNets) || warnLeaving(player, leave)) return;
   leaveBoat(this, player, dock, docked);
+}
+
+/** Stops the player's boat as Un-set sails does, with its sound; nothing if it is at rest. */
+function lowerSails(player) {
+  const boat = Sailing.instanceAboard(player);
+  if (boat.moveMode !== BoatMoveMode.Stopped) setSailMode(player, boat, "stop");
 }
 
 /**

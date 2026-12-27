@@ -61,3 +61,21 @@ test("a book put on a plinth is said in the recorded words", async (t) => {
   assert.match(text(f), /You put Sarl's journal on the plinth\./);
   assert.equal(sent(f), 2);
 });
+
+test("the shelf names Pious proceedings in lower case, as recorded", async (t) => {
+  // rsprox 4288: "One of the books on the shelf catches your eye: Pious proceedings.", "Take Pious proceedings?",
+  // "You take Pious proceedings from the shelf."
+  const PIOUS = h.core.ItemIdentifiers.PIOUS_PROCEEDINGS;
+  const f = upstairs(t);
+  const { Location, MapObjects, ObjectDefinition } = h.core;
+  const shelf = MapObjects.getObjectsAt(new Location(3411, 3491, 1), null).find((o) => [61302, 61303, 61304, 61305, 61306].includes(o.getId()));
+  const search = ObjectDefinition.forPlayer(shelf.getId(), f.player).getInteractions().findIndex((o) => /^search$/i.test(o ?? "")) + 1;
+  await h.clickObject(f, shelf.getId(), [3411, 3491], search);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.match(text(f), /One of the books on the shelf catches your eye: Pious proceedings\./);
+  await h.continueLine(f);
+  assert.match(text(f), /Take Pious proceedings\?/);
+  await h.choose(f, "Yes.");
+  assert.equal(f.player.getInventory().getAmount(PIOUS), 1);
+  assert.match(text(f), /You take Pious proceedings from the shelf\./);
+});

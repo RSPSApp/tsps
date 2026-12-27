@@ -134,9 +134,10 @@ Lawry), 10890 (Martin Holt), 10922 (Fullore), 10943 (Orson) and 11112 (Istoria).
 - **Start:** none played. A fixture account was moved through every durable stage with
   `::quest` to compare the wire value and the helper step; it is not a playthrough.
 - **Wire:** varbit 12296 `akd` in varp 3063 bits 0-8; cache DB row 81 completes at **150**.
-  Stages are sent unchanged: `0, 1, 10, 11, 12, 18, 24, 25, 30, 34, 35, 36, 42, 50, 52, 56,
-  57, 58, 60, 62, 64, 65, 66, 67, 70, 74, 78, 82, 84, 88, 90, 92, 94, 104, 106, 110, 119,
-  122, 138, 146, 148, 150`.
+  Stages are sent unchanged: `0, 1, 10, 11, 12, 18, 22, 24, 25, 30, 34, 35, 36, 42, 50, 52,
+  56, 57, 58, 60, 62, 64, 65, 66, 67, 70, 74, 78, 82, 84, 88, 90, 92, 94, 104, 106, 110, 119,
+  122, 138, 146, 148, 150`. 22 is the Judge of Yama's kill, and 24 the end of the meeting with
+  Councillor Andrews that follows it (recording B, ticks 4181 and 4298).
 - **Rewards (source):** 2 Quest Points, the Book of the Dead and two antique lamps (10,000 XP
   each, level 40+); the plugin matches the Wiki. Not observed live.
 - **Not checked:** the whole route (Martin Holt, Tomas Lawry's house, Fuggy, Judge of Yama,

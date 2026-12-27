@@ -1,7 +1,9 @@
 /**
  * Troubled Tortugans journal, lines as live wrote them (RSProx 235/3456; pages at stages
- * 2, 8, 14, 22, 32 and 34). No page was recorded for stages 40 and 42, so the three
- * Little Pearl lines at the end are ours.
+ * 2, 8, 14, 22, 32 and 34). No page was recorded from stage 36 on: those words are the Wiki's
+ * (Transcript:Troubled_Tortugans/Journal, rev 15236586), broken where live breaks a line (the
+ * journal's p12_full font at 350px, which gives every recorded line here). Ours: which of their
+ * words are highlighted, after the recorded pages' (names and places).
  */
 const NAVY = "<col=000080>";
 
@@ -111,18 +113,55 @@ const PEARL_NEEDS_SHIELD = [
   `the ${red("Gryphon")}.`,
 ];
 
-const KOREL_AFTER_FIGHT = navy([
-  `I helped kill the ${red("Gryphon")} on the ${red("Little Pearl")}. I should`,
-  `talk to ${red("Elder Korel")} about it.`,
-]);
-const RETURN_HOME = navy([
-  `I told ${red("Korel")} about the ship with red sails. He asked me to`,
-  `return to ${red("Raley")} and ${red("Floopa")} on the ${red("Great Conch")}.`,
+const UPON_ARRIVAL = [
+  `me to sail to the ${red("Little Pearl")} south of the ${red("Great Conch")}. Upon`,
+  `arrival, I saw a ${red("Strange Ship")} with ${red("Red Sails")} sailing away from`,
+  "the island. However, before I can worry about that, I'll need to",
+];
+const ARRIVED_WITH_SHIELD = navy([...PEARL_NEWS, ...UPON_ARRIVAL, `help deal with the ${red("Gryphon")}.`]);
+const ARRIVED_NEEDS_SHIELD = [
+  ...navy([
+    ...PEARL_NEWS,
+    ...UPON_ARRIVAL,
+    `help deal with the ${red("Gryphon")}. To do so, I should make sure I have`,
+    `a suitable ${red("Shield")} from ${red("Elder Blunn")} in the ${red("Market")} on the <col=800000>Great`,
+  ]),
+  `<col=800000>Conch${NAVY} to help defend me.`,
+];
+const PEARL_DONE = struck([
+  "I returned to Raley after dealing with the Gryphon, but upon",
+  "arrival I found Korel telling Raley and Floopa about another",
+  "Gryphon attack on the Little Pearl, the island where the",
+  "tortugans lay their eggs. I offered to help and Korel directed",
+  "me to sail to the Little Pearl south of the Great Conch. Upon",
+  "arrival, I saw a Strange Ship with Red Sails sailing away from",
+  "the island.",
 ]);
 
-const COMPLETE_TAIL = done([
-  "I returned to Raley and Floopa and told them about the ship",
-  "with red sails.",
+const KOREL_AFTER_FIGHT = navy([
+  `I helped ${red("Korel")} kill the ${red("Gryphon")} on the ${red("Little Pearl")}. I should talk`,
+  `to him about the ${red("Strange Ship")} I saw.`,
+]);
+const RETURN_HOME = navy([
+  `I helped ${red("Korel")} kill the ${red("Gryphon")} on the ${red("Little Pearl")}. I then spoke`,
+  `to him about the ${red("Strange Ship")} I saw. He was concerned, noting`,
+  `that the ${red("Little Pearl")} had never been attacked by gryphons`,
+  `before. He suggested I return to the ${red("Great Conch")} to let ${red("Raley")}`,
+  `and ${red("Floopa")} know.`,
+]);
+const KOREL_DONE = struck([
+  "I helped Korel kill the Gryphon on the Little Pearl. I then spoke",
+  "to him about the Strange Ship I saw. He was concerned, noting",
+  "that the Little Pearl had never been attacked by gryphons",
+  "before.",
+]);
+
+const COMPLETE_TAIL = struck([
+  "I returned to the Great Conch and discussed the Strange Ship",
+  "I saw. Floopa seemed especially concerned, but said she",
+  "needed time to heal before properly considering the meaning",
+  "of it. Raley thanked me for all my help and suggested I return",
+  "later after giving Floopa time to heal.",
 ]);
 
 /** The journal for `stage`; `shieldTaken` drops the reminder to collect Blunn's shield. */
@@ -139,13 +178,15 @@ function journalLines(stage, shieldTaken) {
   if (stage < 32) return [...lines, ...REPAIRED];
   if (stage < 34) return [...lines, ...LAIR_CURRENT];
   lines.push(...LAIR_DONE);
-  if (stage < 40) {
+  if (stage < 36) {
     return [...lines, ...navy([...PEARL_NEWS, ...(shieldTaken ? PEARL_WITH_SHIELD : PEARL_NEEDS_SHIELD)])];
   }
-  lines.push(...done([...PEARL_NEWS, ...PEARL_WITH_SHIELD]));
+  if (stage < 40) return [...lines, ...(shieldTaken ? ARRIVED_WITH_SHIELD : ARRIVED_NEEDS_SHIELD)];
+  lines.push(...PEARL_DONE);
   if (stage < 42) return [...lines, ...KOREL_AFTER_FIGHT];
-  if (stage < 44) return [...lines, ...done(KOREL_AFTER_FIGHT), ...RETURN_HOME];
-  return [...lines, ...done(KOREL_AFTER_FIGHT), ...COMPLETE_TAIL, "", "<col=ff0000>QUEST COMPLETE!</col>"];
+  if (stage < 44) return [...lines, ...RETURN_HOME];
+  // The recorded completions (Goblin Diplomacy, Waterfall Quest) end on this line, with no closing tag.
+  return [...lines, ...KOREL_DONE, ...COMPLETE_TAIL, "", "<col=ff0000>QUEST COMPLETE!"];
 }
 
 module.exports = { journalLines };

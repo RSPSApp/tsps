@@ -471,7 +471,8 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (stepId === AGGIE_TAKES_INGREDIENTS) {
       if (!hasPasteIngredients(player)) { event.handled = true; event.end = true; return; }
       pastePending.add(player);
-      event.box = { statement: true };
+      event.text = event.text.replace("Aggie. She", "Aggie.<br>She").replace("mutters some", "mutters<br>some");
+      event.box = { items: [REDBERRIES_ITEM_ID, POT_OF_FLOUR_ITEM_ID] };
       return;
     }
     if (stepId === AGGIE_GIVES_PASTE) {
@@ -556,9 +557,10 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       (usedItemId === GREY_WIG_ITEM_ID && usedWithItemId === YELLOW_DYE_ITEM_ID);
     if (!pairs) return;
     const inventory = event.player.getInventory();
-    if (!held(event.player, GREY_WIG_ITEM_ID) || !held(event.player, YELLOW_DYE_ITEM_ID)) return;
-    inventory.deleteNumber(GREY_WIG_ITEM_ID, 1);
-    inventory.deleteNumber(YELLOW_DYE_ITEM_ID, 1);
+    if (inventory.get(event.usedItemSlot)?.getId() !== usedItemId ||
+        inventory.get(event.usedWithItemSlot)?.getId() !== usedWithItemId) return;
+    inventory.deleteAtSlot(event.usedItemSlot, 1);
+    inventory.deleteAtSlot(event.usedWithItemSlot, 1);
     inventory.adds(BLONDE_WIG_ITEM_ID, 1);
     event.player.sendMessage("You dye the wig blonde.");
     event.handled = true;

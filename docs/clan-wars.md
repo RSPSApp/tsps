@@ -57,6 +57,7 @@ Compared on 23 December 2026.
 | Stats restored on leaving | [Wiki, Exit portal, revision 14843334](https://oldschool.runescape.wiki/w/Exit_portal_(Clan_Wars)?oldid=14843334) | The free-for-all portal's restore, also after logging out or losing the connection |
 | Four members' arenas | Enum 935 | Refused on a free world |
 | Attack isn't the left click on a teammate, "as if you were all wearing the same team cape" | [Update of 24 July 2014](https://oldschool.runescape.wiki/w/Update:F2P_Trial_Expansion_%26_More?oldid=13217193); the cache's `clanwars_teamcape_*` | [The same capes](#teams) |
+| No mithril seeds | [Update of 20 October 2016](https://oldschool.runescape.wiki/w/Update:Halloween_2016?oldid=11842712) | [Refused](https://github.com/RSPSApp/tsps/blob/main/server/docs/mithril-seeds.md#places-without-flowers), here and in the free-for-all |
 | Leaving the chat-channel during a battle needs a right-click | Script 1658 | The client's own script, from `clanwars_myteam` |
 
 ### Left out
@@ -67,7 +68,6 @@ Compared on 23 December 2026.
 | Ammunition, skull and charges after a battle | No source says any of it is given back, so none is |
 | Where fighters land, the two jails and the preparation wall | Not marked in the maps or on the Wiki. The tiles are [TSPS choices](#arenas) |
 | What the PJ timer does | It protects somebody fighting "in single-way combat areas" (enum 932 and the Wiki). Wasteland is all multi-way, by the [update of 26 June 2014](https://oldschool.runescape.wiki/w/Update:Midsummer_Event?oldid=14354395), and no source gives another arena single-way ground, so there is nowhere for it to act |
-| Mithril seeds being blocked | They can't be planted anywhere in TSPS yet, so there is nothing to block |
 | Tournament areas | Not part of the Challenge portal |
 
 ## A battle from start to finish

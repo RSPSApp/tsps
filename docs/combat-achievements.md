@@ -155,10 +155,18 @@ Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer h
   their Combat Achievements talk or by using the helmet on them. An imbued helmet stays imbued, and a Nightmare Zone, Soul Wars or Emir's Arena one keeps its kind.
 - A tier whose points the player no longer has (its threshold rose) gives no look, and a Tzkal helmet no boost: "rewards for
   the appropriate tiers are disabled" (Wiki, Combat Achievements).
+- Such a helmet also can't be put on while its tier's rewards aren't held (the same page: they "become unequippable until
+  the new point requirement is met"), from the inventory, the bank's worn-items panel or a preset. The refusal is the line
+  the Wiki quotes for Ghommal's hilt 5; for a helmet it is ours.
+- One already worn turns into the helmet it was made from at the next login and stays on, with "As you were no longer
+  eligible to wear your helm, it was reverted to its default state." (Wiki, Tzkal slayer helmet (i)). It keeps its imbue and
+  where that came from. One in the inventory or the bank keeps its look.
 - Without a plain helmet they say "You don't appear to have any regular Slayer Helmets in your inventory.". Any other item
   used on them gets "What do you expect me to do with this?".
 - A Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task ([inferno.md](inferno.md)).
 - **Ours:**
+  - the Wiki says a worn helmet turns back only of the imbued Tzkal one, when new tasks release. Here every form of the three
+    looks does, at a login;
   - the menu has only the looks whose rewards are claimed (the transcript lists all three);
   - the helmet changes as "There you go." opens, and not at all if he is gone, the player is dead or they are more than 5
     tiles apart when the look is picked;
@@ -171,7 +179,7 @@ Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer h
   - Ghommal speaks Laidee's words and his option stands where Laidee's does: the Wiki has him offer it, but his
     transcript has no words for it.
 
-Not modelled: a worn Tztok, Vampyric or Tzkal helmet turning plain once its tier is lost, with "As you were no longer eligible to wear your helm, it was reverted to its default state." (Wiki, Tzkal slayer helmet (i)); taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
+Not modelled: taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
 
 ## Not modelled
 

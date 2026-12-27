@@ -36,10 +36,18 @@
  * toy. 5 Kudos are not modelled (no museum Kudos tracking).
  *
  * Gaps / approximations:
- *  - Bob is a static npc-spawns.json spawn at Unferth's house (2924,3565) and cannot
- *    wander; the catspeak amulet(e) "Open" locate interface is not implemented, so the
- *    amulet only gates the cat-speech branches. Bob is hidden (varbit 6144) while he
- *    is away with Neite and shown again once Unferth is cured; Neite's world spawn
+ *  - Bob spawns at Unferth's house (2924,3565, npc-spawns.json) and roams from
+ *    there (Wiki: up to 30,000 tiles, Misthalin, Asgarnia and the northern desert,
+ *    not the Wilderness or past the Shantay Pass): tailoftwocats/Roaming.TailOfTwoCats.js
+ *    walks him in legs to random reachable tiles, and spawns him alone from his row at
+ *    server start so he is out before anyone visits Burthorpe. Ours: how often he sets off,
+ *    how far a leg goes, when a stalled leg is given up and the box his region is
+ *    drawn as. The catspeak amulet(e)'s Open/Locate points at the nearest roaming Bob
+ *    (tailoftwocats/Locator.TailOfTwoCats.js, which lists what is ours); the plain
+ *    8034 Bob npc-spawns.json stands in Varrock (3186,3423, no Wiki spawn or
+ *    recording) is a duplicate the amulet ignores. Bob is
+ *    hidden (varbit 6144) while he is away with Neite, when the amulet finds
+ *    nobody, and shown again once Unferth is cured; Neite's world spawn
  *    (6201 -> 4236, varbit 6145) is revealed from then on.
  *  - The player's cat only adds the chore-hint variants; outside stages 10/20 a cat
  *    keeps the pre-existing page fallback.
@@ -67,6 +75,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const { createLocator } = require("../tailoftwocats/Locator.TailOfTwoCats");
+  const { createRoaming } = require("../tailoftwocats/Roaming.TailOfTwoCats");
 
   const PAGE = "A Tail of Two Cats";
   const START_HOOK = "quest:a-tail-of-two-cats:start";
@@ -128,6 +138,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   ]);
   const UNFERTH_NPC_ID = NpcIdentifiers.UNFERTH; // 4237, the chathead for object variants
   const BOB_NPC_IDS = new Set([NpcIdentifiers.BOB]); // 8034, resolved from the static 4113
+  /**
+   * The world's Bob: death_growncat_black (4113), shown as death_growncat_black_vis (8034) by varbit bob_invisible.
+   * Every recording of him is this pair. The plain 8034 that npc-spawns.json also stands in Varrock (3186,3423) has no
+   * Wiki spawn or recording behind it, so the amulet does not point at it.
+   */
+  const BOB_SPAWN_NPC_ID = api.core.CacheDefinitions.getNpcId("death_growncat_black");
+  const BOB_HOME = [2924, 3565, 0]; // npc-spawns.json, outside Unferth's house
   const HILD_NPC_ID = NpcIdentifiers.HILD_2; // 4112
   const GERTRUDE_NPC_IDS = new Set([
     NpcIdentifiers.GERTRUDE, // 7284
@@ -1297,6 +1314,25 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   // ==========================================================================
+  // The catspeak amulet(e)'s locator
+  // ==========================================================================
+
+  /** The nearest roaming Bob, for a player in the open world: none while he is away with Neite (varbit 6144, see syncVarbits). */
+  function findBob(player) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_CHORES && stage < STAGE_CURED) return null;
+    if ((player.getPrivateArea?.() ?? null) !== null) return null;
+    return roaming.findNearest(player.getLocation());
+  }
+
+  const locator = createLocator(api, {
+    findBob,
+    remembers: (player) => isQuestComplete(player, "dragon_slayer_ii"),
+  });
+
+  const roaming = createRoaming(api, { npcId: BOB_SPAWN_NPC_ID, home: BOB_HOME, refresh: locator.refresh });
+
+  // ==========================================================================
   // Talk-to interceptions (NPCs another plugin or the page fallback claims)
   // ==========================================================================
 
@@ -1879,4 +1915,12 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onItemAction("Present", { Open: openPresent });
   api.onItemAction("Antique lamp", { Rub: rubAntiqueLamp });
+  api.onItemAction("Catspeak amulet(e)", { Open: locator.locate, Locate: locator.locate });
+  api.onInterfaceActionButton(locator.buttons, locator.turn);
+  api.onCustomEvent("interface:closed", locator.closed);
+  api.onPlayerLogout(locator.closed);
+  api.onCustomEvent("npc:added", roaming.added);
+  api.onServerStartup(roaming.start);
+  api.onServerShutdown(roaming.stop);
+  api.onCanSpawnNpc(roaming.holdLoaderSpawn);
 };

@@ -49,8 +49,8 @@ async function collectAll(f) {
   f.connection.processTurnPackets();
 }
 
-/** Which of ::shops, presets and ::rares the player could use now (::rares as the real command). */
-function otherSupplies(f) {
+/** Which of ::shops, presets and ::rares the player could use now (::rares as the real command, which is refused if `told` and else does nothing). */
+function otherSupplies(f, told = true) {
   const { player } = f;
   const open = [];
   player.getPacketSender().sendInterfaceRemoval();
@@ -63,23 +63,23 @@ function otherSupplies(f) {
   if (presets.allow) open.push("presets");
   f.messages.length = 0;
   command(f, "rares");
-  if (!f.messages.some((m) => m.text === "You can't claim a seasonal rare right now.")) open.push("rares");
+  if (told ? !f.messages.some((m) => m.text === "You can't claim a seasonal rare right now.") : f.messages.length > 0) open.push("rares");
   return open;
 }
 
-/** Neither window opens, a collect click changes nothing, and the offer is still there. */
-async function keptOut(f, where) {
+/** Neither window opens, a collect click changes nothing, and the offer is still there. In a scene that holds the player's clicks a typed command isn't answered (`told`). */
+async function keptOut(f, where, { told = true } = {}) {
   f.messages.length = 0;
   for (const name of ["gecollect", "ge"]) {
     command(f, name);
     assert.notEqual(f.player.getInterfaceId(), GE_COLLECT, `${where}: ::${name} opened the Collection Box`);
     assert.notEqual(f.player.getInterfaceId(), GE, `${where}: ::${name} opened the Grand Exchange`);
   }
-  assert.equal(f.messages.filter((m) => m.text === "You can't use the Grand Exchange here.").length, 2, `${where}: ${JSON.stringify(f.messages)}`);
+  assert.equal(f.messages.filter((m) => m.text === "You can't use the Grand Exchange here.").length, told ? 2 : 0, `${where}: ${JSON.stringify(f.messages)}`);
   await collectAll(f);
   assert.equal(bones(f), 0, `${where}: nothing was collected`);
   assert.equal(offer(f)?.finished, true, `${where}: the offer is still there`);
-  assert.deepEqual(otherSupplies(f), [], where);
+  assert.deepEqual(otherSupplies(f, told), [], where);
 }
 
 /** Back outside with their own things, the offer collects once. */
@@ -187,8 +187,8 @@ test("Recruitment Drive's grounds: shut from Sir Tiffy's trip until the run ends
   f.player.setAttribute(OFFERS, { 0: finished() });
   h.tick(f);
   const { course } = require("../plugins/quests/quests/RecruitmentDrive.Quest").instance;
-  course.travel(f.player);
-  await keptOut(f, "trip");
+  course.travel(f.player, [1, 2, 3, 4, 5]); // the second room begins with a scene of its own
+  await keptOut(f, "trip", { told: false });
   h.ticks(f, 14);
   await keptOut(f, "grounds");
   course.quit(f.player);
@@ -231,6 +231,7 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   const area = f.player.getPrivateArea();
   assert.match(area.getName(), /Ghorrock Prison/);
   f.player.needsPlacement = false;
+  h.ticks(f, 2); // the black has lifted and the player's clicks are back: under it a typed command does nothing
   command(f, "gecollect");
   assert.equal(f.player.getInterfaceId(), GE_COLLECT, "open while they carry their own things");
   f.player.moveTo(area.tile(2912 - 2872, 6348 - 6336, 2));

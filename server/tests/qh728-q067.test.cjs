@@ -63,6 +63,8 @@ function setup() {
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) ?? 0,
     contains: (id) => (items.get(id) ?? 0) > 0,
     adds(id, amount = 1) {
@@ -192,7 +194,9 @@ function setup() {
     return event;
   };
   const craft = () => {
-    const event = { player, usedItemId: I.KNIFE, usedWithItemId: I.DRAMEN_BRANCH, handled: false };
+    const slots = [...items.keys()];
+    const event = { player, usedItemId: I.KNIFE, usedItemSlot: slots.indexOf(I.KNIFE),
+      usedWithItemId: I.DRAMEN_BRANCH, usedWithItemSlot: slots.indexOf(I.DRAMEN_BRANCH), handled: false };
     for (const handler of itemOnItem) handler(event);
     return event;
   };

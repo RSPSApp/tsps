@@ -1105,8 +1105,9 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
 
 - **Specialist** (tier 8): every special costs 20% (`combat-special:cost`), rolls accuracy
   x2 while a special is active (the three accuracy modifiers), a special that misses refunds 10%
-  (`onPlayerDealtDamage`, one refund a missed `PendingHit`), and any NPC kill restores 15%
-  (`onNpcDeath`).
+  (`onPlayerDealtDamage`, one refund a failed accuracy roll of the special's own hits,
+  `PendingHit.isSpecialAttack`: not a spell or an extra hit that misses while a special is armed),
+  and any NPC kill restores 15% (`onNpcDeath`).
 - **Last Stand** (tier 8; the catalog's tier 6 copy is an alias): a lethal hit from any source
   (`onPlayerBeforeDeath`) leaves the player at 1 hitpoint, boosts Attack, Strength, Defence,
   Ranged and Magic to 255 and opens a 16-tick window in which every lethal hit again leaves 1,
@@ -1423,8 +1424,10 @@ that live reads the completion rather than the cape is inferred, as both changed
   solid to the movement queue (the relics' teleports otherwise land on the nearest open tile).
   Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
 - **Globetrotter** (Trailblazer Reloaded tier 2): the pendant's Nexus goes to the spellbooks'
-  teleports (standard, ancient, lunar, Arceuus, and the house when the character owns one: not
-  a Last-destination, which could not enter it), its
+  teleports (standard, ancient, lunar, Arceuus) and the other landings the Wiki's table lists
+  (Seers' Village, the Grand Exchange, Yanille, the Troll Stronghold's entrance and Weiss), and to
+  the house when the character owns one, inside (not a Last-destination, which could not enter it)
+  or outside; its
   Jewellery to the ornate jewellery box's 27 destinations, up to level 20 Wilderness, 30 for a
   dragonstone piece's destination and its last destination (Wiki, 6 December 2023). No runes.
 - **Banker's Note** (Trailblazer Reloaded tier 3, Raging Echoes tier 6): an item used on the note

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-26, branch fix/dt2-forge-talk-and-prison-stairs: during the Whisperer chapter Ramarno first gives his own talk about the forge (varbit 12068 from 1 to 2, rsprox recording 1636 (revision 226), tick 3169) to a player who finished Below Ice Mountain without having it, and answers the chapter's questions after that. Before, the chapter's questions replaced that talk, so such a player could never have it. It is inferred that the forge talk comes before the chapter's questions on live: no recording has a player reach the chapter without it. Verified by server/tests/dt2-ramarno-first-talk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/tests/dt2-ramarno-first-talk.test.cjs"
+  ]
+}

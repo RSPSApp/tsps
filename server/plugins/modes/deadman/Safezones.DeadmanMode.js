@@ -31,6 +31,15 @@ const GUARDS = {
   "Yanille": [6580, 11201],
 };
 const WIZGUARD = 14792;
+// Every level-1337 monster in the cache is one of these guards.
+const GUARD_LEVEL = 1337;
+/**
+ * 1 on a Deadman world (recorded at every login there: permanent rsprox 241/911399 to 911427 and 223/1403,
+ * Annihilation 236/3915), on no other. No client script reads it: it is what shows the towns' patrolling guards, which
+ * are in the spawns of every world and have no form while it is 0.
+ */
+const GUARDED_MODE_VARBIT = "deadman_guarded_mode";
+const GUARD_REFUSAL = "You probably don't want to do that."; // rsprox 241/911400 tick 93; Wiki: Guard (Deadman Mode), trivia
 const GUARD_SPEAK = (name) => `We don't want your sort here, ${name}!`;
 const WIZGUARD_SPEAK = "You shall not pass!";
 const WIZGUARD_FREEZE_MESSAGE = "A wizguard freezes you.";
@@ -48,6 +57,7 @@ const ROOFTOP_TOWNS = new Set(["Varrock", "Falador", "East Ardougne", "Rellekka"
 let api;
 let core;
 let zones;
+let guardedModeVarbit;
 const states = new Map();
 
 /** The iteration's own polygons when data/iterations.json names a file (Annihilation), else the permanent ones. */
@@ -133,6 +143,20 @@ function process({ player }) {
   guardsAct(player, zone, state);
 }
 
+function login({ player }) {
+  if (player.getProfile?.() === "deadman") player.getPacketSender().sendVarbit(guardedModeVarbit, 1);
+}
+
+/** Wiki: Guard (Deadman Mode): "The guards can only be attacked inside the guarded area while skulled." */
+function guardAttack(event) {
+  const { attacker, target } = event;
+  if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
+  if (target.getCurrentDefinition(attacker)?.getCombatLevel?.() !== GUARD_LEVEL) return;
+  if (attacker.isSkulled() && zoneAt(attacker.getLocation())) return;
+  event.allow = false;
+  event.message = GUARD_REFUSAL;
+}
+
 function logout({ player }) {
   release(player);
 }
@@ -142,6 +166,9 @@ module.exports = function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   zones = prepare(require("./Common.DeadmanMode").iteration(api).zones);
+  guardedModeVarbit = core.CacheDefinitions.getVarbitId(GUARDED_MODE_VARBIT);
+  api.onPlayerLogin(login);
+  api.onCanAttack(guardAttack);
   // ponytail: a global per-player hook that exits on the first isSkulled(); an Area per town would be
   // shadowed by the towns' own areas, since an actor holds one. Revisit if ::pluginperf shows it.
   api.onPlayerProcess(process);

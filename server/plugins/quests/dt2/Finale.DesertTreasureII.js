@@ -108,7 +108,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const FINALE_VARIANTS = new Set(["the-desert-treasure-disputes-of-the-mahjarrat", "the-desert-treasure-aftermath",
     "the-desert-treasure-inspecting-the-altar-in-the-temple"]);
   const DISPUTES = "the-desert-treasure-disputes-of-the-mahjarrat";
-  const SMOKE_BOMB_STEP = "lnBBaf";
+  const SMOKE_BOMB_STEP = "lnBBaf", STATIC_ROOM_STEP = "THImb4", HAZEEL_LEAVES_STEP = "aP86Oy";
   const RING_NOT_BROUGHT_STEP = "5SaTEj", RING_BROUGHT_STEP = "ZicU9h";
   const LAMP_SOUND = 2655, LAMP_XP = 100000, LAMP_MIN_LEVEL = 60;
   // Wiki (Ancient lamp): "Three are given to the player"; a destroyed one, or one that had no room at
@@ -158,6 +158,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const figureClock = new WeakMap(); // the Figure -> { ticks, nextTaunt, taunt }
   const wardTiles = new WeakMap(); // player -> the last tile seen in the cell
   const hornRoom = new WeakSet(); // players shown the horn room (dt2_hornroom 15158)
+  const cutscenes = new WeakMap(); // player -> the private area whose cutscene has their clicks
 
   // ---------------------------------------------------------------- helpers
   const tile = (x, y, z = 0) => new core.Location(x, y, z);
@@ -205,6 +206,14 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     return there;
   }
   const inScene = (p, name) => (name ? scenes.get(p)?.name === name : scenes.has(p));
+  /**
+   * Smith's betrayal, the horn room and Sliske's last words have the player's clicks from the landing in their copy until the smoke
+   * bomb has carried them off, the wights fight and the static room is reached: every option is hidden that long, and a click on the
+   * ground is refused (rsprox 1703 t17313-17345, t17355-17576, t17914-17966; the click is t17316's). Nobody there tries Escape: that it
+   * leaves the talk up is ours.
+   */
+  const inCutscene = (p) => cutscenes.has(p) && p.getPrivateArea?.() === cutscenes.get(p)
+    && (inScene(p) || p.getDialogueManager?.().isActive?.() === true);
   /**
    * What the finale has over a player's screen, one scene after the other: each layer opens only in the place of its own last one
    * or over an open screen.
@@ -689,7 +698,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       }],
       [3, () => {
         sender(p).sendInterfaceRemoval();
-        dt2.enterVault(p);
+        cutscenes.set(p, dt2.enterVault(p));
         p.setAttribute("desert-treasure-ii:final-cutscene-started", true);
         const smith = dt2.vaultSmith(p);
         smith?.setNpcTransformationId?.(N.ASGARNIA_SMITH_3);
@@ -799,7 +808,9 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         syncVarbits(p);
         p.setAttribute("desert-treasure-ii:final-cutscene-started", true);
         sender(p).sendHideNpcOps?.(true);
+        sender(p).sendInterfaceRemoval();
         const area = dt2.enterFinalRoom(p);
+        cutscenes.set(p, area);
         const smith = dt2.spawnFinalActor(p, N.ASGARNIA_SMITH_3, ...HORN_SMITH_TILE);
         if (smith) {
           smith.setPositionToFace?.(area.tile(HORN_TILE[0] - 3264, HORN_TILE[1] - 6400, 0));
@@ -909,6 +920,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       case "2at3Ae": {
         // rsprox 1703 t17576: Sliske (12315) watches from beside the horn while the wights fight.
         out.sendHideNpcOps?.(false);
+        cutscenes.delete(p);
         let sliske = actors.finalSliske;
         if (!sliske?.isRegistered?.() && !core.World.getAddNPCQueue().includes(sliske)) {
           sliske = actors.finalSliske = dt2.spawnFinalActor(p, N.SLISKE_2, ...SLISKE_WIGHTS_TILE);
@@ -937,6 +949,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     p.setAttribute(A.FINAL_WIGHTS_COMPLETE, true);
     sender(p).sendEntityHintRemoval?.(false);
     dt2.syncNativeProgress(p);
+    cutscenes.set(p, p.getAttribute(A.FINAL_ROOM));
+    sender(p).sendInterfaceRemoval(); // a window opened in the fight, whose cross would close his talk
     darken(p);
     blankBox(p);
     scene(p, "aftermath", [
@@ -947,7 +961,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       }],
       [4, () => {
         closeFade(p);
-        dt2.talk(p, N.SLISKE_2, "the-desert-treasure-aftermath");
+        dt2.talkAftermath(p, N.SLISKE_2);
       }],
     ], () => {});
   }
@@ -957,6 +971,24 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     graphic(npc, spot);
     sound(p, DEPART_SOUND);
     later(p, 2, () => (npc.getArea?.() ? removeNpc(npc) : api.removeNpc(npc)));
+  }
+  /** Hazeel and Azzanadra in the static room, before they have gone by themselves. */
+  function removeStaticPair(p) {
+    const actors = dt2.spawned().get(p);
+    if (actors) for (const key of ["aftermathHazeel", "aftermathAzzanadra"]) {
+      if (actors[key]) api.removeNpc(actors[key]);
+      actors[key] = null;
+    }
+  }
+  /**
+   * In the static room the player has their own clicks back before the two talk (t17966, t17970), and the cache gives both a Talk-to there
+   * (12302 at dt2 112, 12305 until 116). What a click on them says isn't recorded. Ours: the talk goes on from its last step, their
+   * arrival or Hazeel's leave.
+   */
+  function talkStaticPair({ player: p, npc, npcId }) {
+    const actors = dt2.spawned().get(p);
+    if (!actors || !npc || ![actors.aftermathHazeel, actors.aftermathAzzanadra].includes(npc)) return false;
+    dt2.talkAftermath(p, npcId, (Number(p.getAttribute(A.FINAL_AFTERMATH_PROGRESS)) || 0) >= 114 ? HAZEEL_LEAVES_STEP : STATIC_ROOM_STEP);
   }
   function aftermathAction(event) {
     const { player: p, stepId } = event;
@@ -979,7 +1011,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       holdAftermath(event, ENAKHRA_LEAVES_HOLD);
       return;
     }
-    if (stepId === "THImb4") {
+    if (stepId === STATIC_ROOM_STEP) {
       depart(p, actors.finalAkthanakos, 9881, 2391);
       actors.finalAkthanakos = null;
       event.wait = (resume) => scene(p, "static-room", [
@@ -1009,15 +1041,10 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
           closeFade(p);
           resume();
         }],
-      ], () => {
-        for (const key of ["aftermathHazeel", "aftermathAzzanadra"]) {
-          if (actors[key]) api.removeNpc(actors[key]);
-          actors[key] = null;
-        }
-      });
+      ], () => removeStaticPair(p));
       return;
     }
-    if (stepId === "aP86Oy") {
+    if (stepId === HAZEEL_LEAVES_STEP) {
       depart(p, actors.aftermathHazeel, undefined, 2385);
       actors.aftermathHazeel = null;
       dt2.setFinalAftermath(p, 114);
@@ -1276,7 +1303,10 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       sender(p).sendVarbit(HORN_ROOM_VARBIT, 1);
     }
     postLeave(actor) {
-      if (actor?.isPlayer?.()) leaveHornRoom(actor.getAsPlayer?.() ?? actor);
+      const p = actor?.isPlayer?.() ? actor.getAsPlayer?.() ?? actor : null;
+      if (!p) return;
+      leaveHornRoom(p);
+      removeStaticPair(p);
     }
   }
 
@@ -1319,6 +1349,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     lockpicking.cancel(player);
     leaveStaticFinale(player);
     clearFightLocs(player);
+    removeStaticPair(player); // here too: the quest forgets its actors before the player leaves the area
     scenes.delete(player);
     hornRoom.delete(player);
   }
@@ -1331,6 +1362,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.onCustomEvent("npc-dialogue:line", banditLine);
   api.onCustomEvent("npc-dialogue:action", banditAction);
   api.onNpcInteraction(BANDIT_PAGE, { Trade: tradeBandit });
+  for (const name of ["Hazeel", "Azzanadra"]) api.onNpcInteraction(name, { "Talk-to": talkStaticPair });
   api.onNpcBeforeDeath(figureBeforeDeath);
   api.onGroundItemPickup(medallionPickup);
   api.onCanBankItem(preventBankingLamps);
@@ -1343,6 +1375,6 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
 
   return {
     markRingOwed, setLampsOwed, startKnockout, startBetrayal, enterOpenedVault, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
-    figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
+    figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, inCutscene, lockpicking, placeFightLocs, clearFightLocs,
   };
 };

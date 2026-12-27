@@ -121,14 +121,18 @@ function animateLoc(players, id, location, seq) {
   for (const player of players) player.getPacketSender().sendObjectAnimation?.(loc, new Animation(seq));
 }
 
-/** Typeless damage on the player now; `poison` paints it green. `landing`: poison as it lands, a hit of the Hydra's still. */
-function hurtPlayer(player, amount, poison = false, landing = false) {
+/**
+ * Typeless damage on the player now; `poison` paints it green. `landing`: poison as it lands, a hit of the Hydra's still.
+ * `burn`: a tick of the burn they carry.
+ */
+function hurtPlayer(player, amount, poison = false, { landing = false, burn = false } = {}) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
   const mask = damage <= 0 ? HitMask.BLUE : poison ? HitMask.GREEN : HitMask.RED;
   const hit = new HitDamage(damage, mask);
   if (!poison) hit.markAttack();
   if (landing) hit.markMonsterHit();
+  if (burn) hit.markStatusDamage();
   player.getCombat().getHitQueue().addPendingDamage([blockNow(player, hit)]);
   return hit.getDamage();
 }

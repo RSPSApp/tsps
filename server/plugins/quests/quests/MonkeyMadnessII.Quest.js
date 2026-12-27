@@ -1693,7 +1693,8 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       plantCharge(player, objectId);
       return;
     }
-    if (objectId === CRASH_CAVERN_ID && option === "Enter") {
+    // Once Glough is beaten the cavern is everyone's, with its demonic gorillas: the recorded entrance (LocTeleports) leads there.
+    if (objectId === CRASH_CAVERN_ID && option === "Enter" && stageOf(player) < STAGE_GLOUGH_DEFEATED) {
       event.handled = true;
       enterCrashSite(player);
       return;

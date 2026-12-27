@@ -1172,7 +1172,7 @@ class AkkhaRoom extends Raid.Room {
     for (const other of beside) if (!this.fires.has(other) && !fire.has(other)) this.setAlight(other, flame, fire);
     // One line a flame, also beside somebody who burns already.
     if (beside.some((other) => this.fires.has(other))) this.fireLine(player, "red", "You have set someone alight!");
-    this.later(1, () => this.canBurn(player) && Shared.bossHit(player, this.burnHit()));
+    this.later(1, () => this.canBurn(player) && Shared.bossHit(player, this.burnHit(), { carried: true }));
     if (flame < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, fire, flame + 1));
     else this.later(2, () => this.putOut(player, fire));
   }

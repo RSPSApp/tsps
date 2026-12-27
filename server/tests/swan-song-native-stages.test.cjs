@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/swan-song-native-stages.test.cjs
 //
 // swansong (varbit 2098) is what the player does next: Quest Helper's steps (SwanSong.java), and where the cache puts the
-// Wise Old Man on the same values. No recording has the quest being played.
+// Wise Old Man on the same values. Recording 976020 (rev 243) confirms 60, 65 and 190, as quoted in review; the rest are unchecked.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

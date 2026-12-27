@@ -168,6 +168,27 @@ function mockApi() {
   return { api, handlers };
 }
 
+// A dialogue manager that plays a chain at once: each box's text goes to `sink` (with the entry), and an
+// action entry runs as the player pressing Continue on the box before it. With `onlyBoxes`, a chain that is not
+// a CastleBoxes box (a text entry, then at most its Continue action) is left unplayed, as a transcript was by
+// the no-op managers these tests had before.
+function bmrBoxes(sink, { onlyBoxes = false } = {}) {
+  return {
+    startDialogues(chain) {
+      const entries = [...chain.getDialogues()].sort(([a], [b]) => a - b).map(([, entry]) => entry);
+      if (onlyBoxes && (entries.length > 2 || typeof entries[0]?.getText !== 'function' ||
+        (entries[1] && typeof entries[1].action?.execute !== 'function'))) return;
+      for (const entry of entries) {
+        if (typeof entry.getText === 'function') sink(entry.getText(), entry);
+        else entry.action?.execute?.();
+      }
+    },
+    reset() {},
+    getCurrent: () => null,
+    isActive: () => false,
+  };
+}
+
 test('Quests.plugin registers every quest and enforces equipment requirements when enabled', () => {
   const { api, handlers } = mockApi();
   api.getPluginConfig = (key, fallback) => (key === 'quests:equipment-requirements' ? true : fallback);
@@ -2108,7 +2129,7 @@ test('Blood Moon keeps Ivan available after relog and advances only after his co
   assert.ok(removed.includes(ivan), 'Ivan leaves the library only after the final player line');
 });
 
-test('Blood Moon Gibbous lockbox requires its room clues and accepts code 426', () => {
+test('Blood Moon Gibbous lockbox opens on the code its 426 symbols make, and the library door on SPEAR', () => {
   const { api, handlers } = mockApi();
   let prompt;
   api.sendMultiChatboxPrompt = (_player, title, ...options) => { prompt = { title, options }; };
@@ -2129,11 +2150,16 @@ test('Blood Moon Gibbous lockbox requires its room clues and accepts code 426', 
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
+  const messages = [], boxes = [], opened = [];
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => new api.core.Location(2516, 7368, 0), moveTo: location => { player.location = location; }, getInventory: () => inventory,
-    getUsername: () => 'gibbous-lockbox', getDisplayName: () => 'gibbous-lockbox', sendMessage() {}, getPacketSender: () => new Proxy({
+    getUsername: () => 'gibbous-lockbox', getDisplayName: () => 'gibbous-lockbox', sendMessage: text => messages.push(text),
+    getDialogueManager: () => bmrBoxes(text => boxes.push(text)),
+    setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
+    getPacketSender: () => new Proxy({
       sendVarbit: (...args) => sentVarbits.push(args), sendQuestList() {}, sendInterfaceRemoval() {},
+      sendInterface: id => opened.push(id),
     }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -2148,10 +2174,10 @@ test('Blood Moon Gibbous lockbox requires its room clues and accepts code 426', 
     'lighting the cache fireplace updates its real lit-state varbit');
   object(61734, 2526, 7371, 'Search');
   assert.equal(items.get(33761), 1, 'lighting the fireplace allows the chest lockbox to be taken');
+  // The head's only op is Inspect (loc 61689 op1); rsprox 4288 lines 103303 and 103335.
   interact({ player, objectId: 61687, definition: { id: 61689 }, location: { x: 2531, y: 7367, z: 0 },
-    option: 'Search', handled: false });
-  assert.ok(attributes.get('quest.the_blood_moon_rises.castle-story').gibbous.clues.includes('head'),
-    'the mounted head’s actual Search option records the 426 lockbox clue');
+    option: 'Inspect', handled: false });
+  assert.equal(boxes.at(-1), "It's a venator head mounted on the wall. However, both of the eyes are missing. You notice the number 426 has been engraved below the head.");
   object(61739, 2516, 7365, 'Inspect');
   object(61739, 2516, 7370, 'Inspect');
   object(61738, 2528, 7364, 'Inspect');
@@ -2166,41 +2192,35 @@ test('Blood Moon Gibbous lockbox requires its room clues and accepts code 426', 
   object(61740, 2527, 7369, 'Inspect');
   const action = handlers.itemAction.find(handler => handler.name === 'handleCastleGibbousItemAction');
   action({ player, itemId: 33761, option: 'Open', handled: false });
-  assert.match(prompt.title, /symbol/);
-  prompt.options[7]();
-  assert.match(prompt.title, /2 of 3/);
-  prompt.options[3]();
-  assert.match(prompt.title, /3 of 3/);
-  prompt.options[9]();
-  prompt.options[3]();
+  assert.equal(opened.at(-1), 809, 'the lockbox opens the combination lock (rsprox 4288 line 95127)');
+  const firstLock = player.getEnteredAmountAction();
+  firstLock.execute(502000); // rsprox 4288 lines 103628-103629
+  assert.equal(messages.at(-1), "That didn't seem to work.");
+  assert.equal(items.get(33761), 1, 'a wrong code keeps the lockbox shut');
+  assert.ok(player.getEnteredAmountAction() && player.getEnteredAmountAction() !== firstLock,
+    'a wrong code reopens the lock at once');
+  player.getEnteredAmountAction().execute(237000); // rsprox 4288 lines 119808-119809
   assert.equal(items.get(33761), 0);
-  assert.equal(items.get(33765), 1, 'the correct 4-2-6 sequence opens the lockbox and yields a fancy gem');
+  assert.equal(items.get(33765), 1, 'the code the 426 symbols make opens the lockbox and yields a fancy gem');
+  assert.equal(boxes.at(-1), 'You open the lockbox and find a fancy gem inside.');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').gibbous.lockboxOpened, true);
 
+  // The door's lock opens on a click before the dagger was ever inspected (rsprox 4288 lines 96815-96897, 106401).
+  const enterDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  const enter = () => enterDoor({ player, objectId: 61625, definition: { id: 61627, getName: () => 'Door' },
+    location: { x: 2519, y: 7363, z: 0 }, option: 'Enter', handled: false });
+  opened.length = 0;
+  enter();
+  assert.deepEqual(opened, [809], 'the library door opens its lock without the dagger read');
   items.set(33762, 1); items.set(33763, 1);
   action({ player, itemId: 33762, option: 'Inspect', handled: false });
   action({ player, itemId: 33763, option: 'Read', handled: false });
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').gibbous.daggerRead, true);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').gibbous.gridNoteRead, true);
-  const enterDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
-  const enter = () => enterDoor({ player, objectId: 61625, definition: { id: 61627, getName: () => 'Door' },
-    location: { x: 2519, y: 7363, z: 0 }, option: 'Enter', handled: false });
   enter();
-  assert.match(prompt.title, /code/);
-  function chooseLetter(letter) {
-    let offset = 0;
-    while (true) {
-      const end = Math.min(offset + 3, 25);
-      const target = letter.charCodeAt(0) - 65;
-      if (target >= offset && target <= end) {
-        prompt.options[(target - offset) * 2 + 1]();
-        return;
-      }
-      prompt.options[9]();
-      offset = end + 1;
-    }
-  }
-  for (const letter of 'SPEAR') chooseLetter(letter);
+  assert.equal(opened.at(-1), 809, 'the library door opens its five-letter combination lock (rsprox 4288 line 96896)');
+  player.getEnteredAmountAction().execute(111300); // SPEAR, rsprox 4288 lines 109078-109079
+  assert.equal(messages.at(-1), 'You unlock the door.');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').gibbousSpearDoorUnlocked, true,
     'the actual clue code unlocks the following library door');
   enter();
@@ -2225,10 +2245,19 @@ test('Blood Moon Gibbous lockbox requires its room clues and accepts code 426', 
   headItems({ player, itemId: 33766, objectId: 61687, location: { x: 2531, y: 7367, z: 0 }, handled: false });
   assert.deepEqual(sentVarbits.filter(([id]) => id === 15523).at(-1), [15523, 3],
     'the second gem selects the searchable mounted-head transform');
+  assert.equal(prompt.title, 'Search the compartment?', 'the second gem opens the compartment (rsprox 4288 line 119953)');
   const head = handlers.objects.find(handler => handler.name === 'handleCastleGibbousObjects');
+  const inspectHead = () => head({ player, objectId: 61687, definition: { id: 61689 }, location: { x: 2531, y: 7367, z: 0 },
+    option: 'Inspect', handled: false });
+  prompt = null;
+  inspectHead();
+  assert.equal(prompt?.title, 'Search the compartment?', 'with both eyes back, the head no longer says an eye is missing');
+  assert.notEqual(boxes.at(-1)?.startsWith("It's a venator head"), true);
+  prompt.options[1]();
+  assert.equal(items.get(33742), 1, 'both gems allow the mounted head to yield the ornate hourglass');
   head({ player, objectId: 61687, definition: { id: 61687 }, location: { x: 2531, y: 7367, z: 0 },
     option: 'Search', handled: false });
-  assert.equal(items.get(33742), 1, 'both gems allow the mounted head to yield the ornate hourglass');
+  assert.equal(items.get(33742), 1, 'the compartment gives one hourglass');
   attributes.set('quest.the_blood_moon_rises.castle-room', 21);
   object(61751, 2453, 7372, 'Search');
   assert.equal(items.get(33740), undefined, 'the ornate-knife crate is bound to its captured room and tile');
@@ -2306,7 +2335,8 @@ test('Blood Moon Ranis parlour door drops a recoverable skull for the display ca
       getFreeSlots: () => 28 - [...items.values()].reduce((sum, count) => sum + count, 0),
       deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
     }),
-    sendMessage() {}, getPacketSender: () => new Proxy({ sendVarbit() {} }, { get: (target, key) => target[key] ?? (() => {}) }),
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
+    getPacketSender: () => new Proxy({ sendVarbit() {} }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
   const enterDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
@@ -3189,6 +3219,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   const slots = new Map();
   const flags = [];
   const sounds = [];
+  const boxes = [];
   api.getItemOnGroundManager = () => ({
     getGroundItem: () => null,
     registerLocation: (_player, item, location) => ground.push({ item, location }),
@@ -3209,6 +3240,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getUsername: () => 'bookpuzzle', getDisplayName: () => 'bookpuzzle', sendMessage() {},
+    getDialogueManager: () => bmrBoxes(text => boxes.push(text)),
     getPrivateArea: () => null,
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => slots.set(id, value),
@@ -3237,7 +3269,10 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   assert.equal(items.get(33767), 0, 'placing the gilded book consumes that copy');
   assert.equal(slots.get(15525), 1, 'the native loc morph shows the case with its books inserted');
   assert.deepEqual(sounds.splice(0), [[1413, 0]], 'rsprox 4288, tick 11248');
-  assert.match(prompt.title, /alphabetically/);
+  // rsprox 4288 lines 128555-128581: the box beside the book, then "Inspect the books?" on Continue.
+  assert.equal(boxes.at(-1), 'You place the gilded book on the bookshelf alongside seven other similar ones.');
+  assert.equal(prompt.title, 'Inspect the books?');
+  assert.equal(prompt.options[0], 'Yes.');
   prompt.options[1]();
   assert.equal(openedInterface, 962, 'the actual Castle bookcase widget opens after the player confirms');
   const blockedPassage = { player, objectId: 61615, definition: { id: 61615 },
@@ -3315,9 +3350,10 @@ test('Blood Moon Castle hidden room supplies the chunky potion through Search an
   api.sendMultiChatboxPrompt = (_player, title, ...options) => { prompt = { title, options }; };
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const attributes = new Map();
+  const boxes = [];
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => inventory, sendMessage() {}, getPacketSender: () => new Proxy({}, {
+    getInventory: () => inventory, sendMessage() {}, getDialogueManager: () => bmrBoxes(text => boxes.push(text)), getPacketSender: () => new Proxy({}, {
       get: (_target, _key) => () => {},
     }),
   };
@@ -3334,8 +3370,10 @@ test('Blood Moon Castle hidden room supplies the chunky potion through Search an
     location: { x: 2433, y: 7411, z: 0 }, option: 'Search', handled: false };
   shelves(search);
   assert.equal(search.handled, true);
-  assert.match(prompt.title, /foul chunky potion/);
-  prompt.options[3]();
+  // rsprox 4288 lines 129935-130000: the find box beside the potion, then Continue takes it.
+  assert.equal(prompt, undefined, 'the shelves answer with a box, not a menu');
+  assert.deepEqual(boxes.splice(0), ['You search the shelves and find a foul chunky potion.',
+    'You take a foul chunky potion from the shelves.']);
   assert.equal(items.get(33810), 1, 'taking the searched shelf item yields one real potion dose');
   items.set(33810, 2);
   const combine = handlers.itemOnItem.find(handler => handler.name === 'handleCastleChunkyPotionCombine');
@@ -3350,8 +3388,10 @@ test('Blood Moon Castle hidden room supplies the chunky potion through Search an
     option: 'search', handled: false };
   northCrate(crate);
   assert.equal(crate.handled, true);
-  assert.match(prompt.title, /mysterious jerky/);
-  prompt.options[3]();
+  // rsprox 4288 lines 141050-141074: the find box, then Continue takes it.
+  assert.equal(prompt, undefined, 'the crate answers with a box, not a menu');
+  assert.deepEqual(boxes.splice(0), ['You search the crate and find some mysterious jerky.',
+    'You take some mysterious jerky from the crate.']);
   assert.equal(items.get(33802), 1, 'the North Lobby Hall crate offers its captured jerky supply');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').northLobbyJerkyClaimed, true);
 });
@@ -3380,35 +3420,41 @@ test('Blood Moon Bedroom offers the recorded chunky potions and jerky and combin
     ['quest.the_blood_moon_rises.castle-floor', 2],
     ['quest.the_blood_moon_rises.castle-story', {}],
   ]);
+  const boxes = [];
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => inventory, sendMessage() {}, getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getInventory: () => inventory, sendMessage() {}, getDialogueManager: () => bmrBoxes(text => boxes.push(text)),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .filter(entry => entry.key === 'the_blood_moon_rises').at(-1);
   quest.setStage(player, 40);
   const objects = handlers.objects.find(handler => handler.name === 'handleCastleKeyObjects');
+  // rsprox 4288 lines 151314-151431: the find box, then Continue takes them (no menu), like the castle's other crates.
   for (let count = 1; count <= 2; count++) {
     const crate = { player, objectId: 61751, definition: { id: 61751 },
       location: { x: 2450, y: 7362, z: 0 }, option: 'Search', handled: false };
+    boxes.length = 0;
     objects(crate);
     assert.equal(crate.handled, true);
-    assert.match(prompt.title, /foul chunky potions/);
-    prompt.options[3]();
-    assert.equal(items.get(33810), count, 'each captured crate choice supplies one one-dose potion');
+    assert.deepEqual(boxes, ['You search the crate and find some foul chunky potions.',
+      'You take some foul chunky potions from the crate.']);
+    assert.equal(items.get(33810), count, 'each captured crate search supplies one one-dose potion');
   }
   const emptyCrate = { player, objectId: 61751, definition: { id: 61751 },
     location: { x: 2450, y: 7362, z: 0 }, option: 'Search', handled: false };
-  prompt = null;
+  boxes.length = 0;
   objects(emptyCrate);
   assert.equal(emptyCrate.handled, true);
-  assert.equal(prompt, null, 'the crate cannot duplicate its two recorded servings');
+  assert.deepEqual(boxes, ['You search the crate, but find nothing of interest.'], 'the crate cannot duplicate its two recorded servings');
+  assert.equal(items.get(33810), 2);
   const shelves = { player, objectId: 61752, definition: { id: 61752 },
     location: { x: 2449, y: 7363, z: 0 }, option: 'Search', handled: false };
+  boxes.length = 0;
   objects(shelves);
   assert.equal(shelves.handled, true);
-  assert.match(prompt.title, /mysterious jerky/);
-  prompt.options[3]();
+  assert.deepEqual(boxes, ['You search the shelves and find some mysterious jerky.',
+    'You take some mysterious jerky from the shelves.']);
   assert.equal(items.get(33802), 1, 'the captured bedroom shelf yields one jerky');
   const combine = handlers.itemOnItem.find(handler => handler.name === 'handleCastleChunkyPotionCombine');
   const event = { player, usedItemId: 33810, usedWithItemId: 33810,
@@ -3446,7 +3492,8 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   const player = {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory, getUsername: () => 'newmoon', getDisplayName: () => 'newmoon', getPrivateArea: () => null,
-    sendMessage: text => messages.push(text), getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value),
+    sendMessage: text => messages.push(text), getDialogueManager: () => bmrBoxes(text => messages.push(text)),
+    getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value),
       sendSound: (id, _volume, delay) => sounds.push([id, delay]) },
       { get: (target, key) => target[key] ?? (() => {}) }),
   };
@@ -3491,16 +3538,18 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   assert.equal(items.get(33756), 1, 'the south-east kitchen crate yields the venator stomach');
   click(61719, 2308, 7411, 'Inspect');
   assert.equal(items.get(33747), undefined, 'the sink asks before removing its plug');
-  confirm();
+  // rsprox 4288 line 71026: the full sink's own menu, not a yes/no.
+  assert.equal(prompt.title, 'The sink is full of blood.');
+  choosePrompt('Remove the plug.');
   assert.equal(items.get(33747), 1, 'inspecting the kitchen sink yields its plug');
   click(61722, 2356, 7400, 'Inspect');
   assert.equal(prompt.title, 'The sink is empty.', 'the larder sink opens its native tap menu');
-  choosePrompt('Turn the tap on');
+  choosePrompt('Turn the tap on.'); // rsprox 4288 line 71326
   assert.equal(varbits.get(15537), 0, 'the tap drains away without a plug');
   useOn(33747, 61722, 2356, 7400);
   click(61722, 2356, 7400, 'Inspect');
   assert.equal(prompt.title, 'The sink is empty and the drain is plugged.');
-  choosePrompt('Turn the tap on');
+  choosePrompt('Turn the tap on.'); // rsprox 4288 line 71432
   assert.equal(varbits.get(15537), 2, 'the plugged sink collapses when the tap is turned on');
   click(61722, 2356, 7400, 'Inspect');
   assert.equal(prompt.title, 'Take the pipe?');
@@ -3589,7 +3638,7 @@ test('Blood Moon throne door leads to Above Study and back', () => {
     getInventory: () => ({ contains: id => items.has(id) }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
   quest.setStage(player, 40);
   const { RegionManager } = api.core;
@@ -3638,7 +3687,7 @@ test('Blood Moon Castle doors, stairs and keys lead from room to room', () => {
       get: (target, key) => target[key] ?? (() => {}),
     }),
     moveTo: (location) => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
   quest.setStage(player, 40);
   const { RegionManager } = api.core;
@@ -4270,7 +4319,7 @@ test('Blood Moon consumes a Drakan emblem at Vanescula’s receptacle before ope
       deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; } }),
     getPacketSender: () => new Proxy({ sendVarbit() {} }, { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage: message => messages.push(message),
+    sendMessage: message => messages.push(message), getDialogueManager: () => bmrBoxes(text => messages.push(text)),
   };
   const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
@@ -4315,7 +4364,7 @@ test('Blood Moon requires the second emblem receptacle to open Ranis’s hallway
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage: message => messages.push(message),
+    sendMessage: message => messages.push(message), getDialogueManager: () => bmrBoxes(text => messages.push(text)),
   };
   const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
@@ -4366,7 +4415,7 @@ test('Blood Moon lets the player retrieve the hallway emblem and place it at Ran
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage: message => messages.push(message),
+    sendMessage: message => messages.push(message), getDialogueManager: () => bmrBoxes(text => messages.push(text)),
   };
   const remove = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptacleRemoval');
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
@@ -4417,7 +4466,7 @@ test('Blood Moon initializes and awards the recorded third emblem in Ranis’s c
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
   assert.equal(varbits.get(15507), 3, 'the native Castle entry state places the third emblem in its receptacle');
@@ -4471,7 +4520,8 @@ test('Blood Moon requires placing lower-floor emblems to open the chapel and gal
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage() {}, getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
+    getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -4535,7 +4585,7 @@ test('Blood Moon uses the study emblem receptacle to unlock the captured chamber
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
   const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
   const enter = (id, x, y) => {
@@ -4749,7 +4799,7 @@ test('Blood Moon Castle basin puzzle requires all four correct potions before re
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
-    getDialogueManager: () => ({ reset() {}, startDialogues() {} }),
+    getDialogueManager: () => bmrBoxes(() => {}, { onlyBoxes: true }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     sendMessage() {},
   };
@@ -4757,11 +4807,29 @@ test('Blood Moon Castle basin puzzle requires all four correct potions before re
   const objects = handlers.objects;
   const shelves = objects.find((handler) => handler.name === 'handleCastleBasinPuzzle');
   const altar = objects.find((handler) => handler.name === 'handleBasinAltar');
-  shelves({ player, definition: { getName: () => 'Shelves' }, location: { x: 2380, y: 7396, z: 0 }, handled: false });
+  let prompt;
+  api.sendMultiChatboxPrompt = (_player, title, ...options) => { prompt = { title, options }; };
   const I = api.core.ItemIdentifiers;
-  for (const id of [I.CLOUDY_GREY_POTION, I.WEIGHTLESS_BLACK_POTION, I.THICK_RED_POTION, I.COLD_BLUISH_WHITE_POTION]) {
+  // rsprox 4288 lines 134776-135692: each search opens the potion menu and each choice takes one potion.
+  const potions = [['Take a cloudy grey potion.', I.CLOUDY_GREY_POTION], ['Take a weightless black potion.', I.WEIGHTLESS_BLACK_POTION],
+    ['Take a thick red potion.', I.THICK_RED_POTION], ['Take a cold bluish-white potion.', I.COLD_BLUISH_WHITE_POTION]];
+  for (const [label, id] of potions) {
+    shelves({ player, definition: { getName: () => 'Shelves' }, location: { x: 2380, y: 7396, z: 0 }, handled: false });
+    assert.equal(prompt.title, 'There are various potions on the shelves.');
+    assert.deepEqual(prompt.options.filter((_, index) => index % 2 === 0),
+      [...potions.map(([text]) => text), 'Take nothing.']);
+    prompt.options[prompt.options.indexOf(label) + 1]();
     assert.equal(inventory.contains(id), true, 'searching the shelves gives each distinct potion');
   }
+  const takePotion = (label) => {
+    shelves({ player, definition: { getName: () => 'Shelves' }, location: { x: 2380, y: 7396, z: 0 }, handled: false });
+    prompt.options[prompt.options.indexOf(label) + 1]();
+  };
+  inventory.deleteNumber(I.THICK_RED_POTION, 1); // destroyed (the potions have Destroy)
+  takePotion('Take a thick red potion.');
+  assert.equal(inventory.contains(I.THICK_RED_POTION), true, 'a destroyed potion can be taken again while its basin is unfilled');
+  takePotion('Take a thick red potion.');
+  assert.equal(counts.get(I.THICK_RED_POTION), 1, 'but not a second one while one is held');
   const pour = (itemId, objectId, x, y) => {
     const event = { player, itemId, objectId, location: { x, y, z: 0 }, handled: false };
     handlers.itemOnObject.find((handler) => handler.name === 'handleBasinPotion')(event);
@@ -4773,13 +4841,26 @@ test('Blood Moon Castle basin puzzle requires all four correct potions before re
   pour(I.WEIGHTLESS_BLACK_POTION, 61703, 2387, 7389);
   pour(I.CLOUDY_GREY_POTION, 61702, 2380, 7384);
   pour(I.COLD_BLUISH_WHITE_POTION, 61705, 2387, 7384);
+  takePotion('Take a thick red potion.');
+  assert.equal(inventory.contains(I.THICK_RED_POTION), false, 'a potion already poured is not offered again');
   freeSlots = 0;
   altar({ player, definition: { getName: () => 'Altar' }, location: { x: 2382, y: 7393, z: 0 }, handled: false });
-  assert.equal(inventory.contains(I.ANCIENT_SYMBOL), false, 'a full inventory leaves the symbol in the altar');
+  // The castle's own symbol (castle_drakan_ancient_symbol 33737, rsprox 4288 line 136258).
+  assert.equal(inventory.contains(I.ANCIENT_SYMBOL_3), false, 'a full inventory leaves the symbol in the altar');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-basin-puzzle').symbol, false);
   freeSlots = 1;
   altar({ player, definition: { getName: () => 'Altar' }, location: { x: 2382, y: 7393, z: 0 }, handled: false });
-  assert.equal(inventory.contains(I.ANCIENT_SYMBOL), true, 'all four correctly poured potions reveal the symbol');
+  assert.equal(inventory.contains(I.ANCIENT_SYMBOL_3), true, 'all four correctly poured potions reveal the symbol');
+  const symbolAltar = () => altar({ player, definition: { getName: () => 'Altar' }, location: { x: 2382, y: 7393, z: 0 }, handled: false });
+  symbolAltar();
+  assert.equal(counts.get(I.ANCIENT_SYMBOL_3), 1, 'no second symbol while one is held');
+  inventory.deleteNumber(I.ANCIENT_SYMBOL_3, 1); // destroyed
+  symbolAltar();
+  assert.equal(inventory.contains(I.ANCIENT_SYMBOL_3), true, 'a destroyed symbol is found again while the shield is unassembled');
+  inventory.deleteNumber(I.ANCIENT_SYMBOL_3, 1);
+  attributes.set('quest.the_blood_moon_rises.castle-solid-key-puzzle', { shield: true, assembled: true });
+  symbolAltar();
+  assert.equal(inventory.contains(I.ANCIENT_SYMBOL_3), false, 'once it is fixed to the shield the altar gives no other');
 });
 
 test('Blood Moon Chapel Library lever opens the Servants Quarters portal after the ancient symbol', () => {
@@ -4845,6 +4926,7 @@ test('Blood Moon Chapel Library lever opens the Servants Quarters portal after t
 test('Blood Moon solid key requires the symbol, shield assembly, and southern wall mount', () => {
   const { api, handlers } = mockApi();
   const prompts = [];
+  const boxes = [];
   api.sendMultiChatboxPrompt = (who, title, ...pairs) => { prompts.push({ title, pairs }); return true; };
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
@@ -4863,7 +4945,7 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(text => boxes.push(text)),
   };
   quest.setStage(player, 40);
   const I = api.core.ItemIdentifiers;
@@ -4881,11 +4963,17 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(inventory.contains(I.SHIELD_WITH_SYMBOL), true);
   const mount = handlers.itemOnObject.find((handler) => handler.name === 'handleMountShield');
   mount({ player, itemId: I.SHIELD_WITH_SYMBOL, location: { x: 2543, y: 7361, z: 0 }, handled: false });
+  // p1 lines 85174-85210: the shield's box, then "Search the compartment?" on Continue.
+  assert.equal(boxes.at(-1), 'You place the shield on the mount and a hidden compartment beneath it opens.');
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts.at(-1).title, 'Search the compartment?');
+  prompts.at(-1).pairs[3](); // No.: the compartment is left for a later Search.
+  assert.equal(inventory.contains(I.SOLID_KEY), false, 'declining the prompt keeps the key in the compartment');
   object({ player, objectId: 61698, definition: { id: 61700, getName: () => 'Mounted shield' },
     option: 'Search', location: { x: 2543, y: 7361, z: 0 }, handled: false });
-  assert.equal(prompts.length, 1);
-  assert.equal(prompts[0].title, 'Search the compartment?');
-  prompts[0].pairs[1]();
+  assert.equal(prompts.length, 2, 'searching the mounted shield asks again');
+  assert.equal(prompts.at(-1).title, 'Search the compartment?');
+  prompts.at(-1).pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
 });
 
@@ -4908,7 +4996,7 @@ test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and firs
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     getUsername: () => 'bmr-supply-test', getDisplayName: () => 'bmr-supply-test',
     getPrivateArea: () => null,
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
   quest.setStage(player, 40);
   const I = api.core.ItemIdentifiers;
@@ -4969,7 +5057,7 @@ test('Blood Moon gallery chest arrow puzzle resets mistakes and gives the cresce
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage() {},
+    sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
   quest.setStage(player, 40);
   const chest = handlers.objects.find((handler) => handler.name === 'handleGalleryChest');
@@ -5082,6 +5170,8 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     },
       { get: (target, key) => target[key] ?? (() => {}) }),
     sendMessage: message => messages.push(message),
+    // Real players are Mobiles with a combat hit queue; LowernielEarly's scripted melee lands its hits there.
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
   };
   quest.setStage(player, 50);
   attributes.set('quest.the_blood_moon_rises.blood-hunt', { drawbridgeRepaired: true });
@@ -5116,37 +5206,40 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     const allyHit = { getAttacker: () => boss, getHits: () => [{ getDamage: () => damage, setDamage: value => { damage = value; } }], updateTotalDamage() {} };
     hitModifier({ npc: vanescula, hit: allyHit });
     assert.equal(damage, 0, 'Lowerniel cannot remove the ally before the opening dodge sequence ends');
-    for (let dodge = 0; dodge < 3; dodge++) {
-      if (dodge > 0) { worldCycle += 3; area.process(boss); }
-      assert.ok(messages.at(-1)?.includes('sparkling safe tile'),
-        'each lunge tells the player to follow the visible safe-tile mark');
-      assert.equal(graphics.length, dodge + 1, 'one safe-tile mark is sent for each lunge');
-      const [graphicId, x, y, z] = graphics.at(-1);
-      assert.ok([3896, 3897].includes(graphicId), 'a cache-verified Lowerniel safe-tile graphic is sent');
+    const messagesBefore = messages.length;
+    for (let dodge = 0; dodge < 4; dodge++) {
+      // Step tick by tick until the combo's ready tick sends its pair of sparkling tiles (4288 19206).
+      let guard = 0;
+      while (graphics.length < (dodge + 1) * 2 && guard++ < 40) { worldCycle++; area.process(boss); }
+      assert.equal(graphics.length, (dodge + 1) * 2, 'two sparkling tiles send with each ready tick');
+      const [graphicId, x, y, z] = graphics.at(-2);
+      assert.equal(graphicId, 3834 + dodge, 'the sparkle id climbs with each dodge (4288: 3834, 3835, ...)');
+      assert.equal(graphics.at(-1)[0], graphicId, 'both sparkling tiles share the id');
       assert.ok(x >= 2688 && x <= 2735 && y >= 7810 && y <= 7880,
         'the marked tile stays inside the fight arena');
       const marked = new api.core.Location(x, y, z);
       assert.equal(Math.max(Math.abs(x - player.location.getX()), Math.abs(y - player.location.getY())), 1,
-        'a safe mark is one reachable step away');
+        'the near sparkle is one roll away');
       assert.equal(api.core.RegionManager.blocked(marked, area), false, 'the marked tile is collision-clear');
       assert.equal(api.core.RegionManager.canMove(player.location.getX(), player.location.getY(), x, y, z, 1, 1, area),
         true, 'the safe-tile mark is reachable from the player');
+      for (const route of handlers.walkRoutes) route({ player, destination: marked });
       player.location = marked;
-      worldCycle += 3;
-      area.process(boss);
+      // The jab tick, then the tick the roll is judged on: live rolls on the jab tick itself (4288 19214).
+      worldCycle++; area.process(boss);
+      worldCycle++; area.process(boss);
     }
-    assert.equal(boss.target, player, 'three successful spear-lunge dodges make Lowerniel focus the player');
+    assert.equal(boss.target, player, 'four dodged sparkle combos make Lowerniel focus the player');
     assert.equal(boss.flags['combat:no-retaliate'], false, 'Lowerniel can retaliate after the opening sequence');
     damage = 20;
     hitModifier({ npc: boss, hit });
     assert.equal(damage, 20, 'player damage becomes available after the lunge sequence');
     boss.hitpoints = 2899;
     player.location = new api.core.Location(2712, 7840, 0);
-    worldCycle += 2;
-    area.process(boss);
-    assert.equal(graphics.length, 3, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
-    assert.match(messages.at(-1), /telegraph points (north|east|south|west)/,
-      'the boss thrust animation and direction message remain as the cue without sparkles');
+    const graphicsBefore = graphics.length;
+    for (let i = 0; i < 12; i++) { worldCycle++; area.process(boss); }
+    assert.equal(graphics.length, graphicsBefore, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
+    assert.equal(messages.length, messagesBefore, 'the fight sends no game message');
   } finally { api.core.World.getProcessCycle = originalCycle; }
 });
 
@@ -5350,11 +5443,24 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     getAsPlayer() { return this; },
     getLocation: () => playerLocation, moveTo: location => { playerLocation = location; },
     getInventory: () => inventory,
-    getPacketSender: () => new Proxy({ sendVarbit: (id, value) => sentVarbits.push([id, value]) }, {
+    getPacketSender: () => new Proxy({ sendVarbit: (id, value) => sentVarbits.push([id, value]),
+      sendInterface: (id) => sentInterfaces.push(id),
+      sendInterfaceScript: (id, args) => sentScripts.push([id, args]) }, {
       get: (target, key) => target[key] ?? (() => {}),
     }),
-    getDialogueManager: () => ({ reset() {}, startDialogues() {}, getCurrent() { return undefined; } }),
+    getEnteredAmountAction: () => amountAction,
+    setEnteredAmountAction: (action) => { amountAction = action; },
+    getDialogueManager: () => bmrBoxes(text => messages.push(text), { onlyBoxes: true }),
     sendMessage: (message) => messages.push(message),
+  };
+  let amountAction = null;
+  const sentInterfaces = [], sentScripts = [];
+  inventory.getFreeSlots = () => 28 - [...counts.values()].filter((count) => count > 0).length;
+  /** Confirms the open 809 lock's code, as the client's count dialog does. */
+  const enterLockCode = (amount) => {
+    assert.equal(sentInterfaces.at(-1), 809, 'the combination lock (809) is open');
+    assert.ok(amountAction, 'the lock takes the code');
+    amountAction.execute(amount);
   };
   quest.setStage(player, 50);
   const route = handlers.routes.find((handler) => handler.name === 'routeBloodHuntObjects');
@@ -5524,13 +5630,24 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
   interact(2585, 7861);
   assert.equal(inventory.contains(ids.DUSTY_BOOK), false, 'the bookcase does not give another book while its key is carried');
   assert.equal(counts.get(ids.VITUR_KEY), 1, 'reading/recovering the key cannot duplicate it');
-  let digit = 0;
-  const sequence = [0, 1, 1, 2, 3];
-  api.sendMultiChatboxPrompt = (who, title, ...pairs) => pairs[sequence[digit++] * 2 + 1]();
+  // The shed's lock is the real 809 lock: five letters of dataset 2340 (Blood_moon_rises_p1.txt line 94364), opened
+  // with 829,120 (line 94413).
   interact(2616, 7855);
+  assert.deepEqual(sentScripts.at(-1), [6963, [(809 << 16) | 1, (809 << 16) | 4, 5, 2340, 1, -1]],
+    'the shed opens the alphabetic combination lock');
+  assert.ok(messages.includes('The shed has a combination lock holding it shut...'), 'the lock line comes first (p1 line 94330)');
+  enterLockCode(111110);
+  assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').shedOpen, undefined, 'a wrong code leaves the shed shut');
+  assert.equal(messages.at(-1), 'That didn\'t seem to work.');
+  assert.equal(sentInterfaces.filter((id) => id === 809).length, 1, 'a wrong code closes the lock');
+  interact(2616, 7855);
+  enterLockCode(829120);
   assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').shedOpen, true);
+  assert.ok(messages.includes('You unlock the shed. Amongst some other tools inside, you find a pair of bolt cutters. You take them.'),
+    'the shed\'s unlock box (p1 line 94422)');
   interact(2616, 7855);
   assert.equal(inventory.contains(ids.BOLT_CUTTERS), true, 'the opened shed provides the bolt cutters');
+  assert.equal(counts.get(ids.BOLT_CUTTERS), 1, 'the bolt cutters are not given twice');
   const table = { player, location: { x: 2600, y: 7845, z: 0 }, handled: false };
   hunt(table);
   assert.equal(table.handled, false, 'the actionless table cannot award the captured ground item by itself');
@@ -5617,27 +5734,15 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     'the real trapdoor action lands at the captured tunnel exit');
   inventory.deleteNumber(ids.TRAPDOOR_KEY, 100);
   assert.equal(inventory.contains(ids.TRAPDOOR_KEY), false, 'the trapdoor key was consumed when its lock opened');
-  let chestDigit = 0;
-  const chestCode = [2, 4, 0, 4, 7];
-  const digitOptions = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
-  api.sendMultiChatboxPrompt = (who, title, ...pairs) => {
-    assert.ok(pairs.length / 2 <= 5, 'the chest combination uses supported prompt pages');
-    const desired = digitOptions[chestCode[chestDigit]];
-    const digitIndex = pairs.findIndex((choice, index) => index % 2 === 0 && choice === desired);
-    if (digitIndex >= 0) {
-      chestDigit++;
-      pairs[digitIndex + 1]();
-      return;
-    }
-    const nextPage = pairs.findIndex((choice, index) => index % 2 === 0 && choice === 'More digits...');
-    const previousPage = pairs.findIndex((choice, index) => index % 2 === 0 && choice === 'Back...');
-    const currentPage = Math.floor(digitOptions.indexOf(pairs.find((choice, index) => index % 2 === 0 && digitOptions.includes(choice))) / 3);
-    const targetPage = Math.floor(digitOptions.indexOf(desired) / 3);
-    const navigationIndex = targetPage > currentPage ? nextPage : previousPage;
-    assert.notEqual(navigationIndex, -1, `the chest prompt exposes digit ${desired}`);
-    pairs[navigationIndex + 1]();
-  };
+  // The altar chest's lock is the real 809 lock: five digits of dataset 2339 (Blood_moon_rises_p1.txt line 99297),
+  // opened with 351,580 (line 99442). The door table above handed out a Jovkai key; the recorded player had none.
+  inventory.deleteNumber(ids.JOVKAI_KEY, 100);
   interact(2576, 7846);
+  assert.equal(sentInterfaces.at(-1), 809, 'the chest opens the combination lock');
+  assert.deepEqual([sentScripts.at(-1)[0], ...sentScripts.at(-1)[1].slice(2)], [6963, 5, 2339, 1, -1],
+    'the chest\'s lock is the numeric five-digit one');
+  enterLockCode(351580);
+  assert.ok(messages.includes('You unlock the chest and find a key. You take it.'), 'the chest\'s unlock box (p1 line 99449)');
   assert.equal(inventory.contains(ids.JOVKAI_KEY), true, 'the altar chest code yields the Jovkai key');
   assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').chapelPuzzleSolved, true,
     'the captured chest combination saves the chapel puzzle state');
@@ -6377,6 +6482,13 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
     getMaxHitpoints() { return this.maxHitpoints; },
     performAnimation(animation) { bossAnimations.push(animation.id); },
     getCombat: () => ({ getLastAttack: () => ({ reset() {} }) }),
+    getLocation: () => new api.core.Location(2503, 7838, 3),
+    getSize: () => 2,
+    getMovementQueue: () => ({ walkStep() {} }),
+    moveTo() {},
+    fade() {},
+    performGraphicInSlot() {},
+    showHitsplat() {},
   };
   api.spawnNpc = (definition) => (spawns.push(definition), boss);
   api.emitCustomEvent = (name, request) => {
@@ -6465,7 +6577,7 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
   assert.equal(deathAttempt.preventDeath, true, 'the northern-door duel uses the captured safe retry');
   assert.equal(player.hitpoints, 99, 'a failed attempt restores hitpoints');
   assert.equal(player.prayer, 99, 'a failed attempt restores Prayer');
-  assert.deepEqual(player.destination, [2507, 7383, 0], 'the retry returns beside the roof door');
+  assert.deepEqual(player.destination, [2509, 7382, 0], 'the retry returns where the recorded death teleport lands');
   assert.equal(player.getArea(), null, 'the private duel ends cleanly before retry');
   action({ player, stepId: 't7FMNM' });
   assert.equal(player.getArea(), bossArea, 'the player can re-enter after a safe failure');
@@ -6485,65 +6597,54 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
   let worldCycle = api.core.World.getProcessCycle() + 1;
   const originalWorldCycle = api.core.World.getProcessCycle;
   api.core.World.getProcessCycle = () => worldCycle;
+  const messagesBeforeFight = messages.length;
+  const tick = (count = 1) => { for (let i = 0; i < count; i++) { worldCycle++; arena.process(boss); } };
   try {
-    let arcWarningIndex = messages.length;
-    for (let tick = 0; tick < 60 && !messages.slice(arcWarningIndex).some(message => /sweeps his spear in an arc/i.test(message)); tick++) {
-      worldCycle++;
-      arena.process(boss);
-    }
-    assert.ok(messages.slice(arcWarningIndex).some(message => /sweeps his spear in an arc/i.test(message)),
-      'phase one reaches the distinct semicircle warning');
-    const hitsAtArcWarning = pendingBossHits.length;
-    for (let tick = 0; tick < 2; tick++) {
-      worldCycle++;
-      arena.process(boss);
-    }
-    assert.equal(pendingBossHits.length, hitsAtArcWarning,
-      'the semicircle does not impact during the two-tick front/back window');
-    for (let tick = 0; tick < 3; tick++) {
-      worldCycle++;
-      arena.process(boss);
-    }
-    assert.equal(pendingBossHits.length, hitsAtArcWarning + 1,
-      'the longer five-tick semicircle charge resolves at its captured cadence');
-
-    player.x = 2502;
-    player.y = 7838;
-    boss.hitpoints = 2100;
-    worldCycle++;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /wall of blood surges from the left/i,
-      'the first phase-two wave starts from the left');
-    worldCycle += 3;
-    player.x = 2498;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /run through the blood wave/i,
-      'crossing four tiles left, toward the incoming left-side wave, succeeds');
-    worldCycle += 1;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /wall of blood surges from the right/i,
-      'the second wave comes from the right');
-    worldCycle += 3;
-    player.x = 2502;
-    arena.process(boss);
-    assert.match(messages.at(-1) ?? '', /run through the blood wave/i,
-      'crossing four tiles right, toward the incoming right-side wave, succeeds');
+    // rsprox Blood_moon_rises_p6 306-311: telegraph on two ticks, ready, then one swing a tick.
+    tick(3);
+    assert.deepEqual(bossAnimations.slice(-3), [14317, 14317, 14319], 'the combo telegraphs for two ticks, then readies');
+    const hitsBeforeSwings = pendingBossHits.length;
+    tick(2);
+    assert.deepEqual(bossAnimations.slice(-2).every(id => id === 14321 || id === 14323), true, 'two jabs at full health');
+    assert.equal(pendingBossHits.length, hitsBeforeSwings + 2, 'a player who stays in reach takes both swings');
+    // Below 2,100 he obliterates, the portals open the next tick and he phases out five ticks on (689-694).
+    boss.hitpoints = 2099;
+    tick(1);
+    assert.equal(bossAnimations.at(-1), 14347, 'the obliterate opens phase two');
+    tick(1);
+    assert.equal(spawns.filter(spawn => spawn.id === 16206).length, 12, 'twelve wave portals');
+    tick(4);
+    assert.ok(bossAnimations.includes(14313), 'he phases out for the waves');
+    assert.equal(arena.canAttack(player, boss), false, 'he cannot be attacked while phased out');
+    // He comes back for the sacrifice volley and the three-swing follow-up; a two-tile roll on each swing
+    // tick dodges it (p6 770-772), which grants the punish: the player's next damaging hit alone lands 155.
+    const roll = () => {
+      for (const route of handlers.walkRoutes)
+        route({ player, destination: new api.core.Location(2502, 7840, 3), handled: false });
+    };
+    for (let i = 0; i < 400 && !(bossAnimations.includes(14314) && bossAnimations.at(-1) === 14319); i++) tick(1);
+    assert.ok(bossAnimations.includes(14314), 'he phases back in after the waves');
+    assert.equal(bossAnimations.at(-1), 14319, 'the follow-up combo readies');
+    const hitsBeforeFollowup = pendingBossHits.length;
+    for (let swing = 0; swing < 3; swing++) { roll(); tick(1); }
+    assert.ok(bossAnimations.slice(-3).every(id => id === 14321 || id === 14323), 'three swings, one a tick');
+    assert.equal(pendingBossHits.length, hitsBeforeFollowup, 'the rolls dodge every swing');
+    assert.equal(messages.length, messagesBeforeFight, 'the fight sends no chat: the recording has none');
   } finally {
     api.core.World.getProcessCycle = originalWorldCycle;
   }
-  api.core.World.processCycle = api.core.World.getProcessCycle() + 1;
-  boss.hitpoints = 900;
-  arena.process(boss);
-  assert.match(messages.at(-1) ?? '', /appears briefly to your .* turning/i,
-    'the 900 HP transition begins the three-cycle spear-lunge phase');
-  assert.ok(bossAnimations.includes(14315), 'phase changes use the captured phase-out animation');
-  assert.ok(bossAnimations.includes(14316), 'the final lunge phase uses the captured phase-in animation');
 
   const hitModify = handlers.npcHitModify.findLast(handler => handler.name === 'handleFinalDrakanHit');
-  const parts = [{ damage: 40, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];
-  hitModify({ npc: boss, hit: { getHits: () => parts, updateTotalDamage() {} } });
-  assert.equal(parts[0].damage, 28, 'the final duel observes the Wiki damage cap');
-
+  const land = (attacker, damage) => {
+    const part = { damage, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+    hitModify({ npc: boss, hit: { getAttacker: () => attacker, getHits: () => [part], updateTotalDamage() {} } });
+    return part.damage;
+  };
+  // The punish waits for the player's next damaging hit: nobody else's hit takes it, nor a miss (Wiki 155/80).
+  assert.equal(land({ isPlayer: () => false }, 40), 28, "another attacker's hit gets the cap, not the punish");
+  assert.equal(land(player, 0), 0, 'a miss does not take it');
+  assert.equal(land(player, 12), 155, "the player's next damaging hit lands the punish");
+  assert.equal(land(player, 40), 28, 'once; then the final duel observes the Wiki damage cap again');
   let rewards = 0;
   quest.complete = () => rewards++;
   action({ player, stepId: '4ebW6l' });
@@ -6594,8 +6695,29 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
     setHitpoints(value) { this.hitpoints = value; },
     getHitpoints() { return this.hitpoints; },
     getId: () => api.core.NpcIdentifiers.LOWERNIEL_DRAKAN_19,
+    getLocation: () => new api.core.Location(3168, 7853, 1),
+    getSize: () => 2,
+    performAnimation() {},
+    performGraphicInSlot() {},
+    setScriptedMovement() {},
+    getMovementQueue: () => ({ walkStep() {} }),
+    getCombat: () => ({ attack() {}, getLastAttack: () => ({ reset() {} }) }),
   };
-  api.spawnNpc = (definition) => (spawns.push(definition), boss);
+  const efLines = [];
+  let efArea = null;
+  const efaritay = {
+    isNpc: () => true,
+    isPlayer: () => false,
+    getAsNpc: () => efaritay,
+    getIndex: () => 203,
+    getArea: () => efArea,
+    setArea: (area) => { efArea = area; },
+    getLocation: () => new api.core.Location(3167, 7851, 1),
+    forceChat: (line) => efLines.push(line),
+  };
+  const messages = [];
+  api.spawnNpc = (definition) => (spawns.push(definition),
+    definition.id === api.core.NpcIdentifiers.EFARITAY_HALLOW_10 ? efaritay : boss);
   api.emitCustomEvent = (name, request) => {
     for (const handler of handlers.custom.get(name) ?? []) handler(request);
   };
@@ -6613,7 +6735,11 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
     getIndex: () => 102,
     getArea: () => player.area,
     setArea: (area) => { player.area = area; },
-    sendMessage() {},
+    getLocation: () => new api.core.Location(3168, 7840, 1),
+    getHitpoints: () => 99,
+    getPrayerActive: () => [],
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+    sendMessage: (message) => messages.push(message),
   };
   quest.setStage(player, 70);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'Xz7d4O' });
@@ -6622,11 +6748,26 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'Xz7d4O' });
   assert.deepEqual(spawns.map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
     { id: api.core.NpcIdentifiers.LOWERNIEL_DRAKAN_19, x: 3168, y: 7853, z: 1, ownerOnly: true },
-  ]);
+    { id: api.core.NpcIdentifiers.EFARITAY_HALLOW_10, x: 3167, y: 7851, z: 1, ownerOnly: true },
+  ], 'Efaritay stands in the hall as in the recorded siege (myq6_efaritay_combat, 3167,7851)');
   assert.equal(boss.maxHitpoints, 3000, 'the second fight begins at 85% of the boss’s 3,000 HP');
   assert.equal(boss.hitpoints, 2550);
   assert.equal(player.getArea(), bossArea);
   assert.equal(boss.getArea(), bossArea);
+  // Through the real start: the fight runs in siege mode, so Efaritay's lines come on their recorded cadence
+  // (judgement every 51 ticks; distance while he is on her) and the player is sent no game message.
+  const originalCycle = api.core.World.getProcessCycle;
+  let cycle = 1000;
+  api.core.World.getProcessCycle = () => cycle;
+  try {
+    const messagesBefore = messages.length;
+    for (let i = 0; i < 110; i++) { cycle++; bossArea.process(boss); }
+    assert.equal(efLines.filter((line) => line === 'Hallowed judgement!').length, 2,
+      'Efaritay calls her judgement every 51 ticks: the siege mode branch runs');
+    assert.ok(efLines.includes('Create some distance for me, SiegeDrakanTest!'),
+      'and asks for distance while he is on her');
+    assert.equal(messages.length, messagesBefore, 'the fight sends the player no game message');
+  } finally { api.core.World.getProcessCycle = originalCycle; }
   let total = 900;
   const parts = [{ damage: 400, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } },
     { damage: 500, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];
@@ -6971,8 +7112,16 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.equal(counts.get(I.CHARGED_CELL), 0, 'inspecting the golem with eight charged cells inserts them (rsprox 1703)');
     assert.equal(attrs.get('desert-treasure-ii:cells-inserted'), true);
     assert.match(lastStatement(), /You place eight cells into the grid/);
+    packetCalls.length = 0;
     runLastAction();
+    assert.deepEqual(packetCalls.map(([name]) => name).filter((name) => /^sendInterface(Removal)?$/.test(name)), ['sendInterfaceRemoval', 'sendInterface'],
+      'the message closes as the grid opens (rsprox 1703 [1302])');
     assert.ok(packetCalls.some(([name, id]) => name === 'sendInterface' && id === 838));
+    assert.deepEqual(packetCalls.slice(packetCalls.findIndex(([name]) => name === 'sendInterface')).filter(([name]) => name === 'sendInterfaceFlagsRange'), [
+      ['sendInterfaceFlagsRange', (838 << 16) | 32, 0, 63, 1 << 20],
+      ['sendInterfaceFlagsRange', (838 << 16) | 35, 0, 7, 2 << 17],
+      ['sendInterfaceFlagsRange', (838 << 16) | 4, -1, -1, 2],
+    ], 'rsprox 1703 [1302]: the squares take a drop, which the client needs to place a cell');
     assert.deepEqual(attrs.get('desert-treasure-ii:cell-positions'), [0, 1, 2, 3, 4, 5, 6, 7], 'live starts the cells on squares 0-7');
     const solution = [16, 10, 27, 33, 52, 5, 62, 47];
     const cellsWidget = (838 << 16) | 35, squaresWidget = (838 << 16) | 32;
@@ -7039,8 +7188,10 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
       runLastAction();
       player.syntaxAction.execute(term);
       assert.deepEqual(lastLines(), ['Checking...', 'Data found. Outputting now.']);
+      packetCalls.length = 0;
       runLastAction();
-      assert.ok(packetCalls.some(([name, id]) => name === 'sendInterface' && id === 748), 'the record opens the stoneplaque');
+      assert.deepEqual(packetCalls.filter(([name]) => /^sendInterface(Removal)?$/.test(name)), [['sendInterfaceRemoval'], ['sendInterface', 748]],
+        'the record opens the stoneplaque and closes the golem\'s box (rsprox 1703 [1349])');
       closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
       assert.equal(searches.at(-1), `familiar-faces-powering-up-the-golem-machine-${variantKey}`);
       const asked = attrs.get('desert-treasure-ii:searched-names') ?? 0;
@@ -7078,7 +7229,10 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.equal(record.handled, true, 'the Frostenhorn record replaces the transcript message');
     assert.equal(quest.getStage(player), 7, 'the Frostenhorn record moves the quest on (rsprox 1703: 40 -> 42)');
     assert.equal(attrs.get('desert-treasure-ii:golem-record-open'), 'frostenhorn');
-    attrs.set('desert-treasure-ii:golem-record-open', null);
+    const talks = searches.length;
+    closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
+    assert.equal(searches.length, talks, 'nothing follows the close of the Frostenhorn record (rsprox 1703 [1459-1465])');
+    assert.ok(!attrs.get('desert-treasure-ii:golem-record-open'), 'the record is closed');
     // A finished account back in the war room (rsprox 3229 [1931], [2160], [2213]).
     quest.setStage(player, 12);
     crate();

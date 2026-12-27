@@ -25,7 +25,9 @@
  * - Pandemonium completion is checked through the public quest:is-complete event; the six
  *   skill levels follow Quest Helper (Slayer/Construction/Sailing/Hunter unboosted,
  *   Woodcutting/Crafting boostable).
- * - The quest cave Gryphon has no knockback special (the Wiki's; not in the capture).
+ * - The quest cave Gryphon's knockback is the ordinary gryphon's (npcs/Gryphons.plugin.js): the Wiki
+ *   gives it one, the capture shows none, so how often and how hard are the ordinary gryphon's.
+ * - The journal from stage 36 on is the Wiki's words (troubledtortugans/Journal), not a capture.
  * - The Shellbane specials are the post-quest boss's, which the capture's whirlwinds match.
  * - The at-sea Floopa lines were not recorded.
  */

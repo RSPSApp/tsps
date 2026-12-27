@@ -13,6 +13,7 @@ const Completion = require("./Completion.PeteKayer");
 const Fighters = require("./Fighters.PeteKayer");
 const Guard = require("./Guard.PeteKayer");
 const Practice = require("./Practice.PeteKayer");
+const Showcase = require("./Showcase.PeteKayer");
 const Talk = require("./Talk.PeteKayer");
 const { withDoses } = require("../../items/ItemCopies");
 
@@ -62,6 +63,7 @@ function begin(session) {
   const given = [...session.row.items, ...armoury()].map(([, , id]) => id);
   Object.assign(session, { handsOut: withDoses(Common.core, given), foes: [], process, practising: false, prays: true, roams: true, fighting: null });
   session.pete = Session.spawn(session, npcId(data.arenaPete), data.arena.pete, SOUTH);
+  Showcase.begin(session);
   startStage(session, COMBO);
 }
 
@@ -130,6 +132,7 @@ function process(session) {
     session.briefed = true;
     if (stageOf(session).hint) session.pete.forceChat(stageOf(session).hint);
   }
+  Showcase.live(session);
   for (const foe of [...session.foes]) live(session, foe);
   if (session.foes.length === 0) startStage(session, session.stage + 1);
 }

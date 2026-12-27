@@ -6,7 +6,7 @@
 // The rift after the quest is that of rsprox.net 3226 (revision 232, world 367).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, setup, LOC, RIFT, at, near, inside, source, varbit, mounted, visitor, standing, climbDown, click, sent, tick, watch, watchTick, assertFree, each } = require("./helpers/souls-bane-scenes.cjs");
+const { h, setup, LOC, RIFT, at, near, inside, source, varbit, mounted, visitor, standing, climbDown, click, queueSwing, sent, tick, watch, watchTick, assertFree, each } = require("./helpers/souls-bane-scenes.cjs");
 
 before(setup);
 after(h.teardown);
@@ -283,9 +283,7 @@ function enrage(f) {
   const unicorn = standing(f, 1061)[0];
   f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(7806, 1));
   for (let i = 0; i < 60 && varbit(f, 2036) < 1500; i++) {
-    let damage = 9;
-    const splat = { getDamage: () => damage, setDamage: (value) => { damage = value; } };
-    h.PM.emitCustomEvent("combat:hit-queued", { player: f.player, target: unicorn, hit: { getHits: () => [splat], updateTotalDamage() {}, getTotalDamage: () => damage } });
+    queueSwing(f, unicorn);
   }
 }
 

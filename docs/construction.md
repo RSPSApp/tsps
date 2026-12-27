@@ -1203,8 +1203,20 @@ League item. Deleting the room gives that item back once per hotspot. The rug al
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
 on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
 League curtain draws `poh_wall_deco_league05` (rsprox 258).
-Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
-corridor and junction still have no rug space.
+Goblin decorations do not restyle League curtains. The dungeon corridor and junction still have
+no rug space.
+
+The Deadman rug is ordinary furniture on the same rug and stair spaces (Wiki: Deadman rug; cache
+row 5527 `poh_rug_deadman`). It is 28 Construction, 283 experience, 4 bolts of cloth and an
+Armageddon rug (item 29619). The cache rug hotspot lists it after the opulent rug and before the
+Raging Echoes rug; the stair hotspot lists it after the staircases and before the League rug.
+The League hall rug space does not take it (cache `league_rug_hotspot`). Building fills that
+room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. The
+three locs follow the hotspot pieces: `54116` on the centre, `54115` on the edge, `54114` on the
+corner. Examine: "A rug adorned with the icon of Deadman." rsprox 229/00263 t4761-t4768: Remove
+returns item 29619 once and the menu lists the Deadman rug after the opulent rug, level 28, 4
+bolts of cloth and the Armageddon rug; rsprox 225/01579 t1026: locs 54114-54116 on rug spaces.
+Wiki: deleting the room does not return the rug; no recording shows that case.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).
@@ -1305,6 +1317,22 @@ hundreds of map squares, the case `docs/agents/areas.md` gives it for; the estat
 accepts either varbit if a quest ever sets it.
 
 ### Servants
+
+When the owner enters, the hired servant appears on a random open tile of a built room,
+including the basement and the upper floor. The pick chooses a built room and then a tile
+of that room, and retries a blocked tile, or an open tile with no step to a neighbour, a
+fixed number of times. The house tiles are not listed. Call Servant still brings the servant
+to the player, including when the owner is sitting on a chair. After that the servant wanders
+with a radius equal to the house width, so the spawn tile does not cap how far they walk.
+Wander destinations and wander steps stay on built rooms of the current floor, so a garden
+does not open onto the unbuilt filler. After a room edit in building mode, a servant left
+outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
+again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
+call or carried goods put them, including on a seated owner's chair. Guiding a guest,
+carrying goods and a call keep the servant where that work puts them. A walk guide
+pauses the wander until the guest arrives or stops following, then wandering resumes from
+that tile. No recording shows a servant using the stairs while watched, so wandering stays
+on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,

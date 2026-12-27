@@ -332,7 +332,7 @@ No generated definitions are changed, and this is not a claim of exact parity.
 | Mechanic | Source-backed behavior | Explicit approximation |
 | --- | --- | --- |
 | Corpse revival | Wiki: full90HP, up to9revivals. RSProx235/948: sameNPC, no death animation, unchanged cadence, regeneration message/overhead. | Uniform0..9 revival budget chosen once per encounter. Only final death awards ordinary kill credit/drops; intermediate revivals preserve damage ownership. Distribution/credit policy unverified. |
-| Dinky damage | Wiki51+,4tickattack, full melee protection,140HP. | Per-instance maximum51 uses a lower bound as a provisional ceiling, replacing fallback1. May underestimate real maximum. |
+| Dinky damage | Wiki51+,4tickattack, full melee protection,140HP. | The monster data's maximum of 51 (`monsters-complete.json`), the Wiki's lower bound. May underestimate the real maximum. |
 | Rocks damage/style | Wiki melee23; normally magic, melee against ProtectMagic and sometimes adjacent. Magic maximum unknown. | Magic maximum23; one-in-three melee selection when cardinally adjacent. Diagonal adjacency retains magic unless ProtectMagic. Shared accuracy/prayer remain intact. |
 | Rocks freezing | Captured284attack,369impactdelay10 and attack interruption; release near3ticks is inconclusive. | Magic hit delay1tick, freeze3ticks on accurate magic including accurate0. Misses do not freeze. Shared freeze/immunity rules apply; combat/pending action interrupted on application. |
 | Rocks teleport | Wiki chance to teleport beside distant player, apparently absent when diagonally adjacent. Captured353graphic. | One-in-four per distant attack, valid unoccupied adjacent tile in same arena; none while already adjacent. |
@@ -344,7 +344,7 @@ logout and invalidates on teleport, scene replacement, death and late collision/
 After its own knockback placement clears, Daddy resumes attacking the same living arena
 owner. The delayed re-engagement is cancelled with the scene and respects another target.
 Corpse state belongs to its existing drink/boat effect and is removed on leave/logout/boat
-teleport/replacement. Dinky's ceiling changes only its spawned instance.
+teleport/replacement.
 
 A generic combat correction records actual HP loss before death hooks can heal/transform the
 target. Applied-damage observers retain the damage preceding revival; protected developers,

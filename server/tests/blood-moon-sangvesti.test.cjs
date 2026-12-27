@@ -39,7 +39,13 @@ test("the bank trapdoor is unlocked by one click and climbed by the next, and th
 
   await h.dispatch(f, { type: "object_option", id: CHEST, x: 2576, y: 7846, clickType: 1 });
   h.ticks(f, 12);
-  assert.match(h.shown(f)?.title ?? "", /combination/, "the chest asks for its code");
+  // The chest's lock is the 809 combination lock (Blood_moon_rises_p1.txt line 99297), opened with 351,580 (line 99442).
+  assert.equal(f.player.getInterfaceId(), 809, "the chest asks for its code");
+  f.player.getEnteredAmountAction().execute(351580);
+  h.ticks(f, 2);
+  assert.equal(hunt(f).chestOpen, true);
+  assert.equal(f.player.getInventory().contains(h.core.ItemIdentifiers.JOVKAI_KEY), true, "the chest gives its key");
+  assert.equal(h.shown(f)?.text, "You unlock the chest and find a key. You take it.", "with the recorded box (p1 line 99449)");
 });
 
 test("a player the old trapdoor had already carried through can open the chest", async (t) => {
@@ -48,7 +54,7 @@ test("a player the old trapdoor had already carried through can open the chest",
   h.ticks(f, 1);
   await h.dispatch(f, { type: "object_option", id: CHEST, x: 2576, y: 7846, clickType: 1 });
   h.ticks(f, 12);
-  assert.match(h.shown(f)?.title ?? "", /combination/);
+  assert.equal(f.player.getInterfaceId(), 809, "the chest asks for its code");
 });
 
 test("without the key the trapdoor stays shut", async (t) => {

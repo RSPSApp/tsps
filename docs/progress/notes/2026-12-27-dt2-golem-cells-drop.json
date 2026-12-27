@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-27, branch fix/dt2-golem-cells-drop: the golem's power cells can be dragged onto the grid's empty squares. The server opened the grid (interface 838) without its component events, and the client takes a drop only on a square that has them, so no cell could be placed and the quest stopped there. It now sends what live does (rsprox 226/01703 tick 1302): DRAGTARGET on the 64 squares, a drag depth of 2 on the eight cells and OP1 on Power-on. The golem's chat box also closes as the grid, a record or the search prompt opens (ticks 1302, 1349, 1355); it stayed up behind them. Played in the browser client from the golem to Vardorvis's record. Verified by server/tests/quest-plugins.test.cjs and, on the cache's own interface and scripts, client/tests/dt2-golem-cells-drop.test.ts. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js"
+  ]
+}

@@ -155,6 +155,9 @@ test('the card stays highlighted across its thumbnail, text and buttons, and red
     const dirty: number[] = [];
     const invalidate = f.wm.invalidateWidgetRender.bind(f.wm);
     f.wm.invalidateWidgetRender = w => { if (w) dirty.push(w.uid); invalidate(w); };
+    // The hover redraw goes through invalidateWidgetContent (a container with children falls back to its whole root).
+    const invalidateContent = f.wm.invalidateWidgetContent.bind(f.wm);
+    f.wm.invalidateWidgetContent = (w, source) => { if (w) dirty.push(w.uid); invalidateContent(w, source); };
     const overlay: any = new WidgetsOverlay({} as any, {} as any); overlay.glRenderer = glr;
     for (const component of [C.CARD, C.MODEL, C.NAME, C.STATS, C.FIND_TEXT, C.EXAMINE_TEXT]) {
         const widget = f.widget(component);

@@ -257,7 +257,8 @@ module.exports = function registerSecretsOfTheNorthQuest(api) {
       { skillId: Skill.HUNTER.getIndex(), amount: 40000, label: "Hunter" },
     ],
     scrollItemId: REWARD_MODEL,
-    otherRewards: ["Access to the Phantom Muspah", "Ability to mine ancient essence crystals"],
+    otherRewards: ["Ghorrock Dungeon Access"],
+    rewardOrder: ["other", "xp"], // rsprox_transcripts/226/1694.txt tick 120072
     buildJournal,
     onReward: grantReward,
   });

@@ -1116,6 +1116,8 @@ function sendQuestVarps({ player }) {
  */
 function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
+  // The scroll reads xpRewards/rewardItemLabel/otherRewards/rewardText; a quest once passed an unread `rewardLines` and showed only its points.
+  if (def.rewardLines !== undefined) throw new Error(`${def.key}: registerQuest has no rewardLines; use otherRewards or rewardText`);
   registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
   if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);

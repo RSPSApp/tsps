@@ -8971,6 +8971,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     rewardItemId: TOME_ID,
     rewardItemLabel: "A Tome of Experience",
     otherRewards: ["The Sunspear", "Access to Vampyrium"],
+    rewardOrder: ["other", "item"], // rsprox_transcripts/239/4272.txt tick 131392-131395
     buildJournal,
   });
   api.persistAttribute(START_DIALOGUE_COMPLETE, false);

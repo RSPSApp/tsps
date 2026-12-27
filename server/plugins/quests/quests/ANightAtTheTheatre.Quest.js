@@ -160,7 +160,7 @@ module.exports = function registerANightAtTheTheatre(api) {
       if (stage >= 32 && stage < 40) return stage === 32 ? 34 : stage < 35 ? 36 : 38;
       return stage % 2 ? stage + 1 : stage;
     },
-    rewardLines: ["Four antique lamps (20,000 combat XP each, level 50+)", "A friend of Sugadinti"],
+    otherRewards: ["4 Antique Lamps"], // rsprox_transcripts/227/101.txt tick 644090 (leagues-v)
     onReward: reward,
     onReset: clearFinalMemory,
     buildJournal(player) {

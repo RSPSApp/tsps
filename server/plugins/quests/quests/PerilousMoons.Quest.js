@@ -2977,10 +2977,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
       { skillId: Skill.HUNTER.getIndex(), amount: 5000, label: "Hunter" },
       { skillId: Skill.FISHING.getIndex(), amount: 5000, label: "Fishing" },
     ],
-    otherRewards: [
-      "Access to Neypotzli and the Moons of Peril",
-      "The ability to be assigned lesser nagua as a Slayer task",
-    ],
+    otherRewards: ["Access to Neypotzli"],
+    rewardOrder: ["other", "xp"], // rsprox_transcripts/226/1693.txt tick 55584
     buildJournal,
     onReward: grantReward,
   });

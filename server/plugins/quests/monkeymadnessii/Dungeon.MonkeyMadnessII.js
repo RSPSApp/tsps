@@ -135,7 +135,27 @@ const CROSSING_XP = 5;
 const SQUEEZE_IN = 746; // human_pipesqueeze
 const SQUEEZE_OUT = 748; // human_pipeunsqueeze
 const SQUEEZE_MESSAGE = "You squeeze through the narrow tunnel.";
-const LOOK_IN_MESSAGE = "You peek down and see no adventurers inside this section of the caverns.";
+// The floor below is four caverns with no way between them; holes 4 and 5 drop into the same one. A row lists a hole's
+// cavern as boxes of [west, east, south, north] on level 1: neighbours' outlines interlock, so one box each won't do.
+const WEST_CAVERN = [[2310, 2378, 9135, 9186], [2379, 2382, 9160, 9165], [2379, 2382, 9173, 9186]];
+const EAST_CAVERN = [[2379, 2384, 9166, 9172], [2385, 2454, 9154, 9187], [2417, 2454, 9188, 9191]];
+const MIDDLE_CAVERN = [[2387, 2416, 9188, 9191], [2374, 2422, 9192, 9264]];
+const NORTH_CAVERN = [[2336, 2373, 9224, 9267], [2369, 2419, 9268, 9276]];
+const CAVERNS_BELOW = [WEST_CAVERN, EAST_CAVERN, MIDDLE_CAVERN, NORTH_CAVERN, NORTH_CAVERN]; // by checkpoint
+const ALL_CAVERNS = [...new Set(CAVERNS_BELOW)].flat();
+const inBoxes = (boxes, [x, y, z]) => z === 1
+  && boxes.some(([west, east, south, north]) => x >= west && x <= east && y >= south && y <= north);
+
+/**
+ * The holes' peeks. Recorded: none and one for Look-in (rsprox 1002616 tick 5 and 1002614 tick 29, main worlds), one for
+ * Look-in-all (rsprox 1156 tick 22639, a Leagues world). Ours: none for Look-in-all, and two or more of either.
+ */
+function peekText(count, all) {
+  const where = all ? (count === 0 ? "any" : "one") + " of the caverns" : "this section of the caverns";
+  if (count === 0) return `You peek down and see no adventurers inside ${where}.`;
+  if (count === 1) return `You peek down and see one adventurer inside ${where}.`;
+  return `You peek down and see ${count} adventurers inside ${all ? "the caverns" : where}.`;
+}
 // A wall decoration's rotation is the side of the tile its wall is on.
 const WALL_SIDE = ["west", "north", "east", "south"];
 
@@ -458,6 +478,19 @@ function attach(api, { hasAccess, entry }) {
     return true;
   }
 
+  /** Wiki (Hole (Kruk's Dungeon)): Look-in counts the players in the hole's own section, Look-in-all those in every one. */
+  function peekDown(player, tile, all) {
+    const hole = CHECKPOINTS.findIndex((checkpoint) => onTile(tile, [...checkpoint.hole, 1]));
+    if (hole < 0) return false;
+    const boxes = all ? ALL_CAVERNS : CAVERNS_BELOW[hole];
+    let count = 0;
+    api.core.World.getPlayers().forEach((other) => {
+      if (other && other.getPrivateArea() == null && inBoxes(boxes, coords(other.getLocation()))) count++;
+    });
+    player.sendMessage(peekText(count, all));
+    return true;
+  }
+
   function shortcut(player, tile, option) {
     const end = SHORTCUT_ENDS.findIndex(([at]) => onTile(tile, at));
     if (option === "Investigate" && end >= 0) {
@@ -603,10 +636,8 @@ function attach(api, { hasAccess, entry }) {
       && ["Open", "Search", "Unlock"].includes(option)) {
       event.handled = true;
       searchChest(player, object, tile, chestKeys.get(tile.join(",")), option);
-    } else if (objectId === O.HOLE_44 && option === "Look-in" && CHECKPOINTS.some(({ hole }) => onTile(tile, [...hole, 1]))) {
-      // ticks 160-163. Players on the floor below have no recording: the empty count is the only line known.
-      event.handled = true;
-      player.sendMessage(LOOK_IN_MESSAGE);
+    } else if (objectId === O.HOLE_44 && (option === "Look-in" || option === "Look-in-all")) {
+      event.handled = peekDown(player, tile, option === "Look-in-all");
     } else if ((objectId === O.BRONZE_DOOR || objectId === O.DOOR_550) && doorKeys.has(tile.join(",")) && option === "Open") {
       event.handled = true;
       if (!obstacle.isBusy(player)) unlockDoor(event, tile, doorKeys.get(tile.join(",")));
@@ -669,4 +700,4 @@ function attach(api, { hasAccess, entry }) {
   api.onPlayerLogout(({ player }) => lockChests(player));
 }
 
-module.exports = { attach };
+module.exports = { attach, inBoxes, CAVERNS_BELOW };

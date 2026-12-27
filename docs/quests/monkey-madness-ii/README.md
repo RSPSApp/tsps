@@ -64,6 +64,19 @@ and neither does walking off the last pillar (ticks 99-105). The Wiki has no fig
 Not recorded, so they give nothing here: the vines (swing and walk-on), the gaps, the slopes of the tank route,
 the monkeybars and a failed crossing.
 
+### Looking into the holes of Kruk's Dungeon
+
+The floor below is four caverns with no way between them (holes 4 and 5 drop into the same one). Wiki (Hole): `Look-in`
+tells whether other players are in that hole's section, `Look-in-all` looks into every section. rsprox captures:
+
+- `Look-in`, main worlds: "You peek down and see no adventurers inside this section of the caverns." (1002616 tick 5,
+  1002451 tick 163) and "You peek down and see one adventurer inside this section of the caverns." (1002614 tick 29,
+  1002615 tick 15), all at hole 2.
+- `Look-in-all`, a Leagues world: "You peek down and see one adventurer inside one of the caverns." (1156 tick 22639, at
+  hole 1, two ticks after a `Look-in` there saw none).
+
+Ours: "no adventurers inside any of the caverns" for an empty `Look-in-all`, and the number in digits for two or more.
+
 ### Kruk's form and Glough's laboratory (Chapter III)
 
 The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).

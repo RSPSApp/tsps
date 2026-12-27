@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-27, branch parity/quests-kruk-look-in: in Kruk's Dungeon a hole's Look-in now counts the players in the cavern it drops into (it always said none), and Look-in-all, which had no answer, counts those in all four caverns; holes 4 and 5 share one. None and one for Look-in are recorded on main worlds (rsprox 1002616, 1002614), one for Look-in-all on a Leagues world (rsprox 1156). Ours: the lines for an empty Look-in-all and for two or more players. Verified by server/tests/mm2-kruk-dungeon-native.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessii/Dungeon.MonkeyMadnessII.js",
+    "server/tests/mm2-kruk-dungeon-native.test.cjs"
+  ]
+}

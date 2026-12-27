@@ -338,6 +338,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const SEQ_GOLEM_SUMMON = 2885; // golem_summon_summon
   const SEQ_TANYA_DEFEND = 425; // human_unarmed_def
   const SEQ_TANYA_DEATH = 836; // human_death
+  const HUMAN_DEATH_SOUND = 398;
   const SEQ_GHOST_ATTACK = 5532; // ghost_update_normal_attack
   const SEQ_AGRITH_SUMMONED = 4623; // qip_ds_delrith_summoned
   const SEQ_DENATH_LEAVE = 2888; // denath_leave
@@ -684,7 +685,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     }
     const wanted = new Set(cast.map((spawn) => spawn.key));
     for (const [key, npc] of tracked) {
-      if (wanted.has(key) || npc.__shadowLeaving === true) continue;
+      if (wanted.has(key) || npc.__shadowLeaving === true || npc.__shadowRunsLater === true) continue;
       api.removeNpc(npc);
       tracked.delete(key);
     }
@@ -1649,6 +1650,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     ritualPicks.delete(player);
     animateRitualCast(player, true, correct);
     if (correct) {
+      // Stage 90's cast is without them, but they are in the closing scene until their own lines (runAway).
+      for (const key of RUNAWAY_KEYS) { const npc = wizardNpcs.get(player)?.get(key); if (npc) npc.__shadowRunsLater = true; }
       setStage(player, STAGE_RITUAL_DONE);
       startFirstRitualClosing(player);
       return;
@@ -1716,18 +1719,19 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     { line: /^Oh my gods!/, camera: [[2718, 4900, 300], [2723, 4899, 150]], drift: [2720, 4900, 300] },
     { line: /^Where'd he go\?/, camera: [[2722, 4900, 500], [2717, 4901, 150]], drift: [2718, 4900, 900],
       run: (p) => wizardNpcs.get(p)?.get("patrick")?.performAnimation(new Animation(SEQ_EMOTE_THINK)) },
-    { line: /^Of course! How could we be so stupid\?/, camera: [[2716, 4904, 300], [2719, 4902, 150]] },
+    { line: /^Of course! How could we be so stupid\?/, camera: [[2716, 4904, 300], [2719, 4902, 150]], run: (p) => stepIn(p, "matthew") },
     { line: /^What happened\?/, player: true, camera: [[2722, 4904, 300], [2718, 4902, 150]] },
     { line: /^What do you get when you perform a summoning ritual backwards\?/, camera: [[2720, 4907, 300], [2719, 4902, 150]] },
     { line: /^Denath was Agrith-Naar all along! We've just helped him/, camera: [[2722, 4896, 800], [2719, 4902, 150]], drift: [2722, 4894, 1200] },
     { line: /^What was that\?!/, camera: [[2723, 4899, 300], [2719, 4902, 150]], run: (p, scene) => {
       if (!scene.__shadowClosedPortal) scene.__shadowClosedPortal = phaseLoc(scene, { id: AGRITH_PORTAL_CLOSING_OBJECT_ID, x: 2719, y: 4883, face: 0 });
       shake(p, 1);
+      Scenes.later(scene, 1, () => stepIn(p, "jennifer"));
     } },
     { line: /^Look! The portal's closing!/, camera: [[2718, 4906, 500], [2720, 4883, 300]], drift: [2718, 4890, 500], driftRate: 10,
-      run: (p) => p.getPacketSender().sendSoundEffect(PORTAL_CLOSE_SOUND, 1, 0) },
-    { line: /^I'm getting out of here!/, camera: [[2722, 4887, 500], [2720, 4897, 150]], run: (p) => runAway(p) },
-    { line: /^No, don't leave!/, camera: [[2718, 4905, 300], [2720, 4897, 150]] },
+      run: (p) => { p.getPacketSender().sendSoundEffect(PORTAL_CLOSE_SOUND, 1, 0); stepIn(p, "patrick"); } },
+    { line: /^I'm getting out of here!/, camera: [[2722, 4887, 500], [2720, 4897, 150]], run: (p, scene) => runAway(p, scene, "dave") },
+    { line: /^No, don't leave!/, camera: [[2718, 4905, 300], [2720, 4897, 150]], run: (p, scene) => { runAway(p, scene, "eric"); runAway(p, scene, "tanya"); } },
     { line: /^Who knows what Denath could do now\?/, camera: [[2717, 4903, 250], [2719, 4902, 150]], rate: 1 },
     { line: /^We've got to perform the ritual again so you can kill Agrith-Naar\. But we need/, camera: [[2720, 4897, 350], [2719, 4902, 150]], drift: [2720, 4887, 350] },
     { line: /^Quick, /, run: (p, scene) => endClosing(p, scene) },
@@ -1754,20 +1758,32 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     });
   }
 
-  /** Ours t1776-t1788: Dave, Eric and Tanya head for the portal and are gone when the cutscene ends. */
-  function runAway(player) {
-    for (const key of RUNAWAY_KEYS) {
-      const npc = wizardNpcs.get(player)?.get(key);
-      if (!npc) continue;
-      npc.__shadowLeaving = true;
-      npc.setNpcTransformationId(-1);
-      api.core.PathFinder?.calculateWalkRoute(npc, 2720, 4887);
-    }
+  /** Rev 243, 6fda120d t4186-t4207 and db1de8c7 t13845-t13864: where the three who stay step to as the talk goes on. */
+  const STEP_IN = { matthew: [2719, 4902], jennifer: [2718, 4901], patrick: [2717, 4901] };
+  function stepIn(player, key) {
+    const npc = wizardNpcs.get(player)?.get(key);
+    if (npc) api.core.PathFinder?.calculateWalkRoute(npc, ...STEP_IN[key]);
+  }
+
+  /**
+   * Rev 243, 6fda120d t4209-t4222 and db1de8c7 t13868-t13881: Dave heads for the portal on his own line, Eric and Tanya on
+   * Matthew's "No, don't leave!", and each is gone 10 ticks after setting off, whichever line is up and after the cutscene too.
+   */
+  function runAway(player, scene, key) {
+    const npc = wizardNpcs.get(player)?.get(key);
+    if (!npc || npc.__shadowLeaving) return;
+    npc.__shadowLeaving = true;
+    npc.setNpcTransformationId(-1);
+    api.core.PathFinder?.calculateWalkRoute(npc, 2720, 4887);
+    Scenes.later(scene, 10, () => {
+      if (wizardNpcs.get(player)?.get(key) === npc) removeWizard(player, key);
+    });
   }
 
   function endClosing(player, scene) {
     if (scene.phase !== "first-ritual-close") return;
-    for (const key of RUNAWAY_KEYS) removeWizard(player, key);
+    // A talk that was cut short: they set off now.
+    for (const key of RUNAWAY_KEYS) runAway(player, scene, key);
     scene.phase = null;
     endCutscene(player);
   }
@@ -2421,6 +2437,9 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     matthew.performGraphic(new Graphic(GFX_BLOOD, 0, GraphicHeight.HIGH));
     matthew.performAnimation(new Animation(SEQ_TANYA_DEATH, SEQ_DEATH_DELAY));
     matthew.forceChat("Aaaargh!");
+    // Rev 243, db1de8c7 t14312: the blast landing and his death cry.
+    player.getPacketSender().sendSoundEffect(FIREBLAST_HIT_SOUND, 1, 1);
+    player.getPacketSender().sendSoundEffect(HUMAN_DEATH_SOUND, 1, 0);
     setHelperBits(player, helperBits(player) | BIT_MATTHEW);
     const at = matthew.getLocation();
     Scenes.later(Scenes.get(player) ?? player, 3, () => {

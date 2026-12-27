@@ -53,3 +53,37 @@ test("6fda120d t2776-2786: the escort's Dave walks off south as Denath asks, and
     assert.equal(dave(), undefined, `gone, reading on: ${reads}`);
   });
 });
+
+test("6fda t4186-4207, db1d t13845-13864: Matthew, Jennifer and Patrick step in as the talk after the first ritual goes on", async () => {
+  await each(async (t) => {
+    const f = await firstRitual(t);
+    for (const [words, id, to] of [["Of course! How could we be so stupid?", "MATTHEW", [2719, 4902]], ["What was that?!", "JENNIFER_2", [2718, 4901]],
+      ["Look! The portal's closing!", "PATRICK", [2717, 4901]]]) {
+      await readTo(f, words, [...DENATH_ORDER].slice(f.said.filter((l) => l.who === "PLAYER").length));
+      for (let i = 0; i < 7; i++) tick(f);
+      assert.deepEqual(tile(own(f, N[id])), to, words);
+    }
+  });
+});
+
+test("6fda t4209-4222, db1d t13868-13881: Dave leaves on his line, Eric and Tanya on 'No, don't leave!', each gone 10 ticks later", async () => {
+  await each(async (t) => {
+    const f = await firstRitual(t);
+    await readTo(f, "I'm getting out of here!", [...DENATH_ORDER]);
+    const [dave, eric, tanya] = ["EVIL_DAVE_2", "ERIC", "TANYA"].map((id) => member(f, N[id]));
+    const stood = [tile(eric), tile(tanya)], from = tile(dave)[1];
+    for (let i = 0; i < 6; i++) tick(f);
+    assert.ok(tile(dave)[1] <= from - 5, `Dave is on his way: ${tile(dave)}`);
+    assert.deepEqual([tile(eric), tile(tanya)], stood, "the others wait for Matthew's line");
+    await h.continueLine(f);
+    assert.match(speaks(f).text, /^No, don't leave!/);
+    // Read on at once to the end of the cutscene: they still walk out.
+    let ticks = 0;
+    for (; ticks < 5; ticks++) await h.continueLine(f);
+    assert.equal(varbit(f, 542), 0, "control: the cutscene is over");
+    assert.ok(!there(dave), "Dave is gone");
+    assert.ok(there(eric) && there(tanya), "they outlast it");
+    for (; ticks < 11; ticks++) tick(f);
+    assert.ok(!there(eric) && !there(tanya), "and are gone");
+  });
+});

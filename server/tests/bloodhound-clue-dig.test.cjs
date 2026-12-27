@@ -1,11 +1,14 @@
 // Run after `yarn build`: node --test tests/bloodhound-clue-dig.test.cjs
-// Wiki (Bloodhound, 8 September 2026): its right-click Dig "can be used in place of a spade for clue scroll steps". A real
-// Player with no spade and their own follower, the client's npc_option packet, every plugin loaded.
+// Wiki (Bloodhound, 8 September 2026): its right-click Dig "can be used in place of a spade for clue scroll steps", and
+// "Call follower" digs too. Transcript:Bloodhound gives the lines; live's adult dogs dig on their owner's tile
+// (rsprox 241/911415 t1319, 241/900102 t607). A real Player with no spade and their own follower, the client's packets,
+// every plugin loaded.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const BLOODHOUND = 7232, HUMAN_DIG = 830, DIG_SOUND = 1470;
+const BLOODHOUND = 7232, HUMAN_DIG = 830, DIG_SOUND = 1470, DOG_DIG = 14499;
+const NOTHING_BURIED = "Your dog can only dig loose soil, often found on the trail of treasure.";
 let core, I, Runtime, Beginner, master, medium;
 
 before(async () => {
@@ -18,58 +21,167 @@ before(async () => {
 });
 after(() => h.teardown());
 
-/** A player at `location` with `clue` in the first slot and their Bloodhound beside them. */
-function actor(t, location, clue) {
-  core.RegionManager.loadMapFiles(location.x, location.y);
-  const f = h.actor(t, { at: [location.x, location.y, location.z] });
+const at = (location, dx = 0, dy = 0, dz = 0) => new core.Location(location.getX() + dx, location.getY() + dy, location.getZ() + dz);
+const spot = (location) => [location.getX(), location.getY(), location.getZ()];
+const dog = (f) => f.player.getAttribute("pets:current");
+
+/** What the dog is seen doing, with the tick and its tile. */
+function watch(f, pet) {
+  if (pet.watched) return;
+  pet.watched = true;
+  const animate = pet.performAnimation.bind(pet), say = pet.forceChat.bind(pet);
+  pet.performAnimation = (animation) => { f.dog.push({ tick: f.tick, anim: animation.getId(), at: spot(pet.getLocation()) }); return animate(animation); };
+  pet.forceChat = (text) => { f.dog.push({ tick: f.tick, text, at: spot(pet.getLocation()) }); return say(text); };
+}
+
+/** A tick as World.process has it: the NPCs' turn, then the player's. */
+function tick(f, count = 1) {
+  for (let i = 0; i < count; i++) {
+    const pet = dog(f);
+    if (pet?.isRegistered()) pet.process();
+    h.worldTick(f);
+    pet?.resetUpdating();
+  }
+}
+
+/** A player at `location` with `clue` in the first slot and their Bloodhound at `offset` from them. */
+function actor(t, location, clue, offset = [1, 0]) {
+  core.RegionManager.loadMapFiles(location.getX?.() ?? location.x, location.getY?.() ?? location.y);
+  const from = new core.Location(location.x ?? location.getX(), location.y ?? location.getY(), location.z ?? location.getZ());
+  const f = h.actor(t, { at: spot(from) });
   f.player.getInventory().setItem(0, clue);
-  const pet = h.spawn(f, BLOODHOUND, [location.x + 1, location.y, location.z]);
+  const pet = h.spawn(f, BLOODHOUND, spot(at(from, ...offset)));
   pet.setPet(true);
   pet.setOwner(f.player);
   f.player.setAttribute("pets:current", pet);
   f.pet = pet;
-  f.animations = [];
-  const animate = f.player.performAnimation.bind(f.player);
-  f.player.performAnimation = (animation) => { f.animations.push(animation.getId()); return animate(animation); };
+  f.spot = from;
+  f.dog = [];
   f.sounds = [];
   const sender = f.player.getPacketSender(), sound = sender.sendSoundEffect.bind(sender);
   sender.sendSoundEffect = (...args) => { f.sounds.push(args[0]); return sound(...args); };
   h.ticks(f, 3);
   for (const list of [f.animations, f.sounds, f.messages]) list.length = 0;
+  watch(f, pet);
   assert.equal(f.player.getInventory().getAmount(I.SPADE), 0);
   return f;
 }
 
-async function dig(f) {
-  const clickType = f.pet.getCurrentDefinition(f.player).getActions().indexOf("Dig") + 1;
+const clickDig = async (f) => {
+  const pet = dog(f);
+  const clickType = pet.getCurrentDefinition(f.player).getActions().indexOf("Dig") + 1;
   assert.ok(clickType > 0, "the Bloodhound has a Dig option");
-  await f.connection.dispatch([{ type: "npc_option", index: f.pet.getIndex(), clickType }]);
-  h.ticks(f, 2);
-}
+  await f.connection.dispatch([{ type: "npc_option", index: pet.getIndex(), clickType }]);
+};
+const dig = async (f) => { await clickDig(f); tick(f, 2); };
+const call = async (f) => {
+  const widgetId = core.CacheDefinitions.getComponentId("wornitems:call_follower");
+  await f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 }]);
+  tick(f);
+};
 
 const texts = (f) => f.messages.map((message) => message.text ?? message);
-const dug = (f) => {
-  assert.ok(f.sounds.includes(DIG_SOUND), "the dig sound");
-  assert.equal(f.animations.includes(HUMAN_DIG), false, "the player swings no spade");
-  assert.equal(texts(f).includes("Nothing interesting happens."), false);
+/** The dog dug on `here`, its animation and line on one tick. */
+const dogDug = (f, here) => {
+  const [anim, say] = f.dog.slice(-2);
+  assert.deepEqual([anim?.anim, say?.text], [DOG_DIG, "Ruff ruff!"]);
+  assert.equal(say.tick, anim.tick);
+  assert.deepEqual([anim.at, say.at], [spot(here), spot(here)], "on its owner's tile");
+  assert.deepEqual(spot(f.player.getLocation()), spot(here), "the player has not moved");
 };
+const found = (f) => {
+  dogDug(f, f.player.getLocation());
+  assert.ok(f.sounds.includes(DIG_SOUND), "the dig sound");
+  assert.equal(f.animations.some((animation) => animation.id === HUMAN_DIG), false, "the player swings no spade");
+  assert.equal(texts(f).includes(NOTHING_BURIED), false);
+  assert.equal(texts(f).includes("I can't reach that!"), false);
+};
+
 const clue = (tier, itemId, state) => new core.Item(itemId, 1).setMetaValue(Runtime.metaKey(tier),
   { version: 1, token: "hound", revision: 0, completed: 1, length: 6, ...state });
 const held = (f, tier) => f.player.getInventory().getItems()[0]?.getMetaValue(Runtime.metaKey(tier));
+const coordinate = (encounter = false) => Runtime.data(medium).steps.find((entry) =>
+  entry.family === "coordinate" && entry.target === "coord" && Boolean(entry.encounter) === encounter);
+const mediumActor = (t, step, offset) => actor(t, step.location, clue(medium, step.itemId, { row: step.row, length: 4 }), offset);
 
-test("a coordinate clue's spot is dug up by the Bloodhound, and only on its tile", async (t) => {
-  const step = Runtime.data(medium).steps.find((entry) => entry.family === "coordinate" && entry.target === "coord" && !entry.encounter);
-  const f = actor(t, step.location, clue(medium, step.itemId, { row: step.row, length: 4 }));
-  f.player.setLocation(new core.Location(step.location.x + 2, step.location.y, step.location.z));
+for (const [name, offset] of [["beside them", [1, 0]], ["diagonal", [1, 1]], ["under them", [0, 0]],
+  ["two tiles off", [2, 0]], ["ten tiles behind", [-10, -3]]]) {
+  test(`a coordinate step is dug up with the dog ${name}, on the player's own tile`, async (t) => {
+    const step = coordinate();
+    const f = mediumActor(t, step, offset);
+    await dig(f);
+    assert.equal(held(f, medium).completed, 2, "the step is done");
+    found(f);
+  });
+}
+
+test("a frozen player digs with the dog diagonal", async (t) => {
+  const f = mediumActor(t, coordinate(), [1, 1]);
+  core.CombatFactory.freeze(f.player, 30);
+  assert.ok(f.player.getTimers().has(core.TimerKey.FREEZE));
   await dig(f);
-  assert.equal(held(f, medium).completed, 1, "two tiles off: no step");
-  assert.ok(texts(f).includes("Nothing interesting happens."));
+  assert.equal(held(f, medium).completed, 2);
+  found(f);
+});
+
+test("clicked on arriving at a run, the dog still catching up", async (t) => {
+  // A coordinate step with a clear straight run of eight tiles that ends on its spot.
+  let step, from, way;
+  for (step of Runtime.data(medium).steps.filter((entry) => entry.family === "coordinate" && entry.target === "coord" && !entry.encounter)) {
+    from = new core.Location(step.location.x, step.location.y, step.location.z);
+    core.RegionManager.loadMapFiles(from.getX(), from.getY());
+    way = [[-1, 0], [1, 0], [0, -1], [0, 1]].find(([dx, dy]) => [...Array(8).keys()].every((i) => {
+      const a = at(from, dx * (i + 1), dy * (i + 1)), b = at(from, dx * i, dy * i);
+      return !core.RegionManager.blocked(a, null) && core.RegionManager.canMovestart(a, b, 1, 1, null);
+    }));
+    if (way) break;
+  }
+  assert.ok(way, "a straight run up to a spot");
+  const start = at(from, way[0] * 8, way[1] * 8);
+  const f = actor(t, start, clue(medium, step.itemId, { row: step.row, length: 4 }), [way[0], way[1]]);
+  f.pet.setFollowing(f.player);
+  f.player.setRunning(true);
+  await f.connection.dispatch([{ type: "move", worldX: from.getX(), worldY: from.getY(), modifierFlags: 0, run: true }]);
+  for (let i = 0; i < 12 && !f.player.getLocation().equals(from); i++) tick(f);
+  assert.deepEqual(spot(f.player.getLocation()), spot(from), "arrived");
+  assert.ok(f.pet.getLocation().getDistance(from) > 1, "the dog is behind");
+  await clickDig(f);
+  tick(f);
+  assert.equal(held(f, medium).completed, 2, "done on the click's tick");
+  found(f);
+  const dugAt = f.tick;
+  tick(f, 2);
+  assert.deepEqual(spot(f.player.getLocation()), spot(from));
+  assert.equal(f.pet.getFollowing(), f.player);
+  assert.equal(f.pet.getLocation().getDistance(from), 1, `the dog has stepped off and follows again after tick ${dugAt}`);
+});
+
+test("where nothing is buried the dog digs and the transcript's line says so", async (t) => {
+  const step = coordinate();
+  const f = mediumActor(t, step, [2, 0]);
+  const off = at(f.spot, 0, 1);
+  f.player.setLocation(off);
+  await dig(f);
+  assert.equal(held(f, medium).completed, 1);
+  assert.deepEqual(texts(f), [NOTHING_BURIED]);
+  dogDug(f, off);
   assert.equal(f.sounds.includes(DIG_SOUND), false);
-  f.messages.length = 0;
-  f.player.setLocation(new core.Location(step.location.x, step.location.y, step.location.z));
+});
+
+test("two clicks on one tick at a fight step bring one wizard", async (t) => {
+  const { byName } = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails");
+  const hard = byName.get("hard");
+  const step = Runtime.data(hard).steps.find((entry) => entry.family === "coordinate" && entry.target === "coord" && entry.encounter);
+  assert.ok(step, "a hard coordinate step with a fight");
+  const f = actor(t, step.location, clue(hard, step.itemId, { row: step.row, length: 4 }), [1, 1]);
+  t.after(() => { for (const npc of [...core.World.getNpcs()]) if (npc?.getOwner?.() === f.player && npc !== f.pet) core.World.getNpcs().remove(npc); });
+  const others = () => [...core.World.getNpcs(), ...core.World.getAddNPCQueue()].filter((npc) => npc && npc !== f.pet && npc.getOwner?.() === f.player);
+  await clickDig(f);
+  await clickDig(f);
+  tick(f, 2);
   await dig(f);
-  assert.equal(held(f, medium).completed, 2, "the step is done");
-  dug(f);
+  assert.equal(others().length, 1, "one wizard");
+  assert.equal(held(f, hard).completed, 1, "not done until it is beaten");
 });
 
 test("a beginner map's spot", async (t) => {
@@ -79,7 +191,7 @@ test("a beginner map's spot", async (t) => {
   const f = actor(t, step.location, scroll);
   await dig(f);
   assert.equal(f.player.getInventory().getItems()[0].getId(), 23245, "the last step gives the casket");
-  dug(f);
+  found(f);
 });
 
 test("a master hot and cold target, once its fight is won", async (t) => {
@@ -88,10 +200,10 @@ test("a master hot and cold target, once its fight is won", async (t) => {
   const f = actor(t, target.location, clue(master, I.CLUE_SCROLL_MASTER_, { row, hotcold: target.row, previous: null, defeated: true }));
   await dig(f);
   assert.equal(held(f, master).completed, 2);
-  dug(f);
+  found(f);
 });
 
-test("a torn part buried on a three-part step", async (t) => {
+test("a torn part buried on a three-part step, dug once by repeated clicks", async (t) => {
   const parts = Runtime.data(master).parts, buried = parts.find((entry) => entry.target === "coord" && !Runtime.MASTER_PARTS.conditions[entry.key]);
   assert.ok(buried);
   const others = parts.filter((entry) => entry !== buried && entry.target !== "coord").slice(0, 2);
@@ -99,13 +211,74 @@ test("a torn part buried on a three-part step", async (t) => {
   const f = actor(t, buried.location, clue(master, I.CLUE_SCROLL_MASTER_, { row, parts: [buried, ...others].map((entry) => entry.row), found: [false, false, false] }));
   await dig(f);
   assert.deepEqual(held(f, master).found, [true, false, false]);
-  dug(f);
+  found(f);
+  const carried = () => f.player.getInventory().getValidItems().length;
+  const count = carried();
+  await dig(f);
+  await dig(f);
+  assert.equal(carried(), count, "no second part");
+});
+
+test("Call follower digs up a step under the player, the dog far off", async (t) => {
+  const f = mediumActor(t, coordinate(), [6, 0]);
+  await call(f);
+  assert.equal(held(f, medium).completed, 2);
+  assert.equal(dog(f), f.pet);
+  found(f);
+  assert.equal(texts(f).includes("Your follower is already close enough."), false);
+});
+
+test("Call follower brings a dog left on another floor to dig", async (t) => {
+  const f = mediumActor(t, coordinate(), [1, 0]);
+  f.pet.setLocation(at(f.spot, 1, 0, 1));
+  const replaced = f.pet;
+  const chat = core.NPC.prototype.forceChat, lines = [];
+  t.mock.method(core.NPC.prototype, "forceChat", function (text) { lines.push({ npc: this, text }); return chat.call(this, text); });
+  await call(f);
+  t.after(() => core.World.getNpcs().remove(dog(f)));
+  assert.equal(held(f, medium).completed, 2);
+  assert.notEqual(dog(f), replaced);
+  assert.deepEqual(spot(dog(f).getLocation()), spot(f.spot));
+  assert.deepEqual(lines.map((line) => [line.npc === dog(f), line.text]), [[true, "Ruff ruff!"]]);
+});
+
+test("Call follower with nothing buried only calls, with no line about digging", async (t) => {
+  const f = mediumActor(t, coordinate(), [1, 0]);
+  f.player.setLocation(at(f.spot, 0, 1));
+  f.pet.setLocation(at(f.spot, 0, 1));
+  await call(f);
+  assert.deepEqual(texts(f), ["Your follower is already close enough."]);
+  assert.deepEqual(f.dog, []);
+  assert.equal(held(f, medium).completed, 1);
+  f.pet.setLocation(at(f.spot, 9, 1));
+  f.messages.length = 0;
+  await call(f);
+  t.after(() => core.World.getNpcs().remove(dog(f)));
+  assert.ok(dog(f).getLocation().isWithinDistance(f.player.getLocation(), 1), "recalled");
+  assert.deepEqual(texts(f), []);
+  assert.deepEqual(f.dog, []);
+});
+
+test("Call follower digs nothing with an interface open", async (t) => {
+  const f = mediumActor(t, coordinate(), [1, 0]);
+  f.player.getBank(0).open();
+  assert.ok(f.player.busy());
+  await call(f);
+  assert.equal(held(f, medium).completed, 1);
+  assert.deepEqual(f.dog, []);
 });
 
 test("another player's Bloodhound digs nothing", async (t) => {
-  const step = Runtime.data(medium).steps.find((entry) => entry.family === "coordinate" && entry.target === "coord" && !entry.encounter);
-  const f = actor(t, step.location, clue(medium, step.itemId, { row: step.row, length: 4 }));
+  const step = coordinate();
+  const f = mediumActor(t, step, [1, 0]);
+  const other = h.actor(t, { at: spot(at(f.spot, 0, 2)) });
+  f.pet.setOwner(other.player);
+  other.player.setAttribute("pets:current", f.pet);
   f.player.setAttribute("pets:current", null);
-  await dig(f);
+  const clickType = f.pet.getCurrentDefinition(f.player).getActions().indexOf("Dig") + 1;
+  await f.connection.dispatch([{ type: "npc_option", index: f.pet.getIndex(), clickType }]);
+  h.ticks(f, 3);
   assert.equal(held(f, medium).completed, 1);
+  assert.deepEqual(f.dog, []);
+  assert.deepEqual(spot(f.player.getLocation()), spot(f.spot));
 });

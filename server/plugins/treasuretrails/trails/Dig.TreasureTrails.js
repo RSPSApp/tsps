@@ -2,6 +2,7 @@
 
 // A clue step dug with a spade: the same human_dig and dig sound as the spade's own Dig, on the
 // same tick. The clue hooks claim the click before the spade's handler runs, so they play it here.
+// A pet that digs (the Bloodhound) asks the same hooks.
 const HUMAN_DIG = 830;
 const DIG_SOUND = 1470;
 
@@ -22,7 +23,7 @@ function attachDig(api, dig) {
   api.onCustomEvent(PET_DIG_EVENT, dig);
 }
 
-/** A pet digs with the sound alone (ours): the player has no spade in hand, and the cache names no dig for a dog. */
+/** A pet's dig leaves the player still (they hold no spade); the dog's own dig is Pets.plugin's. The sound is ours. */
 function playDig(core, { player, pet }) {
   if (!pet) player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("human_dig") ?? HUMAN_DIG));
   core.Sounds.sendSound(player, new core.Sound(DIG_SOUND, 1, 0, 0));

@@ -36,6 +36,10 @@ const Chase = require("./pets/Chase.Pets");
 const { chaseVermin } = Chase;
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";
+// dog_update_dig_small, the dig live's adult dogs play; the Bloodhound's frames fit it.
+const DOG_DIG = 14499;
+// As far as an NPC can be clicked (NPCOptionPacketListener).
+const DIG_REACH_TILES = 24;
 /** The item of the follower the player logged out with; re-summoned on login. */
 const LAST_PET_ATTRIBUTE = "pets:last";
 /** Durable active follower, independent of physical inventory/bank item copies. */
@@ -2284,11 +2288,64 @@ function handlePetEmote(player, npc, pet) {
   return true;
 }
 
-/** Wiki (Bloodhound): its Dig is a spade's for a clue scroll's step, where the player stands. Elsewhere the line is ours. */
-function digForClue(player) {
+/** The follower's "Dig" option, on the player's own following pet: the Bloodhound's (no other pet in the game has one). */
+function isDigOption(player, npc, definition, clickType) {
+  return player?.getAttribute(CURRENT_PET_ATTRIBUTE) === npc && npc.getOwner?.() === player
+    && String(definition?.getActions?.()?.[clickType - 1] ?? "").toLowerCase() === "dig";
+}
+
+/**
+ * The dig is on the player's own tile wherever the dog is (Transcript:Bloodhound), so the click takes no
+ * walk: it reaches as far as the client shows the pet, over walls and through a freeze.
+ */
+function reachForDig(event) {
+  if (!isDigOption(event.player, event.npc, event.definition, event.clickType)) return;
+  event.range = DIG_REACH_TILES;
+  event.ignoreProjectileClip = true;
+}
+
+/** Whether a clue scroll's step is dug up here: the pet stands in for the spade. */
+function digUpStep(player) {
   const dig = { player, pet: true, allow: true };
   pluginApi.emitCustomEvent("treasure-trails:pet-dig", dig);
-  if (dig.allow) player.sendMessage("Nothing interesting happens.");
+  return !dig.allow;
+}
+
+/**
+ * The dog at work, as live's dogs are recorded (rsprox 241/911415 t1319, 241/900102 t607, 242/920303
+ * t9684): put on its owner's tile, the dig and "Ruff ruff!" on the same tick. It follows again from there.
+ */
+function showPetDig(player, npc) {
+  const here = player.getLocation();
+  const elsewhere = npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== here.getZ();
+  if (elsewhere) {
+    // Left behind on another floor or in another instance: it comes over as a recalled follower does.
+    replaceFollowerNpc(player, npc, npc.getId(), getPetByNpcId(npc.getId()).itemId, here.clone());
+    npc = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+  } else if (!npc.getLocation().equals(here)) {
+    npc.moveTo(here.clone());
+    npc.setMobileInteraction(player);
+  }
+  npc.performAnimation(new Animation(pluginApi.core.CacheDefinitions.getSeqId("dog_update_dig_small") ?? DOG_DIG));
+  npc.forceChat("Ruff ruff!");
+}
+
+/** The Dig option: the dog digs whether or not anything is buried (Transcript:Bloodhound). */
+function digForClue(player, npc) {
+  showPetDig(player, npc);
+  if (!digUpStep(player)) player.sendMessage("Your dog can only dig loose soil, often found on the trail of treasure.");
+  return true;
+}
+
+/**
+ * Call follower digs too where a step is buried (Wiki "Call follower"), and says whether it did. A
+ * player with something open digs nothing, as their spade could not be clicked either.
+ */
+function digOnCall(player, npc) {
+  const definition = npc.getCurrentDefinition(player);
+  const clickType = (definition?.getActions?.() ?? []).indexOf("Dig") + 1;
+  if (!clickType || player.busy() || !digUpStep(player)) return false;
+  showPetDig(player, npc);
   return true;
 }
 
@@ -2318,7 +2375,7 @@ function handlePetClick(event) {
   if (lower === "emote") {
     return handlePetEmote(event.player, event.npc, getPetByNpcId(event.npcId));
   }
-  if (lower === "dig") return digForClue(event.player);
+  if (isDigOption(event.player, event.npc, event.definition, event.clickType)) return digForClue(event.player, event.npc);
   if (action) return false;
   // The client injects Talk-to/Metamorphosis/Pick-up on pet definitions that predate them.
   if (event.clickType === 1) return interact(event.player, event.npc);
@@ -2598,7 +2655,7 @@ module.exports = {
     Recovery.attach(api, {pets: PETS, getOwnedPetItems, getPetForItemId, petFamily, getPetDisplayName, syncCollectionLog});
     Acquisition.attach(api);
     Dust.attach(api, {getPetByNpcId, petFamily, getMorphUnlocks, unlockMorphFamily});
-    Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc});
+    Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc, digOnCall});
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
@@ -2651,6 +2708,7 @@ module.exports = {
     api.onItemDropPolicy(onPetItemDropPolicy);
     api.onItemOnNpc(handleItemOnCat);
     api.onItemOnNpc(handleGullFeed);
+    api.onNpcRoute(reachForDig);
 
     const petNpcIds = Array.from(PET_BY_ID.keys());
     for (let clickType = 1; clickType <= 5; clickType++) {

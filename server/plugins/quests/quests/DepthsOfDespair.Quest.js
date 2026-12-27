@@ -149,8 +149,8 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const MEMOIRS_ITEM_IDS = new Set([
     ItemIdentifiers.KHAREDSTS_MEMOIRS, // 21760
     ItemIdentifiers.KHAREDSTS_MEMOIRS_2, // 21761
+    ItemIdentifiers.BOOK_OF_THE_DEAD, // 25818, the memoirs after A Kingdom Divided
   ]);
-  const MEMOIRS_ITEM_ID = ItemIdentifiers.KHAREDSTS_MEMOIRS; // 21760
   const COMPLETION_JINGLE_ID = 152;
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
 
@@ -218,7 +218,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     return quest.getStage(player) >= STAGE_COMPLETE &&
       !pageAddedToMemoir(player) &&
       !ownsAnywhere(api, player, LANCALLIUMS_PAGE_ITEM_ID) &&
-      ownsAnywhere(api, player, MEMOIRS_ITEM_ID);
+      [...MEMOIRS_ITEM_IDS].some((id) => ownsAnywhere(api, player, id));
   }
 
   function tileOf(value) {

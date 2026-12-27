@@ -94,6 +94,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     ObjectIdentifiers,
     CountdownTask,
     DialogueChainBuilder,
+    ItemStatementDialogue,
     StatementDialogue,
     Task,
     TaskManager,
@@ -214,8 +215,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const MEMOIRS_ITEM_IDS = new Set([
     ItemIdentifiers.KHAREDSTS_MEMOIRS, // 21760
     ItemIdentifiers.KHAREDSTS_MEMOIRS_2, // 21761
+    ItemIdentifiers.BOOK_OF_THE_DEAD, // 25818, the memoirs after A Kingdom Divided
   ]);
-  const MEMOIRS_ITEM_ID = ItemIdentifiers.KHAREDSTS_MEMOIRS; // 21760
   const MEMOIR_ARC_TELEPORT_VARBIT = 7917; // kourend_diary_arc_teleport
   const MEMOIR_PAGE_ATTRIBUTE = "quest.the_ascent_of_arceuus.memoir-page";
   const LOST_PAGE_VARIANT = "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir";
@@ -397,7 +398,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return quest.getStage(player) >= STAGE_COMPLETE &&
       !ownsItem(player, DARK_DISPOSITION_ITEM_ID) &&
       !pageAwaitingPickup(player) &&
-      ownsItem(player, MEMOIRS_ITEM_ID) &&
+      [...MEMOIRS_ITEM_IDS].some((id) => ownsItem(player, id)) &&
       !pageAddedToMemoir(player);
   }
 
@@ -1052,7 +1053,10 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     player.getInventory().deleteNumber(DARK_DISPOSITION_ITEM_ID, 1);
     player.setAttribute(MEMOIR_PAGE_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(MEMOIR_ARC_TELEPORT_VARBIT, 1);
-    player.sendMessage("You add an entry to Kharedst's Memoirs.");
+    // The Hosidius page's box (rsprox 241/911547 tick 134).
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, DARK_DISPOSITION_ITEM_ID, "You add an entry to Kharedst's Memoirs.")
+    ));
   }
 
   function inspectRocks(event) {

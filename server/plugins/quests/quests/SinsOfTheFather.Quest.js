@@ -2399,6 +2399,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     cutscenes, stageOf: (player) => quest.getStage(player), advance, wearsDisguise: wearsScented,
   });
   api.onObjectInteraction("Cracked wall", { Enter: darkmeyer.enterCrack });
+  api.onCustomEvent("door:toggle", darkmeyer.talkThroughDoor);
   require("./Access.SinsOfTheFather")(api, {
     stageOf: (player) => quest.getStage(player), play,
   });

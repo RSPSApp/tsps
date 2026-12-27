@@ -192,6 +192,22 @@ rsprox captures: the user's local 1000270 (rev 227, ticks 6281-6344), rsprox.net
   (`myq5_damien_fire_noop` 37994 before the fight, `myq5_damien_fire` 37995 during it; its
   Escape/Quick-escape options were never recorded and do nothing).
 
+## The prison's cell doors
+
+`server/plugins/quests/quests/Darkmeyer.SinsOfTheFather.js`, covered by
+`server/tests/sins-darkmeyer.test.cjs`. Lord Jovkai's two cell doors never open. Open walks to the
+bars and talks to whoever is behind them, as their own Talk-to does.
+
+- **`myq5_prisoner_door`** (38012 at 3620,3379): the prisoner's six lines (`Prisoner (Darkmeyer)`), with
+  chat heads 567, 554, 567, 554, 576 and 588; he turns to the player. rsprox 3052 (revision 231, a normal
+  world, quest varbit 138) ticks 7087-7095.
+- **`myq5_prisoner_door_2`** (38013 at 3618,3378): Maria's talk while she is held, from "Hello. Is your name
+  Gadderanks?". rsprox 1140 (revision 237, Leagues) ticks 21325-21327: the line is on screen before the
+  player's own click on Maria takes effect.
+- **Ours:** with nobody the player can see behind it (Maria outside stages 96-100, the prisoner after The
+  Blood Moon Rises) a door stays shut with "Nothing interesting happens."; the prisoner answers the same
+  during the quest as after it. Live turns him a tick after his first line, ours with it.
+
 ## The finale
 
 rsprox captures: the user's local 1140 and 101499 (a death in the fight), 102, 1637 and local

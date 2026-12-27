@@ -20,7 +20,7 @@ let core, common;
 
 before(async () => {
   h.key = "legends_quest";
-  await h.setup([[2724, 3368], [2728, 3348], [2852, 2917], [2809, 9332], [2798, 2940], [2792, 9328], [2391, 4690], [3222, 3218]], { definitions: true });
+  await h.setup([[2724, 3368], [2728, 3348], [2379, 4712], [2852, 2917], [2809, 9332], [2798, 2940], [2792, 9328], [2391, 4690], [3222, 3218]], { definitions: true });
   core = h.core;
   common = Guild.registeredCommon();
   const { guild } = common.units;
@@ -287,6 +287,82 @@ test("a second player's talk goes on when the first one's is cut short", async (
   await pickAt(two, 1);
   go(two);
   assert.deepEqual([h.stage(one), h.stage(two), state(two).attack - was], [STAGE.RETURNED, STAGE.TRAINED_1, 30000]);
+});
+
+for (const place of ["bank", "ground", "grave", "office", "pack", "weapon"]) {
+  test("Echned gives no replacement for a dark dagger in the " + place, async (t) => {
+    const f = actor(t, SPRING), player = f.player, id = ITEM.DARK_DAGGER;
+    const item = new core.Item(id, 1);
+    const stored = () => {
+      const query = { player, grave: null, office: [] };
+      h.PM.emitCustomEvent("gravestones:state", query);
+      return query;
+    };
+    if (place === "bank") player.getBank(0).adds(id, 1);
+    else if (place === "weapon") player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, item);
+    else if (place === "ground") core.ItemOnGroundManager.registerLocation(player, item, player.getLocation().clone(), null);
+    else player.getInventory().add(item, false);
+    if (place === "grave" || place === "office") {
+      const WHIP = 4151;
+      for (let i = 0; i < 3; i++) player.getInventory().add(new core.Item(WHIP, 1), false);
+      h.PM.emitCustomEvent("gravestones:met-death", { player });
+      LEFT.dead(f);
+      go(f, 12);
+      assert.ok(stored().grave?.items.some((i) => i.id === id));
+      if (place === "office") {
+        player.getAttribute("gravestones:grave").duration = 1;
+        until(f, () => !stored().grave, "grave expiry", 120);
+        assert.ok(stored().office.some((i) => i.id === id));
+      }
+      player.moveTo(new core.Location(...SPRING));
+      go(f, 3);
+    }
+    h.quest().setStage(player, STAGE.DAGGER);
+    if (place === "pack" || place === "weapon") {
+      await talk(f, NPC.ECHNED_ZEKIN, [2391, 4690, 0]);
+      await upTo(f, "Why do you return");
+    } else {
+      await OURS["Echned's dagger"].open(f);
+      await goOn(f);
+      go(f, 3);
+    }
+    assert.equal(player.getInventory().getAmount(id), place === "pack" ? 1 : 0);
+  });
+}
+
+test("Viyeldi Attack changes only the equipped dagger and stops its messages on interruption", async (t) => {
+  const slot = core.Equipment.WEAPON_SLOT;
+  for (const exit of ["stay", "bank", "move", "swap", "unarmed"]) {
+    const f = actor(t, [2378, 4712, 0]), eq = f.player.getEquipment();
+    h.quest().setStage(f.player, STAGE.DAGGER);
+    f.player.getInventory().adds(ITEM.DARK_DAGGER, 1);
+    f.player.getInventory().adds(ITEM.DARK_DAGGER, 1);
+    if (exit !== "unarmed") eq.setItem(slot, new core.Item(ITEM.DARK_DAGGER, 1));
+    const npc = common.spawn(f.player, NPC.VIYELDI, [2379, 4712, 0]);
+    await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 2 });
+    go(f);
+    const start = f.tick;
+    assert.equal(f.player.getInventory().getAmount(ITEM.DARK_DAGGER), 2);
+    if (exit === "unarmed") {
+      assert.match(box(f), /already deceased/);
+      assert.equal(common.attr(f.player, ATTR.VIYELDI), 0);
+      continue;
+    }
+    assert.equal(eq.getItems()[slot].getId(), ITEM.GLOWING_DAGGER);
+    assert.equal(common.attr(f.player, ATTR.VIYELDI), 1);
+    assert.equal(common.findSpawn(f.player, NPC.VIYELDI), npc);
+    if (exit === "stay") await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 2 });
+    if (exit === "bank") f.player.getBank(0).open();
+    if (exit === "move") LEFT["shifted directly"](f);
+    if (exit === "swap") eq.setItem(slot, new core.Item(ITEM.DARK_DAGGER, 1));
+    go(f, 13);
+    // e3c9417b t1174-1188 and fa746e61 t6852-6866: deletion with the crumple.
+    if (exit === "stay") assert.equal(common.findSpawn(f.player, NPC.VIYELDI), npc);
+    go(f);
+    assert.equal(common.findSpawn(f.player, NPC.VIYELDI), null, exit);
+    assert.deepEqual(f.messages.filter((m) => /Viyeldi/.test(m.text)).map((m) => m.tick - start),
+      exit === "stay" ? [0, 2, 11, 14] : [0], exit);
+  }
 });
 
 const LATER = {

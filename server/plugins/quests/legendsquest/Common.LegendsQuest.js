@@ -316,7 +316,7 @@ function createOwnLocs(api, later) {
 function createCommon(api) {
   const {
     StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue, PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item,
-    GameObject, HitDamage, HitMask, ChatType, ItemOnGroundManager,
+    GameObject, HitDamage, HitMask, ChatType, ItemOnGroundManager, WeaponInterfaceManager, Flag,
   } = api.core;
   const { giveReward } = require("../QuestRuntime");
   const talks = createTalks(api);
@@ -349,6 +349,27 @@ function createCommon(api) {
   function freeSlots(player) {
     const inv = inventory(player);
     return typeof inv.getFreeSlots === "function" ? inv.getFreeSlots() : inv.isFull() ? 0 : 28;
+  }
+  /** One of the item as the player hands it over: from the pack, the slot it was used from first, or as worn. Null without. */
+  function offered(player, itemId, slot = -1) {
+    for (const container of [inventory(player), player.getEquipment()]) {
+      const items = container.getItems(), is = (item) => item?.getId() === itemId;
+      const at = container === inventory(player) && is(items[slot]) ? slot : items.findIndex(is);
+      if (at >= 0) return { container, slot: at, item: items[at] };
+    }
+    return null;
+  }
+  /** Takes what was `offered`, or puts `toId` in its place: that very item, still where it was. False when it is not. */
+  function takeOffered(player, offer, toId = -1) {
+    if (!offer || offer.container.getItems()[offer.slot] !== offer.item) return false;
+    const worn = offer.container === player.getEquipment();
+    offer.container.set(offer.slot, (worn && toId !== ITEM.GLOWING_DAGGER) || toId < 0 ? new Item(-1, 0) : new Item(toId, 1));
+    offer.container.refreshItems();
+    if (!worn) return true;
+    WeaponInterfaceManager.assign(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+    if (toId >= 0 && toId !== ITEM.GLOWING_DAGGER) give(player, toId);
+    return true;
   }
   /** Swaps an item in its own slot, as live's inventory updates do. */
   function replaceInSlot(player, fromId, toId, amount) {
@@ -530,7 +551,7 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, complete, attr, setAttr, hasFlag, setFlag,
-    has, hasAny, wearing, carries, take, give, freeSlots, replaceInSlot,
+    has, hasAny, wearing, carries, take, give, freeSlots, replaceInSlot, offered, takeOffered,
     talks, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
     later, after, worldLater, run, isBusy, busy,
     anim, gfx, tileGfx, sound, message, spam, moveTo, at, hit, shout, fade,

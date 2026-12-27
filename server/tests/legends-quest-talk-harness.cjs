@@ -87,9 +87,9 @@ L.expression = (f) => {
   const current = f.player.getDialogueManager().getCurrent();
   return current?.expression ?? current?.getExpression?.();
 };
-L.useOn = async function useOn(f, itemId, npc) {
+L.useOn = async function useOn(f, itemId, npc, from) {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
-  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const slot = from ?? f.player.getInventory().getSlotForItemId(itemId);
   await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: h.core.Inventory.INTERFACE_ID << 16 }]);
   for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
 };

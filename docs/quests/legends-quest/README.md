@@ -77,6 +77,13 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   window over it, and its end closed that window: the quest started, the totem was handed in and seeds were given that way.
   Every chatbox is now the quest's own (`Talk.LegendsQuest.js`), as is what follows one a tick or more later. **Ours:** no
   recording has a talk cut short.
+- **fixed** (2026-12-27) Echned did not see a glowing dagger the player wore, though live takes it from the hand, and it went
+  with the box that says so instead of as Nezikchened comes, whose first line, "A terrible fear comes over you...", was
+  missing ([rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t1356, worn slot 3 on Continue).
+  [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) shows 747 in pack slot 2 at t7148,
+  Continue at t7198 and removal at t7199. Adjacent Attack changes the weapon on the thrust and removes Viyeldi 14 ticks later (e3c9417b t1174?1188, fa746e61 t6852?6866).
+  **Ours:** Echned checks all stores before replacing a dark dagger. Each dagger handed to Echned, Ungadulu or
+  Viyeldi is the very one offered, or nothing is taken.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

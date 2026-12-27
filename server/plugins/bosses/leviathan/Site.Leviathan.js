@@ -1,9 +1,12 @@
 const Common = require('./Common.Leviathan');
 const { Encounter } = require('./Encounter.Leviathan');
 const Model = require('./Model.Leviathan');
+const { died, landing, onTheWay } = require('../../world/Landing');
 const Records = require('./Records.Leviathan');
 // Revision241 cache locations, independently checked for Travel actions.
 const CAMP_BOAT = 49212, ISLAND_BOAT = 49213, SCAR_STONE = 49209;
+/** The stones between the camp's shore and the rest of the Scar. */
+const STONES = { y: 6430, at: [2031, 2033], west: 2029, east: 2035, hop: { animation: 741, sound: 2461, soundDelay: 15, ticks: 2, startCycle: 30, endCycle: 45 } };
 const MINIMAP_STATE_VARBIT = 6719, MINIMAP_OFF = 2;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1, FADE_OVERLAY = 174, FADE_SCRIPT = 948, FADE_CYCLES = 50;
 const sessions = new Map();
@@ -224,14 +227,38 @@ function guardian({ player }) {
   player.moveTo(Common.location(Common.data.site.guardianArrival));
   return true;
 }
+/** Whether this is one of the two stones between the Scar's shores, for a player who has done with the quest that handles them until then. */
+const scarStone = ({ player, objectId, location }) => objectId === SCAR_STONE && !!location && location.y === STONES.y && location.z === 0 &&
+  STONES.at.includes(location.x) && complete(player);
+/** The shore a player sets off from: neither stone can be walked to, so the click takes them to the last tile before the water. */
+const shoreOf = (player) => (player.getLocation().getX() <= STONES.at[0] ? STONES.west : STONES.east);
+function stonesFromShore(event) {
+  const at = event.object?.getLocation?.();
+  const location = at && { x: at.getX(), y: at.getY(), z: at.getZ() };
+  if (scarStone({ ...event, location })) event.destination = { x: shoreOf(event.player), y: STONES.y, z: 0 };
+}
+/**
+ * rsprox 1703 ticks 5125 and 8248: one click hops 2029,6430 to 2035,6430 over both stones, two tiles every two ticks (seq 741,
+ * sound 2461, exact move 30 to 45). Only one who stands on the stone hops on.
+ */
 function cross({ player, objectId, location }) {
-  if (objectId !== SCAR_STONE || location?.y !== 6430 || location.z !== 0 ||
-      ![2031, 2033].includes(location.x) || !complete(player)) return false;
-  const at = player.getLocation();
-  if (at.getZ() !== 0 || Math.abs(at.getY() - 6430) > 2 || at.getX() < 2027 || at.getX() > 2037) return false;
-  // Finish on the verified shore, never on the blocked water between the two stones.
-  player.getMovementQueue().reset();
-  player.moveTo(new Common.core.Location(at.getX() <= 2032 ? 2035 : 2029, 6430, 0));
+  if (!scarStone({ player, objectId, location })) return false;
+  const { ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
+  const at = player.getLocation(), from = shoreOf(player);
+  if (at.getZ() !== 0 || at.getY() !== STONES.y || at.getX() !== from) return false;
+  const { animation, sound, soundDelay, ticks, startCycle, endCycle } = STONES.hop, dx = from === STONES.west ? 2 : -2;
+  const generation = hold(player);
+  const hop = (left) => {
+    const start = player.getLocation().clone(), landsAt = start.getX() + dx;
+    player.getPacketSender().sendSoundEffect(sound, 1, soundDelay, 0);
+    TaskManager.submit(landing(new ForceMovementTask(player, ticks,
+      new ForceMovement(start, new Location(dx, 0, 0), startCycle, endCycle, dx > 0 ? 1 : 3, animation)), player, onTheWay(player)));
+    Common.later(ticks, () => {
+      if (left > 1 && !died(player) && player.getLocation().getX() === landsAt && player.getLocation().getY() === STONES.y) hop(left - 1);
+      else if (player.isRegistered()) release(player, generation);
+    });
+  };
+  hop(Math.abs(STONES.east - STONES.west) / 2);
   return true;
 }
 function recover({ player }) {
@@ -268,6 +295,7 @@ function attach(api) {
   api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onObjectInteraction('Rowboat', { Travel: travel, Escape: escape, 'Quick-escape': quickEscape });
   api.onObjectRoute(boatFromArena);
+  api.onObjectRoute(stonesFromShore);
   api.onObjectInteraction('Handholds', { Climb: climb });
   api.onObjectInteraction('Stepping Stone', { Cross: cross });
   api.onObjectInteraction('Scoreboard', { Read: readScoreboard });
@@ -277,4 +305,4 @@ function attach(api) {
   api.onPlayerDeath(death);
   api.onCustomEvent('gravestones:grave-location', grave);
 }
-module.exports = { attach, Session, sessionOf, travel, climb, leave, cross, escape, quickEscape, boatFromArena };
+module.exports = { attach, Session, sessionOf, travel, climb, leave, cross, escape, quickEscape, boatFromArena, stonesFromShore };

@@ -207,16 +207,48 @@ test('boss bites animate every native tail using its recorded variant', t => {
   session.fight.process();
   assert.deepEqual(animations, [10301,10302,10301,10301,10303]);
 });
-test('postquest Scar stones connect the two walkable shores in both directions only at their cache locations', t => {
+test('postquest Scar stones are hopped from shore to shore in both directions, only at their cache locations', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  const stone = x => ({ player: h.p, objectId: 49209, location: { x, y: 6430, z: 0 } });
+  const x = () => h.p.getLocation().getX();
+  h.p.setLocation(new h.core.Location(2029, 6430, 0));
+  assert.equal(Site.cross(stone(2031)), true);
+  const way = [];
+  for (let hop = 0; hop < 3; hop++) { h.step(2); way.push(x()); }
+  assert.deepEqual(way, [2031, 2033, 2035]);
+  assert.equal(Site.cross(stone(2033)), true);
+  h.step(6);
+  assert.equal(x(), 2029);
+  assert.equal(Site.cross({ ...stone(2031), location: { x: 10, y: 10, z: 0 } }), false);
+  for (const shore of [2029, 2035]) assert.equal(h.core.RegionManager.getClipping(shore, 6430, 0, null) & 0x200100, 0);
+});
+test('postquest a click on either Scar stone walks to the shore it is crossed from', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  let complete = true;
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = complete; });
+  const click = (from, at) => {
+    h.p.setLocation(new h.core.Location(from, 6431, 0));
+    const event = { player: h.p, objectId: 49209, object: { getLocation: () => new h.core.Location(at, 6430, 0) } };
+    Site.stonesFromShore(event);
+    return event.destination;
+  };
+  for (const at of [2031, 2033]) {
+    assert.deepEqual(click(2025, at), { x: 2029, y: 6430, z: 0 });
+    assert.deepEqual(click(2040, at), { x: 2035, y: 6430, z: 0 });
+  }
+  complete = false;
+  assert.equal(click(2025, 2031), undefined, 'the quest routes its own');
+});
+test('a player who dies on the Scar stones is not carried on', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   h.p.setLocation(new h.core.Location(2029, 6430, 0));
-  assert.equal(Site.cross({ player: h.p, objectId: 49209, location: { x: 2031, y: 6430, z: 0 } }), true);
-  assert.equal(h.p.getLocation().getX(), 2035);
-  assert.equal(Site.cross({ player: h.p, objectId: 49209, location: { x: 2033, y: 6430, z: 0 } }), true);
-  assert.equal(h.p.getLocation().getX(), 2029);
-  assert.equal(Site.cross({ player: h.p, objectId: 49209, location: { x: 10, y: 10, z: 0 } }), false);
-  for (const x of [2029, 2035]) assert.equal(h.core.RegionManager.getClipping(x, 6430, 0, null) & 0x200100, 0);
+  Site.cross({ player: h.p, objectId: 49209, location: { x: 2031, y: 6430, z: 0 } });
+  h.step(2);
+  t.mock.method(h.p, 'isDyingReturn', () => true);
+  h.step(4);
+  assert.equal(h.p.getLocation().getX(), 2031);
 });
 test('the public grave/recovery shore and Guardian arrival are cache-walkable', t => {
   const h = H.harness(t);

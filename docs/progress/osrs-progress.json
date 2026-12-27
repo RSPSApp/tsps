@@ -61817,9 +61817,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Only listed in the scroll (TheFremennikExiles.Quest.js:2802-2805); no code in server/plugins/skills names the quest."
+                  "Not on live's completion scroll either (a leagues-v recording); no code in server/plugins/skills names the quest."
                 ],
-                "notes": "Only listed in the scroll (TheFremennikExiles.Quest.js:2802-2805); no code in server/plugins/skills names the quest."
+                "notes": "Not on live's completion scroll either (a leagues-v recording); no code in server/plugins/skills names the quest."
               },
               {
                 "id": "title",

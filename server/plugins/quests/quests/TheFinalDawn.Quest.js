@@ -4102,12 +4102,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     questPoints: 3,
     xpRewards: [
       { skillId: Skill.THIEVING.getIndex(), amount: 55000, label: "Thieving" },
-      { skillId: Skill.RUNECRAFTING.getIndex(), amount: 25000, label: "Runecraft" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 25000, label: "Fletching" },
+      { skillId: Skill.RUNECRAFTING.getIndex(), amount: 25000, label: "Runecrafting" },
     ],
     rewardItemId: ARKAN_BLADE_ITEM,
-    rewardItemLabel: "Arkan blade, antique lamp",
-    otherRewards: ["Access to the Crypt of Tonali", "Access to the Doom of Mokhaiotl"],
+    rewardItemLabel: "The Arkan Blade",
+    otherRewards: ["Access to Mokhaiotl", "55,000 Combat XP Lamp"],
+    rewardOrder: ["item", "other", "xp"], // rsprox 232/3128 tick 4531; leagues-vi rsprox 237/1162 tick 10655 shows the same
     buildJournal,
     onReward: grantReward,
   });

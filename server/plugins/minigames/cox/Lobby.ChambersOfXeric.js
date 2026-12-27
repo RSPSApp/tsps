@@ -406,6 +406,8 @@ module.exports = function registerCoxLobby(api) {
   api.onCustomEvent("friends-chat:left", leftChannel);
 };
 
+module.exports.BOARD = BOARD;
+module.exports.BOARD_BUTTON = BOARD_BUTTON;
 module.exports.openBoard = openBoard;
 module.exports.openParty = openParty;
 module.exports.enterChambers = enterChambers;

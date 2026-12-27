@@ -578,4 +578,4 @@ module.exports = function registerCoxVasa(api) {
   Shared.onObjectIds(api, [OBJECT.FIRE], crossFire);
 };
 
-Object.assign(module.exports, { VasaRoom });
+Object.assign(module.exports, { VasaRoom, NPC, OBJECT, GFX, SPECIAL, ANIM, CENTRE_TILES, NEAR_RANGE });

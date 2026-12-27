@@ -89,10 +89,11 @@ class SdkReadScene {
 
   /**
    * The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's
-   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
+   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null, or with
+   * `turned` their tile as well, and how they are turned: `rotation`, quarter turns clockwise.
    */
-  getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z) {
-    return templateTile(track(this.player(), this.core.World).scene, x, y, z);
+  getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z, { turned = false } = {}) {
+    return templateTile(track(this.player(), this.core.World).scene, x, y, z, turned);
   }
 
   /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */

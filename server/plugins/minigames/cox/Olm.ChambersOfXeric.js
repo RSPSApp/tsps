@@ -1763,4 +1763,4 @@ module.exports = function registerCoxOlm(api) {
   api.registerNpcCombatMethodProvider([NPC.HEAD, NPC.LEFT_CLAW, NPC.RIGHT_CLAW, NPC.FIRE], olmCombat(api));
 };
 
-Object.assign(module.exports, { OlmRoom, SEQUENCE, LAST_SEQUENCE, DORMANT, PRAYER_BLOCKED_MESSAGE, prayerDisabled });
+Object.assign(module.exports, { OlmRoom, SEQUENCE, LAST_SEQUENCE, DORMANT, PRAYER_BLOCKED_MESSAGE, prayerDisabled, NPC, OBJECT, SIDE_TILES: T });

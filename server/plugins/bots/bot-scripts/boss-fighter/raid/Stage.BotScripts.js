@@ -52,12 +52,18 @@ function keepUp({ sdk, state, me, fight, skill, hurt, own, tick }, { protect, st
   if (skill.picksStyle && target && fight.clickDue(state.visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, target);
 }
 
-/** Draws the weapon of a style that strikes fastest or, as a rule, hardest, and puts on what goes with it. True once it is in hand. */
-function arm({ sdk, read, own }, style, fast) {
+/** Draws the weapon of a style that strikes fastest or, as a rule, hardest, and puts on what goes with it; with `wields`, only one it says yes to will do. True once it is in hand. */
+function arm({ sdk, read, own }, style, fast, wields) {
   const strength = ({ bonuses = [] }) => bonuses[style === "magic" ? 12 : style === "ranged" ? 11 : 10] ?? 0;
   const better = (a, b) => (fast ? a.attackSpeed - b.attackSpeed || strength(b) - strength(a) : b.attackSpeed - a.attackSpeed || strength(b) - strength(a));
   const held = read.getEquipment().map(({ id }) => sdk.data.db.item(id)).find((item) => item?.attackSpeed);
-  const best = Gear.weaponsFor(sdk, style).sort(better)[0];
+  const fits = (item) => !wields || wields(item);
+  const best = Gear.weaponsFor(sdk, style).filter(fits).sort(better)[0];
+  if (wields) {
+    if (held && fits(held) && own === style) return true;
+    if (best) Gear.equip(sdk, best.id);
+    return false;
+  }
   if (best && (own !== style || !held || better(best, held) < 0)) Gear.equip(sdk, best.id);
   Gear.equipStyleGear(sdk, style);
   return own === style;
@@ -84,11 +90,11 @@ function weakening({ me, players, known, read, sdk, tick }, target, { weapon, gr
 
 /**
  * Makes this tick's move: against `target` with `style`, on the tile of `floor` that costs least (`cost(ahead, x, y)`, judged as the tick after
- * that one begins). Without a target it only keeps out of the way; `far` draws it somewhere. `chase`: nothing to keep out of, so it just goes for its target. `special`: the weapon whose special the blow is to be.
+ * that one begins). Without a target it only keeps out of the way; `far` draws it somewhere. `chase`: nothing to keep out of, so it just goes for its target. `special`: the weapon whose special the blow is to be. `wields`: says of a weapon whether it will do.
  */
-function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, every = SWING_TICKS, fast = false, chase = false, special = null }) {
+function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, every = SWING_TICKS, fast = false, chase = false, special = null, wields = null }) {
   const { sdk, read, write, queries, visit, fight, tick, me, own, reach } = stage;
-  const armed = own !== null && arm(stage, style, fast);
+  const armed = own !== null && arm(stage, style, fast, wields);
   const strikesSpecial = special !== null && read.getEquipment().some(({ name }) => name === special);
   if (special === null ? read.specialActive(read.self()) : strikesSpecial && !read.specialActive(read.self())) write.specialAttack();
   if (chase && target && armed) {

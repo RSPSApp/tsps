@@ -935,7 +935,7 @@
     "11423": {"name": "Guardians of the Rift barrier", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
     "11424": {"name": "Guardians of the Rift barrier", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
     "11425": {"name": "Guardians of the Rift barrier", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
-    "11529": {"name": "Head Menaphite Guard", "anims": {"death": 9101}, "sounds": {"death": 512}, "$comment": "Beneath Cursed Sands: he falls with human_death_loop and sound 512 (rsprox 227/00101 t9015; the quest's capture t929)."},
+    "11529": {"name": "Head Menaphite Guard", "anims": {"death": 9101}, "sounds": {"death": 512}, "$comment": "Beneath Cursed Sands: he falls with human_death_loop and sound 512 (rsprox 227/00101 t9015)."},
     "11652": {"name": "Tumeken's Guardian", "anims": {"block": -1, "death": -1}},
     "11689": {"name": "Osmumten", "anims": {"block": 5533, "death": 5534}},
     "11690": {"name": "Osmumten", "anims": {"block": 5533, "death": 5534}},

@@ -431,13 +431,15 @@ function createScenes(api, common, talk) {
     swing();
   }
   /**
-   * The head guard falls (t929); called as he is removed, two ticks later: on the next the other guard falls, stage
-   * 20 and the fade (t932), the aftermath's copy two after that (t934).
+   * The head guard falls; called two ticks later, when his death is settled: on the next the other guard falls, with
+   * his scream where he stands, stage 20 and the fade, the aftermath's copy two after that. He lies where he fell
+   * until that copy takes him, five ticks after his fall (rsprox 227/00101 t9015, t9019, t9020).
    */
   function guardDefeated(player, state) {
     state.fight.over = true;
     at(player, state, 1, () => {
       common.anim(state.cast.guard2, SEQ.DEATH);
+      areaSound(player, SOUND.HUMAN_DEATH, [3339, 2730]);
       common.advance(player, STAGE.GUARD_DEFEATED);
       Scenes.hold(player);
       emptyBox(player);
@@ -887,7 +889,11 @@ function createScenes(api, common, talk) {
   api.onNpcDeath((event) => {
     const npc = event.npc;
     for (const [player, state] of playing) {
-      if (state.fight?.guard === npc && !state.fight.over) return guardDefeated(player, state);
+      if (state.fight?.guard === npc && !state.fight.over) {
+        // A tick longer than the aftermath's copy is away: the copy, or whatever else ends the scene, takes him.
+        event.remains = { ticks: 4 };
+        return guardDefeated(player, state);
+      }
       if (state.fight?.akh === npc) return akhDefeated(player, state);
     }
   });

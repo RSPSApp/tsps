@@ -211,7 +211,8 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
 - **open** The Akh hits 1 at most: her definition's max hit is 1, but live hit 16 at t8748.
   The value has to come from the definition data (generated); no source gives her max.
 - **fixed** The head guard fell with the ordinary death (836) and no sound. He now goes down with
-  9101 (human_death_loop, t929) and sound 512, as also recorded in rsprox 227/00101 t9015.
+  9101 (human_death_loop) and sound 512, lies there until the aftermath's copy five ticks later, and the other
+  guard's fall is heard (rsprox 227/00101 t9015-t9020).
 - **open** The arrival walk is four steps on our map, because 3324,2742 carries a loc's block;
   live takes three diagonals (t402-t404).
 - **open** Live turns the cutscene champion into the fighter in place (XFORM, t3648); ours swaps

@@ -96,6 +96,28 @@ test("the unsealed letter opens interface 95, sets its varbit flag, and reads ag
   assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId("messagescroll_handwriting_2"));
 });
 
+// "Fish monger" is also NPC 7912 in The Warrens (1761,10145), with his own page (Transcript:Fish monger (The Warrens)).
+test("an exile's Talk-to on Rellekka's fish monger plays the exile talk; on The Warrens' it does not", (t) => {
+  const f = actor(t, 40);
+  const variants = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, payload) => {
+    if (name === "npc-dialogue:start") variants.push(payload?.variant?.variant ?? null);
+    return emit(name, payload);
+  });
+  for (const [id, [x, y], exileTalk] of [[3947, [2648, 3677], true], [7912, [1761, 10145], false]]) {
+    const npc = core.NPC.create(id, new core.Location(x, y, 0));
+    core.World.getNpcs().add(npc);
+    t.after(() => core.World.getNpcs().remove(npc));
+    assert.equal(npc.getCurrentDefinition(f.player).getName(), "Fish monger", `${id} is a fish monger`);
+    variants.length = 0;
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: id, clickType: 1, handled: false });
+    assert.equal(variants.includes("being-exiled-any-other-fremennik-in-rellekka"), exileTalk, `${id} at ${x},${y}: ${variants}`);
+    f.player.getDialogueManager().reset?.();
+    core.MultiChatboxPrompt.clear?.(f.player);
+  }
+});
+
 /** In the prison at stage 105 with Typhor dead, fighting the Jormungand until his specials start (stage 110). */
 function fighting(t, { faceAway = false } = {}) {
   const f = actor(t, 105, TYPHOR_DEAD);
@@ -162,6 +184,31 @@ test("turned away, his glare is avoided (ticks 4328-4331)", (t) => {
   }
   assert.ok(said(f, "You avoid the gaze of the Jormungand!"));
   assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.MAGIC), 99, "nothing was drained");
+});
+
+test("killed between his gaze and its answer, the Jormungand drains and hurts nobody", (t) => {
+  const { f, jorm, until, hits } = fighting(t);
+  until("The Jormungand gazes upon you!");
+  jorm.setHitpoints(0); // he dies in the three ticks before the answer
+  ticks(3);
+  assert.ok(!said(f, "The gaze of the Jormungand drains you!"), "no drain line");
+  assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.MAGIC), 99, "nothing was drained");
+  assert.deepEqual(hits.filter((hit) => hit.after?.includes("drains you")), [], "no gaze hit");
+});
+
+test("a player who dies in the stone is let go at once: no stone pose after the death", (t) => {
+  const { f, until } = fighting(t);
+  until("The Jormungand entombs you in stone!", 90);
+  ticks(1); // the stone closes
+  const poses = [];
+  const perform = f.player.performAnimation.bind(f.player);
+  f.player.performAnimation = (animation) => {
+    if ([8504, 8505].includes(animation?.getId?.())) poses.push(animation.getId());
+    return perform(animation);
+  };
+  f.player.setHitpoints(0);
+  ticks(3);
+  assert.deepEqual(poses, [], "the stone sends no pose over the death");
 });
 
 // Wiki walkthrough: "the stone will violently break, dealing over 40 damage" (infobox max hit "50+ (Bind attack)").

@@ -187,7 +187,7 @@ function setup(pluginPath, questKey, options = {}) {
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, addCheckpoint() {} }), setUntargetable() {},
     getUsername: () => 'tester', getDisplayName: () => 'tester', getAppearance: () => ({ isMale: () => true }), getPositionToFace: () => null,
     setPositionToFace(tile) { player.facing = tile; },
-    hits: [],
+    hits: [], getHitpoints: () => 99,
     getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage(list) { player.hits.push(...list); } }) }),
     setEnteredSyntaxAction(action) { player.syntaxAction = action; },
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current), advance() {} }),

@@ -515,6 +515,13 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     "Fish monger", "Manni the Reveller", "Longhall Bouncer",
   ];
   const EXILE_TOWNSFOLK = new Set(EXILE_TOWNSFOLK_NAMES);
+  /**
+   * Rellekka, as the Fremennik Trials draw it (State.FremennikTrials.js inRellekka): the names are matched only here, as
+   * "Fish monger" is also The Warrens' (7912, 1761,10145), with his own page.
+   */
+  const RELLEKKA = { minX: 2590, maxX: 2760, minY: 3610, maxY: 3710 };
+  const inRellekka = (at) => !!at && at.getX() >= RELLEKKA.minX && at.getX() <= RELLEKKA.maxX
+    && at.getY() >= RELLEKKA.minY && at.getY() <= RELLEKKA.maxY;
   const EXILE_VARIANTS = new Set(["being-exiled-bjorn-eldgrim", "being-exiled-any-other-fremennik-in-rellekka"]);
 
   /** Whether an NPC is one of the exile-phase townsfolk this quest answers by name. */
@@ -546,7 +553,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     const npcId = contentNpcId(event);
     const name = event.definition?.getName?.() ?? NpcDefinition.forId(npcId)?.getName?.() ?? "";
     const isDrunk = BJORN_EARLIER_NPC_IDS.has(npcId) || DRUNK_NAMES.has(name);
-    if (!isDrunk && !EXILE_TOWNSFOLK.has(name)) return false;
+    if (!isDrunk && !(EXILE_TOWNSFOLK.has(name) && inRellekka(event.npc?.getLocation?.()))) return false;
     if (!isExiled(player)) return false;
     const variant = isDrunk ? "being-exiled-bjorn-eldgrim" : "being-exiled-any-other-fremennik-in-rellekka";
     event.handled = true;

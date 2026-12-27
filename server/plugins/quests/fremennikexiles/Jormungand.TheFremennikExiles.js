@@ -144,8 +144,17 @@ module.exports = function createJormungand(api, quest) {
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markAttack()]);
   }
 
-  /** The glare: warn, then answer three ticks on by the way the player is facing (ticks 4263/4266, 4328/4331). */
-  function glare(player, jorm) {
+  /** Both still fighting: the player is in this fight, and neither he nor the Jormungand is dead or dying. */
+  const alive = (mobile) => (mobile?.getHitpoints?.() ?? 0) > 0;
+  function live(player, jorm, fight) {
+    return fights.get(player) === fight && inFight(player) && !!jorm?.isRegistered?.() && alive(jorm) && alive(player);
+  }
+
+  /**
+   * The glare: warn, then answer three ticks on by the way the player is facing (ticks 4263/4266, 4328/4331). The
+   * glow always ends; the answer only comes if the fight is still on, so a Jormungand killed meanwhile glares no more.
+   */
+  function glare(player, jorm, fight) {
     const sender = player.getPacketSender();
     animate(jorm, ANIM.gaze);
     sound(player, SOUND.gaze);
@@ -154,7 +163,7 @@ module.exports = function createJormungand(api, quest) {
     shout(player, false);
     Scenes.later(player, GAZE_RESOLVE_TICKS, () => {
       sender.sendClientScript(SCRIPT_GLOW_END, ...GLOW_END);
-      if (!inFight(player) || !jorm?.isRegistered?.()) return;
+      if (!live(player, jorm, fight)) return;
       if (facingAway(player, jorm)) {
         player.sendMessage(MESSAGE.avoids);
         sound(player, SOUND.dodge, 5);
@@ -198,7 +207,7 @@ module.exports = function createJormungand(api, quest) {
     };
     const step = () => {
       if (stone.gone) return;
-      if (!inFight(player) || !jorm?.isRegistered?.()) {
+      if (!live(player, jorm, fight)) {
         release(false);
         if (fights.get(player) === fight) fights.delete(player);
         return;
@@ -227,7 +236,7 @@ module.exports = function createJormungand(api, quest) {
     stone.isHeld = () => stone.held && !stone.gone;
 
     Scenes.later(player, PROJECTILE_TICKS, () => {
-      if (stone.gone || !inFight(player) || !jorm?.isRegistered?.()) return;
+      if (stone.gone || !live(player, jorm, fight)) return;
       stone.held = true;
       stone.last = now(); // The stone closes this tick: the first struggle is the next one's.
       const movement = player.getMovementQueue();
@@ -259,11 +268,11 @@ module.exports = function createJormungand(api, quest) {
   function schedule(player, jorm, fight, ticks) {
     Scenes.later(player, ticks, () => {
       if (fights.get(player) !== fight) return; // an older chain, superseded: let it die
-      if (!inFight(player) || !jorm?.isRegistered?.()) {
+      if (!live(player, jorm, fight)) {
         if (fights.get(player) === fight) fights.delete(player);
         return;
       }
-      if (fight.step % 2 === 0) glare(player, jorm);
+      if (fight.step % 2 === 0) glare(player, jorm, fight);
       else bind(player, jorm, fight);
       jorm.getCombat().setAttackDelay(SPECIAL_TICKS);
       fight.step++;

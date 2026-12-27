@@ -22,7 +22,7 @@ function designer(unlocked: number[], skin: number) {
     const varManager: any = { setVarbit() {}, getVarbit: (id: number) => (unlocked.includes(id) ? 1 : 0) };
     const controller = new PlayerDesignController({
         getIdkTypeLoader: () => ({ getCount: () => 14, load: (id: number) => ({ bodyPartId: id }) }),
-        getControlledPlayerServerId: () => 1, playerEcs: ecs, widgetManager, varManager,
+        getControlledPlayerServerId: () => 1, playerEcs: ecs, widgetManager, getVarManager: () => varManager,
     } as any);
     return (button: number, clicks: number) => Array.from({ length: clicks }, () => {
         assert.equal(controller.handleWidgetAction(button), true);
@@ -42,5 +42,29 @@ assert.deepEqual(designer([], 9)(SKIN_LEFT, 1), [7]);
 assert.deepEqual(designer([], 13)(SKIN_RIGHT, 1), [0], "a saved locked red steps to the next open colour");
 assert.deepEqual(designer([], 13)(SKIN_LEFT, 1), [12]);
 assert.deepEqual(designer([], 14)(SKIN_RIGHT, 1), [0], "an unknown colour starts the row over");
+
+// OsrsClient builds the designer in its constructor, before cache load creates VarManager.
+{
+    let preview = new PlayerAppearance(0, [0, 0, 0, 0, 12], [0, 1, 2, 3, 4, 5, 6]);
+    const ecs: any = {
+        getIndexForServerId: () => 0, getAppearance: () => preview,
+        setAppearance: (_index: number, next: PlayerAppearance) => { preview = next; },
+        ensureBaseForIndex() {}, setIsHidden() {}, setHeadIconPrayer() {}, setHeadIconPk() {}, setTeam() {},
+    };
+    const widgetManager: any = {
+        getInterfaceParentContainerUid: () => 1, findWidget: () => undefined, findLoadedWidget: () => undefined,
+    };
+    let varManager: any;
+    const controller = new PlayerDesignController({
+        getIdkTypeLoader: () => ({ getCount: () => 14, load: (id: number) => ({ bodyPartId: id }) }),
+        getControlledPlayerServerId: () => 1, playerEcs: ecs, widgetManager, getVarManager: () => varManager,
+    } as any);
+    assert.equal(controller.handleWidgetAction(SKIN_RIGHT), true);
+    assert.equal(preview.colors[4], 0, "before VarManager exists, red stays locked");
+    varManager = { setVarbit() {}, getVarbit: (id: number) => (id === RED ? 1 : 0) };
+    preview.colors[4] = 12;
+    assert.equal(controller.handleWidgetAction(SKIN_RIGHT), true);
+    assert.equal(preview.colors[4], 13, "once VarManager holds the red unlock, the skin row offers 13");
+}
 
 console.log("player-design-skin-unlocks passed");

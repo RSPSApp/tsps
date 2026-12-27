@@ -1699,7 +1699,7 @@ export class OsrsClient {
             getSeqFrameLoader: () => this.seqFrameLoader,
             getBasTypeLoader: () => this.basTypeLoader,
             getSkeletalSeqLoader: () => this.skeletalSeqLoader,
-            varManager: this.varManager,
+            getVarManager: () => this.varManager,
             widgetManager: this.widgetManager,
             playerEcs: this.playerEcs,
             getControlledPlayerServerId: () => this.controlledPlayerServerId,

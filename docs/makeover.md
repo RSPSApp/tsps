@@ -105,7 +105,7 @@ does not open the interface.
 
 ## Demonic red skin
 
-Skin colour 13 is the client palette's packed HSL 918, the cache swatch `#550602` (enum 998 index 13). The designer offers it only while `league_6_red_skin_unlocked` (varbit 13334) is set, the same gate as the cache's `[proc,makeover_unlockedcolour]`. A Halloween unlock does not set it.
+Skin colour 13 is the client palette's packed HSL 918, the cache swatch `#550602` (enum 998 index 13). The designer offers it only while `league_6_red_skin_unlocked` (varbit 13334) is set, the same gate as the cache's `[proc,makeover_unlockedcolour]`. A Halloween unlock does not set it. The browser designer is built before cache load creates `VarManager`, so it reads the live manager when the skin arrows are clicked.
 
 The unnoted demonic skin contract (item 33302) has Read, which plays the Wiki transcript: the player's lines, then "To unlock demonic skin, give this contract to the Makeover Mage southwest of Falador." Carrying that unnoted contract, Talk-to plays the Makeover Mage transcript variant `demonic-skin-contract` ("Ask about Demonic Skin." / "Talk about makeovers."). Confirming "Unlock Demonic Skin" consumes one contract, sets the saved unlock, sends the varbit, and says "You've unlocked Demonic Skin! You can now choose red skin whenever you visit the makeover mage.." The generated dialogue dump leaves that last line unavailable; the plugin fills it. A noted contract does not open the branch. Land of the Goblins still owns Talk-to at the mage recipe stages.
 

@@ -35,6 +35,15 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
 
   const inSuit = (player) => suited.has(player);
   const transformed = (player) => suited.get(player)?.ready === true;
+  /** A penguin who is not already climbing out of the suit. */
+  const settled = (player) => transformed(player) && !suited.get(player).leaving;
+
+  /** The penguin takes another of the quest's forms (an instrument played), or its own back; nothing once out of the suit. */
+  function setForm(player, npcId) {
+    if (!transformed(player)) return;
+    player.setNpcTransformationId(npcId);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
 
   function handsFree(player) {
     const items = player.getEquipment().getItems();
@@ -222,6 +231,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     const child = (event.childId ?? event.buttonId) & 0xffff;
     const move = EMOTES[child];
     if (!move || !transformed(player)) return false;
+    if (hooks.isPlaying?.(player)) return true;
     player.performAnimation(new Animation(move.seq));
     const greeting = greetings.get(player);
     if (!greeting) return true;
@@ -306,7 +316,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
   }
 
   return {
-    inSuit, transformed, handsFree, capeFree, hasSuit, putOn, takeOff, drop, beginGreeting, cancelGreeting,
+    inSuit, transformed, settled, setForm, handsFree, capeFree, hasSuit, putOn, takeOff, drop, beginGreeting, cancelGreeting,
     greetingActive: (player) => greetings.has(player), register, emote, equip, moved,
   };
 };

@@ -172,5 +172,11 @@ module.exports = function createIds(core) {
     { name: "Flap", seq: 5699 },
   ]);
 
-  return { NPC, ITEM, LOC, SEQ, GFX, SYNTH, IF, EMOTES };
+  /** The instruments' jingles (t2210, t3351). */
+  const JINGLE = Object.freeze({
+    BONGOS: 240, // peng bongo jingle
+    COWBELLS: 241, // peng cowbell jingle
+  });
+
+  return { NPC, ITEM, LOC, SEQ, GFX, SYNTH, IF, EMOTES, JINGLE };
 };

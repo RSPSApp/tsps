@@ -16,6 +16,8 @@ const path = require("node:path");
 
 if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("scenario");
 process.env.DISABLE_PLAYER_BOTS ??= "1";
+// The route planner's worker threads answer in real time, which the stepped ticks run far ahead of; travel-worker.test.cjs turns them on.
+process.env.TRAVEL_WORKER_DISABLED ??= "1";
 const ROOT = path.resolve(__dirname, "../..");
 require(path.join(ROOT, "dist/Server")).Server.installProductionPathResolver();
 const { CachePipeline } = require(path.join(ROOT, "dist/game/cache/CachePipeline"));

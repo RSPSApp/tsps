@@ -6,7 +6,7 @@
 // and closed doors on the map, with each transport's requirements checked for the player; and the
 // click a transport takes (the loc or NPC near its origin, and the option).
 const path = require("node:path");
-const { searchTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../../../agent/mcp/TravelRoutes.AgentMcp");
+const { searchTravel, goalSealed, SEALED_TILES, stepsFrom, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../../../agent/mcp/TravelRoutes.AgentMcp");
 const { clientWorld, tile, npcDefinitionFor } = require("../mirror/ClientWorld.PlayerSdk");
 const Messages = require("../write/Messages.PlayerSdk");
 const Quests = require("../mirror/ClientQuests.PlayerSdk");
@@ -36,6 +36,16 @@ let transportIndex = null;
 // Bumped when the transports change (setTransports): every coarse map built from the old ones is built again.
 let transportsVersion = 0;
 const transports = () => (transportIndex ??= indexTransports(require(DATA_FILE)));
+// The same rows by the tile they land on.
+let arrivals = null, arrivalsVersion = -1;
+const arrivalsAt = (x, y, z) => {
+  if (arrivalsVersion !== transportsVersion) {
+    arrivals = new Map();
+    for (const row of [...transports().values()].flat()) { const k = key(...row.to); arrivals.has(k) ? arrivals.get(k).push(row) : arrivals.set(k, [row]); }
+    arrivalsVersion = transportsVersion;
+  }
+  return arrivals.get(key(x, y, z)) ?? [];
+};
 const itemGroupsOf = () => require(DATA_FILE).itemGroups;
 
 const transportKey = (t) => `${t.type}:${t.from.join(",")}>${t.to.join(",")}:${t.menu}`;
@@ -104,12 +114,14 @@ function createTravel(core) {
     const known = require("../mirror/ClientCollision.PlayerSdk").flagsFor(p, { RegionManager, World });
     // An instance lies where the map has no squares: there the scene alone says what is floor.
     const base = p && inInstance(p) ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
-    return (x, y, z) => {
+    const flags = (x, y, z) => {
       if (base) return x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104 ? known(x, y, z) : BLOCKED;
       const region = (x >> 6) * 256 + (y >> 6);
       if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
       return regions.get(region) ? known(x, y, z) : BLOCKED;
     };
+    flags.opened = () => known.opened?.() ?? [];
+    return flags;
   };
 
   // A closed door or gate on the map, for walls no transport row crosses.
@@ -201,16 +213,39 @@ function createTravel(core) {
   // The coarse map's collision: the cache map's, with open air on an upper floor (no overlay or underlay, which collision leaves
   // unflagged) counted as blocked, so a long route never crosses a floor that is not there (review #9192: Lumbridge to Canifis
   // planned along floor 1 from Falador Castle; half the areas a long search built were upper floors).
-  const coarseFlags = () => {
-    const flags = flagsOf(null), floors = new Map();
-    return (x, y, z) => {
-      if (z > 0) {
-        const region = (x >> 6) * 256 + (y >> 6);
-        if (!floors.has(region)) { RegionManager.getClipping(x, y, z, null); floors.set(region, RegionManager.getRegion(x, y) ?? null); }
-        if (floors.get(region)?.hasFloor?.(x, y, z) === false) return BLOCKED;
-      }
-      return flags(x, y, z);
-    };
+  const floors = new Map();
+  const hasFloor = (x, y, z) => {
+    const region = (x >> 6) * 256 + (y >> 6);
+    if (!floors.has(region)) { RegionManager.getClipping(x, y, z, null); floors.set(region, RegionManager.getRegion(x, y) ?? null); }
+    return floors.get(region)?.hasFloor?.(x, y, z) !== false;
+  };
+  const airAt = Areas.openAir({ getFlag: flagsOf(null), hasFloor });
+  const coarseFlags = () => { const flags = flagsOf(null); return (x, y, z) => (airAt(x, y, z) ? BLOCKED : flags(x, y, z)); };
+  // One map square of that static map for a worker thread (TravelWorker.PlayerSdk.js), or null off the map: its collision, its doors by
+  // tile (`option`: how it is opened, where every player sees the same door) and where its Open-first rows are worked from.
+  let squareFlags = null, rowsBySquare = null;
+  const staticSquare = (id) => {
+    const baseX = (id >> 8) << 6, baseY = (id & 255) << 6;
+    if (RegionManager.getRegion(baseX, baseY) === undefined) return null;
+    squareFlags ??= coarseFlags();
+    if (!rowsBySquare) {
+      rowsBySquare = new Map();
+      for (const row of [...transports().values()].flat()) { const k = ((row.from[0] >> 6) << 8) | (row.from[1] >> 6); rowsBySquare.has(k) ? rowsBySquare.get(k).push(row) : rowsBySquare.set(k, [row]); }
+    }
+    const clips = new Uint32Array(new SharedArrayBuffer(4 * 4 * 64 * 64));
+    const doors = [];
+    for (let z = 0; z < 4; z++) for (let dx = 0; dx < 64; dx++) for (let dy = 0; dy < 64; dy++) {
+      const x = baseX + dx, y = baseY + dy, at = (z << 12) | (dx << 6) | dy;
+      clips[at] = squareFlags(x, y, z);
+      if (!MapObjects.mapObjects.get(MapObjects.getHash(x, y, z))?.length && !World.getRemovedObjects().onTile(x, y, z).length) continue;
+      const door = coarseDoorAt(x, y, z);
+      if (!door) continue;
+      const definition = CacheDefinitions.getObject?.(door.id)?.transforms ? null : ObjectDefinition.forId(door.id);
+      doors.push([at, { id: door.id, name: door.menu.slice("Open ".length), option: definition ? require("./Doors.PlayerSdk").passName(definition.getInteractions?.(), definition.getName?.()) || null : null }]);
+    }
+    const approaches = (rowsBySquare.get(id) ?? []).filter((row) => opens(row) && squareFlags(...row.from) & BLOCKED)
+      .map((row) => [transportKey(row), coarseApproaches(row).map(({ x, y }) => [x, y])]);
+    return { clips: clips.buffer, doors, approaches };
   };
   const coarse = () => (areasVersion === transportsVersion ? areas : (areasVersion = transportsVersion, areas = Areas.createAreas({ getFlag: coarseFlags(), transports: [...transports().values()].flat(), doorAt: coarseDoorAt, approaches: coarseApproaches })));
 
@@ -238,6 +273,24 @@ function createTravel(core) {
       varbit: (id) => View.varbitOf(view.widgets.vars, id, CacheDefinitions),
       varp: (id) => view.widgets.vars.varps[id] ?? 0,
     });
+  };
+
+  // Whether a route planned elsewhere (a worker's, on a copy of the map) can be walked over the ground this player's client has now.
+  const stillOpen = (p, legs) => {
+    const getFlag = flagsOf(p);
+    return legs.every((leg) => leg.kind !== "walk" || leg.tiles.every((to, i) => i === 0
+      || stepsFrom(leg.tiles[i - 1].x, leg.tiles[i - 1].y, to.z, { getFlag, transportsAt: () => [], transports: false }).some((s) => s.x === to.x && s.y === to.y)));
+  };
+
+  // The keys of every transport this player lacks something for: the rows of one kind of trip share their requirements, looked at once.
+  const lacking = (p, itemGroups = itemGroupsOf()) => {
+    const met = new Map(), out = [];
+    for (const row of [...transports().values()].flat()) {
+      const { type, from, to, menu, id, ticks, info, object, ...needs } = row, k = JSON.stringify(needs);
+      if (!met.has(k)) met.set(k, unmet(p, row, itemGroups).length === 0);
+      if (!met.get(k)) out.push(transportKey(row));
+    }
+    return out;
   };
 
   // `planning` is plan as a generator: it yields while the search runs (every `slice` tiles) so a caller can spread it over ticks.
@@ -299,12 +352,17 @@ function createTravel(core) {
     return found && !found.limited ? found.steps : null;
   };
   // `coarse: false` plans in one search (walkTo asks so when the coarse map has just found nothing for it).
-  // A coarse "no way" for a player and goal, with the nodes it covered: asked again from any tile whose nodes it covered (the bot walked
+  // Whether the coarse map's "no way" is this player's too: its client has nothing more open than the map but doors, which the coarse
+  // map takes as ways through already. (An instance has its own ground, not the map's.) Not for a start or goal (`ends`) in open air, which
+  // the coarse map leaves out.
+  const sameGround = (p, ends, getFlag = flagsOf(p)) => !inInstance(p) && !ends.some(({ x, y, z }) => airAt(x, y, z)) && getFlag.opened().every(({ x, y, z }) =>
+    [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => coarseDoorAt(x + dx, y + dy, z) !== null));
+  // A coarse "no way" for a goal (of everyone's when requirements are left out, else of this player's), with the nodes it covered: asked again from any tile whose nodes it covered (the bot walked
   // on meanwhile), it is answered at once, and so is the full search after it (`full`, its answer then, null or limited). For a while
   // only: the player's requirements and the world change.
   const nowhere = new Map();
   const nowhereKey = (p, goal, goalReach, failed, ignoreRequirements) =>
-    [p?.getUsername?.() ?? "", goal.x, goal.y, goal.z, goalReach, [...(failed ?? [])].sort(), Boolean(ignoreRequirements)].join("|");
+    [ignoreRequirements ? "" : p?.getUsername?.() ?? "", goal.x, goal.y, goal.z, goalReach, [...(failed ?? [])].sort(), Boolean(ignoreRequirements)].join("|");
   const coarseRoute = (k, note = {}) => function* (from, to, options) {
     const hit = nowhere.get(k);
     const known = hit && hit.until > Date.now() ? hit.nodes : null;
@@ -322,30 +380,46 @@ function createTravel(core) {
     const ctx = context(p, { failed, ignoreRequirements, from });
     const { getFlag, at, usable, start, doors } = ctx;
     const endReach = exact ? 0 : goalReach ?? undefined;
-    const fullSearch = function* () {
-      const route = yield* searchTravel({
+    const spread = Number.isFinite(slice) && slice > 0;
+    const areasMost = spread ? {} : { maxNewAreas: SYNC_NEW_AREAS };
+    const k = nowhereKey(p, goal, endReach ?? 1, failed, ignoreRequirements);
+    const note = {};
+    // `unasked`: the coarse map has not been asked yet (a goal near by is searched for at once).
+    const fullSearch = function* (unasked) {
+      const search = searchTravel({
         from: start, to: goal, getFlag, transportsAt: at, doorAt: doors, usable, goalReach: endReach,
-        ...(maxExpansions ? { maxExpansions } : {}), ...(slice ? { slice } : {}),
+        ...(maxExpansions ? { maxExpansions } : {}), slice: Math.min(slice || Infinity, SEALED_TILES),
       });
+      // No way found this far: whether the goal is closed off, looked at once from its side, before everything on this side is searched.
+      let asked = false, route;
+      for (;;) {
+        const next = search.next();
+        if (next.done) { route = next.value; break; }
+        if (!asked && next.value >= SEALED_TILES) {
+          asked = true;
+          if (yield* goalSealed({ from: start, to: goal, getFlag, transportsAt: at, arrivalsAt, doorAt: doors, usable, ...(endReach === undefined ? {} : { goalReach: endReach }), ...(slice ? { slice } : {}) })) return null;
+          if (unasked && overAreas && maxExpansions == null && !inInstance(p)
+            && (yield* coarseRoute(k)(start, goal, { goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...areasMost })) === null && sameGround(p, [start, goal], getFlag)) return null;
+        }
+        yield next.value;
+      }
       if (route?.limited) return route;
       return route && { legs: toLegs(route.steps), cost: route.cost };
     };
     // A long route (more than one area apart, or another floor), not a caller's bounded "is it near" check and not inside an instance:
     // over the coarse map, then one small search per hop (TravelAreas.planLong). Its own answer when it finds nothing is the full search.
-    if (!overAreas || !longRoute(p, start, goal, maxExpansions)) return yield* fullSearch();
-    const k = nowhereKey(p, goal, endReach ?? 1, failed, ignoreRequirements);
-    const note = {};
+    if (!overAreas || !longRoute(p, start, goal, maxExpansions)) return yield* fullSearch(true);
     // The full search after a coarse "no way": its answer is kept with it, and given again when the coarse map answered "no way" at once
     // from what that search covered.
-    const full = function* () {
-      const entry = nowhere.get(k);
-      if (note.known && entry && entry.until > Date.now() && "full" in entry) return entry.full;
-      const route = yield* fullSearch();
-      if (entry && entry.until > Date.now() && (route === null || route?.limited)) entry.full = route;
+    const full = function* (none) {
+      if (none && sameGround(p, [start, goal], getFlag)) return null;
+      const entry = nowhere.get(k), who = p?.getUsername?.() ?? "";
+      if (note.known && entry && entry.until > Date.now() && entry.full?.has(who)) return entry.full.get(who);
+      const route = yield* fullSearch(false);
+      if (entry && entry.until > Date.now() && (route === null || route?.limited)) (entry.full ??= new Map()).set(who, route);
       return route;
     };
-    const spread = Number.isFinite(slice) && slice > 0;
-    const long = yield* Areas.planLong({ areas: { route: coarseRoute(k, note) }, from: start, to: goal, goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...(spread ? {} : { maxNewAreas: SYNC_NEW_AREAS }), detail: detailFor(ctx, slice), full });
+    const long = yield* Areas.planLong({ areas: { route: coarseRoute(k, note) }, from: start, to: goal, goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...areasMost, detail: detailFor(ctx, slice), full });
     if (!long?.steps) return long;
     return { legs: toLegs(long.steps), cost: long.cost };
   }
@@ -456,7 +530,7 @@ function createTravel(core) {
     : kind === "tile" ? Messages.walk(thing.x, thing.y)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
-  return { plan, planning, hopsFor, hopLegs, resolveClick, clickPacket, unmet, family, descent, opens, nearby, coarse };
+  return { plan, planning, hopsFor, hopLegs, resolveClick, clickPacket, unmet, family, descent, opens, nearby, coarse, staticSquare, inInstance, sameGround, lacking, stillOpen };
 }
 
 /** The teleports a player casts from anywhere (the spells and home teleports transports.json imports): `{ type, to, name, ticks, wilderness, skills, items, quests, varbits, varps }`. */
@@ -472,6 +546,7 @@ module.exports = {
   teleports, drive, SYNC_NEW_AREAS,
   // The key of the sdk's generator form of planTravel (not a method name, so not on the script surface): actions.planRoute's.
   PLANNING: Symbol("planTravel.planning"),
+  WORKER_PLAN: Symbol("planTravel.workerPlan"),
   // The keys of the sdk's long-route pieces (not method names, so not on the script surface): actions.walkTo's, which walks hop 1
   // while it plans the next. HOPS(x, y, z, options) and HOP_LEGS(hop, options) are generators, as PLANNING is.
   HOPS: Symbol("planTravel.hops"),

@@ -41,8 +41,8 @@ const FOLLOW_SLACK = 3;
 // Searches take turns first come, first served, PLAN_ACTIVE at a time: shared slice by slice among every waiting bot, each search
 // finished only when nearly all had, and each held its open and closed sets meanwhile (live 2026-12-20, 50 bots: a step waited 20 s
 // on average for its routes, up to 4 min, with the server 58% idle, and the paused searches held about 730 MB).
-const PLAN_MS_PER_TICK = 250;
-const PLAN_SLICE = 4000;
+const PLAN_MS_PER_TICK = Math.max(20, Math.floor(Number(process.env.PLAN_MS_PER_TICK ?? 80)) || 80);
+const PLAN_SLICE = 2000;
 // While a long route's next part is planned, a walk click at most this many tiles toward where it goes (within a client's view).
 const MEANWHILE_STEP = 10;
 // Consecutive walking hops of a long route searched as one (one leg, no stop at each area border), at most this many.
@@ -532,12 +532,14 @@ class PlayerActions {
         } else reset();
       }
       if (!ahead.length && !hops?.length && !pending) {
-        const plan = (keys) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+        const plan = (keys, reach) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(reach ? { reach } : {}), ...(coarseFailed ? { coarse: false } : {}) });
         let route = await plan([...avoid]);
         if (route.result !== "planned" && recalled.length) {
           for (const key of recalled.splice(0)) avoid.delete(key);
           route = await plan([...avoid]);
         }
+        // Nowhere to stand beside it (a banker behind a counter, live 2026-12-23): as near as the caller said is near enough.
+        if (route.result === "no-route" && tolerance > 1) route = await plan([...avoid], tolerance);
         if (route.result !== "planned" && !charters) {
           // No other way: whether a charter ship goes there, so the script can decide to pay for it.
           const sailing = await plan([...avoid].filter((k) => k !== CHARTER_SHIPS));

@@ -33,6 +33,42 @@ const boxOf = (k) => {
 };
 const inBox = (box, x, y) => x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
 
+// The most tiles without a floor drawn that are still ground: a roof's ridge (the Theatre of Blood's is four), closed in by collision.
+const RIDGE_TILES = 32;
+/**
+ * Whether a tile is open air: an upper-floor tile with no floor drawn (`hasFloor`), which collision leaves unflagged, that runs on over
+ * more than RIDGE_TILES such tiles. Fewer, closed in by collision, are walked on.
+ */
+function openAir({ getFlag, hasFloor }) {
+  // What is known of each map square's tiles, a byte each (0: not looked at): one Map of them all outgrew what a Map holds.
+  const AIR = 1, GROUND = 2, squares = new Map();
+  const square = (x, y) => {
+    const id = ((x >> 6) << 8) | (y >> 6);
+    if (!squares.has(id)) squares.set(id, new Uint8Array(4 * 64 * 64));
+    return squares.get(id);
+  };
+  const at = (x, y, z) => (z << 12) | ((x & 63) << 6) | (y & 63);
+  return (x, y, z) => {
+    if (z <= 0 || hasFloor(x, y, z)) return false;
+    const known = square(x, y)[at(x, y, z)];
+    if (known) return known === AIR;
+    if (getFlag(x, y, z) & BLOCKED) return false;
+    const stretch = new Set([key(x, y, z)]);
+    let air = false; // beside a tile known to be air, or too many of them
+    for (const tile of stretch) {
+      if (air ||= stretch.size > RIDGE_TILES) break;
+      const t = unkey(tile);
+      for (const s of stepsFrom(t.x, t.y, z, { getFlag, transportsAt: () => [], transports: false })) {
+        if (hasFloor(s.x, s.y, z)) continue;
+        stretch.add(key(s.x, s.y, z));
+        air ||= square(s.x, s.y)[at(s.x, s.y, z)] === AIR;
+      }
+    }
+    for (const tile of stretch) { const t = unkey(tile); square(t.x, t.y)[at(t.x, t.y, z)] = air ? AIR : GROUND; }
+    return air;
+  };
+}
+
 /** Binary min-heap of [cost, tileKey]. */
 class Heap {
   constructor() { this.items = []; }
@@ -77,8 +113,10 @@ const spots = (a, b) => {
  * @param getFlag (x, y, z) => collision flags (the static map's: the coarse map is the same for every player)
  * @param transports iterable of transport rows
  * @param doorAt (x, y, z) => a closed door on that tile, or null
+ * @param missing (box) => what the map still lacks to build the area of `box` (its tiles and one around them), an empty list when nothing:
+ *   a search yields it as `{ missing }` until it is there (a worker thread is handed the map as it goes)
  */
-function createAreas({ getFlag, transports = [], doorAt = () => null, approaches = null }) {
+function createAreas({ getFlag, transports = [], doorAt = () => null, approaches = null, missing = null }) {
   const built = new Map();
   // Transports by the area they start in and the area they land in.
   const starting = new Map(), landing = new Map(), byOrigin = new Map();
@@ -125,7 +163,8 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
     const close = (end) => { for (const s of spots(runStart, end)) out.push(pair(s)); runStart = null; };
     // Both tiles must be stood on: a step out of a blocked tile is allowed (stepsFrom checks where it lands), so a blocked tile would
     // join runs that are apart and leave a real gap without its entrance.
-    const standable = (p) => !(getFlag(p.x, p.y, p.z) & BLOCKED);
+    // A door that fills its tile is stood on once open.
+    const standable = (p) => !(getFlag(p.x, p.y, p.z) & BLOCKED) || doorAt(p.x, p.y, p.z) !== null;
     const joined = (p, q) => standable(p) && standable(q) && (stepTo(p, q) || stepTo(q, p));
     for (let t = t0; t <= t1 + 1; t++) {
       const [a, b] = t <= t1 ? pair(t) : [null, null];
@@ -213,21 +252,34 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
     // ticks (actions.planRoute) never holds one tick for the lot.
     let fresh = 0;
     const areaOf = function* (k) {
-      if (!built.has(k)) { fresh += 1; if (slice !== Infinity) yield 0; }
+      if (!built.has(k)) {
+        fresh += 1;
+        if (slice !== Infinity) yield 0;
+        if (missing) for (let lacks = missing(boxOf(k)); lacks.length; lacks = missing(boxOf(k))) yield { missing: lacks };
+      }
       return area(k);
     };
     const startArea = yield* areaOf(areaKey(from.x, from.y, from.z));
     const startCost = floodIn(from, startArea.box);
     const fromKey = key(from.x, from.y, from.z);
     const ownNodes = [...startCost.keys()].filter((k) => startArea.nodes.has(k));
-    if (known && !blocked.size && ownNodes.length && ownNodes.every((k) => known.has(k))) return null;
+    // On a transport's own blocked tile (a hole stood in): taken from there, though its node is the tiles beside it.
+    const underfoot = getFlag(from.x, from.y, from.z) & BLOCKED
+      ? stepsFrom(from.x, from.y, from.z, { getFlag, transportsAt, doorAt: () => null, usable }).filter((s) => s.via && !cut(fromKey, key(s.x, s.y, s.z))) : [];
+    if (known && !blocked.size && !underfoot.length && ownNodes.length && ownNodes.every((k) => known.has(k))) return null;
     // Where it may end: the tiles within reach of the goal someone can stand on (in whichever area: a goal by a border is reached from
     // either side), and each node's walk, inside the end's area, to the nearest.
     const toEnd = new Map();
     for (let dx = -goalReach; dx <= goalReach; dx++) {
       for (let dy = -goalReach; dy <= goalReach; dy++) {
         const end = { x: to.x + dx, y: to.y + dy, z: to.z };
-        if (getFlag(end.x, end.y, end.z) & BLOCKED) continue;
+        if (missing) yield* areaOf(areaKey(end.x, end.y, end.z)); // its map first: a tile not there yet is not a blocked one
+        const endKey = key(end.x, end.y, end.z);
+        if (getFlag(end.x, end.y, end.z) & BLOCKED && doorAt(end.x, end.y, end.z) === null) {
+          // Nobody walks onto a blocked tile, but stairs may land there: it is a node then, and only itself.
+          if ((landing.get(areaKey(end.x, end.y, end.z)) ?? []).some((row) => key(...row.to) === endKey) && !cut(fromKey, endKey)) toEnd.set(endKey, { cost: 0, end });
+          continue;
+        }
         const endArea = yield* areaOf(areaKey(end.x, end.y, end.z));
         for (const [k, c] of floodIn(end, endArea.box)) {
           if (!endArea.nodes.has(k) && !(k === fromKey && endArea === startArea)) continue;
@@ -249,6 +301,13 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
       if (!startCost.has(k) || cut(fromKey, k)) continue;
       g.set(k, startCost.get(k));
       heap.push(startCost.get(k) + h(k), k);
+    }
+    for (const s of underfoot) {
+      const k = key(s.x, s.y, s.z);
+      if (s.cost >= (g.get(k) ?? Infinity)) continue;
+      g.set(k, s.cost);
+      viaOf.set(k, s.via);
+      heap.push(s.cost + h(k), k);
     }
     let expansions = 0;
     while (heap.size) {
@@ -325,14 +384,15 @@ function* hopSteps(hop, detail) {
  * A long route: the coarse route over `areas`, then one small detail search per hop, joined into one list of steps from `from`
  * ({ steps, cost, hops }). When the coarse route finds nothing or stops at a bound a caller set, or a hop's detail finds nothing (the
  * player's client sees something the static map does not: a door shut, a loc it was sent), `full()` (the single search) answers
- * instead: the coarse map is the static map's, so its "no way" is not the player's. (A goal with no way costs both searches once; the
+ * instead, told (`full(none)`) whether the coarse map covered everything and has no way: the coarse map is the static map's, so that is
+ * the player's answer only where its client sees the same ground. (A goal with no way costs both searches once; the
  * caller remembers the answer, Sdk.PlayerSdk's noRoutes.)
  */
 function* planLong({ areas, from, to, goalReach = 1, usable = () => true, slice = Infinity, maxNewAreas = MAX_NEW_AREAS, detail, full, retries = HOP_RETRIES }) {
   const blocked = new Set();
   for (let attempt = 0; attempt <= retries; attempt++) {
     const coarse = yield* areas.route(from, to, { goalReach, usable, slice, maxNewAreas, blocked });
-    if (!coarse || coarse.limited) return yield* full();
+    if (!coarse || coarse.limited) return yield* full(coarse === null && !blocked.size);
     const steps = [{ x: from.x, y: from.y, z: from.z }];
     let failed = null;
     for (const hop of coarse.hops) {
@@ -344,7 +404,7 @@ function* planLong({ areas, from, to, goalReach = 1, usable = () => true, slice 
     // A hop the player cannot pass (a locked door, a toll, a loc its client was sent): routed around on the coarse map.
     blocked.add(hopKey(failed));
   }
-  return yield* full();
+  return yield* full(false);
 }
 
 /** The coarse edge a hop took, as route's `blocked` names it. */
@@ -365,4 +425,4 @@ function farApart(a, b) {
   return Math.max(Math.abs((a.x >> 5) - (b.x >> 5)), Math.abs((fold(a.y) >> 5) - (fold(b.y) >> 5))) > 1;
 }
 
-module.exports = { AREA, ENTRANCE_SPACING, areaKey, boxOf, createAreas, farApart, hopBox, hopKey, hopSteps, planLong };
+module.exports = { AREA, ENTRANCE_SPACING, areaKey, boxOf, createAreas, farApart, hopBox, hopKey, hopSteps, openAir, planLong };

@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { planTravel, stepsFrom, key } = require("../plugins/agent/mcp/TravelRoutes.AgentMcp");
-const { createAreas, areaKey, AREA } = require("../plugins/player-sdk/client/navigation/TravelAreas.PlayerSdk");
+const { createAreas, areaKey, openAir, AREA } = require("../plugins/player-sdk/client/navigation/TravelAreas.PlayerSdk");
 
 const LOC = 0x100, BLOCK_WALK = 0x200000;
 const open = () => 0;
@@ -53,6 +53,61 @@ test("split area: a fence across the middle with its gate in another area leaves
   for (const n of nodes.filter((n) => n.y < 3216)) {
     for (const e of a.edges.get(key(n.x, n.y, 0))) assert.ok(!north.has(e.to), `${n.x},${n.y} -> north`);
   }
+});
+
+test("a door that fills its tile, right on a border between two areas, is a way across", () => {
+  const getFlag = (x, y) => (x !== 3231 ? 0 : y === 3210 ? LOC : BLOCK_WALK);
+  const door = { type: "map-door", menu: "Open Door", id: 1535, object: { x: 3231, y: 3210, z: 0 } };
+  const areas = createAreas({ getFlag, transports: [], doorAt: (x, y) => (x === 3231 && y === 3210 ? door : null) });
+  const go = (usable) => { const search = areas.route({ x: 3205, y: 3210, z: 0 }, { x: 3260, y: 3210, z: 0 }, { usable, maxNodes: 2000 }); for (;;) { const next = search.next(); if (next.done) return next.value; } };
+  assert.ok(go(() => true)?.hops?.some((hop) => hop.to.x === 3231 && hop.to.y === 3210), "onto the door tile, which the hop\u0027s own search opens");
+});
+
+test("a goal on a blocked tile is reached where stairs land on it or by the door that fills it, and not by walking", () => {
+  const goal = { x: 3260, y: 3210, z: 1 };
+  const stairs = { type: "transports", from: [3205, 3210, 0], to: [goal.x, goal.y, goal.z], menu: "Climb-up Staircase", id: 1 };
+  const go = ({ transports = [], doorAt = noDoor, flag = BLOCK_WALK, from = { x: 3202, y: 3210, z: 0 } }) => {
+    const areas = createAreas({ getFlag: (x, y, z) => (x === goal.x && y === goal.y && z === goal.z ? flag : 0), transports, doorAt });
+    const search = areas.route(from, goal, { goalReach: 0, maxNodes: 2000 });
+    for (;;) { const next = search.next(); if (next.done) return next.value; }
+  };
+  assert.deepEqual(go({ transports: [stairs] })?.hops?.at(-1), { from: { x: 3205, y: 3210, z: 0 }, to: goal, via: stairs });
+  const above = { x: 3255, y: 3210, z: 1 };
+  assert.equal(go({ transports: [stairs], from: above })?.hops, undefined, "beside it on its own floor there is no way on");
+  const door = { type: "map-door", menu: "Open Door", id: 1535, object: goal };
+  assert.deepEqual(go({ from: above, flag: LOC, doorAt: (x, y, z) => (x === goal.x && y === goal.y && z === goal.z ? door : null) })?.hops?.at(-1)?.to, goal);
+});
+
+test("whoever stands on the blocked tile a hole is on goes down it from there, also where others were told there is no way", () => {
+  const hole = { type: "transports", from: [3205, 3210, 0], to: [3405, 3210, 1], menu: "Enter Hole", id: 1 };
+  const on = { x: 3205, y: 3210, z: 0 }, goal = { x: 3405, y: 3210, z: 1 };
+  const ring = (x, y) => Math.max(Math.abs(x - on.x), Math.abs(y - on.y)) === 3; // walled in, so that the search ends
+  const areas = createAreas({ getFlag: (x, y, z) => (z === 0 && ((x === on.x && y === on.y) || ring(x, y)) ? BLOCK_WALK : 0), transports: [hole], doorAt: noDoor, approaches: () => [] });
+  const go = (from, options = {}) => { const search = areas.route(from, goal, { goalReach: 0, maxNodes: 2000, ...options }); for (;;) { const next = search.next(); if (next.done) return next.value; } };
+  assert.equal(go({ x: 3206, y: 3210, z: 0 }), null, "it is worked from nowhere beside it");
+  for (const options of [{}, { known: new Set(areas.area(areaKey(3205, 3210, 0)).nodes.keys()) }]) assert.deepEqual(go(on, options)?.hops, [{ from: on, to: goal, via: hole }]);
+  assert.equal(go(on, { usable: () => false }), null);
+});
+
+test("a map that comes in pieces is asked for before it is read: the same route as over the whole map, and no tile read early", () => {
+  const wall = (x, y) => (x === 3300 && y !== 3215 ? BLOCK_WALK : 0);
+  const have = new Set(), square = (x, y) => (x >> 6) + ":" + (y >> 6);
+  const getFlag = (x, y) => { assert.ok(have.has(square(x, y)), `${x},${y} read before it came`); return wall(x, y); };
+  const missing = ({ minX, minY, maxX, maxY }) => [...new Set([minX - 1, maxX + 1].flatMap((x) => [minY - 1, maxY + 1].map((y) => square(x, y))))].filter((s) => !have.has(s));
+  const from = { x: 3205, y: 3210, z: 0 }, to = { x: 3380, y: 3260, z: 0 };
+  const go = (areas) => { const search = areas.route(from, to, { maxNodes: 5000 }); for (;;) { const next = search.next(); if (next.done) return next.value; for (const s of next.value.missing) have.add(s); } };
+  const pieces = go(createAreas({ getFlag, transports: [], doorAt: noDoor, missing }));
+  assert.ok(pieces?.hops?.length);
+  assert.deepEqual(pieces, go(createAreas({ getFlag: wall, transports: [], doorAt: noDoor })));
+});
+
+test("planLong tells the full search when the coarse map covered everything and found no way", () => {
+  const run = (route) => { const told = []; const search = planLong({ areas: { route }, from: { x: 0, y: 0, z: 0 }, to: { x: 200, y: 0, z: 0 }, detail: function* () { return null; }, full: function* (none) { told.push(none); return null; } }); while (!search.next().done); return told; };
+  assert.deepEqual(run(function* () { return null; }), [true]);
+  assert.deepEqual(run(function* () { return { limited: true }; }), [false], "stopped at a bound: not known");
+  let asked = 0;
+  const hop = { from: { x: 0, y: 0, z: 0 }, to: { x: 200, y: 0, z: 0 } };
+  assert.deepEqual(run(function* () { return asked++ ? null : { hops: [hop], cost: 1 }; }), [false], "a way there was, that this player could not walk");
 });
 
 test("transport inside one area: a stile is an edge between its ends", () => {
@@ -283,4 +338,23 @@ test("a way underground with no duration of its own costs the tiles between its 
   const barrier = { type: "transports", from: [3440, 9887, 0], to: [3423, 3485, 0], menu: "Pass-through Holy barrier", id: 3443 };
   const step = stepsFrom(3440, 9887, 0, { getFlag: open, transportsAt: () => [barrier], doorAt: noDoor }).find((s) => s.via === barrier);
   assert.equal(step.cost, 17);
+});
+
+test("tiles with no floor drawn are open air where they run on, and ground where collision closes a few of them in", () => {
+  // Floor 1: a floor is drawn west of x = 3210; on the rest a ridge of four tiles (3220-3223, 3205) stands walled in, and air lies all round.
+  const ridge = (x, y) => y === 3205 && x >= 3220 && x <= 3223;
+  const getFlag = (x, y) => (!ridge(x, y) && x >= 3219 && x <= 3224 && y >= 3204 && y <= 3206 ? BLOCK_WALK : 0);
+  let asked = 0;
+  const air = openAir({ getFlag: (x, y, z) => { asked += 1; return getFlag(x, y, z); }, hasFloor: (x, y, z) => z === 0 || x < 3210 });
+  assert.equal(air(3221, 3204, 1), false, "a wall is blocked as it is, whatever lies on its two sides");
+  assert.equal(air(3205, 3205, 1), false, "a floor is drawn");
+  assert.equal(air(3240, 3240, 0), false, "the ground floor");
+  for (let x = 3220; x <= 3223; x++) assert.equal(air(x, 3205, 1), false, `the ridge at ${x}`);
+  assert.equal(air(3240, 3240, 1), true);
+  assert.equal(air(3210, 3205, 1), true, "air beside a drawn floor");
+  const before = asked;
+  assert.equal(air(3240, 3240, 1), true);
+  assert.equal(asked, before, "a tile looked at is known");
+  for (let x = 3230; x < 3294; x++) for (let y = 3230; y < 3294; y++) assert.equal(air(x, y, 1), true);
+  assert.ok((asked - before) / 4096 < 8, `a square of air is looked at once, not once a tile: ${(asked - before) / 4096} flags a tile`);
 });

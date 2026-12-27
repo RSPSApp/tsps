@@ -491102,7 +491102,7 @@
         {
           "type": "line",
           "speaker": "Kasonde",
-          "text": "If you need to fight one, try to do it away from the rest!",
+          "text": "If you need to fight one, try to do it away from the rest! I've got some stink bombs in that chest over there which do a pretty good job of attracting them.",
           "speaker_ids": [
             12256,
             12257,
@@ -871394,7 +871394,7 @@
                                 {
                                   "type": "line",
                                   "speaker": "High Priest Bighead",
-                                  "text": "'Always to slay enemies of Big High War God!",
+                                  "text": "'Always to slay enemies of Big High War God! Enemies must die!' This mean we slay other races who not believe.",
                                   "speaker_ids": [
                                     11267
                                   ]

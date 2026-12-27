@@ -98,6 +98,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   found fits all of them. In 921850 the reminder due at t686 wasn't said, 4 ticks before the gust.
 - **open** Rec 3651 tick 511: live showed the stop step without a crew line, two ticks after the
   crew's trim reply. Whether a recent line holds the call back isn't known; ours always calls it.
+- **fixed** The journal was our own text (one invented page per stage). It now sends the pages rsprox 235 sends
+  (3651 and 3448) at stages 10, 20, 22, 24, 30, 36 and 40, struck parts included. Stages no recording shows keep
+  our wording for their step after the struck parts live shows later; the completed page leaves out the last part.
 
 ## Capture facts (rsprox 242, 20261104T121356-9573646)
 

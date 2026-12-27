@@ -53,10 +53,12 @@ const { died, landing } = require("../../world/Landing");
 
 module.exports = function registerHeroesQuest(api) {
   const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager, ItemStatementDialogue } = api.core;
-  const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
 
   const PAGE = "Heroes' Quest";
+  /** Alfonse's own page: his restaurant, which is no part of the quest. */
+  const ALFONSE_PAGE = "Alfonse the waiter";
   const REQUIRED_QUEST_POINTS = 55;
   /** Quests that must be complete before Achietties will talk about membership. */
   const REQUIRED_QUESTS = [
@@ -101,7 +103,11 @@ module.exports = function registerHeroesQuest(api) {
     FIREBIRD_NPC_ID,
   ]);
 
+  /** The people whose Talk-to the quest plays (Gerrant's is handleGerrant). */
+  const TALKERS = ["Achietties", "Straven", "Katrine", "Alfonse the waiter", "Charlie the cook", "Garv", "Grubor", "Trobert", "Grip"];
+
   const { buildJournal: journalLines } = require("./Journal.HeroesQuest");
+  const talks = require("./Talk.HeroesQuest")(api, { page: PAGE });
 
   /** The treasure room's chest (shutcandlechest / opencandlechest); Chests.plugin.js opens and shuts it. */
   const CANDLESTICK_CHEST_OPEN = CacheDefinitions.getLocId("opencandlechest");
@@ -179,8 +185,31 @@ module.exports = function registerHeroesQuest(api) {
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
-  const hasAllProofs = (player) =>
-    has(player, FIRE_FEATHER) && has(player, COOKED_LAVA_EEL) && has(player, ARMBAND);
+  const PROOFS = [FIRE_FEATHER, COOKED_LAVA_EEL, ARMBAND];
+  const hasAllProofs = (player) => PROOFS.every((id) => has(player, id));
+
+  // Bind each payment to the exact items present when this conversation opened.
+  const offers = new WeakMap();
+  function playWithOffer(player, npcId, variant, npc) {
+    const due = new Map();
+    const ids = variant === "handing-in-the-items-speaking-to-achietties" ? PROOFS
+      : variant === "master-thieves-armband-black-arm-gang-reporting-in" ? [ID_PAPERS]
+      : typeof variant === "string" && variant.endsWith("-handing-in-pete-s-candlestick") ? [CANDLESTICK] : [];
+    const inventory = player.getInventory();
+    for (const id of ids) {
+      const slot = inventory.getSlotForItemId(id);
+      if (id === ID_PAPERS && slot < 0) continue;
+      due.set(id, { slot, item: inventory.getItems()[slot] });
+    }
+    offers.set(player, due);
+    const valid = () => ids.every((id) => !due.has(id) || offeredSlot(player, id) >= 0);
+    return talks.play(player, npcId, variant, { npc, valid });
+  }
+
+  function offeredSlot(player, id) {
+    const offer = offers.get(player)?.get(id);
+    return offer?.item?.getId() === id && player.getInventory().getItems()[offer.slot] === offer.item ? offer.slot : -1;
+  }
 
   /** Shield of Arrav's gang attribute (ShieldOfArrav.Quest.js): 1 Phoenix, 2 Black Arm. Heroes' Quest needs Shield of Arrav done, so it is always set. */
   const GANG_ATTRIBUTE = "shield-of-arrav.gang";
@@ -406,8 +435,7 @@ module.exports = function registerHeroesQuest(api) {
     if (api.core.Bank.owns(player, ARMBAND)) return false;
     event.handled = true;
     player.getInventory().forceAdd(player, new Item(ARMBAND, 1));
-    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
-      .add(new ItemStatementDialogue(0, ARMBAND, "Katrine gives you a master thief armband.")));
+    talks.showBox(player, new ItemStatementDialogue(0, ARMBAND, "Katrine gives you a master thief armband."));
     return true;
   }
 
@@ -423,7 +451,7 @@ module.exports = function registerHeroesQuest(api) {
     if (npcId === ALFONSE_NPC_ID) {
       return stage === STAGE_PHOENIX_STRAVEN
         ? "master-thieves-armband-phoenix-gang-talking-to-alfonse"
-        : { page: "Alfonse the waiter", variant: "standard-dialogue" };
+        : { page: ALFONSE_PAGE, variant: "standard-dialogue" };
     }
     if (npcId === CHARLIE_NPC_ID) {
       // Pt2 ticks 81-100 and 114: the same greeting and menus at stage 3 and, after the candlestick answer, at stage 4.
@@ -469,6 +497,11 @@ module.exports = function registerHeroesQuest(api) {
     const value = String(text).toLowerCase();
     if (value.includes("not wearing black armour")) return !wearingBlackArmour(player);
     if (value.includes("wearing black armour")) return wearingBlackArmour(player);
+    // A copy obtained during the refusal belongs to a fresh conversation.
+    if (npcId === GRIP_NPC_ID && value.includes("id papers")) {
+      const offered = offeredSlot(player, ID_PAPERS) >= 0;
+      return value.includes("has the id papers") ? offered : !offered;
+    }
     if (value.includes("do not have the id papers") || value.includes("lost the id papers")) return !has(player, ID_PAPERS);
     if (value.includes("has the id papers")) return has(player, ID_PAPERS);
     if (value.includes("does not have a miscellaneous key")) return !has(player, ItemIdentifiers.MISCELLANEOUS_KEY);
@@ -529,11 +562,13 @@ module.exports = function registerHeroesQuest(api) {
     }
     if (!ACHIETTIES_IDS.has(npcId) || stepId !== COMPLETE_ACTION_ID) return;
     if (quest.isComplete(player)) return;
-    if (!hasAllProofs(player)) return;
-    // Pt2 tick 1513: the feather, the eel and the armband go; no item is given.
-    take(player, FIRE_FEATHER);
-    take(player, COOKED_LAVA_EEL);
-    take(player, ARMBAND);
+    const slots = PROOFS.map((id) => offeredSlot(player, id));
+    if (slots.includes(-1)) return talks.cancel(player);
+    // 41b t1928 has one partial inventory update. Our inventory sends a single full snapshot.
+    offers.get(player).clear();
+    const inventory = player.getInventory();
+    for (const slot of slots) inventory.deleteAtSlot(slot, 1, false);
+    inventory.refreshItems();
     quest.complete(player);
   }
 
@@ -553,6 +588,9 @@ module.exports = function registerHeroesQuest(api) {
     "5Tvb1E", // the two candlesticks in the chest
   ]);
 
+  /** The boxes that say something has been handed over, and what. */
+  const HANDED_IN = new Map([["AYm3A9", CANDLESTICK], [PAPERS_HANDED_OVER_ID, ID_PAPERS]]);
+
   /**
    * The armband takes the candlestick's slot, with the stage (Pt2 tick 469: one inventory update, slot 24, and varp 5
    * to 6; none on "You hand Straven the candlestick." at 464). A chat closed before this box has changed nothing.
@@ -560,8 +598,9 @@ module.exports = function registerHeroesQuest(api) {
    */
   function swapForArmband(player, nextStage) {
     const inventory = player.getInventory();
-    const slot = inventory.getSlotForItemId(CANDLESTICK);
+    const slot = offeredSlot(player, CANDLESTICK);
     if (slot < 0) return false;
+    offers.get(player).delete(CANDLESTICK);
     inventory.setItem(slot, new Item(ARMBAND, 1)).refreshItems();
     quest.setStage(player, nextStage);
     return true;
@@ -575,26 +614,37 @@ module.exports = function registerHeroesQuest(api) {
       // Pt2: "Straven hands you a Master Thief armband." in an item box, with stage 6.
       event.handled = true;
       if (stage === STAGE_PHOENIX_GRIP && swapForArmband(player, STAGE_PHOENIX_ARMBAND)) event.box = { items: [ARMBAND] };
+      else talks.cancel(player);
       return;
     }
     if (stepId === "8uo92y") {
       // Ours, as Straven's (no Black Arm capture): "Katrine gives you a master thief armband." with stage 13.
       event.handled = true;
       if (stage === STAGE_BLACK_CANDLESTICK && swapForArmband(player, STAGE_BLACK_ARMBAND)) event.box = { items: [ARMBAND] };
+      else talks.cancel(player);
       return;
     }
     if (stepId === "d64tN5") {
-      // "Grip hands you a key.": the key itself comes with the receive action after it (receiveGripKey).
       event.handled = true;
-      event.box = { items: [MISC_KEY] };
+      if (giveGripKey(event)) {
+        delivered.add(playing);
+        event.box = { items: [MISC_KEY] };
+      }
       return;
     }
     if (!STATEMENT_STEPS.has(stepId)) return;
     event.handled = true;
+    // What is handed over here has gone from its slot: the talk ends, and nothing says it was.
+    const handed = HANDED_IN.get(stepId);
+    if (handed !== undefined && offeredSlot(player, handed) < 0) {
+      talks.cancel(player);
+      return;
+    }
     event.box = { statement: true };
     if (stepId === "PO-qdJ" && stage === STAGE_PHOENIX_STRAVEN) quest.setStage(player, STAGE_PHOENIX_ALFONSE);
-    if (stepId === PAPERS_HANDED_OVER_ID && stage === STAGE_BLACK_MANSION && has(player, ID_PAPERS)) {
-      take(player, ID_PAPERS);
+    if (stepId === PAPERS_HANDED_OVER_ID && stage === STAGE_BLACK_MANSION) {
+      player.getInventory().deleteAtSlot(offeredSlot(player, ID_PAPERS), 1);
+      offers.get(player).delete(ID_PAPERS);
       quest.setStage(player, STAGE_BLACK_GRIP);
     }
   }
@@ -609,7 +659,7 @@ module.exports = function registerHeroesQuest(api) {
       has(player, BLAMISH_SLIME) || has(player, BLAMISH_OIL) || has(player, OILY_ROD)
         ? "cooked-lava-eel-talking-to-gerrant-again-with-blamish-snail-slime-blamish-oil-or-an-oily-fishing-rod"
         : "cooked-lava-eel-talking-to-gerrant";
-    startTranscript(api, player, npcId, PAGE, variant);
+    talks.play(player, npcId, variant, { npc: event.npc ?? null });
   }
 
   const BLAMISH_OIL_LEVEL = 25;
@@ -649,8 +699,7 @@ module.exports = function registerHeroesQuest(api) {
     take(player, FISHING_ROD);
     give(player, OILY_ROD);
     player.getInventory().forceAdd(player, new Item(VIAL, 1));
-    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
-      .add(new ItemStatementDialogue(0, OILY_ROD, "You rub the oil into the fishing rod.")));
+    talks.showBox(player, new ItemStatementDialogue(0, OILY_ROD, "You rub the oil into the fishing rod."));
     event.handled = true;
   }
 
@@ -690,30 +739,38 @@ module.exports = function registerHeroesQuest(api) {
     }
   }
 
+  // Reporting in has a success box before the receive action. Pay once, when the box opens,
+  // even if the player interrupts it or drops the key before continuing. Repeat duty has no box.
+  const delivered = new WeakSet();
   /** Both canonical key handovers: the first reporting-in menu and Grip's repeat duty menu. */
   function receiveGripKey(event) {
-    const { player, npc, npcId, playing, stepId } = event;
+    const { npcId, playing, stepId } = event;
     if (npcId !== GRIP_NPC_ID || !(
       (playing?.page === PAGE && playing.variant === "master-thieves-armband-black-arm-gang-reporting-in" && stepId === INITIAL_MISC_KEY_ACTION_ID) ||
       (playing?.page === "Grip" && playing.variant === "standard-dialogue" && stepId === REPEAT_MISC_KEY_ACTION_ID)
     )) return;
     event.handled = true;
+    if (!delivered.has(playing)) giveGripKey(event);
+  }
+
+  function giveGripKey({ player, npc }) {
     if (!player?.isRegistered() || player.isDyingReturn() || player.getHitpoints() <= 0 || !npc?.isRegistered()
         || npc.isDyingFunction() || npc.getHitpoints() <= 0
         || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()
         || npc.getLocation().getDistance(player.getLocation()) > 2
         || gangOf(player) !== GANG_BLACK_ARM || quest.getStage(player) < STAGE_BLACK_GRIP
         || quest.getStage(player) >= STAGE_COMPLETE || has(player, MISC_KEY)) {
-      event.end = true;
+      talks.cancel(player);
       return;
     }
     // The source condition asks whether the key is carried, not whether one was ever issued or banked.
     if (player.getInventory().getAddableAmount(new Item(MISC_KEY, 1)) !== 1) {
       player.sendMessage("You don't have enough inventory space.");
-      event.end = true;
+      talks.cancel(player);
       return;
     }
     give(player, MISC_KEY);
+    return has(player, MISC_KEY);
   }
 
   // The Entrana firebird and the Ice Queen drop the feather and the gloves to the ground through their drop tables.
@@ -803,7 +860,7 @@ module.exports = function registerHeroesQuest(api) {
     }
     give(player, CANDLESTICK, 2);
     if (stage === STAGE_BLACK_GRIP) quest.setStage(player, STAGE_BLACK_CANDLESTICK);
-    startTranscript(api, player, GRIP_NPC_ID, PAGE, "master-thieves-armband-black-arm-gang-searching-the-chest-with-the-candlesticks");
+    talks.play(player, GRIP_NPC_ID, "master-thieves-armband-black-arm-gang-searching-the-chest-with-the-candlesticks");
     return true;
   }
 
@@ -831,9 +888,10 @@ module.exports = function registerHeroesQuest(api) {
     const { player } = event;
     const grip = livingMansionNpc(player, GRIP_NPC_ID);
     const guarded = !!grip && !!livingMansionNpc(player, NpcIdentifiers.PIRATE_GUARD);
-    startTranscript(api, player, GRIP_NPC_ID, PAGE, DRINKS_CABINET_VARIANT, (steps) => guarded
+    const select = (steps) => (guarded
       ? steps.filter((step) => step.type !== "condition")
-      : steps.find((step) => step.type === "condition" && step.id === DRINKS_CABINET_UNGUARDED)?.steps ?? [], grip);
+      : steps.find((step) => step.type === "condition" && step.id === DRINKS_CABINET_UNGUARDED)?.steps ?? []);
+    talks.play(player, GRIP_NPC_ID, DRINKS_CABINET_VARIANT, { select, npc: grip });
     return true;
   }
 
@@ -870,8 +928,7 @@ module.exports = function registerHeroesQuest(api) {
 
   /** A locked door's message box (Pt2 shows "This door is locked." as one at the side door). */
   function lockedBox(player) {
-    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
-      .add(new api.core.StatementDialogue(0, "This door is locked.")));
+    talks.showBox(player, new api.core.StatementDialogue(0, "This door is locked."));
   }
 
   /** The nearest live NPC with this id, for a chathead and facing when a door starts its conversation. */
@@ -897,8 +954,8 @@ module.exports = function registerHeroesQuest(api) {
       // leave. Anyone else gets Alfonse's "Hey! You can't go through there!" (Transcript).
       if (northOf(player, KITCHEN_Y) || (isPhoenix(player) && stage >= STAGE_PHOENIX_ALFONSE)) return;
       event.handled = true;
-      startTranscript(api, player, ALFONSE_NPC_ID, PAGE, "master-thieves-armband-phoenix-gang-trying-to-go-into-the-kitchen-early",
-        null, nearestNpc(ALFONSE_NPC_ID, player));
+      talks.play(player, ALFONSE_NPC_ID, "master-thieves-armband-phoenix-gang-trying-to-go-into-the-kitchen-early",
+        { npc: nearestNpc(ALFONSE_NPC_ID, player) });
       return;
     }
     if (objectId === SIDE_DOOR) {
@@ -908,7 +965,7 @@ module.exports = function registerHeroesQuest(api) {
       if (northOf(player, SIDE_ROOM_Y)) return;
       if (isPhoenix(player) && (stage === STAGE_PHOENIX_CHARLIE || stage === STAGE_PHOENIX_GRIP)) return;
       event.handled = true;
-      startTranscript(api, player, CHARLIE_NPC_ID, PAGE,
+      talks.play(player, CHARLIE_NPC_ID,
         "master-thieves-armband-phoenix-gang-attempting-to-enter-scarface-pete-s-mansion-without-using-the-key");
       return;
     }
@@ -924,8 +981,7 @@ module.exports = function registerHeroesQuest(api) {
       // stage 8) a Black Arm member walks in. Leaving is free; anyone else talks to Grubor through the door.
       if (eastOf(player, HIDEOUT_DOOR_X) || (isBlackArm(player) && stage >= STAGE_BLACK_HQ)) return;
       event.handled = true;
-      startTranscript(api, player, GRUBOR_NPC_ID, PAGE, selectVariant({ npcId: GRUBOR_NPC_ID, player }), null,
-        nearestNpc(GRUBOR_NPC_ID, player));
+      talks.play(player, GRUBOR_NPC_ID, selectVariant({ npcId: GRUBOR_NPC_ID, player }), { npc: nearestNpc(GRUBOR_NPC_ID, player) });
     }
   }
 
@@ -1060,12 +1116,12 @@ module.exports = function registerHeroesQuest(api) {
     }
     event.handled = true;
     if (isBlackArm(player) && stage === STAGE_BLACK_PAPERS) {
-      if (startTranscript(api, player, GARV_NPC_ID, PAGE, GARV_INFILTRATION_VARIANT, null, garvNpc())) {
+      if (talks.play(player, GARV_NPC_ID, GARV_INFILTRATION_VARIANT, { npc: garvNpc() })) {
         pendingDoors.set(player, event.object);
         return;
       }
     }
-    startTranscript(api, player, GARV_NPC_ID, PAGE, GARV_FRONT_REFUSAL_VARIANT, null, garvNpc());
+    talks.play(player, GARV_NPC_ID, GARV_FRONT_REFUSAL_VARIANT, { npc: garvNpc() });
   }
 
   /** Walks a conversation's player through the door it was had at, without opening the shared leaf. */
@@ -1093,7 +1149,7 @@ module.exports = function registerHeroesQuest(api) {
    * The documented solo-route deviation keeps the Black Arm player's own kill for the keyring (mayKillGrip).
    */
   function refuseGripAttack(player, grip) {
-    if (!startTranscript(api, player, GRIP_NPC_ID, PAGE, GRIP_ATTACK_REFUSAL_VARIANT, null, grip)) {
+    if (!talks.play(player, GRIP_NPC_ID, GRIP_ATTACK_REFUSAL_VARIANT, { npc: grip })) {
       player.sendMessage("You can't attack the head guard here.");
     }
   }
@@ -1148,6 +1204,7 @@ module.exports = function registerHeroesQuest(api) {
     onReward: grantReward,
   });
 
+  talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
@@ -1171,6 +1228,7 @@ module.exports = function registerHeroesQuest(api) {
   api.onObjectInteraction("Cupboard", { Search: searchGripCupboard });
   api.onObjectInteraction("Wall", { Push: pushKitchenPanel });
   api.onNpcInteraction("Achietties", { "Talk-to": talkToAchietties });
+  for (const name of TALKERS) api.onNpcInteraction(name, { "Talk-to": talkTo });
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
   // The generic Doors plugin asks door:toggle before opening any door, as the Champions' Guild's does.
@@ -1204,7 +1262,7 @@ module.exports = function registerHeroesQuest(api) {
     event.handled = true;
     const npc = achiettiesNpc(player);
     const npcId = npc?.getId?.() ?? NpcIdentifiers.ACHIETTIES;
-    startTranscript(api, player, npcId, PAGE, selectVariant({ npcId, player }), null, npc);
+    playWithOffer(player, npcId, selectVariant({ npcId, player }), npc);
   }
 
   /** Pt2: after the quest, Achietties' Talk-to is her greeting alone, then the chat closes. */
@@ -1212,8 +1270,22 @@ module.exports = function registerHeroesQuest(api) {
     const { player, npcId } = event;
     if (!ACHIETTIES_IDS.has(npcId) || !quest.isComplete(player)) return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, "the-greatest-heroes-of-the-land-talking-to-achietties-or-trying-to-enter-the-guild",
-      (steps) => steps.slice(0, 1), event.npc ?? null);
+    talks.play(player, npcId, "the-greatest-heroes-of-the-land-talking-to-achietties-or-trying-to-enter-the-guild",
+      { select: (steps) => steps.slice(0, 1), npc: event.npc ?? null });
     return true;
+  }
+
+  /**
+   * Talk-to with one of the quest's people where `selectVariant` has something for them: played by the quest, so that the
+   * talk ends with its player (Talk.HeroesQuest.js). Another quest's talk that comes before this one's is left to it.
+   */
+  function talkTo(event) {
+    const { player, npc, npcId, definition } = event;
+    if (!DIALOGUE_NPC_IDS.has(npcId)) return false;
+    const picked = selectVariant({ npcId, player });
+    if (!picked || picked.page === ALFONSE_PAGE) return false;
+    const first = api.core.PluginManager.emitNpcDialogueVariant({ player, npc, npcId, definition });
+    if ((first?.variant ?? first) !== (picked.variant ?? picked)) return false;
+    return playWithOffer(player, npcId, picked, npc);
   }
 };

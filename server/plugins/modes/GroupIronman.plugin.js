@@ -65,6 +65,7 @@ module.exports = {
     api.onCustomEvent("account:banned", Variants.memberBanned);
     api.onCustomEvent("side-channels:gim-tab", Tab.gimTab);
     api.onCustomEvent("ironman:mode-changed", Tab.modeChanged);
+    api.onCustomEvent("display-names:changed", Tab.renamed);
     Store.onUpdate(Tab.recordChanged);
     api.onCustomEvent("ironman:change-mode", Unranked.changeMode);
     api.onCustomEvent("group-storage:limit", Wealth.storageLimit);

@@ -13,6 +13,7 @@ const { TaskManager } = require('../dist/game/task/TaskManager');
 const { Task } = require('../dist/game/task/Task');
 const { PlayerRights } = require('../dist/game/model/rights/PlayerRights');
 const { Dialogue } = require('../dist/game/model/dialogues/entries/Dialogue');
+const { DisplayNames } = require('../dist/game/entity/impl/player/DisplayNames');
 const Clans = require('../plugins/interface/clans/Clans.plugin');
 
 const CHAT_MESSAGE = 120;
@@ -258,12 +259,15 @@ function addMember(owner, target) {
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clans-'));
   process.env.TSPS_CLANS_FILE = path.join(dir, 'clans.json');
+  process.env[DisplayNames.FILE_ENV] = path.join(dir, 'display-names.json');
+  DisplayNames.reset();
   online = [];
   hooks = { custom: new Map(), commands: new Map(), clicks: [], emitted: [], npc: {}, spawned: [], removed: [], placed: [], ground: [] };
   Clans._reset();
   Clans.register({
     core: {
       ...protocol,
+      DisplayNames,
       Task,
       TaskManager,
       GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
@@ -404,6 +408,8 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env.TSPS_CLANS_FILE;
+  delete process.env[DisplayNames.FILE_ENV];
+  DisplayNames.reset();
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -487,6 +493,15 @@ test('a clan line never starts with "|", which marks a Group Ironman group\'s li
     .toString('latin1')]);
   say(owner, '|');
   assert.equal(chatText(member).length, before + 1, 'nothing left to say');
+});
+
+test('a clan line shows the display name with the chat icons in front', () => {
+  const { owner, member } = clanOfThree();
+  member.getDisplayName = () => 'New Name';
+  member.getChatIcons = () => [2];
+  say(member, 'hello');
+  assert.deepEqual(sent(owner, CHAT_MESSAGE).at(-1),
+    protocol.encodeChatMessage('clan', 'hello', '<img=2>New Name', CoreClans().channelOf(member).clan.name, member.getIndex(), 41));
 });
 
 test('brackets in a clan line are escaped, not stripped, for members and guests', () => {
@@ -2861,3 +2876,273 @@ test('hall furniture answers only in a hall', () => {
   assert.equal(Dummy.Attack({ player: owner }), true);
   assert.equal(Bookcase.Search({ player: owner }), true);
 });
+
+/** Gives the account a display name, held names running out after `holdMs`; tells the plugins when it is online. */
+function rename(name, shown, self = null, holdMs = 60_000) {
+  DisplayNames.set(name, shown, Date.now(), holdMs);
+  if (!self) return;
+  self.getDisplayName = () => shown;
+  hooks.custom.get('display-names:changed')({ player: self, name: shown });
+}
+
+const has = (packet, name) => packet.includes(Buffer.from(`${name}\0`, 'latin1'));
+
+function joinAsGuest(name) {
+  const self = player(name);
+  seek(self, 'Blur');
+  clickGroup(self, 702, 8);
+  runTicks(3);
+  return self;
+}
+
+const channelOp = (who, action, name, value = 0) =>
+  hooks.social[1]({ player: who, packet: { type: 'clan_channel_action', action, name, value }, handled: false });
+
+function banTyped(owner, name) {
+  clickGroup(owner, 690, 25);
+  clickGroup(owner, 689, 14);
+  owner.syntaxAction.execute(name);
+}
+
+test('a rename resends the clan and channel, with the names their chat lines carry, to members and guests', () => {
+  const { owner, member, other } = clanOfThree();
+  const guest = joinAsGuest('Guest');
+  for (const self of [owner, other, guest]) self.packets.length = 0;
+  rename('member', 'New Name', member);
+  for (const self of [owner, other, guest]) {
+    for (const opcode of [CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL]) {
+      assert.equal(has(sent(self, opcode).at(-1), 'New Name'), true, `${self.getUsername()} ${opcode}`);
+      assert.equal(has(sent(self, opcode).at(-1), 'Member'), false, `${self.getUsername()} ${opcode}`);
+    }
+  }
+  rename('guest', 'Guest Two', guest);
+  for (const self of [owner, guest]) {
+    assert.equal(has(sent(self, CLAN_CHANNEL_FULL).at(-1), 'Guest Two'), true);
+    assert.equal(has(sent(self, CLAN_CHANNEL_FULL).at(-1), 'Guest'), false);
+  }
+  say(member, 'hello');
+  assert.equal(has(sent(owner, CHAT_MESSAGE).at(-1), 'New Name'), true);
+  say(guest, 'hello', -1);
+  assert.equal(has(sent(owner, CHAT_MESSAGE).at(-1), 'Guest Two'), true);
+});
+
+test('those who join after a rename are added by display name: member, guest, recruit', () => {
+  const { owner, member } = clanOfThree();
+  hooks.logout({ player: member });
+  online.splice(online.indexOf(member), 1);
+  rename('member', 'New Name');
+  const again = player('Member');
+  again.getDisplayName = () => 'New Name';
+  login(again);
+  assert.equal(has(sent(owner, CLAN_CHANNEL_DELTA).at(-1), 'New Name'), true);
+  assert.equal(has(sent(again, CLAN_SETTINGS_FULL)[0], 'New Name'), true);
+  rename('guest', 'Guest Two');
+  const guest = player('Guest');
+  guest.getDisplayName = () => 'Guest Two';
+  CoreClans().joinGuestChannel(guest, CoreClans().clanOf(owner));
+  assert.equal(has(sent(owner, CLAN_CHANNEL_DELTA).at(-1), 'Guest Two'), true);
+  rename('recruit', 'Fresh Name');
+  const recruit = player('Recruit');
+  recruit.getDisplayName = () => 'Fresh Name';
+  addMember(owner, recruit);
+  assert.equal(has(sent(owner, CLAN_SETTINGS_DELTA).at(-1), 'Fresh Name'), true);
+  assert.deepEqual(owner.notices.at(-1), [43, 'Fresh Name has joined the clan.']);
+});
+
+test('a clan saved with login names loads whole and shows a member\'s current name, online or not', () => {
+  const { clan } = clanOfThree();
+  const before = JSON.parse(fs.readFileSync(process.env.TSPS_CLANS_FILE, 'utf8'));
+  delete before.clans[0].bansByAccount;
+  before.clans[0].banned = ['Stranger', 'Troll', 'Shown Name'];
+  before.clans[0].members[2].rank = 10;
+  fs.writeFileSync(process.env.TSPS_CLANS_FILE, JSON.stringify(before));
+  Clans._reset();
+  online = [];
+  rename('other', 'Away Name');
+  rename('troll', 'Shown Name');
+  CoreClans().settleStoredBans();
+  const owner = player('Owner');
+  login(owner);
+  const loaded = CoreClans().clanOf(owner);
+  assert.deepEqual(loaded.members.map(({ account, name, rank }) => [account, name, rank]), [['owner', 'Owner', 126], ['member', 'Member', 0], ['other', 'Other', 10]]);
+  assert.equal(loaded.key, clan.key);
+  const settings = sent(owner, CLAN_SETTINGS_FULL)[0];
+  assert.deepEqual(['Member', 'Away Name', 'Other'].map((name) => has(settings, name)), [true, true, false]);
+  assert.deepEqual(loaded.banned, ['Stranger', 'Troll'], 'a ban typed as a display name is the account\'s, and listed once');
+  assert.equal(has(settings, 'Shown Name'), true);
+  assert.equal(CoreClans().isBanned(loaded, 'Troll'), true);
+  // Set once: a name typed later that nobody has stays that name.
+  loaded.banned.push('Nobody');
+  rename('late', 'Nobody');
+  CoreClans().settleStoredBans();
+  assert.equal(loaded.banned.at(-1), 'Nobody');
+});
+
+test('kick, mute and ban on a renamed user reach their account, by the new name or the one just given up', () => {
+  const { owner, member, clan } = clanOfThree();
+  const guest = joinAsGuest('Guest');
+  rename('member', 'New Name', member);
+  rename('guest', 'Guest Two', guest);
+  channelOp(owner, 'mute', 'New Name', 1);
+  assert.equal(CoreClans().memberOf(clan, 'member').muted, true);
+  channelOp(owner, 'kick', 'Guest Two');
+  assert.equal(CoreClans().guestChannelOf(guest), undefined);
+  CoreClans().joinGuestChannel(guest, clan);
+  channelOp(owner, 'kick', 'Guest');
+  assert.equal(CoreClans().guestChannelOf(guest), undefined, 'a menu opened before the rename');
+  channelOp(owner, 'kick', 'New Name');
+  assert.equal(CoreClans().channelOf(member), undefined);
+  CoreClans().joinGuestChannel(guest, clan);
+  channelOp(owner, 'ban', 'Guest Two');
+  assert.equal(CoreClans().guestChannelOf(guest), undefined);
+  assert.deepEqual(clan.banned, ['Guest']);
+  clickGroup(guest, 702, 8);
+  assert.equal(guest.messages.at(-1), "You are banned from this clan's channel.");
+});
+
+test('the ban list takes and shows display names, and a ban holds through renames', () => {
+  const { owner, member, clan } = clanOfThree();
+  const guest = joinAsGuest('Guest');
+  rename('guest', 'Guest Two', guest, 0);
+  rename('member', 'New Name', member);
+  banTyped(owner, 'new name');
+  assert.match(owner.messages.at(-1), /must be expelled/);
+  banTyped(owner, 'Guest');
+  assert.equal(owner.messages.at(-1), 'Unable to find a player with that name.', 'a login name no longer shown or held');
+  assert.equal(CoreClans().guestChannelOf(guest)?.clan, clan);
+  banTyped(owner, 'guest two');
+  assert.deepEqual(clan.banned, ['Guest']);
+  assert.equal(CoreClans().guestChannelOf(guest), undefined);
+  const listed = () => ['Guest Two', 'Guest Three', 'Guest'].map((name) => has(sent(owner, CLAN_SETTINGS_FULL).at(-1), name));
+  assert.deepEqual(listed(), [true, false, false]);
+  owner.packets.length = 0;
+  rename('guest', 'Guest Three', guest, 0);
+  assert.deepEqual(listed(), [false, true, false]);
+  assert.equal(CoreClans().isBanned(clan, guest.getUsername()), true);
+  banTyped(owner, 'Guest Three');
+  assert.deepEqual(clan.banned, ['Guest'], 'not twice');
+  owner.syntaxAction.execute('Guest Three');
+  assert.deepEqual(clan.banned, [], 'Unban answers with the name as listed');
+});
+
+test('rank, expel, owner and successor lines name a renamed member who is away, and act on them', () => {
+  const { owner, clan } = clanOfThree();
+  online.splice(1);
+  rename('member', 'New Name');
+  rename('other', 'Other Two');
+  clickGroup(owner, 690, 20);
+  clickGroup(owner, 693, 11);
+  hooks.clicks.forEach((handler) => handler(row(owner, 1)));
+  assert.equal(owner.scripts.filter((script) => script[0] === 4316).at(-1)[1], 'Set rank for New Name:');
+  owner.amountAction.execute(129);
+  assert.equal(owner.messages.at(-1), 'You have expelled New Name from the clan.');
+  assert.deepEqual(clan.members.map((each) => each.account), ['owner', 'other']);
+  assert.deepEqual(owner.notices.at(-1), [43, 'New Name has left the clan.']);
+  clan.ownerLastSeen = 0;
+  rename('owner', 'Old Boss');
+  CoreClans().settleOwnership(clan);
+  assert.equal(CoreClans().ownerOf(clan).account, 'other');
+  assert.match(owner.messages.at(-1), /^Old Boss has been inactive .*Other Two</);
+  clickGroup(owner, 701, 9);
+  assert.match(owner.scripts.filter((script) => script[0] === 4289).at(-1)[2], />Other Two</);
+});
+
+test('a renamed applicant is listed by display name, and accepted or refused by account', () => {
+  const { owner, clan } = clanOfThree();
+  clan.inviting = true;
+  clan.applicants = ['away', 'troll'].map((account) => ({ account, name: account, stats: `${account}|3|32` }));
+  rename('away', 'Away Two');
+  rename('troll', 'Nice Name');
+  banTyped(owner, 'Nice Name');
+  clickGroup(owner, 690, 21);
+  runTicks(1);
+  assert.deepEqual(owner.scripts.filter((script) => script[0] === 4376).slice(-20, -18), [[4376, 0, 'Away Two'], [4376, 1, 'Nice Name']]);
+  pause(owner, 699, 11, 1);
+  assert.deepEqual(owner.scripts.at(-1), [4375, 'Nice Name|3|32']);
+  pause(owner, 699, 1, 3);
+  assert.match(owner.messages.at(-1), /^Nice Name is banned from Blur/);
+  pause(owner, 699, 11, 0);
+  pause(owner, 699, 1, 3);
+  assert.equal(owner.messages.at(-1), 'You have accepted Away Two into Blur.');
+  assert.equal(CoreClans().memberOf(clan, 'away').rank, 0);
+  assert.equal(has(sent(owner, CLAN_SETTINGS_DELTA).at(-1), 'Away Two'), true);
+});
+
+test('a clan event names its organiser by display name', () => {
+  const { owner, clan } = clanOfThree();
+  clan.events = [{ world: 1, type: 0, activity: 0, subtype: 0, date: 9000, duration: 1, time: 720, rank: -1, creator: 'Member' }];
+  rename('member', 'New Name');
+  clickGroup(owner, 690, 19);
+  assert.equal(owner.scripts.some((script) => script.some((value) => String(value).endsWith('|New Name'))), true);
+});
+
+test('an account with no display name is shown as the game shows it, whatever login text a clan saved for it', () => {
+  const { owner, other, clan } = clanOfThree();
+  clan.members[1].name = 'MIXED_case';
+  clan.banned = ['Bob_Smith', 'bob_smith_two'];
+  clan.applicants = [{ account: 'bob smith', name: 'Bob_Smith', stats: 'Bob_Smith|3|32' }];
+  clan.events = [{ world: 1, type: 0, activity: 0, subtype: 0, date: 9000, duration: 1, time: 720, rank: -1, creator: 'Bob_Smith' }];
+  rename('other', 'Away Name', other);
+  const settings = sent(owner, CLAN_SETTINGS_FULL).at(-1);
+  assert.deepEqual(['MIXED case', 'Bob Smith', 'bob smith two'].map((name) => has(settings, name)), [true, true, true]);
+  assert.deepEqual(['MIXED_case', 'Bob_Smith', 'bob_smith_two'].map((name) => has(settings, name)), [false, false, false]);
+  clickGroup(owner, 690, 19);
+  assert.equal(owner.scripts.some((script) => script.some((value) => String(value).endsWith('|Bob Smith'))), true, 'the organiser');
+  clickGroup(owner, 690, 21);
+  runTicks(1);
+  assert.deepEqual(owner.scripts.filter((script) => script[0] === 4376).slice(-20, -19), [[4376, 0, 'Bob Smith']]);
+  pause(owner, 699, 11, 0);
+  assert.deepEqual(owner.scripts.at(-1), [4375, 'Bob Smith|3|32']);
+  owner.syntaxAction = null;
+  clickGroup(owner, 690, 25);
+  clickGroup(owner, 689, 14);
+  owner.syntaxAction.execute('Bob Smith');
+  assert.deepEqual(clan.banned, ['Bob_Smith', 'bob_smith_two'], 'a typed name still finds the saved login: no second row');
+  pause(owner, 699, 1, 3);
+  assert.equal(owner.messages.at(-1), 'Bob Smith is banned from Blur, so their application has been withdrawn.');
+});
+
+for (const login of ['Grey  Cat', ' Grey Cat', 'Grey Cat ', '_Grey__Cat']) {
+  test(`an older login name kept as ${JSON.stringify(login)} is one account to bans, the channel menu, ranks and expelling`, () => {
+    const { owner, clan } = clanOfThree();
+    const cat = player(login);
+    cat.getDisplayName = () => 'Grey Cat';
+    const Core = CoreClans();
+    const unbanned = () => {
+      owner.syntaxAction.execute('Grey Cat');
+      assert.deepEqual(clan.banned, []);
+    };
+    for (const ban of [() => channelOp(owner, 'ban', 'Grey Cat'), () => banTyped(owner, 'grey cat'), () => banTyped(owner, login)]) {
+      Core.joinGuestChannel(cat, clan);
+      ban();
+      assert.equal(Core.guestChannelOf(cat), undefined, 'a banned guest goes at once');
+      assert.equal(Core.isBanned(clan, login), true);
+      banTyped(owner, 'Grey Cat');
+      assert.equal(clan.banned.length, 1, 'not twice');
+      unbanned();
+    }
+    clan.banned = ['Grey Cat', login];
+    delete clan.bansByAccount;
+    Core.settleStoredBans();
+    assert.equal(clan.banned.length, 1);
+    unbanned();
+
+    addMember(owner, { getUsername: () => 'Grey_Cat' });
+    const member = Core.memberOf(clan, Core.accountOf(cat));
+    assert.equal(Core.clanOf(cat), clan);
+    banTyped(owner, 'Grey Cat');
+    assert.match(owner.messages.at(-1), /must be expelled/);
+    assert.deepEqual(clan.banned, []);
+    channelOp(owner, 'mute', 'Grey Cat', 1);
+    assert.equal(member.muted, true);
+    channelOp(owner, 'kick', 'Grey Cat');
+    assert.equal(Core.channelOf(cat), undefined);
+    Core.setMemberRank(clan, member, 100);
+    clan.ownerLastSeen = 0;
+    Core.settleOwnership(clan);
+    assert.equal(Core.ownerOf(clan), member);
+    assert.match(cat.messages.at(-1), />Grey Cat</, 'told as the new owner');
+    Core.removeMember(clan, member.account);
+    assert.equal(Core.clanOf(cat), undefined);
+  });
+}

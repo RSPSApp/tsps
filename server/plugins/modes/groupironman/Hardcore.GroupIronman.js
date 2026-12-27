@@ -62,7 +62,7 @@ function death(event) {
 function departed(event) {
   const record = hardcoreRecord(event.group);
   if (!record) return;
-  const name = Common.onlinePlayer(event.target)?.getDisplayName?.() ?? event.target;
+  const name = Common.onlinePlayer(event.target)?.getDisplayName?.() ?? event.targetName ?? Common.api.core.DisplayNames.nameOf(event.target);
   loseLife(record, event.group, name, "lifeLostLeaving");
 }
 

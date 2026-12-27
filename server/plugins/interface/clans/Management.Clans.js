@@ -115,9 +115,11 @@ const ASSIGNABLE_RANKS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 96, 97, 98,
 /** What a permission can ask for: those, anyone, and the owner. Not 127 or 128, the enum's others. */
 const PERMISSION_RANKS = new Set([-1, ...ASSIGNABLE_RANKS, Core.RANK_OWNER]);
 
+let core = null;
 let openSettings = null;
 
-function init(reopenSettings) {
+function init(apiCore, reopenSettings) {
+  core = apiCore;
   openSettings = reopenSettings;
 }
 
@@ -188,7 +190,7 @@ function clickMemberRow(player, clan, slot) {
     return;
   }
   const canExpel = own.rank >= Core.permissionRank(clan, Core.SETTING_EXPEL);
-  showRankPopup(player, `Set rank for ${target.name}:`, target.rank, Core.RANK_RECRUIT, highestAssignable(own.rank), canExpel,
+  showRankPopup(player, `Set rank for ${Core.shownName(target.account, target.name)}:`, target.rank, Core.RANK_RECRUIT, highestAssignable(own.rank), canExpel,
     members(MEMBER_POPUP), (rank) => chooseMemberRank(player, clan, target, rank));
 }
 
@@ -200,7 +202,7 @@ function chooseMemberRank(player, clan, target, rank) {
     const online = Core.onlinePlayer(target.account);
     Core.removeMember(clan, target.account);
     online?.sendMessage(`You have been expelled from ${clan.name}.`);
-    player.sendMessage(`You have expelled ${target.name} from the clan.`);
+    player.sendMessage(`You have expelled ${Core.shownName(target.account, target.name)} from the clan.`);
     return;
   }
   if (own.rank < Core.permissionRank(clan, Core.SETTING_ASSIGN_RANKS)) return;
@@ -332,40 +334,45 @@ function openBans(player, clan) {
 function unban(player, clan, name) {
   listenForUnban(player, clan);
   if (!canBan(player, clan)) return;
-  Core.setBanned(clan, (clan.banned ?? []).filter((banned) => banned.toLowerCase() !== name.toLowerCase()));
+  const listed = core.DisplayNames.key(name);
+  Core.setBanned(clan, (clan.banned ?? []).filter((banned) => core.DisplayNames.key(Core.shownName(banned, banned)) !== listed));
 }
 
 /** A banned guest goes at once: from the channel, and from the hall if they're in it. */
-function removeBannedGuest(clan, name) {
-  const guest = Core.onlinePlayer(name.toLowerCase());
+function removeBannedGuest(clan, username) {
+  const guest = Core.playerNamed(username);
   if (!guest) return;
   if (Core.guestChannelOf(guest)?.clan === clan) Core.removeFromGuestChannel(guest);
   Hall.sendOut(guest, clan);
 }
 
-/** Every ban comes through here, from the Bans screen or a channel user's menu. */
-function addBan(player, clan, name) {
+/** Every ban comes through here, from the Bans screen or a channel user's menu, with the account's login name. */
+function addBan(player, clan, username) {
   const banned = clan.banned ?? [];
-  if (banned.some((entry) => entry.toLowerCase() === name.toLowerCase())) {
-    removeBannedGuest(clan, name);
+  if (Core.isBanned(clan, username)) {
+    removeBannedGuest(clan, username);
     return;
   }
   if (banned.length >= MAX_BANS) {
     player.sendMessage(`The ban list can't hold more than ${MAX_BANS} names.`);
     return;
   }
-  if (Core.memberOf(clan, name.toLowerCase())) {
+  if (Core.memberNamed(clan, username)) {
     player.sendMessage("That player must be expelled from the clan before they can be banned.");
     return;
   }
-  Core.setBanned(clan, [...banned, name]);
-  removeBannedGuest(clan, name);
+  Core.setBanned(clan, [...banned, username]);
+  removeBannedGuest(clan, username);
 }
 
 function ban(player, clan, rawName) {
   listenForUnban(player, clan);
   const name = rawName.trim();
-  if (name && canBan(player, clan)) addBan(player, clan, name);
+  if (!name || !canBan(player, clan)) return;
+  // A typed name is looked up as a display name, as friends lists do.
+  const account = core.DisplayNames.resolve(name);
+  if (!account) player.sendMessage("Unable to find a player with that name.");
+  else addBan(player, clan, core.DisplayNames.key(name) === account ? name : Core.loginNameOf(account));
 }
 
 function askBan(player, clan) {

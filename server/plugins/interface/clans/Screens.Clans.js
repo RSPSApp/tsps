@@ -300,7 +300,7 @@ function eventFields(event) {
     activityEnum ? enumName(activityEnum, event.activity) : "",
     enumName(SUBTYPE_ENUM, event.subtype),
     "",
-    event.creator,
+    Core.shownName(event.creator, event.creator),
   ].join("|");
 }
 

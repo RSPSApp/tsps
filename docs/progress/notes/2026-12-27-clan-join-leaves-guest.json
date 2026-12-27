@@ -1,0 +1,7 @@
+{
+  "item": "Social & multiplayer/Clan system",
+  "note": "2026-12-27, branch fix/clan-join-leaves-guest: a guest of a clan who joins it leaves its guest channel, so the channel lists them once (#10841). Verified by server/tests/clans.test.cjs. Not looked at in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/clans/Core.Clans.js"
+  ]
+}

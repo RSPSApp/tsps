@@ -472,7 +472,9 @@ function createClan(name, players) {
   return clan;
 }
 
+/** A guest of the clan leaves its guest channel first: a member is in its channel once. */
 function enterClan(player, clan) {
+  if (guestClanOf(player)?.key === clan.key) removeGuestViewer(player);
   sendClan(player, clan);
   joinChannel(player, clan, memberOf(clan, accountOf(player)));
   sendNotice(player, CHANNEL_INTRO);

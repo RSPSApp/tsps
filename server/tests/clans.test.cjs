@@ -1160,6 +1160,20 @@ test('a channel ban keeps to the cap and adds a name once', () => {
   assert.match(owner.messages.at(-1), /can't hold more than 100/);
 });
 
+test('a guest who joins that clan is in its channel once, as a member (#10841)', () => {
+  const { owner, clan } = clanOfThree();
+  const self = player('Guest');
+  seek(self, 'Blur');
+  clickGroup(self, 702, 8);
+  runTicks(3);
+  const mine = () => CoreClans().channelFor(clan).users.filter((user) => user.player === self).map((user) => user.guest);
+  assert.deepEqual(mine(), [true]);
+  hooks.commands.get('clanadd').handler({ player: owner, parts: ['clanadd', 'Guest'] });
+  assert.deepEqual(mine(), [false]);
+  assert.equal(CoreClans().guestClanOf(self), undefined, 'and the Guest Clan tab is empty');
+  assert.equal(CoreClans().channelOf(self).clan, clan);
+});
+
 test('a ban from the screen removes a guest from the channel and the hall', () => {
   const { owner, clan } = clanOfThree();
   const self = player('Guest');

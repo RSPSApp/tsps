@@ -600,8 +600,10 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   message, jingle and stay in the house, plays 836 on the third tick, and is put on a tile beside
   the ring; the beam's landing tile, missing 836 and pugel unequip stay on the beam. "You have
   been defeated. Better luck next time!" is not in the public recordings and is not sent. A death
-  elsewhere in the house is the existing safe house death: items stay, stats return, and the
-  player leaves by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on
+  elsewhere in the house is an ordinary death that costs nothing: `human_death` three ticks after
+  0 hitpoints, then on the seventh the line, the jingle and the way out by the portal, with every
+  item kept and the stats restored (237/01087 ticks 1375-1382 and 2256-2263, 230/911189 ticks
+  297-304; `server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on
   leave stay as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;

@@ -2399,29 +2399,45 @@ function deathNotice(notice) {
 }
 
 /**
- * Wiki, Player-owned house: deaths anywhere in an active house keep items,
- * restore stats and leave by its portal, including player kills on PvP worlds.
- * CombatRings' earlier hook retains its separate in-house defeat behavior.
- * Every "player:died" observer still hears it, as a safe death in the house: a Hardcore group loses
- * a life there (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
+ * Wiki, Player-owned house: deaths anywhere in an active house keep items, restore stats and leave by its portal,
+ * including player kills on PvP worlds. Live plays it as any other death: human_death three ticks after 0 hitpoints
+ * shows, then "Oh dear, you are dead!", its jingle and the portal on the seventh (rsprox 237/01087 ticks 1375-1382 and
+ * 2256-2263, 230/911189 ticks 297-304). So the ordinary death task runs it, and these hooks answer for the house.
+ * It counts for a Hardcore group (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
+ * A death in a combat ring stays CombatRings' own: its onPlayerBeforeDeath stops the task.
  */
-function safeHouseDeath(event) {
-  const { player } = event;
+const houseDeaths = new WeakMap();
+
+/** The house is settled as the death begins: the player may be put out of it (its owner logs out) before the respawn. */
+function houseDeathBegan({ player }) {
   const house = houseOfDeath(player);
-  if (event.preventDeath || !house) return;
-  event.preventDeath = true;
-  const combat = player.getCombat();
-  const killer = combat.getKiller?.(true) ?? null;
-  combat.reset();
-  combat.setUnderAttack(null);
-  combat.getHitQueue().clear();
-  combat.clearDamageMap();
-  api.core.CombatFactory.clearHitRollCache(player);
-  World.getPlayers().forEach(other => { if (other !== player) other.getCombat().removeDamager(player); });
-  player.setFollowing(null);
-  player.resetAttributes();
-  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
-  exitHouse(player);
+  if (house) houseDeaths.set(player, house);
+  else houseDeaths.delete(player);
+}
+
+/** Also asked for the Items Kept on Death screen, with no death begun. */
+function keepItemsInHouse(event) {
+  if (houseOfDeath(event.player)) event.shouldDrop = false;
+}
+
+function houseDeathDangerous(danger) {
+  if (houseOfDeath(danger.player)) danger.groupDangerous = true;
+}
+
+function noHouseBones(event) {
+  if (houseDeaths.has(event.player)) event.allow = false;
+}
+
+/** Ours: a kill in a house counts for no PvP statistics and pays nothing. */
+function noHousePvpStats(event) {
+  if (houseDeaths.has(event.victim)) event.allow = false;
+}
+
+/** The respawn: out by the portal. A player already put out of the house stays where that left them. */
+function respawnAtPortal(event) {
+  if (!houseDeaths.delete(event.player)) return;
+  event.handled = true;
+  exitHouse(event.player);
 }
 
 function leaveHouse({ player }) {
@@ -2632,7 +2648,13 @@ function attach(api) {
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
   refuseHandDrops(api, dropRefusal);
-  api.onPlayerBeforeDeath(safeHouseDeath);
+  api.onCustomEvent("player:death-began", houseDeathBegan);
+  api.onShouldDropItemsOnDeath(keepItemsInHouse);
+  api.onCustomEvent("player:death-dangerous", houseDeathDangerous);
+  api.onCustomEvent("player:death-bones", noHouseBones);
+  api.onCustomEvent("pvp:count-stats", noHousePvpStats);
+  api.onPlayerDeath(respawnAtPortal);
+  api.onCustomEvent("player:death-failed", respawnAtPortal);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerLogin(loginHouse);
   api.onPlayerMapSquareChange(recordRegionVisit);

@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch fix/house-death-plays-out: A death in a player-owned house plays the death animation, says so and leaves by the portal seven ticks after the last hit, as recorded, instead of leaving at once. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/poh-treasure-chest.test.cjs"
+  ]
+}

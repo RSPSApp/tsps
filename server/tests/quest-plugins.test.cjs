@@ -7088,7 +7088,10 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.equal(record.handled, true, 'the Frostenhorn record replaces the transcript message');
     assert.equal(quest.getStage(player), 7, 'the Frostenhorn record moves the quest on (rsprox 1703: 40 -> 42)');
     assert.equal(attrs.get('desert-treasure-ii:golem-record-open'), 'frostenhorn');
-    attrs.set('desert-treasure-ii:golem-record-open', null);
+    const talks = searches.length;
+    closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
+    assert.equal(searches.length, talks, 'nothing follows the close of the Frostenhorn record (rsprox 1703 [1459-1465])');
+    assert.ok(!attrs.get('desert-treasure-ii:golem-record-open'), 'the record is closed');
     // A finished account back in the war room (rsprox 3229 [1931], [2160], [2213]).
     quest.setStage(player, 12);
     crate();

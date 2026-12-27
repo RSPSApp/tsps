@@ -7676,7 +7676,10 @@ module.exports = function registerDesertTreasureII(api) {
       event.end = true;
       openChapters(event.player);
       event.player.setAttribute(ATTR, null);
-      nextTick(event.player, () => openGolemRecord(event.player, "frostenhorn"));
+      nextTick(event.player, () => {
+        event.player.__dt2ChaptersRecord = true; // Nothing follows its close (rsprox 1703 [1459-1465]).
+        openGolemRecord(event.player, "frostenhorn");
+      });
       return;
     }
     const { player: p, stepId } = event;

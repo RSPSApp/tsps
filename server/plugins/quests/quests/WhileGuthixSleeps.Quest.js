@@ -51,7 +51,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   // talk that sets 400) as 35, 41 (Silif found) as 40, 43 (Silif spoken to in his cell) as 42, 62 and 63 (the scene at
   // the Stone) as 61; live 780 (the temple's door open) shows as 59; the McGrubor's Wood fight (15) is the private area or
   // a mercenary down; 31 and 32 follow the serum held; 54 is 53 once out of the catacombs.
-  const SECTION_OF={2:2,3:3,4:4,5:6,6:7,8:9,9:9,23:14,25:16,26:17,30:18,31:19,35:20,36:22,37:23,38:24,39:26,40:27,41:28,42:30,44:33,420:33,440:34,450:35,465:37,470:38,480:39,490:40,
+  const SECTION_OF={2:2,3:3,4:4,5:6,6:7,8:9,9:9,23:14,25:16,26:17,30:18,31:19,35:20,36:22,37:23,38:24,39:26,40:27,41:28,42:30,44:33,420:33,440:34,450:35,465:37,470:38,480:39,490:40,500:40,510:40,
     520:42,530:44,540:46,550:47,570:47,580:48,590:49,597:50,610:51,620:52,630:53,670:55,690:56,710:57,740:58,760:59,780:59,800:60,840:61,880:64,890:65,900:66};
   const STATES=new Map(JOURNAL.states.map(s=>[s.section,s.paragraphs]));
   const NOTES=[29525,29526], SERUM=29532, SUPER_SERUM=29531, CATACOMBS_WEST_X=4096;

@@ -181,7 +181,11 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   const {player,itemId,target:npc}=event;
   if(itemId!==TELEORB||stage(player)!==230||![SPY,OUTSIDER].includes(npc.getId())||npc.getOwner?.()!==player)return false;
   event.handled=true;
-  if(npc.getId()===OUTSIDER||val(player,SPY_ALERT_ATTRIBUTE)>World.getProcessCycle()){player.sendMessage('This person is too alert for you to plant anything on them.');return true;}
+  if(npc.getId()===OUTSIDER||val(player,SPY_ALERT_ATTRIBUTE)>World.getProcessCycle()){
+   // Wiki (Transcript:While Guthix Sleeps, "Planting a teleorb on him"): a box. Ours: the alerted spy shows it too.
+   const {DialogueChainBuilder,StatementDialogue,EndDialogue}=api.core;
+   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,'This person seems far too alert for you to be able to plant anything on them.')).add(new EndDialogue(1)));return true;
+  }
   if(Math.random()<0.15){hit(player,3);player.sendMessage('The stranger notices your attempt. Try again.');return true;}
   player.getInventory().deleteNumber(TELEORB,1);advance(player,240);player.sendMessage('You plant the teleorb on the stranger.');return true;
  }

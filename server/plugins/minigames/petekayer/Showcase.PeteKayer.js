@@ -12,7 +12,7 @@ const Session = require("./Session.PeteKayer");
 const { pairs, names, moves, turnTicks, readyAt, weaponSlot } = Common.data.special.showcase;
 /** The two moves that send something through the air: the weapons' own files show those. */
 const shots = {
-  darkBow: { shoot: (npc, target) => DarkBow.showDescent(npc, target, Common.core.Ammunition.DRAGON_ARROW) },
+  darkBow: { shoot: (npc, target) => DarkBow.showDescent(Common.core, npc, target, Common.core.Ammunition.DRAGON_ARROW) },
   thrownaxe: {
     shoot: (npc, target) => DragonThrownaxe.showThrow(Common.core, npc, target),
     impact: (target) => DragonThrownaxe.showImpact(Common.core, target),

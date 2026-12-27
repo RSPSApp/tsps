@@ -173,9 +173,9 @@ them. What each uses on whom is from their Wiki pages:
 | Jack and Kate | each other | an ordinary attack with the abyssal whip, then the dragon dagger's special |
 
 Each move has the animation, graphics and projectiles that a player's has, and the weapon in hand changes with it; the
-dark bow's and the thrownaxe's come from the two weapons' own files. The six make no sound. Nobody can attack
-them, and they strike nobody else. Hide, their one option, takes one away for this attempt, and the other of the pair
-then stops too.
+dark bow's and the thrownaxe's come from the two weapons' own files. They do all of it in a world that has
+`SpecialAttacks` switched off, too. The six make no sound. Nobody can attack them, and they strike nobody else.
+Hide, their one option, takes one away for this attempt, and the other of the pair then stops too.
 
 From stage 2 an opponent prays against the weapon the player holds, by what its special deals: melee, ranged, or
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or

@@ -3,8 +3,11 @@
 // The six who practise around the arena of Special Attacks: every plugin loaded, real clicks, and each tick in the
 // server's own order: the challenge's task, then the NPCs' turn (the hits that land on them), then the player's.
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const { before, after, test } = require("node:test");
+const { before, after, mock, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 require("./helpers/isolated-plugin-runtime.cjs")("pete-kayers-showcase");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -40,6 +43,8 @@ const COMBINATIONS = {
   Kate: ["Jack", [WHIP, DAGGER], 3],
 };
 const WOMEN = ["Rowenna", "Kimmie", "Kate"];
+/** Where to write the turns down: set for the second run of this file, in a world without the special attacks. */
+const TURNS = process.env.PETE_KAYERS_SHOWCASE_TURNS;
 
 let core;
 let cycle = 1000;
@@ -47,6 +52,7 @@ let next = 6500;
 let realProcessCycle;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  if (TURNS) switchOff("SpecialAttacks");
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
@@ -60,6 +66,16 @@ after(() => {
   if (realProcessCycle) core.World.getProcessCycle = realProcessCycle;
   PM.emitServerShutdown({});
 });
+
+/** As `"plugins": { name: false }` in the world's settings does. */
+function switchOff(name) {
+  const settings = require("../dist/game/definition/WorldDefinition");
+  const { readWorldConfig } = settings;
+  mock.method(settings, "readWorldConfig", (...args) => {
+    const world = readWorldConfig(...args);
+    return { ...world, plugins: { ...world.plugins, [name]: false } };
+  });
+}
 
 function actor(t) {
   const channel = {
@@ -353,4 +369,25 @@ test("they leave with the challenge", async (t) => {
     takeAway();
     assert.deepEqual([all.filter((npc) => npc.isRegistered()).map(nameOf), seen.made], [[], []]);
   }
+});
+
+const SWITCHED_OFF = "with the special attacks switched off in the world's settings, the six do the same";
+test(SWITCHED_OFF, async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  const { made, shown, landed } = watch(session);
+  const flights = watchFlights(t);
+  for (let i = 0; i < 60; i++) await tick(f, session);
+  assert.equal(Boolean(core.CombatSpecial.getForWeaponId(core.ItemIdentifiers.DARK_BOW)), !TURNS);
+  const thrown = flights.map(({ from, to, flight }) => [nameOf(from), nameOf(to), flight]);
+  const turns = { made, shown, landed: landed.map(([at, name]) => [at, name]), thrown };
+  if (TURNS) return void fs.writeFileSync(TURNS, JSON.stringify(turns));
+
+  assert.equal(thrown.length, 10);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tsps-pete-kayers-showcase-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "turns.json");
+  const { NODE_TEST_CONTEXT, ...env } = process.env; // Else the second run would report into this one.
+  execFileSync(process.execPath, ["--test-name-pattern", SWITCHED_OFF, __filename], { env: { ...env, PETE_KAYERS_SHOWCASE_TURNS: file }, stdio: "pipe" });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), turns);
 });

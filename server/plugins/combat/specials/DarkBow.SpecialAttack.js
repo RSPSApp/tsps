@@ -28,14 +28,14 @@ function playTargetDoublefire({ attacker, target, method }) {
     x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10, source: target, exclude: attacker });
 }
 
-function isDragonArrow(ammo) {
+function isDragonArrow(core, ammo) {
   const { Ammunition } = core;
   return [Ammunition.DRAGON_ARROW, Ammunition.SEEKING_DRAGON_ARROW].includes(ammo);
 }
 
 function descentOf(player) {
   const { Equipment, ItemIdentifiers } = core;
-  const descent = isDragonArrow(player.getCombat().getAmmunition()) ? DESCENT_OF_DRAGONS : DESCENT_OF_DARKNESS;
+  const descent = isDragonArrow(core, player.getCombat().getAmmunition()) ? DESCENT_OF_DRAGONS : DESCENT_OF_DARKNESS;
   const bountyHunter = core.CombatSpecial.weaponIdFor(player) === ItemIdentifiers.DARK_BOW_BH_;
   return { ...descent, minimum: descent.minimum + (bountyHunter ? 2 : 0), bountyHunter };
 }
@@ -54,14 +54,15 @@ function rollDescent({ attacker, target, damage, accurate }) {
 
 /**
  * What everybody sees of a Descent: the two arrows on the bow, both in flight with their dragons or shadows, and the
- * impact. An NPC can show it too. Returns the client cycles after which each arrow lands.
+ * impact. An NPC can show it too, also in a world whose settings switch the special attacks off, so `core` is passed in.
+ * Returns the client cycles after which each arrow lands.
  */
-function showDescent(archer, target, ammo) {
+function showDescent(core, archer, target, ammo) {
   const { Ammunition, Animation, CombatPosition, Graphic, Projectile } = core;
   archer.performAnimation(new Animation(SHOT_ANIMATION));
   const launch = ammo.getDoubleStartGraphic();
   if (launch) archer.performGraphicInSlot(1, new Graphic(launch.getId(), 0, GRAPHIC_HEIGHT));
-  const dragon = isDragonArrow(ammo);
+  const dragon = isDragonArrow(core, ammo);
   const projectileId = dragon ? DRAGON_PROJECTILE : ammo === Ammunition.BROAD_ARROW ? BROAD_SHADOW_PROJECTILE : SHADOW_PROJECTILE;
   const distance = CombatPosition.projectileDistance(archer, target);
   // RSProx 273/2510: the visible arrow travels inside each special effect.
@@ -115,8 +116,8 @@ function buildDarkBowSpecialAttack(core) {
       const ammo = player.getCombat().getAmmunition();
       // Descent of Dragons / Descent of Darkness (rsprox 273: 3731 then 3733 for dragon arrows).
       Sounds.sendSound(character, Sound.DARK_BOW_DOUBLEFIRE);
-      Sounds.sendSound(character, isDragonArrow(ammo) ? Sound.DARK_BOW_DRAGON_SPECIAL : Sound.DARK_BOW_SHADOW_SPECIAL);
-      for (const end of showDescent(player, target, ammo)) {
+      Sounds.sendSound(character, isDragonArrow(core, ammo) ? Sound.DARK_BOW_DRAGON_SPECIAL : Sound.DARK_BOW_SHADOW_SPECIAL);
+      for (const end of showDescent(core, player, target, ammo)) {
         // Raw273 confirms dragon timing; the Wiki sound table assigns 3737 to both special impacts.
         Sounds.playAreaSoundAt(target, new Sound(Sound.DARK_BOW_IMPACT.getId(), 1, end, 0), 10);
       }

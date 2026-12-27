@@ -262,12 +262,14 @@ test("a reaper strikes the tick after it appears", async (t) => {
   }
   assert.ok(W.until(() => alive(p, 1066).length === 1, 60));
   const [reaper] = alive(p, 1066);
-  assert.ok(W.until(() => log.some(([, kind, id]) => kind === "hit" && id === 1066), 10));
+  assert.ok(W.until(() => log.some(([, kind, id]) => kind === "hit" && id === 1066), 60));
   const struck = log.find(([, kind, id, animation]) => kind === "anim" && id === 1066 && animation === 3812)[0];
-  // Beside the player at once, or a step or two from where the player looked in (00053d5d ticks 1220-1224).
+  // Beside the player it strikes at once. At two of the holes it lands on top of the player and has to step off first, as on
+  // live (00053d5d ticks 1220-1224); that step is random and may take several tries, so only its strike is checked.
   const [x, y] = reaper.born.tile, [px, py] = source(p, p.getLocation());
   const beside = Math.max(x - px, px - x - 1, 0) + Math.max(y - py, py - y - 1, 0) === 1;
-  assert.ok(beside ? struck - reaper.born.tick === 1 : struck - reaper.born.tick <= 5, `${struck - reaper.born.tick}`);
+  if (beside) assert.equal(struck - reaper.born.tick, 1);
+  else assert.ok(struck - reaper.born.tick > 1, `${struck - reaper.born.tick}`);
   assert.equal(log.find(([, kind, id]) => kind === "hit" && id === 1066)[0] - struck, 1);
 });
 

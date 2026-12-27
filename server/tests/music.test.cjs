@@ -864,6 +864,17 @@ test('"during The Digsite quest." is The Dig Site: its completion and a later lo
   completedQuests = new Set();
 });
 
+test('the tracks #10870 names have an unlock slot and a place that plays them', async () => {
+  await setup();
+  const { Music } = api.core;
+  // Elementary's unlock bank came with musicmulti_28.
+  assert.deepEqual(catalog.slotByTrackId[897], { ...catalog.slotByTrackId[897], varp: 6014, bit: 0 });
+  // The Corporeal Beast's lair players go to, either side of its passage, and the Wyvern Cave's own floor.
+  assert.deepEqual(Music.tracksAt(2964, 4254, 2), [429]);
+  assert.deepEqual(Music.tracksAt(2974, 4257, 2), [430]);
+  assert.deepEqual(Music.tracksAt(3604, 10231, 0), [514]);
+});
+
 test('area music follows actual same-region movement, dynamic selection and manual mode without replaying', async t => {
   await setup();
   const { Player } = require('../dist/game/entity/impl/player/Player');

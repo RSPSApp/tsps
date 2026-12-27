@@ -407,6 +407,12 @@ module.exports = function registerANightAtTheTheatre(api) {
   class QuestHesporiArea extends PrivateArea {
     constructor() { super([new Boundary(3499, 3520, 3345, 3370, 0)]); }
     isMulti() { return true; }
+    /** The fight's own track while it lasts (Hespori.Farming.js), the swamp's otherwise. */
+    getMusicTrack(player) {
+      const event = { player, trackId: null };
+      api.emitCustomEvent("hespori:quest-music", event);
+      return event.trackId;
+    }
     process(mobile) { if (mobile.isPlayer?.()) api.emitCustomEvent("hespori:quest-process", { player: mobile.getAsPlayer() }); }
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) api.emitCustomEvent("hespori:quest-leave", { player: mobile.getAsPlayer() });

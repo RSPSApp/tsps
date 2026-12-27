@@ -144,13 +144,6 @@ function leave(player) {
     scoreFor(player).score = 0;
     sync(player);
 }
-/** Not Patches.hasLevel: the farm door needs the waiver without that helper's refusal line, and checks the base level too.
- * Whether content waives a Tithe Farm Farming level ("farming:level-rules" { kind: "tithe" }, a league relic). */
-function levelWaived(player, required) {
-    const rules = { player, kind: "tithe", required, waived: false };
-    core.PluginManager.emitCustomEvent("farming:level-rules", rules);
-    return rules.waived === true;
-}
 function titheProcess({ player }) {
     const game = GAMES.get(player);
     if (!game) return;
@@ -312,7 +305,9 @@ function titheObject(event) {
                 if (!player.getLocation().isWithinDistance(object.getLocation(), 3)) return;
                 leave(player); player.moveTo(new core.Location(OUTSIDE_DOOR.x, OUTSIDE_DOOR.y, OUTSIDE_DOOR.z));
             }], ["Stay", () => {}]]);
-        } else if ((player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 34 || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < 34) && !levelWaived(player, 34)) player.sendMessage("You need level 34 Farming to enter.");
+        }
+        // Wiki (Tithe Farm; Farming): boosts can be used, but must last until the seeds are planted.
+        else if (!Patches.hasLevel(player, 34, "tithe", "You need level 34 Farming to enter.")) return;
         else if (!CROPS.some(c => player.getInventory().contains(Data.itemId(c.name + " seed")))) player.sendMessage("Take some seeds from the table first.");
         else {
             enter(player); player.moveTo(new core.Location(1806, 3501, 0));

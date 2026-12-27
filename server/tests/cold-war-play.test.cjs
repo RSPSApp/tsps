@@ -448,21 +448,33 @@ async function musician(t, { suit = true, at = [2660, 3989, 1] } = {}) {
   };
   const walk = (x, y) => f.queue({ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false });
   const form = () => f.player.getNpcTransformationId();
-  return { ...f, sent, tick, play, walk, form };
+  /** What others are sent of the player's stance: stand, turn, walk, back, left, right, run (-1 none). */
+  const stance = () => {
+    const payload = f.player.getSession().createPlayerView(f.player, true).appearance;
+    const start = payload.indexOf(Buffer.from(f.player.getDisplayName(), "latin1")) - 14;
+    assert.ok(start > 0, "the appearance names the player");
+    return Array.from({ length: 7 }, (_, n) => payload.readInt16BE(start + n * 2));
+  };
+  return { ...f, sent, tick, play, walk, form, stance };
 }
 
 // ColdWar.bin t2210-2214 (cowbells) and t3350-3355 (bongos): busy, the playing form and the jingle; four ticks on, free again.
 test("Play in the suit turns the player into the playing penguin for four ticks, with the instrument's jingle", async (t) => {
-  for (const [itemId, playing, jingle] of [[I.COWBELLS, COWBELL_PENGUIN, 241], [I.PENGUIN_BONGOS, BONGO_PENGUIN, 240]]) {
+  for (const [itemId, playing, jingle, seq] of [[I.COWBELLS, COWBELL_PENGUIN, 241, 5673], [I.PENGUIN_BONGOS, BONGO_PENGUIN, 240, 5674]]) {
     const f = await musician(t);
+    const plain = f.stance();
+    assert.equal(plain[0], 5668, "peng_gentoo_ready");
     await f.play(itemId);
     f.tick();
     assert.equal(f.form(), playing, "on the click's own tick, for one who stood still");
     assert.deepEqual(f.sent.map((entry) => entry.join(" ")).sort(), ["1 busy 1", `1 jingle ${jingle}`]);
+    assert.deepEqual(f.stance(), [seq, -1, -1, -1, -1, -1, -1]);
     f.tick(3);
     assert.equal(f.form(), playing);
+    assert.equal(f.stance()[0], seq);
     f.tick();
     assert.equal(f.form(), PENGUIN);
+    assert.deepEqual(f.stance(), plain);
     assert.deepEqual(f.sent.at(-1), [5, "busy", 0]);
     assert.equal(f.sent.length, 3);
     assert.ok(!f.messages.includes(PLAY_REFUSAL));
@@ -537,12 +549,34 @@ test("a death, a teleport or a logout while playing leaves nobody in the playing
     await f.play(I.PENGUIN_BONGOS);
     f.tick(2);
     assert.equal(f.form(), BONGO_PENGUIN, how);
+    assert.equal(f.stance()[0], 5674, how);
     end(f);
+    if (how === "death") assert.equal(f.stance()[0], 808, "a human stands as one at once");
     f.tick(5);
     assert.equal(f.form(), how === "death" ? -1 : PENGUIN, how);
+    assert.equal(f.stance()[0], how === "death" ? 808 : 5668, how);
+    assert.equal(f.player.getRenderAnimations(), null, how);
     assert.equal(f.sent.filter(([, kind]) => kind === "busy").at(-1)[2], 0, how); // a login clears it more than once
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, how);
     assert.equal(f.player.getCombat().isHeldStall(), false, how);
+  }
+});
+
+test("a tune in the crusher pool gives the swim back, and leaves a stance set meanwhile alone", async (t) => {
+  const swim = [5688, 5689, 5689, 5689, 5689, 5689, 5689], shoved = [5690, -1, -1, -1, -1, -1, -1];
+  for (const other of [null, shoved]) {
+    const f = await musician(t, { at: [2632, 4055, 0] });
+    f.player.setRenderAnimations(swim);
+    await f.play(I.COWBELLS);
+    f.tick(2);
+    assert.equal(f.stance()[0], 5673);
+    if (other) f.player.setRenderAnimations(other);
+    f.tick(5);
+    assert.deepEqual(f.player.getRenderAnimations(), other ?? swim);
+    assert.deepEqual(f.stance(), other ?? swim);
+    f.logout();
+    assert.equal(f.player.getRenderAnimations(), null, "the course takes the swim off at a logout");
+    f.login();
   }
 });
 

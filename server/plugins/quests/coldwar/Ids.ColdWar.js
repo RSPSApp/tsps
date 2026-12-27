@@ -108,6 +108,7 @@ module.exports = function createIds(core) {
     STEAL_COWBELL: 832,
     COWBELL_READY: 5673,
     BONGO_READY: 5675,
+    PLAYER_BONGO: 5674, // peng_player_bongo: the player's own bongo stance (t3351)
     BLAST_DOORS_OPEN: 5731,
     BLAST_DOORS_CLOSE: 5733,
     SWIM_READY: 5688,

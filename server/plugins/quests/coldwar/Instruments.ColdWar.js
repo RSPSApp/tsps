@@ -3,8 +3,9 @@
  * plays them; ticks are that recording's.
  *
  * Play (the cowbells t2210, the bongos t3350): the player is busy and becomes the bard with that instrument
- * (peng_ping_instrument 836, peng_pong_instrument 838: the form's own stance plays it), with the instrument's jingle;
- * four ticks later (t2214, t3355) they are the suit's penguin again and free. Whoever stepped the tick before waits
+ * (peng_ping_instrument 836, peng_pong_instrument 838) in a playing stance of the player's own (peng_cowbell_ready 5673,
+ * peng_player_bongo 5674; the form's stance in the cache is the plain stand), with the instrument's jingle; four ticks
+ * later (t2214, t3355) they are the suit's penguin again and free. Whoever stepped the tick before waits
  * live's arrive delay (the bongos' click came a tick after a step, and they started at t3351). A click made on the tick
  * the player is let go does nothing (the door at t3355; it opened for the next click, t3357).
  *
@@ -19,10 +20,10 @@ const BUSY_VARBIT = 12393; // busy
 const PLAY_TICKS = 4;
 
 module.exports = function createInstruments(api, ids, suit) {
-  const { ITEM, NPC, JINGLE } = ids;
+  const { ITEM, NPC, SEQ, JINGLE } = ids;
   const INSTRUMENTS = new Map([
-    [ITEM.COWBELLS, { form: NPC.PING_INSTRUMENT, jingle: JINGLE.COWBELLS }],
-    [ITEM.BONGOS, { form: NPC.PONG_INSTRUMENT, jingle: JINGLE.BONGOS }],
+    [ITEM.COWBELLS, { form: NPC.PING_INSTRUMENT, stance: SEQ.COWBELL_READY, jingle: JINGLE.COWBELLS }],
+    [ITEM.BONGOS, { form: NPC.PONG_INSTRUMENT, stance: SEQ.PLAYER_BONGO, jingle: JINGLE.BONGOS }],
   ]);
   const busy = (player, on) => player.getPacketSender().sendVarbit(BUSY_VARBIT, on ? 1 : 0);
   const Hold = createHold(api, { busy: (player) => busy(player, true), idle: (player) => busy(player, false) });
@@ -34,11 +35,11 @@ module.exports = function createInstruments(api, ids, suit) {
 
   const isInstrument = (itemId) => INSTRUMENTS.has(itemId);
 
-  function start(player, { form, jingle }) {
+  function start(player, { form, stance, jingle }) {
     const penguinAgain = () => suit.setForm(player, NPC.PLAYER_PENGUIN);
     Hold.hold(player, [
       [0, () => {
-        suit.setForm(player, form);
+        suit.setForm(player, form, stance);
         player.getPacketSender().sendJingle(jingle);
       }],
       [PLAY_TICKS, penguinAgain],

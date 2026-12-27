@@ -760,11 +760,15 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 81,
     }),
     // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
-    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open.
+    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open. His front
+    // door behind Garv and his treasure room's door as the partner crosses them (rsprox.com
+    // 138051431dec44398b88a3d836df84a0 ticks 368-370, 521-523 and 651-653, and 617-619 and 639-641).
     ...[
       ["herokitchendoor", 2788, 3189, 1, "inactiveposhdoor", 2788, 3190, 2, { crossY: 3190 }],
       ["herokitchenpanel", 2787, 3190, 0, "inactivesecretdoor", 2786, 3190, 1, { crossX: 2787 }],
       ["pete_sidedoor", 2781, 3197, 3, "inactiveposhdoor", 2781, 3196, 0, { crossY: 3197 }],
+      ["garvdoor", 2774, 3187, 1, "inactiveposhdoor", 2774, 3188, 2, { crossY: 3188 }],
+      ["pete_treasuredoor", 2764, 3197, 0, "inactiveposhdoor", 2763, 3197, 1, { crossX: 2764 }],
     ].map(([door, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
       closed: [[core.CacheDefinitions.getLocId(door), x, y, 0, face]],
       opened: [

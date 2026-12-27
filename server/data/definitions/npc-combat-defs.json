@@ -43,6 +43,7 @@
     "91": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
     "92": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
     "3616": {"name": "Treus Dayth", "deathTicks": 4, "$comment": "rsprox.com 73c0ea1a ticks 1882-1886: bossghost_death with the killing hit, then his going."},
+    "4927": {"name": "Entrana firebird", "deathTicks": 5, "$comment": "rsprox.com 41b45f22 ticks 1837-1842: firebird_update_death, then its going and the feather."},
     "4987": {"name": "Chronozon", "deathTicks": 6, "$comment": "rsprox.com 8a4df274 ticks 2829-2835, 4e067f43 ticks 4296-4302: demon_death_greater, then his going and his ashes. Other demons with the sequence take 5."},
     "100": {"name": "Rock Crab", "anims": {"attack": 1312, "block": 1313, "death": 1314}, "sounds": {"death": 719}},
     "102": {"name": "Rock Crab", "anims": {"attack": 1312, "block": 1313, "death": 1314}, "sounds": {"death": 722}},

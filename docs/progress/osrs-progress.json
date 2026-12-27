@@ -55802,64 +55802,237 @@
             "searchHints": [
               "text:Heroes' Quest"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0d79b0b2b0ecc36340f8e4496a464b825c9a5f75",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Heroes' Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Play the Black Arm route from Katrine to the armband with a Phoenix partner: Grubor, Trobert, Garv with and without black armour and papers, Grip's talks and key, the drinks cabinet, the keyring, the chest and Katrine.",
+                "Use the miscellaneous key and a candlestick on the partner and read the question.",
+                "Ask Achietties for each hint, answer \"No.\", and talk to her without the items and with a raw lava eel; ask Straven again at stages 2 to 6, with a candlestick too early and without the armband.",
+                "Take the fire feather without ice gloves, with one already carried, before the quest and after it.",
+                "Push the kitchen's panel both ways with the music on, more than once.",
+                "Continue a talk after being moved out of it, and ask Gerrant and Trobert with a full pack.",
+                "Open the quest journal at every stage and after the quest.",
+                "Ask Achietties to start with the quests and Quest points but without the four levels, bare and boosted."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2f8369d7d3394c2cbb5e382fb2dc115c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=174&to=174] varp_small heroquest (188) 0 to 1 and message_game \"You've started a new quest\" (t174)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f8369d7d3394c2cbb5e382fb2dc115c/?from=174&to=174"
+                  },
+                  {
+                    "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=248&to=764] varp_small heroquest (188): 1 to 2 (t248), 2 to 3 (t381), 3 to 4 (t473), 4 to 5 (t589), 5 to 6 (t764), each with the line, box or death it has here. Only that field of those ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=248&to=764"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=1928&to=1928] varp_small heroquest (188) 6 to 15 (t1928). Only that field of the tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1928&to=1928"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Differs from the Wiki, as before, and in no public recording: Achietties starts the quest only for a player whose own levels are 53 Cooking, 53 Fishing, 50 Mining and 25 Herblore. The Wiki has the four boostable and not needed to start.",
+                  "A player short of the 55 Quest points or the four quests, and the warning before the prompt: no public recording. They follow the Wiki.",
+                  "Stages 7 to 13, the Black Arm route: no public recording of a Black Arm member. They follow the Wiki.",
+                  "Discrepancy, shared code: varbit busy (12393) goes to 1 while a talk or an item box is open and back (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=224&to=248, https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=607&to=614). Not sent."
+                ],
+                "notes": "The Phoenix route's stage changes match the varp fields listed. The recent and last started quest varps come from the shared quest runtime."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2f8369d7d3394c2cbb5e382fb2dc115c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=152&to=182] if_settext and if_setanim of seven chatboxes and script 58 of two menus (t152-t182), by the shortest way."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f8369d7d3394c2cbb5e382fb2dc115c/?from=152&to=182"
+                  },
+                  {
+                    "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=223&to=244] The same fields of Straven's six chatboxes.",
+                      "[?from=366&to=381] Alfonse's three chatboxes, his menu and the messagebox \"Alfonse winks at you.\".",
+                      "[?from=441&to=487] Charlie's ten chatboxes and two menus.",
+                      "[?from=738&to=764] Straven's six chatboxes at the hand-in, the messagebox and the objectbox with the armband."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=223&to=244"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=567&to=593] Gerrant's five chatboxes, his menu and the messagebox; the slime with the last (t593).",
+                      "[?from=1900&to=1923] Achietties's seven chatboxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=567&to=593"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Achietties's hints, \"No.\", the talk without the items and the greeting after the quest; Straven's \"again\", too early and spare armband talks; Alfonse's and Charlie's other answers; Gerrant asked again; Garv, Grip, Grubor, Trobert and Katrine: no public recording found by their words or their speakers. They follow the Wiki's transcript and keep the default chat animation, but where the same person says the same words as in a recorded talk before the quest is done.",
+                  "Katrine's words for another armband have no source: only the item box shows.",
+                  "Our choice, no public recording: a talk ends when its player is moved away, in a forced move, teleporting, dead or logged out, and when another box or a window comes over it, which stays; only the original unmoved items qualify from the opening line through payment; and with a full pack Gerrant and Trobert hand nothing over and say so.",
+                  "Grip gives recovery instructions when papers are missing at entry. A late copy needs a fresh talk. A full pack gets no key or success box and the player can retry. These are local choices (no public recording)."
+                ],
+                "notes": "44 recorded chatboxes, 43 different lines, have the animation, speaker and words of those fields."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=368&to=370] garvdoor (2627): inviswall (38848) and inactiveposhdoor (1542), and the door back two ticks later. Again at t521-t523 and t651-t653.",
+                      "[?from=617&to=619] The same for pete_treasuredoor (2621). Again at t639-t641.",
+                      "[?from=432&to=436] The same for herokitchendoor (2628), with synth_sound 62 (t434).",
+                      "[?from=516&to=519] The miscellaneous key on pete_sidedoor (2622): the same swap and sound (t517).",
+                      "[?from=541&to=545] Grip's \"Stay out of my drinks cabinet!\" and his walk to the searcher.",
+                      "[?from=575&to=581] synth_sound blade3_mail (22) with each hit on Grip (t575, t581; t586)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=368&to=370"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=603&to=607] inv slots 13 and 24, then 0 and 13: the oil, the bottle, the oily rod and the vial where their makings were; sequence 363 and synth_sound 2608 (t603); the objectbox (t607).",
+                      "[?from=961&to=968] \"You cast out your line...\" with synth_sound lavacast (2602) (t961, t967), \"You attempt to catch an eel.\" a tick later (t962, t968), no additional cast line or sound for the clicks at t962 and t963 (sequence 622 occurs at t963), \"You catch a lava eel.\" and 60 Fishing experience (t965).",
+                      "[?from=999&to=1002] The raw eel on a stove, \"You successfully cook a lava eel.\" and 30 Cooking experience.",
+                      "[?from=1339&to=1399] synth_sound unarmed_punch (2566) with each of the Ice Queen's 15 punches (t1339, t1344 to t1396); obj_add_specific ice_gloves (1580), ownership self, never public, despawn 200, two ticks after her death begins (t1397, t1399).",
+                      "[?from=1828&to=1836] synth_sound terrorbird_hit (834) with each hit on the firebird and terrorbird_attack (832) with each of its attacks.",
+                      "[?from=1842&to=1842] obj_add_specific hot_feather (1583), ownership self, never public, despawn 100, five ticks after the firebird's death animation (t1837). Only those fields."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=603&to=607"
+                  },
+                  {
+                    "id": "rsprox.com:49e3bb5272224a03b87b7dd563a9b04e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 347",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=15936&to=15938] The same fields for the gloves."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/49e3bb5272224a03b87b7dd563a9b04e/?from=15936&to=15938"
+                  },
+                  {
+                    "id": "rsprox.com:e973754166094a3199028c2fd5a8958e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 320",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=19816&to=19818] The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e973754166094a3199028c2fd5a8958e/?from=19816&to=19818"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Known deviation, approved: either gang's route can be finished alone (docs/quests/heroes-quest/README.md). For it Grip stands on 2775,3197 and paces 2774-2775; recorded, he is first seen at 2773,3192, comes back at 2774,3192 and walks 2773-2775,3191-3193 until he is lured (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=393&to=570, t638). The side door opens for a Phoenix member without the key, and a Black Arm member can kill Grip.",
+                  "Discrepancy: the song goes silent (147) at the kitchen's panel and Landlubber (164) starts two ticks later (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=500&to=502; one crossing, and none on the way back at t600). Not built.",
+                  "Discrepancy: the death cries of Grip, 512 (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=587&to=587), and of the firebird, 833 (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1837&to=1837). Recorded once each, and npc-recorded-sounds.json asks for two.",
+                  "Discrepancy: the oil two ticks after the click (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=601&to=603); here it is made as the click is read. The capture that main followed has one tick.",
+                  "The Wiki, not built, and in no public recording: Grip's keyring opens the treasure room only for a player who has once had a miscellaneous key, and a Black Arm member who has finished can get another key from Grip to help a partner.",
+                  "The Black Arm member's own side of the mansion, who takes the keyring, the keyring used on the treasure room's door, the chest, the hideout, and the feather without ice gloves: no public recording.",
+                  "Whether the lava eel's waiting animation is the cast throughout: 41b shows it at t961, t963 and t967, among the player's own clicks.",
+                  "Not built: the partner key and candlestick transfers (138 t407-409 and t663-666), the public 199-tick keyring (t589) and a completed Phoenix helper's kill. The keyring is private. The packets do not identify the t593 taker.",
+                  "Solo exception: at stages 4 and 5 a Phoenix killer with no candlestick gets one. A personal ground copy, grave, Death's Office or retrieval storage also prevents replacement. Black Arm can take two from the chest."
+                ],
+                "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops, oil slots and eel packets. The solo route remains available."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=1928&to=1928] questscroll (153): the title \"You have completed the Heroes' Quest!\", dragon_battleaxe at zoom 400 and 78,128 and the four reward lines; midi_jingle 153 of 9,955 ms; the feather, the eel and the armband taken in one partial inventory update; the twelve skills' experience. Only those fields of the tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1928&to=1928"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal: opened in no public recording. Its lines are main's, from captures that are not public; the Black Arm ones, stage 4's and the finished page are ours.",
+                  "Discrepancy, shared code: client scripts 5931, 917 and 4871, and varp disease (456) to -50 and back to 0 (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1928&to=1928). Not sent.",
+                  "41b t1928 uses one partial update for three slots. The server sends one full inventory snapshot."
+                ],
+                "notes": "The scroll, cue, experience and three removals match. The server sends one full inventory snapshot where the recording has one partial update. No item is given."
               }
             ]
           }

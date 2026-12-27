@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Heroes' Quest",
+  "note": "2026-12-27, branch fix/heroes-quest-rsprox-parity: Fishing a lava eel has its recorded lines, sound and cast, once for each cast: clicks before a catch add no cast line or sound (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=961&to=967). The quest's own way to cook a raw eel in the pack, which no client can click, is gone. Verified by server/tests/heroes-quest-parity.test.cjs. Task statuses unchanged."
+}

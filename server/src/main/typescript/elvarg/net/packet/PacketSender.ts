@@ -280,9 +280,10 @@ export class PacketSender {
     return this.sendSoundEffect(soundId, 1, delay, volume);
   }
 
+  /** A song or silence (147). Without `fades`, the session picks them from the song before it. */
   sendSong(id: number, fades?: SongFades): this {
     const session = this.player.getSession();
-    if (session.sendClientPacket(encodePlaySong(id, fades))) {
+    if (session.sendClientPacket(encodePlaySong(id, fades ?? session.songFades?.(id)))) {
       session.noteSongSent?.(id);
       const { PluginManager } = require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager");
       PluginManager.emitCustomEvent("audio:play-song", { player: this.player, trackId: id });
@@ -291,14 +292,15 @@ export class PacketSender {
   }
 
   /**
-   * A jingle. Live sends the current track with zero fades on the same tick first (every one of the
-   * 1,584 jingles in rsprox revs 236-239), and the client resumes that track when the jingle ends.
+   * A jingle. Live sends silence (147) with zero fades on the same tick first, and the song again later
+   * (rsprox 235/04294 ticks 17595 and 17602). Ours, a known difference: the session's current track with
+   * zero fades goes first, and the client resumes it when the jingle ends.
    * `delay` is the old 24-bit length field, which the client no longer reads.
    */
   sendJingle(id: number, delay = 0): this {
     const session = this.player.getSession();
     const track = session.getCurrentMusicTrack?.() ?? -1;
-    if (track >= 0) session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES));
+    if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;
   }

@@ -531,9 +531,10 @@ export class MusicSystem {
      * @param _delay - Jingle delay param from SOUND_JINGLE / server packet. Present for parity;
      * OSRS ignores it at playback time.
      *
-     * Live (rsprox revs 236-239, 1,584 jingles) sends the current track with zero fades on the
-     * same tick as the jingle and then, usually, nothing until the jingle ends: the client cuts
-     * the track, plays the jingle, and resumes the track itself (processOsrsJingleQueueTick).
+     * Live sends silence (147) with zero fades on the same tick as the jingle, and the song again
+     * later (rsprox 235/04294 ticks 17595 and 17602). Our server sends the current track instead,
+     * and nothing when the jingle ends: the client cuts the track, plays the jingle, and resumes
+     * the track itself (processOsrsJingleQueueTick).
      * A song packet that arrives during the jingle only replaces the track to resume.
      */
     public async playJingle(jingleId: number, _delay: number): Promise<boolean> {

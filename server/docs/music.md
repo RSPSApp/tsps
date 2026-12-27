@@ -157,7 +157,7 @@ All Settings' music player track colours (locked, unlocked, playing, unavailable
 As captured (rsprox 236/03934, 236/03935): the Area, Shuffle and Single buttons send "You are now
 using the area music mode." (shuffle, single) and the mode; switching to Shuffle lets the playing
 track finish. Skip Track, in Shuffle mode only, starts another track at once with the default
-fades. A Shuffle track ends as an area track does (silence with fade-out speed 20, then the next
+fades, or none from silence. A Shuffle track ends as an area track does (silence with fade-out speed 20, then the next
 two ticks later with zero fades, as captured on a playlist), and the next is a random unlocked,
 released track other than the one that ended (`music:shuffle-track`). Shuffle ignores music areas,
 though entering one still unlocks its tracks. Ours: a Single track switched to Shuffle gets its
@@ -193,13 +193,20 @@ says which of an area's tracks is its default.
 
 ## Jingles and fades
 
-As captured (rsprox revs 236-239, 1,584 jingles): a region change sends the track with the
-MidiSongV2 defaults 0/60/60/0 (fade-out delay and speed, fade-in delay and speed, in 20 ms client
-cycles), and every jingle is preceded on the same tick by the current track with all four fades 0.
-No song packet follows most jingles: the client cuts the track, plays the jingle and resumes the
-track itself when the jingle ends; a song packet that arrives meanwhile is the track to resume.
-`PacketSender.sendSong(id, fades?)` sends the defaults, and `sendJingle(id)` sends the session's
-current track (`PlayerSession.getCurrentMusicTrack()`) with zero fades before the jingle. The jingle
+As captured (rsprox revs 223-243), a song's fades (fade-out delay and speed, fade-in delay and speed,
+in 20 ms client cycles) depend on the song before it. From one song to another they are the MidiSongV2
+defaults 0/60/60/0. After silence (track 147), and for the first song of a login, all four are 0.
+Silence fades the last song out with 0/50/0/0, 0/20/0/0 when a track has ended, and 0/0/0/0 right
+before a jingle or when the music restarts. `PacketSender.sendSong(id, fades?)` without `fades` lets the
+session pick them the same way (`PlayerSession.songFades`), with 0/50/0/0 for every silence; area songs
+do so too. Fades a plugin names are kept.
+
+Live sends silence with all four fades 0 on the same tick before a jingle (40,277 of 40,282), and the
+song again later, without fades: 235/04294 has both at tick 17595 and the song back at 17602. Ours, a
+known difference: `sendJingle(id)` sends the session's current track
+(`PlayerSession.getCurrentMusicTrack()`) with zero fades before the jingle. The client cuts the track,
+plays the jingle and resumes the track itself when the jingle ends; a song packet that arrives meanwhile
+is the track to resume. After a plugin's own silence the next song still starts without fades. The jingle
 packet's 24-bit length field is left as the old callers pass it; the client no longer reads it.
 
 When the music volume varp (168) rises from 0, live sends track 147 (silence) with zero fades on that

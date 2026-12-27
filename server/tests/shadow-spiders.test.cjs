@@ -1,5 +1,5 @@
-// Shadow spider (3016): the first attack of a fight drains half the target's Prayer (Wiki: rounded up,
-// never the last point; a spectral spirit shield halves it), with "The spider drains your prayer..."
+// Shadow spider (3016): the first attack of a fight drains half the target's Prayer (rounded down as
+// recorded, never the last point; a spectral spirit shield halves it), with "The spider drains your prayer..."
 // and synth 2672 (rsprox local recordings 1001903 and 1001457).
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
@@ -51,12 +51,13 @@ function swing(npc, player) {
   assert.equal(npc.getCombat().performNewAttack(true), true, 'the spider swings');
 }
 
-test('Wiki: half of the current prayer, rounded up, never the last point', () => {
+test('half of the current prayer, rounded down as recorded, never the last point', () => {
   const { prayerDrain } = Plugin._test;
   assert.equal(prayerDrain(52), 26);
-  assert.equal(prayerDrain(21), 11);
-  assert.equal(prayerDrain(13), 7);
-  assert.equal(prayerDrain(3), 2);
+  for (const [from, to] of [[31, 16], [29, 15], [25, 13], [21, 11], [15, 8], [13, 7], [11, 6], [9, 5], [7, 4]]) {
+    assert.equal(from - prayerDrain(from), to, `${from} to ${to}, as recorded`);
+  }
+  assert.equal(prayerDrain(3), 1);
   assert.equal(prayerDrain(2), 1);
   assert.equal(prayerDrain(1), 0);
   assert.equal(prayerDrain(0), 0);
@@ -87,7 +88,7 @@ test('a new fight after the spider dropped the player drains again', t => {
   assert.equal(prayer(), 13);
   npc.getCombat().reset();
   swing(npc, player);
-  assert.equal(prayer(), 6, '13 drained by 7 (half rounded up)');
+  assert.equal(prayer(), 7, '13 to 7, as recorded (half rounded down)');
   assert.equal(messages.length, 2);
 });
 
@@ -118,6 +119,10 @@ test('a spectral spirit shield halves the drain (Wiki)', t => {
   player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(SPECTRAL_SPIRIT_SHIELD, 1));
   swing(npc, player);
   assert.equal(prayer(), 30, '20 halved to 10');
+  npc.getCombat().reset();
+  player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 7);
+  swing(npc, player);
+  assert.equal(prayer(), 6, 'half of 7 is 3, halved to 1');
 });
 
 test('other NPCs do not drain prayer on their first swing', t => {

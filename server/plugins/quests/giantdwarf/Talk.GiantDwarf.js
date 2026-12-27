@@ -91,8 +91,9 @@ function createTalks(api, page) {
     if (!ours(event)) return;
     const { player } = event, talk = talkOf(event), isLine = name === "npc-dialogue:line";
     if (!isLine && ended(event)) return void close(player, talk);
-    if (name === "npc-dialogue:action" && event.step?.type === "end" && talk.cancel) {
-      event.handled = true; // an explicit end would close every window
+    if (name === "npc-dialogue:action" && (event.end || event.step?.type === "end") && talk.cancel) {
+      event.handled = true;
+      event.end = false; // let the cancelled playback return without global interface removal
       return void close(player, talk);
     }
     if (name === "npc-dialogue:menu") talk.menuOpens = player.getPacketSender().getInterruptibleInterfaceOpens() + 1;

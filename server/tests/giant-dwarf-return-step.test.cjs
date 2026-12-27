@@ -40,5 +40,5 @@ test("the return step in the current dialogue moves the player to Blasidar's hou
   PM.emitCustomEvent('npc-dialogue:action', event);
   assert.equal(event.handled, true);
   const at = p.getLocation();
-  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2907, 10206, 0]);
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2906, 10202, 0]);
 });

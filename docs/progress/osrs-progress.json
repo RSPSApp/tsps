@@ -18525,6 +18525,7 @@
             "server/plugins/npcs/DialogueHandouts.plugin.js"
           ],
           "devNotes": [
+            "The disguise uses the selected grey wig and yellow dye. Aggie shows redberries and flour in the two-item box before handing over paste. Normal world rev 243 https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3135&to=3149#t3139 shows slots 11 and 9 becoming a blonde wig in 9. https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3193&to=3213#t3196 shows the ingredient box at 3196 and the paste exchange at 3210. Spare copies tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3649&to=3653#t3651 shows completion model 2424 at zoom 400, position [75, 128], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in PrinceAliRescue.plugin.js: registerQuest key prince_ali_rescue, varp 273 with the 10..110 stage ladder, per-speaker variant selector and item-on-item dye/key/staff interactions.",
             "Gaps noted in the plugin: the prison gate open + jail actor spawns, a Leela line for stage 50, and two dangling die/rope options that stay on the generic pages.",

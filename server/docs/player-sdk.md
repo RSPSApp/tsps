@@ -184,7 +184,7 @@ with `needs_requirements`, naming the ship and its fare. A door or gate whose cl
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
 the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
 answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
-Swamp Caves without a lit light: those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
+Swamp Caves without a light source (an abyssal lantern counts only worn): those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -914,8 +914,9 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
 * **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
-  friends chat, clans, Group Ironman, private messages, which content sends raw) is decoded from the frame (`Frames.decodeChat`), as types
-  `channel`, `clan`, `private`, `private_out`, `game` or `typed`. The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
+  friends chat, clans, Group Ironman, private messages, trade and duel requests, which content sends raw) is decoded from the frame
+  (`Frames.decodeChat`), as types `channel`, `clan`, `public`, `private`, `private_out`, `request`, `game` or `typed` (a game line on
+  another chat type). The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
   `CLAN_CHANNEL_FULL` / `_DELTA`) are decoded into the mirror's clans (`Frames.applyClan`).
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for

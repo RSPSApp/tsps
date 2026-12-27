@@ -36,6 +36,19 @@ function stateful(chain) {
     return (chain?.stages ?? []).some(stage => stage.eligibility || stage.record_first_received || stage.source_scaling || stage.entries?.some(row => row.progression));
 }
 /**
+ * The Forgotten Four's quartz until the first is received (Mod Ash, 28 September 2023, quoted on the Wiki's Blood
+ * quartz page): over the first 300 kills "the chance shifts from 1/200 to 1/50, where it stays thereafter". Ours: the
+ * chance rises by the same amount with every kill; no source gives the steps between.
+ */
+function risingRate(base, endpoint, killCount) {
+    if (killCount >= endpoint.kill_count)
+        return endpoint;
+    const from = base.weight / base.out_of, to = endpoint.weight / endpoint.out_of;
+    // As 1 in N, which is how the boosts read a rate.
+    return { weight: 1, out_of: 1 / (from + (to - from) * killCount / endpoint.kill_count) };
+}
+
+/**
  * The first stage that hits, and one of its rows. `multiplier(rate, stage)` scales a stage's
  * chance; `rowWeight(row, stage)` scales a row's share of its stage (a boosted row is picked more
  * often, the stage's chance growing with it through `multiplier`).
@@ -83,8 +96,8 @@ function select(table, player, api, random = Math.random, multiplier = () => 1, 
                 throw new Error('Invalid documented reward endpoint');
             if (state[stage.record_first_received.state_key] === true)
                 rate = scaling.after_first_received;
-            else if (request.killCount >= endpoint.kill_count)
-                rate = endpoint;
+            else
+                rate = risingRate(stage, endpoint, request.killCount);
         }
         if (random() * rate.out_of >= Math.min(rate.out_of, rate.weight * multiplier(rate, stage)))
             continue;

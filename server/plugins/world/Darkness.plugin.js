@@ -35,13 +35,13 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.EMERALD_LANTERN_2, // lit emerald lantern
   ItemIds.JAR_OF_LIGHT, // "The jar also acts as a light source"
   ItemIds.CLUE_COMPASS, // Raging Echoes; "This item also acts as a light source"
+  ItemIds.MINING_HELMET, // lit mining helmet (OSRS Wiki, Mining helmet: it needn't be worn for its light)
 ]);
 
 /** The capes the table lists. They light through the Skillcapes plugin's perk, so only isLightSource needs them. */
 const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE]);
 
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
-  ItemIds.MINING_HELMET, // lit mining helmet
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS__2,

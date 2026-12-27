@@ -449,7 +449,7 @@ test("AJQ's warning follows the dark areas' light sources", () => {
   const lights = [
     I.JAR_OF_LIGHT, I.CLUE_COMPASS, I.KANDARIN_HEADGEAR_1, I.KANDARIN_HEADGEAR_2, I.LIT_TORCH, I.LIT_BLACK_CANDLE,
     I.CANDLE_LANTERN_3, I.CANDLE_LANTERN_6, I.OIL_LAMP_3, I.OIL_LANTERN_3, I.BULLSEYE_LANTERN_3, I.SAPPHIRE_LANTERN_3,
-    I.EMERALD_LANTERN_2, I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_,
+    I.EMERALD_LANTERN_2, I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_, I.MINING_HELMET,
   ];
   for (const id of lights) {
     assert.ok(Number.isInteger(id));
@@ -457,7 +457,7 @@ test("AJQ's warning follows the dark areas' light sources", () => {
     assert.equal(warned({ worn: [id] }), false, `${id} worn`);
   }
   // These light only while worn.
-  for (const id of [I.ABYSSAL_LANTERN_NORMAL_LOGS_, I.ABYSSAL_LANTERN_REDWOOD_LOGS_, I.MINING_HELMET]) {
+  for (const id of [I.ABYSSAL_LANTERN_NORMAL_LOGS_, I.ABYSSAL_LANTERN_REDWOOD_LOGS_]) {
     assert.equal(warned({ worn: [id] }), false, `${id} worn`);
     assert.equal(warned({ inventory: [id] }), true, `${id} carried`);
   }

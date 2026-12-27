@@ -33,7 +33,9 @@ Tests: `server/tests/light-sources.test.cjs`.
   and 17144).
 - **Below 65 Firemaking:** "You need a Firemaking level of 65 to light a mining helmet." as a game message (910228 tick
   17195).
-- Not captured: Extinguish on a helmet that is the last light in the dark.
+- Lit, it lights a dark area from the inventory as well as worn (Wiki: Mining helmet).
+- Extinguish on a carried helmet that is the last light in the dark does nothing, without a word, as for the torch and
+  the oil lamp: its line was not captured (Ours). Drop is refused with the line captured for the candle.
 
 ## The lamp oil still
 
@@ -65,5 +67,3 @@ does not fuel it (Wiki: Lamp oil; #7871).
   captured.
 - Drop refusal covers every carried light source (the Darkness plugin's carried list); only the
   candle was captured, and its line names no item.
-- Not sent: the `darkness_level` varbit (278) and the darkness overlay strength each light gives
-  in the caves (captured as 0 -> 1 -> 2 as lights go out).

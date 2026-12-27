@@ -504,14 +504,14 @@ for (const [label, alternative, worn] of [
   });
 }
 
-test('a carried but unworn mining helmet is not a second light', async t => {
+test('a carried mining helmet is a second light, worn or not (Wiki: Mining helmet)', async t => {
   const f = actor(t, 99, DARK_CAVE);
   f.inv.setItem(1, item(I.MINING_HELMET));
   assertInModelledDarkness(f);
-  assert.equal(Darkness.hasLightSource(f.p), false);
+  assert.equal(Darkness.hasLightSource(f.p), true);
   f.inv.setItem(0, item(I.LIT_TORCH));
   await extinguish(f, 0);
-  assert.deepEqual([idAt(f, 0), idAt(f, 1)], [I.LIT_TORCH, I.MINING_HELMET]);
+  assert.deepEqual([idAt(f, 0), idAt(f, 1)], [I.UNLIT_TORCH, I.MINING_HELMET]);
 });
 
 test('unlit, unrelated and stale selected-slot actions leave the inventory alone', async t => {
@@ -766,6 +766,17 @@ for (const [label, lit, filled] of [
   });
 }
 
+test("in the cave the only lit mining helmet stays lit, silently; with another light it goes out", async (t) => {
+  const f = actor(t, 99, DARK_CAVE);
+  f.inv.setItem(0, item(I.MINING_HELMET));
+  await extinguish(f, 0);
+  assert.deepEqual(carried(f), [I.MINING_HELMET]);
+  assert.deepEqual(f.messages, []);
+  f.inv.setItem(1, item(I.LIT_CANDLE));
+  await extinguish(f, 0);
+  assert.deepEqual(carried(f), [I.MINING_HELMET_2, I.LIT_CANDLE]);
+});
+
 test("in the cave the only lit oil lamp stays lit, silently (its line was not captured)", async (t) => {
   const f = actor(t, 99, DARK_CAVE);
   f.inv.setItem(0, item(I.OIL_LAMP_3));
@@ -788,6 +799,7 @@ for (const [label, lit] of [
   ["lit candle lantern", I.CANDLE_LANTERN_3],
   ["lit torch", I.LIT_TORCH],
   ["lit bullseye lantern", I.BULLSEYE_LANTERN_3],
+  ["lit mining helmet", I.MINING_HELMET],
 ]) {
   test(`in the cave the only ${label} cannot be dropped: it stays, with the captured message and no drop sound`, async (t) => {
     const f = actor(t, 99, DARK_CAVE);

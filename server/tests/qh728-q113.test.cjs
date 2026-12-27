@@ -117,7 +117,7 @@ function playerFixture(options = {}) {
     getUsername: () => 'qh728-q113',
     getLocation: () => options.location ?? new core.Location(3250, 9525, 2),
     moveTo(next) { moves.push([next.getX(), next.getY(), next.getZ()]); },
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, isMovementBlocked: () => false }),
+    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, getBlockMovementGeneration: () => 0, isMovementBlocked: () => false }),
     setForceMovement(move) { this.forceMovement = move; },
     setPositionToFace() {},
     busy: () => false,
@@ -706,6 +706,7 @@ test('the real item-on-NPC packet carries quest route policy into MovementQueue'
   player.getInventory = () => ({ capacity: () => 28, getItems: () => inventoryItems,
     getAmount: (id) => inventoryItems.filter((item) => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0) });
   player.getMovementQueue = () => ({
+    reset() {}, setBlockMovement() {}, getBlockMovementGeneration: () => 0,
     walkToEntity(entity, callback, range, ignoreProjectileClip, allowOverlappingTiles) {
       movement.push({ entity, callback, range, ignoreProjectileClip, allowOverlappingTiles });
     },

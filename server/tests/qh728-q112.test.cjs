@@ -990,6 +990,15 @@ test('Vertida sells another flail mid-quest, through the purchase prompt, and af
   mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', handled: false });
   assert.equal(p.items.get(ITEM.FLAIL), 1, 'the canonical purchase prompt grants the flail');
   assert.equal(p.items.get(ITEM.COINS), 0, '20,000 coins are taken');
+  // rsprox 1637 ticks 2451-2452: the player's "I'll take it." then Vertida's item box, and nothing after it.
+  assert.deepEqual(p.messages.filter(text => /flail/i.test(text)), [], 'no made-up chat line');
+  const line = { player: p, npcId: NPC.VERTIDA, text: "Sounds good to me. I'll take it." };
+  mid.emit('npc-dialogue:line', line);
+  assert.deepEqual(line.steps, [{ type: 'message', id: 'taste-of-hope:flail-bought', text: 'Vertida gives you an Ivandis Flail.' }, { type: 'end' }]);
+  const box = { player: p, npcId: NPC.VERTIDA, kind: 'message', stepId: 'taste-of-hope:flail-bought' };
+  mid.emit('npc-dialogue:action', box);
+  assert.deepEqual(box.box, { items: [ITEM.FLAIL] });
+  assert.equal(box.text, 'Vertida gives you an Ivandis Flail.');
 
   const full = harness();
   const fullPlayer = makePlayer();

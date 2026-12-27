@@ -352,6 +352,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
   ]);
   const warningPending = new WeakSet();
   const flailPurchasePending = new WeakSet();
+  /** Bought a flail at the prompt: the player's "I'll take it." is followed by Vertida's item box (rsprox 1637 tick 2452). */
+  const flailBought = new WeakSet();
+  const FLAIL_BOX_STEP = "taste-of-hope:flail-bought";
+  const FLAIL_BOX_TEXT = "Vertida gives you an Ivandis Flail.";
   const lastImmuneMessage = new WeakMap();
   /** A hit rolled at a vampyre it can't harm -> what tells its player so once it lands. */
   const unharmed = new WeakMap();
@@ -962,7 +966,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     }
     if (!give(player, IVANDIS_FLAIL_ITEM_ID, 1)) return;
     player.getInventory().deleteNumber(COINS_ITEM_ID, 20000);
-    narrate(player, ["You buy an Ivandis flail from Vertida."]);
+    flailBought.add(player);
   }
 
   /** Answers Sins of the Father's question about the post-quest flail reclaim. */
@@ -1078,6 +1082,11 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const { player, stepId, kind } = event;
     if (!player || !stepId) return;
     if (IGNORED_ACTION_IDS.has(stepId)) return;
+    if (kind === "message" && stepId === FLAIL_BOX_STEP) {
+      event.text = FLAIL_BOX_TEXT;
+      event.box = { items: [IVANDIS_FLAIL_ITEM_ID] };
+      return;
+    }
     switch (stepId) {
       case "O2i4uQ": // Garth's tale ends with Vanstrom and Ranis entering the theatre
         event.handled = true;
@@ -1169,6 +1178,13 @@ module.exports = function registerTasteOfHopeQuest(api) {
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
+    // Live shows the item box right after the player's line and ends there (rsprox 1637 ticks 2451-2452); the
+    // transcript's "Here you go. Put it to good use" is not in the recording.
+    if (text === "Sounds good to me. I'll take it." && VERTIDA_IDS.has(npcId) && flailBought.has(player)) {
+      flailBought.delete(player);
+      event.steps = [{ type: "message", id: FLAIL_BOX_STEP, text: FLAIL_BOX_TEXT }, { type: "end" }];
+      return;
+    }
     if (text.includes("He used us as bait")) {
       if (!SAFALAAN_IDS.has(npcId)) return;
       const stage = quest.getStage(player);

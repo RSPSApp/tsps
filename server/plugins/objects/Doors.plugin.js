@@ -1231,6 +1231,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // and 23423-23426, 1636 (rev 226) ticks 4990-4996: the tick after the player reaches it, Open puts inviswall on both
     // doorway tiles and the open leaves on the tiles north, door_open (62), the player steps across in the same tick and
     // the door is back two ticks later. The clicked leaf's side always gets the _l_open leaf, the other one _r_open.
+    // Across to the north the player turns back to the door on the next tick (395 tick 23403); to the south they don't.
     // Until the mutated bloodveld is dead it is damaged: Access.SinsOfTheFather's door:toggle.
     (() => {
       const loc = (name) => core.CacheDefinitions.getLocId(name);
@@ -1249,6 +1250,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         crossY: 9681,
         walkOver: true,
         operateBeforeMovement: true,
+        faceTowardDoorOnCross: true,
         closeTicks: 2,
         openSoundId: 62,
       });

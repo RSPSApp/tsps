@@ -26,6 +26,8 @@
  * Meiyerditch Laboratories). rsprox.net 101 (rev 227, Leagues V) ticks 23394-23402 has the refusal, a messagebox the
  * tick after the player reaches it, before the quest; every recording that opens it has the quest done. How it opens
  * is the Doors plugin's. Ours: from the south it always opens, so nobody is shut in; no recording is there earlier.
+ * Ours too: the same text from the quest's start until the bloodveld is dead, also after Safalaan says he has fixed the
+ * doors (stages 60-62). The only click there, 102 (Leagues V) tick 3093, fell in a cutscene's fade and got no answer.
  */
 const STAGE = require("./Stages.SinsOfTheFather");
 const { loadTranscripts, startDialogue, startTranscript } = require("../QuestRuntime");

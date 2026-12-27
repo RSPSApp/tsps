@@ -6,6 +6,7 @@
 // Opening (local 1002418 ticks 4008-4016 and 14947-14950, rsprox.net 395 ticks 23338-23426, 1636 ticks 4990-4996): the tick
 // after the player reaches it inviswall stands in both doorway tiles and the open leaves on the tiles north, with sound
 // 62, and the player steps across that same tick; two ticks later the door is back. The clicked side gets _l_open.
+// Across to the north the player turns back to the door a tick later (395 tick 23403); to the south they don't turn.
 // Damaged (rsprox.net 101 ticks 23394-23402; Wiki, Meiyerditch Laboratories): until the mutated bloodveld is dead.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
@@ -45,6 +46,14 @@ function visitor(t, options) {
   f.player.closeInterruptibleInterfaces();
   for (let i = 0; i < 3; i++) turn(f);
   assert.equal(f.player.busy(), false);
+  f.faced = [];
+  for (const name of ["setPositionToFace", "forcePositionToFace"]) {
+    const original = f.player[name].bind(f.player);
+    t.mock.method(f.player, name, (tile) => {
+      if (tile) f.faced.push([tile.getX(), tile.getY()]);
+      return original(tile);
+    });
+  }
   return f;
 }
 
@@ -59,8 +68,9 @@ async function open(f, id, x, ticks) {
   await f.connection.dispatch([{ type: "object_option", id, x, y: SOUTH_Y, clickType: 1 }]);
   const rows = [];
   for (let i = 0; i < ticks; i++) {
+    f.faced.length = 0;
     turn(f);
-    rows.push({ at: at(f), door: door(), sounds: sounds(f).length, box: h.shown(f)?.text });
+    rows.push({ at: at(f), faced: [...f.faced], door: door(), sounds: sounds(f).length, box: h.shown(f)?.text });
   }
   return rows;
 }
@@ -76,6 +86,8 @@ function assertCrossing(f, rows, { opened, from, to }) {
   assert.deepEqual(rows[first + 1].door, opened, "open for a second tick");
   assert.deepEqual(rows[first + 2].door, SHUT, "and back two ticks after it opened");
   assert.deepEqual(rows.at(-1).at, to, "the player stays across");
+  assert.deepEqual(rows[first + 1].faced, to[1] === NORTH_Y ? [[to[0], SOUTH_Y]] : [], "north of it they turn back to the door");
+  assert.deepEqual(rows.slice(first + 2).flatMap((row) => row.faced), [], "and don't turn again");
   assert.deepEqual(sounds(f), [DOOR_OPEN], "it shuts without a sound");
   return first;
 }

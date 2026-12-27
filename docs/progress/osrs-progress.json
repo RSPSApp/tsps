@@ -10706,6 +10706,7 @@
             "server/docs/quest-helper-728-verification.md"
           ],
           "devNotes": [
+            "The Cauldron of Thunder consumes the selected raw meat and puts the enchanted meat in the first free slot. Normal world rev 243 https://rsprox.com/recordings/8ccd46aa7e174081b84ee5ea597a41aa/?from=748&to=796#t754 shows rat 21 to 2, bear 23 to 21, beef 25 to 23 and chicken 22 to 22 at ticks 754, 760, 766 and 772. Earlier spare copies tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/3dd07e20f24e4a20a3072093368e7bac/?from=677&to=681#t679 shows scroll model 251 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa includes #1113 alignment and #1198 prison-door registration. The old accepted completion went through ordinary Door 1549 after both prison leaves failed; that did not verify the intended gate step. The corrected ledger records the alternate entrance honestly.",
             "The #1198 focused native checkpoint earned stage 2 through real NPC dialogue, opened either actual prison leaf, crossed to the cauldron, enchanted all four meats and checked exit/re-entry/relog. It used declared test positioning/supplies and is not a new full natural-route proof. Implementation status stays complete; no additional percentage or accepted-quest count is inferred.",

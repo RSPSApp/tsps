@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/blood-moon-stew.test.cjs
 //
 // Stew in the Hallowed Sepulchre hideout kitchen, The Blood Moon Rises' preparations and plain Cooking: the recorded
-// lines for each step and each wrong order (rsprox 4288 lines 250054-251057, ticks 21751-21854). Real plugins, player,
-// cache and map; no client ran.
+// lines for each step and each wrong order (rsprox 239/4288: potato on the empty bowl tick 21756, sink 21762, potato
+// 21766, meat 21848, stew 21854; refusals 21758, 21764, 21769, 21772, 21851), and the Wiki's Stew and Incomplete stew
+// trivia for chicken and meat first, which no recording shows. Real plugins, player, cache and map; no client ran.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -68,6 +69,15 @@ for (const [label, stage] of [["plain Cooking", 0], ["the preparations", PREPARA
     assert.equal(has(f, "STEW"), 1);
   });
 }
+
+test("chicken in the stew and meat first say the Wiki's lines", async (t) => {
+  const f = cook(t, 0, ["BOWL_OF_WATER", "BOWL_OF_WATER", "POTATO", "COOKED_CHICKEN", "COOKED_MEAT"]);
+  assert.deepEqual(await use(f, "BOWL_OF_WATER", "POTATO"), ["You cut up the potato and put it into the bowl."]);
+  assert.deepEqual(await use(f, "INCOMPLETE_STEW", "COOKED_CHICKEN"), ["You cut up the chicken and put it into the stew."]);
+  assert.equal(has(f, "UNCOOKED_STEW"), 1);
+  assert.deepEqual(await use(f, "BOWL_OF_WATER", "COOKED_MEAT"), ["You cut up the meat and put it into the bowl."]);
+  assert.deepEqual([has(f, "BOWL_OF_WATER"), has(f, "COOKED_MEAT"), has(f, "UNCOOKED_STEW")], [0, 0, 1]);
+});
 
 test("a potato on an empty bowl wants water first", async (t) => {
   const f = cook(t, 0, ["BOWL", "POTATO"]);

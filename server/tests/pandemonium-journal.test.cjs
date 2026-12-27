@@ -188,7 +188,7 @@ test("each recorded stage sends its recorded page, struck-through parts included
 
 test("an unrecorded stage between two recorded ones shows the earlier stage's recorded page", (t) => {
   const f = H.actor(t, { at: [3050, 2966, 0] });
-  for (const [stage, recorded] of [[26, 24], [38, 36], [42, 40]]) {
+  for (const [stage, recorded] of [[26, 24], [32, 30], [38, 36], [42, 40]]) {
     quest().setStage(f.player, stage);
     assert.deepEqual(journal(f), PAGES.get(recorded), `stage ${stage}`);
   }

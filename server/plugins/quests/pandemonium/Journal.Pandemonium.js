@@ -3,10 +3,11 @@
  * Pandemonium's quest journal, as live sends it (RSProx rev 235: 3651 ticks 543, 730, 774, 1108 and 1352, and 3448
  * ticks 909, 971, 1017 and 1197; the journal opened at stages 10, 20, 22, 24, 30, 36 and 40). The OSRS Wiki has no
  * transcript of it.
- * Ours: a recorded page also stands for the unrecorded stages that share its step (8 with 10, 26 with 24, 34 and 38
- * with 36, 42 with 40). Stages 2-6, 12-18, 28, 32 and 44 on were never recorded: they show the struck parts live shows
- * later, then TSPS's earlier wording for the step (rewrapped), and the completed page strikes the recorded parts and
- * leaves out the last part, whose struck words no recording shows.
+ * Ours: a recorded page also stands for the unrecorded stages that share its step (8 with 10, 26 with 24, 32 with 30,
+ * 34 and 38 with 36, 42 with 40). Stages 2-6, 12-18, 28 and 44 on were never recorded: they show the struck parts
+ * live shows later, then TSPS's earlier wording for the step (rewrapped). From stage 46 on the pages leave out the
+ * cargo part (collected at Port Sarim, delivered to The Pandemonium), whose struck words no recording shows; stage 44
+ * says the cargo was delivered, and the completed page strikes the recorded parts.
  */
 const { page } = require("../JournalPage");
 
@@ -101,7 +102,6 @@ const PAGES = [
   [44, [...TO_JIM, "", "{I delivered Jim's Cargo to The Pandemonium. I should let [Jim{", "{know."]],
   [40, [...TO_JIM, CARGO_COLLECTED]],
   [34, [...TO_JIM, CARGO]],
-  [32, [...TO_STEVE, "", "{I should board my [Raft{ at The Pandemonium and sail to", "[Port Sarim{ to collect Jim's Cargo."]],
   [30, [...TO_STEVE, RAFT]],
   [28, [...TO_STEVE, "", "{I traded the Cup I found in exchange for a Raft. I should", "{gather a [hammer{ and a [saw{, board my Raft and build a", "[Cargo Hold{."]],
   [24, [JOB_DONE, SAIL_DONE, SALVAGE_DONE, STEVE_DONE, RIBS_DONE, BOAT]],

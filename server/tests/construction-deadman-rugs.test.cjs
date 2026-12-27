@@ -2,7 +2,9 @@
 //
 // Deadman rug as ordinary POH furniture.
 // Wiki: Deadman rug. Cache furniture row 5527; locs 54116/54115/54114.
-// rsprox.com has no recording of those locs or of Armageddon rug 29619.
+// rsprox 229/00263 t4761-t4768: Remove returns item 29619 once and the menu lists the Deadman rug
+// after the opulent rug, level 28, 4 bolts of cloth and the Armageddon rug.
+// rsprox 225/01579 t1026: locs 54114-54116 on rug spaces.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");

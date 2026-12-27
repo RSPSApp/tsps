@@ -1213,8 +1213,10 @@ Raging Echoes rug; the stair hotspot lists it after the staircases and before th
 The League hall rug space does not take it (cache `league_rug_hotspot`). Building fills that
 room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. The
 three locs follow the hotspot pieces: `54116` on the centre, `54115` on the edge, `54114` on the
-corner. Examine: "A rug adorned with the icon of Deadman." rsprox.com has no recording of locs
-54114-54116 or item 29619.
+corner. Examine: "A rug adorned with the icon of Deadman." rsprox 229/00263 t4761-t4768: Remove
+returns item 29619 once and the menu lists the Deadman rug after the opulent rug, level 28, 4
+bolts of cloth and the Armageddon rug; rsprox 225/01579 t1026: locs 54114-54116 on rug spaces.
+Wiki: deleting the room does not return the rug; no recording shows that case.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

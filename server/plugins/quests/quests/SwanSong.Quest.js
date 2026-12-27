@@ -43,7 +43,7 @@
  *   the shared door plugin, so the quest opens it by stepping the player across
  *   it (the tunnel hole next to it is the shared Agility shortcut).
  * - The battles are real owner-only spawns (8x sea troll 4308, fishing trolls
- *   4309/4310/4311, queen 4315); recording 976020 has seven trolls rising from
+ *   4309/4310/4311); recording 976020 has seven trolls rising from
  *   the sea in turn, which is not done here. In the eight-troll battle the Wise
  *   Old Man fights beside the player as an owner-only actor (swan_wom_ambush
  *   4306, on the battle side of the fence, the shared multinpc 4300 by the
@@ -67,10 +67,9 @@
  * - The nested "no hammer" jumps in Franklin's repair dialogue lost their target in
  *   the dump, so Franklin lends the hammer as soon as the sheets branch is chosen;
  *   Malignius takes every bone the player is carrying in one hand-in.
- * - The Sea Troll Queen waits off the colony's north shore on the real map once the final
- *   cutscene is over, where live fights her in the cutscene's copy with the Wise Old Man still on
- *   the ground; talking to Herman again at that stage offers the wiki's replay/teleport-to-her
- *   choice.
+ * - The Sea Troll Queen is fought in the final cutscene's copy of the colony, as recorded (Scenes.SwanSong.js,
+ *   Combat.SwanSong.js). Ours: leaving it, by the gate, a teleport, a logout or a death, ends the fight, and Herman's
+ *   replay/teleport-to-her choice (Wiki) starts it again with her at full health.
  * - Arnold's bank, trade and collect options and the colony poll booth and
  *   deposit box refuse in character while the quest runs (the transcript's
  *   variants); Malignius has no post-seed variant in the dump, so the standard
@@ -80,6 +79,7 @@
  */
 module.exports = function registerSwanSongQuest(api) {
   const createScenes = require("./Scenes.SwanSong");
+  const registerQueenCombat = require("./Combat.SwanSong");
   const { giveReward } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const {
@@ -155,7 +155,6 @@ module.exports = function registerSwanSongQuest(api) {
   const SEA_TROLL_65_NPC_ID = NpcIdentifiers.SEA_TROLL_2; // 4309
   const SEA_TROLL_87_NPC_ID = NpcIdentifiers.SEA_TROLL_3; // 4310
   const SEA_TROLL_101_NPC_ID = NpcIdentifiers.SEA_TROLL_4; // 4311
-  const SEA_TROLL_QUEEN_NPC_ID = NpcIdentifiers.SEA_TROLL_QUEEN; // 4315
 
   const MIST_RUNE_ITEM_ID = ItemIdentifiers.MIST_RUNE; // 4695
   const LAVA_RUNE_ITEM_ID = ItemIdentifiers.LAVA_RUNE; // 4699
@@ -234,10 +233,7 @@ module.exports = function registerSwanSongQuest(api) {
     { x: 2346, y: 3658, z: 0 },
     { x: 2340, y: 3660, z: 0 },
   ];
-  // "Emerges from the water" (Wiki), about the Quest Helper's 2347,3704: her five tiles then touch the shore (y 3701),
-  // so she can be meleed. She was put outside the gate (2345,3645), where neither the guide nor a player looks.
-  const SEA_TROLL_QUEEN_TILE = { x: 2345, y: 3702, z: 0 };
-  const QUEEN_SHORE_TILE = { x: 2347, y: 3699, z: 0 };
+  const QUEEN_SHORE_TILE = [2347, 3699, 0]; // Ours: where Herman's choice puts the player in front of her
   const COLONY_LANDING_TILE = { x: 2345, y: 3664, z: 0 };
   const GATE_TILE_SOUTH = { x: 2345, y: 3663, z: 0 }; // inside the colony
   const GATE_TILE_NORTH = { x: 2343, y: 3661, z: 0 }; // outside, by the tunnel hole
@@ -286,12 +282,16 @@ module.exports = function registerSwanSongQuest(api) {
   /** Sea-troll spawns per player, cleared on logout. */
   const BATTLE_TROLLS = new Map();
   const FISHING_TROLLS = new Map();
-  const QUEENS = new Map();
   const BATTLE_WOM = new Map();
   /** Battle trolls already counted, so a death seen twice counts once. */
   const COUNTED_TROLLS = new WeakSet();
 
-  const Cinema = createScenes(api, { recoveryAttribute: "quest.swan_song.scene" });
+  registerQueenCombat(api);
+  const Cinema = createScenes(api, {
+    recoveryAttribute: "quest.swan_song.scene",
+    queenDies: (player) => { if (quest.getStage(player) === STAGE_QUEEN) quest.setStage(player, STAGE_QUEEN_DEAD); },
+    queenBeaten: (player) => play(player, WISE_OLD_MAN_CHATHEAD, "finishing-up-after-killing-the-sea-troll-queen"),
+  });
 
   let quest;
 
@@ -1004,9 +1004,10 @@ module.exports = function registerSwanSongQuest(api) {
         return;
 
       case "JFCRQM": // The player is transported in front of the queen.
+        if (npcId !== HERMAN_NPC_ID || !talkMaySetOff(event)) return;
         event.handled = true;
-        ensureQueen(player);
-        moveToQueen(player);
+        event.end = true;
+        Cinema.queen(player, QUEEN_SHORE_TILE);
         return;
 
       case "RV_XI6": // Congratulations! Quest complete!
@@ -1497,34 +1498,14 @@ module.exports = function registerSwanSongQuest(api) {
   /** The final battle's cutscene. The queen is next from its start, so one who leaves it early finds her step at Herman's. */
   function playFinalBattle(player, resume) {
     quest.setStage(player, STAGE_QUEEN);
+    const showStage = () => player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
     player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, NATIVE_FINAL_CUTSCENE);
     Cinema.battle(player, {
-      lastLine: variantSteps(FINAL_CUTSCENE_VARIANT).at(-1).text.replace("[player name]", player.getUsername()),
-      over: (_, logout) => {
-        if (logout) return;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
-        if (quest.getStage(player) === STAGE_QUEEN) ensureQueen(player); // poison may have killed her meanwhile
-      },
+      line: variantSteps(FINAL_CUTSCENE_VARIANT).at(-1).text.replace("[player name]", player.getUsername()),
+      lastLine: showStage,
+      over: (_, logout) => { if (!logout) showStage(); },
       resume,
     });
-  }
-
-  function ensureQueen(player) {
-    if (QUEENS.has(player)) return;
-    const npc = api.spawnNpc({
-      id: SEA_TROLL_QUEEN_NPC_ID,
-      x: SEA_TROLL_QUEEN_TILE.x,
-      y: SEA_TROLL_QUEEN_TILE.y,
-      z: SEA_TROLL_QUEEN_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) QUEENS.set(player, npc);
-  }
-
-  function moveToQueen(player) {
-    player.moveTo(new Location(QUEEN_SHORE_TILE.x, QUEEN_SHORE_TILE.y, QUEEN_SHORE_TILE.z));
   }
 
   function handleNpcDeath(event) {
@@ -1532,13 +1513,6 @@ module.exports = function registerSwanSongQuest(api) {
     const killer = event?.killer?.isPlayer?.() ? event.killer : null;
     const player = killer ?? event?.npc?.getOwner?.() ?? null;
     if (!player) return;
-
-    if (event.npcId === SEA_TROLL_QUEEN_NPC_ID && quest.getStage(player) === STAGE_QUEEN) {
-      QUEENS.delete(player);
-      quest.setStage(player, STAGE_QUEEN_DEAD);
-      play(player, WISE_OLD_MAN_CHATHEAD, "finishing-up-after-killing-the-sea-troll-queen");
-      return;
-    }
 
     const fishing = FISHING_TROLLS.get(player);
     if (fishing) {
@@ -1568,9 +1542,6 @@ module.exports = function registerSwanSongQuest(api) {
     removeBattleWom(player);
     for (const npc of FISHING_TROLLS.get(player) ?? []) api.removeNpc(npc);
     FISHING_TROLLS.delete(player);
-    const queen = QUEENS.get(player);
-    if (queen) api.removeNpc(queen);
-    QUEENS.delete(player);
   }
 
   function handleLogin({ player }) {
@@ -1582,7 +1553,6 @@ module.exports = function registerSwanSongQuest(api) {
       ensureBattleWom(player);
     }
     if (stage === STAGE_INSIDE) player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
-    if (stage === STAGE_QUEEN) ensureQueen(player);
   }
 
   function handleLogout({ player }) {

@@ -45,6 +45,13 @@ steps until it is mended there.
 a variant neither recording plays has the transcript's words and the default presentation, but a whole sentence of four words or more
 that one of them also has, by the same side.
 
+**Ours, with no public recording:**
+
+- Every way out of a talk but a walk and another click. It ends when its player dies, teleports, is moved or is in a forced move, or when
+  another chat or window opens; what is still on screen does nothing then.
+- A craft's menu makes something only of the very grain and fur that were clicked, still in their slots.
+- The words of every refusal, reminder and talk the two runs did not have are the Wiki's.
+
 ## Runs
 
 ### 2026-10-30 · agent · claude-haiku-5-5

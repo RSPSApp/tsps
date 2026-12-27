@@ -42,7 +42,7 @@ for (const [name, [stage, at, items, who, first, last]] of Object.entries(TALKS)
       tick(f);
       await Promise.resolve();
     }
-    await until(f, says(last));
+    await until(f, (it) => it.boxes.at(-1)?.[4].startsWith(last));
     assert.deepEqual(once(f.boxes.filter(([, , , , words]) => words)), recorded(first, last));
   });
 }

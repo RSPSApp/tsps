@@ -13,6 +13,7 @@ module.exports = function registerARuffSituationQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const createTalks = require("../ruff/Talk.ARuffSituation");
 
   const PAGE = "A Ruff Situation";
   const WITH_THE_DOG = "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-with-the-stray-dog";
@@ -167,6 +168,7 @@ module.exports = function registerARuffSituationQuest(api) {
   const DEN_FLAGS = [15894, 15895, 15896];
   const scenes = new WeakMap(), routes = new WeakMap(), actionKeys = new WeakMap();
   const FADE_UID = (161 << 16) | 1;
+  const CREATE_SOUND = 2592, CREATE_ANIMATION = 8839;
   const WELCOME_PLAY_BUTTON_UID = (378 << 16) | 72;
   const pendingRecovery = new WeakMap();
 
@@ -288,6 +290,8 @@ module.exports = function registerARuffSituationQuest(api) {
     return Array.isArray(pages) && pages.some((page) => page?.page === PAGE);
   }
 
+  const talk = createTalks(api, PAGE);
+
   /** The variants the public recordings play, and the one whose heads main had from a capture that is not public (inherited). */
   const RECORDED_VARIANTS = new Set([
     "starting-off-talking-to-talia", "gertrude", "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog", "stray-dog-interacting-with-the-dog",
@@ -327,10 +331,12 @@ module.exports = function registerARuffSituationQuest(api) {
     return same && Boolean(step?.player) === !same.head && text.split(" ").length >= SENTENCE_WORDS ? same : null;
   }
 
-  /** Plays a variant of the page: `after` a step's id begins it past that step. */
-  function say(player, npcId, variant, { after = null } = {}) {
-    return startTranscript(api, player, npcId, PAGE, variant, (steps) =>
-      recordedSteps(variant, steps).slice(after === null ? 0 : steps.findIndex((step) => step.id === after) + 1));
+  /** Plays a variant of the page: `after` a step's id begins it past that step, `add` is played after its last; `there` is Talk's. */
+  function say(player, npcId, variant, { after = null, add = [], there } = {}) {
+    return talk.play(player, npcId, variant, { there, select: (steps) => {
+      const at = after === null ? -1 : steps.findIndex((step) => step.id === after);
+      return [...recordedSteps(variant, steps).slice(at + 1), ...add];
+    } }) !== null;
   }
 
   function later(key, ticks, callback) {
@@ -1108,9 +1114,13 @@ module.exports = function registerARuffSituationQuest(api) {
         // Only the second-puppy conversation may advance the hunt; otherwise the
         // reminder would skip the goblin trade.
         if (event.text === "The stray dog sniffs the air..." && quest.getStage(player) === STAGE_SECOND_PUPPY) {
-          event.handled = true; StatementDialogue.send(player, event.text, false);
-          const key = {}; actionKeys.set(player, key);
-          later(key, 3, () => { actionKeys.delete(player); setStage(player, STAGE_THIRD_SEARCH); beginRoute(player, "third"); player.getPacketSender().sendInterfaceRemoval(); });
+          // Keep the timed statement in the scoped conversation. Its guarded after runs only for this box.
+          event.box = { statement: true, holdTicks: 3, advance: true };
+          event.after = () => {
+            if (quest.getStage(player) !== STAGE_SECOND_PUPPY) return;
+            setStage(player, STAGE_THIRD_SEARCH);
+            beginRoute(player, "third");
+          };
         }
     }
   }
@@ -1135,68 +1145,45 @@ module.exports = function registerARuffSituationQuest(api) {
 
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
-    const pair = new Set([usedItemId, usedWithItemId]);
-    if (!pair.has(GRAIN_ITEM_ID) || ![...pair].some((itemId) => FUR_ITEM_IDS.has(itemId))) return;
+    const used = [{ id: usedItemId, slot: event.usedItemSlot }, { id: usedWithItemId, slot: event.usedWithItemSlot }];
+    for (const part of used) part.item = player.getInventory().getItems()[part.slot];
+    const grain = used.find(({ id }) => id === GRAIN_ITEM_ID), fur = used.find(({ id }) => FUR_ITEM_IDS.has(id));
+    if (!grain || !fur || !canCraft(player)) return;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_STUFFED_DOG || quest.getStage(player) > STAGE_TRADE) return;
-    if (hasItem(player, STUFFED_DOG_ITEM_ID)) {
-      startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, "stuffed-dog-trying-to-craft-another-stuffed-dog");
-      return;
-    }
-    if (!hasCraftItems(player)) {
-      startTranscript(
-        api,
-        player,
-        STRAY_DOG_NPC_ID,
-        PAGE,
-        "stuffed-dog-trying-to-make-the-stuffed-dog-with-one-or-more-items-missing"
-      );
-      return;
-    }
-    const furId = [...pair].find((itemId) => FUR_ITEM_IDS.has(itemId));
-    if (furId === FOX_FUR_ITEM_ID) {
-      api.sendMultiChatboxPrompt(
-        player,
-        "Which item would you like to craft?",
-        "Stuffed dog.",
-        () => craftStuffedDog(player, furId),
-        "Small meat pouch.",
-        () => sewMeatPouch(player, furId)
-      );
-      return;
-    }
-    api.sendMultiChatboxPrompt(
-      player,
-      "Craft a stuffed dog?",
-      "Yes.",
-      () => craftStuffedDog(player, furId),
-      "No.",
-      () => {}
-    );
+    if (hasItem(player, STUFFED_DOG_ITEM_ID)) return void say(player, STRAY_DOG_NPC_ID, "stuffed-dog-trying-to-craft-another-stuffed-dog");
+    if (!hasCraftItems(player)) return void say(player, STRAY_DOG_NPC_ID, "stuffed-dog-trying-to-make-the-stuffed-dog-with-one-or-more-items-missing");
+    const make = () => craftStuffedDog(player, grain, fur);
+    if (fur.id === FOX_FUR_ITEM_ID) {
+      talk.ask(player, STRAY_DOG_NPC_ID, "Which item would you like to craft?", [["Stuffed dog.", make], ["Small meat pouch.", () => sewMeatPouch(player, grain, fur)]]);
+    } else talk.ask(player, STRAY_DOG_NPC_ID, "Craft a stuffed dog?", [["Yes.", make], ["No.", () => {}]]);
   }
+
+  const canCraft = (player) => quest.getStage(player) >= STAGE_STUFFED_DOG && quest.getStage(player) <= STAGE_TRADE;
+
+  /** Whether the item clicked is still where it was. */
+  const inPlace = (player, { id, slot, item }) => item?.getId() === id && player.getInventory().getItems()[slot] === item;
 
   /** The fox fur menu's other choice: Crafting sews the pouch as a needle on the fur would. */
-  function sewMeatPouch(player, furId) {
-    api.emitCustomEvent("crafting:sew-pouch", { player, furId, handled: false });
+  function sewMeatPouch(player, grain, fur) {
+    talk.stop(player);
+    if (canCraft(player) && inPlace(player, grain) && inPlace(player, fur)) api.emitCustomEvent("crafting:sew-pouch", { player, furId: fur.id, handled: false });
   }
 
-  function craftStuffedDog(player, furId) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_STUFFED_DOG || stage > STAGE_TRADE || hasItem(player, STUFFED_DOG_ITEM_ID)) return;
+  function craftStuffedDog(player, grain, fur) {
+    if (!canCraft(player) || hasItem(player, STUFFED_DOG_ITEM_ID) || !inPlace(player, grain) || !inPlace(player, fur)) return;
     if (!hasCraftItems(player)) {
       player.sendMessage(
         "You do not have the required items to make a stuffed dog. You need grain, some fur, a needle and some thread."
       );
       return;
     }
-    player.getInventory().deleteNumber(GRAIN_ITEM_ID, 1);
-    player.getInventory().deleteNumber(furId, 1);
     // The recorded single craft leaves the needle and thread in the inventory.
+    for (const { slot } of [grain, fur]) player.getInventory().deleteAtSlot(slot, 1);
     player.getInventory().adds(STUFFED_DOG_ITEM_ID, 1);
-    player.performAnimation(new Animation(8839));
-    if (stage < STAGE_CRAFTED) setStage(player, STAGE_CRAFTED);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
-      STUFFED_DOG_ITEM_ID, "You create a stuffed dog. It will probably convince the goblins.")));
+    player.performAnimation(new Animation(CREATE_ANIMATION));
+    player.getPacketSender().sendSoundEffect(CREATE_SOUND, 1, 0);
+    if (quest.getStage(player) < STAGE_CRAFTED) setStage(player, STAGE_CRAFTED);
+    talk.showBox(player, new ItemStatementDialogue(0, STUFFED_DOG_ITEM_ID, "You create a stuffed dog. It will probably convince the goblins."));
   }
 
   // ==========================================================================
@@ -1242,6 +1229,7 @@ module.exports = function registerARuffSituationQuest(api) {
     cleanupScene(player, false); routes.delete(player);
     const key = actionKeys.get(player); if (key) TaskManager.cancelTasks(key); actionKeys.delete(player);
     controls(player, false); player.getPacketSender().closeSubInterface(FADE_UID);
+    talk.stop(player);
     removeAllTracked(player);
   }
 
@@ -1395,5 +1383,6 @@ module.exports = function registerARuffSituationQuest(api) {
   api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, handleWelcomeReady);
   api.onPlayerLogout(handleLogout);
   holdSceneClicks(api, (player) => scenes.has(player));
+  talk.register(); // after the quest's own line and action handlers
   api.onPlayerDisconnect(handleLogout);
 };

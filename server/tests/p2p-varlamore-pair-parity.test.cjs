@@ -236,19 +236,6 @@ test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three in
   assert.equal(p.varbits.get(15890),1); h.continueUntil(p,()=>p.text === "What's wrong? Have you caught their scent?"); assert.equal(h.quest.getStage(p),35);
 });
 
-test('Ruff first private rescue follows captured camera/pause/pickup and resumes automatically with a real puppy', async () => {
-  const h = harness('ARuffSituation'), p = player(); p.moveTo(new core.Location(3197,3414,0)); await ruff(p,h,35); driveRuff(h,p);
-  assert.equal(h.quest.getStage(p),40); h.tick(3);
-  assert.deepEqual(p.log.find(row=>row[0]==='sendCameraMoveTo'),['sendCameraMoveTo',3152,3451,400,{rate:232,rate2:100,heightRelative:false}]); h.tick(3);
-  h.continueUntil(p,()=>p.text==='Bark bark.'); assert.ok(p.log.some(row=>row[0]==='sendCameraMoveTo'&&row[1]===3152&&row[2]===3454&&row[4].rate===3)); p.manager.advance();
-  h.tick(5); assert.equal(p.text,''); h.tick(1); assert.equal(p.text,'Hey, is that one of your puppies?');
-  h.continueUntil(p,()=>p.text==='Woof woof!'); p.manager.advance(); h.tick(13);
-  assert.equal(p.text,'Uh oh! Big dog!'); h.continueUntil(p,()=>p.text==='Picklenose think Picklenose go now.'); p.manager.advance(); h.tick(2);
-  h.continueUntil(p,()=>p.text.startsWith('Yes of course')); p.manager.advance(); assert.equal(h.quest.getStage(p),40); h.tick(1); assert.equal(p.animations.at(-1),827); h.tick(1); assert.equal(h.quest.getStage(p),50); assert.equal(p.items.get(I.STRAY_PUPPY),1);
-  h.tick(4); assert.equal(p.getArea(),null); h.tick(2); assert.equal(p.blocked,false); assert.equal(p.text,'We arrived at the right time.');
-  h.continueUntil(p,()=>h.quest.getStage(p)===55); assert.equal(p.varbits.get(15897),0); assert.equal(p.configs.get(448),34601);
-});
-
 test('Ruff outlaw cameras preserve cycle/easing packets, actual combat pair, third puppy and all final shelter cameras/reward timing', async () => {
   const h = harness('ARuffSituation'), p = player(); p.items.set(I.STRAY_PUPPY,1); p.items.set(I.STRAY_PUPPY_2,1);
   p.moveTo(new core.Location(3132,3436,0)); await ruff(p,h,80); driveRuff(h,p); assert.equal(h.quest.getStage(p),85); h.tick(6);
@@ -294,24 +281,6 @@ test('Ruff old completed saves migrate to120 without reward duplication; lost qu
   assert.equal(drop.handled,true); assert.equal(q.items.get(I.STRAY_PUPPY),0); assert.equal(q.varbits.get(15894),1);
   const puppy=h.npcs.findLast(n=>!n.removed&&n.id===16515); assert.ok(puppy);
   h.namedNpcs.get('Stray puppy')['Pick-up']({player:q,npc:puppy,npcId:16515}); assert.equal(q.items.get(I.STRAY_PUPPY),1); assert.equal(q.varbits.get(15894),0);
-});
-
-test('Ruff logout cancels delayed puppy award/camera movement and relog restarts the earned scene safely', async () => {
-  const h=harness('ARuffSituation'), p=player(); p.moveTo(new core.Location(3148,3455,0)); await ruff(p,h,40); h.tick(6);
-  const event={player:p,npcId:16504,stepId:'sZmmAX',pages:[{page:'A Ruff Situation'}]}; h.emit('npc-dialogue:action',event); h.tick(1);
-  h.hooks.onPlayerLogout.forEach(fn=>fn({player:p})); const cameraCount=p.log.filter(r=>r[0].startsWith('sendCamera')).length;
-  h.tick(30); assert.equal(p.items.get(I.STRAY_PUPPY),undefined); assert.equal(p.blocked,false); assert.equal(p.log.filter(r=>r[0].startsWith('sendCamera')).length,cameraCount);
-  h.hooks.onPlayerLogin[0]({player:p}); h.emit('player:bootstrap-complete',{player:p}); for(const callback of h.buttons.get((378<<16)|72) ?? []) callback({player:p}); await Promise.resolve(); h.tick(6); assert.equal(p.text,'Grrrrr...'); assert.equal(h.quest.getStage(p),40);
-});
-
-test('Ruff full-inventory rescue retries without losing the puppy; interrupted completed barter still exposes the second puppy', async () => {
-  const h=harness('ARuffSituation'), p=player(); p.moveTo(new core.Location(3148,3455,0)); await ruff(p,h,40); h.tick(6); p.full=true;
-  h.emit('npc-dialogue:action',{player:p,npcId:16504,stepId:'sZmmAX',pages:[{page:'A Ruff Situation'}]}); h.tick(2);
-  assert.equal(h.quest.getStage(p),40); assert.equal(p.blocked,false); assert.equal(p.items.get(I.STRAY_PUPPY),undefined);
-  p.full=false; h.namedNpcs.get('Stray dog').Interact({player:p,npcId:16504}); h.tick(6); assert.equal(p.text,'Grrrrr...');
-  const q=player(); await ruff(q,h,66); assert.equal(h.quest.getStage(q),70);
-  const second=h.npcs.findLast(n=>!n.removed&&n.id===16516); assert.ok(second); h.namedNpcs.get('Stray puppy')['Pick-up']({player:q,npc:second,npcId:16516}); assert.ok(q.text.startsWith("They're finally gone")); q.manager.advance(); h.tick(1);
-  assert.equal(h.quest.getStage(q),75); assert.equal(q.items.get(I.STRAY_PUPPY_2),1);
 });
 
 test('Ruff desktop recovery waits for the real Welcome Play root swap before mounting fade, actors, camera and dialogue', async () => {

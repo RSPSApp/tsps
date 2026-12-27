@@ -55,13 +55,6 @@ nor 15898 set. While a pet is out they stay the pet's, for the client gives a pe
 recording has a pet out). She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
 talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
 
-**Limits of this part.** Other private scenes, combat, hand-in and public shelter are still main's.
-A player who leaves the talk after the third rescue is at stage 105. Clicking the dog then only gives her two reminder lines, and Talia
-starts the walk to the shelter again, so the route does not stall. The uninterrupted route test credits both kills directly.
-The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
-The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
-The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
-
 **The dog's walks** (den: A t2267, B t615; Cooks' Guild: A t2393, B t732; outlaws: A t2974, B t1293). From the tick her stage
 comes on she looks round every third tick. She makes her near sound twice ("Whine" to the den, "Sniff sniff" after), then
 runs a leg. At each stop, a player within 3 tiles gets the near sound and she sets off three ticks later; one further off gets
@@ -70,6 +63,31 @@ later (two at the Cooks' Guild). `server/tests/helpers/a-ruff-situation-walks.cj
 the Cooks' Guild a banker (16525) and a guard (16526) of the player's own mind her: 1, 3 and 7 ticks after her sniff at
 3182,3440, and 1 and 3 after the one at 3165,3463. The guard is by the bank at stages 15 to 30 and about it from 35 to 100, as the
 cache's NPCs 16491 and 16492 turn on the quest's varbit.
+
+**Scenes.** Ticks from the first, dark one.
+
+| Scene | Player moved | Actors | Camera | Light | First line | Recorded |
+| --- | --- | --- | --- | --- | --- | --- |
+| The first puppy | 2 | 2 | 3 | 5 | 6 | A t2521, B t860 |
+
+Busy begins at dark. On normal completion it clears at the scroll. An interruption after the last line awards early and defers the scroll for this session only. Logout loses that presentation.
+
+A puppy is in the pack two ticks after its line closes; it is dark two ticks later and the real map comes two after that.
+
+**Where the recordings differ: the light.** After the real map the light, and the line with it, comes two ticks on in A and three in B:
+
+| After | Real map | Client has built it | Light |
+| --- | --- | --- | --- |
+| the first puppy | A t2585, B t922 | A t2587, B t924 | A t2587, B t925 |
+
+So a puppy's next line is six ticks after it is in the pack in A and seven in B. Both clients report their map at +2. The reason for the extra tick in B is unknown. The server keeps a fixed +2 fallback and reads no map completion event.
+
+**Limits of this part.** The outlaws', rescue and shelter scenes, combat, hand-in and public shelter are still main's.
+A player who leaves the talk after the third rescue is at stage 105. Clicking the dog then only gives her two reminder lines, and Talia
+starts the walk to the shelter again, so the route does not stall. The uninterrupted route test credits both kills directly.
+The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
+The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
+The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
 
 **Ours, with no public recording:**
 
@@ -82,6 +100,10 @@ cache's NPCs 16491 and 16492 turn on the quest's varbit.
 - At stage 66 the goblins resume after the gift. Before the fourth tick of the fade, interruption leaves the gift resumable. Once the goblins have left, the puppy is available.
   A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
 - How often she barks for a player who stays away: every 12 ticks.
+- A full pack: the puppy stays, and the scene plays again.
+
+**Not sent:** clientscripts 5931 and 4871.
+The scenes play on the real map's tiles, in an area of the player's own, where live plays them in a copy of the map.
 
 ## Runs
 

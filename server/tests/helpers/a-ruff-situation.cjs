@@ -47,6 +47,13 @@ function actor(t, { stage = 0, at: tile = SHELTER, items = [], attributes = {}, 
     assert.equal(typeof real, "function", name);
     target[name] = function (...args) { write(...args); return real.apply(this, args); };
   };
+  // The harness resets update flags immediately after flushClient. Read the real player view before that reset.
+  const session = f.player.getSession();
+  spy(session, "flushClient", () => {
+    if (!f.player.getUpdateFlag().flagged(core.Flag.FACE_POSITION)) return;
+    const tile = f.player.getPositionToFace();
+    if (tile) note("face", session.createPlayerView(f.player).faceDirection, tile.getX(), tile.getY());
+  });
   spy(sender, "sendSoundEffect", (id) => note("synth", id));
   spy(sender, "sendAreaSound", (id, x, y, z, loops, delay, range) => {
     note("sound", id, x, y);

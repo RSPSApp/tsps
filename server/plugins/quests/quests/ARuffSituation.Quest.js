@@ -13,6 +13,7 @@ module.exports = function registerARuffSituationQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const { onTheWay, aboard } = require("../../world/Landing");
   const createTalks = require("../ruff/Talk.ARuffSituation");
   const createWalks = require("../ruff/Walk.ARuffSituation");
   const createScenes = require("../ruff/Scenes.ARuffSituation");
@@ -134,10 +135,6 @@ module.exports = function registerARuffSituationQuest(api) {
   const HAS_SPACE_SPANIEL_CONDITION_ID = "XjUT9d";
 
   // Action/message step ids on the page.
-  const PUPPY_APPEARS_STEP = "FcFo5X";
-  const PUPPY_APPROACHES_STEP = "0JYuUr";
-  const GOBLIN_RUNS_STEP = "9rWUTo";
-  const FIRST_PUPPY_PICKUP_STEP = "sZmmAX";
   const GIVE_STUFFED_DOG_STEP = "dsJOoa";
   const SHOW_STUFFED_DOG_STEP = "DvzVkW";
   const GOBLINS_LEAVE_STEP = "AsGBaf";
@@ -311,7 +308,10 @@ module.exports = function registerARuffSituationQuest(api) {
     ready: (player) => talk.settled(player) && talk.free(player) && !scenes.has(player) && !cutscenes.in(player),
     ended: walkEnded,
   });
-  const cutscenes = createScenes(api, talk, { broken: sceneBroken, goblinsGone });
+  const cutscenes = createScenes(api, talk, {
+    placed: scenePlaced, broken: sceneBroken, takePuppy: givePuppy, rescued, outOf: syncNpcs, next: afterScene, steps: recordedSteps,
+    goblinsGone,
+  });
 
   /** The variants the public recordings play, and the one whose heads main had from a capture that is not public (inherited). */
   const RECORDED_VARIANTS = new Set([
@@ -412,7 +412,7 @@ module.exports = function registerARuffSituationQuest(api) {
     }
   }
   const SCENE_VARIANTS = {
-    first: "cutscene", outlaws: "looking-for-the-third-puppy-cutscene",
+    outlaws: "looking-for-the-third-puppy-cutscene",
     rescue: "looking-for-the-third-puppy-after-killing-the-outlaws",
     shelter: "looking-for-the-third-puppy-back-at-the-shelter",
   };
@@ -424,27 +424,22 @@ module.exports = function registerARuffSituationQuest(api) {
       return recordedSteps(variant, steps).slice(index + 1);
     });
   }
-  function beginScene(player, name) {
+  function beginStagedScene(player, name) {
     if (scenes.has(player)) return;
     if (name === "shelter" && !PUPPIES.every(id => hasItem(player, id))) {
       say(player, STRAY_DOG_NPC_ID, "looking-for-the-third-puppy-talking-to-the-stray-dog-with-the-puppies"); return;
     }
     walks.stop(player); removeTracked(player, "dog");
-    const returnTo = name === "first" ? new Location(3148, 3455, 0)
-      : name === "outlaws" ? new Location(3136, 3469, 0)
+    const returnTo = name === "outlaws" ? new Location(3136, 3469, 0)
       : name === "rescue" ? new Location(3136, 3475, 0) : new Location(3041, 3458, 0);
     const scene = { player, name, returnTo, actors: new Map(), area: null };
     scenes.set(player, scene);
-    setStage(player, { first: STAGE_FIRST_SCENE, outlaws: STAGE_OUTLAW_SCENE, rescue: STAGE_RESCUE, shelter: STAGE_SHELTER }[name]);
+    setStage(player, { outlaws: STAGE_OUTLAW_SCENE, rescue: STAGE_RESCUE, shelter: STAGE_SHELTER }[name]);
     controls(player, true); closeSideTabs(player); freeze(player);
     if (name !== "rescue") fade(player, true);
     const place = () => {
       scene.area = new DogScene(player); scene.area.enter(player); player.moveTo(returnTo);
-      if (name === "first") {
-        spawnSceneActor(scene, "dog", 16530, 3148, 3456);
-        spawnSceneActor(scene, "goblin", 16534, 3136, 3449);
-        spawnSceneActor(scene, "puppy", 16531, 3136, 3450);
-      } else if (name === "outlaws") {
+      if (name === "outlaws") {
         player.moveTo(new Location(3136, 3464, 0));
         spawnSceneActor(scene, "dog", 16530, 3136, 3465);
         spawnSceneActor(scene, "puppy", 16533, 3137, 3476);
@@ -463,7 +458,6 @@ module.exports = function registerARuffSituationQuest(api) {
     };
     const setCamera = () => {
       player.getPacketSender().sendCameraUnlock(false);
-      if (name === "first") camera(player, [3152, 3451, 400], [3148, 3456, 250]);
       if (name === "outlaws") camera(player, [3132, 3470, 600], [3137, 3476, 600]);
       if (name === "rescue") camera(player, [3131, 3476, 500], [3137, 3476, 600]);
       if (name === "shelter") camera(player, [3044, 3461, 500], [3038, 3458, 350]);
@@ -526,6 +520,48 @@ module.exports = function registerARuffSituationQuest(api) {
   // ==========================================================================
   // Scenes and walks: what they do to the quest
   // ==========================================================================
+
+  /** Begins a scene; false for a player who is not free for it. */
+  function beginScene(player, name) {
+    if (name !== "first") { beginStagedScene(player, name); return true; }
+    if (scenes.has(player) || cutscenes.in(player)) return true;
+    if (!cutscenes.start(player, name)) return false;
+    walks.stop(player);
+    setStage(player, STAGE_FIRST_SCENE);
+    syncNpcs(player);
+    return true;
+  }
+
+  /** Begins it now, or once what is open has gone, if the quest is still at the same stage. */
+  function beginSceneWhenFree(player, name) {
+    const sameTrip = onTheWay(player), sameTile = aboard(player);
+    if (beginScene(player, name)) return;
+    const stage = quest.getStage(player);
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, {}, false); }
+      execute() {
+        if (!player.isRegistered() || quest.getStage(player) !== stage) return this.stop();
+        if (!sameTrip() || !sameTile() || !talk.settled(player)) {
+          if (name === "rescue" && stage === STAGE_OUTLAWS) setStage(player, STAGE_RESCUE);
+          return this.stop();
+        }
+        if (beginScene(player, name)) this.stop();
+      }
+    })());
+  }
+
+  function scenePlaced(player, name) {
+    syncNpcs(player);
+  }
+
+  function rescued(player) {
+    setStage(player, STAGE_FIRST_PICKUP);
+    setStage(player, STAGE_FIRST_SAFE);
+  }
+
+  function afterScene(player, name, there) {
+    say(player, STRAY_DOG_NPC_ID, "cutscene-after-the-cutscene", { there });
+  }
 
   function goblinsGone(player) {
     player.setAttribute(GOBLINS_LEFT_ATTRIBUTE, true);
@@ -599,6 +635,9 @@ module.exports = function registerARuffSituationQuest(api) {
     if (speaker === "Stray puppy" || (scene && !recorded && ["Picklenose", "Stray dog", "Stray Dog"].includes(speaker))) {
       event.skip = true; return;
     }
+    // The new scenes have these said themselves.
+    if (step?.presentation === "overhead" && cutscenes.in(player)) { event.skip = true; return; }
+    cutscenes.line(event);
     const with_ = event.before, stage = quest.getStage(player);
     const show = (run) => { event.before = () => { run(); with_?.(); }; };
     if (speaker === "Talia" && text.startsWith("What we really need is someone worldly") && stage === 0) show(() => {
@@ -615,7 +654,6 @@ module.exports = function registerARuffSituationQuest(api) {
       beginWalk(player, "cook");
     });
     if (text === "... Then a needle and thread to put it together...") show(() => setStage(player, STAGE_STUFFED_DOG));
-    if (scene?.name === "first" && text === "Bark bark.") event.before = () => camera(player, [3152, 3454, 400], [3145, 3456, 380], { rate: 3, rate2: 30 });
     if (scene?.name === "outlaws" && text === "Look what we got 'ere.") event.before = () => camera(player, [3128, 3476, 400], null, { cycles: 210, easing: "ease_in_out_sine", ignoreTerrain: true });
     if (scene?.name === "outlaws" && text === "You'll 'av to take 'em from us.") event.after = () => {
       cleanupScene(player); setStage(player, STAGE_OUTLAWS);
@@ -694,7 +732,7 @@ module.exports = function registerARuffSituationQuest(api) {
   function syncDog(player, stage) {
     if (scenes.has(player)) return;
     const tile = dogTileFor(player, stage), existing = tracked(player).get("dog");
-    if (!tile) {
+    if (!tile || cutscenes.hasDog(player)) {
       walks.stop(player);
       removeTracked(player, "dog");
       setFollowerVarp(player, null);
@@ -1106,26 +1144,9 @@ module.exports = function registerARuffSituationQuest(api) {
     if (!isQuestPage(event.pages)) return;
     const { player, stepId } = event, scene = scenes.get(player);
     if (event.kind === "message") event.box = { statement: true };
+    if (cutscenes.direct(event)) return;
     if (Object.hasOwn(FOUND_STEPS, stepId)) return markInspected(player, FOUND_STEPS[stepId]);
     switch (stepId) {
-      case PUPPY_APPEARS_STEP:
-        event.handled = true; scene?.actors.get("puppy")?.forceChat("Yelp!");
-        return pauseScene(event, 6);
-      case PUPPY_APPROACHES_STEP:
-        event.handled = true;
-        scene?.actors.get("puppy")?.getMovementQueue().addSteps(new Location(3147, 3456, 0));
-        scene?.actors.get("goblin")?.getMovementQueue().addSteps(new Location(3144, 3456, 0));
-        later(scene, 3, () => scene?.actors.get("goblin")?.forceChat("Get back 'ere!"));
-        return pauseScene(event, 13);
-      case GOBLIN_RUNS_STEP:
-        event.handled = true; scene?.actors.get("goblin")?.getMovementQueue().addSteps(new Location(3135, 3440, 0));
-        return pauseScene(event, 2);
-      case FIRST_PUPPY_PICKUP_STEP:
-        event.handled = true;
-        return pickupAfterPause(event, 0, () => {
-          setStage(player, STAGE_FIRST_PICKUP); setStage(player, STAGE_FIRST_SAFE);
-          leaveScene(player, 4, () => say(player, STRAY_DOG_NPC_ID, "cutscene-after-the-cutscene"));
-        });
       case SHOW_STUFFED_DOG_STEP:
         event.box = { items: [STUFFED_DOG_ITEM_ID] };
         return;
@@ -1262,7 +1283,7 @@ module.exports = function registerARuffSituationQuest(api) {
     syncNpcs(player);
     // Login bootstrap and desktop Welcome both replace the root, clearing early scene UI.
     // Match WelcomeScreen's bypasses; only resume once the final gameframe is mounted.
-    pendingRecovery.set(player, { waitForWelcome: !(isNewAccount
+    pendingRecovery.set(player, { trip: onTheWay(player), tile: aboard(player), waitForWelcome: !(isNewAccount
       || api.core.Wilderness.isInLocation(player.getLocation()) || player.getAttribute("mobile-client") === true) });
     refreshQuestList(player);
   }
@@ -1273,7 +1294,7 @@ module.exports = function registerARuffSituationQuest(api) {
     queueMicrotask(() => {
       if (pendingRecovery.get(player) !== pending) return;
       pendingRecovery.delete(player);
-      resumeRecovery(player);
+      if (pending.trip() && pending.tile() && talk.settled(player)) resumeRecovery(player);
     });
   }
   function handleBootstrap({ player }) { scheduleRecovery(player, false); }
@@ -1281,7 +1302,7 @@ module.exports = function registerARuffSituationQuest(api) {
   function resumeRecovery(player) {
     const stage = quest.getStage(player);
     if (Object.hasOwn(ON_A_WALK, stage)) beginWalk(player, ON_A_WALK[stage][0]);
-    else if (stage === STAGE_FIRST_SCENE) beginScene(player, "first");
+    else if (stage === STAGE_FIRST_SCENE && cutscenes.stranded(player, "first")) beginSceneWhenFree(player, "first");
     else if (stage === STAGE_OUTLAW_SCENE) beginScene(player, "outlaws");
     else if (stage === STAGE_RESCUE) beginScene(player, "rescue");
     else if (stage === STAGE_SHELTER || stage === STAGE_FINAL_SCENE) beginScene(player, "shelter");

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The first puppy's scene has the recorded ticks, tiles, camera, animations and sounds. It ends with nothing left on a player who is taken away, and plays again from its dog (ours). No status change.",
+  "implementedIn": []
+}

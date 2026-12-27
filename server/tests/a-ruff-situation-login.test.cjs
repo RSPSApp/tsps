@@ -12,6 +12,7 @@ let I, core;
 before(async () => { ({ I, core } = await X.setup()); });
 after(h.teardown);
 const api = () => h.PM.createApi("RuffLogin");
+const bootstrap = (f) => api().emitCustomEvent("player:bootstrap-complete", { player: f.player });
 const play = (f) => X.send(f, { type: "widget_action", widgetId: (378 << 16) | 72, groupId: 378, childId: 72, buttonNum: 1, slot: -1, itemId: -1 });
 const settle = async (f) => { await Promise.resolve(); tick(f); };
 
@@ -21,6 +22,23 @@ test("an old completed save is complete, and not rewarded again", (t) => {
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   assert.deepEqual([h.stage(f), f.player.getAttribute("quest.points"), crafting()], [120, 9, before_]);
 });
+
+/** Stage -> what is taken up at the login: the scene's first line, or the dog walking. */
+const recoveryTile = (stage) => ({ 40: X.COOKS, 85: X.CAMP, 95: X.RESCUE, 110: X.SHELTER })[stage];
+const RESUMED = { 40: "Grrrrr..." };
+for (const [stage, words] of Object.entries(RESUMED)) {
+  test(`stage ${stage}: the scene waits for the welcome screen's Play, then plays from its start`, async (t) => {
+    const f = actor(t, { stage: Number(stage), at: recoveryTile(stage) });
+    bootstrap(f);
+    await settle(f);
+    tick(f, 10);
+    assert.equal(varbit(f, X.BUSY), 0, "nothing behind the welcome screen");
+    await play(f);
+    await settle(f);
+    assert.equal(varbit(f, X.BUSY), 1);
+    await until(f, says(words));
+  });
+}
 
 test("a walk goes on from its start after a login", async (t) => {
   for (const [stage, tile, at] of [[20, [3180, 3419], X.BANK], [35, [3198, 3421], X.DEN], [80, [3129, 3441], X.GOBLINS]]) {
@@ -102,3 +120,24 @@ test("the two abandoned review flags survive JSON without changing the quest", (
   assert.equal(h.stage(again), 0);
   assert.equal(varbit(again, 15911), 0);
 });
+
+for (const stage of [40]) {
+  test(`stage ${stage}: Play leaves a relocated save alone and a deferred scene cannot follow a move`, async () => {
+    for (const away of [true, false]) await each(async (t) => {
+      const from = actor(t, { at: away ? X.LUMBRIDGE : recoveryTile(stage), items: stage === 110 ? X.PUPPIES() : [] });
+      const f = X.relog(t, from, { [VERSION]: 1, [KEYS.stage]: stage });
+      if (!away) f.player.getBank(0).open();
+      await play(f);
+      await settle(f);
+      if (!away) {
+        f.player.moveTo(new core.Location(...X.LUMBRIDGE));
+        f.player.getPacketSender().sendInterfaceRemoval();
+      }
+      tick(f, 15);
+      assert.deepEqual(X.at(f), X.LUMBRIDGE.slice(0, 2));
+      assert.equal(h.stage(f), stage);
+      assert.equal(f.log.filter(([, kind]) => kind === "fade").length, 0);
+      free(f, "relocated");
+    });
+  });
+}

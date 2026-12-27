@@ -2875,7 +2875,7 @@ test("a course mark picked up finishes a lap only when agility:mark-taken says s
     getItem: () => ({ getId: () => MARK_OF_GRACE }), getgoesGlobal: () => false, getDespawnDelay: () => 1000,
     getPosition: () => new Location(3098, 3281, 3),
   };
-  // The mark freed to the inventory (ItemOnGroundManager's "ground-items:taken"); a click that took nothing sends none.
+  // The mark credited to the inventory (ItemOnGroundManager's "ground-items:taken"); a click that took nothing sends none.
   const taken = (groundItem = mark, source = "pickup") => hooks.listeners["ground-items:taken"]({ player, groundItem, source, itemId: MARK_OF_GRACE, amount: 1 });
   assert.equal(hooks.pickup, undefined, "clicking a mark pays nothing before the pickup succeeds");
   hooks.events.length = 0;

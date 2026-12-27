@@ -74,11 +74,11 @@ const clickDig = async (f) => {
   await f.connection.dispatch([{ type: "npc_option", index: pet.getIndex(), clickType }]);
 };
 const dig = async (f) => { await clickDig(f); tick(f, 2); };
-const call = async (f) => {
+const pressCall = async (f) => {
   const widgetId = core.CacheDefinitions.getComponentId("wornitems:call_follower");
   await f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 }]);
-  tick(f);
 };
+const call = async (f) => { await pressCall(f); tick(f); };
 
 const texts = (f) => f.messages.map((message) => message.text ?? message);
 /** The dog dug on `here`, its animation and line on one tick. */
@@ -282,3 +282,116 @@ test("another player's Bloodhound digs nothing", async (t) => {
   assert.deepEqual(f.dog, []);
   assert.deepEqual(spot(f.player.getLocation()), spot(f.spot));
 });
+
+/**
+ * The NPCs a player's client has, by index, read from the NPC_INFO packets their session is sent, with what the last
+ * one did with each ("walk" covers a run) and that packet's bytes. The update blocks follow the list in it.
+ */
+function watchNpcs(player) {
+  const view = { npcs: new Map(), packet: Buffer.alloc(0) };
+  const session = player.getSession(), send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => {
+    if (packet[0] === 21) readNpcInfo(view, packet.subarray(3));
+    return send(packet);
+  };
+  return view;
+}
+
+function readNpcInfo(view, payload) {
+  const large = (payload[4] & 1) === 1, crossFloor = (payload[4] & 2) !== 0;
+  const base = { x: payload.readUInt16BE(5), y: payload.readUInt16BE(7) };
+  const data = payload.subarray(11);
+  let bit = 0;
+  const bits = (count) => {
+    let value = 0;
+    for (; count > 0; count--, bit++) value = value * 2 + ((data[bit >> 3] >> (7 - (bit & 7))) & 1);
+    return value;
+  };
+  const signed = (count) => { const value = bits(count); return value >= 1 << (count - 1) ? value - (1 << count) : value; };
+  const had = view.npcs, order = [...had.keys()];
+  assert.equal(bits(8), order.length, "the packet and the client agree on what is in view");
+  view.npcs = new Map();
+  view.packet = payload;
+  for (const index of order) {
+    const kind = bits(1) ? bits(2) : -1;
+    if (kind === 3) continue; // gone, or put back below
+    if (kind === 1) bits(4);
+    if (kind === 2) bits(bits(1) ? 7 : 4);
+    view.npcs.set(index, { ...had.get(index), how: kind > 0 ? "walk" : "still" });
+  }
+  for (let index = bits(16); index !== 0xffff; index = bits(16)) {
+    bits(1);
+    if (bits(1)) bits(32);
+    const jump = bits(1);
+    const dy = signed(large ? 8 : 5), dx = signed(large ? 8 : 5);
+    bits(3);
+    bits(16);
+    if (crossFloor) bits(2);
+    view.npcs.set(index, { x: base.x + dx, y: base.y + dy, how: jump ? "jump" : "add" });
+  }
+}
+
+/** Whole World.process ticks, the clicking player's packets acting in their own turn as in the server. */
+function live(t, offset) {
+  const step = coordinate();
+  const f = mediumActor(t, step, [1, 0]);
+  f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets(), () => false, () => []);
+  const other = h.actor(t, { at: spot(at(f.spot, 0, 2)) });
+  f.views = [watchNpcs(f.player), watchNpcs(other.player)];
+  // The harness adds players straight to the world; a login wakes the map round them, which this stands in for.
+  core.World.refreshActiveRegions();
+  // The dog is put where the test wants it, by way of further off, so both clients are told its tile.
+  for (const place of [at(f.spot, 5, 5), at(f.spot, ...offset)]) {
+    f.pet.setLocation(place);
+    core.World.process();
+  }
+  f.pet.setFollowing(f.player);
+  return f;
+}
+
+/** On the click's tick both clients have the dog on the player's tile, not stepping, with its dig and its line. */
+const seenDigging = (f) => {
+  const pet = dog(f);
+  for (const [who, view] of [["the owner", f.views[0]], ["another player", f.views[1]]]) {
+    const shown = view.npcs.get(pet.getIndex());
+    assert.ok(shown, `${who} has the dog`);
+    assert.deepEqual([shown.x, shown.y], spot(f.spot).slice(0, 2), `${who} sees it on the player's tile`);
+    assert.notEqual(shown.how, "walk", `${who} sees it stand there`);
+    assert.ok(view.packet.includes("Ruff ruff!"), `${who} is sent its line`);
+    assert.ok(view.packet.includes(Buffer.from([DOG_DIG >> 8, DOG_DIG & 255, 0])), `${who} is sent its dig`);
+  }
+};
+
+for (const [name, press] of [["Dig", clickDig], ["Call follower", pressCall]]) {
+  for (const [where, offset] of [["under the player", [0, 0]], ["one tile off", [1, 0]], ["two tiles off", [2, 0]], ["ten tiles off", [-10, -3]]]) {
+    test(`${name} with the dog ${where}: both players are shown the dig on the click's tick`, async (t) => {
+      const f = live(t, offset);
+      await press(f);
+      core.World.process();
+      assert.equal(held(f, medium).completed, 2);
+      seenDigging(f);
+      assert.equal(f.pet.getFollowing(), f.player);
+      core.World.process();
+      assert.equal(f.views[0].npcs.get(f.pet.getIndex()).how, "walk", "it steps off the tick after, as live (rsprox 241/911415)");
+      assert.equal(f.pet.getLocation().getDistance(f.player.getLocation()), 1);
+    });
+  }
+}
+
+for (const [where, leave] of [
+  ["on another floor", (f) => f.pet.setLocation(at(f.spot, 1, 0, 1))],
+  ["in another instance", (f) => new core.PrivateArea([new core.Boundary(f.spot.getX() - 8, f.spot.getX() + 8, f.spot.getY() - 8, f.spot.getY() + 8, 0)]).add(f.pet)],
+]) {
+  test(`Call follower with the dog left ${where}: both players are shown the dig`, async (t) => {
+    const f = live(t, [1, 0]);
+    f.pet.setFollowing(null);
+    leave(f);
+    core.World.process();
+    await pressCall(f);
+    core.World.process();
+    t.after(() => core.World.getNpcs().remove(dog(f)));
+    assert.equal(held(f, medium).completed, 2);
+    assert.notEqual(dog(f), f.pet);
+    seenDigging(f);
+  });
+}

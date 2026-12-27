@@ -2323,7 +2323,8 @@ function showPetDig(player, npc) {
     replaceFollowerNpc(player, npc, npc.getId(), getPetByNpcId(npc.getId()).itemId, here.clone());
     npc = player.getAttribute(CURRENT_PET_ATTRIBUTE);
   } else if (!npc.getLocation().equals(here)) {
-    npc.moveTo(here.clone());
+    // A telejump keeps it in view: a moveTo drops it from every client for the tick, dig and line unseen.
+    npc.telejump(here.clone());
     npc.setMobileInteraction(player);
   }
   npc.performAnimation(new Animation(pluginApi.core.CacheDefinitions.getSeqId("dog_update_dig_small") ?? DOG_DIG));

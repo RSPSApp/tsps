@@ -63,7 +63,6 @@
  */
 module.exports = function registerPathOfGlouphrieQuest(api) {
   const {
-    ActionDialogue,
     Animation,
     Area,
     Boundary,
@@ -74,7 +73,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
-    MultiChatboxPrompt,
     MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
@@ -90,8 +88,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
-  const { aboard } = require("../../world/Landing");
   const { createTalks } = require("../pathofglouphrie/Talk.PathOfGlouphrie");
+  const { createBowl } = require("../pathofglouphrie/Bowl.PathOfGlouphrie");
 
   const PAGE = "The Path of Glouphrie";
   const GOLRIE_PAGE = "Golrie";
@@ -401,6 +399,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     },
   });
   const talks = createTalks(api);
+  const bowl = createBowl(api, talks, { seed: CRYSTAL_CHIME_SEED_ITEM_ID, chime: CRYSTAL_CHIME_ITEM_ID, examined: bowlExamined, made: chimeMade });
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
@@ -1015,79 +1014,32 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     playVariant(player, HAZELMERE_NPC_ID, TREE_CHIME_VARIANT);
   }
 
-  // rsprox 1694 t3022-t3032 (main game, rev 226).
-  const BOWL_INSPECT_TEXT = "It's a beautiful and elegant-looking crystal bowl, much like the one in Brimstail's cave. " +
-    "Every now and again you're sure you can hear the bowl resonate with sounds echoing around the cave.";
-  const CHIME_PROMPT = "Use the bowl to create a crystal chime?";
-  const CHIME_TEXT = "With the help of the crystal bowl, you sing a beautiful song and shape the crystals.";
-  const CHIME_SING_SEQ = 8459;
-  const CHIME_SING_SOUND = 8;
-  /**
-   * The chime's box comes 5 ticks after the song (t3027 -> t3032). Live holds the player on their tile until then and
-   * ignores their clicks (rsprox 227/910295 t2039-t2044, a Leagues V world: two walk clicks, no step).
-   */
-  const CHIME_BOX_DELAY = 5;
-
   function showBox(player, box) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
   }
 
-  /** Inspect shows the bowl's box; a player holding the seed is then asked to make the chime (t3022-t3026). */
-  function handleBowlInspect(event) {
-    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
-    const { player } = event;
+  function bowlExamined(player) {
     setBit(player, BIT_BOWL_EXAMINED);
     sendVarbit(player, VARBIT_BOWL_EXAMINED, 1);
-    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, BOWL_INSPECT_TEXT));
-    if (held(player, CRYSTAL_CHIME_SEED_ITEM_ID)) {
-      chain.add(new ActionDialogue(1, {
-        execute: () => api.sendMultiChatboxPrompt(player, CHIME_PROMPT, "Yes.", () => makeChime(player), "No.", () => {}),
-      }));
-    }
-    player.getDialogueManager().startDialogues(chain);
-    return true;
   }
 
-  function makeChime(player) {
-    if (!held(player, CRYSTAL_CHIME_SEED_ITEM_ID)) {
-      player.sendMessage("You have nothing to sing into the bowl.");
-      return;
-    }
-    player.getInventory().deleteNumber(CRYSTAL_CHIME_SEED_ITEM_ID, 1);
-    player.getInventory().adds(CRYSTAL_CHIME_ITEM_ID, 1);
+  function chimeMade(player) {
     setBit(player, BIT_CHIME);
     sendVarbit(player, VARBIT_BOWL_CHIME, 1);
     advanceToMachineReady(player);
-    player.performAnimation(new Animation(CHIME_SING_SEQ));
-    Sounds.sendSound(player, new Sound(CHIME_SING_SOUND, 1, 0, 0));
-    // Held as live holds them; the box only for a player still there with nothing else open, as a death or a forced move
-    // can still take them, and another box or menu can still open.
-    const movement = player.getMovementQueue();
-    const hold = movement.reset().setBlockMovement(true).getBlockMovementGeneration();
-    const there = aboard(player);
-    TaskManager.submit(
-      new (class extends Task {
-        constructor() {
-          super(CHIME_BOX_DELAY, player, false);
-        }
-        execute() {
-          this.stop();
-          const chatOpen = player.getDialogueManager().isActive() || !!MultiChatboxPrompt.getPending(player);
-          if (there() && !chatOpen) showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_ITEM_ID, CHIME_TEXT));
-        }
-        /** Lets go only of its own hold (a logout or task cancel ends the task here too). */
-        stop() {
-          if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
-          super.stop();
-        }
-      })()
-    );
   }
 
+  function handleBowlInspect(event) {
+    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
+    bowl.inspect(event.player);
+    return true;
+  }
+
+  /** Sing-crystal keeps the immediate song. Only Inspect asks for confirmation. */
   function handleBowlSing(event) {
     // Anything else is ordinary crystal singing (CrystalSinging.plugin.js).
     if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID || !held(event.player, CRYSTAL_CHIME_SEED_ITEM_ID)) return false;
-    makeChime(event.player);
+    bowl.sing(event.player, event.player.getInventory().getSlotForItemId(CRYSTAL_CHIME_SEED_ITEM_ID));
     return true;
   }
 
@@ -1362,7 +1314,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (objectId === SINGING_BOWL_PARENT_OBJECT_ID) {
       if (itemId !== CRYSTAL_CHIME_SEED_ITEM_ID) return;
       event.handled = true;
-      makeChime(player);
+      bowl.sing(player, event.itemSlot);
       return;
     }
     if (SPIRIT_TREE_OBJECT_IDS.has(objectId)) {

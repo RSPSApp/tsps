@@ -968,7 +968,7 @@ test('POG starts at stage 2 and the storeroom puzzle reaches the machine-ready s
 
   // The chime is made before the diary in the real route; it cannot reach 16 alone.
   p.items.set(I.CRYSTAL_CHIME_SEED, 1);
-  for (const fn of h.hooks.onItemOnObject ?? []) fn({ player: p, itemId: I.CRYSTAL_CHIME_SEED, objectId: 49910 });
+  for (const fn of h.hooks.onItemOnObject ?? []) fn({ player: p, itemId: I.CRYSTAL_CHIME_SEED, itemSlot: p.getInventory().getItems().findIndex((item) => item.getId() === I.CRYSTAL_CHIME_SEED), objectId: 49910 });
   assert.ok(p.items.get(I.CRYSTAL_CHIME) >= 1);
   assert.equal(h.quest.getStage(p), 12, 'chime alone does not skip the mandatory diary');
 

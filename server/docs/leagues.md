@@ -1105,8 +1105,9 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
 
 - **Specialist** (tier 8): every special costs 20% (`combat-special:cost`), rolls accuracy
   x2 while a special is active (the three accuracy modifiers), a special that misses refunds 10%
-  (`onPlayerDealtDamage`, one refund a missed `PendingHit`), and any NPC kill restores 15%
-  (`onNpcDeath`).
+  (`onPlayerDealtDamage`, one refund a failed accuracy roll of the special's own hits,
+  `PendingHit.isSpecialAttack`: not a spell or an extra hit that misses while a special is armed),
+  and any NPC kill restores 15% (`onNpcDeath`).
 - **Last Stand** (tier 8; the catalog's tier 6 copy is an alias): a lethal hit from any source
   (`onPlayerBeforeDeath`) leaves the player at 1 hitpoint, boosts Attack, Strength, Defence,
   Ranged and Magic to 255 and opens a 16-tick window in which every lethal hit again leaves 1,

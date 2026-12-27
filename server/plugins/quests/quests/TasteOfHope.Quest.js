@@ -69,6 +69,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     TaskManager,
     DialogueChainBuilder,
     ItemStatementDialogue,
+    PlayerDialogue,
     StatementDialogue,
     World,
   } = api.core;
@@ -1780,25 +1781,28 @@ module.exports = function registerTasteOfHopeQuest(api) {
       player.sendMessage("You fill the vial with water from the fountain.");
       return;
     }
-    if (objectId === SERAFINA_DOOR_ID && itemId === POTION_ITEM_ID) {
+    if (objectId === SERAFINA_DOOR_ID && (itemId === POTION_ITEM_ID || itemId === BLOOD_POTION_ITEM_ID)) {
       event.handled = true;
-      player.getInventory().deleteNumber(POTION_ITEM_ID, 1);
+      // Both pours return the vial in place. Safalaan needs the first one (0df91603, ticks 4422–4460 and 4529).
+      const inventory = player.getInventory();
+      const potion = inventory.get(event.itemSlot);
+      if (potion?.getId() !== itemId) return;
+      potion.setId(VIAL_ITEM_ID);
+      inventory.refreshItems();
+      const unlock = itemId === BLOOD_POTION_ITEM_ID;
       setBit(player, BIT_POTION_CHECKED);
+      if (unlock) setBit(player, BIT_DOOR_OPEN);
       syncSerafinaWire(player);
-      narrate(player, [
-        "You pour the potion over the door. The liquid sinks into the wood.",
-        "Faint writing appears: \"Blood is the price of victory.\"",
-      ]);
-      return;
-    }
-    if (objectId === SERAFINA_DOOR_ID && itemId === BLOOD_POTION_ITEM_ID) {
-      event.handled = true;
-      player.getInventory().deleteNumber(BLOOD_POTION_ITEM_ID, 1);
-      setBit(player, BIT_POTION_CHECKED);
-      setBit(player, BIT_DOOR_OPEN);
-      syncSerafinaWire(player);
-      player.sendMessage("You pour the blood potion over the door. It swings open.");
-      return;
+      player.getPacketSender().sendSound(2401, 1, 0);
+      const chain = new DialogueChainBuilder();
+      if (unlock) {
+        player.getPacketSender().sendSound(2419, 1, 40);
+        chain.add(new StatementDialogue(0, "You pour the potion into the slot and hear a click as the door unlocks."));
+      } else {
+        chain.add(new StatementDialogue(0, "You pour the potion into the slot but nothing happens."),
+          new PlayerDialogue(1, "Hmmm. That doesn't seem right."));
+      }
+      player.getDialogueManager().startDialogues(chain);
     }
   }
 

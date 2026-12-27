@@ -32,6 +32,17 @@ module.exports = function createSliceTalks(api) {
       || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== chatbox && MODAL_TYPES.has(type));
   }
 
+  /** A new map may finish loading after someone else has taken the chat or moved the player. */
+  function waitingForMap(player) {
+    const sender = player.getPacketSender(), manager = player.getDialogueManager();
+    const serial = player.getTeleportSerial(), at = player.getLocation().clone();
+    const opens = sender.getInterruptibleInterfaceOpens();
+    return () => player.isRegistered() && !taken(player) && !player.getForceMovement()
+      && player.getTeleportSerial() === serial && at.equals(player.getLocation())
+      && opens === sender.getInterruptibleInterfaceOpens() && !covered(player)
+      && !manager.isActive() && sender.getChatboxGroupId() < 0 && !sender.getSubInterfaceAt(CHATBOX_TARGET);
+  }
+
   /** Whether the chatbox last opened is still there. A make menu takes its place without a word to it. */
   function mounted(sender) {
     return sender.getSubInterfaceAt(CHATBOX_TARGET)?.groupId === sender.getChatboxGroupId();
@@ -180,5 +191,5 @@ module.exports = function createSliceTalks(api) {
   api.onCustomEvent("npc-dialogue:hook", checkPick);
   api.onCustomEvent("npc-dialogue:choice", checkPick);
 
-  return { PAGE, play, end, isOn, landed };
+  return { PAGE, waitingForMap, play, end, isOn, landed };
 };

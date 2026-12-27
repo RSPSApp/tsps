@@ -4,7 +4,7 @@
  * transcript playback with the capture's cues hung on its lines.
  *
  * A conversation is the Wiki transcript's, so the words stay in npc-dialogues.json; `cues` say what else live does on a
- * line: `{ text, head, move, look, drift, sounds, run, hold, pause, after }`, matched by the line's opening words.
+ * line: `{ text, head, turn, move, look, drift, sounds, run, hold, pause, after }`, matched by the line's opening words.
  * Ticks and coordinates are those of the rsprox recording AnotherSliceOfHAM.bin (rev 243.1, private), described in
  * docs/quests/another-slice-of-ham/README.md.
  */
@@ -16,7 +16,7 @@ const SCENE_EXIT_ATTRIBUTE = "another-slice-of-ham:scene-exit";
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 const ATMOSPHERE_UID = (161 << 16) | 1;
 /** cam_moveto_v3 / cam_lookat_v3 jump there ("INSTANT"), or drift at rate 1. */
-const JUMP = { rate: 232, rate2: 100, heightRelative: false };
+const JUMP = { rate: 232, rate2: 232, heightRelative: false };
 const DRIFT = { rate: 1, rate2: 1, heightRelative: false };
 const SHAKE_AXES = 5;
 /** human_hide_start, human_hide_loop, human_hide_stand: the pose behind a crate. */
@@ -28,6 +28,7 @@ const VARBIT_HIDING = 3558; // slice_hiding
 /** Ticks without a chatbox before a scene whose conversation was closed under it is given up. */
 const LOST_CHAT_TICKS = 2;
 const SOUND_VOLUME = 255;
+const FIGHT_SOUND_RADIUS = 10;
 /**
  * From a new map to what plays on it: live waits for the client to have built it (map_build_complete), which this server is
  * not told. Three to six ticks and one more in the public recordings, most often this many.
@@ -44,6 +45,8 @@ module.exports = function createSliceStage(api, talks) {
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   /** player -> the state of the copy they are in. */
   const states = new Map();
+  /** Players out of a copy whose view is still dark. */
+  const leaving = new WeakSet();
 
   function stateOf(player) {
     return states.get(player) ?? null;
@@ -53,6 +56,7 @@ module.exports = function createSliceStage(api, talks) {
   function open(player, spec) {
     const state = { player, ...spec, scene: null, actors: {}, cutscene: false, hidden: false, talk: null, tick: 0 };
     const rules = {
+      beforeEnd: cancelCopyMove,
       canTeleport: () => (state.cutscene ? false : null),
       npcAggression: () => false,
       canAttack: (attacker, target, method) => (state.canAttack ? state.canAttack(attacker, target, method) : false),
@@ -67,11 +71,18 @@ module.exports = function createSliceStage(api, talks) {
     return state;
   }
 
+  // A pending ForceMovementTask keeps its original absolute tile, even after the copy is gone.
+  function cancelCopyMove(player, scene) {
+    const move = player.getForceMovement();
+    if (move && (scene.area ?? scene.leftArea)?.contains(move.getStart())) player.setForceMovement(null);
+  }
+
   /** A second copy inside the same scene, with its own kind; the old copy's actors and locs go. */
   function swap(state, { kind, source, size, at, exit, music }) {
     state.kind = kind;
     state.actors = {};
     if (music !== undefined) state.music = music;
+    cancelCopyMove(state.player, state.scene);
     Scenes.swap(state.scene, { sourceChunk: source, size }, at);
     if (exit) {
       state.scene.exit = exit;
@@ -100,13 +111,38 @@ module.exports = function createSliceStage(api, talks) {
     if (to) player.moveTo(new api.core.Location(...to));
   }
 
+  /**
+   * Out of a cutscene behind a faded view: the view, the controls and the tabs come back once the client has the real map.
+   * Whatever has the player before then (a death, a teleport) still gives them back.
+   */
+  function leaveFaded(state, to) {
+    const { player } = state;
+    if (states.get(player) !== state) return;
+    state.keepsHold = true;
+    Scenes.end(player, false, { release: false });
+    leaving.add(player);
+    player.moveTo(new api.core.Location(...to));
+    Scenes.later(player, MAP_TICKS, () => {
+      leaving.delete(player);
+      if (states.has(player)) return;
+      release(player);
+      Scenes.fade(player, false);
+    });
+  }
+
+  function release(player) {
+    Scenes.controls(player, false, true);
+    player.getPacketSender().sendCameraReset();
+    Scenes.restoreTabs(player);
+  }
+
   function sceneEnded(player, scene, logout) {
     const state = states.get(player);
     if (!state || state.scene !== scene) return;
     states.delete(player);
     state.walk?.stop();
     if (state.hidden) stand(state, false);
-    if (state.cutscene && !logout) cutscene(state, false);
+    if (state.cutscene && !logout && !state.keepsHold) cutscene(state, false);
     state.onEnd?.(state, logout);
   }
 
@@ -142,6 +178,11 @@ module.exports = function createSliceStage(api, talks) {
   function look(state, [x, y, height], rates = JUMP) {
     const at = Scenes.tileFor(state.scene, [x, y, 0]);
     state.player.getPacketSender().sendCameraLookAt(at.getX(), at.getY(), height, rates);
+  }
+
+  /** A sound at a mobile's own tile, as a fight of the scene's has them. */
+  function soundAt(mobile, id) {
+    if (mobile) api.core.Sounds.playAreaSoundAt(mobile, new api.core.Sound(id, 1, 0, 1), FIGHT_SOUND_RADIUS);
   }
 
   function sound(state, id, { loops = 1, delay = 0 } = {}) {
@@ -196,11 +237,11 @@ module.exports = function createSliceStage(api, talks) {
   }
 
   /** The player's scripted walk, a tile a tick along source `tiles`; clicks are dropped until it is done. */
-  function walkPlayer(state, tiles, done) {
+  function walkPlayer(state, tiles, done, { tilesPerTick = 1 } = {}) {
     const { player } = state;
     const path = tiles.map(([x, y]) => Scenes.tileFor(player, [x, y, player.getLocation().getZ()])).map((tile) => [tile.getX(), tile.getY()]);
     player.getMovementQueue().reset();
-    state.walk = ObstacleRunner.run({ player }, [{ walk: path }], {
+    state.walk = ObstacleRunner.run({ player }, [{ walk: path, tilesPerTick }], {
       onFinish: () => {
         state.walk = null;
         if (states.get(player) !== state) return;
@@ -310,7 +351,14 @@ module.exports = function createSliceStage(api, talks) {
     return page === talks.PAGE && state?.talk?.variant === variant ? state : null;
   }
 
+  function turn(state, name, to) {
+    const other = to === "player" ? state.player : state.actors[to];
+    face(state.actors[name], other ? other.getLocation() : to);
+  }
+
   function runCue(state, cue) {
+    // `turn`: the actor who turns, and the source tile or the actor (or "player") they turn to.
+    if (cue.turn) turn(state, ...cue.turn);
     if (cue.move) move(state, cue.move);
     if (cue.look) look(state, cue.look);
     if (cue.drift) move(state, cue.drift, DRIFT);
@@ -350,7 +398,7 @@ module.exports = function createSliceStage(api, talks) {
   /** Whether a cutscene has the player: Escape, a side tab or an emote would close the line its next step follows. The scroll may be closed. */
   function held(player) {
     const state = states.get(player);
-    return (state?.cutscene === true && state.phase !== "complete") || holds.some((hold) => hold(player));
+    return (state?.cutscene === true && state.phase !== "complete") || leaving.has(player) || holds.some((hold) => hold(player));
   }
 
   ObstacleRunner.init(api);
@@ -359,7 +407,7 @@ module.exports = function createSliceStage(api, talks) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
 
   return {
-    Scenes, MAP_TICKS, JUMP, DRIFT, stateOf, open, swap, leave, later, cutscene, shake, move, look, sound, anim, spotanim, overlay,
+    Scenes, MAP_TICKS, JUMP, DRIFT, stateOf, open, swap, leave, leaveFaded, later, cutscene, shake, move, look, sound, soundAt, anim, spotanim, overlay,
     actor, remove, at, walk, walkPlayer, face, place, loc, removeLoc, hit, hide, stand, setHiding, play, endTalk, holds,
     distance: chebyshev,
   };

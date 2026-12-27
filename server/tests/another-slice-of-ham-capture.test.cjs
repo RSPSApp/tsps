@@ -331,3 +331,237 @@ test("a name can take a line to one row more, and its head goes along (f46 t405,
     assert.equal(f.heads[at][1], head);
   }
 });
+
+// ---- the village: the generals, the speech, the snipers and the kidnapping -------------------------------------------
+
+const VILLAGE_FADE = { group: 174, script: 948 };
+const copy = (f) => (f.player.getArea() instanceof core.TemplatedInstanceArea ? f.player.getArea() : null);
+/** The player's tile in the map the copy is of. */
+const at = (f) => { const l = copy(f) ? copy(f).toSource(f.player.getLocation()) : f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+const put = (f, x, y, z = 0) => f.player.moveTo(copy(f).sourceTile(x, y, z));
+const actorsOf = (f, ...ids) => [...core.World.getNpcs()].filter((npc) => npc?.isRegistered() && npc.getOwner?.() === f.player && ids.includes(npc.getId()));
+const clickLoc = (f, id, x, y, z = 0) => { const tile = copy(f).sourceTile(x, y, z); return send(f, { type: "object_option", id, x: tile.getX(), y: tile.getY(), clickType: 1 }); };
+/** What the player is sent of a scene: [tick, what, ...]. */
+function watchScene(f) {
+  f.sent = [];
+  const sender = f.player.getPacketSender();
+  const wrap = (name, note) => {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { const row = note(...args); if (row) f.sent.push([f.tick, ...row]); return original(...args); };
+  };
+  wrap("mountSubInterface", (_target, group, _type, options) => ["mount", group, options?.postScripts?.[0].args[1] ?? null]);
+  wrap("sendCameraMoveTo", (_x, _y, height, rates) => ["camera", height, rates.rate, rates.rate2]);
+  wrap("sendCameraReset", () => ["camera back"]);
+  wrap("sendProjectile", (_from, _to, _s, _e, id) => ["projectile", id]);
+  wrap("sendSoundEffect", (id, _loops, delay) => ["sound", id, delay]);
+  wrap("sendHideNpcOps", (hidden) => ["ops hidden", hidden]);
+}
+const sentAt = (f, what, id) => f.sent.filter((row) => row[1] === what && (id === undefined || row[2] === id)).map(([tick]) => tick);
+/** Continues until the chat is on a line that starts so; the tick the Continue was read on. */
+async function onTo(f, line, limit = 120) {
+  let read = f.tick;
+  for (let i = 0; i < limit && !box(f)?.startsWith(line); i++) {
+    if (box(f) !== null && chatbox(f) >= 0) { await goOn(f); read = f.tick + 1; }
+    go(f);
+  }
+  assert.ok(box(f)?.startsWith(line), `never "${line}"; the chat: ${box(f)}`);
+  return read;
+}
+async function meetGenerals(t) {
+  const f = actor(t, { at: [2957, 3511, 0], stage: 5, attributes: { "zanik-following": true } });
+  go(f, 2);
+  watchScene(f);
+  const wartface = h.spawn(f, WARTFACE, [2958, 3511, 0]);
+  go(f);
+  await send(f, { type: "npc_option", index: wartface.getIndex(), clickType: 1 });
+  until(f, () => copy(f), "the generals' copy");
+  return f;
+}
+
+test("a statement during the generals' map wait survives the cancelled meeting", async (t) => {
+  const f = await meetGenerals(t);
+  const sender = f.player.getPacketSender();
+  const view = () => [sender.getVarbit(4606), sender.getVarbit(18141), sender.getVarp(5589), sender.getVarp(5588)];
+  assert.deepEqual(view(), [1, 1, 25, 1]);
+  StatementDialogue.send(f.player, "Another conversation.");
+  go(f, 12);
+  assert.equal(chatbox(f), 229);
+  assert.equal(copy(f), null);
+  assert.deepEqual(view(), [0, 0, 0, 0]);
+  await goOn(f);
+  go(f);
+  assert.equal(chatbox(f), -1);
+});
+
+function forceNorth(f) {
+  const { TaskManager, ForceMovementTask, ForceMovement, Location } = core;
+  TaskManager.submit(new ForceMovementTask(f.player, 3, new ForceMovement(f.player.getLocation().clone(), new Location(0, 1, 0), 0, 90, 0, -1)));
+}
+
+test("the speech and flashbang release to the village even after a pending forced step", async (t) => {
+  for (const speech of [true, false]) {
+    const f = speech ? await meetGenerals(t) : await kidnapping(t);
+    await onTo(f, speech ? "Grubfoot! Tell people" : "Quick,");
+    await goOn(f);
+    go(f, speech ? 5 : 2);
+    assert.ok(copy(f));
+    forceNorth(f);
+    go(f, 22);
+    assert.deepEqual([place(f), stage(f), !!copy(f)], [[2957, 3507, 0], speech ? 5 : 7, false]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  }
+});
+
+// Five ticks is our local delay. Live orders the first line after map readiness, with variable latency.
+
+test("the generals: each part waits for its map, and the view fades over the way to the speech (70d t1270-1275, f46 t1256-1458)", async (t) => {
+  const f = await meetGenerals(t), from = f.tick;
+  assert.equal(box(f), null);
+  await send(f, { type: "interface_close" });
+  until(f, () => box(f), "the first line");
+  assert.deepEqual([f.tick - from, box(f), sentAt(f, "camera")], [5, "Who you?", [f.tick]]);
+  assert.deepEqual(f.sent.find(([, what]) => what === "camera").slice(2), [450, 232, 232]);
+
+  const generals = Object.fromEntries(actorsOf(f, 5149, 5150, 5151).map((npc) => [npc.getId(), npc]));
+  const turned = [];
+  for (const [id, npc] of Object.entries(generals)) {
+    const face = npc.setPositionToFace.bind(npc);
+    npc.setPositionToFace = (tile) => { const to = copy(f).toSource(tile); turned.push([Number(id), to.getX(), to.getY()]); return face(tile); };
+  }
+  let left = await onTo(f, "Goblins listen up!");
+  assert.deepEqual(turned, [[5150, 2958, 3511], [5150, 2957, 3511], [5149, 2957, 3511], [5149, 2955, 3511], [5150, 2958, 3512], [5149, 2958, 3511]]);
+  assert.deepEqual(f.sent.filter(([, what, group]) => what === "mount" && group === VILLAGE_FADE.group).map(([tick, , , alpha]) => [tick - left, alpha]), [[0, 255], [8, 0]]);
+  assert.equal(f.tick - left, 8);
+  assert.equal(actorsOf(f, 5152, 5153).length, 2);
+
+  await onTo(f, "The goblins scatter");
+  const speech = copy(f);
+  assert.equal(stage(f), 5);
+  await goOn(f);
+  go(f);
+  left = f.tick;
+  assert.equal(stage(f), 6);
+  assert.notEqual(copy(f), speech, "a fresh copy");
+  assert.deepEqual([at(f), box(f)], [[2441, 5427, 0], null]);
+  until(f, () => box(f), "Zanik behind the other building");
+  assert.deepEqual([f.tick - left, box(f).slice(0, 14)], [5, "The shots came"]);
+  await onTo(f, "Okay.");
+  await goOn(f);
+  go(f);
+  assert.equal(sentAt(f, "camera back").at(-1), f.tick);
+  const floor = core.ItemOnGroundManager.ownedBy(f.player.getUsername());
+  assert.deepEqual(floor.map((item) => [item.getItem().getId(), item.getItem().getAmount(), item.getDespawnDelay()]), [[837, 1, 6000], [877, 50, 6000]], "laid once");
+});
+
+async function onTheTower(t, prayer) {
+  const f = actor(t, { at: [2960, 3500, 0], stage: 6 });
+  watchScene(f);
+  watchActs(f);
+  until(f, () => copy(f), "the fight");
+  put(f, 2441, 5417);
+  go(f, 2);
+  f.areaSounds = [];
+  const play = core.Sounds.playAreaSound;
+  t.after(() => { core.Sounds.playAreaSound = play; });
+  core.Sounds.playAreaSound = (options) => { f.areaSounds.push([f.tick, options.soundId, options.radius]); return play.call(core.Sounds, options); };
+  if (prayer) for (const name of prayer) core.PrayerHandler.activatePrayerPrayerId(f.player, core.PrayerHandler[name]);
+  await clickLoc(f, 23531, 2442, 5417);
+  until(f, () => at(f)[2] === 2, "up the ladder");
+  return f;
+}
+
+test("the snipers: the tick after the ladder, the shots three ticks later with their hits, every ten (f46 t1507-1541)", async (t) => {
+  const f = await onTheTower(t), from = f.tick;
+  const snipers = actorsOf(f, 5157, 5158);
+  for (const npc of snipers) watchActs(f, npc);
+  f.acts.length = 0;
+  const health = f.player.getHitpoints();
+  go(f, 24);
+  const by = (id, what) => f.acts.filter(([, who, act]) => who === id && act === what).map(([tick]) => tick - from);
+  assert.deepEqual([by(5157, 6143), by(5158, 1162)], [[1, 11, 21], [1, 11, 21]]);
+  assert.deepEqual([sentAt(f, "projectile", 1051), sentAt(f, "projectile", 130)].map((ticks) => ticks.map((tick) => tick - from)), [[4, 14, 24], [4, 14, 24]]);
+  assert.deepEqual(f.areaSounds.filter(([, id]) => id === 155).map(([tick, , radius]) => [tick - from, radius]), [[1, 10], [11, 10], [21, 10]]);
+  assert.deepEqual(f.acts.filter(([, who, act]) => who === "player" && act === f.player.getBlockAnim()).map(([tick, , , delay]) => [tick - from, delay]),
+    [4, 4, 14, 14, 24, 24].map((tick) => [tick, 20]));
+  const hurt = f.sent.filter(([, what, id]) => what === "sound" && id >= 518 && id <= 521);
+  assert.deepEqual(hurt.map(([tick, , , delay]) => [tick - from, delay]), [4, 4, 14, 14, 24, 24].map((tick) => [tick, 20]));
+  go(f);
+  const lost = health - f.player.getHitpoints();
+  assert.ok(lost >= 5 && lost <= 24, `six hits of 1 to 4: ${lost}`);
+});
+
+test("the snipers: a prayer against one takes its hits, with the block's sound; behind the crate nothing lands (f46 t1509-1511)", async (t) => {
+  const f = await onTheTower(t, ["PROTECT_FROM_MISSILES"]);
+  go(f, 5);
+  assert.deepEqual(f.sent.filter(([, what, id]) => what === "sound" && id === 511).length, 1);
+  await clickLoc(f, 23533, 2444, 5416, 2);
+  go(f, 4);
+  const health = f.player.getHitpoints();
+  go(f, 20);
+  assert.ok(f.player.getHitpoints() >= health, "hidden");
+});
+
+async function kidnapping(t) {
+  const f = await onTheTower(t);
+  for (const npc of actorsOf(f, 5157, 5158)) { npc.setHitpoints(0); core.World.getNpcs().remove(npc); }
+  until(f, () => box(f) === "Sigmund!", "the kidnapping");
+  return f;
+}
+
+test("the kidnapping: Sigmund and Zanik trade blows, the flashbang goes off behind an empty box, and the view returns with the map (f46 t1582-1672)", async (t) => {
+  const f = await kidnapping(t), from = f.tick;
+  const [zanik] = actorsOf(f, 5140), [bandit] = actorsOf(f, 5139);
+  watchActs(f, zanik);
+  watchActs(f, bandit);
+  f.areaSounds.length = 0;
+  go(f, 16);
+  const by = (id, what) => f.acts.filter(([, who, act]) => who === id && act === what).map(([tick]) => tick - from);
+  assert.deepEqual([by(5140, 6007), by(5139, 390)], [[1, 5, 9, 13], [3, 7, 11, 15]]);
+  assert.deepEqual(f.areaSounds.map(([tick, id]) => [tick - from, id]), [[2, 24], [3, 2500], [6, 24], [7, 2500], [10, 24], [11, 2500], [14, 24], [15, 2500]]);
+  assert.equal(bandit.getHitpoints(), bandit.getDefinition().getHitpoints(), "he blocks her");
+  assert.ok(zanik.getHitpoints() > 0);
+
+  await onTo(f, "Quick,");
+  await goOn(f);
+  go(f);
+  const thrown = f.tick;
+  assert.deepEqual(by(5139, 4069), [thrown - from]);
+  assert.deepEqual([chatbox(f), sentAt(f, "mount", 173)], [229, []]);
+  go(f, 2);
+  assert.deepEqual([chatbox(f), sentAt(f, "mount", 173), sentAt(f, "sound", 3578)], [231, [f.tick], [f.tick]]);
+  assert.equal(actorsOf(f, 5160).length, 0);
+  go(f, 2);
+  assert.equal(actorsOf(f, 5160).length, 1, "Zanik in front of him");
+
+  f.player.setRunning(true);
+  await onTo(f, "What happen?");
+  assert.deepEqual(at(f), [2446, 5420, 0], "at a run, for a player who runs");
+  await onTo(f, "You rescue Chosen");
+  assert.deepEqual([stage(f), count(f, MACE)], [8, 1]);
+  await goOn(f);
+  go(f);
+  const left = f.tick;
+  go(f, 3);
+  assert.deepEqual([place(f), f.player.getMovementQueue().isMovementBlocked()], [[2957, 3507, 0], true]);
+  await send(f, { type: "interface_close" });
+  go(f, 5);
+  assert.deepEqual([sentAt(f, "mount", 174).at(-1) - left, sentAt(f, "ops hidden", false).at(-1) - left], [8, 8]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a cutscene holds Escape, a tab's click and a walk, and a logout or a real death in the fight lets go of everything", async (t) => {
+  const f = await kidnapping(t);
+  for (const packet of [{ type: "interface_close" }, { type: "move", worldX: 0, worldY: 0, modifierFlags: 0, run: false },
+    { type: "widget_action", widgetId: 216 << 16, groupId: 216, childId: 2, slot: 0, buttonNum: 1, opId: 1 }]) {
+    await send(f, packet);
+    go(f, 3);
+    assert.equal(box(f), "Sigmund!", packet.type);
+  }
+  const killed = await onTheTower(t);
+  killed.player.setHitpoints(0);
+  killed.player.appendDeath();
+  until(killed, () => !copy(killed), "the respawn", 30);
+  go(killed, 8);
+  assert.deepEqual([stage(killed), killed.player.getMovementQueue().isMovementBlocked()], [6, false]);
+  assert.ok(killed.player.getHitpoints() > 0);
+});

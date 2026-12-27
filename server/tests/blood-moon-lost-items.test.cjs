@@ -65,6 +65,19 @@ test("the kitchen's items come back while they are needed, and not once they are
   }
 });
 
+test("a save from when the corpse was cut open before its tongs were taken gets the tongs from the corpse", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const full = castle(t, KITCHEN, { corpseOpened: true });
+  while (full.player.getInventory().getFreeSlots() > 0) full.player.getInventory().adds(I.BRONZE_DAGGER, 1);
+  click(full, [2311, 7417], "search");
+  assert.equal(count(full, I.TONGS), 0);
+  assert.equal(story(full).newMoon.tongsClaimed, undefined, "claimed only when given");
+  const f = castle(t, KITCHEN, { corpseOpened: true });
+  assert.equal(click(f, [2311, 7417], "search").handled, true);
+  assert.equal(count(f, I.TONGS), 1);
+  assert.equal(story(f).newMoon.tongsClaimed, true);
+});
+
 test("the syringe barrel lies in the kitchen again until there is a syringe", (t) => {
   const { ItemIdentifiers: I, Location } = h.core;
   const lies = (f) => Boolean(h.PM.getCoreApi().ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.SYRINGE_BARREL, new Location(2315, 7418, 0), f.player.getPrivateArea() ?? null));

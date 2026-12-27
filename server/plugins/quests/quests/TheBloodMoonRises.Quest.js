@@ -293,14 +293,15 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
   // A shelf names its books in this order, and `phrase` is how a sentence names one (rsprox 4288 lines 38365-39743:
   // "A couple of the books on the shelf catch your eye: Scruffy notebook and Essiandar's notes.", "You put the
-  // scruffy notebook on the plinth.").
+  // scruffy notebook on the plinth."). `shelfName` is the shelf's own wording where it differs from the item's name:
+  // "Pious proceedings" in the shelf box, the take menu and the take box (rsprox 4288).
   const SLEPE_BOOKS = [
     { id: ItemIdentifiers.SCRUFFY_NOTEBOOK, name: "Scruffy notebook", phrase: "the scruffy notebook", varbitValue: 3, shelf: [3409, 3488] },
     { id: ItemIdentifiers.ESSIANDARS_NOTES, name: "Essiandar's notes", varbitValue: 6, shelf: [3409, 3488] },
     { id: ItemIdentifiers.SARLS_JOURNAL, name: "Sarl's journal", varbitValue: 2, shelf: [3414, 3491] },
     { id: ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA, name: "From Misthalin to Morytania", varbitValue: 1, shelf: [3411, 3492] },
     { id: ItemIdentifiers.THE_LIFE_OF_FRIAR, name: "The Life of Friar", varbitValue: 5, shelf: [3414, 3491] },
-    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious Proceedings", varbitValue: 4, shelf: [3411, 3491] },
+    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious Proceedings", shelfName: "Pious proceedings", varbitValue: 4, shelf: [3411, 3491] },
   ];
   // myq6_bookcase_paterdomus_1-5; the one at (3414, 3492) never holds a book.
   const SLEPE_BOOKCASE_IDS = Object.freeze([61302, 61303, 61304, 61305, 61306]);
@@ -3412,19 +3413,24 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         return;
       }
       for (const book of chosen) inventory.adds(book.id, 1);
-      boxes.box(player, `You take ${chosen.map((book) => book.phrase ?? book.name).join(" and ")} from the shelf.`,
+      boxes.box(player, `You take ${chosen.map((book) => book.phrase ?? onShelf(book)).join(" and ")} from the shelf.`,
         chosen.map((book) => book.id));
     };
     if (books.length === 1) {
       const [book] = books;
-      boxes.box(player, `One of the books on the shelf catches your eye: ${book.name}.`, [book.id], () =>
-        api.sendMultiChatboxPrompt(player, `Take ${book.name}?`, "Yes.", () => take(books), "No.", () => {}));
+      boxes.box(player, `One of the books on the shelf catches your eye: ${onShelf(book)}.`, [book.id], () =>
+        api.sendMultiChatboxPrompt(player, `Take ${onShelf(book)}?`, "Yes.", () => take(books), "No.", () => {}));
       return;
     }
-    boxes.box(player, `A couple of the books on the shelf catch your eye: ${books.map((book) => book.name).join(" and ")}.`,
+    boxes.box(player, `A couple of the books on the shelf catch your eye: ${books.map(onShelf).join(" and ")}.`,
       books.map((book) => book.id), () => api.sendMultiChatboxPrompt(player, "Which book would you like to take?",
-        ...books.flatMap((book) => [`${book.name}.`, () => take([book])]),
+        ...books.flatMap((book) => [`${onShelf(book)}.`, () => take([book])]),
         "Both.", () => take(books), "Neither.", () => {}));
+  }
+
+  /** How a shelf names a book. */
+  function onShelf(book) {
+    return book.shelfName ?? book.name;
   }
 
   function routePaterdomusWindows(event) {
@@ -4878,10 +4884,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (CASTLE_KEY_OBJECTS.corpse.has(id) && x === 2311 && y === 7417 &&
       ["inspect", "search"].includes(option)) {
       event.handled = true;
-      // A lost pair of tongs is found again in the opened corpse while the syringe still needs them.
+      // The opened corpse still holds the tongs while the syringe needs them: one lost, or never taken by a save from
+      // when the corpse was cut open before its tongs were taken.
       // Ours: no recording loses them; the line is this server's own from before the transcripts.
-      if (key.corpseOpened && key.tongsClaimed && !castleKeyItemSpent(player, "tongs")) {
-        castleKeyGiveBox(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.");
+      if (key.corpseOpened && !castleKeyItemSpent(player, "tongs")) {
+        if (castleKeyGiveBox(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.")) {
+          updateCastleKeyStory(player, { tongsClaimed: true });
+        }
         return;
       }
       // The stitched corpse plays from the transcript variants (npc-dialogues.json, escape-from-...-venator-corpse).
@@ -7471,14 +7480,21 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (transition.key && !unlocked) {
       // The unlock line is a chat message (rsprox 4288 gamemessages). The gibbous key turns plainly three times
       // (4288 lines 92602, 95710, 100130; p1 72429, 73264, 73387) and breaks on the fourth, the last of its four
-      // doors (4288 line 101358, p1 83396). The gilded key breaks in its one lock (4288 line 126579); the solid key
-      // breaks too (p1 85817) and its door also consumes it by table.
-      const gibbousPassages = CASTLE_DOOR_TRANSITIONS.filter((door) => door.key === transition.key).map((door) => door.passage);
-      const openGibbous = new Set(gibbousPassages.filter((passage) => passage === transition.passage ||
-        unlockedPassages.some((saved) => passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))))));
-      const gibbousBreaks = transition.keyName === "gibbous moon key" && openGibbous.size === new Set(gibbousPassages).size;
-      const breaks = gibbousBreaks || transition.keyName === "gilded key" || transition.keyName === "solid key";
-      const plainUnlock = transition.passage.locs.includes("61572:2438,7419,0"); // the secret-room door (rsprox 4288 lines 130101, p1 79997)
+      // doors (4288 line 101358, p1 83396). The half moon key breaks on the third and last of its doors, after two plain
+      // unlocks, and the full moon key on the sixth and last of its doors, after five (4288). The gilded key breaks in
+      // its one lock (4288 line 126579); the solid key breaks too (p1 85817) and its door also consumes it by table.
+      // The crescent and new moon keys never break in a recording. The secret-room door takes the full moon key with a
+      // plain unlock (rsprox 4288 lines 130101, p1 79997) and is not one of its six.
+      const SECRET_ROOM_DOOR = "61572:2438,7419,0";
+      const plainUnlock = transition.passage.locs.includes(SECRET_ROOM_DOOR);
+      const keyPassages = new Set(CASTLE_DOOR_TRANSITIONS
+        .filter((door) => door.key === transition.key && !door.passage.locs.includes(SECRET_ROOM_DOOR))
+        .map((door) => door.passage));
+      const openPassages = [...keyPassages].filter((passage) => passage === transition.passage ||
+        unlockedPassages.some((saved) => passage.locs.includes(saved.slice(0, saved.lastIndexOf(":")))));
+      const lastDoorBreaks = ["gibbous moon key", "half moon key", "full moon key"].includes(transition.keyName) &&
+        !plainUnlock && openPassages.length === keyPassages.size;
+      const breaks = lastDoorBreaks || transition.keyName === "gilded key" || transition.keyName === "solid key";
       player.sendMessage(plainUnlock ? "You unlock the door." : `You use the ${transition.keyName} to unlock the door.${breaks ? " It breaks in the lock as you do so." : ""}`);
       if (transition.consumesKey || breaks)
         player.getInventory().deleteNumber(transition.key, 1);

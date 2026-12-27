@@ -85,6 +85,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const { maySetOff, placeOf, talkMaySetOff } = require("../../world/LastClick");
+  const { memoirPageLost, ownsMemoirBook } = require("../OwnedItems.Quests");
   const scenes = require("../QuestScenes").createQuestScenes(api);
 
   const PAGE = "Tale of the Righteous";
@@ -179,6 +180,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const DUSTY_NOTE_NAME = "Dusty note";
   const DUSTY_NOTE_TEXT = "Of all the traps in the Tower of Magic, this one has got to be the strangest. It's used to keep the cell gates locked, but it's like no lock I've ever seen. The crystals are the key. When all of them are cleansed, the gates will open. The strange device can be used to cleanse them, provided it is powered with the right kind of energy.";
   const HISTORY_AND_HEARSAY_ITEM_ID = ItemIdentifiers.HISTORY_AND_HEARSAY; // 21766
+  const VARBIT_HEARSAY_ADDED = 7920; // kourend_diary_shay_teleport, set as the page goes into the book
+  const LOST_PAGE = { page: "Lord Shiro Shayzien", variant: "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir" };
+  const LOST_PAGE_LINE = "Here citizen. Your reward for helping with the expedition.";
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const SCROLL_CRYSTAL_ITEM_ID = 22366; // shayzienquest_crystal_dummy, only ever a model on the scroll
   const COMPLETION_JINGLE = 154; // quest complete 3
@@ -381,9 +385,23 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       if (stage === STAGE_GNOSI_TOLD) return "finishing-up-reporting-to-lord-shayzien";
       if (stage === STAGE_LORD_TOLD) return "finishing-up-reporting-to-lord-shayzien-talking-to-lord-shayzien-again";
       if (stage === STAGE_HOME_TRASHED) return "finishing-up-returning-to-lord-shayzien";
-      return null;
+      return lostHearsayPage(player) ? LOST_PAGE : null;
     }
     return null;
+  }
+
+  /** Wiki (History and Hearsay): a page lost before it is added is claimed again from Lord Shiro. */
+  function lostHearsayPage(player) {
+    return quest.getStage(player) >= STAGE_COMPLETE &&
+      memoirPageLost(api, player, HISTORY_AND_HEARSAY_ITEM_ID, (player.getPacketSender().getVarbit(VARBIT_HEARSAY_ADDED) ?? 0) !== 0) &&
+      ownsMemoirBook(api, player);
+  }
+
+  function giveLostPage(player) {
+    if (!lostHearsayPage(player)) return;
+    const inventory = player.getInventory();
+    if (inventory.getFreeSlots() < 1) player.sendMessage("You need a free inventory slot to take the memoir page.");
+    else inventory.adds(HISTORY_AND_HEARSAY_ITEM_ID, 1);
   }
 
   /** The wiki prose conditions, keyed off their step ids on the quest page. */
@@ -434,6 +452,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     const { player, npcId } = event;
     if (caveBoulders.retrievalOnly(player)) return;
     const text = String(event.text ?? "");
+    if (LORD_SHIRO_NPC_IDS.has(npcId) && text === LOST_PAGE_LINE) {
+      event.before = () => giveLostPage(player);
+      return;
+    }
     const change = STAGE_LINES.find((entry) => entry.npcs.has(npcId) && entry.text.test(text));
     if (change) {
       const previous = event.before;

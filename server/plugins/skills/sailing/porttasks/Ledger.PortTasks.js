@@ -354,12 +354,16 @@ function finish(player, index) {
   if (task?.type === "courier" && slot.delivered >= task.amount) complete(player, index, task);
 }
 
-/** A last crate handed in on the tick the player left is paid for now. */
+/**
+ * A save made in the tick a crate waited to leave the hands (autosave, shutdown, crash) has it marked: it goes down
+ * first, so it cannot be delivered again. Then a last crate handed in on that tick is paid for now.
+ */
 function login({ player }) {
+  if (common.settingDown(player) === undefined) common.finishSettingDown(player);
   common.slots(player).forEach((_, index) => finish(player, index));
 }
 
-/** A crate on its way out of the hands goes with the player, so no save keeps a crate that was delivered. */
+/** A crate on its way out of the hands goes down at a logout; any other save has the marker, which `login` acts on. */
 function logout({ player }) {
   common.finishSettingDown(player);
 }
@@ -368,6 +372,7 @@ function attach(api) {
   common.init(api);
   api.persistAttribute(common.UNCLAIMED_ATTRIBUTE);
   api.persistAttribute(common.COMPLETED_ATTRIBUTE);
+  api.persistAttribute(common.SETTING_DOWN_ATTRIBUTE, 0);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);
   api.onObjectInteraction("Ledger table", {

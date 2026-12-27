@@ -31,6 +31,25 @@ for (const [page, speaker, text] of [
   });
 }
 
+// rsprox 226/1703: Desert Treasure II lines whose Wiki wording differs from the box by a word or phrase
+// (Kasonde's two "Well they don't..." boxes: tests/dt2-kasonde-recorded-lines.test.cjs).
+for (const [speaker, recorded, wiki] of [
+  // tick 888
+  ['Terry Balando', 'archaeologists in the world had no knowledge on Zaros', 'has no knowledge'],
+  // tick 1738
+  ['Barus', 'Sadly, that means some details have been lost to time.', 'that does mean'],
+  // tick 4145
+  ['Kasonde', "At the ritual site... you didn't find what you were looking for.", "you we're looking for"],
+  // tick 18004
+  ['Azzanadra', 'Allow me to grant you an upgraded version with some offensive and defensive enchantments.', 'Allow me to upgrade it'],
+]) {
+  test(`${speaker} says "${recorded}" in Desert Treasure II`, () => {
+    const lines = [...said(data['Desert Treasure II - The Fallen Empire'], speaker)];
+    assert.ok(lines.some((line) => line.includes(recorded)));
+    assert.ok(!lines.some((line) => line.includes(wiki)), 'Wiki wording no longer said');
+  });
+}
+
 function* boxes(value) {
   if (Array.isArray(value)) {
     for (const child of value) yield* boxes(child);

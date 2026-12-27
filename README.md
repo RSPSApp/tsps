@@ -49,7 +49,7 @@ Two optional local services are Java; neither is needed to run the server.
 | Command | What it enables | Setup |
 | --- | --- | --- |
 | `yarn bridge:setup` | the in-game Quest Helper panel, from the upstream Java helper | **Java 21** and git; one-time build, see [`tools/quest-helper-bridge`](tools/quest-helper-bridge/README.md) |
-| `yarn gateway` | the official OSRS client through RSProx, playing on this server | [`runelite-gateway/README.md`](runelite-gateway/README.md) |
+| `yarn gateway` | the official OSRS client through RSProx, playing on this server | **Java 17** and git, see [`runelite-gateway/README.md`](runelite-gateway/README.md) |
 
 Once the bridge is built, the server starts it itself with a token of its own, so `yarn start` is
 enough. Without a built bridge, players see that Quest Helper isn't enabled on this world and the

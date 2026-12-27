@@ -142,6 +142,7 @@ class InventoryStopTransmitTest {
     /** Real TSPS producer and authored stock, with native ids read from the active cache; no server/listeners. */
     private fun producerShops(): List<Shop> {
         val script = """
+            console.debug = console.info = console.log = console.error; // The cache's start-up line would end up in the JSON.
             const fs = require('node:fs');
             const { CachePipeline } = require('./server/src/main/typescript/elvarg/game/cache/CachePipeline');
             const { CacheDefinitions } = require('./server/src/main/typescript/elvarg/game/cache/CacheDefinitions');

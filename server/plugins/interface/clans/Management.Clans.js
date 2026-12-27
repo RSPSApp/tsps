@@ -130,13 +130,14 @@ function highestAssignable(rank) {
   return ASSIGNABLE_RANKS.filter((value) => value < rank).at(-1) ?? 0;
 }
 
+/** The popup answers rank + 1 (scripts 4316 and 4208), so 0 is Guest where the range starts there. */
 function showRankPopup(player, title, current, min, max, canExpel, popupUid, onChoice) {
   const sender = player.getPacketSender();
   player.setEnteredAmountAction({
     acceptsZero: true,
     execute(count) {
       sender.closeSubInterface(popupUid);
-      if (count > 0) onChoice(count - 1);
+      if (count - 1 >= min) onChoice(count - 1);
     },
   });
   sender.sendSubInterface(popupUid, POPUP_OVERLAY_GROUP, 1);
@@ -232,10 +233,10 @@ function openPermissions(player) {
   sender.sendInterfaceFlagsRange(permissions(PERMISSION_LIST), 0, PERMISSIONS.length - 1, OP1_FLAG);
 }
 
-/** The lowest a row can be set to: its own minimum, or the row it must be at least. */
+/** The lowest a row can be set to: its own minimum (param 1253, Recruit where a row has none), or the row it must be at least. */
 function rowFloor(clan, row) {
   const atLeast = row.atLeast === null ? -1 : Core.rowRank(clan, Core.rowByStruct(row.atLeast));
-  return Math.max(atLeast, row.minRank ?? -1);
+  return Math.max(atLeast, row.minRank ?? Core.RANK_RECRUIT);
 }
 
 function canEditPermissions(player, clan) {

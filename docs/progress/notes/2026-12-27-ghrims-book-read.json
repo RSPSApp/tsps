@@ -1,0 +1,8 @@
+{
+  "item": "Distractions & diversions/Managing Miscellania",
+  "note": "2026-12-27, branch fix/ghrims-book-read: Read on Ghrim's book (3901) opens the book \"Managing Thine Kingdom for Noobes\" (interface 392); before, nothing answered it. The words are the Wiki's Transcript:Ghrim's book. Before Royal Trouble it is the first edition, without the \"2nd Edition\" line and the Etceterian Citizens section; after Royal Trouble it is the 2nd Edition with them, as the Wiki's page for the book says. The first spread is laid out as recording 91 tick 19979 sends it (a Leagues V world, before Royal Trouble): the cover, then Collecting Resources running on over the page. Lines are wrapped at 200 pixels in font 497, which reproduces every recorded line break. Still ours: the later spreads follow the same layout but are not recorded, and where \"2nd Edition\" sits on the cover is not recorded. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/world/managingmiscellania/Book.ManagingMiscellania.js",
+    "server/tests/ghrims-book-read.test.cjs"
+  ]
+}

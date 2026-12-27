@@ -148,6 +148,8 @@ function lightOnObject(event) {
  */
 function extinguishHelmet({ player, item }) {
   if (item?.getId() !== core.ItemIdentifiers.MINING_HELMET) return false;
+  // The last light in the dark stays lit. Its refusal line was not captured, so it stays silent, as the torch's (Ours).
+  if (Darkness.wouldLeaveInDark(player, item)) return true;
   item.setId(core.ItemIdentifiers.MINING_HELMET_2);
   player.getInventory().refreshItems();
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the helmet.");

@@ -175,6 +175,11 @@ function swapPrayer(fight, style) {
   npc.getCombat().extendAttackDelay(PRAYER_SWAP_STALL);
 }
 
+/** Whether the demon's prayer is up against this hit. */
+function prays(npc, hit) {
+  return Shared.isDemon(npc) && Shared.prayerOf(npc) === Shared.styleOf(hit.getCombatType());
+}
+
 /** A hit landing on the demon: prayer, shield and the unshielded bonus, then the prayer count. */
 function onHitModify({ npc, hit }) {
   if (!Shared.isDemon(npc) || !hit) return;
@@ -184,7 +189,7 @@ function onHitModify({ npc, hit }) {
   // Status damage (a burn) is no attack: it leaves the entry of the attack still to land.
   const entry = (player && !hit.isStatusDamage?.() && !hit.isUnrolled?.() ? fight.launches.get(player)?.shift() : null) ?? { shielded: fight.shield !== "down", bonus: 0 };
   const style = Shared.styleOf(hit.getCombatType());
-  const prayed = Shared.prayerOf(npc) === style;
+  const prayed = prays(npc, hit);
   let amounts;
   const bonus = prayed ? Math.floor(entry.bonus / 3) : entry.bonus;
   if (prayed && !PrayerPenetration.cut(Shared.api(), npc, hit)) {
@@ -205,6 +210,7 @@ function onHitModify({ npc, hit }) {
 function attach(api) {
   api.onCombatHitRoll(onHitRoll);
   api.onAttackTiming(onAttackTiming);
+  PrayerPenetration.cutQueued(api, prays);
   api.onNpcHitModify(onHitModify);
 }
 

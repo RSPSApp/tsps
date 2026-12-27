@@ -617,12 +617,13 @@ test("the prayer penetration pacts let their share of a prayed hit through at th
   }
 });
 
-test("prayer penetration lets its share of every prayed hit through at demonic gorillas, tormented demons, Akkha and the Hunllefs", (t) => {
+test("prayer penetration lets its share of every prayed hit through, and pays for that share, at the bosses with a prayer of their own", (t) => {
   holdDeath(t);
   const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
   const Demons = require("../plugins/bosses/tormenteddemons/Shared.TormentedDemons");
   const { HunllefFight } = require("../plugins/minigames/gauntlet/Hunllef.Gauntlet");
   const { EchoHunllefFight } = require("../plugins/minigames/gauntlet/EchoHunllef.Gauntlet");
+  const { EchoFight } = require("../plugins/bosses/thermonuclear/EchoFight.ThermonuclearSmokeDevil");
   const node = Pacts.nodes.find((each) => each.varbit === "talent_prayer_pen_all");
   const pacts = fighter(t);
   pactHolders.add(pacts);
@@ -639,13 +640,21 @@ test("prayer penetration lets its share of every prayed hit through at demonic g
     });
     return npc;
   };
+  const devil = monster(t, N.THERMONUCLEAR_SMOKE_DEVIL, 500);
+  devil.__thermonuclearEchoSession = { fight: Object.assign(Object.create(EchoFight.prototype), { core, boss: devil, protecting: "melee", stopped: false }) };
+  const figure = monster(t, N.DEMONIC_GORILLA_7 ?? N.GOBLIN, 450);
+  Object.assign(figure, { __dt2FinalFigure: true, __dt2FinalFigurePrayer: 0 });
+  // What a 40 is worth with the pacts' 25%, the masteries' 60% and neither, and the part of it the boss then takes.
   const targets = {
-    gorilla: [gorilla, 1],
-    demon: [demon, 0.8], // Its fire shield takes 20% off.
-    akkha: [akkha(t, pacts).npc, 1],
-    hunllef: [hunllef(HunllefFight, {}), 1],
-    echo: [hunllef(EchoHunllefFight, { triple: true }), 1],
+    gorilla: [gorilla, [10, 24, 0], 1],
+    demon: [demon, [10, 24, 0], 0.8], // Its fire shield takes 20% off.
+    akkha: [akkha(t, pacts).npc, [10, 24, 0], 1],
+    hunllef: [hunllef(HunllefFight, {}), [10, 24, 0], 1],
+    echo: [hunllef(EchoHunllefFight, { triple: true }), [10, 24, 0], 1],
+    figure: [figure, [10, 24, 0], 1],
+    devil: [devil, [17, 28, 10], 1], // Its prayer leaves a quarter of the rest.
   };
+  const open = monster(t, N.GOBLIN, 1000);
   const lost = (player, npc) => {
     const before = npc.getHitpoints();
     const { xp } = swing(player, npc, "MELEE", 40);
@@ -654,14 +663,39 @@ test("prayer penetration lets its share of every prayed hit through at demonic g
   };
   gridMasters.delete(pacts);
   const master = penetrator(t);
-  for (const [name, [npc, kept]] of Object.entries(targets)) {
-    for (let i = 0; i < 4; i++) assert.equal(lost(pacts, npc).lost, Math.floor(10 * kept), `${name}: 25% of every hit, none in full`);
-    assert.equal(lost(master, npc).lost, Math.floor(24 * kept), `${name}: the masteries' 60%`);
-    assert.equal(lost(main, npc).lost, 0, `${name}: nothing without it`);
+  const paid = (player, damage) => swing(player, open, "MELEE", damage).xp;
+  // A fraction left over from the hit before can make either one more.
+  const samePay = (a, b) => Math.abs(a - b) <= 1;
+  for (const [name, [npc, [byPacts, byMasteries, bare], kept]] of Object.entries(targets)) {
+    for (let i = 0; i < 4; i++) {
+      const hit = lost(pacts, npc);
+      assert.equal(hit.lost, Math.floor(byPacts * kept), `${name}: 25% of every hit, none in full`);
+      assert.ok(samePay(hit.xp, paid(pacts, byPacts)), `${name}: paid for the share (${hit.xp})`);
+    }
+    const mastered = lost(master, npc);
+    assert.equal(mastered.lost, Math.floor(byMasteries * kept), `${name}: the masteries' 60%`);
+    assert.ok(samePay(mastered.xp, paid(master, byMasteries)), `${name}: paid for the 60% (${mastered.xp})`);
+    assert.equal(lost(main, npc).lost, bare, `${name}: no share without it`);
     npc.setHitpoints(1);
     if (name !== "akkha") assert.equal(lost(pacts, npc).lost, 1, `${name}: the last hitpoint can be taken`);
   }
   assert.equal(gorilla.getId(), N.DEMONIC_GORILLA, "what goes through its prayer does not change it");
+});
+
+test("a shot in flight as the boss turns its prayer is cut to the share as it lands", (t) => {
+  holdDeath(t);
+  const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+  const { HunllefFight } = require("../plugins/minigames/gauntlet/Hunllef.Gauntlet");
+  const player = fighter(t);
+  pactHolders.add(player);
+  Pacts.save(player, [Pacts.nodes.find((each) => each.varbit === "talent_prayer_pen_all").index]);
+  const npc = monster(t, core.NpcIdentifiers.CRYSTALLINE_HUNLLEF, 1000);
+  const fight = Object.assign(Object.create(HunllefFight.prototype), { npc, protecting: "magic", wrongStyleHits: 0, offPrayerHits: 0, run: {} });
+  npc.__gauntletHunllef = fight;
+  assert.equal(swing(player, npc, "MELEE", 40).rolled, 40, "in full as it is made");
+  fight.protecting = "melee";
+  land(npc);
+  assert.equal(npc.getHitpoints(), 990);
 });
 
 test("Amoxliatl's unstable ice breaks to melee alone", (t) => {

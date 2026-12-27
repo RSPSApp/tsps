@@ -9,6 +9,7 @@
 const { died } = require("../../world/Landing");
 const Common = require("./Common.ThermonuclearSmokeDevil");
 const EchoFight = require("./EchoFight.ThermonuclearSmokeDevil");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const BOSS = "thermonuclear-smoke-devil";
 const INSIDE_ATTRIBUTE = "thermonuclear-smoke-devil:echo-inside";
 const sessions = new Map();
@@ -196,6 +197,10 @@ function login({ player }) {
   player.setAttribute(INSIDE_ATTRIBUTE, null);
   player.moveTo(Common.location(Common.OUTSIDE_TILE));
 }
+function prays(npc, hit) {
+  const fight = npc.__thermonuclearEchoSession?.fight;
+  return !!fight && !fight.stopped && fight.prays(hit);
+}
 /** The player's hits on the Echo: the style it prays against, and the last style to land. */
 function hitModify({ npc, hit }) {
   const fight = npc?.__thermonuclearEchoSession?.fight;
@@ -211,6 +216,7 @@ function graveOutside(request) {
 
 function attach(api) {
   api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
+  PrayerPenetration.cutQueued(api, prays, Common.DATA.echo.overhead.protectedDamage);
   api.onNpcHitModify(hitModify);
   api.onCustomEvent("echo-boss:start", start);
   api.onNpcDeath(death);

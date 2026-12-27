@@ -194,6 +194,7 @@ function fakeApi() {
     onPlayerDisconnect: handler => { (hooks.disconnect ??= []).push(handler); },
     onCanAttack: (handler) => { (hooks.canAttackAll ??= []).push(handler); hooks.canAttack ??= handler; },
     onNpcHitModify: (handler) => { hooks.hitModify = handler; },
+    onPlayerDealtDamage: (handler) => { hooks.dealtDamage = handler; },
     onNpcBeforeDeath: (handler) => { hooks.npcBeforeDeath = handler; },
     onNpcDeath: (handler) => { hooks.npcDeathHandler = handler; },
     registerWeaponProfile() {},

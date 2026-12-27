@@ -7194,13 +7194,23 @@ module.exports = function registerDesertTreasureII(api) {
     api.removeNpc(figure);
     owned.finalFigure = null;
   }
-  function handleFinalFigureHit({ npc, hit }) {
-    if (!npc?.__dt2FinalFigure || !hit) return;
+  /** The final figure's prayer against a player's hit: 0 melee, 3 magic, 4 ranged; null for any other hit. */
+  function finalFigureStyle(npc, hit) {
+    if (!npc?.__dt2FinalFigure || !hit) return null;
     const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.() !== true) return;
+    if (attacker?.isPlayer?.() !== true) return null;
     const attackType = attackBonusType(hit, attacker.getAsPlayer?.());
-    if (!Number.isInteger(attackType)) return;
-    const style = attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
+    if (!Number.isInteger(attackType)) return null;
+    return attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
+  }
+  function finalFigurePrays(npc, hit) {
+    const style = finalFigureStyle(npc, hit);
+    return style !== null && npc.__dt2FinalFigurePrayer === style;
+  }
+  function handleFinalFigureHit({ npc, hit }) {
+    const style = finalFigureStyle(npc, hit);
+    if (style === null) return;
+    const attacker = hit.getAttacker();
     if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.() && !PrayerPenetration.cut(api, npc, hit)) {
       for (const damage of hit.getHits?.() ?? []) damage.setDamage(0);
       hit.updateTotalDamage?.();
@@ -7874,6 +7884,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcHitModify(preventTotemDamage);
   api.onNpcInteraction("Abyssal axon", { Hit: hitScarAxon, Reset: resetScarAxon });
   api.onNpcHitModify(preventScarSummonProtection);
+  PrayerPenetration.cutQueued(api, finalFigurePrays);
   api.onNpcHitModify(handleFinalFigureHit);
   api.onNpcHitModify(handleFinalWightHit);
   api.onCombatHitRoll(allowWightedLeechThroughProtection);

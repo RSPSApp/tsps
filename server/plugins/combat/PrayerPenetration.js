@@ -6,7 +6,10 @@
  * says how much of a stopped hit lands and leaves its accuracy roll alone.
  *
  * - `atRoll`: from onNpcImmune, before the damage exists. The league cuts the hit as it is queued, before its XP.
- * - `cut`: once the hit has its damage (as it is queued or lands). It is cut here, once however often it is asked.
+ * - `cut`: once the hit has its damage. It is cut here, once however often it is asked. `kept`: what the prayer leaves of a
+ *   hit itself, 0 for most.
+ * - `cutQueued`: `cut` as a player's hit is queued, before its XP, so that only the share is paid for (rsprox 237/1158).
+ *   The boss still asks `cut` as the hit lands: its prayer can turn while a shot is in flight.
  *
  * Hits that ignore protection prayers altogether (Verac's set, some specials) are `hit.bypassesProtectionPrayer()`.
  */
@@ -30,13 +33,21 @@ function atRoll(api, npc, hit, combatType) {
 }
 
 /** Whether a share of the hit goes through the prayer; it is cut to that share the first time. */
-function cut(api, npc, hit) {
+function cut(api, npc, hit, kept = 0) {
   if (through.get(hit) === npc) return true;
   const share = ask(api, npc, hit, hit.getCombatType?.(), true);
   if (!share) return false;
   // The roll is cut, then capped to the health left again: a share of a capped 1 would never finish it.
-  hit.multiplyRolls(share);
+  hit.multiplyRolls(share + (1 - share) * kept);
   return true;
 }
 
-module.exports = { atRoll, cut };
+/** Cuts a player's hit as it is queued at an NPC for which `prays(npc, hit)`. */
+function cutQueued(api, prays, kept = 0) {
+  api.onPlayerDealtDamage(({ target, hit }) => {
+    if (hit.bypassesProtectionPrayer?.() || !target?.isNpc?.() || !prays(target, hit)) return;
+    cut(api, target, hit, kept);
+  });
+}
+
+module.exports = { atRoll, cut, cutQueued };

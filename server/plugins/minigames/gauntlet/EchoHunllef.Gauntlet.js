@@ -314,6 +314,10 @@ class EchoHunllefFight extends HunllefFight {
     this.nextAttack = this.ticks + REPRAY_ATTACK_TICKS;
   }
 
+  prays(hit) {
+    return this.triple || (this.protecting !== null && super.prays(hit));
+  }
+
   onHit(hit) {
     if (this.triple) {
       // Prayer penetration goes through all three prayers; nothing else does.

@@ -91928,7 +91928,7 @@
             "searchHints": [
               "npc:7554"
             ],
-            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCommit": "0fe0c833ccf2845ec5fff352b88dcc33b445cb89",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -91959,12 +91959,29 @@
                       "Raid Herblore buchu leaf cleaning, ticks 1950-2058: one herb per click, sounds 3920-3923, spam line (PR #7722; world mode unrecorded, sibling 10004xx captures are Leagues)"
                     ],
                     "excerptRef": "docs/chambers-of-xeric.md"
+                  },
+                  {
+                    "id": "2528",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-02-26",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The entry a raid is built for, solo (t421-424): at the entrance t421, black over overlay 174 t422, inside with \"Inviting party...\" and sound 1952 t423, the points overlay and party tab t424; the tab's counts (varbits 5424, 9540, 12285) t431",
+                      "16 reloads by a solo leader (t471-686): black with the answer or a tick after its packet, on the new raid's start tile 2 ticks after that with \"Inviting party...\" and no entry sound, never outside; the overlay and tab a tick later, with the tab's counts cleared; they come 8 ticks after landing if that is before the next landing, also in the next reload's black (t527, t565), and not at all if the next landing comes at or before it (t619, t637, t655)",
+                      "No line about the raid being constructed in 17 builds"
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2528"
                   }
                 ],
                 "uncovered": [
                   "World mode of local recording 1000495 (rev 227) is unrecorded in docs/chambers-of-xeric.md",
                   "Golpar and noxifer cleaning and below-level refusal are inferred from buchu leaf",
-                  "Logout and login persistence of completion records lacks automated verification"
+                  "Logout and login persistence of completion records lacks automated verification",
+                  "No public normal-world recording of another entrant or a transfer interrupted by death, logout, a move, channel departure or Take. Our choices for the two transfer ticks keep the old map marked for recovery, check raid items before transfer or ejection, reject a pending shove, and block teleport and Drop only for the transferring leader. A death, logout or channel departure during transfer ends outside.",
+                  "The solo recording shows only the entrant’s own notification. Other mountain members are selected on the entrance click, even if entry fails, or three ticks after a successful Reload answer at HUD mount. Entry to a standing raid keeps its one-tick fade. A raid begun before counts are due shows them immediately. None of these choices is recorded.",
+                  "Recording 2528 also sends varp 1427 (490971522 at the first landing, unchanged 4 ticks later; at a reload -1, then a new value 4 ticks after landing), varp 2926 and varbits 13069, 13071 and 4605 on the way in, and the side tabs again after a reload; the server sends none of these there"
                 ]
               },
               {

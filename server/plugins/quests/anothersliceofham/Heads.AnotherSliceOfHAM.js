@@ -61,7 +61,8 @@ module.exports = function createSliceHeads(api) {
     const known = LINES[step.speaker]?.[step.text];
     if (known !== undefined) event.expression = known;
     const first = NAMED_LINES[step.speaker]?.[step.text];
-    if (first === undefined) return;
+    // Recorded with "he" alone.
+    if (first === undefined || (step.text.includes("[he/she]") && !player.getAppearance().isMale())) return;
     const rows = ChatTextLayout.wrap(event.text.replace("[he/she]", "he").replaceAll("[player name]", player.getDisplayName())).length;
     event.expression = first + Math.min(rows, ChatTextLayout.LINES_PER_PAGE) - 1;
   }

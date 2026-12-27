@@ -1,0 +1,11 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: every talk and scene of the quest was left by every way out: a real death, the teleport spell and tablet, a move, a forced move, a logout, a one-tile walk, Escape, the run orb, an emote, a side tab, the bank, a book, a make menu, a prompt, six boxes of other features and another talk. That found four faults, now fixed: a click between a move out of a scene and the next tick let the scene take the player back; the opening's end, the kidnapping's end and the talks' refusals closed every window rather than their own box; an opening whose chat was taken by something else completed the quest, and now leaves Zanik to be untied again; and Tegdak now takes a find from the slot it was offered from. Ours: no public recording leaves a talk or scene. Verified by server/tests/another-slice-of-ham-exits-talks.test.cjs and server/tests/another-slice-of-ham-exits-scenes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/anothersliceofham/Stage.AnotherSliceOfHAM.js",
+    "server/plugins/quests/anothersliceofham/Talk.AnotherSliceOfHAM.js",
+    "server/plugins/quests/quests/AnotherSliceOfHAM.Quest.js",
+    "server/tests/another-slice-of-ham-exits-talks.test.cjs",
+    "server/tests/another-slice-of-ham-exits-scenes.test.cjs"
+  ]
+}

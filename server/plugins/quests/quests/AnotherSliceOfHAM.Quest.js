@@ -523,8 +523,16 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     }
     if (stage === STAGE.DIGGING) {
       if (heldCleanSpot(player)) {
-        talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak-with-an-artefact",
-          { select: (steps) => handInSteps(player, steps) });
+        const inventory = player.getInventory(), serial = player.getTeleportSerial();
+        const offers = DIG_SPOTS.filter((spot) => hasItem(player, spot.clean) && !(deliveredSpots(player) & spot.bit)).map((spot) => {
+          const slot = inventory.getSlotForItemId(spot.clean);
+          return { spot, slot, item: inventory.getItems()[slot] };
+        });
+        talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak-with-an-artefact", {
+          select: (steps) => handInSteps(player, steps, offers),
+          // Invalidate before the next line, including a move seen between two Continues.
+          here: () => player.getTeleportSerial() === serial && offers.every((offer) => offer.taken || stillOffered(player, offer)),
+        });
         return;
       }
       if (heldDirtySpot(player)) {
@@ -547,33 +555,37 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
    * Live shows Tegdak every clean artefact the player holds in one conversation. The transcript writes the "another"
    * and "sixth" parts out once and points back to them, so the whole run is laid out here from its pieces.
    */
-  function handInSteps(player, steps) {
+  function handInSteps(player, steps, offers) {
     const isCase = (step) => step.type === "condition";
     const artefacts = steps.filter(isCase);
     const [sixth, another] = artefacts[0].steps.filter(isCase);
-    const held = DIG_SPOTS.filter((spot) => hasItem(player, spot.clean) && !(deliveredSpots(player) & spot.bit));
-    const run = held.flatMap((spot, index) => [
+    const run = offers.flatMap(({ spot }, index) => [
       ...(index ? another.steps.filter((step) => step.type !== "jump") : []),
       ...artefacts.find((step) => step.text.includes(spot.words)).steps.filter((step) => !isCase(step)),
-      { type: "action", id: HAND_IN_ACTION_ID, target: spot.bit },
+      { type: "action", id: HAND_IN_ACTION_ID, target: offers[index] },
     ]);
     return [
       ...steps.filter((step) => !isCase(step)),
       ...run,
-      ...(handedIn(player) + held.length >= DIG_SPOTS.length ? sixth.steps : []),
+      ...(handedIn(player) + offers.length >= DIG_SPOTS.length ? sixth.steps : []),
     ];
+  }
+
+  function stillOffered(player, { spot, slot, item }) {
+    return player.getInventory().getItems()[slot] === item && item?.getId() === spot.clean && item.getAmount() > 0;
   }
 
   function handIn(event) {
     const { player } = event;
-    const spot = DIG_SPOTS.find(({ bit }) => bit === event.target);
-    event.handled = true;
-    if (!spot || stageOf(player) !== STAGE.DIGGING || !hasItem(player, spot.clean) || deliveredSpots(player) & spot.bit) {
-      event.end = true;
-      return;
+    const { spot, slot } = event.target;
+    // The one shown as the talk began, still where it was.
+    if (!spot || stageOf(player) !== STAGE.DIGGING || !stillOffered(player, event.target) || deliveredSpots(player) & spot.bit) {
+      return talks.stop(event);
     }
+    event.handled = true;
     const delivered = deliveredSpots(player) | spot.bit;
-    player.getInventory().deleteNumber(spot.clean, 1);
+    event.target.taken = true;
+    player.getInventory().deleteAtSlot(slot, 1);
     player.setAttribute(HANDED_IN_ATTRIBUTE, handedIn(player) + 1);
     player.setAttribute(DELIVERED_ATTRIBUTE, delivered);
     player.getPacketSender().sendVarbit(spot.varbit, 2);
@@ -746,11 +758,9 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       case OLDAK_BREAK_ACTION_ID:
         if (!OLDAK_NPC_IDS.has(npcId)) return;
         if (stageOf(player) !== STAGE.SCRIBE || !zanik.isFollowing(player)) {
-          event.handled = true;
-          event.end = true;
-          return;
+          return talks.stop(event);
         }
-        if (!talkMaySetOff(event)) return;
+        if (!talkMaySetOff(event)) return talks.stop(event);
         setStage(player, STAGE.VILLAGE);
         // "...and one to bring you back here."
         giveReward(player, DORGESH_KAAN_SPHERE_ITEM_ID);
@@ -760,7 +770,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
         if (OLDAK_NPC_IDS.has(npcId)) zanik.fall(player);
         return;
       case OLDAK_RETURN_ACTION_ID:
-        if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player) || !talkMaySetOff(event)) return;
+        if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player) || !talkMaySetOff(event)) return talks.stop(event);
         event.wait = (resume) => zanik.travel(player, resume);
         return;
       case PAY_COINS_ACTION_ID:

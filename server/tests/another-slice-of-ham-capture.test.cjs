@@ -328,6 +328,46 @@ for (const [name, expected] of Object.entries(HEADS)) {
   });
 }
 
+test("the scribe hears he with 568 or she with the default 589, both from Zanik 5147", async (t) => {
+  for (const [look, word, animation] of [[0, "he", 568], [1, "she", 589]]) {
+    const talk = TALKS["the scribe"], f = actor(t, talk);
+    f.player.getAppearance().setLook(0, look);
+    watchHeads(f);
+    await talkTo(f, talk.npc, talk.by);
+    await goOn(f);
+    go(f);
+    assert.ok(box(f)?.endsWith("Look what " + word + " dug up!"), box(f));
+    assert.deepEqual(f.heads.at(-1), [5147, animation]);
+  }
+});
+
+for (const change of ["move", "replace", "delete", "return", "keep"]) {
+  test("Tegdak binds each offered find to its slot and object: " + change, async (t) => {
+    const talk = TALKS["Tegdak and the last two finds"];
+    const f = await begin(t, { ...talk, items: [11050, 11050, 11058] });
+    const pack = f.player.getInventory(), other = pack.getItems()[1];
+    if (change === "delete") pack.deleteAtSlot(0, 1);
+    else if (change !== "keep") {
+      pack.swap(0, 4);
+      if (change === "replace") pack.swap(1, 0);
+      if (change === "return") { go(f); pack.swap(4, 0); }
+    }
+    pack.refreshItems();
+    if (change !== "keep") {
+      const before = pack.getItems().slice();
+      await goOn(f);
+      go(f, 2);
+      assert.equal(chatbox(f), -1, "no success line");
+      assert.deepEqual([stage(f), f.player.getAttribute(KEY + "handed-in"), f.player.getAttribute(KEY + "delivered")], [2, 4, 15]);
+      for (const [slot, item] of before.entries()) assert.equal(pack.getItems()[slot], item);
+      await talkTo(f, talk.npc, talk.by);
+    }
+    await read(f, talk);
+    assert.deepEqual([stage(f), count(f, 11050), count(f, 11058)], [3, change === "delete" ? 0 : 1, 0]);
+    if (change === "keep") assert.equal(pack.getItems()[1], other);
+  });
+}
+
 test("a name can take a line to one row more, and its head goes along (f46 t405, t1076)", async (t) => {
   for (const [name, at, called, head] of [["Ur-tag's start", 7, "Al", 554], ["the scribe", 0, "WWWWWWWWWWWW", 589]]) {
     const talk = TALKS[name], f = actor(t, talk);

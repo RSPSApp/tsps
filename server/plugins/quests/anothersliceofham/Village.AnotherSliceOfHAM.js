@@ -503,10 +503,9 @@ module.exports = function createSliceVillage(api, stage, hooks) {
     [FLASH_BOX]: (state, event) => { event.box = { statement: true, holdTicks: FLASH_BOX_TICKS, advance: true }; },
     /** The end (t1664-1672): out to the real village, the view and the controls back once the client has it. */
     oG2C9L: (state, event) => {
-      event.handled = true;
-      event.end = true;
       const { player } = state;
       stage.endTalk(state);
+      talks.stop(event);
       stage.fade(state, true);
       stage.later(state, 3, () => {
         stage.leaveFaded(state, VILLAGE_EXIT);

@@ -325,7 +325,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
   /** The escape [3915-3935], counted from the first tug at the ropes. */
   function cutRopes(state) {
     const { player } = state;
-    player.getPacketSender().sendInterfaceRemoval();
+    hooks.talks.end(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     stage.face(player, ZANIK_TILE);
     stage.anim(player, UNTIE_ANIM);
@@ -386,12 +386,12 @@ module.exports = function createSliceRailway(api, stage, hooks) {
         actions: {
           [openingMessageId()]: (current, event) => { event.box = { statement: true }; },
           jiiizC: (current, event) => {
-            event.handled = true;
-            event.end = true;
-            finish(current);
+            stage.endTalk(current);
+            hooks.talks.stop(event, () => finish(current));
           },
         },
-        lost: finish,
+        // Something else has taken the chat: no reward, and Zanik can be untied again.
+        lost: (current) => stage.leave(current, STATION_TILE),
       });
     });
   }

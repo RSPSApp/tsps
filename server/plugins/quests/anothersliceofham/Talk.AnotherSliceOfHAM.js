@@ -74,6 +74,19 @@ module.exports = function createSliceTalks(api) {
     talk.cancel?.();
   }
 
+  /**
+   * For an action step that ends the talk there: it closes its own box alone (an event's `end` closes every interface up).
+   * `then()` is what comes instead.
+   */
+  function stop(event, then) {
+    event.handled = false;
+    event.end = false;
+    event.wait = () => {
+      end(event.player);
+      then?.();
+    };
+  }
+
   /** A look at the talk on every tick until it is gone. */
   function watch(player, talk) {
     owners.add(talk.owner);
@@ -191,5 +204,5 @@ module.exports = function createSliceTalks(api) {
   api.onCustomEvent("npc-dialogue:hook", checkPick);
   api.onCustomEvent("npc-dialogue:choice", checkPick);
 
-  return { PAGE, waitingForMap, play, end, isOn, landed };
+  return { PAGE, waitingForMap, play, end, stop, isOn, landed };
 };

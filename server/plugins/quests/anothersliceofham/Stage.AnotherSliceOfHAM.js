@@ -53,6 +53,11 @@ module.exports = function createSliceStage(api, talks) {
     return states.get(player) ?? null;
   }
 
+  /** Whether the player still stands in the copy: one moved out of it is, for up to a tick, still its scene's. */
+  function inCopy(state) {
+    return states.get(state.player) === state && state.scene.area?.contains(state.player.getLocation()) === true;
+  }
+
   /** Puts the player in a copy; `spec` is { kind, source, size, bounds, at, exit, music, dark, canAttack, canTeleport, onTick, onEnd }; `dark`: the view is out already. */
   function open(player, spec) {
     const state = { player, ...spec, scene: null, actors: {}, cutscene: false, hidden: false, talk: null, tick: 0 };
@@ -166,7 +171,7 @@ module.exports = function createSliceStage(api, talks) {
 
   function later(state, ticks, callback) {
     if (ticks <= 0) return callback();
-    Scenes.later(state.scene, ticks, () => { if (states.get(state.player) === state) callback(); });
+    Scenes.later(state.scene, ticks, () => { if (inCopy(state)) callback(); });
   }
 
   // ---- the cutscene's client state, camera, sound ---------------------------------------------------------
@@ -341,7 +346,7 @@ module.exports = function createSliceStage(api, talks) {
    */
   function play(state, talk) {
     state.talk = { cues: [], actions: {}, heads: {}, cast: {}, missing: 0, ...talk };
-    const started = talks.play(state.player, talk.npcId, talk.variant, { select: talk.select, here: () => states.get(state.player) === state });
+    const started = talks.play(state.player, talk.npcId, talk.variant, { select: talk.select, here: () => inCopy(state) });
     if (!started) state.talk = null;
     return started;
   }

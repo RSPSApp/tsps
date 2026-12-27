@@ -292,8 +292,9 @@ export class PacketSender {
   }
 
   /**
-   * A jingle. Live sends the current track with zero fades on the same tick first (every one of the
-   * 1,584 jingles in rsprox revs 236-239), and the client resumes that track when the jingle ends.
+   * A jingle. Live sends silence (147) with zero fades on the same tick first, and the song again later
+   * (rsprox 235/04294 ticks 17595 and 17602). Ours, a known difference: the session's current track with
+   * zero fades goes first, and the client resumes it when the jingle ends.
    * `delay` is the old 24-bit length field, which the client no longer reads.
    */
   sendJingle(id: number, delay = 0): this {

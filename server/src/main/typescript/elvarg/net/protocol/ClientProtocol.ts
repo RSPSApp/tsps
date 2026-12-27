@@ -2953,9 +2953,9 @@ export function encodePlayJingle(jingleId: number, delay = 0): Buffer {
 
 /** MidiSongV2 fades, in client cycles (20 ms). */
 export type SongFades = { fadeOutDelay: number; fadeOutSpeed: number; fadeInDelay: number; fadeInSpeed: number };
-/** What live sends for a region change (RSProx's MidiSongV2 defaults; every region change in the rsprox captures). */
+/** What live sends from one song to another (RSProx's MidiSongV2 defaults). */
 export const SONG_FADE_DEFAULTS: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
-/** What live sends with the current track right before a jingle. */
+/** What live sends with a song after silence, and with the silence right before a jingle. */
 export const SONG_NO_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
 
 export function encodePlaySong(trackId: number, fades: SongFades = SONG_FADE_DEFAULTS): Buffer {

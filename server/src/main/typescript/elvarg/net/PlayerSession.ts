@@ -187,7 +187,7 @@ export class PlayerSession {
   /** The music area the player was last in, as its track list; undefined before the first flush. */
   private lastMusicArea?: readonly number[];
   private lastMusicTrack = -1;
-  /** The last song sent to the client, from the area, a plugin or a jingle; silence before the first. */
+  /** The last song sent to the client, a scene's silence under a jingle included; silence before the first. */
   private lastSongSent: number = Music.SILENCE_TRACK;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
@@ -273,9 +273,13 @@ export class PlayerSession {
     return this.lastSongSent === Music.SILENCE_TRACK ? SONG_NO_FADES : undefined;
   }
 
-  /** The track a jingle was sent over, which the client goes back to; when that track ends does not change. */
+  /**
+   * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
+   * silence, does not undo it, as the song after such a jingle starts at once (rsprox 227/01858 ticks 13440 and 13474).
+   * When the track ends does not change.
+   */
   public noteJingleTrack(track: number): void {
-    this.lastSongSent = track;
+    if (track === Music.SILENCE_TRACK) this.lastSongSent = track;
   }
 
   /**

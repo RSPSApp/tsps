@@ -523,10 +523,9 @@ test('invalid music cape is banked when full and destroyed for ultimate ironmen'
   }
 });
 
-// Live's packets around music (rsprox revs 236-239, 1,584 jingles): a region change carries the
-// MidiSongV2 defaults 0/60/60/0 (fade-out delay/speed, fade-in delay/speed, in client cycles),
-// and every jingle is preceded on the same tick by the current track with all four fades 0; the
-// client resumes that track itself when the jingle ends.
+// From one song to another live sends the MidiSongV2 defaults 0/60/60/0 (fade-out delay/speed, fade-in
+// delay/speed, in client cycles). Before a jingle ours sends the current track with all four fades 0,
+// and the client resumes it when the jingle ends; live sends silence there (server/docs/music.md).
 test('encodePlaySong carries the live fade defaults, or the fades it is given', () => {
   const { encodePlaySong } = require('../dist/net/protocol/ClientProtocol');
   const body = (packet) => packet.subarray(packet.length - 10);
@@ -1869,7 +1868,7 @@ test("the next song after a scene's silence and jingle starts at once", async t 
   assert.deepEqual(await f.songs(11), [[FIGHT, 0, 0, 0, 0]]);
 });
 
-test('a jingle puts the area track back after a plugin\'s silence: the next song fades over it, and it ends when it would have', async t => {
+test("a jingle over an area track changes neither its end nor the next song's fades; after a plugin's silence and jingle the next song starts at once", async t => {
   const f = await songFadeSession(t, 'jingletrack');
   const sender = f.player.getPacketSender();
   f.areaTrack = OTHER;
@@ -1880,10 +1879,13 @@ test('a jingle puts the area track back after a plugin\'s silence: the next song
   sender.sendJingle(172);
   assert.equal(f.session.musicTrackEndsAt, endsAt, 'a jingle leaves it alone');
   await f.sent();
-  sender.sendSong(SILENCE).sendJingle(172);
-  assert.deepEqual(await f.sent(), [[SILENCE, 0, 50, 0, 0], [OTHER, 0, 0, 0, 0]], 'the client goes back to the area track');
+  f.areaTrack = BOSS;
+  assert.deepEqual(await f.songs(21), [[BOSS, 0, 60, 60, 0]], 'after a jingle over a playing track');
+  // A magic carpet ride, rsprox 227/01858: silence and jingle 132 at tick 13440, song 351 without fades at 13474.
+  sender.sendSong(SILENCE).sendJingle(132);
+  assert.deepEqual(await f.sent(), [[SILENCE, 0, 50, 0, 0], [BOSS, 0, 0, 0, 0]], 'ours sends the area track with the jingle');
   f.areaTrack = FIGHT;
-  assert.deepEqual(await f.songs(21), [[FIGHT, 0, 60, 60, 0]]);
+  assert.deepEqual(await f.songs(22), [[FIGHT, 0, 0, 0, 0]]);
 });
 
 test("a plugin's song without fades of its own takes the recorded ones into and out of silence", async t => {

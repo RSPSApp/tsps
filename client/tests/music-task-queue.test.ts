@@ -3,8 +3,8 @@ import { strict as assert } from "node:assert";
 import { MusicSystem } from "../game/audio/MusicSystem";
 
 // The OSRS music task queue (AddRequest -> LoadSongs -> Delay/Start/FadeIn beside Delay/FadeOut/Clear)
-// with fake synths. Live (rsprox revs 236-239): a jingle is preceded by the current track with zero
-// fades and the client resumes that track when the jingle ends; a track that cannot be loaded must
+// with fake synths. Our server sends the current track with zero fades before a jingle (live sends
+// silence there, and the song again later) and the client resumes that track when the jingle ends; a track that cannot be loaded must
 // not silence the music that is already playing, nor stop a jingle from giving the area track back.
 
 type Load = { id: number; kind: "music" | "jingle"; resolve: (ok: boolean) => void; reject: (e: Error) => void };

@@ -91,6 +91,15 @@ for (const { north, south } of PAIRS) {
   });
 }
 
+test("cave 43755 is walked to round the wall when its far end is the nearer one, as recorded (1000279 tick 1259)", async (t) => {
+  const [{ north, south }] = PAIRS;
+  for (const start of [[3553, 9810, 0], [3550, 9807, 0], [3554, 9811, 0]]) {
+    const f = actor(t, start);
+    const seen = await crawl(f, north);
+    assert.deepEqual([seen[2].anims, seen[3].at, f.messages], [[2796], south[2], []], `from ${start}`);
+  }
+});
+
 test("clicks during the crawl don't turn the player back or start another", async (t) => {
   const [{ north, south }] = PAIRS;
   const f = actor(t, north[2]);

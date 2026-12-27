@@ -45,7 +45,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { giveReward, questStartMessage, registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { getRegisteredQuests, giveReward, questStartMessage, registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { staying } = require("../../world/Landing");
@@ -64,6 +64,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const ARTIFACT_VARBITS = [3551, 3552, 3553, 3554, 3555, 3556]; // slice_artifact_1..6
   const VARBIT_REACHED_SNIPERS = 3560; // slice_reached_snipers
   const VARBIT_RECEIVED_MACE = 3564; // slice_received_mace
+
+  /** Both come with the completion (rsprox.com 70d75f90 t2104, f46dc501 t2170): Zanik about the city, Grubfoot by the mine. */
+  const VARBIT_ZANIK_IN_CITY = 3980; // dorgesh_zanik_in_city
+  const VARBIT_GRUBFOOT_AT_ENTRANCE = 13600; // lotg_grubfoot_at_entrance
+  const NEXT_QUEST_KEY = "land_of_the_goblins";
 
   const STAGE = Object.freeze({
     STARTED: 1, DIGGING: 2, ARTEFACTS: 3, SCRIBE: 4, VILLAGE: 5, AMBUSH: 6, SNIPERS_DEAD: 7, KIDNAPPED: 8, TUNNEL: 9,
@@ -416,6 +421,23 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     zanik.syncDig(player);
     sender.sendVarbit(VARBIT_RECEIVED_MACE, player.getAttribute(MACE_ATTRIBUTE) === true ? 1 : 0);
     sender.sendVarbit(VARBIT_REACHED_SNIPERS, player.getAttribute(REACHED_SNIPERS_ATTRIBUTE) === true ? 1 : 0);
+  }
+
+  /**
+   * Who is out and about after the quest. Ours: once Land of the Goblins is under way both are off with the player, and after it
+   * Zanik is back in the city; no public recording has the varbits then.
+   */
+  function syncAfterQuest(player) {
+    const done = stageOf(player) >= STAGE.COMPLETE;
+    const next = getRegisteredQuests().find(({ key }) => key === NEXT_QUEST_KEY);
+    const waiting = !next || next.getStage(player) === 0;
+    player.getPacketSender()
+      .sendVarbit(VARBIT_ZANIK_IN_CITY, done && (waiting || next.isComplete(player)) ? 1 : 0)
+      .sendVarbit(VARBIT_GRUBFOOT_AT_ENTRANCE, done && waiting ? 1 : 0);
+  }
+
+  function handleStageChanged({ player, key, stage }) {
+    if ((key === quest.key && stage >= STAGE.COMPLETE) || (key === NEXT_QUEST_KEY && stageOf(player) >= STAGE.COMPLETE)) syncAfterQuest(player);
   }
 
   // ==========================================================================
@@ -1008,6 +1030,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   function handleLogin({ player }) {
     migrateLegacyStage(player);
     syncQuestVarbits(player);
+    syncAfterQuest(player);
     refreshQuestList(player);
   }
 
@@ -1070,6 +1093,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);

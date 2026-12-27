@@ -416,7 +416,7 @@ module.exports = function createSliceVillage(api, stage, hooks) {
         projectile.startHeight, projectile.endHeight, player, 0, PROJECTILE_ANGLE, PROJECTILE_PROGRESS);
       if (state.hidden || player.getHitpoints() <= 0) return;
       const blocked = PrayerHandler.isActivated(player, PrayerHandler[prayer]);
-      player.performAnimation(new Animation(player.getBlockAnim(), VOLLEY_LAND_DELAY));
+      if (player.getBlockAnim() >= 0) player.performAnimation(new Animation(player.getBlockAnim(), VOLLEY_LAND_DELAY));
       if (blocked) Sounds.sendSound(player, new Sound(blockSoundIdsFor(api.core, player)[0], 1, VOLLEY_LAND_DELAY, 1));
       else playOwnHurtSound(player);
       stage.hit(player, blocked ? 0 : 1 + Math.floor(Math.random() * VOLLEY_MAX_HIT));

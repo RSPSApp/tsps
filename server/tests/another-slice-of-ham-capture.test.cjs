@@ -975,3 +975,19 @@ test("the tunnel: caught, the player is thrown out behind a dark view and gets u
   go(up, 5);
   assert.equal(up.sent.findLast(([, what, group]) => what === "mount" && group === 174)[3], 0, "the view is back");
 });
+
+test("completion sets Zanik and Grubfoot visibility flags, also after a login (70d t2104, f46 t2170)", (t) => {
+  const f = actor(t, { at: [2745, 5353, 1], stage: 10 });
+  const varbits = () => [3980, 13600].map((id) => f.player.getPacketSender().getVarbit(id));
+  assert.deepEqual(varbits(), [0, 0]);
+  h.quest().setStage(f.player, 11);
+  assert.deepEqual(varbits(), [1, 1]);
+  for (const id of [3980, 13600]) f.player.getPacketSender().sendVarbit(id, 0);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(varbits(), [1, 1]);
+  const next = h.quest("land_of_the_goblins");
+  next.setStage(f.player, 2);
+  assert.deepEqual(varbits(), [0, 0]);
+  next.setStage(f.player, next.completionValue);
+  assert.deepEqual(varbits(), [1, 0]);
+});

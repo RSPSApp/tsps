@@ -32,7 +32,7 @@ const SOUND_VOLUME = 255;
 const FIGHT_SOUND_RADIUS = 10;
 /**
  * From a new map to what plays on it: live waits for the client to have built it (map_build_complete), which this server is
- * not told. Three to six ticks and one more in the public recordings, most often this many.
+ * not told. Four to seven ticks in the public recordings, most often four or five.
  */
 const MAP_TICKS = 5;
 

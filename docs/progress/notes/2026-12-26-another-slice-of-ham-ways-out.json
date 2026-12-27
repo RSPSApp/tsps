@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: a scene that ends in the dark (a death, a teleport, being moved) gives the view back, a player who dies on the way down the hole is not taken into the tunnel, and the generals sell no second mace to a player with one in the bank, a grave or on the ground. Ours: no public recording has these. Task statuses unchanged."
+}

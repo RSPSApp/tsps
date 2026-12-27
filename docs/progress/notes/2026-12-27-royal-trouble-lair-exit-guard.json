@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-27, branch fix/royal-trouble-lair-exit-guard: after the Giant Sea Snake, the Etceteria guard's \"Hello down there! Are you all right?\" starts as the player squeezes out of the lair through the crevice. The Wiki transcript's guard says he has thrown down a rope because the player sounded trapped, and recording 91 (a Leagues V world, ticks 21893-21894) starts the talk there too. Before, the talk started on the rope climb. The rope is now a plain climb: \"You climb up the rope.\" with seq 828, the line and animation main-game rope climbs record (recordings 1693 and 3009). Not changed: the crevice's own line, its animations and the landing tiles, which only the Leagues recording has. Verification: see PR.",
+  "implementedIn": [
+    "server/tests/royal-trouble-lair-exit.test.cjs"
+  ]
+}

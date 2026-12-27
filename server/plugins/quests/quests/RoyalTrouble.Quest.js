@@ -72,6 +72,12 @@
  *    only Gunnhild, Leif and Magnus advance the theft investigation.
  *  - The 20,000 coins are handed over by Queen Sigrid's transcript action
  *    (oTxB6D), matching OSRS; the completion scroll lists them as a reward line.
+ *  - Leaving the snake's lair through the crack after the kill starts the
+ *    guard's "Hello down there! Are you all right?" (the Wiki's "I've thrown
+ *    down a rope - you sounded like you were trapped"; capture 91 t21893-t21894,
+ *    a Leagues V world, has it there too). The rope then climbs with "You climb
+ *    up the rope." and seq 828, as main-game rope climbs record it (1693, 3009).
+ *    Not taken from capture 91 alone: its crack line, animations and tiles.
  */
 const royalTroubleCombat = require("./Combat.RoyalTrouble");
 const { createHazards } = require("./Hazards.RoyalTrouble");
@@ -318,6 +324,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const LIFT_BOTTOM_TILE = { x: 2508, y: 10288, z: 0 };
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
   const CAVE_EXIT_TILE = { x: 2621, y: 3866, z: 0 };
+  const ROPE_CLIMB_ANIMATION = 828, ROPE_CLIMB_MESSAGE = "You climb up the rope.";
   // Capture 91's meddling-kids scene: camera over the kids, then the player
   // returns to the path at (2580, 10268).
   const KIDS_SCENE_TILE = { x: 2571, y: 10276, z: 0 };
@@ -1366,6 +1373,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (entering && !canEnterDeeper(player)) return;
     movePlayer(player, entering ? { x: 2617, y: 10275, z: 0 } : { x: 2617, y: 10270, z: 0 });
     if (entering) awardPassageExperience(player);
+    else if (royalMisc(player) >= MISC_BOSS) startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
   }
 
   function searchFireRemains(player, objectId) {
@@ -1459,7 +1467,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   function climbCaveExit(player) {
     if (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
-    startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
+    player.performAnimation(new api.core.Animation(ROPE_CLIMB_ANIMATION));
+    player.sendMessage(ROPE_CLIMB_MESSAGE);
     movePlayer(player, CAVE_EXIT_TILE);
   }
 

@@ -173,3 +173,31 @@ test("a pre-change unmarked instance save still round trips through Lumbridge wi
     }
   }
 });
+
+// Main's Chambers classifier plus all three antipoisons in cache enum 1666.
+// Exercise every dose and the non-storage items too, in batches that fit a pack.
+const range = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
+const supplies = [...range(25754, 25765), ...range(20799, 20801), ...range(20853, 20898),
+  ...range(20900, 20996), ...range(21036, 21042)];
+const kept = [WHIP, 995, 20997, 20899]; // coins, twisted bow and dark journal
+
+for (const save of [false, true]) {
+  test(`all raid supplies including antipoisons stay behind on ${save ? "shutdown recovery" : "ejection"}`, async (t) => {
+    for (let i = 0; i < supplies.length; i += 24) {
+      const batch = supplies.slice(i, i + 24);
+      const { leader, clients: [, second] } = await asked(t, 2);
+      await answer(leader);
+      cox.ticks(1);
+      // After the initial sweep, before the fade lands.
+      for (const id of [...kept, ...batch]) {
+        cox.give(second, id);
+        assert.equal(cox.amount(second, id), 1, `held ${id}`);
+      }
+      const out = save ? await shutdown(second) : second;
+      cox.ticks(6);
+      assert.equal(outside(out), true);
+      assert.deepEqual(batch.filter((id) => cox.amount(out, id)), []);
+      assert.deepEqual(kept.map((id) => cox.amount(out, id)), [1, 1, 1, 1]);
+    }
+  });
+}

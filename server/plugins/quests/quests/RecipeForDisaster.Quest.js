@@ -2066,6 +2066,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
 
+  // Use the two clicked slots. Extra ingredients (Pirate Pete's fishcake) have no selected slot.
+  function takeIngredient(event, id) {
+    const inventory = event.player.getInventory();
+    const slot = event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : undefined;
+    if (slot === undefined) inventory.deleteNumber(id, 1);
+    else inventory.deleteAtSlot(slot, 1);
+  }
+
   function isItemPair(event, first, second) {
     return (event.usedItemId === first && event.usedWithItemId === second)
       || (event.usedItemId === second && event.usedWithItemId === first);
@@ -2085,13 +2093,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handlePirateFoodItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
-    // Mixing needs four ingredients, but only two were selected. Keep first-free placement for the product.
     const inventory = player.getInventory();
-    const takeIngredient = (id) => {
-      const slot = event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : undefined;
-      if (slot === undefined) inventory.deleteNumber(id, 1);
-      else inventory.deleteAtSlot(slot, 1);
-    };
     // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
     // knife is still the breadcrumbs' own, with Murphy's line.
     if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
@@ -2109,7 +2111,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
-      takeIngredient(ingredient);
+      takeIngredient(event, ingredient);
       inventory.adds(output, 1);
       const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
@@ -2129,7 +2131,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         player.sendMessage("The recipe calls for ground cod, ground kelp, ground giant crab meat and breadcrumbs.");
         return;
       }
-      for (const id of pieces) takeIngredient(id);
+      for (const id of pieces) takeIngredient(event, id);
       inventory.adds(ItemIdentifiers.RAW_FISHCAKE, 1);
       const { startTranscript } = require("../QuestRuntime");
       startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-combining-the-ingredients");
@@ -3727,8 +3729,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [first, second, results, done, sound, message, game] of recipes) {
       if (!isItemPair(event, first, second)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(first, 1);
-      player.getInventory().deleteNumber(second, 1);
+      takeIngredient(event, first);
+      takeIngredient(event, second);
       for (const result of results) player.getInventory().adds(result, 1);
       setAmikThingsDone(player, done);
       if (game) player.sendMessage(message);
@@ -3739,7 +3741,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (isItemPair(event, ItemIdentifiers.DRAMEN_BRANCH, ItemIdentifiers.PESTLE_AND_MORTAR)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.DRAMEN_BRANCH, 1);
+      takeIngredient(event, ItemIdentifiers.DRAMEN_BRANCH);
       player.getInventory().adds(ItemIdentifiers.CINNAMON, 1);
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the branch into powder.");
       player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);

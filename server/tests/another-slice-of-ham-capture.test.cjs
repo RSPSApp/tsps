@@ -215,7 +215,7 @@ function watchActs(f, npc) {
   const who = npc ? npc.getId() : "player", mobile = npc ?? f.player;
   for (const [method, of] of [["performAnimation", (a) => a.getId()], ["performGraphic", (g) => g.getId()], ["forceChat", (text) => text]]) {
     const original = mobile[method].bind(mobile);
-    mobile[method] = (what, ...rest) => { f.acts.push([f.tick, who, of(what), what.getDelay?.() ?? 0]); return original(what, ...rest); };
+    mobile[method] = (what, ...rest) => { f.acts.push([f.tick, who, of(what), what?.getDelay?.() ?? 0]); return original(what, ...rest); };
   }
 }
 
@@ -723,4 +723,138 @@ test("the tunnel: the third guard comes for a player along the corridor, and the
   go(f, 8);
   assert.deepEqual([whereIs(f, mossfists), whereIs(f, last)], [[2412, 5532], [2412, 5531]]);
   assert.deepEqual(has(f, MOSSFISTS, 6154), [met + 5]);
+});
+
+const SIGMUND = [5142, 5143, 5144, 5145, 5146];
+const sigmund = (f) => actorsOf(f, ...SIGMUND)[0];
+
+/** Down the far ladder with the mace in hand, to the tick the player has their controls back. */
+async function toTheTracks(t, { seen = false } = {}) {
+  const f = actor(t, { at: HOLE, stage: 9, items: [MACE], attributes: { "received-mace": true, "sigmund-exposed": seen } });
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(MACE, 1));
+  core.WeaponInterfaceManager?.assign?.(f.player);
+  watchActs(f);
+  watchScene(f);
+  if (!seen) {
+    climb(f, 23282);
+    until(f, () => copy(f), "the tunnel");
+    until(f, () => chatbox(f) >= 0, "the guard's line");
+    go(f, 3);
+    for (let i = 0; i < 4; i++) { await goOn(f); go(f); }
+    put(f, 2413, 5527);
+    climb(f, 23376);
+    f.climbed = f.tick;
+    until(f, () => copy(f)?.getName().includes("railway"), "the tracks");
+    f.arrived = f.tick;
+    until(f, () => box(f), "Sigmund's speech");
+    f.shown = f.tick;
+    while (box(f)) { await goOn(f); go(f); }
+  } else {
+    climb(f, 23282);
+    until(f, () => copy(f), "the tracks");
+  }
+  f.free = f.tick;
+  watchActs(f, sigmund(f));
+  return f;
+}
+
+test("Sigmund: his speech waits for the tracks' map; he swings three ticks after it, and turns to each prayer on the swing itself (70d t1941-1984, f46 t2005-2051)", async (t) => {
+  const f = await toTheTracks(t);
+  assert.deepEqual([f.arrived - f.climbed, f.shown - f.arrived], [3, 5]);
+  f.player.setAutoRetaliate(false);
+  until(f, () => has(f, 5142, 390).length, "his first swing");
+  assert.equal(has(f, 5142, 390)[0] - f.free, 3);
+  assert.equal(sentAt(f, "sound", 2500).at(-1), f.tick, "his sword");
+  const swings = [];
+  const animate = f.player.performAnimation;
+  f.player.performAnimation = (animation) => { swings.push([f.tick, animation.getId()]); return animate(animation); };
+  await send(f, { type: "npc_option", index: sigmund(f).getIndex(), clickType: 2 });
+  until(f, () => sigmund(f).getNpcTransformationId() === 5143 || sigmund(f).getId() === 5143, "Protect from Melee");
+  const swing = swings.find(([, id]) => id !== f.player.getBlockAnim());
+  assert.deepEqual([swing?.[0], has(f, 5142, "Saradomin protect me from melee!").concat(has(f, 5143, "Saradomin protect me from melee!"))], [f.tick, [f.tick]]);
+  const health = sigmund(f).getHitpoints();
+  go(f, 6);
+  assert.equal(sigmund(f).getHitpoints(), health, "and takes nothing");
+});
+
+for (const reflect of ["handleRecoil", "handleVengeance"]) {
+  test("Sigmund leaves once and the rescue works after " + reflect + " during his special line", async (t) => {
+    const f = await toTheTracks(t, { seen: true });
+    t.mock.method(Math, "random", () => 0.01);
+    const boss = sigmund(f);
+    await send(f, { type: "npc_option", index: boss.getIndex(), clickType: 2 });
+    until(f, () => boss.getId() === 5143, "Protect from Melee");
+    f.player.setSpecialPercentage(100);
+    core.CombatSpecial.activate(f.player);
+    until(f, () => box(f)?.startsWith("What's happening?"), "the special");
+    boss.setHitpoints(1);
+    core.CombatFactory[reflect](f.player, boss, 10);
+    go(f, 42);
+    assert.equal(stage(f), 10);
+    assert.equal(boss.isRegistered(), false);
+    assert.equal(f.acts.filter(([, , act]) => act === 691).length, 1);
+    for (let i = 0; i < 12 && box(f); i++) { await goOn(f); go(f); }
+    put(f, 2543, 5512);
+    go(f);
+    await clickLoc(f, 23284, 2542, 5512);
+    until(f, () => box(f)?.includes("grand opening"), "rescue after reflection", 45);
+  });
+}
+
+test("Sigmund: at the mace's special neither strikes until his line is continued, and beaten he is gone four ticks later (70d t1985-2044)", async (t) => {
+  const f = await toTheTracks(t, { seen: true });
+  t.mock.method(Math, "random", () => 0.01);
+  watchHeads(f);
+  await send(f, { type: "npc_option", index: sigmund(f).getIndex(), clickType: 2 });
+  until(f, () => sigmund(f).getId() === 5143, "Protect from Melee");
+  f.player.setSpecialPercentage(100);
+  core.CombatSpecial.activate(f.player);
+  until(f, () => box(f)?.startsWith("What's happening?"), "his prayer gone");
+  assert.deepEqual([sigmund(f).getId(), f.heads.at(-1)], [5146, [5146, 598]]);
+  const opened = f.tick;
+  go(f, 12);
+  assert.deepEqual([has(f, 5142, 390), has(f, 5146, 390)].flat().filter((tick) => tick > opened), []);
+  assert.ok(box(f), "it is still up");
+  await goOn(f);
+  go(f);
+  const on = f.tick;
+  until(f, () => f.acts.some(([tick, who, act]) => who !== "player" && act === 390 && tick >= on), "his next swing", 12);
+  assert.equal(f.tick - on, 3);
+
+  const boss = sigmund(f);
+  boss.setHitpoints(1);
+  until(f, () => stage(f) === 10, "beaten", 60);
+  const beaten = f.tick;
+  assert.deepEqual([box(f).slice(0, 4), f.heads.at(-1)], ["Bah!", [5146, 615]]);
+  go(f, 4);
+  assert.deepEqual([boss.getId(), f.acts.filter(([, , act]) => act === 691).map(([tick]) => tick - beaten)], [716, [4]]);
+  go(f, 6);
+  assert.equal(boss.isRegistered(), false);
+  // The rescue, and the opening once the station's map is there.
+  until(f, () => !box(f) || (goOn(f), false), "his words heard", 12);
+  put(f, 2543, 5512);
+  go(f);
+  await clickLoc(f, 23284, 2542, 5512);
+  until(f, () => has(f, "player", 6209).length, "the ropes");
+  const tug = f.tick;
+  until(f, () => at(f)[0] === 2483, "the station", 40);
+  assert.equal(f.tick - tug, 20);
+  assert.equal(actorsOf(f, 5156).length, 0);
+  go(f, 5);
+  assert.equal(actorsOf(f, 5156, 5148).length, 2);
+  assert.equal(box(f), null);
+  go(f);
+  assert.match(box(f), /grand opening/);
+  await onTo(f, "Thank you, Ur-tag!");
+  assert.ok(f.heads.some(([id, head]) => id === 5156 && head === 569));
+  await goOn(f);
+  go(f);
+  assert.equal(stage(f), 11);
+  const done = f.tick;
+  until(f, () => f.player.getInterfaceId() === 153, "the scroll", 3);
+  await send(f, { type: "interface_close" });
+  until(f, () => !copy(f), "the real station", 6);
+  assert.deepEqual([f.tick - done, place(f), f.player.getMovementQueue().isMovementBlocked()], [3, [2483, 5538, 0], true]);
+  go(f, 5);
+  assert.deepEqual([f.player.getMovementQueue().isMovementBlocked(), sentAt(f, "ops hidden", false).at(-1)], [false, f.tick]);
 });

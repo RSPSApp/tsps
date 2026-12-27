@@ -518,7 +518,9 @@ module.exports = function createSliceVillage(api, stage, hooks) {
   function startKidnap(state) {
     const { player } = state;
     hooks.setStage(player, STAGE.SNIPERS_DEAD);
-    for (const name of [...Object.keys(SNIPERS), "zanik"]) stage.remove(state, name);
+    for (const name of Object.keys(SNIPERS)) stage.remove(state, name);
+    // Live's Zanik behind the building stays where she was, beside the one who fights (t1582).
+    delete state.actors.zanik;
     if (state.hidden) stage.stand(state, false);
     player.getCombat().reset?.();
     stage.cutscene(state, true);

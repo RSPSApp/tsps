@@ -440,7 +440,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     },
   });
   const railway = createSliceRailway(api, scenes, {
-    stage: stageOf, STAGE, setStage,
+    stage: stageOf, STAGE, setStage, talks,
     isMaceSpecial: isAncientMaceSpecial,
     prayerBroken: specialUsed,
     setPrayerBroken: (player) => player.setAttribute(SPECIAL_ATTRIBUTE, true),

@@ -26,7 +26,10 @@ const LINES = {
  * to one row more, and its head goes along (70d75f90 t1116 588, f46dc501 t1076 589).
  */
 const NAMED_LINES = {
-  "Ur-tag": { "[player name], do you have any experience with archaeology?": 554 },
+  "Ur-tag": {
+    "[player name], do you have any experience with archaeology?": 554,
+    "[player name], Zanik has told me about your exploits. It seems that all the Dorgeshuun owe you our lives once again.": 567,
+  },
   "Goblin scribe": { "Ah, hello Zanik, hello [player name]. How is the dig going?": 588 },
   Zanik: {
     "Sure thing! Come on, [player name], let's go talk to the scribe!": 567,

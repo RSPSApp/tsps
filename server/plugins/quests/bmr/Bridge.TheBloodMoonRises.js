@@ -255,17 +255,16 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
   function openPortal(area, player, x, y, t, firstShot) {
     for (const npc of area.cast) {
       const at = npc.getLocation?.();
-      if (at && at.getX() === x && at.getY() === y) return; // Ours: one portal to a tile
+      if (at && at.getX() === x && at.getY() === y) return false; // Ours: one portal to a tile
     }
     const npc = api.spawnNpc({ id: PORTAL, x, y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
-    if (!npc) return;
+    if (!npc) return false;
     npc.setMaxHitpoints(PORTAL_HP).setHitpoints(PORTAL_HP); npc.setScriptedMovement(true);
     npc.getMovementQueue().setBlockMovement(true); area.enter(npc); area.cast.add(npc);
     npc.performAnimation?.(new Animation(ANIM.portalOpen));
     npc.setPositionToFace?.(area.tile(2975, 7679));
-    // The first portal is already open when the bar comes up, so it makes no opening sound.
-    if (t > 0) sender(player)?.sendSound?.(SOUND.portalOpen, 1, SOUND.delay);
     portals.set(npc, { fireAt: t + firstShot, closeSoundAt: null });
+    return true;
   }
 
   function fire(area, player, npc, t) {
@@ -311,15 +310,19 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     current.timer = Math.max(0, current.timer - (t === 0 ? 0 : 1));
     area.lowerniel?.performGraphicInSlot?.(BARRIER.slot, new Graphic(BARRIER.spot));
     if (t % SUMMON.every === 0) area.lowerniel?.performGraphicInSlot?.(SUMMON.slot, new Graphic(SUMMON.spot, SUMMON.delay));
+    let opened = false;
     while (area.next < PORTALS.length && PORTALS[area.next][0] <= t) {
       const [at, x, y] = PORTALS[area.next++];
       const second = area.next >= 2 && PORTALS[area.next - 2][0] === at;
-      openPortal(area, player, x, y, t, area.next === 1 ? FIRST_PORTAL_SHOT : FIRST_SHOT + (second ? 1 : 0));
+      opened = openPortal(area, player, x, y, t, area.next === 1 ? FIRST_PORTAL_SHOT : FIRST_SHOT + (second ? 1 : 0)) || opened;
     }
     if (t > LAST_PORTAL && (t - LAST_PORTAL) % PORTAL_EVERY_AFTER === 0) {
       const [x, y] = PORTAL_TILES[Math.floor(random() * PORTAL_TILES.length)];
-      openPortal(area, player, x, y, t, FIRST_SHOT);
+      opened = openPortal(area, player, x, y, t, FIRST_SHOT) || opened;
     }
+    // One opening sound per tick, however many portals open (rsprox 239/4288 tick 23571).
+    // The first portal is already open when the bar comes up, so it makes no opening sound.
+    if (opened && t > 0) sender(player)?.sendSound?.(SOUND.portalOpen, 1, SOUND.delay);
     const cycle = area.start + t;
     for (const npc of area.cast) {
       const portal = portals.get(npc);

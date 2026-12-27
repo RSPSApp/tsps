@@ -15030,6 +15030,11 @@ test('bridge portals open on the recorded clock and their blasts take the aranei
  assert.equal(t.sent.filter(([k,id])=>k==='sendSound'&&id===11654).length,0,'the first portal opens before the bar, with no sound');
  t.run(4);assert.deepEqual(portals(),[[2970,7692],[2967,7691]],'the second opens at t 11');
  assert.deepEqual(t.sent.filter(([k,id])=>k==='sendSound'&&id===11654).map(s=>s.slice(1)),[[11654,1,2]],'and plays 11654, delay 2, as it opens (23551)');
+ const first=[...t.f.sessions.get(t.player).cast].find(n=>n.x===2970&&n.y===7692);t.f.death({npc:first,killer:t.player});
+ const opening=()=>t.sent.filter(([k,id])=>k==='sendSound'&&id===11654).length;
+ t.run(19);const before=opening(),opened=portals().length;t.run(1);
+ assert.deepEqual(portals().slice(opened),[[2983,7691],[2970,7692]],'two portals open at t 31, on (2983, 7691) and on the first portal\'s freed tile');
+ assert.equal(opening()-before,1,'one 11654 for the two portals opening at t 31 (23571)');
 });
 
 test('bridge Lowerniel shows the barrier loop in slot 8 every tick and the summon in slot 7 every fourth tick',()=>{

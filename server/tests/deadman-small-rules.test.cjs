@@ -48,6 +48,10 @@ function character(t, charms = [], profile = "deadman") {
 const ask = (name, request) => { PM.emitCustomEvent(name, request); return request; };
 const where = (p, x, y) => p.setLocation(new core.Location(x, y, 0));
 
+test("the permanent Deadman world announces itself as live's does (rsprox 241/911399)", () => {
+  assert.deepEqual(core.GameConstants.WORLD_TYPE, { label: "DEADMAN PERMANENT", flags: 1 << 29, activity: "Deadman - Permanent" });
+});
+
 test("the looting bag takes items anywhere outside the guarded zones and nowhere inside them", (t) => {
   const p = character(t);
   where(p, 3200, 3300); // Lumbridge Swamp, no Wilderness

@@ -36,7 +36,10 @@ function init(pluginApi) {
   };
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "leagues.json"), "utf8"));
   // A world whose plugin config names a league runs it: every login is the league character.
-  if (worldLeague() !== null) api.setWorldProfile(LEAGUE_PROFILE);
+  if (worldLeague() === null) return;
+  api.setWorldProfile(LEAGUE_PROFILE);
+  const { label, flags } = data.worldType;
+  api.setWorldType({ label, flags, activity: league(worldLeague()).name.split(" - ")[0] });
 }
 
 /** The league this world runs (pluginConfig `league:type`), or null for a plain world. */

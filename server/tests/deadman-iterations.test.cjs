@@ -47,6 +47,10 @@ function character(t, charms = [], profile = "deadman") {
 
 const ask = (name, request) => { PM.emitCustomEvent(name, request); return request; };
 
+test("an iteration's world announces itself by its name (ours: no recording shows one)", () => {
+  assert.deepEqual(core.GameConstants.WORLD_TYPE, { label: "DEADMAN", flags: 1 << 29, activity: "Deadman: Annihilation" });
+});
+
 test("Annihilation has the rules its Wiki page shares with the permanent world, and none of the others", (t) => {
   const p = character(t, [NIMBLENESS]);
   // Shared: the disabled list and the looting bag.

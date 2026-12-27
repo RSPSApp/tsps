@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-27, branch fix/world-type-announced: a league world and a Deadman world tell the client their type, as recorded: script 876's label, the world list's type bit and activity, and /api/world-info's flags. Verified by server/tests/league-mode.test.cjs and server/tests/deadman-iterations.test.cjs and deadman-small-rules.test.cjs. Not looked at in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/league/Common.LeagueMode.js",
+    "server/plugins/modes/deadman/Preparation.DeadmanMode.js"
+  ]
+}

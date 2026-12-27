@@ -915,7 +915,20 @@
       "covers": [
         "Minigames/Barbarian Assault"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/barbarian-assault.json",
+        "server/plugins/bots/plans/solo/barbarian_assault_solo.json",
+        "server/plugins/bots/plans/default/default-barbarian_assault.json"
+      ],
+      "tests": [
+        "server/tests/barbarian-assault-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Five bots (plan run-ba-live-1) won all ten waves and killed the Penance Queen (healer: 80 Honour Points for the last wave), then began a second game."
+      },
+      "notes": "It does not spend its Honour Points. The runner and bait fixes it needs are a content fix for a PR of their own."
     },
     {
       "id": "barrows",

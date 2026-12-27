@@ -1,0 +1,102 @@
+{
+  "id": "default-temple_trekking",
+  "name": "Temple Trekking (default setup)",
+  "description": "A melee fighter with a blisterwood flail, pouches for the ghasts, what the bridge and the river want, food for two and a bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "temple_trekking"
+    ]
+  },
+  "rows": [
+    {
+      "script": "temple_trekking",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "attack": 90,
+          "strength": 90,
+          "defence": 90,
+          "hitpoints": 90,
+          "prayer": 77,
+          "agility": 70
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Amulet of fury",
+          "Neitiznot faceguard",
+          "Bandos chestplate",
+          "Bandos tassets",
+          "Dragon defender",
+          "Dragon boots",
+          "Barrows gloves",
+          "Blisterwood flail"
+        ],
+        "inventory": [
+          [
+            2958,
+            30
+          ],
+          "Hammer",
+          "Knife",
+          "Plank",
+          "Plank",
+          "Plank",
+          "Super combat potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Lobster",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            2958,
+            500
+          ],
+          [
+            "Plank",
+            100
+          ],
+          [
+            "Super combat potion(4)",
+            50
+          ],
+          [
+            "Prayer potion(4)",
+            200
+          ],
+          [
+            "Lobster",
+            500
+          ],
+          [
+            "Shark",
+            1000
+          ]
+        ],
+        "varbits": {
+          "templetrek_npcs_visible": 1,
+          "ramble_npcs_visible": 1
+        }
+      }
+    }
+  ]
+}

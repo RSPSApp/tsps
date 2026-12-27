@@ -372,6 +372,12 @@ at 1; Justine and the crate read the same varbit on the server.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That what is over an item's limit in a load-out stays behind; the value that shows Standard Spellbook; the sound of
   a click that discards (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
+- That a load-out for the fights with Pete may hold less food than its kit, or something else in the food's place. The
+  Wiki says of the first that "the amount of food cannot be swapped or exchanged", and the same of the second's supplies
+  ([revision 15436282](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges?oldid=15436282)). The cache's menu
+  gives the food Add and Discard like everything else, has no slot that is fixed, and warns only of too many (client
+  scripts 9934, 9944 and 9947). Its limits are exactly the two kits' amounts, so more food can't be had, which is how the
+  sentence is read here.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.

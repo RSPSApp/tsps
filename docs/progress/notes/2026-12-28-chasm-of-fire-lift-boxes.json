@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-28, branch fix/chasm-of-fire-lift-boxes: the Chasm of Fire's eight gibbet lifts show live's message box with the fade, a tick before the ride: \"You step inside the gibbet. The chain creaks as you descend further into the Chasm.\" going down and \"... as you ascend towards the surface.\" going up (rsprox 3285, rev 234, world 679, a Grid Master world, ticks 3879 and 3913); before, the ride was silent. The box is a loc-teleport-sync.json decision, so a later sync keeps it. Live's box has no Continue and closes with the fade back in; ours is the loader's usual message box. Verification: see PR. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/loc-teleports.test.cjs"
+  ]
+}

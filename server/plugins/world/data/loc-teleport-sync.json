@@ -131,6 +131,8 @@
     {"name": "molch_temple_lizard_dwelling2", "source": "the box of the two recorded dwellings; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
     {"name": "molch_temple_lizard_dwelling3", "source": "rsprox.com, rev 243, 9405d6837b8244138374f753124a1f84@7296-7305; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
     {"name": "molch_temple_lizard_dwelling4", "source": "the box of the two recorded dwellings; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
+    {"name": "cof_gibbet_lift_down", "source": "rsprox 3285 (rev 234, world 679, a Grid Master world), t3879 at 1437,10094 and the later descent; no refusal", "mesbox": "You step inside the gibbet.<br>The chain creaks as you descend further into the Chasm."},
+    {"name": "cof_gibbet_lift_up", "source": "rsprox 3285 (rev 234, world 679, a Grid Master world), t3913; no refusal", "mesbox": "You step inside the gibbet.<br>The chain creaks as you ascend towards the surface."},
     {"name": "elid_crevice_clickzone", "source": "https://oldschool.runescape.wiki/w/Crevice_(Spirits_of_the_Elid)",
       "requires": [
         {"tied": 954, "refuse": {"mesbox": "That looks too steep to safely climb down with just your bare hands."}}

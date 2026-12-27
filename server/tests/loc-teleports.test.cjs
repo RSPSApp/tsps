@@ -1281,6 +1281,30 @@ test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider
   ]);
 });
 
+// rsprox 3285 (rev 234, world 679, a Grid Master world): the gibbet's box with the fade, a tick before the move, both
+// ways (down at 1437,10094 tick 3879, up at 1452,10068 tick 3913).
+for (const [way, id, at, from, to, box] of [
+  ["down", 30258, [1437, 10094, 2], [1438, 10093, 2], "move 1438,10093,1", "You step inside the gibbet.<br>The chain creaks as you descend further into the Chasm."],
+  ["up", 30259, [1452, 10068, 1], [1451, 10068, 1], "move 1451,10068,2", "You step inside the gibbet.<br>The chain creaks as you ascend towards the surface."],
+]) {
+  test(`the Chasm of Fire's gibbet lift says so in its box on the way ${way}`, () => {
+    const object = locAt(id, ...at);
+    const visit = explorer(from);
+    const boxes = [];
+    visit.player.getDialogueManager().startDialogues = (chain) => boxes.push([...chain.getDialogues().values()].map((line) => line.text).join(" / "));
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true);
+    runTicks(visit, 2);
+    assert.deepEqual(boxes, [box]);
+    const boxTick = visit.ticks.findIndex((entries) => entries.includes("open 174"));
+    assert.ok(boxTick >= 0, "the fade out");
+    runTicks(visit, 4);
+    assert.equal(visit.ticks.findIndex((entries) => entries.includes(to)), boxTick + 1, "the move a tick after the box");
+    for (const entry of data.locs.filter((loc) => loc.id === id)) assert.equal(entry.mesbox, box, `${entry.x},${entry.y},${entry.z}`);
+  });
+}
+
 test("Araxxor's outer web tunnels crawl with sound 2454 both ways; only 54271 long-crawls", () => {
   const tunnels = data.locs.filter((loc) => loc.name.startsWith("araxxor_cave_outer_tunnel_multi") && loc.id !== 54274);
   assert.equal(tunnels.length, 6);

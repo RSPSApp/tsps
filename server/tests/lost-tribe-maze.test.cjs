@@ -146,7 +146,7 @@ test("stepping on a ceiling tile: the two lines, knocked back to the tile entere
   const boulder = () => core.MapObjects.get(6950, new core.Location(3255, 9616, 0), null);
   assert.ok(boulder(), "the boulder is down on the tile");
   ticks(f, 30);
-  assert.equal(boulder(), null, "and gone again");
+  assert.ok(!boulder(), "and gone again");
   assert.equal(f.p.getHitpoints(), 99, "the evade costs no health (every recorded ceiling trap evades)");
 });
 
@@ -160,7 +160,7 @@ test("a logout while the boulder is down still clears it, and the trap works aga
   f.p.setRegistered(false);
   core.World.getPlayers().remove(f.p);
   for (let i = 0; i < 30; i++) { core.World.processCycle++; core.TaskManager.process(); }
-  assert.equal(boulder(), null, "the boulder is gone without the player");
+  assert.ok(!boulder(), "the boulder is gone without the player");
   // A new player on the same tiles sets the trap off again.
   const g = actor(t, [3254, 9616, 0], { items: [LIT_CANDLE] });
   walk(g, 3255, 9616);
@@ -168,6 +168,27 @@ test("a logout while the boulder is down still clears it, and the trap works aga
   assert.deepEqual(g.messages.slice(-2), ["The ceiling suddenly collapses!", "You manage to evade the falling rocks."]);
   assert.ok(boulder(), "and drops its boulder");
   ticks(g, 30);
+});
+
+test("a death on any tick of the ceiling trap stops the shake at once: the camera is reset (review)", (t) => {
+  // Each run dies k ticks after "The ceiling suddenly collapses!"; the boulder lands (and the trap resets the camera)
+  // three ticks after that line. The reset must come by the next tick, not only from the death's own end (the Royal
+  // Trouble death hook resets every player's camera then, several ticks later).
+  for (let k = 0; k <= 5; k++) {
+    const f = actor(t, [3254, 9616, 0], { items: [LIT_CANDLE] });
+    let resets = 0;
+    const sender = f.p.getPacketSender();
+    const reset = sender.sendCameraReset.bind(sender);
+    sender.sendCameraReset = (...args) => { resets++; return reset(...args); };
+    walk(f, 3255, 9616);
+    for (let i = 0; i < 6 && !f.messages.includes("The ceiling suddenly collapses!"); i++) tick(f);
+    assert.ok(f.messages.includes("The ceiling suddenly collapses!"), `k=${k}: the trap fires`);
+    ticks(f, k);
+    f.p.setHitpoints(0);
+    tick(f);
+    assert.ok(resets >= 1, `k=${k}: the camera is reset by the tick after the death (${resets})`);
+    ticks(f, 40);
+  }
 });
 
 test("stepping on a floor tile: the floor goes, the river takes the player to 3231,9579 and washes them up at 3230,9582, the candle out (rec 3199 ticks 5951-5961)", (t) => {

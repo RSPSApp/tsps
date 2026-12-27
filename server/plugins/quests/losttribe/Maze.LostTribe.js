@@ -127,8 +127,9 @@ module.exports = function createMaze(api) {
         return false;
       }
       if (!alive(player)) {
-        // Dead or gone before the boulder lands: stop the shake (if they are still online) and drop nothing.
-        if (tick < 4) {
+        // Dead or gone by the tick the boulder lands (4, whose reset below is skipped): stop the shake (if they are
+        // still online) and drop nothing.
+        if (tick <= 4) {
           if (player.isRegistered()) sender.sendCameraReset();
           return false;
         }

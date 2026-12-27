@@ -16,7 +16,7 @@ the option Enter-cloud, and no walk leads from the middle into the ring.
 ## Recorded
 
 rsprox capture 1000323 (the user's own, revision 227, a Leagues world), the only one with an answer. It ranks below the Wiki
-([sources.md](../server/docs/agents/sources.md)), and the two agree.
+([sources.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/sources.md)), and the two agree.
 
 - **Inner rim** (clicked t7853, answered t7859): the tick after the last step, "You try to enter the cloud." and two tiles in one step
   at walking speed, from 3040,5328 to 3040,5326 with the cloud on 3040,5327. The player then faces the cloud.

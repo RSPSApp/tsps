@@ -141,3 +141,31 @@ test("a logout looks only at the player's own NPCs, not at every one in the worl
   assert.equal(scans, 0);
   assert.equal(everyCultist(f).length, 0);
 });
+
+// rsprox 1162 (Leagues VI world) ticks 9591-9681: the Queen, Captain Vibia and the hall's defenders stand with the player,
+// every wave opens with a red "Wave: N/6", the first with the Queen's shout; the Queen's party leaves after the sixth.
+const ALLIES = ["14395@1313,9355", "14396@1314,9353", "14397@1309,9356", "14398@1315,9355", "14399@1312,9357",
+  "14400@1316,9353", "14457@1309,9361", "14458@1312,9366", "14459@1306,9358"];
+const allies = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getId() >= 14395
+  && npc.getId() <= 14459 && npc.getId() !== 14401 && npc.getId() !== 14407 && npc.getPrivateArea() === f.player.getPrivateArea())
+  .map((npc) => `${npc.getId()}@${tile(npc)}`).sort();
+const texts = (f) => f.messages.map((m) => m.text);
+
+test("the hall's defenders stand with the player, and each wave is announced as live", async (t) => {
+  const f = h.actor(t, { stage: STAGE_CRYPT, at: OUTSIDE, done: ["the_heart_of_darkness", "perilous_moons"] });
+  await enter(f);
+  inAssault(f, 4);
+  assert.deepEqual(allies(f), ALLIES);
+  const shout = `Defend the warriors, ${f.player.getUsername()}! We can't let too many fall!`;
+  assert.ok(f.messages.some((m) => m.text === shout && m.type !== undefined), "the Queen's shout in the chatbox");
+  assert.ok(texts(f).includes("<col=ff3045>Wave: 1/6"));
+  for (let wave = 2; wave <= WAVES + 1; wave++) {
+    for (const npc of cultists(f)) kill(f, npc);
+    for (let i = 0; i < 20 && !cultists(f).length && h.stage(f) === STAGE_WAVES; i++) h.tick(f);
+    if (wave <= WAVES) assert.ok(texts(f).includes(`<col=ff3045>Wave: ${wave}/6`), `wave ${wave}`);
+  }
+  assert.equal(h.stage(f), STAGE_WAVES_END);
+  assert.equal(texts(f).filter((text) => text === shout).length, 1, "shouted once");
+  assert.ok(!texts(f).includes("Another wave of cultists charges in!"));
+  assert.deepEqual(allies(f), ALLIES.filter((ally) => ally.startsWith("1445")));
+});

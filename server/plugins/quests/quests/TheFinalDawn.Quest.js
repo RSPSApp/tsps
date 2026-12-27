@@ -3389,15 +3389,50 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
   const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
 
+  // rsprox 1162 tick 9591 (rev 237, Leagues VI world): the hall's defenders as the first wave comes, each facing its
+  // spawn angle. The kualti (14457-14459) hold the hall from before the waves to Ennius; the Queen, Captain Vibia and
+  // the four assault defenders (14397-14400) leave when the last wave falls. Ours: they stand, their fight with the
+  // cultists (fake-combat NPCs live) is not played.
+  const CRYPT_KUALTI = [[14457, 1309, 9361, 1310, 9361], [14458, 1312, 9366, 1311, 9366], [14459, 1306, 9358, 1306, 9359]];
+  const CRYPT_WAVE_ALLIES = [
+    [14396, 1314, 9353, 1315, 9353], [14395, 1313, 9355, 1314, 9355],
+    [14397, 1309, 9356, 1310, 9356], [14398, 1315, 9355, 1314, 9355],
+    [14399, 1312, 9357, 1312, 9356], [14400, 1316, 9353, 1315, 9353],
+  ];
+  const CRYPT_QUEEN_ID = 14396; // vmq4_crypt_assault_queen
+
+  function placeCryptAllies(player) {
+    const scene = Scenes.get(player);
+    if (!scene || scene.cryptAllies) return;
+    const place = ([id, x, y, faceX, faceY]) => Scenes.actor(scene, id, [x, y, 2], [faceX, faceY]);
+    CRYPT_KUALTI.forEach(place);
+    scene.cryptAllies = CRYPT_WAVE_ALLIES.map(place);
+  }
+
+  /** The last wave is down: the Queen, Vibia and the assault defenders go (rsprox 1162 tick 9681). */
+  function dismissCryptAllies(player) {
+    const scene = Scenes.get(player);
+    for (const npc of scene?.cryptAllies ?? []) if (npc) Scenes.removeActor(scene, npc);
+    if (scene) scene.cryptAllies = [];
+  }
+
   function spawnCultistWave(player) {
     if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
     const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
     const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
+    placeCryptAllies(player);
     for (let i = 0; i < melee + ranged; i++) {
       const [x, y] = tiles[i % tiles.length];
       spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
+    // rsprox 1162 ticks 9592, 9611, 9624, 9634, 9649, 9660: each wave opens with this line; the first with the Queen's shout.
+    player.sendMessage(`<col=ff3045>Wave: ${wave}/6`);
+    if (wave !== 1) return;
+    const line = `Defend the warriors, ${player.getUsername()}! We can't let too many fall!`;
+    const queen = Scenes.get(player)?.cryptAllies?.find((npc) => npc?.getId?.() === CRYPT_QUEEN_ID);
+    queen?.forceChat?.(line);
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.NPC_SAY, line, "Queen Zyanyi Arkan");
   }
 
   function spawnTwins(player) {
@@ -3562,10 +3597,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (wave < 6) {
         player.setAttribute(WAVE_ATTRIBUTE, wave + 1);
         spawnCultistWave(player);
-        player.sendMessage("Another wave of cultists charges in!");
         return;
       }
       setStage(player, STAGE_WAVES_END);
+      dismissCryptAllies(player);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
       return;
     }

@@ -266,7 +266,7 @@ test("the south alcove is part of the visit: stepping into it keeps the puzzle's
   place(f, 1576, 10198);
   walkTowards(f, 1577, 10191);
   assert.deepEqual(at(f), [1577, 10191], "in the south alcove");
-  assert.equal(f.player.getPrivateArea(), room, "the same visit");
+  assert.ok(f.player.getPrivateArea() === room, "the same visit");
   assert.deepEqual(deviceAt(f), [1576, 10199], "the device is where it was pushed");
   assert.deepEqual(crystalId(f, 1574, 10196), 31959, "the crystals are still there");
   await h.clickObject(f, NOTE_SKELETON, [1574, 10193]);
@@ -287,8 +287,8 @@ test("leaving the prison resets the device and the crystals (Wiki: leaving part-
   // Out through the portal (31961), and back in by the landing.
   await h.clickObject(f, PORTAL, [1590, 10199]);
   assert.deepEqual(at(f), ARCHIVE, "in the archive");
-  assert.equal(f.player.getPrivateArea(), null, "the visit is gone");
-  assert.equal(device(f), undefined, "the device is gone");
+  assert.ok(f.player.getPrivateArea() === null, "the visit is gone");
+  assert.ok(device(f) === undefined, "the device is gone");
   place(f, ...LANDING);
   assert.deepEqual(deviceAt(f), [1577, 10199], "the device is back at its start");
   assert.deepEqual(crystalId(f, 1574, 10196), 31959, "and the yellow crystal is yellow again");
@@ -342,14 +342,14 @@ test("a pile dropped in the prison outlives the portal and a logout, and is take
   assert.deepEqual(at(f), ARCHIVE, "out through the portal");
   const kept = ownedOnGround(f, h.core.ItemIdentifiers.BRONZE_PICKAXE);
   assert.ok(kept, "the pile is still there");
-  assert.equal(kept.getPrivateArea(), null, "on the shared ground");
+  assert.ok(kept.getPrivateArea() === null, "on the shared ground");
   assert.deepEqual([kept.getPosition().getX(), kept.getPosition().getY()], LANDING.slice(0, 2), "where it was dropped");
   assert.equal(kept.getDespawnDelay(), lifetime, "with its lifetime");
 
   // Back in, the prison is the ordinary map until the pile is collected.
   place(f, ...LANDING);
-  assert.equal(f.player.getPrivateArea(), null, "no visit while the pile waits");
-  assert.equal(device(f), undefined, "and no device");
+  assert.ok(f.player.getPrivateArea() === null, "no visit while the pile waits");
+  assert.ok(device(f) === undefined, "and no device");
   await take(f, kept);
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.BRONZE_PICKAXE), 1, "Take collects it");
   place(f, ...ARCHIVE, 0);
@@ -365,7 +365,7 @@ test("a pile dropped in the prison outlives the portal and a logout, and is take
   assert.ok(logged && logged.getPrivateArea() === null, "the pile moved to the shared ground on logout");
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   ticks(f, 2);
-  assert.equal(f.player.getPrivateArea(), null, "no visit while it waits");
+  assert.ok(f.player.getPrivateArea() === null, "no visit while it waits");
   await take(f, logged);
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.BRONZE_PICKAXE), 1, "and Take collects it");
 });
@@ -387,7 +387,7 @@ test("a death in the prison leaves the grave and supplies on the shared ground, 
   assert.ok(shark && shark.getPrivateArea() === null, "the shark lies on the shared ground");
 
   place(f, ...LANDING);
-  assert.equal(f.player.getPrivateArea(), null, "no visit while the grave waits");
+  assert.ok(f.player.getPrivateArea() === null, "no visit while the grave waits");
   walkTowards(f, 1575, 10204);
   assert.deepEqual(at(f), [1575, 10204], "walked back to the death tile");
   await take(f, shark);

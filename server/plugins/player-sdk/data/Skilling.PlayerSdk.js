@@ -95,6 +95,9 @@ class QueriesDataSkilling {
    * the south-west corners of the `clouds` it throws (`cloudTiles` wide) and the style it `turns` begin with; `rises` and `dives` are its animations.
    * `teleport`: the player's own `item` that leads to the lair (its `option`, what to `pick` on its menu if it goes to several places, and the `tile` it lands on), and out of it while there is no exit.
    * `sweeps`: by NPC id, helpers that throw a blade over the middle of the floor `landsAfter` ticks after they come up: it starts `inset` tiles in, is `size` wide and moves on by `steps`.
+   * `brew`: it sleeps (`asleep`) until it is fed `doses` of a `potion`: the `tools` lying there, the `parts` it is made of (`amount` of each; where each is found, what it
+   * is ground from and how much one gives from which level on), the `vat` and what comes up out of the floor meanwhile (`marks` by NPC id, `fallingGraphics`), on its own `floor`.
+   * A `cover` with `spots` lists the tiles it cannot see.
    * `struggle`: an `interface` over the game that holds the player while bits of its `varp` are set: a click on the component of each frees them.
    * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
    * An exit that is `shut` opens only once the boss is dead.
@@ -108,7 +111,7 @@ class QueriesDataSkilling {
    * `blocks`, `focus` which one holds the weapon, `frozen` while one does), `storms` and the `braziers` they put `out`, `clones` to turn to before
    * they strike `strikesAfter` ticks up, and the `shield` to stand behind, outside its `ring`.
    * A wind-up of shape `half` covers half the floor, on the hand (`side`) it swings from; one with `strikes` lands on each of those ticks, and with `flick` the
-   * prayer blocks all of it only when it goes up just as it lands. A falling graphic with a `beat` comes again within that many ticks, so
+   * prayer blocks all of it only when it goes up just as it lands. A falling graphic or wind-up with a `beat` comes again within that many ticks, so
    * it is no surprise after the first. One that is `unprayed` hurts only whoever has a protection prayer up. An orb that `stays` is a mark to stand on until what was thrown gets there.
    * `lair.except` are bounds inside a lair that are not part of it.
    * `retrieval` is the object that keeps what a death in the lair lost, and shuts the lair until it is empty.

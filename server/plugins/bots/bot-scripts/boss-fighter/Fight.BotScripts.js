@@ -97,7 +97,8 @@ function placed(sdk, boss) {
   };
   return {
     ...boss, lair: bounds(boss.lair), floor: bounds(boss.floor), arena: bounds(boss.arena), centre: tile(boss.centre), haunts: boss.haunts?.map(tile),
-    cover: boss.cover && { ...boss.cover, from: tile(boss.cover.from) },
+    cover: boss.cover && { ...boss.cover, from: tile(boss.cover.from), spots: boss.cover.spots?.map(tile) },
+    brew: boss.brew && { ...boss.brew, floor: bounds(boss.brew.floor) },
     exit: boss.exit && { ...boss.exit, tile: tile(boss.exit.tile) },
   };
 }
@@ -592,7 +593,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
     callers: boss.row ? around.filter((npc) => boss.row.styles[npc.id]) : [],
     sweepers: boss.sweeps ? around.filter((npc) => boss.sweeps[npc.id]) : [],
     bursters: boss.burster ? around.filter((npc) => npc.name === boss.burster.npc && npc.hitpoints > 0) : [],
-    covers: boss.cover ? objects.filter((loc) => boss.cover.objects.includes(loc.id)) : [], blocked,
+    covers: boss.cover ? objects.filter((loc) => boss.cover.objects?.includes(loc.id)) : [], blocked,
     otherSign: !!boss.cover?.unless && around.some((npc) => npc.id === boss.cover.unless),
     bodies,
   }, skill, random);

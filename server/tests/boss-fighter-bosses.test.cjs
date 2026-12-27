@@ -46,6 +46,7 @@ const FIGHTS = {
   // All 69 waves of the Inferno and TzKal-Zuk, from outside it.
   "tzkal-zuk": { at: [2496, 5115], maxTicks: 24000 },
   vardorvis: { at: [1115, 3428], maxTicks: 1500 },
+  "duke-sucellus": { at: [3039, 6430], maxTicks: 1500 },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
@@ -467,6 +468,11 @@ test("the Mad Angel: from Seers' Village by scroll to the cathedral, home by spe
 
 test("Vardorvis: from Seers' Village by ring to the Stranglewood, home by spell, packed again and back", async (t) => {
   const food = await twoTrips(t, "vardorvis", { at: [2725, 3493], minFood: 19, maxTicks: 4000, passes: [[2725, 3493]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("Duke Sucellus: from Seers' Village by ring and past the prison, home by spell, packed again and back", async (t) => {
+  const food = await twoTrips(t, "duke-sucellus", { at: [2725, 3493], minFood: 11, maxTicks: 4000, passes: [[2725, 3493]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

@@ -10502,6 +10502,294 @@
                 "ring-of-shadows:unlocked": 16
               }
             }
+          },
+          {
+            "params": {
+              "boss": "duke-sucellus",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "magic": 80,
+                "herblore": 90,
+                "mining": 85
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Torva full helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Air rune",
+                  100
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Shark",
+                  500
+                ]
+              ],
+              "varbits": {
+                "15127": 70
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 2
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "duke-sucellus",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "defence": 90,
+                "hitpoints": 92,
+                "prayer": 77,
+                "magic": 80,
+                "herblore": 90,
+                "mining": 85
+              },
+              "equipment": [
+                "Emberlight",
+                "Dragon defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Air rune",
+                  100
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Shark",
+                  500
+                ]
+              ],
+              "varbits": {
+                "15127": 70
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 2
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "duke-sucellus",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 82,
+                "strength": 82,
+                "defence": 80,
+                "hitpoints": 85,
+                "prayer": 70,
+                "magic": 80,
+                "herblore": 78,
+                "mining": 75
+              },
+              "equipment": [
+                "Arclight",
+                "Dragon defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Air rune",
+                  100
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Shark",
+                  500
+                ]
+              ],
+              "varbits": {
+                "15127": 70
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 2
+              }
+            }
           }
         ]
       }

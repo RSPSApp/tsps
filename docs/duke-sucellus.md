@@ -106,3 +106,12 @@ A second sweep compared the plugin with the postquest normal kills in [91](https
 | Texts: mushroom inventory full, empty vat "Mushroom one/two", rev234 "No ingredients you're holding can fit into the vat." | 1751, 555, 3285 |
 
 Not changed: Duke's own hit sound (area sound 7181, radius9) is not sent, since the engine's NPC combat sounds come from generated data. The failed-gaze freeze length is unmeasured; the recordings only show move clicks refused for at least three ticks, so it reuses the extremities' five ticks. Sounds 2663, 2685 and 2739 have no consistent trigger in the recordings and are left out.
+
+## Bots
+
+`boss_fighter` with `boss: "duke-sucellus"` brews and fights by the facts in `Facts.DukeSucellus.js` (`sdk.data.server.bossFight("Duke Sucellus")`).
+While he sleeps (`brew`) it takes the pestle and the pickaxe, picks two of each mushroom, mines the salt, grinds, fills both vats and
+feeds him both poisons, finding its way through the extremities' sight, the vents and the icefalls with a search over tiles and
+ticks (`Timed.BotScripts.js`). Awake, it steps out of his blow by its beat, away from the gas, and behind a pillar for his gaze. The expert kit
+(scythe, Torva) kills him in 10 of 10 seeded fights, about 250 ticks from the gate, brewing included; the average kit (Emberlight) in about half, and
+the learner's is not enough for him.

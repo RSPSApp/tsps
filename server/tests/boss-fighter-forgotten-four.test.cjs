@@ -68,3 +68,77 @@ test("a teleport item's menu: picks the lair's place", () => {
   assert.equal(Fight.pickTeleport(sdk(["The Stranglewood"]), { teleport: { item: "Barrows teleport" } }), false, "one that goes to one place asks nothing");
   assert.deepEqual(picked, [1]);
 });
+
+const Timed = require("../plugins/bots/bot-scripts/boss-fighter/Timed.BotScripts");
+const Brew = require("../plugins/bots/bot-scripts/boss-fighter/Brew.BotScripts");
+const duke = DataServer.bossFight("Duke Sucellus");
+/** A memory that knows of one thing that lands on these tiles. */
+const knowing = (landsAt, tiles, lasts = 0) => ({ ...Cues.newMemory(), falling: [{ landsAt, until: landsAt + lasts, noticedAt: 0, tiles: new Set(tiles) }] });
+const corridor = (x, y) => x === 0 && y >= 0 && y <= 12;
+
+test("a way over a floor where things come up: through before they do, or waiting till they are gone", () => {
+  const goals = new Set(["0,12"]);
+  const step = (memory, now, me = { x: 0, y: 0 }) => Timed.step(memory, { me, goals, now, open: corridor });
+  assert.deepEqual(step(Cues.newMemory(), 100), { x: 0, y: 2 }, "nothing in the way: it runs");
+  // The tiles 5 to 7 hurt from the tick before 103: it cannot be past them by then.
+  assert.notDeepEqual(step(knowing(103, ["0,5", "0,6", "0,7"], 1), 102, { x: 0, y: 4 }), { x: 0, y: 6 });
+  assert.deepEqual(step(knowing(110, ["0,5", "0,6", "0,7"]), 100, { x: 0, y: 4 }), { x: 0, y: 6 }, "long before, it goes on");
+  const under = step(knowing(103, ["0,0"]), 101);
+  assert.ok(under.y > 0, "off what is about to come down on it");
+  assert.equal(Timed.safeFor(knowing(103, ["0,0"]), { x: 0, y: 0 }, 101), false);
+  assert.equal(Timed.safeFor(knowing(110, ["0,0"]), { x: 0, y: 0 }, 101), true);
+});
+
+test("Duke Sucellus: an extremity's sight is the tiles the asylum itself looks at", () => {
+  const { extremities, preparation } = require("../plugins/bosses/data/duke-sucellus.json");
+  const { extremityHit } = require("../plugins/bosses/dukesucellus/Model.DukeSucellus");
+  const boss = { ...duke, floor: duke.brew.floor, marks: duke.brew.marks };
+  const [cone] = Object.keys(duke.brew.marks).map(Number).filter((id) => duke.brew.marks[id].cone);
+  for (const eye of extremities) {
+    const memory = Cues.newMemory();
+    const x = preparation.eyeConeX[eye.face === 3 ? "west" : "east"];
+    Cues.remember(memory, boss, { ...seen(100), markers: [{ index: 3, id: cone, x, y: eye.tile[1] - 1, size: 5 }] }, SHARP, never);
+    for (let tx = 3029; tx <= 3049; tx++) for (let ty = 6436; ty <= 6453; ty++) {
+      assert.equal(Cues.landsOnIn(memory, { x: tx, y: ty }, 100) !== null, extremityHit(eye, [tx, ty]), `${tx},${ty}`);
+    }
+  }
+});
+
+test("Duke Sucellus: tools, then what the brew lacks, ground where it stands, two vats, and only then he is fed", () => {
+  const { brew } = duke;
+  const [arder, musca, salt] = brew.parts;
+  const loc = (id, x, y) => ({ id, x, y });
+  const room = [loc(brew.tools[0].object, 5, 0), loc(brew.tools[1].object, 9, 0), loc(arder.object, 0, 20), loc(musca.object, 20, 20), loc(salt.object, 4, 12), loc(brew.vat.object, 4, 4), loc(brew.vat.object, 14, 4)];
+  const sleeper = { index: 1, x: 7, y: 21, size: 7 };
+  const next = (bag, more = {}) => Brew.decide(brew, {
+    me: { x: 7, y: 0 }, locs: room, timers: [], sleeper, count: (item) => bag[item] ?? 0, levels: { herblore: 90, mining: 85 }, fed: 0, walk: ({ loc: { x, y } }) => Math.max(Math.abs(x - 7), Math.abs(y)), ...more,
+  });
+  const tools = { [brew.tools[0].item]: 1, [brew.tools[1].item]: 1 };
+  assert.equal(next({}).kind, "take");
+  assert.equal(next(tools).loc.id, salt.object, "the nearest first");
+  assert.equal(next({ ...tools, [salt.item]: 12 }).kind, "gather");
+  assert.equal(next({ ...tools, [salt.item]: 12, [arder.raw]: 1 }).loc.id, arder.object, "one mushroom gives six powder: two are needed");
+  assert.deepEqual([next({ ...tools, [salt.item]: 12, [arder.raw]: 2 }).kind, next({ ...tools, [salt.item]: 12, [arder.raw]: 2 }).item], ["grind", arder.raw]);
+  const all = { ...tools, [salt.item]: 12, [arder.item]: 12, [musca.item]: 12 };
+  assert.equal(next(all).kind, "fill");
+  const half = { ...tools, [salt.item]: 6, [arder.item]: 6, [musca.item]: 6 };
+  const timers = [{ x: 4, y: 4 }];
+  assert.deepEqual([next(half, { timers }).kind, next(half, { timers }).loc.x], ["fill", 14], "the other vat while the first ferments");
+  assert.equal(next(tools, { timers: [{ x: 4, y: 4 }, { x: 14, y: 4 }] }).kind, "wait");
+  assert.equal(next({ ...tools, [brew.potion]: 1 }, { fed: 0, timers }).kind, "wait");
+  assert.equal(next({ ...tools, [brew.potion]: 2 }).kind, "feed");
+  assert.equal(next({ ...tools, [brew.potion]: 1 }, { fed: 1 }).kind, "feed");
+});
+
+test("Duke Sucellus: his blow is stepped out of in time from the second on, by its beat", () => {
+  const boss = { ...duke, size: 7 };
+  const me = { x: 3039, y: 6451, z: 0 };
+  const slow = { reactionTicks: [3, 3], mistakePercent: 0 };
+  const [melee] = Object.entries(duke.animations).find(([, cue]) => cue.shape === "under");
+  const memory = Cues.newMemory();
+  const blow = (tick) => Cues.remember(memory, boss, { ...seen(tick), me, bodies: [{ index: 1, x: 3036, y: 6452, size: 7, animation: Number(melee), animationTick: tick }] }, slow, never);
+  blow(100);
+  assert.equal(Cues.landsOnIn(memory, me, 100), null, "the first takes it by surprise");
+  blow(105);
+  assert.equal(Cues.landsOnIn(memory, me, 105), 2);
+});

@@ -8,6 +8,7 @@
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Moons = require("./boss-fighter/Moons.BotScripts");
 const Colosseum = require("./boss-fighter/Colosseum.BotScripts");
+const Brew = require("./boss-fighter/Brew.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
@@ -67,6 +68,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/tzkal-zuk.json"),
   require("./boss-fighter/data/sol-heredit.json"),
   require("./boss-fighter/data/vardorvis.json"),
+  require("./boss-fighter/data/duke-sucellus.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -478,7 +480,11 @@ const bossFighter = {
         else if (boss.colosseum) Colosseum.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
-        else Fight.turn(ctx, boss, skillOf(ctx.params));
+        else if (Brew.sleeperOf(ctx.sdk, boss)) Brew.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else {
+          if (boss.brew) Brew.over(ctx.state.visit);
+          Fight.turn(ctx, boss, skillOf(ctx.params));
+        }
         await ctx.sdk.client.actions.waitForTicks(1);
       },
     },

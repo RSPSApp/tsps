@@ -1,5 +1,5 @@
 {
-  "_source": "OSRS Wiki: Eagle_transport_system, Polar_eagle, Jungle_eagle, Desert_eagle, Growing_vine; Transcript:Eagles'_Peak for the refusal. Ids are cache gamevals; tiles are from the map (collision checked).",
+  "_source": "OSRS Wiki: Eagle_transport_system, Polar_eagle, Jungle_eagle, Desert_eagle, Growing_vine, Cave_(Feldip_Hills_eagle_transport); Transcript:Eagles'_Peak for the refusal. Ids are cache gamevals; tiles are from the map (collision checked).",
   "names": {
     "npcs": {
       "peakDesert": "eaglepeak_eagle_todesert",
@@ -65,7 +65,7 @@
     "endTicks": 6,
     "resetCheckTicks": 5
   },
-  "_vine": "Wiki Growing_vine: an item stuck in by the young vine guides it; it grows within a couple of minutes, and is climbable after about 40 (the Wiki's figure), with the line below. Varbit eaglepeak_jungle_vine: 1 guided, 2 growing, 3 tall. The growing step is calibrated.",
+  "_vine": "Wiki Growing_vine: an item stuck in by the young vine guides it; it grows within a couple of minutes, and is climbable after about 40 (the Wiki's figure), with the line below. Wiki Cave_(Feldip_Hills_eagle_transport): the cave Enter needs the vine grown to full size too. Varbit eaglepeak_jungle_vine (3109) transforms eaglepeak_vines_patch (19993) into young/growing/tall (19985-19988): 1 guided, 2 growing, 3 tall. The growing step is calibrated; the cave Enter's refusal line is Ours (it reuses vineNotReady).",
   "vine": { "bankEveryTicks": 50, "growingTicks": 200, "tallTicks": 4000, "stages": { "guided": 1, "growing": 2, "tall": 3 } },
   "messages": {
     "questIncomplete": "You must have completed the Eagles' Peak quest before you can try to lasso a giant eagle.",
@@ -79,6 +79,6 @@
     "caveEnter": "You enter the cave.",
     "caveExit": "You exit the cave.",
     "drop": "That way just leads to a big drop, straight down the cliff. I think it's more suited to eagles.",
-    "_unverified": "questIncomplete is the transcript's; vineGrown is the Wiki's quote; boulderWrongSide, caveEnter, caveExit and drop are the Eagles' Peak capture's (t2942, t2890, t2866, t2855). The rest have no capture behind them."
+    "_unverified": "questIncomplete is the transcript's; vineGrown is the Wiki's quote; boulderWrongSide, caveEnter, caveExit and drop are the Eagles' Peak capture's (t2942, t2890, t2866, t2855). vineNotReady is Ours for both the vine Climb and the Feldip cave Enter before the vine is tall. The rest have no capture behind them."
   }
 }

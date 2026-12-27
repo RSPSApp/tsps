@@ -329,7 +329,6 @@ test('each eyrie\'s cave: in from outside, out to outside, a tick after reaching
   // The capture's tiles: t3184 and t3198 (Uzer), t2983 (Feldip out), t2890 and t2866 (Rellekka).
   for (const [enter, exit, inside, outside] of [
     [locs.uzerEnter, locs.uzerExit, [3420, 9562, 0], [3405, 3159, 0]],
-    [locs.feldipEnter, locs.feldipExit, [2525, 9324, 0], [2514, 2927, 0]],
     [locs.rellekkaEnter, locs.rellekkaExit, [2707, 10205, 0], [2744, 3830, 1]],
   ]) {
     const player = fakePlayer();
@@ -348,6 +347,45 @@ test('each eyrie\'s cave: in from outside, out to outside, a tick after reaching
     assert.equal(player.overlays, 0, 'no fade');
   }
   assert.equal(Eyries.enterCave({ player: fakePlayer(), objectId: 1 }), false, 'other caves are not these');
+});
+
+test('the Feldip cave Enter needs the tall vine, like the Climb; its Exit leads down at any stage (Wiki)', () => {
+  const { locs } = Common.ids;
+  const spam = core.ChatType.SPAM;
+  const player = fakePlayer(2511, 2928, 0);
+  const start = at(player);
+  // No vine yet: the cave mouth refuses, as the young vine does.
+  assert.equal(Eyries.enterCave({ player, objectId: locs.feldipEnter }), true);
+  assert.equal(player.messages.at(-1), Common.message('vineNotReady'));
+  assert.deepEqual(at(player), start);
+  assert.equal(tasks.length, 0, 'nothing was scheduled');
+  assert.deepEqual(player.spam, []);
+  // A guided or growing vine is still too short to enter the cave.
+  player.items.set(Common.ids.objs.gardenCane, 1);
+  Eyries.guideVine({ player, objectId: locs.vine, itemId: Common.ids.objs.gardenCane, handled: false });
+  cycle += Common.data.vine.growingTicks;
+  Eyries.tendVine({ player });
+  assert.equal(Eyries.enterCave({ player, objectId: locs.feldipEnter }), true);
+  assert.equal(player.messages.at(-1), Common.message('vineNotReady'));
+  assert.deepEqual(at(player), start);
+  assert.equal(tasks.length, 0);
+  // Leaving from inside is allowed before the vine is tall (Wiki Growing_vine), by the cave Exit.
+  player.moveTo(loc(2525, 9324, 0));
+  assert.equal(Eyries.exitCave({ player, objectId: locs.feldipExit }), true);
+  advance(1);
+  assert.deepEqual(at(player), [2514, 2927, 0]);
+  assert.deepEqual(player.spam.at(-1), [spam, 'You exit the cave.']);
+  // Once tall, the cave Enter enters like the Climb.
+  cycle += Common.data.vine.tallTicks;
+  Eyries.tendVine({ player });
+  assert.equal(player.varbits[3109], 3);
+  tasks = [];
+  assert.equal(Eyries.enterCave({ player, objectId: locs.feldipEnter }), true);
+  assert.deepEqual(at(player), [2514, 2927, 0], 'not yet');
+  advance(1);
+  assert.deepEqual(at(player), [2525, 9324, 0]);
+  assert.deepEqual(player.spam.at(-1), [spam, 'You enter the cave.']);
+  assert.equal(player.overlays, 0, 'no fade');
 });
 
 test("an eyrie's big opening is the eagles' way: the player's line, and they stay (t2855, t2934, t2977)", () => {

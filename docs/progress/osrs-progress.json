@@ -116522,7 +116522,8 @@
             "PR #999 implements the four eyries and hub-and-spoke routes, Eagles' Peak completion and reusable-rope requirements, Quick-travel/item use, flight presentation, the Strength/Agility access gates and persisted Feldip vine growth.",
             "Death/logout/disconnect and connection changes cancel stale flight callbacks; a quest-incomplete player cannot prepare the Uzer/Feldip gates through the transport plugin.",
             "Corrected the old consume-one-rope instruction: travel requires and retains the rope. Vine growth is counted during online play; exact offline elapsed-time and all cosmetic flight details are not independently verified.",
-            "Main 3b61a15a8 (6 November 2026): #2388 fix: match the four-tick player death window; #2475 Credit supported Desert Diary gameplay tasks; #2476 Credit supported Fremennik Diary gameplay tasks; #2501 Complete Western Provinces Diary gameplay task integrations. Existing completion credit and documented limitations are retained unless explicitly updated below."
+            "Main 3b61a15a8 (6 November 2026): #2388 fix: match the four-tick player death window; #2475 Credit supported Desert Diary gameplay tasks; #2476 Credit supported Fremennik Diary gameplay tasks; #2501 Complete Western Provinces Diary gameplay task integrations. Existing completion credit and documented limitations are retained unless explicitly updated below.",
+            "2026-12-27, branch coverage/wiki-26-feldip-hills-eagle-eyrie-vin-20261227: the Feldip cave mouth (19753, Cave Enter) now needs the same tall vine (varbit 3109 = 3) as the young/growing/tall vine patch (19993, Climb) before moving into the eyrie; the cave Exit still leads down at any stage. Wiki Cave_(Feldip_Hills_eagle_transport) oldid 15202716 and Growing_vine oldid 15201730; the refusal reuses the unrecorded vineNotReady line (ours). Verified by server/tests/eagle-transport.test.cjs and real object-click packets in server/tests/eagles-peak-capture.test.cjs. No live recording or client ran; the cave loc's ground approach is blocked by the cliff collision in our map. Existing task statuses retained."
           ],
           "taskDetails": [
             {
@@ -116672,8 +116673,9 @@
                 "rsprox": [],
                 "uncovered": [
                   "About 40 minutes is timing; growth counts only while logged in.",
-                  "Cave Enter has no vine check; whether that loc is reachable from the ground without climbing was not checked."
-                ]
+                  "The cave Enter's refusal line is Ours (it reuses the unrecorded vineNotReady line)."
+                ],
+                "notes": "The Feldip cave Enter (19753) shares the tall-vine gate (3109 = 3) with the vine Climb (19993); the cave Exit works at any stage (Wiki Cave_(Feldip_Hills_eagle_transport) oldid 15202716; Growing_vine oldid 15201730). No capture shows the refusal; the cave loc sits in cliff collision in our map."
               },
               {
                 "id": "uzer-boulder",

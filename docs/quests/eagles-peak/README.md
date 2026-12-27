@@ -28,6 +28,7 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **fixed** A gold room bird vanished before its flight: the flight sent only its landing spotanim, not the takeoff on the bird's own tile (delay 20, t1526, t1627) that covers the loc going a tick on until the projectile sets off at cycle 60. #6943
 - **fixed** The kebbit's jump left the player two tiles back. Live puts them on 1971,4880, beside it, with the stumble's exactmove drawing only the first two tiles (t1257), and their next run starts from there (t1301); the kebbit appears with the camera's reset four ticks on (t1261). #6943
 - **fixed** The desert boulder was a squeeze past it, either way. From the cave side it is now live's push: the player slides five tiles north with eaglepeak_desert_boulder_push and the boulder rolls a tile a tick (t3186-3193); from the eagles' side it is "Pushing the boulder from this side will just make it harder to get out." (t2942). The eyries' big openings give the player's "big drop" line (t2855, t2934, t2977), and the caves their "You enter/exit the cave." with no fade. #6943
+- **fixed** The Feldip cave's Enter led straight into the eyrie before the vine was tall. It now shares the young vine's climb gate (Wiki Cave (Feldip Hills eagle transport), oldid 15202716); the cave Exit still leads down at any stage (Wiki Growing_vine). The refusal reuses the unrecorded vineNotReady line; no capture shows it.
 - **fixed** A feather put in the eagle door said "engravings", the Wiki's word. Live says "...feather-shaped indentations in the engraving." (t1194, t1936; rsprox.com d9ad5cd6 t7467, t7472; c0a13f5c t18382, t18389; 2a5cc979 t2299, t2309; 6df563b3 t755, t763).
 - **fixed** The kebbit stood still until taunted, and fled and dropped the feather a tick late. It now wanders until the stare's box, turns to the player with it and flees with its line (recordings under Capture facts).
 - **fixed** A fight with the kebbit went on after the stare and "Try something else.". It now ends there: the kebbit turns away and wanders (rsprox 243/930060, under Capture facts).
@@ -108,6 +109,7 @@ levers and the silver room's footprints itself. Ticks below are that recording's
   - The arrive delay for the rocks that hold no tracks and for the opening's searches that bring no kebbit out, and no delay for a winch or feeder that does nothing.
   - "The winch doesn't seem to turn any further." for a winch before the trap is sprung (the Wiki has no line).
   - The swipe's 0-2 damage range.
+  - The Feldip cave Enter's refusal line before the vine is tall (the Wiki gives no line; it reuses the vine's unrecorded vineNotReady line).
   - The lower door leaf's open rotation.
   - Bird2's turn-back tile.
   - The cameras of the feeders the capture did not use.

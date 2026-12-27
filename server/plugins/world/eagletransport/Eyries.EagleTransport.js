@@ -4,7 +4,8 @@
  *   Its big opening, the eagles' way, is only the player's "big drop" line (t2855, t2934, t2977);
  * - Feldip's entrance is up a vine: a garden cane, thatching spar or teasing stick stuck in by the
  *   young vine guides it, and after about 40 minutes it is tall enough to climb ("Those vines
- *   should be worth checking on now."). The cave's exit leads down by it whenever;
+ *   should be worth checking on now."). Its cave's Enter needs the same tall vine (Wiki: Cave
+ *   (Feldip Hills eagle transport)); the cave's exit leads down by it whenever;
  * - Uzer's eagles are behind a boulder: from the cave's side, 45 Strength (boosts count) pushes it out of the way
  *   as the capture plays it; from the eagles' side it doesn't move. NPCs don't block players here, so its tiles
  *   are clipped where it stands;
@@ -35,6 +36,9 @@ function throughCave(player, tile, line) {
 function enterCave({ player, objectId }) {
   const eyrie = caveFor(objectId, "enter");
   if (!eyrie) return false;
+  // The Feldip cave's mouth is at the foot of the cliff, under the vine (Wiki:
+  // Cave (Feldip Hills eagle transport)): both the cave's Enter and the vine's Climb need the tall vine.
+  if (eyrie === Common.data.eyries.jungle && !jungleVineOpen(player)) return true;
   throughCave(player, eyrie.inside, "caveEnter");
   return true;
 }
@@ -109,12 +113,16 @@ function guideVine(event) {
   player.sendMessage(Common.message("vineGuided", { item: name.toLowerCase() }));
 }
 
+/** The Feldip eyrie's one entrance gate: the vine must be tall (the cave Enter and vine Climb share it). */
+function jungleVineOpen(player) {
+  if (vineStage(player) === Common.data.vine.stages.tall) return true;
+  player.sendMessage(Common.message("vineNotReady"));
+  return false;
+}
+
 function climbVine({ player, objectId }) {
   if (objectId !== Common.ids.locs.vine) return false;
-  if (vineStage(player) !== Common.data.vine.stages.tall) {
-    player.sendMessage(Common.message("vineNotReady"));
-    return true;
-  }
+  if (!jungleVineOpen(player)) return true;
   Common.travel(player, Common.data.eyries.jungle.inside, Common.data.vineClimbTicks);
   return true;
 }

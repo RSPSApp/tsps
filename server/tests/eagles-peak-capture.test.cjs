@@ -1447,6 +1447,40 @@ test("crossings are ObstacleRunner walks: busy while on, and an online save mid-
   assert.deepEqual(H.xy(g.player.getLocation()), [2003, 4948, 3]);
 });
 
+test("Feldip cave Enter and vine Climb need the tall vine, through the real object clicks (Wiki: Cave (Feldip Hills eagle transport))", async (t) => {
+  const EagleCommon = require("../plugins/world/eagletransport/Common.EagleTransport");
+  const Eyries = require("../plugins/world/eagletransport/Eyries.EagleTransport");
+  H.core.RegionManager.loadMapFiles(2511, 2927);
+  H.core.RegionManager.loadMapFiles(2525, 9324);
+  const refused = "The vine isn't strong enough to climb yet.";
+  // The cave mouth sits in the cliff collision; stand beside it to send the real Enter click.
+  const f = eagles(t, { stage: 40, at: [2511, 2928, 0] });
+  await H.objectOption(f, 19753, [2511, 2927]);
+  H.ticks(f, 3);
+  assert.deepEqual(H.xy(f.player.getLocation()), [2511, 2928, 0], "the cave mouth does not let the player in before the vine is grown");
+  assert.ok(messages(f).includes(refused), JSON.stringify(messages(f)));
+  // Once tall, the same click enters the eyrie.
+  f.player.setAttribute(Eyries.VINE_ATTRIBUTE, { grown: 4000, since: H.core.World.getProcessCycle(), notified: false });
+  await H.objectOption(f, 19753, [2511, 2927]);
+  H.ticks(f, 3);
+  assert.deepEqual(H.xy(f.player.getLocation()), [2525, 9324, 0]);
+
+  // From the natural outside tile, the real item-on-object click guides the vine; Climb refuses until tall.
+  const g = eagles(t, { stage: 40, at: [2514, 2927, 0] });
+  g.player.getInventory().add(new H.core.Item(EagleCommon.ids.objs.teasingStick, 1), false);
+  await H.useOnObject(g, EagleCommon.ids.objs.teasingStick, 19993, [2512, 2927]);
+  H.ticks(g, 2);
+  assert.equal(varbit(g, 3109), 1, "the teasing stick guided the vine: " + JSON.stringify(messages(g)));
+  await H.objectOption(g, 19993, [2512, 2927]);
+  H.ticks(g, 3);
+  assert.deepEqual(H.xy(g.player.getLocation()), [2514, 2927, 0], "the young vine refuses the climb");
+  assert.ok(messages(g).includes(refused), JSON.stringify(messages(g)));
+  g.player.setAttribute(Eyries.VINE_ATTRIBUTE, { grown: 4000, since: H.core.World.getProcessCycle(), notified: false });
+  await H.objectOption(g, 19993, [2512, 2927]);
+  H.ticks(g, 4);
+  assert.deepEqual(H.xy(g.player.getLocation()), [2525, 9324, 0]);
+});
+
 test("a full pack at the ferret lesson: the box trap and the ferret land on the real camp, not in the copy", async (t) => {
   const f = eagles(t, { stage: 30, at: [2318, 3501, 0], items: [[1511, 1]] });
   for (let i = 0; i < 27; i++) f.player.getInventory().add(new H.core.Item(1511, 1), false);

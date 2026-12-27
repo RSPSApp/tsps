@@ -92,19 +92,21 @@ for (const id of TABLES) {
         for (const itemId of ids.suppliesIds) assert.ok(has(rows, itemId), `item ${itemId}`);
     });
 
-    test(`${id}: the quartz uses the documented endpoint rate from the endpoint kill count, the base rate below it and after its first receipt`, (t) => {
+    test(`${id}: the quartz rises from the base rate to the endpoint rate at the endpoint kill count, and has the base rate after its first receipt`, (t) => {
         const { known_endpoint: endpoint, after_first_received: after } = idsOf(id).scaling, ids = idsOf(id);
         const base = dump.tables[id].reward_chain.stages[3];
         const probability = (rate) => rate.weight / rate.out_of;
         assert.ok(probability(endpoint) > probability(base) && probability(after) <= probability(base));
-        // One draw between the base and endpoint chances: a hit only at the endpoint rate.
+        // One draw half way between the base and endpoint chances: a hit only past half the kills.
         const between = (probability(base) + probability(endpoint)) / 2;
         const roll = (f) => f.roll(f.load(id), [.99, .99, .99, between, 0]);
         const atEndpoint = fixture(t, null, endpoint.kill_count);
         assert.ok(has(roll(atEndpoint), ids.quartz), 'endpoint kill count: endpoint rate');
         assert.equal(saved(atEndpoint.player)[id][ids.quartzKey], true);
-        const below = fixture(t, null, endpoint.kill_count - 1);
-        assert.ok(!has(roll(below), ids.quartz), 'below the endpoint: base rate');
+        const early = fixture(t, null, endpoint.kill_count / 2 - 1);
+        assert.ok(!has(roll(early), ids.quartz), 'just under half the kills: not there yet');
+        const late = fixture(t, null, endpoint.kill_count / 2 + 1);
+        assert.ok(has(roll(late), ids.quartz), 'just over half the kills: past it');
         const received = fixture(t, saved(atEndpoint.player), endpoint.kill_count);
         assert.ok(!has(roll(received), ids.quartz), 'after the first receipt: the after_first_received rate');
     });

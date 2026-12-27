@@ -151,6 +151,14 @@ const SPECIALS = new Set(["burst", "lightning", "swap", "protect"]);
 /** rsprox captures: spheres land 180 client cycles in; bombs go off 11 ticks after the throw. */
 const SPHERE_END = 180;
 const BOMB_FUSE = 11;
+/** Its projectiles; the spheres are melee's, ranged's and magic's. CRYSTAL is a bomb's and a falling crystal's with its shadow. */
+const SHOT = { MAGIC: 1339, RANGED: 1340, SPHERES: [1345, 1343, 1341], BURN: 1349, WALL: 1347, FALLING: 1352, CRYSTAL: 1357 };
+const GFX = { SHADOW: 1447, BOLT: 1356, SIPHON: 1363, BURNING: 1351, PAIRS: [1359, 1360, 1361] };
+/** Ticks from the throw of the walls of fire to when they stand and to their end, from a shadow to its crystal, and from the sign to the siphon and to the swap. */
+const WALL_TICKS = { STAND: 2, END: 10 };
+const SHADOW_TICKS = 3;
+const SIPHON_TICKS = 8;
+const SWAP_TICKS = 8;
 const BASE_MAX = 27;
 /** rsprox captures: the head's height for shots ahead, to its right and to its left. */
 const HEAD_HEIGHT = { AHEAD: 85, RIGHT: 90, LEFT: 88.75 };
@@ -629,7 +637,7 @@ class OlmRoom extends Raid.Room {
     const ranged = this.ranging;
     this.headSound(ranged ? 1784 : 3749, { range: ranged ? 15 : 13 });
     for (const player of targets) {
-      const delay = this.headShot(player, ranged ? 1340 : 1339);
+      const delay = this.headShot(player, ranged ? SHOT.RANGED : SHOT.MAGIC);
       Shared.strike(this.head, player, ranged ? "ranged" : "magic", this.maxHit(), delay, { prayerMultiplier: 0.2 });
     }
   }
@@ -654,7 +662,7 @@ class OlmRoom extends Raid.Room {
         "<col=229628>The Great Olm fires a sphere of accuracy and dexterity your way.</col>",
         "<col=3366ff>The Great Olm fires a sphere of magical power your way.</col>"][type];
       player.sendMessage(text + (praying ? " Your prayers have been sapped." : ""));
-      const lands = this.headShot(player, [1345, 1343, 1341][type], SPHERE_END);
+      const lands = this.headShot(player, SHOT.SPHERES[type], SPHERE_END);
       Shared.later(this.raid, lands, () => {
         if (player.getHitpoints() <= 0) return;
         player.performGraphic(Shared.gfx([1346, 1344, 1342][type], { height: 64 }));
@@ -678,15 +686,15 @@ class OlmRoom extends Raid.Room {
     for (const tile of [first, second]) {
       const end = 46 + 10 * this.face().getDistance(tile);
       this.headShot(tile, 1355, end);
-      Shared.graphicAt(this.viewers(), 1363, tile, { delay: end });
+      Shared.graphicAt(this.viewers(), GFX.SIPHON, tile, { delay: end });
     }
     for (const delay of [2, 5]) {
       Shared.later(this.raid, delay, () => {
-        Shared.graphicAt(this.viewers(), 1363, first);
-        Shared.graphicAt(this.viewers(), 1363, second);
+        Shared.graphicAt(this.viewers(), GFX.SIPHON, first);
+        Shared.graphicAt(this.viewers(), GFX.SIPHON, second);
       });
     }
-    Shared.later(this.raid, 8, () => {
+    Shared.later(this.raid, SIPHON_TICKS, () => {
       if (!this.head?.isRegistered()) return;
       let total = 0;
       for (const player of this.raiders()) {
@@ -783,12 +791,12 @@ class OlmRoom extends Raid.Room {
     this.headAttackAnim();
     this.headSound(585, { delay: 0, range: 13 });
     const burning = new Map([[target, 6]]);
-    const delay = this.headShot(target, 1349, null, 0);
+    const delay = this.headShot(target, SHOT.BURN, null, 0);
     const { Skill } = Shared.core();
     const skills = [Skill.ATTACK, Skill.DEFENCE, Skill.STRENGTH, Skill.RANGED, Skill.MAGIC];
     const burn = (player, text) => {
       player.forceChat(text);
-      player.performGraphic(Shared.gfx(1351, { height: 110 }));
+      player.performGraphic(Shared.gfx(GFX.BURNING, { height: 110 }));
       Shared.sound(player, 740);
       const manager = player.getSkillManager();
       for (const skill of skills) manager.setCurrentLevel(skill, Math.max(1, manager.getCurrentLevel(skill) - 2), true);
@@ -850,7 +858,7 @@ class OlmRoom extends Raid.Room {
     const south = new Location(fromX, y - 1, 0);
     const walls = [[north, 1], [south, -1]];
     for (const [wall] of walls) {
-      this.headShot(wall, 1347, 60);
+      this.headShot(wall, SHOT.WALL, 60);
       FIRE_WALL_ANGLES.forEach((angle, index) => {
         const tile = new Location(wall.getX() + step * (index + 1), wall.getY(), 0);
         new Projectile(wall, tile, null, 1348, 60, 90, 0, 0, this.map).withAngle(angle).withProgress(0).sendProjectile();
@@ -859,7 +867,7 @@ class OlmRoom extends Raid.Room {
     this.headSound(3750, { range: 13 });
     const locs = new Map();
     const fires = [];
-    Shared.later(this.raid, 2, () => {
+    Shared.later(this.raid, WALL_TICKS.STAND, () => {
       if (this.dead || this.raid.destroyed) return;
       for (const [wall, dy] of walls) {
         for (let i = 0; i < T.LIGHTNING_COLUMNS; i++) {
@@ -892,7 +900,7 @@ class OlmRoom extends Raid.Room {
         fires.push(fire);
       }
     });
-    Shared.later(this.raid, 10, () => {
+    Shared.later(this.raid, WALL_TICKS.END, () => {
       for (const fire of fires) {
         fire.__coxFireOut = true;
         this.removeNpc(fire);
@@ -1015,7 +1023,7 @@ class OlmRoom extends Raid.Room {
       // rsprox captures: one every 2 ticks from high above a tile beside, shattering 2 ticks later (gfx 1353).
       const from = new Location(tile.getX() + Shared.randomOf([-1, 0, 1]), tile.getY() + Shared.randomOf([-1, 1]), 0);
       target.performGraphic(Shared.gfx(246));
-      new Projectile(from, tile, null, 1352, 0, 60, 250, 0, this.map).withAngle(10).withProgress(64).sendProjectile();
+      new Projectile(from, tile, null, SHOT.FALLING, 0, 60, 250, 0, this.map).withAngle(10).withProgress(64).sendProjectile();
       Shared.later(this.raid, 2, () => {
         Shared.graphicAt(this.viewers(), 1353, tile, { height: 10 });
         Shared.areaSound(this.viewers(), 3821, tile, { range: 3 });
@@ -1051,7 +1059,7 @@ class OlmRoom extends Raid.Room {
     // rsprox captures: each bomb sits where it lands; all explode 11 ticks after the throw.
     for (const tile of bombs) {
       const end = 46 + 10 * this.face().getDistance(tile);
-      this.headShot(tile, 1357, end);
+      this.headShot(tile, SHOT.CRYSTAL, end);
       Shared.areaSound(this.viewers(), 3120, tile, { delay: end });
       Shared.later(this.raid, Math.ceil(end / 30), () => {
         const object = new GameObject(OBJECT.BOMB, tile, 10, 0, this.map);
@@ -1159,7 +1167,7 @@ class OlmRoom extends Raid.Room {
           bolts.splice(bolts.indexOf(bolt), 1);
           continue;
         }
-        Shared.graphicAt(this.viewers(), 1356, bolt.tile);
+        Shared.graphicAt(this.viewers(), GFX.BOLT, bolt.tile);
         Shared.areaSound(this.viewers(), 3887, bolt.tile, { range: 3 });
         for (const player of this.raiders()) {
           if (!player.getLocation().equals(bolt.tile)) continue;
@@ -1187,7 +1195,7 @@ class OlmRoom extends Raid.Room {
   swap() {
     const everyone = Shared.shuffle(this.raiders());
     if (everyone.length === 0) return;
-    const colours = [1359, 1360, 1361];
+    const colours = GFX.PAIRS;
     const pairs = [];
     let count = Math.min(colours.length, Math.max(1, Math.floor(everyone.length / 2)));
     while (count-- > 0 && everyone.length) {
@@ -1218,7 +1226,7 @@ class OlmRoom extends Raid.Room {
         }
       });
     }
-    Shared.later(this.raid, 8, () => {
+    Shared.later(this.raid, SWAP_TICKS, () => {
       for (const pair of pairs) {
         const { primary, secondary } = pair;
         if (primary.getHitpoints() <= 0 || !this.inChamber(primary.getLocation())) continue;
@@ -1499,9 +1507,9 @@ class OlmRoom extends Raid.Room {
     const centre = new Location(this.x(T.CENTRE[0]), this.y(T.CENTRE[1]), 0);
     const fall = (tile) => {
       const from = new Location(tile.getX() + Shared.randomOf([-1, 0, 1]), tile.getY() + Shared.randomOf([-1, 1]), 0);
-      new Projectile(from, tile, null, 1357, 0, 120, 250, 0, this.map).withAngle(10).withProgress(64).sendProjectile();
-      Shared.graphicAt(this.viewers(), 1447, tile);
-      Shared.later(this.raid, 3, () => {
+      new Projectile(from, tile, null, SHOT.CRYSTAL, 0, 120, 250, 0, this.map).withAngle(10).withProgress(64).sendProjectile();
+      Shared.graphicAt(this.viewers(), GFX.SHADOW, tile);
+      Shared.later(this.raid, SHADOW_TICKS, () => {
         if (this.raid.destroyed || this.dead) return;
         Shared.graphicAt(this.viewers(), 1358, tile, { height: 20 });
         Shared.areaSound(this.viewers(), 1021, tile, { range: 4 });
@@ -1763,4 +1771,4 @@ module.exports = function registerCoxOlm(api) {
   api.registerNpcCombatMethodProvider([NPC.HEAD, NPC.LEFT_CLAW, NPC.RIGHT_CLAW, NPC.FIRE], olmCombat(api));
 };
 
-Object.assign(module.exports, { OlmRoom, SEQUENCE, LAST_SEQUENCE, DORMANT, PRAYER_BLOCKED_MESSAGE, prayerDisabled, NPC, OBJECT, SIDE_TILES: T });
+Object.assign(module.exports, { OlmRoom, SEQUENCE, LAST_SEQUENCE, DORMANT, PRAYER_BLOCKED_MESSAGE, prayerDisabled, NPC, OBJECT, SIDE_TILES: T, SHOT, GFX, WALL_TICKS, SHADOW_TICKS, SIPHON_TICKS, SWAP_TICKS, SPHERE_END, BOMB_FUSE });

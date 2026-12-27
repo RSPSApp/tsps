@@ -20,6 +20,7 @@ const Thieving = require("./Thieving.ChambersOfXeric");
 const Tightrope = require("./Tightrope.ChambersOfXeric");
 const Crabs = require("./Crabs.ChambersOfXeric");
 const Olm = require("./Olm.ChambersOfXeric");
+const Rewards = require("./Rewards.ChambersOfXeric");
 const Resources = require("./Resources.ChambersOfXeric");
 
 const ELDER_MAUL_IMPACT = 2805;
@@ -90,10 +91,22 @@ function rooms() {
   };
 }
 
-/** The chamber at the bottom, never turned. */
+/** The chamber at the bottom: `gate` is the barrier it wakes behind, `floor` where it is fought. The tiles an attack takes and the ticks it gives. */
 function olm() {
-  const { NPC, OBJECT, SIDE_TILES } = Olm;
-  return { npc: NPC, objects: OBJECT, sides: SIDE_TILES, tiles: OLM_TILES };
+  const { NPC, DORMANT, OBJECT, SHOT, GFX, SIDE_TILES: T } = Olm;
+  const [[minX], [maxX, maxY]] = [T.LIGHTNING_LOW, T.RIGHT_CORNER];
+  return {
+    area: { minX: OLM.chunkX * 8, maxX: (OLM.chunkX + OLM.width) * 8 - 1, minY: OLM.chunkY * 8, maxY: (OLM.chunkY + OLM.height) * 8 - 1 },
+    head: NPC.HEAD, rises: DORMANT.HEAD, right: NPC.RIGHT_CLAW, left: NPC.LEFT_CLAW, down: [NPC.RIGHT_CLAW_DOWN, NPC.LEFT_CLAW_DOWN],
+    says: "The Great Olm rises with the power of", paired: "You have been paired with",
+    gate: { loc: OBJECT.BARRIER, option: "Quick-pass", y: T.BARRIER_Y }, floor: { minX, maxX, minY: T.FIRE_SOUTH_Y, maxY },
+    shots: { [SHOT.MAGIC]: "magic", [SHOT.RANGED]: "ranged" }, spheres: Object.fromEntries(SHOT.SPHERES.map((id, style) => [id, ["melee", "ranged", "magic"][style]])),
+    acid: OBJECT.ACID, dripping: "The Great Olm has smothered you in acid", drips: 24,
+    burning: GFX.BURNING, wall: { projectile: SHOT.WALL, fire: OBJECT.FIRE, flame: NPC.FIRE, stands: Olm.WALL_TICKS.STAND, ends: Olm.WALL_TICKS.END },
+    falling: SHOT.FALLING, crystal: SHOT.CRYSTAL, shadow: { graphic: GFX.SHADOW, lands: Olm.SHADOW_TICKS }, bomb: { radius: 4, lands: Olm.BOMB_FUSE },
+    clusters: [OBJECT.CLUSTER, OBJECT.CLUSTER_GROWN], bolt: GFX.BOLT, siphon: { graphic: GFX.SIPHON, lands: Olm.SIPHON_TICKS }, swap: { graphics: GFX.PAIRS, lands: Olm.SWAP_TICKS },
+    rewards: { landing: { x: T.EXIT_CRYSTAL[0], y: maxY }, chest: OBJECT.CHEST, options: ["Search"], interface: Shared.INTERFACE.REWARDS, bankAll: uid(Shared.INTERFACE.REWARDS, Rewards.INTERFACE.BANK_ALL), on: { locs: [Shared.OBJECT.STEPS], options: ["Climb"] } },
+  };
 }
 
 function bossFight() {

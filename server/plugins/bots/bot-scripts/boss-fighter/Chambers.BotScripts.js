@@ -4,8 +4,9 @@
 // passage lets anyone on, and the Great Olm below (chambers/). A room is played as it lies on the map (raid/Frame), however it was turned.
 
 const Frame = require("./raid/Frame.BotScripts");
-const { SIGHT, answer } = require("./raid/Party.BotScripts");
+const { SIGHT, answer, plain } = require("./raid/Party.BotScripts");
 const Stage = require("./raid/Stage.BotScripts");
+const Olm = require("./chambers/Olm.BotScripts");
 const Party = require("./chambers/Party.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 
@@ -98,6 +99,15 @@ function rested({ sdk, state }, { chambers }, known, skill, me, tick) {
   return waited >= LAST_TICKS || (together && (waited >= REST_TICKS || me.hitpoints >= me.maxHitpoints * WELL_RATIO));
 }
 
+/** At the bottom: what is known of the Olm outlasts a death, everything else is as in a room. */
+function olm(ctx, boss, skill, fight, me, tick) {
+  const { read } = ctx.sdk.client;
+  const known = (ctx.state.visit.olm ??= { since: tick, fought: true });
+  const chat = read.getChat({ limit: Olm.CHAT_LINES }).map((line) => ({ ...line, text: plain(line.text) }));
+  const stage = { ...Stage.stage(ctx, boss.chambers.olm, known, { skill, fight, safeHitpoints: boss.safeHitpoints }), chat };
+  Olm.turn(ctx, boss, stage, { fight, rested: () => rested(ctx, boss, known, skill, me, tick) });
+}
+
 /** One tick inside the chambers. */
 function turn(here, boss, skill, fight) {
   const { chambers } = boss;
@@ -113,7 +123,10 @@ function turn(here, boss, skill, fight) {
   const { sdk } = ctx;
   const me = sdk.client.read.getPlayer();
   const at = roomAt(chambers, { x: me.x, y: me.y, z: frame.z });
-  if (!at) return;
+  if (!at) {
+    if (Stage.inside(chambers.olm.area, me)) olm(ctx, boss, skill, fight, me, tick);
+    return;
+  }
   if (visit.roomName !== at.name) Object.assign(visit, { roomName: at.name, room: { since: tick } });
   const known = visit.room;
   if (at.name === "start" && !Party.begun(ctx, chambers, known, tick)) return;

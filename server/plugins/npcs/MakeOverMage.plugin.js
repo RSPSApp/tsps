@@ -40,7 +40,8 @@ const MAKEOVER_OPEN_ACTION = "lWVTBy";
 /** The demonic-skin-contract variant's unlock step, which the dump leaves unavailable. */
 const DEMONIC_SKIN_UNLOCK_ACTION = "GmXjZ2";
 const DEMONIC_SKIN_VARIANT = "demonic-skin-contract";
-const DEMONIC_SKIN_UNLOCK_MESSAGE = "You've unlocked Demonic Skin! You can now choose red skin whenever you visit the makeover mage..";
+/** Wiki {{mes|...|colour=green}}: the closing stop after the template is not part of the line. */
+const DEMONIC_SKIN_UNLOCK_MESSAGE = "You've unlocked Demonic Skin! You can now choose red skin whenever you visit the makeover mage.";
 const CONTRACT_READ_LINES = [
   "Hmmm... Let me see what this contract says.",
   "Demonic skin, sounds good!",
@@ -48,7 +49,11 @@ const CONTRACT_READ_LINES = [
   "How do I actually use this?",
   "Oh, it says that I need to take it to the Makeover Mage!",
 ];
-const CONTRACT_READ_END = "To unlock demonic skin, give this contract to the Makeover Mage southwest of Falador.";
+/** Wiki item box: the contract's picture, and "Makeover Mage" in the transcript's dark blue. */
+const CONTRACT_READ_END = "To unlock demonic skin, give this contract to the <col=000080>Makeover Mage</col> southwest of Falador.";
+/** The hand-in question is an item box of the contract (Transcript:Makeover Mage, step k3nAlp). */
+const CONTRACT_HAND_IN_BOX = "k3nAlp";
+const TALK_ABOUT_MAKEOVERS = "Talk about makeovers.";
 /** Land of the Goblins owns the mage's Talk-to at these stages (LandOfTheGoblins.Quest.js). */
 const LAND_OF_THE_GOBLINS = "land_of_the_goblins";
 const LAND_OF_THE_GOBLINS_MAGE_STAGES = new Set([12, 14]);
@@ -84,14 +89,33 @@ function selectDemonicSkinVariant({ player, definition }) {
   return DEMONIC_SKIN_VARIANT;
 }
 
-/** Wiki transcript: Read plays the player's lines, then the instruction to take it to the mage. */
+/**
+ * The dump leaves "Talk about makeovers." as a jump to the option above it, so that choice
+ * would replay the Demonic Skin talk. The Wiki's {{tact|above}} here is the standard dialogue.
+ */
+function talkAboutMakeovers(choice) {
+  if (choice.playing?.variant !== DEMONIC_SKIN_VARIANT || choice.option !== TALK_ABOUT_MAKEOVERS || !choice.player) return;
+  choice.end = true;
+  pluginApi.emitCustomEvent("npc-dialogue:start", {
+    player: choice.player, npc: choice.npc, npcId: choice.npcId,
+    variant: "standard-dialogue", exact: true, handled: false,
+  });
+}
+
+/** Wiki transcript: Read plays the player's lines, then the contract's item box. */
 function readContract({ player }) {
   if (!player || core.WorldDefinition?.isMembersWorld?.() === false) return;
-  const { DialogueChainBuilder, PlayerDialogue, StatementDialogue } = core;
+  const { DialogueChainBuilder, PlayerDialogue, ItemStatementDialogue } = core;
   const chain = new DialogueChainBuilder();
   CONTRACT_READ_LINES.forEach((text, index) => chain.add(new PlayerDialogue(index, text)));
-  chain.add(new StatementDialogue(CONTRACT_READ_LINES.length, CONTRACT_READ_END));
+  chain.add(new ItemStatementDialogue(CONTRACT_READ_LINES.length, core.ItemIdentifiers.DEMONIC_SKIN_CONTRACT, CONTRACT_READ_END));
   player.getDialogueManager().startDialogues(chain);
+}
+
+/** The hand-in question shows the contract beside the words, as the mage's amulet box does. */
+function showContractHandInBox(event) {
+  if (event.kind !== "message" || event.stepId !== CONTRACT_HAND_IN_BOX || !event.player) return;
+  event.box = { items: [core.ItemIdentifiers.DEMONIC_SKIN_CONTRACT] };
 }
 
 /**
@@ -354,6 +378,8 @@ module.exports = {
 
     api.onCustomEvent("npc-dialogue:action", openFromTranscript);
     api.onCustomEvent("npc-dialogue:action", unlockDemonicSkin);
+    api.onCustomEvent("npc-dialogue:action", showContractHandInBox);
+    api.onCustomEvent("npc-dialogue:choice", talkAboutMakeovers);
     api.onNpcDialogueVariant(selectDemonicSkinVariant);
     api.onNpcDialogueCondition(answerCondition);
     api.onItemAction("Demonic skin contract", { Read: readContract });

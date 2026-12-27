@@ -90,12 +90,13 @@ function harness(name) {
     },
     itemOnItem(p, a, b) {
       for (const fn of hooks.onItemOnItem ?? []) {
-        fn({ player: p, usedItemId: a, usedWithItemId: b, itemId: a, targetItemId: b });
+        fn({ player: p, usedItemId: a, usedWithItemId: b,
+          usedItemSlot: [...p.items.keys()].indexOf(a), usedWithItemSlot: [...p.items.keys()].indexOf(b), itemId: a, targetItemId: b });
       }
     },
     itemOnObject(p, itemId, objectId, object) {
       for (const fn of hooks.onItemOnObject ?? []) {
-        fn({ player: p, itemId, objectId, object, clickType: 1 });
+        fn({ player: p, itemId, itemSlot: [...p.items.keys()].indexOf(itemId), objectId, object, clickType: 1 });
       }
     },
     npcAction(p, npcId) {
@@ -164,6 +165,7 @@ function player() {
       if (inv.getFreeSlots() <= 0) p.ground.push(item);
       else items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount());
     },
+    deleteAtSlot(slot, amount) { inv.deleteNumber([...items.keys()][slot], amount); },
     deleteNumber(id, amount) {
       const have = items.get(id) ?? 0;
       const del = Math.min(amount, have);

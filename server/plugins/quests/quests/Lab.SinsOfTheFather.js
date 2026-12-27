@@ -24,7 +24,9 @@ const SAFALAAN_HURT_ID = 9540;
 const BLOODVELD_SCENE_ID = 9610; // no ops
 const BLOODVELD_ID = 9611;
 const BOOK_ITEM_ID = 24672; // Haemalchemy volume 2
-const BOOKSHELF_OBJECT_ID = 38017;
+const BOOKSHELF_OBJECT_ID = 38017; // myq5_lab_shelf, the one with the book
+const DECOY_BOOKSHELF_IDS = [38018, 38019]; // myq5_lab_shelf_fake, myq5_lab_shelf_fake_2
+const BOOKSHELF_EMPTY = "You search the bookshelf but find nothing of interest.";
 
 const SONG_CAVERNS = 667; // The Terrible Caverns
 const SONG_TUNNELS = 675; // The Terrible Tunnels
@@ -206,14 +208,20 @@ module.exports = function createSinsLab(api, { cutscenes, stageOf, advance, play
     });
   }
 
+  /**
+   * The laboratory's bookshelves: only one ever has the book, and only while Safalaan wants it. The
+   * empty answer is recorded on all three after the quest (395 t23498, t23687, t23727).
+   * Ours: the same answer at every other stage, and with the book already carried.
+   */
   function searchBookshelf(event) {
     const { player, objectId } = event;
-    if (objectId !== BOOKSHELF_OBJECT_ID) return false;
-    const stage = stageOf(player);
-    if (stage < STAGE.RESEARCH_HUNT || stage >= STAGE.BOOK_GIVEN) return false;
+    const decoy = DECOY_BOOKSHELF_IDS.includes(objectId);
+    if (!decoy && objectId !== BOOKSHELF_OBJECT_ID) return false;
     event.handled = true;
-    if (held(player, BOOK_ITEM_ID)) {
-      player.sendMessage("You search the bookshelf but find nothing else of interest.");
+    const stage = stageOf(player);
+    const wanted = stage >= STAGE.RESEARCH_HUNT && stage < STAGE.BOOK_GIVEN;
+    if (decoy || !wanted || held(player, BOOK_ITEM_ID)) {
+      player.sendMessage(BOOKSHELF_EMPTY);
       return true;
     }
     if (!give(player, BOOK_ITEM_ID, 1)) return true;

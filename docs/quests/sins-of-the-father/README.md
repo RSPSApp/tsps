@@ -192,6 +192,17 @@ rsprox captures: the user's local 1000270 (rev 227, ticks 6281-6344), rsprox.net
   (`myq5_damien_fire_noop` 37994 before the fight, `myq5_damien_fire` 37995 during it; its
   Escape/Quick-escape options were never recorded and do nothing).
 
+## The laboratory's bookshelves
+
+`server/plugins/quests/quests/Lab.SinsOfTheFather.js`, covered by
+`server/tests/sins-graveyard-lab.test.cjs`. The laboratory has one shelf with Haemalchemy volume 2
+(`myq5_lab_shelf`, 38017) and decoys (`myq5_lab_shelf_fake`, 38018, and `myq5_lab_shelf_fake_2`, 38019).
+
+- **Nothing there:** "You search the bookshelf but find nothing of interest.", with no animation. rsprox 395
+  (revision 231, a normal world, quest varbit 138) ticks 23498, 23687 and 23727: one search of each kind.
+- **Ours:** the decoys answer the same at every stage, and so does the real shelf outside stages 66-68 and
+  while the book is carried. Only searches after the quest are recorded without the book.
+
 ## The prison's cell doors
 
 `server/plugins/quests/quests/Darkmeyer.SinsOfTheFather.js`, covered by

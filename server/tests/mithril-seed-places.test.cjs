@@ -6,13 +6,14 @@ const h = require("./quest-capture-harness.cjs");
 
 const INVENTORY = 149;
 const PLANTED = "You open the small mithril case.<br>You drop a seed by your feet.";
-/** Our line where the Wiki names the place but no line, and the Wiki's in Death's Office. */
+/** Our line where the Wiki names the place but no line, the Wiki's in Death's Office, and live's at the PvP Arena. */
 const USUAL = "You can't plant your flowers here.";
 const OUTSIDE = [3222, 3218, 0];
 /**
  * [the refusal, tiles]. The tiles are the last a player can walk to in the west, east, south and north of each place that
- * have nothing on them but plain floor. Only near the Chaos Temple and around Gilbert can a player walk over the edge:
- * ALLOWED has the tiles next to it there. The Realm of Memories has a map only during its event.
+ * have nothing on them but plain floor. A player can walk over the edge near the Chaos Temple, around Gilbert, through the
+ * doorway at the PvP Arena (ALLOWED has the tiles next to it there) and onto the rail of Tempoross' ship, where nothing
+ * grows either. The Realm of Memories has a map only during its event.
  */
 const REFUSED = {
   "Wintertodt": ["It's far too cold for you to plant your flowers here.", [[1611, 4000, 0], [1649, 3999, 0], [1630, 3968, 0], [1634, 4026, 0]]],
@@ -26,9 +27,12 @@ const REFUSED = {
   "the Elemental Workshop's upper level": [USUAL, [[2690, 9902, 0], [2739, 9895, 0], [2699, 9864, 0], [2698, 9917, 0]]],
   "the ship to Tempoross Cove": [USUAL, [[3129, 2831, 0], [3134, 2840, 0], [3131, 2829, 0], [3133, 2842, 0]]],
   "outside the Chaos Temple": ["The dwarves won't be happy if you plant your flowers here.",
-    [[2929, 3512, 0], [2943, 3517, 0], [2942, 3456, 0], [2929, 3519, 0]]],
+    [[2880, 3463, 0], [2943, 3517, 0], [2942, 3456, 0], [2907, 3519, 0]]],
   "around Gilbert": ["A colourful magical force won't let you plant your flowers here.",
     [[3118, 3399, 0], [3135, 3398, 0], [3127, 3392, 0], [3127, 3407, 0]]],
+  // rsprox.net 1604 has the first refused on tick 40, and one growing outside on tick 45.
+  "the PvP Arena's room with the bank chests": [USUAL,
+    [[3382, 3268, 0], [3381, 3268, 0], [3387, 3268, 0], [3383, 3267, 0], [3383, 3272, 0]]],
   "the Realm of Memories": ["The archaic atmosphere won't let you plant your flowers here.", [[1856, 6212, 2]]],
 };
 const ALLOWED = {
@@ -37,9 +41,13 @@ const ALLOWED = {
   "at Clan Wars' portals in Ferox Enclave": [3128, 3629, 0],
   "a step east of the Chaos Temple's edge": [2944, 3517, 0],
   "a step south of the Chaos Temple's edge": [2942, 3455, 0],
+  "a step west of the Chaos Temple's edge": [2879, 3463, 0],
+  "a step north of the Chaos Temple's edge": [2907, 3520, 0],
   "a step west of Gilbert's edge": [3117, 3399, 0],
   "a step east of Gilbert's edge": [3136, 3398, 0],
   "a step north of Gilbert's edge": [3127, 3408, 0],
+  "at the PvP Arena, where rsprox.net 1604 has it": [3383, 3265, 0],
+  "a step out of the PvP Arena's room with the bank chests": [3383, 3266, 0],
   "above the Kalphite Queen's chamber": [3501, 9519, 2],
   "on the jetty beside the ship to Tempoross Cove": [3137, 2840, 0],
   "on the Void Knights' Outpost, where Pest Control's landers lie": [2657, 2649, 0],
@@ -99,6 +107,17 @@ test("a private copy on the same tiles is the same place: While Guthix Sleeps' t
     const copy = enterCopy(f);
     assert.deepEqual(await plant(f), refused(line), name);
     assert.equal(f.player.getPrivateArea() === copy, true, name);
+  }
+});
+
+test("the PvP Arena's room goes on to its northern gate, also when that is open", async (t) => {
+  const { Location, RegionManager } = h.core;
+  for (const [gate, x] of [[44920, 3382], [44921, 3383]]) {
+    const f = planter(t, [x, 3272, 0]);
+    await h.clickObject(f, gate, [x, 3273]);
+    f.player.setLocation(new Location(x, 3273, 0));
+    assert.equal(RegionManager.canMovestart(new Location(x, 3273, 0), new Location(x, 3274, 0), 1, 1, null), true, "open");
+    assert.deepEqual(await plant(f), refused(USUAL), String(x));
   }
 });
 

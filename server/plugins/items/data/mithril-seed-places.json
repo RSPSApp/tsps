@@ -1,5 +1,5 @@
 {
-  "_description": "Where a mithril seed is refused whatever is on the tile, from the OSRS Wiki. A place is any of: boxes ([minX, minY, maxX, maxY] in tiles, both ends inside, on 'plane'; a private copy on the same tiles counts too) and areas (the getName() of the player's private area). 'source' says which page names it, and where the outline comes from. 'refusal' is the Wiki's line; without one the player gets the usual line, which is ours.",
+  "_description": "Where a mithril seed is refused whatever is on the tile, from the OSRS Wiki and one recording. A place is any of: boxes ([minX, minY, maxX, maxY] in tiles, both ends inside, on 'plane'; a private copy on the same tiles counts too) and areas (the getName() of the player's private area). 'source' says which page names it, and where the outline comes from. 'refusal' is the Wiki's line; without one the player gets the usual line, which is ours, except where the recording has it.",
   "places": [
     {
       "name": "Wintertodt",
@@ -85,6 +85,12 @@
       "boxes": [[2616, 2556, 2691, 2624]],
       "plane": 0,
       "source": "Wiki, Fire (minigames that allow neither fires nor seeds), no line given for seeds; the game without the landers and the outpost, GAME_BOUNDS in plugins/minigames/PestControl.plugin.js"
+    },
+    {
+      "name": "The PvP Arena's room with the bank chests",
+      "boxes": [[3380, 3267, 3388, 3272], [3382, 3273, 3383, 3273]],
+      "plane": 0,
+      "source": "rsprox.net 1604 (revision 225, world 479), refused on tick 40 on 3382,3268 inside, grown on tick 45 on 3383,3265 outside; the walls as its outline are ours, with the two tiles in front of the northern gate"
     }
   ]
 }

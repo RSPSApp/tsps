@@ -50,16 +50,26 @@ tiles counts too.
 | Elemental Workshop, upper level | the same, ours | [Mithril seeds](https://oldschool.runescape.wiki/w/Mithril_seeds?oldid=15365765), change of 7 April 2016 |
 | The ship to Tempoross Cove | the same, ours | [Tempoross](https://oldschool.runescape.wiki/w/Tempoross?oldid=15432987), change of 14 April 2021 |
 | Pest Control, the game itself | the same, ours | [Fire](https://oldschool.runescape.wiki/w/Fire?oldid=15428588) |
+| The PvP Arena's room with the bank chests | the same, as recorded | rsprox.net 1604 (revision 225, world 479, PvP Arena (Legacy Duels)): refused on tick 40, on 3382,3268 |
 
 The Wiki draws two of the outlines, both on its Fire page and for the same words about fires. The one around Gilbert is
-used whole; the Pride event's page draws a larger one. Of the one round the Dwarven Mine only the square with the
-Chaos Temple is used, as the Wiki names no other part of it for seeds. The other places have the outline that the
-server already had for them, so that Pest Control's landers and the Void Knights' Outpost are not part of it.
+used whole; the Pride event's page draws a larger one, which the Fire page had too until 7 October 2023, when its editor
+found it too big ([revision 14475590](https://oldschool.runescape.wiki/w/Fire?oldid=14475590)). Of the one round the
+Dwarven Mine only the square with the Chaos Temple is used, as the Wiki names no other part of it for seeds. That is a
+whole map square, so the ground floor of the Heroes' Guild, the druids' stone circle north of Taverley and the witch's
+house refuse seeds too, all with the dwarves' line: the Fire page added the square on 1 March 2022 because "the fire
+prevention area actually includes this chunk north of taverley"
+([revision 14250429](https://oldschool.runescape.wiki/w/Fire?oldid=14250429)).
 
-The Fire page also names the Duel Arena (today's PvP Arena) as a minigame without fires and seeds. Recording 1604
-(rsprox.net, revision 225) has a seed refused there on tick 40, on 3382,3268 by the bank chests, and one that grew on
-tick 45, on 3383,3265. As nothing says where the rule ends, there is none for that place.
+The room at the PvP Arena ends at its walls, which is ours: in the same recording a seed grows outside, on tick 45, on
+3383,3265. The two tiles in front of its northern gate belong to it. The Elemental Workshop's outline is its map square.
+The other places have the outline that the server already had for them, so that Pest Control's landers and the Void
+Knights' Outpost are not part of it.
 
-Not done: Ignisia, at Wintertodt's camp, objects to seeds planted near her
-([transcript](https://oldschool.runescape.wiki/w/Transcript:Ignisia?oldid=14747653)). Here they grow without a word from
+The Fire page says that several minigames allow neither fires nor mithril seeds and names the Duel Arena (today's PvP
+Arena) and Pest Control. For the Duel Arena recording 1604 says otherwise: a seed grows in a duel on tick 191, and by the
+arena on tick 45. Only in the room with the bank chests is one refused. Pest Control has nothing but that sentence.
+
+Not done: Ignisia, at Wintertodt's camp, objects to seeds planted near her: "I get hayfever. Please take those flowers
+away." ([transcript](https://oldschool.runescape.wiki/w/Transcript:Ignisia?oldid=14747653)). Here they grow without a word from
 her. The Wiki doesn't say how near, or whether the flowers still grow.

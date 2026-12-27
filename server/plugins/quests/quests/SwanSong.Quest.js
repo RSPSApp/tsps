@@ -201,8 +201,8 @@ module.exports = function registerSwanSongQuest(api) {
   const VARBITS_WALLS = [2100, 2101, 2102, 2103, 2104]; // swansong_wall_1-5: 1 mended
   const VARBIT_ARNOLD = 2105; // swansong_arnold: 1 met, then one more for each fish handed in
   /** Recorded; nothing in the cache changes with these four. */
-  const VARBIT_FISH = 2106; // swansong_fish: fresh monkfish caught
-  const MOST_FISH = 7; // it has three bits
+  const VARBIT_FISH = 2106; // swansong_fish: the first five fresh monkfish caught
+  const MOST_FISH = 5; // rsprox 243/976020: not sent again for a sixth and seventh fish (ticks 3041 and 3181)
   const VARBIT_FISHING_TROLLS = 2107; // swansong_trolls: the trolls that came for them, beaten
   const VARBIT_BONES = 2108; // swansong_bones: those Malignius has
   const VARBIT_AMBUSH = 2111; // swansong_ambush: the trolls outside the gate, beaten
@@ -262,6 +262,7 @@ module.exports = function registerSwanSongQuest(api) {
   const BATTLE_AREA = { minX: 2318, maxX: 2352, minY: 3643, maxY: 3662, z: 0 };
   const AMBUSH_VARIANT = "outside-the-colony-right-after-entering-the-tunnel";
   const TUNNEL_WALK_TICKS = 10; // Ours: more than the few steps to the hole take
+  const TROLLS_BEATEN_VARIANT = "outside-the-colony-after-defeating-the-sea-trolls";
   const OUT_OF_RUNES_VARIANT = "outside-the-colony-when-the-wise-old-man-runs-out-of-runes";
   const OUT_OF_RUNES_MESSAGE = "The Wise Old Man has run out of runes!"; // recorded, tick 1669
   const WOM_CAST_ANIMATION_ID = 811; // HUMAN_CASTING, Saradomin Strike's cast animation
@@ -1595,8 +1596,12 @@ module.exports = function registerSwanSongQuest(api) {
     const left = flag(player, TROLLS_LEFT_ATTRIBUTE) - 1;
     setFlag(player, TROLLS_LEFT_ATTRIBUTE, left);
     sendCounts(player);
-    if (left > 0) Trolls.next(player, left);
-    else sendStage(player);
+    if (left > 0) {
+      Trolls.next(player, left);
+      return;
+    }
+    sendStage(player);
+    player.forceChat(variantSteps(TROLLS_BEATEN_VARIANT)[0].player);
   }
 
   /** The final battle's cutscene. The queen is next from its start, so one who leaves it early finds her step at Herman's. */

@@ -4,9 +4,10 @@
  * - The player and the Wise Old Man are through the tunnel. Three ticks on he hears something, and five after that the first
  *   troll rises, then one every two ticks: three in all. Each leaps ashore with a "Grrr!" and comes for the player, who is held
  *   until the first does.
- * - Seven in all, three at a time: as one dies the next rises, and leaps ashore three ticks later.
+ * - Seven in all, three at a time: as one dies the next rises, and leaps ashore three ticks later. They rise on 2349,3656 and
+ *   2349,3657, and in rsprox 243/976020 on 2349,3658 too (tick 1649).
  *
- * Ours: which of the two tiles the later ones rise on, and that a player who comes back to the battle has the same opening
+ * Ours: which of the three tiles a later one rises on, and that a player who comes back to the battle has the same opening
  * again, with those still to be beaten.
  */
 const createHold = require("./Hold.GreatBrainRobbery");
@@ -21,7 +22,7 @@ const FIRST = [
   { from: [2349, 3657], to: [2347, 3658], at: 2, leaps: 5 },
   { from: [2349, 3655], to: [2347, 3656], at: 4, leaps: 4 },
 ];
-const NEXT = { x: 2349, rows: [3656, 3657], leaps: 3 };
+const NEXT = { x: 2349, rows: [3656, 3657, 3658], leaps: 3 };
 const CAMERA = { at: [2344, 3658, 900], look: [2346, 3658, 400] };
 const RISE_ANIMATION = 3983; // swan_seatroll_water_rise
 const RISE_SOUND = 850, LEAP_SOUND = 853; // sea_troll_appear, sea_troll_attack

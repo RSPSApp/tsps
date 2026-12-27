@@ -20,7 +20,8 @@ What is known to differ is under "Findings". None of it has been watched in a cl
 ## Sources
 
 - **Recording:** RSProx local capture `20261226T164607-dc3eca5`, revision 243, a normal members' world, 2026-12-26: the whole quest, once. "t2715" below
-  is its tick. rsprox 243/976020, a members' world, has the queen's prayer drain, which ours does not; its values are as quoted in the review of PR #10926.
+  is its tick. rsprox 243/976020, a members' world, has the queen's prayer drain, a third tile the later sea trolls rise on, and a sixth and seventh fish,
+  which ours does not; its values are as quoted in the reviews of PR #10926 and #10981.
 - **Wiki:** [Swan Song](https://oldschool.runescape.wiki/w/Swan_Song) and its transcript, for the words;
   [Sea Troll Queen](https://oldschool.runescape.wiki/w/Sea_Troll_Queen) for her maximum hits and her prayer drain.
 
@@ -46,13 +47,14 @@ What is known to differ is under "Findings". None of it has been watched in a cl
 - **The first three** (t2945-2961): the Wise Old Man is at 2343,3657, and three ticks later hears something coming, in the chatbox and over his head. The first
   troll (4308) rises from the sea five ticks after that, at 2349,3659, then 2349,3657 and 2349,3655, two ticks apart, with the camera on them. They leap
   ashore ("Grrr!") on ticks 11, 12 and 13, and the player is free from the first leap on.
-- **The rest:** seven in all, in both recordings. On the tick each of the first four dies the next one rises at 2349,3656 or 2349,3657, and it is one tile ashore
-  three ticks later. Varbit 2111 counts the dead.
+- **The rest:** seven in all, in both recordings. On the tick each of the first four dies the next one rises at 2349,3656 or 2349,3657, or at 2349,3658
+  (rsprox 243/976020, tick 1649), and it is one tile ashore three ticks later. Varbit 2111 counts the dead. As the seventh dies the player says
+  "Got them all!" overhead (t3253).
 - **Their sounds:** 853 with each attack, 856 with each hit they take, his too, and 854 as they die, the three that come for the fish as well.
 - **Wiki:** eight trolls of level 79; both recordings have seven.
 - **The Wise Old Man:** his first cast is 8 ticks after his line, then one every 5. A strike, a splash or a stone lands two ticks later, with the recorded
   graphics, sounds and flight. He stays until the player goes in through the gate.
-- **Ours:** which of the two tiles a later troll rises on. A player who comes back after a logout, or was moved away while the battle opened, has the opening
+- **Ours:** which of the three tiles a later troll rises on. A player who comes back after a logout, or was moved away while the battle opened, has the opening
   again with the trolls still to be beaten; one who walks off after the talk takes the hole by themselves, and the battle begins once they are through.
   Once it has opened, the trolls and the Wise Old Man wait in the yard for a player who leaves by a teleport or a death, until they log out.
 
@@ -61,7 +63,8 @@ What is known to differ is under "Findings". None of it has been watched in a cl
 - **The casts** (t3552-4043, level 84 Fishing): "You cast out your net..." on the click, then every five ticks what the last cast brought and the next one. Another
   click starts the five ticks over.
 - **The trolls:** after the first, third and fourth fish the next thing to come up is a sea troll (4309, 4310, 4311). It knocks the player a tile back, which
-  ends the netting, and is on them a tick later. Varbit 2106 counts the fish and 2107 these trolls.
+  ends the netting, and is on them a tick later. Varbit 2106 counts the first five fish and 2107 these trolls;
+  2106 stays at 5 for a sixth and seventh fish (rsprox 243/976020, ticks 3041 and 3181).
 - **Ours:** a flat 8 in 54 a cast, at any level, which is what the recording's casts brought. Nothing bites while a troll is alive, and one left behind by a logout comes
   again before the next fish.
 

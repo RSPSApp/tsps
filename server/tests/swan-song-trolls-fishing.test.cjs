@@ -146,7 +146,8 @@ test("one who walks off after the talk is not taken through, and has the battle 
 
 test("seven trolls, three at a time: as one dies the next rises, and is ashore three ticks later", (t) => {
   setRandom(t, 0.5);
-  const f = battle(t);
+  const f = battle(t), spoken = [], say = f.player.forceChat.bind(f.player);
+  f.player.forceChat = (text) => { spoken.push(text); return say(text); };
   for (let dead = 1; dead <= 7; dead++) {
     const before = own(f, SEA_TROLL), sent = calls(f, "sendSoundEffect", 850).length;
     kill(f, before[0]);
@@ -157,6 +158,7 @@ test("seven trolls, three at a time: as one dies the next rises, and is ashore t
     assert.equal(Boolean(risen), dead <= 4);
     assert.equal(calls(f, "sendSoundEffect", 850).length - sent, dead <= 4 ? 1 : 0);
     assert.equal(varbit(f, SWANSONG), dead < 7 ? 50 : 55);
+    assert.deepEqual(spoken, dead < 7 ? [] : ["Got them all!"], "on the tick the last one dies");
     if (!risen) continue;
     const from = where(risen);
     assert.equal(from[0], 2349);
@@ -164,6 +166,19 @@ test("seven trolls, three at a time: as one dies the next rises, and is ashore t
     assert.deepEqual(where(risen), from);
     h.tick(f);
     assert.deepEqual(where(risen), [2348, from[1]]);
+  }
+});
+
+test("a later troll rises on one of the three recorded tiles, and leaps straight ashore", (t) => {
+  for (const [random, y] of [[0, 3656], [0.5, 3657], [0.99, 3658]]) {
+    const f = battle(t), before = own(f, SEA_TROLL);
+    setRandom(t, random);
+    kill(f, before[0]);
+    const [risen] = own(f, SEA_TROLL).filter((npc) => !before.includes(npc));
+    assert.deepEqual(where(risen), [2349, y]);
+    h.ticks(f, 3);
+    assert.deepEqual(where(risen), [2348, y]);
+    logout(f);
   }
 });
 
@@ -369,6 +384,19 @@ test("the troll steps out of the water and is on the player a tick later", async
   troll.process();
   assert.deepEqual(where(troll), [2312, 3696]);
   assert.equal(troll.getCombat().getTarget(), f.player);
+});
+
+test("the count of fish sent stops at five, as recorded", async (t) => {
+  setRandom(t, 0);
+  const f = fisher(t, { attributes: { [CAUGHT]: 4, [BEATEN]: 3 } }), sent = [];
+  for (let fish = 1; fish <= 3; fish++) {
+    await net(f);
+    until(f, () => caught(f) === fish, 7);
+    sent.push(varbit(f, FISH));
+    f.player.moveTo(new h.core.Location(2312, 3696, 0));
+  }
+  assert.deepEqual(sent, [5, 5, 5]);
+  assert.equal(f.player.getAttribute(CAUGHT), 7);
 });
 
 test("a troll left behind by a logout comes again before the next fish", async (t) => {

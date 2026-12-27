@@ -8,6 +8,8 @@
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 
 const TRY_MESSAGE = "You try to enter the cloud.";
+/** Mod Ash, quoted on the Wiki's Cloud bank page. Ours: it follows the first message on the same tick. */
+const SHUT_MESSAGE = "The cloud doesn't yield to you.";
 const LOST_MESSAGE = "You become disorientated in the thick cloud.";
 /** The tiles between which the clouds stand. */
 const PLANE = Object.freeze({ minX: 3009, maxX: 3072, minY: 5312, maxY: 5380 });
@@ -62,7 +64,7 @@ function enterInnerCloud(player, cloud) {
   const landing = throughCloud(player.getLocation(), cloud);
   const at = cloud.getLocation();
   ObstacleRunner.run({ player }, [
-    { msg: TRY_MESSAGE },
+    { msg: landing ? TRY_MESSAGE : [TRY_MESSAGE, SHUT_MESSAGE] },
     landing && { walk: [landing], tilesPerTick: 2, traversalType: 1, arrive: true },
     landing && { face: [at.getX(), at.getY()] },
   ], { keepAnimation: true });

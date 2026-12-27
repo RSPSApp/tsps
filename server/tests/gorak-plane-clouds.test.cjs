@@ -7,6 +7,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const INNER = 16187, OUTER = 16189, BUSY = 12393;
 const TRY = "You try to enter the cloud.", LOST = "You become disorientated in the thick cloud.";
+const SHUT = "The cloud doesn't yield to you.";
 let core, plane;
 
 before(async () => {
@@ -20,7 +21,7 @@ after(() => h.teardown());
 
 const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
 const busy = (f) => f.player.getPacketSender().getVarbit(BUSY);
-const said = (f) => f.messages.filter(({ text }) => text === TRY || text === LOST).map(({ text }) => text);
+const said = (f) => f.messages.filter(({ text }) => [TRY, LOST, SHUT].includes(text)).map(({ text }) => text);
 
 function enter(t, tile) {
   const f = h.actor(t, { at: [...tile, 0], done: [] });
@@ -30,10 +31,10 @@ function enter(t, tile) {
 }
 const click = (f, id, [x, y]) => f.connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
 /** Ticks until the first message, each tick's tile kept. */
-function untilMessage(f, limit = 15) {
+function untilMessage(f, expected = [TRY], limit = 15) {
   const path = [at(f)];
   for (let i = 0; i < limit && said(f).length === 0; i++) { h.tick(f); path.push(at(f)); }
-  assert.deepEqual(said(f), [TRY]);
+  assert.deepEqual(said(f), expected);
   return path;
 }
 
@@ -45,6 +46,8 @@ test("the inner rim: the message and two tiles in one step, the tick after the w
   const path = untilMessage(f);
   assert.deepEqual(path.slice(-2), [[3040, 5328], [3040, 5326]]);
   assert.deepEqual(speeds, [1], "at walking speed");
+  const facing = f.player.getPositionToFace();
+  assert.deepEqual([facing.getX(), facing.getY()], [3040, 5327], "facing the cloud they came through (t7860)");
   assert.equal(busy(f), 0);
   h.tick(f);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free again");
@@ -64,6 +67,14 @@ test("a cloud beside the player in the ring takes them two steps along the rim (
   const f = enter(t, [3040, 5327]);
   await click(f, INNER, [3041, 5327]);
   assert.deepEqual(untilMessage(f).at(-1), [3042, 5327]);
+});
+
+test("a corner post doesn't yield to a player in the ring, who stays and is free again (Wiki, Cloud bank)", async (t) => {
+  const f = enter(t, [3020, 5333]);
+  await click(f, INNER, [3023, 5333]);
+  assert.deepEqual(untilMessage(f, [TRY, SHUT]).at(-1), [3023, 5333]);
+  h.ticks(f, 2);
+  assert.deepEqual([at(f), f.player.getMovementQueue().isMovementBlocked(), said(f)], [[3023, 5333], false, [TRY, SHUT]]);
 });
 
 test("every straight and diagonal inner cloud with open ground behind it opens both ways; a corner post never does", () => {

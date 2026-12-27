@@ -31,12 +31,18 @@ Capture 75 (revision 227) has four more clicks on the inner rim, each dropped fo
 - "To leave, click on the inner rim of the cloud." The way back in isn't recorded; it's the recorded way out, mirrored.
 - "If the player tries to enter a cloud next to them", they "walk 2 steps in that direction". One rule gives this and the recorded
   crossing: two tiles towards the clicked cloud. From the cloud's own tile, that is out through its wall.
-- "Entrance into the cloud can fail", and to leave the ring you "continue around the circle testing the clouds".
-  Ours: it fails where the way isn't open, at the rim's 48 corner posts and at five straight clouds with a solid tile behind
-  them (the other 105 open both ways). The message still shows and the player stays.
+- "Entrance into the cloud can fail", and to leave the ring you "continue around the circle testing the clouds". The
+  [Cloud bank](https://oldschool.runescape.wiki/w/Cloud_bank) page gives the reason: it "depends on the angle relative to the
+  clouds", with Mod Ash (5 October 2022) asking whether this is about the message "The cloud doesn't yield to you" and saying it
+  "depends on your angle relative to the scenery". So it is a matter of position, not of chance.
+- Ours: which positions. From inside the ring it fails where the two tiles aren't open, as at the rim's 48 corner posts and at five
+  straight clouds with a solid tile behind them (the other 105 open both ways). "The cloud doesn't yield to you." follows the first
+  message on the same tick, and the player stays.
+- Ours: from the middle it never fails. Those 53 clouds can't be walked up to from there ("I can't reach that!"), and every other
+  lets the player in, so here the clouds are a surer escape from the goraks than the Wiki says.
 
 ## Not covered
 
-- Whether live also fails by chance, or sends another message when it does.
+- From which positions live fails, also from the middle, and on which tick its message comes.
 - Which tiles of the ring the outer rim picks from. Ours: any of them, each as likely.
 - The goraks turning aggressive when a player leaves the fairy ring or comes back out of the cloud (Wiki).

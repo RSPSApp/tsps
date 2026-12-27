@@ -250,6 +250,24 @@ test("a Hardcore group loses a life at a dangerous or unsafe death and when some
   assert.ok(alice.log.messages.includes(message("hardcoreLost")));
 });
 
+test("a Hardcore group is told of a life lost to a member who left while away by their display name", () => {
+  const alice = account("alice", "group-hardcore");
+  const bob = account("bob", "group-hardcore");
+  const carl = account("carl", "group-hardcore");
+  formed(alice, bob, carl);
+  DisplayNames.set("bob", "New Name", Date.now(), 0);
+  bob.setDisplayName("New Name");
+  for (const leaver of [bob, carl]) {
+    group(leaver, "leave");
+    online = online.filter((player) => player !== leaver);
+    for (const handler of hooks.get("onPlayerLogout")) handler({ player: leaver });
+  }
+  GroupLeaving.settle(Date.now() + GroupLeaving.LEAVING_MS + 1000);
+  const told = (name, lives, livesWord) => assert.ok(alice.log.messages.includes(message("lifeLostLeaving", { name, lives, livesWord })), name);
+  told("New Name", 2, "lives");
+  told("carl", 1, "life");
+});
+
 // --- Leaving -----------------------------------------------------------------------------------
 
 test("a leaver chooses: Ranked deletes their tradeables and leads a new group, Unranked keeps items, Regular stops being an Ironman", () => {

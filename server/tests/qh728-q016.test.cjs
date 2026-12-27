@@ -263,6 +263,42 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.deepEqual(p.xp.slice(-3).map(([, amount]) => amount), [10000, 7500, 5000]);
 });
 
+test('DOTI case close with a held slot taken: the Head Butler keeps everything until asked (1106 ticks 6955-7067)', () => {
+  const { h, p } = doti();
+  h.quest.setStage(p, 48);
+  const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
+  p.attrs.set('death-on-the-isle:held-gear', {
+    inventory: slots(28, { 0: [995, 500, null], 1: [1275, 1, null] }),
+    equipment: slots(14, { [core.Equipment.BODY_SLOT]: [I.BUTLERS_UNIFORM_3, 1, null] }),
+  });
+  p.varbits.set(14283, 5); // sent on entering the villa
+  p.inventory.setItem(0, new core.Item(995, 100)); // picked up inside, where the held coins go
+  p.inventory.setItem(1, new core.Item(I.CASE_FILE, 1));
+  p.equipment.setItem(core.Equipment.BODY_SLOT, new core.Item(I.BUTLERS_UNIFORM, 1));
+  h.fade(p, N.NAIATLI, 'wdaiPu', 3);
+  assert.equal(h.quest.getStage(p), 49, 'case closed');
+  assert.deepEqual(p.messages.slice(-2), [
+    'The Head Butler could not return your items to you as you did not have inventory space for them.',
+    'You can claim them back by speaking to the Head Butler again.',
+  ]);
+  assert.ok(p.attrs.get('death-on-the-isle:held-gear'), 'the Head Butler still holds them');
+  assert.equal(p.varbits.get(14283), 5, 'holding_inventory_location stays 5');
+  assert.equal(p.inventory.getAmount(995), 100, 'the picked-up coins stay; nothing is dropped');
+  assert.equal(p.inventory.getAmount(I.CASE_FILE), 0, 'the case file stays behind');
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), -1, 'the villa uniform stays behind');
+
+  p.inventory.setItem(0, new core.Item(-1, 0)); // dropped (1106 tick 7064)
+  h.npc(p, N.HEAD_BUTLER);
+  assert.ok(p.log.some(([kind, text]) => kind === 'text' && /I seem to still have some of your items/.test(text)), 'the Head Butler offers them back');
+  p.manager.advance();
+  p.manager.handleOption(1); // Collect your items? Yes.
+  assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'claimed');
+  assert.equal(p.varbits.get(14283), 0, 'holding_inventory_location 0 (1106 tick 7067)');
+  assert.equal(p.inventory.getAmount(995), 500);
+  assert.equal(p.inventory.getAmount(1275), 1);
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM_3);
+});
+
 test('DOTI wardrobe gives the captured stolen uniform (29916/29918) and its box matches', () => {
   const { h, p } = doti();
   h.quest.setStage(p, 6);

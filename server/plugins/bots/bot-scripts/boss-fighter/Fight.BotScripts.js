@@ -3,6 +3,8 @@
 // One tick of a boss fight: look, pray, eat, dodge, then leave, loot or attack, all as clicks. The boss is a table
 // in data/ (what each projectile and graphic means, where the way out is); the player's skill is Skill.BotScripts.
 
+const Aura = require("./Aura.BotScripts");
+const Stun = require("./Stun.BotScripts");
 const Cues = require("./Cues.BotScripts");
 const Phases = require("./Phases.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
@@ -65,6 +67,11 @@ const NEARLY_DEAD_RATIO = 0.06;
 const NERVE_RATIO = 0.35;
 /** Between walks to a clean tile to fight from. */
 const SPOT_TICKS = 2;
+/** How far a spell reaches, and how long after one it waits for the boss to be out. */
+const SPELL_REACH = 10;
+/** Ticks from a shot between two steps to the next. */
+const SHOT_TICKS = 3;
+const STUN_TICKS = 9;
 const UNDER_ATTACK = "I'm already under attack.";
 const BAG_SLOTS = 28;
 /** Where something that steps a tile at a time, never diagonally, can be next. */
@@ -98,6 +105,7 @@ function placed(sdk, boss) {
   return {
     ...boss, lair: bounds(boss.lair), floor: bounds(boss.floor), arena: bounds(boss.arena), centre: tile(boss.centre), haunts: boss.haunts?.map(tile),
     cover: boss.cover && { ...boss.cover, from: tile(boss.cover.from), spots: boss.cover.spots?.map(tile) },
+    aura: boss.aura && { ...boss.aura, round: bounds(boss.aura.round) },
     brew: boss.brew && { ...boss.brew, floor: bounds(boss.brew.floor) },
     exit: boss.exit && { ...boss.exit, tile: tile(boss.exit.tile) },
   };
@@ -464,7 +472,7 @@ function pickTeleport(sdk, { teleport }) {
 /** The way out: the lair's exit, or for a boss in the open a walk to where the trip came in. An exit too far to see is come nearer to first. */
 function clickExit(sdk, boss, visit, me, tick) {
   // What shuts the arena off may be gone with the boss (Cerberus' fire wall).
-  if (boss.arena && within(boss.arena, me) && clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS)) return;
+  if (boss.arena && !boss.arena.first && within(boss.arena, me) && clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS)) return;
   if (!boss.exit) {
     const { x, y } = boss.entrance.tile;
     if (clickDue(visit, "exit", tick)) sdk.client.write.walk(x, y, true);
@@ -537,6 +545,35 @@ function countFruitless(state, visit, target) {
  */
 const leavesBelow = ({ params, state }, boss) => Math.max(params.minFood, Math.min(boss.keepFood ?? 0, Math.floor((state.packedFood ?? 0) / 2)));
 
+/**
+ * A boss that a spell stuns (`stun`): cast once it shoots too fast to pray against, then round to its back while it is out, and
+ * shoot it there. Whether this tick's click is made.
+ */
+function stunned(sdk, boss, visit, { main, me, tick, reach, blocked }) {
+  const { read, write, queries } = sdk.client;
+  const { stun } = boss;
+  const told = read.getChat({ limit: 10 }).findLast((line) => line.text.includes(stun.says));
+  if (told && told.tick > (visit.stun?.at ?? -Infinity)) {
+    const at = visit.memory.stood.get(told.tick - 1) ?? me;
+    visit.stun = { at: told.tick, until: told.tick + stun.lasts, face: Stun.facing(main, at) };
+  }
+  // What it does next says that it has come round.
+  if (tick < visit.stun?.until && !(main.animationTick > visit.stun.at && boss.animations[main.animation])) {
+    const to = Stun.isBehind(visit.stun.face, stun, me) ? me : Stun.behindTile(visit.stun.face, stun, visit.memory, { me, tick, body: main, reach, blocked });
+    if (!to) return false;
+    if (to !== me) {
+      const next = Cues.cleanStep(visit.memory, { me, to, blocked });
+      write.walk(next.x, next.y, true);
+    } else if (attackDue(sdk, visit, me, main, tick)) write.interactNpc(main.index, "Attack");
+    return true;
+  }
+  if (main.hitpoints <= main.maxHitpoints * stun.above || !Stun.tooFast(visit.memory, stun, tick) || queries.attackDelay(read.self()) > 1) return false;
+  const spell = stun.spells.find((name) => queries.canCast(read.self(), name));
+  if (!spell || !Cues.inReach(me, main, main.size, SPELL_REACH) || !clickDue(visit, "stun", tick, STUN_TICKS)) return false;
+  write.spellOnNpc(main.index, spell);
+  return true;
+}
+
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
 function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills, killed = false, full = false, ammoLow = false, nearly = false }) {
   if (hurt && food === 0 && !nearly) return "out of food";
@@ -588,6 +625,9 @@ function turn(ctx, onMap, skill, random = Math.random) {
       // One that comes after the player is on the tile beside it next.
       ...objects.filter((loc) => boss.pursuers?.includes(loc.id)).flatMap((loc) => STEPS.map(([dx, dy]) => ({ x: loc.x + dx, y: loc.y + dy }))),
       ...around.filter((npc) => boss.walls?.includes(npc.id)).flatMap((npc) => tilesOf(npc, npc.size ?? 1)),
+      // One that strikes whoever stands this near it, and shoots at the others.
+      ...(boss.keepOff ? around.filter((npc) => npc.name === boss.npc && npc.hitpoints > 0) : [])
+        .flatMap((npc) => tilesOf({ x: npc.x - boss.keepOff, y: npc.y - boss.keepOff }, npc.size + boss.keepOff * 2)),
     ],
     shelter: boss.shelter ? around.find((npc) => npc.id === boss.shelter.npc) : null,
     callers: boss.row ? around.filter((npc) => boss.row.styles[npc.id]) : [],
@@ -647,7 +687,14 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const pruning = boss.minionWeapon && minions.length > 0 && !visit.leaving;
   if (pruning ? wieldFor(sdk, boss.minionWeapon) : !(boss.forms && visit.wounded && !visit.leaving) && !form && Supplies.wearAgain(sdk, state.worn)) return;
 
+  if (boss.stun && main && !visit.leaving && stunned(sdk, boss, visit, { main, me, tick, reach, blocked })) return;
   const striding = Cues.mustKeepMoving(visit.memory, tick);
+  // What is thrown at where it stands takes long enough for a shot between two steps.
+  if (striding && visit.memory.moving.pauses && main && !visit.leaving && queries.attackDelay(read.self()) === 0
+    && Cues.inReach(me, main, boss.size, reach) && clickDue(visit, "shot", tick, SHOT_TICKS)) {
+    write.interactNpc(main.index, "Attack");
+    return;
+  }
   const step = striding
     ? Cues.strideTile(visit.memory, boss, { tick, me, corner: main, blocked })
     : Cues.dodgeTile(visit.memory, boss, { tick, me, corner: main, reach, blocked });
@@ -657,6 +704,15 @@ function turn(ctx, onMap, skill, random = Math.random) {
     const next = Cues.cleanStep(visit.memory, { me, to: shelter, blocked });
     write.walk(next.x, next.y, true);
     return;
+  }
+  // By what shelters whoever is near it, as it walks: what lands on the way is part of where it steps.
+  const sheltering = boss.aura && around.find((npc) => npc.id === boss.aura.npc);
+  if (sheltering && !visit.leaving) {
+    const by = Aura.step(boss.aura, sheltering, visit.memory, { me, tick, blocked });
+    if (by) {
+      write.walk(by.x, by.y, true);
+      return;
+    }
   }
   // Under a boss that tramples whoever is there: out first, unless the other one only waits to be finished (stepping aside again and again never gets there).
   const over = boss.tramples && !finisherFor(sdk, boss.finish, main) && bodies.find((npc) => Cues.distanceTo(me, npc, npc.size).tiles === 0);
@@ -785,7 +841,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
     if (clickDue(visit, "room", tick, SPOT_TICKS)) write.walk(room.x, room.y, true);
     return;
   }
-  if (target && boss.arena && !within(boss.arena, me)) {
+  if ((target || boss.arena?.first) && boss.arena && !within(boss.arena, me)) {
     clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
   } else if (!target && read.getDialog() && !read.getDialog().options?.length) {
     // What is said on arrival holds some bosses back until it is read.

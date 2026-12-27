@@ -16,6 +16,7 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 const BOSS_FIGHTS = [
   "bosses/Vardorvis.plugin",
   "bosses/DukeSucellus.plugin",
+  "bosses/Leviathan.plugin",
   "minigames/Barrows.plugin",
   "minigames/TzhaarFightCaves.plugin",
   "minigames/TzHaarKetRak.plugin",

@@ -98,6 +98,11 @@ class QueriesDataSkilling {
    * `brew`: it sleeps (`asleep`) until it is fed `doses` of a `potion`: the `tools` lying there, the `parts` it is made of (`amount` of each; where each is found, what it
    * is ground from and how much one gives from which level on), the `vat` and what comes up out of the floor meanwhile (`marks` by NPC id, `fallingGraphics`), on its own `floor`.
    * A `cover` with `spots` lists the tiles it cannot see.
+   * A `cover` with `rain` counts only what came down since that `animation` began: the last of it is thrown `over` ticks after, the blast `landsAfter` it.
+   * `keepOff`: whoever stands within so many tiles of it is struck. A falling graphic that is `delayed` lands `landsAfter` ticks after it shows with that delay, sooner
+   * or later with another. A `keepMoving` animation that `pauses` leaves time for a shot between two steps. An `arena` that comes `first` is climbed into before the boss is there.
+   * `stun`: once its attacks fly no longer than `flies` ticks, and `above` that share of its hitpoints, one of the `spells` stuns it, which the game `says`, for as long as it `lasts`: only a blow
+   * from behind it hurts it then, so far `back` from its middle and no more than so far `aside`. `aura`: near this NPC (`reach` tiles from its middle) prayers hold again; its middle walks `round` that rectangle.
    * `struggle`: an `interface` over the game that holds the player while bits of its `varp` are set: a click on the component of each frees them.
    * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
    * An exit that is `shut` opens only once the boss is dead.

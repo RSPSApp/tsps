@@ -10790,6 +10790,404 @@
                 "ring-of-shadows:unlocked": 2
               }
             }
+          },
+          {
+            "params": {
+              "boss": "leviathan",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 80,
+                "ranged": 99,
+                "defence": 99
+              },
+              "equipment": [
+                "Twisted bow",
+                [
+                  "Dragon arrow",
+                  2000
+                ],
+                "Masori mask (f)",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Venator ring"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Air rune",
+                  200
+                ],
+                [
+                  "Fire rune",
+                  50
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                [
+                  "Death rune",
+                  100
+                ],
+                [
+                  "Soul rune",
+                  50
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Dragon arrow",
+                  10000
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Chaos rune",
+                  2000
+                ],
+                [
+                  "Death rune",
+                  2000
+                ],
+                [
+                  "Soul rune",
+                  1000
+                ]
+              ],
+              "varbits": {
+                "15128": 50
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 4,
+                "prayer:rigour-unlocked": true
+              },
+              "spellbook": "ancient"
+            }
+          },
+          {
+            "params": {
+              "boss": "leviathan",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 80,
+                "ranged": 90,
+                "agility": 80,
+                "defence": 85
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Crystal body",
+                "Crystal legs",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Pegasian boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Air rune",
+                  200
+                ],
+                [
+                  "Fire rune",
+                  50
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                [
+                  "Death rune",
+                  100
+                ],
+                [
+                  "Soul rune",
+                  50
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Chaos rune",
+                  2000
+                ],
+                [
+                  "Death rune",
+                  2000
+                ],
+                [
+                  "Soul rune",
+                  1000
+                ]
+              ],
+              "varbits": {
+                "15128": 50
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 4,
+                "prayer:rigour-unlocked": true
+              },
+              "spellbook": "ancient"
+            }
+          },
+          {
+            "params": {
+              "boss": "leviathan",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 80,
+                "ranged": 82,
+                "defence": 80
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Ruby dragon bolts (e)",
+                  1000
+                ],
+                "Armadyl helmet",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Saradomin d'hide boots",
+                "Barrows gloves",
+                "Archers ring"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                {
+                  "item": "Ring of shadows",
+                  "meta": {
+                    "ring-of-shadows:charges": 1000
+                  }
+                },
+                [
+                  "Law rune",
+                  20
+                ],
+                [
+                  "Air rune",
+                  200
+                ],
+                [
+                  "Fire rune",
+                  50
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                [
+                  "Death rune",
+                  100
+                ],
+                [
+                  "Soul rune",
+                  50
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Ruby dragon bolts (e)",
+                  5000
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Chaos rune",
+                  2000
+                ],
+                [
+                  "Death rune",
+                  2000
+                ],
+                [
+                  "Soul rune",
+                  1000
+                ]
+              ],
+              "varbits": {
+                "15128": 50
+              },
+              "attributes": {
+                "ring-of-shadows:unlocked": 4,
+                "prayer:rigour-unlocked": true
+              },
+              "spellbook": "ancient"
+            }
           }
         ]
       }

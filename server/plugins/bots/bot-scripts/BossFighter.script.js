@@ -69,6 +69,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/sol-heredit.json"),
   require("./boss-fighter/data/vardorvis.json"),
   require("./boss-fighter/data/duke-sucellus.json"),
+  require("./boss-fighter/data/leviathan.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */

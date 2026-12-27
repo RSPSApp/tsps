@@ -1,0 +1,16 @@
+{
+  "id": "leviathan",
+  "name": "The Leviathan",
+  "npc": "The Leviathan",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom",
+    "Chromium ingot",
+    "Leviathan's lure",
+    "Venator vestige",
+    "Smoke quartz",
+    "Awakener's orb"
+  ]
+}

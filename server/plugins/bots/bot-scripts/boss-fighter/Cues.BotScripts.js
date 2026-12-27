@@ -7,7 +7,7 @@
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 
 function newMemory() {
-return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map(), unprayed: null, beats: new Map(), standing: new Set() };
+  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map(), unprayed: null, beats: new Map(), standing: new Set(), rain: null };
 }
 
 /** For how many ticks a player remembers where it stood. */
@@ -168,7 +168,9 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     }
     const fall = boss.fallingGraphics[graphic.id];
     if (!fall || !firstSight(`g${graphic.id}@${graphic.tick}:${graphic.x},${graphic.y}`)) continue;
-    falls(graphic.tick, fall.landsAfter, tilesAround(graphic, fall.area ?? 0), fall.lasts, inBeat(memory, `g${graphic.id}`, graphic.tick, fall.beat));
+    // Of a shower that comes down over a while each graphic starts as late as its own delay says.
+    const later = fall.delayed === undefined ? 0 : Math.round(((graphic.delay ?? 0) - fall.delayed) / CYCLES_PER_TICK);
+    falls(graphic.tick, fall.landsAfter + later, tilesAround(graphic, fall.area ?? 0), fall.lasts, inBeat(memory, `g${graphic.id}`, graphic.tick, fall.beat));
   }
   // Its mark is up for one blast: gone, the next may be on the same tile.
   if (!shelter) memory.marked = false;
@@ -183,7 +185,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (!windUp || tick - body.animationTick > windUp.landsAfter || !firstSight(`a${body.index}:${body.animation}@${body.animationTick}`)) continue;
     if (windUp.keepMoving) {
       // Nobody misses a volley: at worst it is noticed late.
-      memory.moving = { from: tick + randomBetween(skill.reactionTicks, random), until: body.animationTick + windUp.keepMoving };
+      memory.moving = { from: tick + randomBetween(skill.reactionTicks, random), until: body.animationTick + windUp.keepMoving, pauses: windUp.pauses };
     } else if (windUp.unprayed) {
       memory.unprayed = { from: noticedAt(tick, skill, random), until: body.animationTick + windUp.landsAfter };
       if (windUp.switches) memory.turns.push({ noticedAt: noticedAt(tick, skill, random) });
@@ -211,6 +213,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     const behind = coverTile(boss, { me, covers, blocked, tiles: (until - tick - COVER_SPARE_TICKS) * 2 });
     if (behind) memory.shelter = { ...behind, from: tick + randomBetween(skill.reactionTicks, random), until };
   }
+  rainOn(memory, boss, { tick, me, bodies, covers, blocked }, skill, random);
   // A row that attacks one after another: the prayer that counts is the one up as each attacks, so the next is up the tick before.
   const row = callers.filter((npc) => firstSight(`r${npc.index}`)).sort((a, b) => a.x - b.x);
   row.forEach((npc, place) => {
@@ -322,6 +325,20 @@ function covered(from, to, covers) {
     if (covers.some((cover) => cover.x === x && cover.y === y)) return true;
   }
   return false;
+}
+
+/** Rocks rain on the player before a blast (`cover.rain`), and only those shelter from it: once the last is thrown, behind one of them. */
+function rainOn(memory, boss, { tick, me, bodies, covers, blocked }, skill, random) {
+  const rain = boss.cover?.rain;
+  if (!rain || !me) return;
+  const starts = bodies.find((body) => body.animation === rain.animation && body.animationTick !== memory.rain?.at);
+  if (starts) memory.rain = { at: starts.animationTick, before: new Set(covers.map(({ x, y }) => `${x},${y}`)), from: starts.animationTick + rain.over + randomBetween(skill.reactionTicks, random) };
+  const until = memory.rain?.at + rain.landsAfter;
+  if (!memory.rain || tick < memory.rain.from || tick >= until) return;
+  const fresh = covers.filter(({ x, y }) => !memory.rain.before.has(`${x},${y}`));
+  if (memory.shelter?.until === until && !blocked(memory.shelter)) return;
+  const behind = coverTile(boss, { me, covers: fresh, blocked, tiles: Math.max(1, until - tick - 1) * 2 });
+  if (behind) memory.shelter = { ...behind, from: tick, until };
 }
 
 /** Of the tiles known to be out of sight, the nearest open one that far or nearer; or null. */

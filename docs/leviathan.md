@@ -39,3 +39,12 @@ The normal-fidelity follow-up merges the published pathfinder correction without
 Fresh final verification: TypeScript build passes;66Leviathan encounter checks plus3generic current-level checks pass (69/69); complete server suite5,019/5,019 passes with zero failures/skips under `node --test --test-concurrency=4 "tests/*.test.cjs"` outside the sandbox. `git diff --check` is clean. The sandbox run encountered unrelated filesystem/loopback restrictions and was stopped; both affected files separately pass133/133 outside the sandbox, and the unrestricted complete run supersedes that attempt.
 
 The subsequent packet-backed checkpoint separates roar rubble from smoke: seven-tick falling-stay rocks with matching graphic/rotation, permanent first-roar tells in the observed side regions and no repeated side tells. It adds the five native tail actors for the island lifetime, their bite reactions and a temporary40tile NPC view radius, restoring the prior radius on exit. The copied map includes their full7x7footprints. The pathfinder refreshes the recorded thirty-client-cycle player tint at its actual position, and orb startup/loop spotanims use the recorded variants. Exact RNG weighting and uncaptured special schedules remain open. Nine new regressions were observed failing first; build and75encounter plus3current-level checks pass78/78. The parent integration run owns the full-suite result for this new delta.
+
+## Bots
+
+`boss_fighter` with `boss: "leviathan"` fights by the facts in `Facts.Leviathan.js` (`sdk.data.server.bossFight("The Leviathan")`). It goes by ring of
+shadows, over the stones and by boat, and climbs in. It prays against each orb by its colour and keeps off the inner edge (`keepOff`). Once the orbs come
+one a tick it stuns the boss with a shadow spell and shoots it from behind (`stun`, `Stun.BotScripts.js`). It keeps moving through the lightning and the
+rain of rocks, shooting between two steps, and stands behind a rock of that rain for the blast (`cover.rain`). When the boss is enraged it stays by the
+pathfinder on its round (`aura`, `Aura.BotScripts.js`). The expert kit (twisted bow, masori) kills it in 9 of 10 seeded fights in 240 to 430 ticks, the
+average kit in about a third, and the learner's is not enough for it.

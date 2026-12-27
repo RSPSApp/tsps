@@ -142,3 +142,66 @@ test("Duke Sucellus: his blow is stepped out of in time from the second on, by i
   blow(105);
   assert.equal(Cues.landsOnIn(memory, me, 105), 2);
 });
+
+const Aura = require("../plugins/bots/bot-scripts/boss-fighter/Aura.BotScripts");
+const Stun = require("../plugins/bots/bot-scripts/boss-fighter/Stun.BotScripts");
+const Leviathan = require("../plugins/bosses/leviathan/Model.Leviathan");
+const leviathan = DataServer.bossFight("The Leviathan");
+const { arena } = require("../plugins/bosses/data/leviathan.json");
+
+test("the Leviathan: behind it is where the content says, whichever side it turned to", () => {
+  const [cx, cy] = arena.centre;
+  const body = { x: cx - 3, y: cy - 3, size: 7 };
+  for (const at of [[2071, 6372], [2091, 6373], [2080, 6364], [2075, 6366], [2087, 6381]]) {
+    const face = Stun.facing(body, { x: at[0], y: at[1] });
+    for (let x = arena.west; x <= arena.east; x++) for (let y = arena.south; y <= arena.north; y++) {
+      assert.equal(Stun.isBehind(face, leviathan.stun, { x, y }), Leviathan.behind(arena.centre, Leviathan.facing(arena.centre, at), [x, y]), `${at} ${x},${y}`);
+    }
+  }
+});
+
+test("the Leviathan: only orbs that fly too short to go on praying against call for the spell", () => {
+  const orb = (flies) => ({ ...Cues.newMemory(), attacks: [{ style: "magic", begunAt: 100, landsAt: 100 + flies, noticedAt: 100 }] });
+  assert.equal(Stun.tooFast(orb(5), leviathan.stun, 100), false);
+  assert.equal(Stun.tooFast(orb(3), leviathan.stun, 100), true);
+  assert.equal(Stun.tooFast(orb(3), leviathan.stun, 99), false, "not before it is noticed");
+});
+
+test("the Leviathan's pathfinder is met on its way round, and stood by where it stays longest", () => {
+  const { aura } = leviathan;
+  const at = ([x, y]) => ({ x: x - 1, y: y - 1, size: 3 });
+  const corners = arena.pathCorners;
+  const path = Aura.pathOf(aura, at(corners[0]));
+  const side = corners[1][0] - corners[0][0];
+  assert.deepEqual(path[side], { x: corners[1][0], y: corners[1][1] });
+  assert.deepEqual(path[side + 1], { x: corners[1][0], y: corners[1][1] - 1 }, "the next side");
+  const blocked = ({ x, y }) => Math.abs(x - arena.centre[0]) <= 4 && Math.abs(y - arena.centre[1]) <= 4;
+  let me = { x: 2071, y: 6368, z: 0 };
+  let npc = at(corners[0]);
+  let sheltered = 0;
+  for (let tick = 1; tick <= 60; tick++) {
+    const to = Aura.step(aura, npc, Cues.newMemory(), { me, tick, blocked });
+    // Two tiles a tick at the most.
+    if (to) me = { ...me, x: me.x + Math.max(-2, Math.min(2, to.x - me.x)), y: me.y + Math.max(-2, Math.min(2, to.y - me.y)) };
+    const [next] = Aura.pathOf(aura, npc).slice(1);
+    npc = at([next.x, next.y]);
+    if (Leviathan.inAura([next.x, next.y], [me.x, me.y], false)) sheltered += 1;
+  }
+  assert.ok(sheltered >= 55, `sheltered ${sheltered} of 60 ticks`);
+});
+
+test("the Leviathan: from its blast only a rock of the same rain shelters", () => {
+  const { rain, objects: [rock] } = leviathan.cover;
+  const me = { x: 2073, y: 6372, z: 0 };
+  const boss = { ...leviathan, size: 7 };
+  const old = { id: rock, x: 2073, y: 6374 };
+  const memory = Cues.newMemory();
+  const see = (tick, covers) => Cues.remember(memory, boss, { ...seen(tick), me, covers, blocked: ({ x, y }) => covers.some((loc) => loc.x === x && loc.y === y), bodies: [{ index: 1, x: 2078, y: 6369, size: 7, animation: rain.animation, animationTick: 100 }] }, SHARP, never);
+  see(100, [old]);
+  see(100 + rain.over, [old]);
+  assert.equal(memory.shelter, null, "the old one does not count");
+  const fresh = { id: rock, x: 2074, y: 6373 };
+  see(101 + rain.over, [old, fresh]);
+  const { x, y } = memory.shelter;
+  assert.ok(Leviathan.covered(arena.centre, [x, y], new Set([Leviathan.key([fresh.x, fresh.y])])), `${x},${y}`);
+});

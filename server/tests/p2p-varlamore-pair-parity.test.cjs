@@ -9,6 +9,7 @@ const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManage
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const runtime = require('../plugins/quests/QuestRuntime');
+const playRequest = require('./helpers/ruff-talks-stand-in.cjs');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
 let nextIndex = 1;
@@ -16,7 +17,7 @@ const noop = () => {};
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, '..')); new NpcDefinitionLoader().load(); });
 
 function harness(name) {
-  const hooks = {}, events = {}, tasks = [], areas = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map();
+  const hooks = {}, events = { 'npc-dialogue:start': [request => playRequest(api, request, (p, title, pairs) => api.sendMultiChatboxPrompt(p, title, ...pairs))] }, tasks = [], areas = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map();
   const objectManager = {register: object => objects.push(object), deregister: object => { const i=objects.indexOf(object); if(i>=0)objects.splice(i,1); }};
   const api = new Proxy({ core: { ...core, World: { ...core.World, getProcessCycle: () => core.World.getProcessCycle(), getNpcsNear: () => npcs }, TaskManager: {
     submit(task) { task.setRunning(true); tasks.push(task); },
@@ -68,23 +69,23 @@ function harness(name) {
 function player() {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), log = [], xp = [];
   let location = new core.Location(3210, 3220, 0), area = null;
-  const inv = { refreshItems: noop, getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id)??0)>0,
+  const inv = { ...playRequest.slots(items), refreshItems: noop, getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id)??0)>0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
-    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; }, getChatboxGroupId: () => -1,
+    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; }, ...playRequest.sender,
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
-  const p = { setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
+  const p = { ...playRequest.player, setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 938 }),
     getSession: () => ({ getCurrentMusicTrack: () => -1, sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked),
       getBlockMovementGeneration: () => 0, didMovePreviousCycle: () => false, didMoveThisCycle: () => false }),
-    setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
+    setUntargetable: value => { p.untargetable = value; }, isUntargetable: () => Boolean(p.untargetable), isTeleportingReturn: () => false, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true, isDyingReturn: () => false, getHitpoints: () => 10,
     getCombat: () => ({getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
@@ -213,7 +214,7 @@ function driveRuff(h, p) {
     if (h.quest.getStage(p) === 25) return;
   }
 }
-test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three delayed inspection flags', async () => {
+test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three inspection flags behind their Continue', async () => {
   const h = harness('ARuffSituation'), p = player();
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'gertrudes_cat') event.complete = true; });
   h.namedNpcs.get('Talia')['Talk-to']({ player: p, npcId: 16486 });
@@ -227,9 +228,9 @@ test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three de
   assert.deepEqual(h.objects,[]); h.hooks.onPlayerLogin[0]({player:p}); assert.deepEqual(h.objects,[]);
   const { getTemplateRegion } = require('../dist/game/collision/TemplateRegionData');
   assert.deepEqual(getTemplateRegion((49<<8)|53).chunks.flat().filter(o=>[62483,62486,62489].includes(o.id)).map(o=>o.id).sort(),[62483,62486,62489]);
-  h.namedObjects.get('Chewed box').Inspect({player:p,objectId:62489}); assert.notEqual(p.varbits.get(15893),1); h.tick(2); assert.equal(p.varbits.get(15893),1); p.manager.advance();
-  h.namedObjects.get('Torn newspaper').Inspect({player:p,objectId:62486}); h.tick(3); assert.notEqual(p.varbits.get(15891),1); h.tick(1); assert.equal(p.varbits.get(15891),1); p.manager.advance();
-  h.namedObjects.get('Rough bedding').Inspect({player:p,objectId:62483}); h.tick(2); p.manager.advance(); assert.equal(h.quest.getStage(p),30);
+  h.namedObjects.get('Chewed box').Inspect({player:p,objectId:62489}); assert.notEqual(p.varbits.get(15893),1); p.manager.advance(); assert.equal(p.varbits.get(15893),1); p.manager.advance();
+  h.namedObjects.get('Torn newspaper').Inspect({player:p,objectId:62486}); h.tick(6); assert.notEqual(p.varbits.get(15891),1); p.manager.advance(); assert.equal(p.varbits.get(15891),1); p.manager.advance();
+  h.namedObjects.get('Rough bedding').Inspect({player:p,objectId:62483}); p.manager.advance(); p.manager.advance(); assert.equal(h.quest.getStage(p),30);
   assert.equal(p.varbits.get(15890),1); h.continueUntil(p,()=>p.text === "What's wrong? Have you caught their scent?"); assert.equal(h.quest.getStage(p),35);
 });
 
@@ -243,7 +244,7 @@ test('Ruff first private rescue follows captured camera/pause/pickup and resumes
   assert.equal(p.text,'Uh oh! Big dog!'); h.continueUntil(p,()=>p.text==='Picklenose think Picklenose go now.'); p.manager.advance(); h.tick(2);
   h.continueUntil(p,()=>p.text.startsWith('Yes of course')); p.manager.advance(); assert.equal(h.quest.getStage(p),40); h.tick(1); assert.equal(p.animations.at(-1),827); h.tick(1); assert.equal(h.quest.getStage(p),50); assert.equal(p.items.get(I.STRAY_PUPPY),1);
   h.tick(4); assert.equal(p.getArea(),null); h.tick(2); assert.equal(p.blocked,false); assert.equal(p.text,'We arrived at the right time.');
-  h.continueUntil(p,()=>h.quest.getStage(p)===55); assert.equal(p.varbits.get(15897),1);
+  h.continueUntil(p,()=>h.quest.getStage(p)===55); assert.equal(p.varbits.get(15897),0); assert.equal(p.configs.get(448),34601);
 });
 
 test('Ruff outlaw cameras preserve cycle/easing packets, actual combat pair, third puppy and all final shelter cameras/reward timing', async () => {
@@ -271,15 +272,15 @@ test('Ruff outlaw cameras preserve cycle/easing packets, actual combat pair, thi
   assert.deepEqual(p.xp,[[core.Skill.CRAFTING.getIndex(),1000]]); assert.equal(p.attrs.get('quest.points'),1); h.tick(2); assert.equal(p.blocked,false);
 });
 
-test('Ruff goblin bargain retains needle/thread, grants real second puppy after fade and two-tick827 pickup', async () => {
+test('Ruff goblin bargain retains needle/thread, grants real second puppy after fade and an 827 pickup on its Continue', async () => {
   const h=harness('ARuffSituation'), p=player(); p.moveTo(new core.Location(3131,3436,0)); p.items.set(I.STRAY_PUPPY,1); await ruff(p,h,60);
   for(const id of [I.GRAIN,I.FUR,I.NEEDLE,I.THREAD])p.items.set(id,1);
-  h.hooks.onItemOnItem[0]({player:p,usedItemId:I.GRAIN,usedWithItemId:I.FUR}); h.choose(p,'Yes.');
+  h.hooks.onItemOnItem[0]({player:p,usedItemId:I.GRAIN,usedItemSlot:p.getInventory().slot(I.GRAIN),usedWithItemId:I.FUR,usedWithItemSlot:p.getInventory().slot(I.FUR)}); h.choose(p,'Yes.');
   assert.equal(h.quest.getStage(p),65); assert.equal(p.items.get(I.FUR),0); assert.equal(p.items.get(I.GRAIN),0); assert.equal(p.items.get(I.NEEDLE),1); assert.equal(p.items.get(I.THREAD),1); assert.equal(p.animations.at(-1),8839);
   h.namedNpcs.get('Picklenose')['Talk-to']({player:p,npcId:16523});
   h.continueUntil(p,()=>h.quest.getStage(p)===66); assert.equal(p.items.get(I.STUFFED_DOG),0);
   h.continueUntil(p,()=>p.text==="Oh, that's very kind of you. Thank you."); p.manager.advance(); assert.equal(h.quest.getStage(p),66); h.tick(3); assert.equal(h.quest.getStage(p),66); h.tick(1); assert.equal(h.quest.getStage(p),70); h.tick(2);
-  assert.ok(p.text.startsWith("They're finally gone")); p.manager.advance(); assert.equal(h.quest.getStage(p),70); h.tick(1); assert.equal(p.animations.at(-1),827); h.tick(1);
+  assert.ok(p.text.startsWith("They're finally gone")); p.manager.advance(); assert.equal(h.quest.getStage(p),70); assert.equal(p.animations.at(-1),827); h.tick(1);
   assert.equal(h.quest.getStage(p),75); assert.equal(p.items.get(I.STRAY_PUPPY_2),1); assert.equal(p.blocked,false);
 });
 
@@ -307,7 +308,7 @@ test('Ruff full-inventory rescue retries without losing the puppy; interrupted c
   assert.equal(h.quest.getStage(p),40); assert.equal(p.blocked,false); assert.equal(p.items.get(I.STRAY_PUPPY),undefined);
   p.full=false; h.namedNpcs.get('Stray dog').Interact({player:p,npcId:16504}); h.tick(6); assert.equal(p.text,'Grrrrr...');
   const q=player(); await ruff(q,h,66); assert.equal(h.quest.getStage(q),70);
-  const second=h.npcs.findLast(n=>!n.removed&&n.id===16516); assert.ok(second); h.namedNpcs.get('Stray puppy')['Pick-up']({player:q,npc:second,npcId:16516});
+  const second=h.npcs.findLast(n=>!n.removed&&n.id===16516); assert.ok(second); h.namedNpcs.get('Stray puppy')['Pick-up']({player:q,npc:second,npcId:16516}); assert.ok(q.text.startsWith("They're finally gone")); q.manager.advance(); h.tick(1);
   assert.equal(h.quest.getStage(q),75); assert.equal(q.items.get(I.STRAY_PUPPY_2),1);
 });
 

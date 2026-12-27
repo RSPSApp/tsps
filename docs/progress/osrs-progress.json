@@ -67501,49 +67501,144 @@
             "searchHints": [
               "text:A Ruff Situation"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "cbf69cc8a33ec255870b16189fae6b6d54d86446",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising A Ruff Situation core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Talia below 15 Crafting, turn her down, and come back; talk to her, Chase and Gertrude between the steps. Do it without having done Gertrude's Cat.",
+                "Stay far behind the stray dog for a minute, teleport away from her on each walk, and come back.",
+                "Dismiss the dog who follows, walk far from Varrock with her, and have a pet out when she would follow.",
+                "Come to each puppy with a full pack; release a puppy; talk to the goblins again without the stuffed dog.",
+                "Leave the fight half-way, and die in it; watch it for a few minutes without attacking either outlaw.",
+                "Teleport, die, log out and get another chat in the middle of a talk; log out in a scene.",
+                "Pet Sky. Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Talia introduction 15911 at t2043, start at t2051, den flags t2333/2346/2360, trade 66 at t2899 and departure 70 at t2944."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2040&to=3480"
+                  },
+                  {
+                    "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Introduction at t387, start t395, den inspections t666-697 and departure t1264."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=380&to=1780"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of the requirement's refusal, of a declined start or of a start without Gertrude's Cat: the Wiki's words are used.",
+                  "The recent list follows the saved stage. Live removes the in-progress entry at A3473/B1757. Here the reward also comes on the last line.",
+                  "Clientscripts 5931 and 4871 are not sent, nor 917, which comes with the scroll (t3479, t1764)."
+                ],
+                "notes": "The introduction and den flags follow the dialogue. The trade and departure are separate stages."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Dog heads vary by talk (t2218, 2244, 2256, 2270, 2533, 2544, 2592, 2659, 3277, 3283, 3296, 3379, 3389, 3403). Picklenose speaks at t2669 and t2674. \"The stray dog sniffs the air...\" has \"Click here to continue\" (t2971) and closes with it (t2974)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1971&to=3472"
+                  },
+                  {
+                    "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Picklenose speaks at t1004 and t1010. Reopened lines at t927, t1269 and t1560. The sniff's box is shown at t1290 and continued at t1292, and stage 80 comes at t1293."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=300&to=1780"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of any other talk: the talks between the steps, the refusals and reminders, the dismissed dog, the missing puppies, Talia and Chase after the quest. They have the Wiki's words and the default presentation, or the one the same whole sentence has in the recordings by the same side.",
+                  "Talia's eight lines after the quest keep the animations main had, from captures that are not public (docs/p2p-varlamore-pair-parity.md); their ticks were not noted, so they are unverified.",
+                  "Two lines the recordings give Picklenose (\"It bigger before.\", \"Picklenose not lie! Dog bigger before.\") are the player's in the Wiki's transcript and so in npc-dialogues.json. The quest corrects those two steps; the home of the correction is osrsreboxed-db.",
+                  "No public recording for the tested bank, death or teleport interruptions. Scoped cancellation covers quest talks and craft choices. Pet release and adoption have separate handlers.",
+                  "Busy (12393) is sent for the scenes, not for each talk.",
+                  "The cat ears' and the catspeak amulet's lines are not built."
+                ],
+                "notes": "The dog uses the recorded variant. Picklenose speaks his own two lines. Individual talk tests collapse adjacent repeats."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Den Continue t2327-2360, stuffed dog t2837-2848, follower varps 447/448 t2601-2944, goblin fade t2940-2946 and pickup t2948-2956."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2267&to=3303"
+                  },
+                  {
+                    "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Den Continue t666-697, stuffed dog t1164-1175, goblin fade t1260-1266 and pickup t1269-1276."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=558&to=1591"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Crafting 60, grain in slot 0, fox furs in 1-5, needle and thread. Use grain on slot 5 and select Small meat pouch. Remove slot 5 a tick later and shared Leather Crafting can spend the other four by id. The menu checks identity at selection only. A same-object swap out and back between observations is invisible.",
+                  "Neither recording has a pet out while the dog follows. Varps 447 and 448 then stay the pet's, because the client gives a pet its menu only while they name it.",
+                  "No public recording for the dismissed dog waiting in the den (15897), full pack recovery or displaced goblin fade. Missing goblin waiting place (15898), waiting puppies at stages 45 and 100, Varrock boundary refusal and ordinary bank dog 16494.",
+                  "Recorded walks, private scene timing, player facings, replacement fade protection outside the goblins and location-aware scene login are not built.",
+                  "Dog combat, killerless credit, fight departure cleanup, shared shelter residents and Chase adoption protection are not built. Outlaw 16528 still has 13 HP in osrsreboxed-db data instead of 20 (A3193/B1505)."
+                ],
+                "notes": "Continue reveals den finds. The dog follows through the trade. Goblins leave after four ticks and pickup follows Continue by one tick."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -67553,8 +67648,10 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording for the journal or interrupted handover.",
+                  "Recorded shelter choreography and delayed scroll not built. If the talk after the rescue is left at stage 105, clicking the dog only gives her two reminder lines and Talia starts the walk to the shelter again; the route does not stall."
+                ],
+                "notes": "Existing hand-in and reward logic retained."
               }
             ]
           }

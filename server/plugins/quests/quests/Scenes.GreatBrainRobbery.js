@@ -287,6 +287,7 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
     if (player.getHitpoints() <= 0) return; // their death goes on
     Scenes.end(player, false);
     Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset(); // in its last fade the scene is over, but the camera is not back yet
     if (exit) player.moveTo(new Location(...exit));
     player.getPacketSender().sendInterfaceRemoval();
   });

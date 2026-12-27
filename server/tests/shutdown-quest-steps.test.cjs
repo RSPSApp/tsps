@@ -175,7 +175,17 @@ function inScene(player) {
 }
 /** Out of the scene on the real map, with nothing of it left open. */
 function outOfScene(player, tile) {
-  assert.deepEqual([where(player), player.getPrivateArea(), player.getPacketSender().getChatboxGroupId()], [tile, null, -1]);
+  assert.deepEqual([where(player), player.getPrivateArea() === null, player.getPacketSender().getChatboxGroupId()], [tile, true, -1]);
+}
+
+/** Plays the scene to its last fade: out of the copy, not yet let go. */
+async function intoLastFade(client) {
+  const { player } = client;
+  for (let i = 0; i < 120 && player.getPrivateArea(); i++) {
+    if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+    await ticks(1);
+  }
+  assert.deepEqual([player.getPrivateArea() === null, player.getMovementQueue().isMovementBlocked()], [true, true], "in the last fade");
 }
 
 /** `start` begins the step, `saved` is what the next login has, `after` what a player has a while after a stop that was called off. */
@@ -391,6 +401,11 @@ const STEPS = {
       assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.CRATE_PART)], [9, 6], "the plan is theirs");
     },
   },
+  "The Great Brain Robbery: the last fade outside Rufus' shop": {
+    actor: () => STEPS["The Great Brain Robbery: outside Rufus' shop"].actor(),
+    start: async (client) => { await STEPS["The Great Brain Robbery: outside Rufus' shop"].start(client); await intoLastFade(client); },
+    saved: (player) => STEPS["The Great Brain Robbery: outside Rufus' shop"].saved(player),
+  },
   "The Great Brain Robbery: Rufus has given the order for the whistle": {
     actor: () => ({ key: "great_brain_robbery", stage: 12, at: [3549, 3556, 2], items: { [I.WOLF_WHISTLE]: 1 } }),
     start: async (client) => {
@@ -409,6 +424,14 @@ const STEPS = {
     },
     saved: (player) => {
       outOfScene(player, [3549, 3556, 2]);
+      assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.WOLF_WHISTLE), count(player, I.SHIPPING_ORDER)], [13, 0, 1]);
+    },
+  },
+  "The Great Brain Robbery: the last fade of Rufus' inspection": {
+    actor: () => STEPS["The Great Brain Robbery: Rufus has given the order for the whistle"].actor(),
+    start: async (client) => { await STEPS["The Great Brain Robbery: Rufus has given the order for the whistle"].start(client); await intoLastFade(client); },
+    saved: (player) => {
+      outOfScene(player, [3549, 3555, 2]);
       assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.WOLF_WHISTLE), count(player, I.SHIPPING_ORDER)], [13, 0, 1]);
     },
   },
@@ -435,7 +458,9 @@ for (const [name, step] of Object.entries(STEPS)) {
     await stopCalledOff(t);
     await ticks(30);
     (step.after ?? step.saved)(client.player, client);
-    if (!step.held) assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+    if (step.held) return;
+    assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(client.player.getPacketSender().getCameraState().mode, "follow", "the camera is the player's again");
   });
 }
 

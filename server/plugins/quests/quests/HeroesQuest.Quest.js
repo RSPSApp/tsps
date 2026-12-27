@@ -49,10 +49,9 @@
  *   stage 4 or 5, who has no Black Arm partner to get the key from.
  * - Black Arm: the player kills Grip (stage 11, or 12 to replace a lost keyring) and picks up his keyring from the floor.
  */
-const { died, landing } = require("../../world/Landing");
 
 module.exports = function registerHeroesQuest(api) {
-  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager, ItemStatementDialogue } = api.core;
+  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, CacheDefinitions, ItemStatementDialogue } = api.core;
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
 
@@ -241,12 +240,6 @@ module.exports = function registerHeroesQuest(api) {
   const MANSION_MIN_Y = 3181;
   const MANSION_MAX_Y = 3204;
   const MANSION_BOUNDS = [new Boundary(MANSION_MIN_X, MANSION_MAX_X, MANSION_MIN_Y, MANSION_MAX_Y, 0)];
-  /** The door's walked-through view: the open leaf's quarter turn, sound, ticks and walk animation. */
-  const MANSION_DOOR_OPEN_FACE = 2;
-  const MANSION_DOOR_SOUND = 62;
-  const MANSION_DOOR_OPEN_TICKS = 2;
-  const MANSION_DOOR_CLOSE_TICKS = 2;
-  const MANSION_DOOR_WALK_ANIMATION = 819;
   /** Black Arm members Garv has admitted (reported to Trobert, on the mansion stage, or done and back to help). */
   const admittedThroughFront = (player) => isBlackArm(player) && quest.getStage(player) >= STAGE_BLACK_MANSION;
 
@@ -1052,50 +1045,6 @@ module.exports = function registerHeroesQuest(api) {
     event.destination = { x: MANSION_APPROACH.x, y: MANSION_APPROACH.y, z: sourceLocation.z };
   }
 
-  /** A delayed step that belongs to the player, as Cooks' Guild's door plays it. */
-  function later(player, ticks, action) {
-    TaskManager.submit(new (class extends Task {
-      constructor() { super(ticks, player, false); }
-      execute() { this.stop(); action(); }
-    })());
-  }
-
-  /**
-   * Walks one player through the front door as Cooks' Guild's door does: the doorway gets an inviswall
-   * and the open leaf on that client only, the player steps one tile across, and the closed door returns.
-   * The shared leaf never opens, so nobody else can follow through it.
-   */
-  function walkThroughMansionDoor(player, door) {
-    if (!player || !door) return;
-    const doorTile = door.getLocation();
-    const inside = new Location(doorTile.getX(), doorTile.getY() + 1, doorTile.getZ());
-    const goingIn = player.getLocation().getY() <= MANSION_FRONT_DOOR_Y;
-    const from = goingIn ? doorTile : inside;
-    const sender = player.getPacketSender();
-    const wall = new GameObject(CacheDefinitions.getLocId("inviswall"), doorTile.clone(), door.getType(), door.getFace(), null);
-    const leaf = new GameObject(MANSION_FRONT_DOOR_ID, inside.clone(), door.getType(), MANSION_DOOR_OPEN_FACE, null);
-    sender.sendSound(MANSION_DOOR_SOUND, 1, 0);
-    player.getMovementQueue().setBlockMovement(true).reset();
-    later(player, MANSION_DOOR_OPEN_TICKS, () => {
-      // A stale click (walked or teleported away) does not pull the player back to the door.
-      if (player.isRegistered?.() === false || died(player) || !player.getLocation().isWithinDistance(from, 1)) {
-        player.getMovementQueue().setBlockMovement(false);
-        return;
-      }
-      if (!player.getLocation().equals(from)) player.moveTo(from.clone());
-      sender.sendObject(wall);
-      sender.sendObject(leaf);
-      TaskManager.submit(landing(new ForceMovementTask(player, 1,
-        new ForceMovement(from.clone(), new Location(0, goingIn ? 1 : -1), 0, 30, goingIn ? 0 : 2,
-          MANSION_DOOR_WALK_ANIMATION)), player));
-      later(player, MANSION_DOOR_CLOSE_TICKS, () => {
-        player.getMovementQueue().setBlockMovement(false);
-        sender.sendObjectRemoval(leaf);
-        sender.sendObject(door);
-      });
-    });
-  }
-
   /**
    * Scarface Pete's mansion front door. The Wiki: Garv admits a Black Arm member who has reported to Trobert
    * (stage 10 onward); anyone else, including a Phoenix member trying the front, gets "Oi! Where do you think
@@ -1107,13 +1056,9 @@ module.exports = function registerHeroesQuest(api) {
     if (event.handled || event.objectId !== MANSION_FRONT_DOOR_ID) return;
     const { player } = event;
     const stage = quest.getStage(player);
-    // Admitted Black Arm members, and anyone inside leaving, walk through on their own client: the
-    // shared leaf never opens, so an outsider cannot follow.
-    if (admittedThroughFront(player) || player.getLocation().getY() > MANSION_FRONT_DOOR_Y) {
-      event.handled = true;
-      walkThroughMansionDoor(player, event.object);
-      return;
-    }
+    // Admitted Black Arm members, and anyone inside leaving, walk over it (Doors.plugin.js): the doorway keeps its wall for
+    // everyone else, so an outsider cannot follow.
+    if (admittedThroughFront(player) || player.getLocation().getY() > MANSION_FRONT_DOOR_Y) return;
     event.handled = true;
     if (isBlackArm(player) && stage === STAGE_BLACK_PAPERS) {
       if (talks.play(player, GARV_NPC_ID, GARV_INFILTRATION_VARIANT, { npc: garvNpc() })) {
@@ -1124,7 +1069,7 @@ module.exports = function registerHeroesQuest(api) {
     talks.play(player, GARV_NPC_ID, GARV_FRONT_REFUSAL_VARIANT, { npc: garvNpc() });
   }
 
-  /** Walks a conversation's player through the door it was had at, without opening the shared leaf. */
+  /** Walks a conversation's player through the door it was had at. */
   function openPendingDoor(player) {
     const object = pendingDoors.get(player);
     pendingDoors.delete(player);
@@ -1132,7 +1077,7 @@ module.exports = function registerHeroesQuest(api) {
     // A stale conversation (the player walked or teleported away) must not pull them to a door elsewhere.
     const at = object.getLocation?.();
     if (!at || !player.getLocation().isWithinDistance(at, 4)) return;
-    walkThroughMansionDoor(player, object);
+    openDoor(player, object);
   }
 
   /**

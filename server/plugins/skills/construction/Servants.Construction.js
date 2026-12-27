@@ -1078,7 +1078,7 @@ function attachServants(api) {
   api.onItemOnNpc(itemOnServant);
   api.onItemAction("Demonic pacts demon butler scroll", { Read: readScroll });
   api.onPlayerLogin(login);
-  // "construction:stays-in-house" { itemId, stays }: cups and drinks that cannot be taken out of the house.
+  // "construction:stays-in-house" { itemId, stays }: cups and drinks that cannot be taken out of the house (Tea answers for the kettles, teapots and leaves).
   api.onCustomEvent("construction:stays-in-house", (request) => { if (HOUSE_ITEMS.includes(request.itemId)) request.stays = true; });
 }
 

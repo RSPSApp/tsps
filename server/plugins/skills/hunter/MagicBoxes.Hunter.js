@@ -37,7 +37,7 @@ function heldBox(player) {
 }
 
 /**
- * The listed kinds: lit light sources, what stays in a player-owned house (its cups and drinks) and the
+ * The listed kinds: lit light sources, what stays in a player-owned house (its cups, drinks and tea things) and the
  * Dorgesh-Kaan Agility Course's items, broken parts included.
  */
 function refusedKind(itemId) {
@@ -47,9 +47,11 @@ function refusedKind(itemId) {
   return request.stays === true;
 }
 
+/** "food:area" is where Vampyrium's food works; "vampyrium:inside" adds the places the quest itself counts as Vampyrium. */
 function inVampyrium(player) {
   const request = { player, area: "vampyrium", inside: false };
   H.api.emitCustomEvent("food:area", request);
+  if (request.inside !== true) H.api.emitCustomEvent("vampyrium:inside", request);
   return request.inside === true;
 }
 

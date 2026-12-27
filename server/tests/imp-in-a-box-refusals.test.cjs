@@ -67,12 +67,15 @@ test("the Wiki's kinds are refused: light sources, house drinks, Dorgesh-Kaan Ag
   const obj = (name) => core.CacheDefinitions.getObjId(name);
   const course = [10975, 10983, 10984, 10985, 10986, 10987, 10988, 10989, 10990, 10991, 10992, 10993, 10994];
   for (const id of course) assert.match(core.CacheDefinitions.getItem(id).name, /^(Spanner|Cog|Fuse|Meter|Capacitor|Lever|Powerbox)$/);
-  for (const id of [I.LIT_CANDLE, I.BULLSEYE_LANTERN_3, I.MINING_HELMET, I.GUTHIXIAN_ROOT, I.CUP_OF_TEA_9, I.CHEFS_DELIGHT_3, ...course]) {
+  for (const id of [I.LIT_CANDLE, I.BULLSEYE_LANTERN_3, I.MINING_HELMET, I.GUTHIXIAN_ROOT, I.CUP_OF_TEA_9, I.CHEFS_DELIGHT_3, ...course,
+    I.KETTLE, I.FULL_KETTLE, I.HOT_KETTLE, I.TEA_LEAVES, I.TEAPOT, I.TEAPOT_WITH_LEAVES_3, I.POT_OF_TEA_1__5,
+    I.FIREMAKING_CAPE, I.FIREMAKING_CAPE_T_, I.MAX_CAPE, I.JAR_OF_LIGHT, I.CLUE_COMPASS]) {
     const { banked, messages } = await useOnBox(t, id);
     assert.equal(banked, false, `item ${id}`);
     assert.ok(messages.includes('The imp refuses to bank that.'), `item ${id}: ${messages.join(' | ')}`);
   }
-  for (const id of [I.CANDLE, I.BULLSEYE_LANTERN, obj('blankrune')]) {
+  // Not on the Wiki's Light sources table: unlit lights and the combined max capes.
+  for (const id of [I.CANDLE, I.BULLSEYE_LANTERN, I.INFERNAL_MAX_CAPE, obj('blankrune')]) {
     const { banked, messages } = await useOnBox(t, id);
     assert.equal(banked, true, `item ${id}: ${messages.join(' | ')}`);
   }
@@ -98,4 +101,15 @@ test('it refuses on Vampyrium', async (t) => {
   const { banked, messages } = await useOnBox(t, core.ItemIdentifiers.ABYSSAL_WHIP, { at: [2551, 7826, 0] });
   assert.equal(banked, false);
   assert.deepEqual(messages, ['The imp refuses to bank from Vampyrium.']);
+});
+
+test("it refuses in The Blood Moon Rises' siege hall, on Vampyrium, and only while the quest is there", async (t) => {
+  const { quest } = require('../plugins/quests/quests/TheBloodMoonRises.Quest')._test;
+  const hall = (stage) => ({ at: [3168, 7850, 1], prepare: (p) => quest.setStage(p, stage) });
+  for (const stage of [60, 70]) {
+    const { banked, messages } = await useOnBox(t, core.ItemIdentifiers.ABYSSAL_WHIP, hall(stage));
+    assert.equal(banked, false, `stage ${stage}`);
+    assert.ok(messages.includes('The imp refuses to bank from Vampyrium.'), messages.join(' | '));
+  }
+  assert.equal((await useOnBox(t, core.ItemIdentifiers.ABYSSAL_WHIP, hall(50))).banked, true);
 });

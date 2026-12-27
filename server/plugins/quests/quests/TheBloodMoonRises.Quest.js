@@ -266,6 +266,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // recorded is 18).
   const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
   const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
+  require("../bmr/VenatorScreech.TheBloodMoonRises")({ api, venatorIds: CASTLE_VENATOR_IDS });
   const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
   // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).
   const CASTLE_PRISON_TILE = Object.freeze({ x: 2570, y: 7395, z: 0 });

@@ -143,27 +143,44 @@ test("Production Prodigy: Grid Master's unlock batches headless arrows, arrows, 
   for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) assert.equal(actions(kind, plain), 1, `without the perk: ${kind}`);
 
   f.p.getSkillManager().setMaxLevels(core.Skill.FLETCHING, 99, false).setCurrentLevels(core.Skill.FLETCHING, 99, false);
-  const make = (first, second, output, name) => {
-    const expected = { arrows: 150, bolts: 100, darts: 100, javelins: 150 }[name];
+  t.mock.method(Math, "random", () => 0.5); // no extra product from the 25% roll
+  const make = (first, second, output, name, count = null) => {
+    const expected = count ?? { arrows: 150, bolts: 100, darts: 100, javelins: 150 }[name];
     f.p.getInventory().resetItems();
     f.p.setCreationMenu(null);
     f.p.getInventory().adds(first, expected).adds(second, expected);
+    const outStart = f.out.length;
+    const xpBefore = f.p.getSkillManager().getExperience(core.Skill.FLETCHING);
     Fletching.handlePair(f.p, first, second);
-    let menu = f.p.getCreationMenu();
+    const menu = f.p.getCreationMenu();
     if (menu) {
       menu.execute(output, 28);
       f.p.setCreationMenu(null);
     }
     for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
-    assert.equal(f.p.getInventory().getAmount(output), expected, `${name}: ten batches in one action`);
+    assert.equal(f.p.getInventory().getAmount(output), expected, `${name}: all made in one action`);
     assert.equal(f.p.getInventory().getAmount(first), 0, `${name}: all materials used`);
     assert.equal(f.p.getInventory().getAmount(second), 0, `${name}: all materials used`);
+    return {
+      spam: f.out.slice(outStart).filter((line) => line.startsWith("spam: ")).map((line) => line.slice(6)),
+      xp: f.p.getSkillManager().getExperience(core.Skill.FLETCHING) - xpBefore,
+    };
   };
   make(I.ARROW_SHAFT, I.FEATHER, I.HEADLESS_ARROW, "arrows");
   make(I.HEADLESS_ARROW, I.BRONZE_ARROWTIPS, I.BRONZE_ARROW, "arrows");
-  make(I.BRONZE_BOLTS_UNF_, I.FEATHER, I.BRONZE_BOLTS, "bolts");
+  const bolts = make(I.BRONZE_BOLTS_UNF_, I.FEATHER, I.BRONZE_BOLTS, "bolts");
+  assert.deepEqual(bolts.spam, Array(10).fill("You fletch 10 bolts."), "bolts keep a line per set");
   make(I.BRONZE_BOLTS, I.OPAL_BOLT_TIPS, I.OPAL_BOLTS, "bolts");
-  make(I.BRONZE_DART_TIP, I.FEATHER, I.BRONZE_DART, "darts");
+  const darts = make(I.STEEL_DART_TIP, I.FEATHER, I.STEEL_DART, "darts");
+  assert.deepEqual(darts.spam, ["You finish making 100 darts."], "one line with the total, as rsprox 234/3276 tick 7869");
+  assert.equal(darts.xp, 750 * 5, "full XP for all 100 darts (750 base, Grid Master's 5x rate)");
+  const partial = make(I.STEEL_DART_TIP, I.FEATHER, I.STEEL_DART, "darts", 46);
+  assert.deepEqual(partial.spam, ["You finish making 46 darts."], "the total actually made");
+  assert.equal(partial.xp, 345 * 5, "full XP for the 46, partial set included (345 base, 5x rate)");
+  f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 1);
+  const makeX = make(I.STEEL_DART_TIP, I.FEATHER, I.STEEL_DART, "darts");
+  assert.deepEqual(makeX.spam, ["You finish making 100 darts."], "Make-X makes the same one line");
+  f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 0);
   make(I.JAVELIN_SHAFT, I.BRONZE_JAVELIN_TIPS, I.BRONZE_JAVELIN, "javelins");
 });
 

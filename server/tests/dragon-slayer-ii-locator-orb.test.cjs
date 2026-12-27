@@ -33,12 +33,12 @@ function actor(t, { hitpoints = 99, stage = h.quest().completionValue, at = [272
 }
 
 /** One tick with this many Feels in it; what the player got from it. */
-async function feel(f, clicks = 1, beforeHits = () => {}) {
+async function feel(f, clicks = 1, beforeHits = () => {}, then = []) {
   f.messages.length = f.sounds.length = 0;
   const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.LOCATOR_ORB);
   const click = { type: "inventory_action", widgetId: 149 << 16, slot, itemId: I.LOCATOR_ORB, option: "Feel", optionIndex: 1 };
   core.World.processCycle++;
-  await f.connection.dispatch(Array.from({ length: clicks }, () => ({ ...click })));
+  await f.connection.dispatch([...Array.from({ length: clicks }, () => ({ ...click })), ...then]);
   f.connection.processTurnPackets();
   beforeHits();
   f.player.getCombat().getHitQueue().process(core.World.processCycle);
@@ -99,6 +99,19 @@ test("another hit landing first on that tick leaves the orb less to take, so it 
   });
   assert.deepEqual(got.hits, [[core.HitMask.RED, 12], [core.HitMask.RED, 2]]);
   assert.equal(got.hitpoints, 1);
+});
+
+test("the orb spares the last Hitpoint, but a divine potion's shock after it on that tick kills (2508 ticks 1705, 2475, 2879)", async (t) => {
+  for (const hitpoints of [11, 19]) {
+    const f = actor(t, { hitpoints });
+    const potion = I.DIVINE_SUPER_COMBAT_POTION_4_;
+    f.player.getInventory().add(new core.Item(potion, 1), false);
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === potion);
+    const got = await feel(f, 1, undefined, [{ type: "inventory_action", widgetId: 149 << 16, slot, itemId: potion, option: "Drink", optionIndex: 1 }]);
+    assert.equal(got.hits.length, 2, JSON.stringify(got.hits));
+    assert.deepEqual(got.hits[0], [core.HitMask.RED, 10], "the orb's, first");
+    assert.equal(got.hitpoints, 0);
+  }
 });
 
 test("a worn escape crystal takes a player out before the orb leaves them on 1 Hitpoint: its hit is never a killing one", async (t) => {

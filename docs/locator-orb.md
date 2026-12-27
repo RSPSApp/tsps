@@ -13,9 +13,11 @@ What Feel does, from rsprox captures (140 Feels in 8 recordings, revisions 224 t
   (426 ticks 1088-1089, 2510 ticks 841-923).
 - A tick answers one Feel. 426 (ticks 1074-1108) has 28 clicks, up to four a tick, and 13 answers, never two in a tick.
   The extra clicks are not kept for later.
+- Only the orb's own hit spares the last Hitpoint. Damage that lands after it on the same tick still kills: a divine
+  combat potion's 10 at 2508 ticks 1705, 2475 and 2879, a venom sack's at 2510 tick 895.
 
 Ours, with no recording:
 
 - The two lines given while the Morytania key piece is looked for. They are sent filterable too: the Wiki's Dragon
   Slayer II guide tells players who don't see the orb's message to change their game chat filter.
-- The hit is limited as it lands, so another hit on the same tick can't make the orb kill.
+- The hit is limited again as it lands, so one that lands *before* it on the same tick can't make the orb the killing hit.

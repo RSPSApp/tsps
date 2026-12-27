@@ -27,8 +27,8 @@ test("a Rank Titles drag climbs to 695:3", () => {
         { uid: uid(11), parentUid: uid(9) },
     ];
     const wm = manager(widgets) as any;
-    const title = { uid: -1, id: uid(11), parentUid: uid(11), childIndex: 265, flags: 4 << 17 };
-    const rank = { uid: -1, id: uid(6), parentUid: uid(6), childIndex: 28, flags: 3 << 17 };
+    const title = { uid: -1, id: uid(11), parentUid: uid(11), childIndex: 0, flags: 4 << 17 };
+    const rank = { uid: -1, id: uid(6), parentUid: uid(6), childIndex: 1, flags: (1 << 20) | (3 << 17) };
 
     assert.equal(resolveDragParentByFlags(wm, title)?.uid, uid(3));
     assert.equal(resolveClickedWidgetParent(wm, title)?.uid, uid(3));

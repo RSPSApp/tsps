@@ -86,15 +86,15 @@ do not set them, so opening Rank Titles sends that bit on rows 0-27. Script 4314
 dragged title on `695:3` and scrolls `695:6` only while the title is over the left column and
 within 15px of that list's top or bottom. The client reports the drag position relative to the
 parent named by bits 17-19. A title-list child is four parents below `695:3`, and a hierarchy
-child is three, so opening the screen sets depth 4 on each title rectangle script 4311 drags
-(child 265 + index * 3) and depth 3 on each hierarchy rectangle it drags (child 28 + slot * 4).
-The text and icon above that rectangle get no depth: a depth makes this client take the press,
-and those children have no drag script, so the drop never runs. With depth 0 the position is
-relative to the list the title came from, the ghost is drawn on the left of the screen, and
-the hierarchy scrolls while the title is aimed at an upper rank. No
-recording shows the live packet; the masks are what the cache scripts and the client check
-require. The client also used to skip every dynamic child while a title was held, because
-those children share uid -1.
+child is three, so opening the screen sets depth 4 on each title background script 4311 drags
+(child 0-264) and depth 3 on each hierarchy background it drags (child 0-27), together with
+the drop bit. Script 4307 also creates a rectangle, text and icon above each background.
+Those children get no depth: a depth makes this client take the press, and they have no drag
+script, so the drop never runs. With depth 0 the position is relative to the list the title
+came from, the ghost is drawn on the left of the screen, and the hierarchy scrolls while a
+title is aimed at an upper rank. No recording shows the live packet; the masks are what the
+cache scripts and the client check require. The client also used to skip every dynamic child
+while a title was held, because those children share uid -1.
 The Wiki and the
 [2021 clans guide](https://oldschool.runescape.wiki/w/Update:A_Guide_to_the_Clans_System) say titles
 are dragged onto a rank, swapped between ranks, and kept with Save; Guest, Administrator, Deputy
@@ -195,7 +195,8 @@ Built:
 - Rank Titles for every rank: ranks 96-124 use varps 733, 736 and 737, shared with a quest's names.
   Opening the screen sends the title varps, then sets varbit 12200 from Edit rank titles, so the
   cache's script lets an authorised member drag a title and press Save. It also marks hierarchy
-  rows 0-27 as drop targets, which script 4313 needs before a dragged title can land on a rank.
+  backgrounds 0-27 as drop targets and drag sources, and title backgrounds 0-264 as drag sources,
+  which scripts 4313 and 4311 need before a dragged title can land on a rank.
 
 These screens have no recording anywhere in the archive, so all of it is from the cache's scripts.
 

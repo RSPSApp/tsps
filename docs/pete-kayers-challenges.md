@@ -240,8 +240,15 @@ himself.
 
 Pete explains the scenario, lets the player leave (he asks first, if the challenge isn't done) and, once it is done,
 starts the extended training: Kasper fights with a whip, a crossbow and ice barrage, prays against the weapon he sees
-and follows a hard hit with the Voidwaker's special. There his hitpoints are real, and he comes back when beaten. The
-scoreboard calls it "Free for all". The first completion gives 100 blighted vengeance sacks.
+and follows a hard hit with the Voidwaker's special. He changes for each blow right after the last one: a tick in one of
+the cache's six half-changed outfits (16998 to 17003, `pvptut_vengeance_extended_npc_more_*_than_*`), then wholly in one
+of its four whole ones. From the whip or the crossbow the new weapon is already in his hand in that first tick. After a
+barrage it is still the staff, and the new weapon shows a tick later; the outfit between the barrage's and the
+crossbow's (17003) even looks the same as the whole one for magic. The cache has none of its own to or from the
+special's. From the barrage to the special he wears the one that leads to the whip, whose Karil's top the special's
+outfit has as well; from the whip or the crossbow to the special, and from the special to anything, he changes in one go.
+In this training his hitpoints are real, and he comes back when beaten. The scoreboard calls it "Free for all". The
+first completion gives 100 blighted vengeance sacks.
 
 `magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
 
@@ -259,7 +266,7 @@ fall together the player has won (Wiki). A portal, reached from the tile beside 
 | He | Penultimate | Final |
 | --- | --- | --- |
 | Strikes with | abyssal tentacle, dragon crossbow, Ice and Blood Barrage, dragon claws' special | halberd, Voidwaker and its special, Zaryte crossbow, Ice and Blood Barrage |
-| Changes outfit | 2 ticks before a blow, by way of a half-changed one | 1 tick before; the rest of the time he wears his tank gear. Now and then he gets it wrong |
+| Changes outfit | 2 ticks before a blow, by way of a half-changed one: from the crossbow to the claws that is the one with the tentacle, and from the barrage to the crossbow one that looks like his whole magic outfit | 1 tick before; the rest of the time he wears his tank gear. Now and then he gets it wrong |
 | Prays against a weapon | after 3 ticks | after 3 |
 | Waits between blows, besides the weapon's own speed | up to 4 ticks | 4 to 12 |
 | Can't strike after a meal for | 3 ticks | 5 (Wiki) |
@@ -351,7 +358,8 @@ at 1; Justine and the crate read the same varbit on the server.
   a prayer, that a special which counts always hits for its most, that the player's own blows leave him a hitpoint,
   that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
   only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
-  fights in the extended training.
+  fights in the extended training, with when he changes (right after his last blow) and that he is half-changed for one
+  tick.
 - How Pete fights, but for what the table and the text above it name as the Wiki's: when he picks which weapon, how
   long he waits between blows, that he does so in his tank gear in the Final, how fast he answers a weapon with a prayer, how often he notices the player's, when and
   what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he
@@ -369,6 +377,12 @@ at 1; Justine and the crate read the same varbit on the server.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That what is over an item's limit in a load-out stays behind; the value that shows Standard Spellbook; the sound of
   a click that discards (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
+- That a load-out for the fights with Pete may hold less food than its kit, or something else in the food's place. The
+  Wiki says of the first that "the amount of food cannot be swapped or exchanged", and the same of the second's supplies
+  ([revision 15436282](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges?oldid=15436282)). The cache's menu
+  gives the food Add and Discard like everything else, has no slot that is fixed, and warns only of too many (client
+  scripts 9934, 9944 and 9947). Its limits are exactly the two kits' amounts, so more food can't be had, which is how the
+  sentence is read here.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.

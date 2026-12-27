@@ -499,10 +499,10 @@
       "voidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [45, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363 },
       "knife": { "style": "RANGED", "damage": [2, 8], "ticks": 2, "anim": 8194, "projectile": 28 },
       "bolt": { "style": "RANGED", "damage": [0, 4], "high": [28, 32], "highChance": 0.3, "ticks": 4, "anim": 7552, "projectile": 27 },
-      "whip": { "style": "MELEE", "reach": true, "damage": [0, 38], "ticks": 4, "anim": 1658, "form": "pvptut_vengeance_extended_npc_melee" },
-      "crossbow": { "style": "RANGED", "damage": [0, 40], "ticks": 5, "anim": 7552, "projectile": 27, "form": "pvptut_vengeance_extended_npc_ranged" },
-      "barrage": { "style": "MAGIC", "damage": [0, 30], "ticks": 5, "anim": 1979, "impact": 369, "form": "pvptut_vengeance_extended_npc_magic" },
-      "sparringVoidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [38, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363, "form": "pvptut_vengeance_extended_npc_special" }
+      "whip": { "style": "MELEE", "reach": true, "damage": [0, 38], "ticks": 4, "anim": 1658, "outfit": "melee" },
+      "crossbow": { "style": "RANGED", "damage": [0, 40], "ticks": 5, "anim": 7552, "projectile": 27, "outfit": "ranged" },
+      "barrage": { "style": "MAGIC", "damage": [0, 30], "ticks": 5, "anim": 1979, "impact": 369, "outfit": "magic" },
+      "sparringVoidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [38, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363, "outfit": "special" }
     },
     "stages": [
       {
@@ -557,6 +557,13 @@
     ],
     "extended": {
       "foe": "pvptut_vengeance_extended_npc_melee",
+      "starts": "melee",
+      "outfits": {
+        "melee": { "form": "pvptut_vengeance_extended_npc_melee", "from": { "ranged": "pvptut_vengeance_extended_npc_more_ranged_than_melee", "magic": "pvptut_vengeance_extended_npc_more_magic_than_melee" } },
+        "ranged": { "form": "pvptut_vengeance_extended_npc_ranged", "from": { "melee": "pvptut_vengeance_extended_npc_more_melee_than_ranged", "magic": "pvptut_vengeance_extended_npc_more_magic_than_ranged" } },
+        "magic": { "form": "pvptut_vengeance_extended_npc_magic", "from": { "melee": "pvptut_vengeance_extended_npc_more_melee_than_magic", "ranged": "pvptut_vengeance_extended_npc_more_ranged_than_magic" } },
+        "special": { "form": "pvptut_vengeance_extended_npc_special", "from": { "magic": "pvptut_vengeance_extended_npc_more_magic_than_melee" } }
+      },
       "styles": ["whip", "crossbow", "barrage"],
       "changeEvery": 3,
       "follow": "sparringVoidwaker",
@@ -783,7 +790,7 @@
     "vengeance: he walks up to the player for the weapons that have to reach, by the shortest way round walls and round Pete, but in stages 1 and 2 waits to be stood next to, as his overhead line asks; he waits while Pete is listened to",
     "loadouts: what is over an item's limit stays behind; discardSound is Last Man Standing's. The tabs' starts are the Wiki's table, an editor's; the cache's own kits lay the same things out differently",
     "loadouts.standardShownBy: the client writes Ancient Magicks for an unset spellbook (0) and Standard Spellbook only for a value it has no name for; which one live sends is not known",
-    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, his prayers, his special after a hard hit, and that he comes back when beaten.",
+    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, when (right after his last blow, with half of the new outfit on for a tick), his prayers, his special after a hard hit, and that he comes back when beaten.",
     "fights.arena.player and opponent, getReadyTicks, firstTicks, downTicks, and which damage gets which of Pete's lines after a loss (the lines are the transcript's, which gives them by 'almost half way' and the like)",
     "fights.kinds food: the Wiki only gives the damage it takes to beat him, about 650 and about 1,000; the count of each food is ours, sized to that. So are meals (how low he lets himself get, and what he eats then) and eatEvery. eatDelay at full strength is the Wiki's, and the 3 before it the ordinary one",
     "fights.kinds attacks, specialChance, freezeChance, notices, pause, drawTicks, reaction, mistakes and seeds: that he does all of this is the Wiki's or the outfits' in the cache, how often and how fast is ours. pause (ticks he lets go by between blows) is set so that a careful player can win with the kit's own food",

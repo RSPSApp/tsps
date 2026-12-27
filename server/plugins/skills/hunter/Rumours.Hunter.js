@@ -9,6 +9,8 @@ const pendingSacks = new WeakMap();
 const SACK_OPEN_SOUND = 59;
 // Wiki (Quetzin): the expert and master sacks both roll the pet at 1 in 1,000.
 const QUETZIN_SACK_CHANCE = 1000;
+/** Wiki (Quetzin), citing the news post of 12 August 2026: fifteen times more common at 200 million Hunter experience. */
+const MAX_XP = 200000000, MAX_XP_PET_BONUS = 15;
 function state(player) {
   let s = player.getAttribute(ATTRIBUTE);
   if (!s || typeof s !== "object" || Array.isArray(s)) player.setAttribute(ATTRIBUTE, s = { assignments: {}, active: null, completed: 0, outfit: 0 });
@@ -279,7 +281,11 @@ function open({player,itemId}) {
     if([I.GUILD_HUNTER_HEADWEAR,I.GUILD_HUNTER_TOP,I.GUILD_HUNTER_LEGS,I.GUILD_HUNTER_BOOTS].includes(id))s.outfit++;}
   pending.delete(itemId);
   H.api.emitCustomEvent("hunter:sack-opened",{player,tier}); // a league's "Open an Adept Hunter's Loot Sack"
-  if(['expert','master'].includes(tier))H.api.emitCustomEvent("hunter:success",{player,skill:H.core.Skill.HUNTER,npcId:H.core.NpcIdentifiers.QUETZIN,method:"rumour-sack",petChance:QUETZIN_SACK_CHANCE});
+  if(['expert','master'].includes(tier)){
+    // Pets applies the 200M bonus only to a rate it works out from petBase, so a finished petChance carries its own.
+    const petChance=QUETZIN_SACK_CHANCE/(player.getSkillManager().getExperience(H.core.Skill.HUNTER)>=MAX_XP?MAX_XP_PET_BONUS:1);
+    H.api.emitCustomEvent("hunter:success",{player,skill:H.core.Skill.HUNTER,npcId:H.core.NpcIdentifiers.QUETZIN,method:"rumour-sack",petChance});
+  }
   return true;
 }
 /** `hunter:rumours-completed` { player, completed }: how many rumours the player has finished. */

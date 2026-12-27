@@ -659,27 +659,33 @@ function register(api, common) {
     [11, "You see an ominous light flow from Viyeldi's body into the dagger."],
     [14, "The dagger glows brightly as Viyeldi crumples to the floor."],
   ]);
+  const weaponOf = (player) => player.getEquipment().getItems()[api.core.Equipment.WEAPON_SLOT];
+  const canStrike = (player) => stage(player) === STAGE.DAGGER && !common.attr(player, ATTR.VIYELDI)
+    && weaponOf(player)?.getId() === ITEM.DARK_DAGGER;
+  /** Attack comes before any walk to him (Talk-to comes after it): the strike walks there first, and is checked again on arrival. */
   function attackViyeldi(player, npc) {
-    const equipment = player.getEquipment(), slot = api.core.Equipment.WEAPON_SLOT;
-    const weapon = () => equipment.getItems()[slot];
-    if (stage(player) === STAGE.DAGGER && !common.attr(player, ATTR.VIYELDI) && weapon()?.getId() === ITEM.DARK_DAGGER) {
-      if (common.talks.gone(player) || !player.getLocation().isWithinDistance(npc.getLocation(), 1)) return;
-      common.takeOffered(player, { container: equipment, slot, item: weapon() }, ITEM.GLOWING_DAGGER);
-      common.setAttr(player, ATTR.VIYELDI, 1);
-      // His removal still runs if the player interrupts the messages. Never remove a later spawn.
-      common.worldLater(14, () => {
-        if (common.findSpawn(player, NPC.VIYELDI) === npc) common.despawn(player, NPC.VIYELDI);
-      });
-      const glowing = weapon();
-      function describe(tick) {
-        if (weapon() !== glowing || stage(player) !== STAGE.DAGGER) return;
-        if (thrust.has(tick)) common.message(player, thrust.get(tick));
-        if (tick < 14) common.after(player, 1, () => describe(tick + 1));
-      }
-      return describe(0);
-    }
     // Wiki: Transcript, "Trying to attack Viyeldi".
-    return play(player, "viyeldi", V.VIYELDI_ATTACK, { npc });
+    if (!canStrike(player)) return play(player, "viyeldi", V.VIYELDI_ATTACK, { npc });
+    const serial = player.getTeleportSerial();
+    player.getMovementQueue().walkToEntity(npc, () => {
+      if (player.busy() || common.talks.gone(player) || player.getTeleportSerial() !== serial || !canStrike(player)) return;
+      strikeViyeldi(player, npc);
+    });
+  }
+  function strikeViyeldi(player, npc) {
+    common.takeOffered(player, { container: player.getEquipment(), slot: api.core.Equipment.WEAPON_SLOT, item: weaponOf(player) }, ITEM.GLOWING_DAGGER);
+    common.setAttr(player, ATTR.VIYELDI, 1);
+    // His removal still runs if the player interrupts the messages. Never remove a later spawn.
+    common.worldLater(14, () => {
+      if (common.findSpawn(player, NPC.VIYELDI) === npc) common.despawn(player, NPC.VIYELDI);
+    });
+    const glowing = weaponOf(player);
+    function describe(tick) {
+      if (weaponOf(player) !== glowing || stage(player) !== STAGE.DAGGER) return;
+      if (thrust.has(tick)) common.message(player, thrust.get(tick));
+      if (tick < 14) common.after(player, 1, () => describe(tick + 1));
+    }
+    describe(0);
   }
   // Wiki: Transcript, "Killing Viyeldi (Dark Path)": the dagger glows and the heroes will answer Nezikchened's call.
   function stabViyeldi(player, npc, slot) {

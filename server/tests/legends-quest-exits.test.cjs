@@ -570,3 +570,62 @@ test("the hand-in's fade is lifted for a player taken out of it, and does not st
     assert.deepEqual([fades.length, sender.isSubInterfaceOpen(174), active(f)], [1, false, false], how);
   }
 });
+
+const VIYELDI_AT = [2379, 4712, 0], BESIDE_VIYELDI = [2379, 4713, 0];
+/** Tiles away -> where the player stands, on the only way in, from the north. */
+const FROM_VIYELDI = { 2: [2378, 4714, 0], 3: [2379, 4715, 0], 5: [2378, 4717, 0] };
+
+test("Viyeldi Attack from a distance walks to him and strikes on arrival", async (t) => {
+  const slot = core.Equipment.WEAPON_SLOT;
+  for (const away of [2, 3, 5]) for (const again of [false, true]) {
+    const f = actor(t, FROM_VIYELDI[away]), what = `${away} tiles${again ? ", clicked again on the way" : ""}`;
+    h.quest().setStage(f.player, STAGE.DAGGER);
+    f.player.getEquipment().setItem(slot, new core.Item(ITEM.DARK_DAGGER, 1));
+    const npc = common.spawn(f.player, NPC.VIYELDI, VIYELDI_AT), start = f.tick;
+    const weapon = () => f.player.getEquipment().getItems()[slot].getId();
+    const attack = () => send(f, { type: "npc_option", index: npc.getIndex(), clickType: 2 });
+    await attack();
+    go(f);
+    if (away > 2) assert.equal(weapon(), ITEM.DARK_DAGGER, `${what}: not before he is reached`);
+    if (again && away > 2) await attack();
+    until(f, () => weapon() === ITEM.GLOWING_DAGGER, `${what}: the strike`);
+    assert.ok(f.tick - start >= Math.ceil((away - 1) / 2), `${what}: the way there comes first`);
+    assert.ok(f.player.getLocation().isWithinDistance(npc.getLocation(), 1), what);
+    assert.equal(common.attr(f.player, ATTR.VIYELDI), 1, what);
+    const struck = f.tick;
+    go(f, 15);
+    assert.deepEqual(f.messages.filter((m) => /Viyeldi/.test(m.text)).map((m) => m.tick - struck), [0, 2, 11, 14], what);
+    assert.equal(common.findSpawn(f.player, NPC.VIYELDI), null, what);
+  }
+});
+
+test("Viyeldi Attack from a distance does nothing after a walk that is cut short, or for a player no longer able on arrival", async (t) => {
+  const slot = core.Equipment.WEAPON_SLOT;
+  const { "shifted directly": _, ...left } = LEFT;
+  const cuts = {
+    ...left,
+    "another click": (f) => send(f, { type: "move", worldX: FROM_VIYELDI[5][0], worldY: FROM_VIYELDI[5][1], modifierFlags: 0, run: false }),
+    "moved beside him": (f) => f.player.moveTo(new core.Location(...BESIDE_VIYELDI)),
+    "in the bank": (f) => f.player.getBank(0).open(),
+    "without the dagger": (f) => f.player.getEquipment().setItem(slot, new core.Item(-1, 0)),
+    "with another weapon": (f) => f.player.getEquipment().setItem(slot, new core.Item(1277, 1)),
+    "past the stage": (f) => h.quest().setStage(f.player, STAGE.DEMON_SPRING),
+    "with him slain": (f) => common.setAttr(f.player, ATTR.VIYELDI, 1),
+    "with him gone": (f) => common.despawn(f.player, NPC.VIYELDI),
+  };
+  for (const [how, cut] of Object.entries(cuts)) {
+    const f = actor(t, FROM_VIYELDI[5]), eq = f.player.getEquipment();
+    h.quest().setStage(f.player, STAGE.DAGGER);
+    eq.setItem(slot, new core.Item(ITEM.DARK_DAGGER, 1));
+    const npc = common.spawn(f.player, NPC.VIYELDI, VIYELDI_AT);
+    await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 2 });
+    go(f, 2);
+    assert.equal(eq.getItems()[slot].getId(), ITEM.DARK_DAGGER, how);
+    const slain = how === "with him slain" ? 1 : 0;
+    await cut(f);
+    go(f, 10);
+    assert.notEqual(eq.getItems()[slot]?.getId(), ITEM.GLOWING_DAGGER, how);
+    assert.equal(common.attr(f.player, ATTR.VIYELDI), slain, how);
+    assert.ok(!f.messages.some((m) => /Viyeldi/.test(m.text)), how);
+  }
+});

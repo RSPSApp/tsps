@@ -62515,7 +62515,7 @@
                 "uncovered": [
                   "Stage 7 in 827919fb t1333 and fee5a648 t1935, and stage 8 in 827919fb t3691 and 189a3dd8 t3719 show ‘Sorry for bothering you.’ Main and this branch offer ‘Ungadulu called me a 'Vacu'’ instead. Even ‘Hurry, Vacu’ at t1231/1892 precedes the alternate menu. The trigger is unknown, so the existing route stays.",
                   "Interruption handling and repeating the final line on a fresh stage 70 talk are local choices. The older private capture is unavailable publicly and supplies no public verification.",
-                  "The recorded busy interval and a distant approach are not reproduced."
+                  "The recorded busy interval is not reproduced. Attack from a distance walks up to Viyeldi first, which is ours: both recorded clicks come from the tile beside him."
                 ],
                 "audit": {
                   "ref": "docs/quests/legends-quest/README.md",

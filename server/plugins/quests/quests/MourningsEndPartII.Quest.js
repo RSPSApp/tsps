@@ -1145,7 +1145,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // fallbacks below, so its handled clicks never reach them.
   lightPuzzle = createLightPuzzle(api, {
     stageOf: (player) => stageOf(player),
-    playVariant: (player, variant) => playVariant(player, ARIANWYN_CHATHEAD, variant),
     // The temple's doors light from the moment it is found; the quest only moves on once Eluned's crystal is made,
     // so a puzzle solved early counts when the crystal is (the stage change sends the beams again).
     onSolved: (player) => {

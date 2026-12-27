@@ -3,66 +3,79 @@
  * crystal dispenser, the light doors, the five chests of light parts, and the temple's rope and wall supports.
  * LightBeams.MourningsEndPartII.js works out where the light goes.
  *
- * On Mourning's End Part II ("The Temple of Light", the cache's varbits 1106-1269 and locs 9748-10040): from the
- * moment the temple is found, the dispenser's tray is empty until its lever is first pulled; from then on it holds
- * the mirrors and crystals the player has earned, less what they carry or have placed. The tray gives what fits in
- * the pack, and pulling its lever takes back everything placed and turns the three fixed mirrors back. A mirror
- * opens interface 635 (lighttemple_pillar) with one of the pictures its pillar offers; Rotate goes through them, and
- * where there is only one it closes the panel with an item box. The mirrors already standing in 1_1, 1_13 and 1_b are
- * fused in place: they turn, but Remove leaves them. Searching a pillar with a crystal takes the crystal out. A light
- * door whose varbit is set shows its pass-through loc and lets the player walk through. Each chest, opened once per
- * player, gives its parts (Wiki chest solutions) and sets its mourning_temple_parts varbit. Climbing down the rocks in
- * the south-west alcove needs a rope secured to them (varbit 1328); the wall supports in the south-east cross to the
- * blue chest room one handhold every two ticks: nine supports (the cache's 1902-1910), eight leaps between them, each
- * its own roll (Wiki, Wall support: 25% at level 1 rising to 106% at 99, certain from 91), a failed leap carrying the
- * player on to the next handhold and dropping them to the ground floor under it, with five damage.
+ * On Mourning's End Part II ("The Temple of Light", the cache's varbits 1106-1269 and locs 9748-10040): from the moment
+ * the temple is found, the dispenser's tray is empty until its lever is first pulled; from then on it holds the mirrors
+ * and crystals the player has earned, less what they carry or have placed. The tray gives what fits in the pack, and
+ * pulling its lever takes back everything placed and turns the three fixed mirrors back. A mirror opens interface 635
+ * (lighttemple_pillar) with one of the pictures its pillar offers; Rotate goes through them, and where there is only
+ * one it closes the panel with an item box. The mirrors already standing in 1_1, 1_13 and 1_b are fused in place: they
+ * turn, but Remove leaves them. Searching a pillar with a crystal takes the crystal out. A light door whose varbit is
+ * set shows its pass-through loc and lets the player walk through. Each chest is one loc for everyone: opened, it
+ * stands open for 299 ticks or until shut, while its parts (Wiki chest solutions) come once per player and set that
+ * player's mourning_temple_parts varbit. Climbing down the rocks in the south-west alcove needs a rope secured to them
+ * (varbit 1328); the wall supports in the south-east cross to the blue chest room one handhold every two ticks: nine
+ * supports (the cache's 1902-1910), eight leaps between them, each its own roll (Wiki, Wall support: 25% at level 1
+ * rising to 106% at 99, certain from 91), a failed leap carrying the player on to the next handhold and dropping them
+ * to the ground floor under it, with five damage.
  *
  * Recorded: rsprox_transcripts/243/960001.txt (normal world, revision 243; values as quoted in the reviews of PR
- * #10641, transcript not available to us). The tray says "There is nothing in the tray..." with only "Pull the
+ * #10641, transcript not available to us). Until the first pull only 2_9 to 2_7 is lit (varbit 1203 at 7, tick 656);
+ * the pull turns it round, 1203 to 0 and 2_9_up (1220) to 7, and the lever loc at 1913,4639,1 plays 2734 with the
+ * player's 2140 (697, 1629, 2403, 2408, 3734). The tray says "There is nothing in the tray..." with only "Pull the
  * lever." and "Do nothing." until the first pull (tick 690), which fills it and sets varbit 1112 (697), the quest
  * varbit still 20; its titles and options as here (690, 1077); "Pulling the lever will reset the light maze." with
  * "Pull it." and "Don't pull it." (692), and "You pull the lever."; a take of one kind names it, "You take 6 mirrors
  * from the tray. There are 2 mirrors left in the tray." (tick 2424), "You take 1 crystal from the tray. There is 1
- * crystal left in the tray." (tick 3763), and a take of both counts items, "You take 5 items from the tray." (tick
- * 1082), "You take 11 items from the tray. There are 2 items left in the tray." (tick 3740), with no sound; "There is
- * nothing in the pillar." (1089), "There's already something in this pillar." (1098); "You take the yellow crystal from
- * the pillar." with the crystal, sounds 1298 and 1306 (1101, 3854), "You take the mirror from the pillar." with the
- * mirror, sounds 2581 and 1306 (1661); a fractured crystal placed with sounds 1294 and 1306 (3498, 3846); a pillar
- * with one picture opens the panel when its mirror is placed, and Rotate closes it with "This mirror cannot be
- * rotated." beside the mirror (4104-4105); "There is a mirror trapped in this pillar. It appears to have been fused in
- * place." for Search on the pillars that turn the light by themselves, loc 9973 (4295, 4310); "You step through the
- * white light." through every light door, whatever its colour (20 passes), with sound 1305 as the player walks the two
- * tiles (1548, 4273); a full chest: sequence 536 and sound 52, then a tick later the parts, the box and the jingle
- * (1554-1555): "You find two mirrors." beside a mirror (1722), "You find a blue crystal." beside the crystal (2341),
+ * crystal left in the tray." (tick 3763), a take that empties it says only what was taken (1634, 2417, 2450, 3791), and
+ * a take of both counts items, "You take 5 items from the tray." (tick 1082), "You take 11 items from the tray. There
+ * are 2 items left in the tray." (tick 3740), with no sound; "There is nothing in the pillar." (1089), "There's already
+ * something in this pillar." (1098); "You place the yellow crystal in the pillar." with sounds 1293 and 1306 (1093); a
+ * mirror placed with sounds 1295 and 1306, then the panel opening with 1297 (1105, 1122); "You take the yellow crystal
+ * from the pillar." with the crystal, sounds 1298 and 1306 (1101, 3854), "You take the mirror from the pillar." with
+ * the mirror, sounds 2581 and 1306 (1661); a fractured crystal placed with sounds 1294 and 1306 (3498, 3846), every
+ * fractured-crystal line an item box: 6646 placed, "This crystal only fits the pillar with the clear side facing
+ * north." (3_11, 1_6, 1_10: 3498, 3846, 3931), "The crystal ..." in 1_14 and 1_11 (3942, 3968); 6647 in 1_6, "...
+ * facing east." (3860); "You take the fractured crystal from the pillar." with the crystal (3854, 3934, 3943); "The
+ * fractured crystal doesn't seem to fit right in this pillar." with 6646 whichever was used (3809-3961); a pillar with
+ * one picture opens the panel when its mirror is placed, and Rotate closes it with "This mirror cannot be rotated."
+ * beside the mirror (4104-4105); "There is a mirror trapped in this pillar. It appears to have been fused in place."
+ * for Search on the pillars that turn the light by themselves, loc 9973 (4295, 4310); "You step through the white
+ * light." through every light door, whatever its colour (20 passes), with sound 1305 as the player walks both tiles in
+ * one tick, free again two ticks later (1548-1550, 4273); a full chest: sequence 536 and sound 52, then a tick later
+ * the open chest loc, the parts, the box and the jingle (1554-1555), the chest shutting itself 299 ticks later
+ * (3650-3949): "You find two mirrors." beside a mirror (1722), "You find a blue crystal." beside the crystal (2341),
  * "You find a fractured crystal and two mirrors.", "... and three mirrors." and the cyan chest's line beside the
- * crystal and a mirror (1555, 2016, 3650); "The chest is empty." (2345); "You need to secure a rope here before you
- * can climb down." (2307) and "Do you want to secure a rope here?", then "You secure some rope to the rock." in a box
- * with the rope, and down only on the next click: sequence 827, a tick later "You climb down the rope." and the player
- * at 1878,4620,0 (ticks 2305-2321); up, sequence 828, then "You climb up the rope." at 1876,4619,1 (ticks 2367-2368);
- * the low wall, sound 2454 (3 loops, delay 4) and an exact move between 1884 and 1882 over two ticks with sequence 839,
- * "You climb over the wall." a tick after it starts (ticks 2297-2298, 2374); the wall supports from 1901,4612 to
- * 1911,4612, an exact move a handhold every two ticks facing south, the first over the whole two ticks and the rest
- * from client cycle 46: eastward sequence 1121 and sound 2456 on the first, 1122 and 2459 on the middle ones, 1124 and
- * 2460 on the last, 1123 on a fall; westward 1117 first and 1119 on a fall (ticks 1572, 3345, 1574, 3347); a fall
- * moves on to the next handhold and lands under it two ticks later (all 19 falls; 1906 to 1907 at tick 1209, on the
- * ground at 1907 at 1211); the blackened crystal's search line beside crystal 6650 (tick 756). Every box has "Click
- * here to continue"; the door, wall and rope-climb lines are game messages.
+ * crystal and a mirror (1555, 2016, 3650); an emptied chest opens the same way with no box (3333-3334), and Search on
+ * the open chest then says "The chest is empty." (2345, 3336); "You need to secure a rope here before you can climb
+ * down." (2307) and "Do you want to secure a rope here?" with "Yes." and "No." (2315), then "You secure some rope to
+ * the rock." in a box with the rope, and down only on the next click: sequence 827, a tick later "You climb down the
+ * rope." and the player at 1878,4620,0 (ticks 2305-2321); up, sequence 828, then "You climb up the rope." at
+ * 1876,4619,1 (ticks 2367-2368); the low wall, sound 2454 (3 loops, delay 4) and an exact move between 1884 and 1882
+ * over two ticks with sequence 839, "You climb over the wall." a tick after it starts (ticks 2297-2298, 2374); the wall
+ * supports from 1901,4612 to 1911,4612, an exact move a handhold every two ticks facing south, the first over the whole
+ * two ticks and the rest from client cycle 46: eastward sequence 1121 and sound 2456 on the first, 1122 and 2459 on the
+ * middle ones, 1124 and 2460 on the last, 1123 on a fall; westward 1117 first and 1119 on a fall (ticks 1572, 3345,
+ * 1574, 3347); a fall moves on to the next handhold and lands under it two ticks later (all 19 falls; 1906 to 1907 at
+ * tick 1209, on the ground at 1907 at 1211); the blackened crystal's search line beside crystal 6650 (tick 756). Every
+ * box has "Click here to continue"; the door, wall and rope-climb lines are game messages.
  *
- * Ours: the take line for a take that leaves nothing, built on the recorded ones; the sound ids of placing a mirror
- * or a coloured crystal and of opening the panel, the library's; which click shows the fused-mirror line on the
- * three fixed mirrors (Remove); the magenta crystal fused in 3_2 (the Wiki shows cyan going blue and yellow going red
- * there, which only magenta does); which picture a new mirror starts with (it differs between visits to the same
- * pillar in the library recordings, so it is random here); that the lever turns the fixed mirrors back (the recording
- * never pulls it with one turned); the tray crystal varbits 1109-1111 (Quest Helper reads 1107 as the blue crystal and
- * 1108 as the yellow in the tray; cyan and the fractured pair follow by elimination); the westward wall supports'
- * middle and last sequences, 1118 and 1120 (the cache's names; both recorded crossings that way fell on their first
- * leap), with the eastward sounds; the line refusing a mirror or crystal at a bank (the Wiki says they cannot be
- * banked; the line is the usual one for such items); that a death loses the mirrors and crystals instead of dropping
- * them, so the tray hands them out again (no recording has a death with them). The placed-crystal line ("You place the
- * blue crystal in the pillar.") is Quest Helper's widget text from live.
- * A player already past the puzzle when this landed (saved stage at or past the light puzzle) keeps the solved
- * temple, with the central mirror (1_b) turned east so the door from the stairs is open: they turn it inside to light
- * the altar door. Every chest counts as opened, and the lever as pulled.
+ * Ours: which click shows the fused-mirror line on the three fixed mirrors (Remove); the magenta crystal fused in 3_2
+ * (the Wiki shows cyan going blue and yellow going red there, which only magenta does); which picture a new mirror
+ * starts with (it differs between visits to the same pillar in the library recordings, so it is random here); that the
+ * lever turns the fixed mirrors back (the recording never pulls it with one turned); the tray crystal varbits 1109-1111
+ * (Quest Helper reads 1107 as the blue crystal and 1108 as the yellow in the tray; cyan and the fractured pair follow
+ * by elimination); the westward wall supports' middle and last sequences, 1118 and 1120 (the cache's names; both
+ * recorded crossings that way fell on their first leap), with the eastward sounds; the line refusing a mirror or
+ * crystal at a bank (the Wiki says they cannot be banked; the line is the usual one for such items); 6647's line in the
+ * pillars other than 1_6 (only 1_6 is recorded, with "This"); what Shut does (closes it at once for everyone) and that
+ * Search on a chest another player opened gives a player their own parts if they have not had them (the recording shows
+ * neither); "There is a green crystal fused into the pillar." as a plain box (the Wiki transcript has it as a box
+ * without an item; no recording clicks it); that a death loses the mirrors and crystals instead of dropping them, so
+ * the tray hands them out again (no recording has a death with them); the other coloured crystals' placed lines ("You
+ * place the blue crystal in the pillar."), built on the recorded yellow one.
+ * A player already past the puzzle when this landed (saved stage at or past the light puzzle) keeps the solved temple,
+ * with the central mirror (1_b) turned east so the door from the stairs is open: they turn it inside to light the altar
+ * door. Every chest counts as opened, and the lever as pulled.
  */
 const createBeams = require("./LightBeams.MourningsEndPartII");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -76,12 +89,25 @@ const CLOSE = 1, PILLAR_MODEL = 4, PILLAR_MODEL_ALT = 5, ROTATE = 18, REMOVE = 1
 const MIRROR_PICTURES = [6, 8, 10, 12, 14, 16];
 const NUMBER_WORDS = ["no", "one", "two", "three", "four"];
 const PULL_LEVER_ANIM = 2140; // the library dispenser lever's pull (Library.SongOfTheElves.js PULL_LEVER)
+const LEVER_LOC_ANIM = 2734; // the dispenser's lever loc moving with the pull (recorded, ticks 697, 1629, 2403, 2408, 3734)
+/** Until the first pull the light runs from 2_9 to 2_7 (mourning_light_temple_2_7_9, white; recorded, tick 656). */
+const UNPULLED_BEAM = 1203, WHITE = 7;
 const SOUND = {
   crystal: 1293, fractured: 1294, mirror: 1295, open: 1297, crystalOut: 1298, door: 1305, set: 1306, lever: 2400,
   mirrorOut: 2581, chest: 52,
 };
 const CHEST_JINGLE = 139; // open_light_chest
 const CHEST_OPEN_ANIM = 536;
+/** An opened chest stands open for everyone this many ticks before it shuts by itself (recorded, ticks 3650-3949). */
+const CHEST_OPEN_TICKS = 299;
+/**
+ * The fractured crystals' lines (recorded item boxes): placing 6646 says "north", 6647 "east" (3498, 3846, 3860, 3931),
+ * and in 1_14 and 1_11 the line starts "The crystal" rather than "This crystal" (3942, 3968).
+ */
+const THE_CRYSTAL_PILLARS = new Set(["1_14", "1_11"]);
+const FRACTURED_TAKEN = "You take the fractured crystal from the pillar.";
+const FRACTURED_REFUSED = "The fractured crystal doesn't seem to fit right in this pillar.";
+const GREEN_FUSED = "There is a green crystal fused into the pillar.";
 const WALL_SUPPORT = 10033, LOW_WALL = 10035, ROCK = 10036, ROPE_MULTI = 10040;
 /** The Pillar of Light locs that turn the light by themselves (the shafts to the final pillar), on every floor. */
 const TURNING_PILLAR = 9973;
@@ -118,15 +144,15 @@ const SOLVED_PILLARS = {
 
 /**
  * @param stageOf the quest's saved stage for a player
- * @param playVariant plays a Temple of Light transcript variant swearing by Arianwyn's chathead
  * @param onSolved called whenever the beams are sent with the final pillar lighting the altar door
  * @param onDoorPassed called when the player first steps through the altar door (any light door reports its own pass)
  * @param foundStage the stage from which the temple's puzzle works (the temple found)
  * @param solvedStage the stage that stands for the puzzle solved: a save at it from before the puzzle was simulated is seeded solved
  */
-module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolved, onDoorPassed, foundStage = 3, solvedStage = 6 }) {
+module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPassed, foundStage = 3, solvedStage = 6 }) {
   const { ActionDialogue, Animation, CacheDefinitions, DialogueChainBuilder, DoubleItemStatementDialogue, GameObject,
-    ItemDefinition, ItemIdentifiers, ItemStatementDialogue, Location, Misc, Skill, StatementDialogue, Task, TaskManager } = api.core;
+    ItemDefinition, ItemIdentifiers, ItemStatementDialogue, Misc, ObjectManager, Skill, StatementDialogue, Task, TaskManager,
+    TimedObjectReplacementTask } = api.core;
   const MIRROR = ItemIdentifiers.HAND_MIRROR;
   const CRYSTALS = {
     yellow: ItemIdentifiers.YELLOW_CRYSTAL, cyan: ItemIdentifiers.CYAN_CRYSTAL, blue: ItemIdentifiers.BLUE_CRYSTAL,
@@ -241,7 +267,9 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     for (const varbit of beams().varbits) if (sender.getVarbit(varbit)) sender.sendVarbit(varbit, 0);
     for (const parts of [1113, 1114, 1115, 1116, 1117]) sender.sendVarbit(parts, stateOf(player).opened[parts] ? 1 : 0);
     sender.sendVarbit(ROPE_VARBIT, stateOf(player).rope ? 1 : 0);
-    const { beams: lit, doors, solved } = beams().trace(stateOf(player).pillars);
+    // Before the lever's first pull only 2_9 to 2_7 is lit; the pull turns that round (recorded, ticks 656, 697).
+    const { beams: lit, doors, solved } = stateOf(player).pulled ? beams().trace(stateOf(player).pillars)
+      : { beams: [{ varbit: UNPULLED_BEAM, value: WHITE }], doors: [], solved: false };
     for (const { varbit, value } of lit) sender.sendVarbit(varbit, value);
     for (const { varbit, value } of doors) sender.sendVarbit(varbit, value);
     sendTrayVarbits(player);
@@ -322,7 +350,7 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     put(player, pillar, undefined);
     sound(player, typeof content === "number" ? SOUND.mirrorOut : SOUND.crystalOut, SOUND.set);
     if (typeof content === "number") box(player, "You take the mirror from the pillar.", MIRROR);
-    else if (content.startsWith("fractured")) playVariant(player, "the-temple-of-light-fractured-crystal-taking-the-crystal");
+    else if (content.startsWith("fractured")) box(player, FRACTURED_TAKEN, itemId);
     else box(player, `You take the ${content} crystal from the pillar.`, itemId);
   }
 
@@ -349,9 +377,9 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     if (!pillar) return false;
     event.handled = true;
     if (pillar in beams().FUSED) {
-      if (beams().FUSED[pillar] === "green") {
-        playVariant(player, "the-temple-of-light-searching-the-pillar-of-light-with-the-green-crystal");
-      } else box(player, examineOf(ItemIdentifiers.MAGENTA_CRYSTAL), ItemIdentifiers.MAGENTA_CRYSTAL);
+      // The Wiki transcript has the green line as a box, without an item.
+      if (beams().FUSED[pillar] === "green") box(player, GREEN_FUSED);
+      else box(player, examineOf(ItemIdentifiers.MAGENTA_CRYSTAL), ItemIdentifiers.MAGENTA_CRYSTAL);
       return true;
     }
     const content = contentOf(player, pillar);
@@ -375,7 +403,7 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     }
     if (!beams().placeable(pillar)) return true;
     if (fractured && !beams().fitsFractured(pillar)) {
-      playVariant(player, "the-temple-of-light-fractured-crystal-incompatible-pillar");
+      box(player, FRACTURED_REFUSED, CRYSTALS.fractured_h); // 6646 also when 6647 was used (3809-3961)
       return true;
     }
     if (player.getInventory().getAmount(itemId) < 1) return true;
@@ -384,9 +412,8 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     put(player, pillar, kind === "mirror" ? facings[Misc.getRandom(facings.length - 1)] : kind);
     sound(player, kind === "mirror" ? SOUND.mirror : fractured ? SOUND.fractured : SOUND.crystal, SOUND.set);
     if (fractured) {
-      playVariant(player, kind === "fractured_h"
-        ? "the-temple-of-light-fractured-crystal-placing-the-horizontal-crystal"
-        : "the-temple-of-light-fractured-crystal-placing-the-vertical-crystal");
+      box(player, `${THE_CRYSTAL_PILLARS.has(pillar) ? "The" : "This"} crystal only fits the pillar with the clear side facing `
+        + `${kind === "fractured_h" ? "north" : "east"}.`, itemId);
     } else if (kind === "mirror") openPanel(player, pillar);
     else box(player, `You place the ${kind} crystal in the pillar.`, itemId);
     return true;
@@ -425,16 +452,17 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
   }
 
   /** The lever: the first pull fills the tray; every pull puts everything placed back in it and turns the fixed mirrors back. */
-  function pullLever(player) {
+  function pullLever(player, lever) {
     if (!usable(player)) return;
     save(player, { ...stateOf(player), pillars: {}, pulled: true });
     player.performAnimation(new Animation(PULL_LEVER_ANIM));
+    if (lever) player.getPacketSender().sendObjectAnimation(lever, new Animation(LEVER_LOC_ANIM));
     sound(player, SOUND.lever);
     box(player, "You pull the lever.");
     sendBeams(player);
   }
 
-  function openTray(player) {
+  function openTray(player, lever) {
     if (!usable(player)) return;
     const { mirrors, crystals } = tray(player);
     const parts = [], options = [];
@@ -451,7 +479,7 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     const title = parts.length ? `There ${one ? "is" : "are"} ${parts.join(" and ")} in the tray...` : "There is nothing in the tray...";
     api.sendMultiChatboxPrompt(player, title, ...options,
       "Pull the lever.", () => api.sendMultiChatboxPrompt(player, "Pulling the lever will reset the light maze.",
-        "Pull it.", () => pullLever(player), "Don't pull it.", () => {}),
+        "Pull it.", () => pullLever(player, lever), "Don't pull it.", () => {}),
       "Do nothing.", () => {});
   }
 
@@ -459,7 +487,7 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
   function collect(event) {
     if (!usable(event.player)) return false;
     event.handled = true;
-    openTray(event.player);
+    openTray(event.player, event.object);
     return true;
   }
 
@@ -477,17 +505,16 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     if (ObstacleRunner.isBusy(player)) return;
     const here = player.getLocation();
     const [dx, dy] = axis === "x" ? [here.getX() < location.x ? 1 : -1, 0] : [0, here.getY() < location.y ? 1 : -1];
-    // The player walks the two tiles: onto the door's and off the far side.
+    // Both tiles in one tick, drawn as a walk, and free again two ticks later (recorded, ticks 1548-1550). Naming the
+    // door's own tile too would make the runner take one tile a tick.
     ObstacleRunner.run({ api, player, core: api.core }, [
       { sound: SOUND.door },
-      { walk: [[location.x, location.y], [location.x + dx, location.y + dy]] },
+      { walk: [[location.x + dx, location.y + dy]], tilesPerTick: 2, traversalType: 1 },
+      { wait: 1 },
     ]);
     player.sendMessage("You step through the white light.");
     if (short === "door_1_c") onDoorPassed(player);
   }
-
-  const viewOf = (event, id) => new GameObject(id, new Location(event.location.x, event.location.y, event.location.z),
-    event.object.getType(), event.object.getFace(), null);
 
   /** What a chest's contents read as: "a cyan crystal and two mirrors". */
   function found(gives) {
@@ -520,44 +547,76 @@ module.exports = function createLightPuzzle(api, { stageOf, playVariant, onSolve
     sendTrayVarbits(player);
   }
 
-  /** A chest of light parts: opening it once gives its contents; after that it is empty. */
+  /** The chests standing open, by tile: the open loc, the closed one and the task that shuts it again. */
+  const openChests = new Map();
+  const tileKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
+
+  /** The chest's open loc, a real one for everyone: a tick after the click, shut again CHEST_OPEN_TICKS later. */
+  function standOpen(closedLoc, openId) {
+    const key = tileKey(closedLoc.getLocation());
+    if (openChests.has(key)) return;
+    const openLoc = new GameObject(openId, closedLoc.getLocation().clone(), closedLoc.getType(), closedLoc.getFace(),
+      closedLoc.getPrivateArea());
+    const task = new (class extends TimedObjectReplacementTask {
+      stop() {
+        super.stop();
+        if (openChests.get(key)?.task === this) openChests.delete(key);
+      }
+    })(closedLoc, openLoc, CHEST_OPEN_TICKS);
+    openChests.set(key, { task, openLoc, closedLoc });
+    TaskManager.submit(task);
+  }
+
+  /** Shut on an open chest: the closed loc comes back at once, for everyone. */
+  function shut(openLoc, closedId) {
+    const standing = openChests.get(tileKey(openLoc.getLocation()));
+    standing?.task.stop();
+    ObjectManager.replaceInPlace(standing?.openLoc ?? openLoc, standing?.closedLoc ?? new GameObject(closedId,
+      openLoc.getLocation().clone(), openLoc.getType(), openLoc.getFace(), openLoc.getPrivateArea()));
+  }
+
+  /**
+   * A chest of light parts, one loc shared by everyone while each player's parts are their own. Open plays the
+   * sequence and sound, and a tick later the chest stands open and a player who has not had their parts gets them;
+   * an emptied chest opens the same way with no box (recorded, ticks 3333-3334). Search on the open chest gives a
+   * player their parts if they still have them to take (a chest someone else opened), else "The chest is empty."
+   */
   function chest(event) {
-    const { player, objectId } = event;
+    const { player, objectId, object } = event;
     const closed = CHESTS[objectId];
-    const openId = closed?.[0] ?? Object.values(CHESTS).find(([id]) => id === objectId)?.[0];
-    if (!closed && openId === undefined) return;
+    const closedId = closed ? objectId : Number(Object.entries(CHESTS).find(([, [id]]) => id === objectId)?.[0]);
+    if (!closed && Number.isNaN(closedId)) return;
     if (!usable(player)) return;
     const option = (event.option ?? event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "").toLowerCase();
     if (!["open", "search", "shut", "close"].includes(option)) return;
     event.handled = true;
+    const [openId, parts, gives] = CHESTS[closedId];
     if (closed && option === "open") {
-      const [, parts, gives] = closed;
-      if (!stateOf(player).opened[parts]) {
-        if (opening.has(player)) return;
-        if (player.getInventory().getFreeSlots() < gives.length) {
-          player.sendMessage("You need a free inventory space.");
-          return;
+      if (opening.has(player)) return;
+      const full = !stateOf(player).opened[parts];
+      if (full && player.getInventory().getFreeSlots() < gives.length) {
+        player.sendMessage("You need a free inventory space.");
+        return;
+      }
+      opening.add(player);
+      player.performAnimation(new Animation(CHEST_OPEN_ANIM));
+      sound(player, SOUND.chest);
+      if (object) standOpen(object, openId);
+      TaskManager.submit(new (class extends Task {
+        constructor() {
+          super(1, null, false);
         }
-        opening.add(player);
-        player.performAnimation(new Animation(CHEST_OPEN_ANIM));
-        sound(player, SOUND.chest);
-        TaskManager.submit(new (class extends Task {
-          constructor() {
-            super(1, null, false);
-          }
-          execute() {
-            this.stop();
-            opening.delete(player);
-            if (player.isRegistered?.() !== false) giveParts(player, parts, gives);
-          }
-        })());
-      } else box(player, "The chest is empty.");
-      player.getPacketSender().sendObject(viewOf(event, closed[0]));
+        execute() {
+          this.stop();
+          opening.delete(player);
+          if (full && player.isRegistered?.() !== false) giveParts(player, parts, gives);
+        }
+      })());
     } else if (!closed && option === "search") {
-      box(player, "The chest is empty.");
-    } else if (!closed && option === "shut") {
-      const closedId = Number(Object.entries(CHESTS).find(([, [id]]) => id === objectId)[0]);
-      player.getPacketSender().sendObject(viewOf(event, closedId));
+      if (stateOf(player).opened[parts]) box(player, "The chest is empty.");
+      else giveParts(player, parts, gives);
+    } else if (!closed && (option === "shut" || option === "close") && object) {
+      shut(object, closedId);
     }
   }
 

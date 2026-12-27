@@ -3,7 +3,7 @@
 // One tick of shooting several enemies from where the look-ahead (Stand.BotScripts) says the least of what they do gets past one prayer:
 // the Fortis Colosseum's waves and the Inferno's. Who they are and when each strikes is the caller's to say.
 
-const { siphon } = require("./Siphon.BotScripts");
+const { siphon, sparing, toolOf } = require("./Siphon.BotScripts");
 const Stand = require("./Stand.BotScripts");
 
 /** Without a shot for this long it grows impatient: each tick more a shot is worth this much more, and it looks for a place this much further off. */
@@ -26,15 +26,18 @@ function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [],
   const { visit } = state;
   const loads = queries.attackDelay(read.self());
   // What heals it goes between two shots, and is no reason to stand elsewhere.
-  const { shot: healing, distance } = siphon(sdk, visit, { map, foes, me, loads, tick, distance: reach });
+  const { shot: healing, distance: main } = siphon(sdk, visit, { map, foes, me, loads, tick, distance: reach, bad: how.bad });
+  // The last one is kept to heal on, from where that weapon reaches it.
+  const spares = !coming.length && sparing(sdk, me, foes);
+  const distance = spares ? toolOf(sdk).distance : main;
   // A shot at one who is healed again gets it nowhere.
-  if (visit.shotAt == null || (loads > 0 && !visit.healed)) visit.shotAt = tick;
+  if (visit.shotAt == null || spares || (loads > 0 && !visit.healed)) visit.shotAt = tick;
   const idle = Math.max(0, tick - visit.shotAt - PATIENCE_TICKS);
   const held = visit.stand && (visit.stand.x !== me.x || visit.stand.y !== me.y) ? visit.stand : null;
   visit.stand = Stand.choose(map, me, [...foes.map(({ body }) => body), ...coming], {
     ...how, reach: distance, waits: loads, held, worth: worth + idle * IMPATIENCE, within: within + (idle ? FURTHER_TILES : 0),
   });
-  const [target] = inShotOf(map, foes, me, distance);
+  const [target] = spares ? [] : inShotOf(map, foes, me, distance);
   // One who flicks has the prayer for its own shots on only as one goes out.
   fight.pray(sdk, state, { style, fighting: !skill.flicks || (loads <= 1 && !!target) }, own, skill);
   if (healing) {

@@ -52,7 +52,7 @@ function factsOf(core, { bounds, centre, jumpTile, zuk }) {
         // `splits`: what stands there once it is dead. `reads`: so many ticks before it shoots it sees which protection is up, and uses the other; `aims`: from so many ticks before,
         // nothing keeps it from it.
         ...kind([N.JAL_AK], { order: 6, uses: "magic", range: SHOOTS, reads: 3, aims: AIM_TICKS, blows: [7581, 7582, 7583], splits: { after: SPLIT_AFTER_TICKS, into: [N.JAL_AKREK_MEJ, N.JAL_AKREK_XIL, N.JAL_AKREK_KET] } }),
-        ...kind([N.JAL_ZEK, N.JAL_ZEK_2], { order: 7, uses: "magic", range: SHOOTS, close: "melee", blows: [7610, 7611, 7612], pauses: [REVIVED] }),
+        ...kind([N.JAL_ZEK, N.JAL_ZEK_2], { order: 7, uses: "magic", range: SHOOTS, close: "melee", blows: [7610, 7611, 7612], pauses: [REVIVED], raises: true }),
         ...kind([N.JAL_XIL, N.JAL_XIL_2], { order: 8, uses: "ranged", range: SHOOTS, close: "melee", blows: [7604, 7605] }),
         ...kind([N.JAL_IMKOT], { order: 9, uses: "melee", blows: [7597], pauses: [CAME_UP] }),
         ...kind([N.YT_HURKOT_2, N.YT_HURKOT_3], { order: 0, uses: "melee", draw: true, blows: [2637] }),

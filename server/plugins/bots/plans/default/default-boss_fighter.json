@@ -9699,12 +9699,16 @@
                 "defence": 99
               },
               "equipment": [
-                "Bow of faerdhinen (c)",
-                "Crystal helm",
+                "Twisted bow",
+                [
+                  "Dragon arrow",
+                  4000
+                ],
+                "Masori mask (f)",
                 "Necklace of anguish",
                 "Ava's assembler",
-                "Crystal body",
-                "Crystal legs",
+                "Masori body (f)",
+                "Masori chaps (f)",
                 "Pegasian boots",
                 "Zaryte vambraces",
                 "Lightbearer"
@@ -9764,6 +9768,10 @@
                 [
                   "Anglerfish",
                   500
+                ],
+                [
+                  "Dragon arrow",
+                  10000
                 ]
               ],
               "attributes": {

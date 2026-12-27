@@ -321,3 +321,15 @@ the task match and the pet roll. The four suites that share the arena -
 `inferno-combat-achievements-style`, `tzhaar-ket-rak`, `bestiary` and `combat-status-death-edges` - pass
 too. The timings above were checked in game against the live runs, wave for wave, five times: once per
 round of notes, the last with all of this in.
+
+## Bots
+
+- `boss_fighter` with `boss: "tzkal-zuk"` plays all 69 waves and TzKal-Zuk from outside the Inferno, and packs again at Mor Ul Rek's
+  bank. What the monsters use, the order to kill them in, their animations, the shield's path, Zuk's blows and when he calls a set are
+  `inferno/Facts.Inferno.js` and `FACTS` of `inferno/Zuk.Inferno.js`, read through `sdk.data.server.bossFight("TzKal-Zuk")`.
+- In the waves it stands behind the supports, where a look-ahead (`bot-scripts/boss-fighter/Stand.BotScripts.js`) says the least gets
+  past one prayer. It remembers what each monster had left when its health bar is gone again, and heals with the blowpipe's special.
+- Against Zuk (`Shelter.BotScripts.js`) it is behind the shield on the tick of each blow. Of a set it draws Jal-Zek first and leaves
+  Jal-Xil to the shield until Zek is dead or the shield is under 30%: two at once on the player strike together, and one prayer stops
+  only one. It holds Zuk above 240 hitpoints while a set is out or due, so that none comes while he is enraged. Each Jal-MejJak is shot once.
+- A shot goes out before it walks, and it does not heal while a blow is due where it stands.

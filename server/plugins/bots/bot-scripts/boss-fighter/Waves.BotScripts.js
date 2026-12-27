@@ -24,6 +24,9 @@ const REST_HITPOINTS_RATIO = 0.6;
 /** Behind cover: when it drinks (so much more than the hardest blow left, or this much of all),  and when it eats beside it, what a shot takes off, how often one goes out, and what one is worth in hitpoints. */
 const MEND_RATIO = 0.8;
 const SPARE_HITPOINTS = 5;
+const HARDEST_SHARE = 0.9;
+/** Its levels may be this far down in the waves before it drinks for them: what a dose gives back, so that none of it is in vain. */
+const WAVES_DRAINED_LEVELS = 28;
 const DRAWN_ORDER = 100;
 const BESIDE_COST = 40;
 const HEALS_WITHIN = 8;
@@ -110,6 +113,16 @@ function stepBack(foes, me, blocked) {
   return tiles.filter((tile) => room(tile) > 1 && !blocked(tile)).sort((a, b) => room(b) - room(a))[0] ?? null;
 }
 
+/** With a health bar gone again it still has what it last showed: what was seen of it is remembered for as long as it is in sight. */
+function remembered(visit, npc, tick) {
+  visit.shown ??= new Map();
+  const last = visit.shown.get(npc.index);
+  const known = last?.id === npc.id && last.tick >= tick - 1 ? last.hitpoints : npc.hitpoints;
+  const hitpoints = npc.healthShown ? npc.hitpoints : known;
+  visit.shown.set(npc.index, { id: npc.id, hitpoints, tick });
+  return { ...npc, hitpoints };
+}
+
 function foesOf(sdk, state, { horde }, me, tick) {
   state.hardest ??= {};
   // How hard each hits and how often, as its page says.
@@ -117,7 +130,7 @@ function foesOf(sdk, state, { horde }, me, tick) {
     const { maxHit = 1, attackSpeed = 4, hitpoints = 1 } = state.hardest[id] ?? sdk.data.db.monsters({ npc: id })[0] ?? {};
     return (state.hardest[id] ??= { maxHit, attackSpeed, hitpoints });
   };
-  return sdk.client.read.getNearbyNpcs({ radius: SIGHT }).filter((npc) => horde.monsters[npc.id]).map((npc) => ({
+  return sdk.client.read.getNearbyNpcs({ radius: SIGHT }).filter((npc) => horde.monsters[npc.id]).map((npc) => remembered(state.visit, npc, tick)).map((npc) => ({
     npc, monster: horde.monsters[npc.id], hits: known(npc.id).maxHit, every: known(npc.id).attackSpeed, tiles: apart(me, npc), onMe: npc.interactingPlayer && npc.interactingIndex === me.index,
     waits: waitOf(state.visit, npc, horde.monsters[npc.id], tick, known(npc.id).attackSpeed), sees: seesMe(sdk, npc, horde.monsters[npc.id], me),
     splits: horde.monsters[npc.id].splits && { after: horde.monsters[npc.id].splits.after, into: horde.monsters[npc.id].splits.into.map((id) => ({
@@ -132,7 +145,7 @@ function foesOf(sdk, state, { horde }, me, tick) {
 const bodyOf = ({ npc, monster, hits, waits, every, shoots, splits, aimed, onMe, healed, still, order, leave }) => ({
   // One that healed another and was drawn off it is left for last: it goes with the one it healed.
   x: npc.x, y: npc.y, size: npc.size ?? 1, order: monster.draw && onMe ? DRAWN_ORDER : order ?? monster.order, hitpoints: npc.hitpoints, uses: shoots ?? monster.uses, close: monster.close, range: monster.range ?? SHOOTS_FROM,
-  hits, waits, every, aims: monster.aims, aimed, reads: monster.reads, splits, still: still ?? (monster.ignores || (monster.draw && !onMe)), prize: monster.gnaws ? GNAWER_PRIZE : 1, healed, leave, told: monster.last,
+  hits, waits, every, aims: monster.aims, aimed, reads: monster.reads, splits, still: still ?? (monster.ignores || (monster.draw && !onMe)), prize: monster.gnaws ? GNAWER_PRIZE : 1, healed, leave, told: monster.last, raises: monster.raises,
 });
 
 /** What stands there to hide behind. */
@@ -209,7 +222,8 @@ function fromCover(ctx, boss, skill, fight, me, tick, { foes, dying, cue }) {
   const { read, queries } = sdk.client;
   const { style: own, distance = 1 } = queries.attackReach(read.self());
   const hardest = Math.max(0, ...foes.map(({ hits }) => hits));
-  Supplies.sustain(sdk, own, me.hitpoints <= Math.min(me.maxHitpoints * MEND_RATIO, Math.max(boss.safeHitpoints, hardest + SPARE_HITPOINTS)), me.hitpoints <= Math.min(me.maxHitpoints * DIRE_RATIO, hardest));
+  Supplies.sustain(sdk, own, me.hitpoints <= Math.min(me.maxHitpoints * MEND_RATIO, Math.max(boss.safeHitpoints, hardest * HARDEST_SHARE + SPARE_HITPOINTS)), me.hitpoints <= Math.min(me.maxHitpoints * DIRE_RATIO, hardest),
+    foes.some(({ npc }) => npc.id === boss.horde.finale?.npc) ? undefined : WAVES_DRAINED_LEVELS);
   Supplies.dropVial(sdk);
   if (foes.length && fight.clickDue(visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, foes[0].npc.id);
   // Shooting one gets it nowhere while another still heals it.
@@ -296,4 +310,4 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   if (fight.attackDue(sdk, visit, me, target.npc, tick)) write.interactNpc(target.npc.index, "Attack");
 }
 
-module.exports = { turn, worst, pick, stepBack, waitOf, readStyle };
+module.exports = { turn, worst, pick, stepBack, waitOf, readStyle, remembered };

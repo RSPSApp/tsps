@@ -16,6 +16,10 @@ const ALL_BUT_BESIDE_TILES = 3;
 const HIT_SHARE = 0.3;
 /** How often a prayer picked blind is the wrong one. */
 const GUESS_SHARE = 0.5;
+/** How likely one that is ready and has the player under it is to have shuffled off by the next tick, and to strike from right beside. */
+const SHUFFLE_SHARE = 1;
+/** How much worse a blow is that the player might not live through. */
+const DEADLY = 3;
 /** What a shot of the player's takes off, what it is worth in hitpoints of its own, and by how much another tile has to be better. */
 const SHOT_DAMAGE = 12;
 const SHOT_WORTH = 7;
@@ -184,7 +188,8 @@ function shotFrom(map, bodies, at, reach) {
 }
 
 /** What going to a tile and standing there costs over the next ticks: what gets past one prayer, less what the player shoots meanwhile. */
-function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE }, now = false) {
+function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE, hitpoints = Infinity }, now = false) {
+  const weigh = (hits) => hits * share * (hits >= hitpoints ? DEADLY : 1);
   const path = [];
   for (let at = tile; at; at = at.from) path.unshift(at);
   let bodies = foes.map((foe) => ({ ...foe }));
@@ -205,20 +210,24 @@ function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot
       if (body.still) continue;
       if (body.volley?.length) landing[body.volley[0]] += body.hits;
       body.volley = body.volley?.slice(1);
+      if (body.close && body.waits <= 0 && gap(body, before.x, before.y) === 0) {
+        cost += weigh(body.hits) * (body.close === body.uses ? 0 : GUESS_SHARE) * SHUFFLE_SHARE;
+        continue;
+      }
       const reached = strikes(map, body, before.x, before.y);
       const moved = walks(map, bodies, body, before.x, before.y, reached);
       if (strikesNow(body, () => reached || strikes(map, body, before.x, before.y))) {
         const beside = body.close && gap(body, before.x, before.y) === 1;
         strikeOf(body, moved, beside, landing);
         // Next to one that does both there is no telling which it will be.
-        if (beside && body.close !== body.uses) cost += body.hits * share * GUESS_SHARE;
+        if (beside && body.close !== body.uses) cost += weigh(body.hits) * GUESS_SHARE;
       }
     }
     // One that reads the prayer guesses when it is shown one against a blow.
-    if (landing.melee > Math.max(landing.ranged, landing.magic)) for (const body of bodies) if (body.reads && body.waits === body.reads - 1) cost += body.hits * share * GUESS_SHARE;
+    if (landing.melee > Math.max(landing.ranged, landing.magic)) for (const body of bodies) if (body.reads && body.waits === body.reads - 1) cost += weigh(body.hits) * GUESS_SHARE;
     if (bad) cost += bad(at.x, at.y, tick);
     // One prayer takes the worst of it.
-    cost += (landing.melee + landing.ranged + landing.magic - Math.max(landing.melee, landing.ranged, landing.magic)) * share;
+    cost += weigh(landing.melee + landing.ranged + landing.magic - Math.max(landing.melee, landing.ranged, landing.magic));
     mine -= 1;
     if (mine >= 0 || at !== before) continue;
     const target = shotFrom(map, bodies, at, reach);
@@ -261,17 +270,17 @@ function nextBlow(map, foes, me) {
  */
 function choose(map, me, foes, { reach, waits = 0, every = 4, held = null, covers = [], bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE, within = WITHIN_TILES }) {
   const bodies = foes.map((foe) => ({ range: SHOOTS_FROM, ...foe }));
+  const how = { reach, waits, every, bad, shot, worth, share, hitpoints: me.hitpoints };
   const here = held ?? me;
   let best = null;
   const byCover = ({ x, y }) => covers.some((cover) => gap(cover, x, y) <= BY_COVER_TILES);
   for (const tile of ways(map, me, covers.length ? COVER_WITHIN_TILES : within)) {
     if (tile.steps > within && !byCover(tile)) continue;
-    const cost = costOf(map, bodies, tile, { reach, waits, every, bad, shot, worth, share }) - (tile.x === here.x && tile.y === here.y ? STAY_BONUS : 0);
+    const cost = costOf(map, bodies, tile, { ...how, reach, waits }) - (tile.x === here.x && tile.y === here.y ? STAY_BONUS : 0);
     if (!best || cost < best.cost) best = { x: tile.x, y: tile.y, cost, tile };
   }
   if (!best || (best.x === me.x && best.y === me.y)) return null;
   // Whether it is worth leaving a shot that is ready for later.
-  const how = { reach, waits, every, bad, shot, worth, share };
   best.now = bad !== null && waits <= 0 && costOf(map, bodies, best.tile, how, true) + STAY_BONUS < costOf(map, bodies, best.tile, how);
   return best;
 }

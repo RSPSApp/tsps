@@ -83,19 +83,19 @@ function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
 const brew = (sdk) => drink(sdk, BREWS);
 
 /** Drinks for the levels it fights with once they are well under its own; true when it clicked. */
-function restoreLevels(sdk, style) {
+function restoreLevels(sdk, style, drained = DRAINED_LEVELS) {
   const { read } = sdk.client;
   const skill = BOOSTS[style]?.skill;
-  return !!skill && read.level(self(sdk), skill) <= read.maxLevel(self(sdk), skill) - DRAINED_LEVELS && drink(sdk, REVIVES);
+  return !!skill && read.level(self(sdk), skill) <= read.maxLevel(self(sdk), skill) - drained && drink(sdk, REVIVES);
 }
 
 /**
  * A tick's food and potion of a fight that never lets up: a brew while it is `hurt`, food beside it once `dire`, or what the levels and the prayer
  * need. With no prayer left to protect it a brew heals less than the next blow takes, so that goes first.
  */
-function sustain(sdk, style, hurt, dire) {
+function sustain(sdk, style, hurt, dire, drained) {
   if (dire) eat(sdk);
-  const drank = restorePrayer(sdk, SPENT_RATIO) || (hurt && brew(sdk)) || restoreLevels(sdk, style) || restorePrayer(sdk);
+  const drank = restorePrayer(sdk, SPENT_RATIO) || (hurt && brew(sdk)) || restoreLevels(sdk, style, drained) || restorePrayer(sdk);
   if (!drank) boost(sdk, style);
 }
 

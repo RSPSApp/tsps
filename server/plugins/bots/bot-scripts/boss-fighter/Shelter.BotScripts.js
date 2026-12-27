@@ -5,12 +5,16 @@
 
 /** What being caught in the open costs, of the hardest it does. */
 const CAUGHT_SHARE = 0.6;
-/** Left for last: what a shot has turned on the player and does it no good to kill. */
-const LEFT_ORDER = 50;
 /** Before all else: what is shooting a worn shield. */
-const URGENT_ORDER = -1;
+const URGENT_ORDER = -2;
+const ORDER_SHARE = 0.01;
+/** Next: the first of those it called, before the boss itself. */
+const FIRST_ORDER = -0.5;
 /** A shield with less than this of its health is worn: everything that shoots at it is turned on the player at once. */
-const WORN_RATIO = 0.6;
+const WORN_RATIO = 0.3;
+/** What one shot may take off the boss, and how long its last part takes: with those it calls due sooner, it waits for them before it enrages it. */
+const SHOT_HITPOINTS = 70;
+const LAST_PART_TICKS = 190;
 /** How far ahead it looks for blows. */
 const AHEAD_TICKS = 16;
 
@@ -24,6 +28,17 @@ function watchShield(memory, { shield }, npc, tick) {
   const way = known && npc.x !== known.x ? Math.sign(npc.x - known.x) : known?.way ?? 0;
   const atWall = npc.x === shield.walls[0] || npc.x === shield.walls[1];
   memory.shield = { x: npc.x, way, since: atWall ? (known?.x === npc.x ? known.since : tick) : null };
+}
+
+/** When it next calls others, as a player counts it. */
+function countSets(memory, { sets }, left, called, tick) {
+  memory.setAt ??= tick + sets.first;
+  if (called && !memory.called) memory.setAt = tick + sets.every;
+  memory.called = called;
+  if (left > sets.late.below) return;
+  if (!memory.late) memory.setAt += sets.late.by;
+  memory.late = true;
+  if (left >= sets.late.until) memory.setAt += 1;
 }
 
 /** Where its south-west tile is on each of the next ticks. */
@@ -70,16 +85,19 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   const turned = (npc) => sentBy(npc) !== undefined && !sentBy(npc).target;
   const mending = foes.some(({ npc, monster }) => monster.mends && !turned(npc));
   // Those it calls go for the shield until they are shot at: one after the other, or two of them shoot at once,
-  // and the soonest dead first, for the shield does not mend.
+  // in the order they are killed in anywhere else.
   const called = foes.filter(({ npc, monster }) => npc !== boss && !monster.mends && !monster.draw);
-  const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || a.npc.hitpoints - b.npc.hitpoints);
+  const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
+  if (boss) countSets(memory, finale, boss.hitpoints, called.length > 0, tick);
+  const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS);
   for (const foe of foes) {
     const { npc, monster, onMe } = foe;
-    if (monster.mends && turned(npc)) foe.order = LEFT_ORDER;
     if (npc === boss) foe.healed = mending;
     else if (!monster.mends) foe.still = !onMe;
-    foe.leave = !worn && called.includes(foe) && foe !== first && !onMe;
-    if (worn && called.includes(foe) && !onMe) foe.order = URGENT_ORDER;
+    foe.leave = (npc === boss && waits) || (monster.mends && turned(npc)) || (!worn && called.includes(foe) && foe !== first && !onMe);
+    if (worn && called.includes(foe) && !onMe) foe.order = URGENT_ORDER + monster.order * ORDER_SHARE;
+    // Not one that others heal: they are drawn off it first.
+    else if (foe === first && !monster.last) foe.order = FIRST_ORDER;
   }
   const { rows, reach, size } = finale.shield;
   const path = memory.shield ? pathOf(memory, finale, tick) : null;

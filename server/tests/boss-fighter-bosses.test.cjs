@@ -43,6 +43,8 @@ const FIGHTS = {
   "tztok-jad": { at: [2440, 5170], maxTicks: 6500 },
   // All 12 waves of the Fortis Colosseum, with a modifier chosen before each, from its lobby.
   "sol-heredit": { at: [1809, 9507], maxTicks: 7000, passes: [[1805, 9508]] },
+  // All 69 waves of the Inferno and TzKal-Zuk, from outside it.
+  "tzkal-zuk": { at: [2496, 5115], maxTicks: 24000 },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },

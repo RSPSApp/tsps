@@ -181,7 +181,8 @@ function clientWorld(core, p, radius, { ships = false } = {}) {
     const max = definition?.getHitpoints?.() || 1;
     return {
       index: entry.index, id: entry.typeId, shownId: definition?.getId?.() ?? entry.typeId, name: entry.name ?? definition?.getName?.(),
-      // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum.
+      // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum, and is gone again a while after (`healthShown`).
+      healthShown: !!entry.bar,
       hitpoints: entry.bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
       bars: entry.bars,
       combatLevel: definition?.getCombatLevel?.() ?? 0, size: Math.max(1, definition?.getSize?.() ?? 1), interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),

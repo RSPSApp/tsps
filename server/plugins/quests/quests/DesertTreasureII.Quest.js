@@ -3,6 +3,7 @@ const { died, landing, onTheWay, staying, taken } = require("../../world/Landing
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { attackBonusType } = require("../../combat/effects/AttackWeapon");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 
 module.exports = function registerDesertTreasureII(api) {
   const MAX_STACK_AMOUNT = 0x7fffffff;
@@ -7200,7 +7201,7 @@ module.exports = function registerDesertTreasureII(api) {
     const attackType = attackBonusType(hit, attacker.getAsPlayer?.());
     if (!Number.isInteger(attackType)) return;
     const style = attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
-    if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.()) {
+    if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.() && !PrayerPenetration.cut(api, npc, hit)) {
       for (const damage of hit.getHits?.() ?? []) damage.setDamage(0);
       hit.updateTotalDamage?.();
     }

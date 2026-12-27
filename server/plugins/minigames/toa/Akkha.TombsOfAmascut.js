@@ -117,6 +117,7 @@
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const Raid = require("./RaidState.TombsOfAmascut");
 const DinhsBulwark = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
@@ -1396,6 +1397,8 @@ function immune(event) {
   if (npc.__toaAkkha) {
     const shaded = !room.standing && (room.isImmune() || (player && room.thresholdReached()));
     if (!shaded && !akkhaBlocks(room, combatType, !!player)) return;
+    // What is left is his prayer: a league's prayer penetration lets its share through, with XP for it.
+    if (!shaded && player && PrayerPenetration.atRoll(Shared.api(), npc, event.hit, combatType)) return;
     event.immune = true;
     if (told && shaded) room.sayImmune(player);
   } else if (npc.__toaShadow?.immune) {
@@ -1489,7 +1492,7 @@ function filterDamage(event) {
   if (npc.__toaAkkha) {
     if (room.standing) {
       // Wiki: Protect from Magic and Missiles at once: melee only, and thralls don't count.
-      if (type !== CombatType.MELEE) blockHit(event.hit);
+      if (type !== CombatType.MELEE && !PrayerPenetration.cut(Shared.api(), npc, event.hit)) blockHit(event.hit);
       else if (fromPlayer) {
         const landed = event.hit.getHits().filter((part) => part.getDamage() > 0).length;
         const total = event.hit.getHits().reduce((sum, part) => sum + part.getDamage(), 0);
@@ -1500,10 +1503,11 @@ function filterDamage(event) {
       if (dealsDamage(event.hit)) room.hitReaction(npc);
       return;
     }
-    const prayed = prayedType(room);
+    // Ours: a hit prayer penetration lets through is no wrong style, as at the Judge of Yama.
+    const stopped = type === prayedType(room) && fromPlayer && !PrayerPenetration.cut(Shared.api(), npc, event.hit);
     // A hit that lands with or right after the crossing one is a 0 (3280 pays for 6 at 5822 and shows a 0 at 5824).
-    if ((type === prayed && fromPlayer) || room.isImmune() || room.thresholdReached()) {
-      if (type === prayed && fromPlayer) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
+    if (stopped || room.isImmune() || room.thresholdReached()) {
+      if (stopped) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
       blockHit(event.hit);
     } else {
       // Live stops the hit that crosses a threshold exactly on the floor and discards the excess.

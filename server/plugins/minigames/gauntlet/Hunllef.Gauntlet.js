@@ -54,6 +54,7 @@
  */
 
 const Shared = require("./Shared.Gauntlet");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const Items = require("./Items.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Resources = require("./Resources.Gauntlet");
@@ -677,9 +678,9 @@ class HunllefFight {
     const style = styleOf(hit.getCombatType?.());
     if (style === this.protecting) {
       this.wrongStyleHits++;
-      // Ours: a penetrating hit on its prayer still counts as a wrong-style hit and does not
+      // Ours: a penetrating hit on its prayer (a league's share of one too) still counts as a wrong-style hit and does not
       // switch its prayer (no source covers penetration against the Hunllef).
-      if (hit.bypassesProtectionPrayer?.()) return;
+      if (hit.bypassesProtectionPrayer?.() || PrayerPenetration.cut(Shared.api(), this.npc, hit)) return;
       for (const part of hit.getHits()) part.setDamage(0);
       hit.updateTotalDamage();
       return;

@@ -60,6 +60,7 @@
  */
 
 const Shared = require("./Shared.Gauntlet");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const GauntletMap = require("./Map.Gauntlet");
 const Resources = require("./Resources.Gauntlet");
 const Hunllef = require("./Hunllef.Gauntlet");
@@ -316,7 +317,7 @@ class EchoHunllefFight extends HunllefFight {
   onHit(hit) {
     if (this.triple) {
       // Prayer penetration goes through all three prayers; nothing else does.
-      if (!hit.bypassesProtectionPrayer?.()) {
+      if (!hit.bypassesProtectionPrayer?.() && !PrayerPenetration.cut(Shared.api(), this.npc, hit)) {
         for (const part of hit.getHits()) part.setDamage(0);
         hit.updateTotalDamage();
       }

@@ -91,7 +91,7 @@ test("a lost key is stolen again until the case is open, one key at a time", asy
   f.player.getInventory().deleteNumber(KEY, 1);
   f.player.getBank(0).adds(KEY, 1);
   await pick(f, npc);
-  assert.equal(has(f, KEY), 0, "the key is in the bank");
+  assert.equal(has(f, KEY), 1, "a key in the bank doesn't open the case, so she has another");
 });
 
 test("a full inventory leaves the key in her pocket", async (t) => {
@@ -149,7 +149,7 @@ test("the diary's Inspect has the Wiki's words", async (t) => {
   h.ticks(f, 3);
   const said = await h.converse(f, () => {});
   assert.deepEqual(f.messages.map((m) => m.text), [
-    "You have a quick look through the diary. It contains years of private thoughts from Kourend's last princess.",
+    "You have a quick look through the diary. It contains years of private thoughts from Kourend's last princess. " +
     "However, nothing obvious jumps out at you. Maybe Martin will be able to work something out.",
   ], said.join());
   assert.equal(h.shown(f), null);

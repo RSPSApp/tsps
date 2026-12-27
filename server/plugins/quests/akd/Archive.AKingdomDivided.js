@@ -20,8 +20,8 @@ module.exports = function createArchive(api, { stageOf, setStage, held, owned, g
   const { Animation, ChatType, DialogueChainBuilder, ItemStatementDialogue, World } = api.core;
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
   const sound = (player, id) => player.getPacketSender().sendSoundEffect(id, 1, 0);
-  const diaryBox = (player, ...texts) => player.getDialogueManager().startDialogues(
-    texts.reduce((chain, text, index) => chain.add(new ItemStatementDialogue(index, diaryId, text)), new DialogueChainBuilder()));
+  const diaryBox = (player, text) => player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new ItemStatementDialogue(0, diaryId, text)));
   const canSteal = (player) => stageOf(player) >= STAGE.ARCHIVE && stageOf(player) < STAGE.DIARY;
   /** The world cycle each player's last attempt ends on. */
   const endsOn = new WeakMap();
@@ -32,8 +32,8 @@ module.exports = function createArchive(api, { stageOf, setStage, held, owned, g
     if (!canSteal(player)) return false;
     event.handled = true;
     if (endsOn.get(player) >= World.getProcessCycle()) return true;
-    // Ours: no recording has a second key asked for, or a full inventory.
-    if (owned(player, keyId) > 0) {
+    // Ours: no recording has a second key asked for, or a full inventory. A banked key doesn't count, as the case wants it in hand.
+    if (held(player, keyId)) {
       player.sendMessage("Istoria has nothing else for you.");
       return true;
     }
@@ -81,9 +81,9 @@ module.exports = function createArchive(api, { stageOf, setStage, held, owned, g
     return true;
   }
 
-  /** The words are the Wiki's (Rose's diary). Ours: item boxes, as the quest's receipt has (recorded), and two of them, to fit. */
+  /** The words are the Wiki's (Rose's diary). Ours: an item box, as the quest's receipt has (recorded). */
   function inspectDiary(player) {
-    diaryBox(player, "You have a quick look through the diary. It contains years of private thoughts from Kourend's last princess.",
+    diaryBox(player, "You have a quick look through the diary. It contains years of private thoughts from Kourend's last princess. " +
       "However, nothing obvious jumps out at you. Maybe Martin will be able to work something out.");
   }
 

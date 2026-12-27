@@ -100,8 +100,8 @@ The cache (varbit 12296) shows Istoria's Pickpocket at 30-32 and the case's Sear
 again (Bluish key) and a lost diary taken from the case again until Martin has it (Display Case).
 
 Ours, not recorded: what is said for a second key, a full inventory, a case without the key or with no diary left; that a
-key or diary in the bank counts as the player's; that a diary taken again comes with the same words and sound; that the key can be used on the
-case; and that the diary's Inspect, whose words are the Wiki's, is two item boxes, as the receipt's is one. Martin still takes the
+diary in the bank counts as the player's and a key there does not; that a diary taken again comes with the same words and sound; that the key can be used on the
+case; and that the diary's Inspect, whose words are the Wiki's, is an item box as the receipt's is. Martin still takes the
 quest on at 34 from a player who no longer has the diary.
 
 ## Findings

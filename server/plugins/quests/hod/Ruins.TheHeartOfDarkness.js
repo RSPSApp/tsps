@@ -12,6 +12,7 @@ module.exports = function ruins(shared) {
   const URNS = [55356, 55357, 55358, 55359], ICONS = [29885, 29888, 29887, 29886];
   /** vmq3_ruins_<element>_urn_empty, in URNS order; shown for EMPTY_URN_TICKS after the icon is taken (RSProx 1140 ticks 7410-7507). */
   const EMPTY_URNS = [54480, 54483, 54486, 54489], EMPTY_URN_TICKS = 49;
+  const URN_SOUND = 5581, URN_XP = 5; // RSProx 1695 ticks 4616, 4676, 4683 (Thieving XP and sound with the box)
   const STATUES = [54459, 54465, 54471, 54477], ELEMENTS = ['fire', 'water', 'air', 'earth'];
   const STATUE_VARBITS = [11124, 11127, 11125, 11126];
   const STATUE_TILES = [[1605,9627,2],[1608,9624,3],[1608,9638,2],[1605,9635,3]];
@@ -263,7 +264,8 @@ module.exports = function ruins(shared) {
     }
     if (held(player, ICONS[index]) || (state(player).repaired & (1 << index))) { box(player, 'You search the urn, but find nothing of interest.'); return true; }
     if (player.getInventory().getFreeSlots() < 1) { player.sendMessage('You need some free inventory space.'); return true; }
-    player.getInventory().adds(ICONS[index], 1); box(player, 'You find an icon inside the urn.', [ICONS[index]]);
+    player.getInventory().adds(ICONS[index], 1); player.getPacketSender().sendSound(URN_SOUND, 255, 0);
+    player.getSkillManager().addExperiences(Skill.THIEVING, URN_XP); box(player, 'You find an icon inside the urn.', [ICONS[index]]);
     if (object) showEmptyUrn(player, object, index);
     return true;
   }
@@ -342,7 +344,7 @@ module.exports = function ruins(shared) {
     });
     return true;
   }
-  const shake = (player, random) => { for (const axis of [0, 1, 2]) CameraShake.send(player.getPacketSender(), 'atmospheric', axis, random, 0, 0); };
+  const shake = (player, random) => { for (const axis of [0, 1, 2]) CameraShake.send(player.getPacketSender(), "atmospheric", axis, random, 0, 0); };
 
   function platformRoute(event) {
     if (![PLATFORM_LEDGE, PLATFORM].includes(event.objectId) || stage(event.player) < S.CHASM || Scenes.get(event.player)?.name !== 'ruins') return;

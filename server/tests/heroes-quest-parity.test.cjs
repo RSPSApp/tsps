@@ -614,3 +614,29 @@ test("loot that is not the quest's is left as it is, with no monster named too",
     assert.equal(drop.ground, undefined);
   }
 });
+
+// --- The oil, the eel and the heads ---------------------------------------------------------------------
+
+/** The pack as [slot, item], from the slots given. */
+const slots = (f, ...at) => at.map((slot) => f.player.getInventory().getItems()[slot]?.getId() ?? -1);
+const useOnItem = async (f, a, b) => {
+  await f.connection.dispatch([{ type: "inventory_use_on", itemId: slots(f, a)[0], slot: a, target: { kind: "inventory", slot: b, itemId: slots(f, b)[0] } }]);
+  h.tick(f);
+};
+
+test("the oil and the rod come in the slots of what they are made of (41b t601-607), with the mixing sound", async (t) => {
+  for (const turned of [false, true]) {
+    const f = actor(t, { at: FAR, stage: 1 });
+    const inventory = f.player.getInventory(), put = (slot, id) => inventory.setItem(slot, new core.Item(id, 1));
+    put(0, I.FISHING_ROD); put(13, I.HARRALANDER_POTION_UNF_); put(24, I.BLAMISH_SNAIL_SLIME);
+    await useOnItem(f, ...(turned ? [24, 13] : [13, 24]));
+    assert.deepEqual(slots(f, 0, 13, 24), [I.FISHING_ROD, I.BLAMISH_OIL, I.SAMPLE_BOTTLE]);
+    assert.deepEqual(f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => c.args[0]), [2608]);
+    assert.deepEqual(f.animations.map((a) => a.id), [363]);
+    await useOnItem(f, ...(turned ? [0, 13] : [13, 0]));
+    assert.deepEqual(slots(f, 0, 13, 24), [I.OILY_FISHING_ROD, I.VIAL, I.SAMPLE_BOTTLE]);
+    assert.equal(h.shown(f).text, "You rub the oil into the fishing rod.");
+    await h.continueLine(f);
+    assert.equal(chatbox(f), -1);
+  }
+});

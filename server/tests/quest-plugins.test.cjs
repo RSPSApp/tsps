@@ -13032,6 +13032,51 @@ test('Picking up Surok’s lit explosive detonates it instead of giving the item
  assert.equal(damage.length,1);assert(damage[0].getDamage()>=45&&damage[0].getDamage()<=55);
 });
 
+// rsprox_transcripts/226/1698.txt ticks 5450-6300: no game message at the start, on a bind or Surok's fall; the warriors' shouts.
+test('While Guthix Sleeps: Surok fight sends the recorded shouts and explosion message, and no made-up hints', () => {
+ const {api,handlers}=mockApi(),L=api.core.Location,said=[],messages=[];
+ api.core={...api.core,PrivateArea:class{enter(){}},CombatSpells:{...api.core.CombatSpells,FIRE_SURGE:{castAnimation:()=>null,castProjectile:()=>null}}};
+ const player={sendMessage:m=>messages.push(m),getLocation:()=>new L(4135,4850,2),getSize:()=>1,getHitpoints:()=>99,getPrayerActive:()=>[],
+  getInventory:()=>({deleteNumber(){}}),getCombat:()=>({getHitQueue:()=>({addPendingDamage(){}})})};
+ const combat={getLastAttack:()=>({reset(){}})};
+ const npc=id=>{const n={getId:()=>id,getOwner:()=>player,getLocation:()=>new L(4145,4850,2),getSize:()=>1,getHitpoints:()=>450,getCombat:()=>combat,performAnimation(){},
+  forceChat:t=>said.push([id,t]),moveTo(){},setMaxHitpoints:()=>n,setHitpoints:()=>n,setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}})};return n;};
+ api.spawnNpc=spec=>npc(spec.id);api.removeNpc=()=>{};
+ const f=require('../plugins/quests/wgs/Surok.WhileGuthixSleeps')({api,advance(){}});
+ const room=new f.SurokArea(player);f.fights.set(player,room);
+ const intro={player,text:"You've been quite the problem for some time. I'll be glad to finally have rid of you..."};f.line(intro);intro.after();
+ assert.equal(room.started,true);
+ const warrior=(roll)=>{const real=Math.random;Math.random=()=>roll;try{room.specials=0;room.attacks=0;room.specialAt=1;room.nextAttack=0;room.process(player);}finally{Math.random=real;}
+  return [...room.enemies].find(n=>n!==room.boss&&f.targets.has(n));};
+ const strong=warrior(0.99);
+ assert.deepEqual(said.filter(([id])=>id===13484),[[13484,'My strength is yours, master!']]);
+ f.spellEffects({attacker:player,target:strong,spell:api.core.CombatSpells.WEAKEN,allowed:true});
+ assert.deepEqual(said.filter(([id])=>id===13484).at(-1),[13484,'My strength... It leaves me!']);
+ room.enemies.delete(strong);f.targets.delete(strong);
+ const agile=warrior(0);
+ assert.deepEqual(said.filter(([id])=>id===13483),[[13483,'My nimbleness is yours, master!']]);
+ f.spellEffects({attacker:player,target:agile,spell:api.core.CombatSpells.BIND,allowed:true});
+ assert.equal(said.filter(([id])=>id===13483).length,1,'the bound warrior says nothing more');
+ room.explosive={expires:room.ticks+1,grabbed:false,ground:null};room.process(player);
+ assert.deepEqual(messages,['The explosion rattles every corner of the room!']);
+ for(const h of handlers.npcDeath)h({npc:room.boss});
+ assert.deepEqual(messages,['The explosion rattles every corner of the room!'],'no start, weaken, bind or fall messages');
+});
+
+// Wiki: Transcript:While Guthix Sleeps, "Planting a teleorb on him".
+test('While Guthix Sleeps: the teleorb on the suspicious outsider shows the Wiki box', () => {
+ const core=PluginManager.getCoreApi(),uses=[],boxes=[],messages=[];
+ const api=new Proxy({core,onItemOnNpc:h=>uses.push(h)},{get:(t,k)=>t[k]??(()=>{})});
+ require('../plugins/quests/wgs/Fellowship.WhileGuthixSleeps')({api,stage:()=>230,val:()=>0,held:()=>true,ATTRIBUTES:[]});
+ const player={sendMessage:m=>messages.push(m),getDialogueManager:()=>({startDialogues:b=>boxes.push(b)})};
+ const e={player,itemId:29536,target:{getId:()=>13555,getOwner:()=>player},handled:false};
+ for(const h of uses)if(!e.handled)h(e);
+ const texts=[],walk=(o,seen=new Set())=>{if(!o||typeof o!=='object'||seen.has(o))return;seen.add(o);for(const v of o instanceof Map?o.values():Object.values(o))typeof v==='string'?texts.push(v):walk(v,seen);};
+ walk(boxes);
+ assert.equal(e.handled,true);assert.deepEqual(messages,[]);
+ assert.ok(texts.includes('This person seems far too alert for you to be able to plant anything on them.'),texts.join('|'));
+});
+
 function synapseFixture() {
  const {api}=mockApi(),attrs=new Map([['while-guthix-sleeps:duradel-notes-read',1]]),items=[],tasks=[],xp=[],damage=[],anims=[],sounds=[],dialogues=[],messages=[];
  const current=new Map(),base=new Map();let progress=900,registered=true,position=new api.core.Location(3200,3200,0),prompt;

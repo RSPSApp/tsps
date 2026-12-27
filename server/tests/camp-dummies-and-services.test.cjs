@@ -207,10 +207,10 @@ test("the altar in Slepe's church recharges Prayer", async (t) => {
   skills.setCurrentLevels(core.Skill.PRAYER, 0);
   await click(f, ALTAR, { presses: 2 });
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 43);
-  assert.equal(told(f)[0], "You recharge your Prayer points.");
+  assert.equal(told(f)[0], "You recharge your Prayer Points.");
   await click(f, ALTAR);
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 43);
-  assert.deepEqual(told(f), ["You already have full Prayer points."]);
+  assert.deepEqual(told(f), ["You already have full Prayer Points."]);
 });
 
 test("the information booth opens the clerk's menu at once, and gives the museum map", async (t) => {

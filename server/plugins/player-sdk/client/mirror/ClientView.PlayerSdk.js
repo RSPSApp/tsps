@@ -312,7 +312,9 @@ function track(player, World) {
     // Messages on another chat channel (spam, an NPC's line) are game messages too.
     sendTypedMessage: (chatType, message, from) => {
       push(state.messages, String(message), MAX_MESSAGES);
-      chat({ type: "typed", chatType, from: from || null, text: String(message) });
+      const text = String(message);
+      if (Frames.CHAT_KINDS[chatType] === "game" && !from) chat({ type: "game", from: null, text });
+      else chat({ type: "typed", chatType, from: from || null, text });
     },
     sendPublicChat: (message, from, playerId) => chat({ type: "public", from, fromIndex: playerId, text: String(message) }),
     sendPrivateMessage: (target, message, size) => {

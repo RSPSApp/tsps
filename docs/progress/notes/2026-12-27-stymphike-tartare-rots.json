@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Maggot King",
+  "note": "2026-12-27, branch fix/stymphike-tartare-rots: Leaving Vampyrium with Stymphike tartare in the inventory turns every one rotten (Wiki). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/maggotking/Supplies.MaggotKing.js",
+    "server/tests/maggot-king-combat.test.cjs"
+  ]
+}

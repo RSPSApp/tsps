@@ -1340,6 +1340,14 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       else flailMissing(player);
       return;
     }
+    // In the quest's talk with Hameln this option runs on into his own page's talk for after starting the quest
+    // (rsprox 227/910303); the quest's page has no lines for it.
+    if (HAMELN_IDS.has(npcId) && option === "You don't look like locals." && hamelnChoice(player)) {
+      event.end = true;
+      startTranscript(api, player, npcId, "Hameln the Jester", "standard-dialogue-after-starting-sins-of-the-father",
+        (steps) => steps.find((step) => step.type === "choice").options.find((entry) => entry.text === option).steps);
+      return;
+    }
     if (VELIAF_IDS.has(npcId) && flailJustBought.delete(player) && option === "Let's go.") {
       event.end = true;
       castle.resume(player);
@@ -1831,6 +1839,10 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   function selectVariant(event) {
     const { player, npcId } = event;
     if (!player || !npcId) return null;
+    if (HAMELN_IDS.has(npcId) && !hamelnChoice(player) && quest.getStage(player) !== STAGE.UNSTARTED) {
+      // His own page has a talk for after the quest's lines with him and one for after the quest.
+      return `standard-dialogue-after-${quest.isComplete(player) ? "completing" : "starting"}-sins-of-the-father`;
+    }
     if (quest.isComplete(player)) {
       // Post-Sins Ivan keeps the canonical transcript with the medallion reclaim
       // option. Blood Moon owns Ivan while it is in progress (and after it is

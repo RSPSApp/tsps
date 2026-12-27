@@ -2395,12 +2395,6 @@
     "If you've lost the bearhead": 1
    }
   },
-  "Hameln the Jester": {
-   "items": {
-    "If the player doesn't have the parchment:": 1,
-    "If the player has the parchment:": 1
-   }
-  },
   "Harminia": {
    "state": {
     "If the player has achieved Champion rank but not Grand Champion rank:": 2,

@@ -2,7 +2,7 @@
 //
 // Praying at an altar: "You recharge your Prayer points." goes on the spam (filtered) channel, as in all 56 recorded
 // recharges (rsprox_transcripts/233/03242.txt:5471, a normal world); "You already have full Prayer points." is a game
-// message (230/02850.txt:7450). The real plugin's Pray-at handler, a real Player.
+// message (230/02850.txt:7450). Live wrote "Prayer points" up to revision 237, "Prayer Points" since 240 (241/900065). The real plugin's Pray-at handler, a real Player.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
@@ -38,10 +38,10 @@ function prayAt(t, current) {
 test("a recharge is a spam line; a full Prayer refusal a game message", (t) => {
   const drained = prayAt(t, 30);
   assert.equal(drained.p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 70);
-  assert.deepEqual(drained.typed, [[core.ChatType.SPAM, "You recharge your Prayer points."]]);
+  assert.deepEqual(drained.typed, [[core.ChatType.SPAM, "You recharge your Prayer Points."]]);
   assert.deepEqual(drained.game, []);
   const full = prayAt(t, 70);
-  assert.deepEqual(full.game, ["You already have full Prayer points."]);
+  assert.deepEqual(full.game, ["You already have full Prayer Points."]);
   assert.deepEqual(full.typed, []);
 });
 

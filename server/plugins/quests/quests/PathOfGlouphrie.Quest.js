@@ -88,6 +88,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const CHATHEADS = require("../data/path-of-glouphrie-chatheads.json");
   const { createTalks } = require("../pathofglouphrie/Talk.PathOfGlouphrie");
   const { createBowl } = require("../pathofglouphrie/Bowl.PathOfGlouphrie");
 
@@ -878,6 +879,15 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       };
       return;
     }
+  }
+
+  /** The recorded head of a line on this quest's page only: the same words have other heads elsewhere. */
+  function setRecordedHead(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request, heads = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS[step.speaker];
+    // Golrie's first greeting replaces the transcript's words. Do not borrow the return greeting's heads.
+    const words = isGolrie(request.npcId) ? request.text : step.player ?? step.text;
+    request.expression = heads?.[words] ?? request.expression;
   }
 
   function handleAction(event) {
@@ -2007,6 +2017,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   talks.register();
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleGateToggle);
   api.onObjectInteraction("Tunnel", { Enter: handleTunnelEnter });

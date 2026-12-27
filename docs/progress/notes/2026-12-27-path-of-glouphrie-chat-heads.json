@@ -1,0 +1,45 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-27, branch review/path-of-glouphrie-r2: 180 lines use their recorded heads, choosing revision 243 for the telepathic lines. See path-of-glouphrie-chat-heads.test.cjs (rsprox.com 2325d95e5ef64b31aebeca3c6ba4ca78 and rsprox.net 1694). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/path-of-glouphrie-chatheads.json"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:2325d95e5ef64b31aebeca3c6ba4ca78",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 394",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Every talk from the start to the end by the shortest answers: lines, order and chat heads; the spirit tree's talk goes on to the chime in one conversation (t5470-t5637)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=3439&to=6603"
+          },
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same talks, with Bolren's pet and Golrie's first questions, which the other recording's player had heard (t2788-t2805, t2882-t2890)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Golrie's other questions, second visits to Bolren, Golrie and Gianne jnr. and every talk without the chime: no public recording found. Which of Golrie's later talks comes before stage 18 and which after may be the wrong way round.",
+          "Lines whose words differ from both recordings in the generated transcript: Bolren on Yewnock's device, Gianne jnr. on the coordinates, two answers of the player.",
+          "The nightmare and diary still lack their full scenes and recorded heads."
+        ]
+      }
+    ]
+  }
+}

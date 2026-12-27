@@ -10,7 +10,9 @@ const Guild = require("./Common.WarriorsGuild");
 const { refuseTelegrab } = require("../../items/NoTelegrab");
 
 const DOOR_STRENGTH = 50;
+// rsprox_transcripts/226/1698.txt tick 3659: door 15660's push is sequence 2572. No recording shows door 15658, which keeps 4188.
 const DOOR_PUSH_ANIMATION = 4188;
+const RECORDED_DOOR_PUSH_ANIMATION = 2572;
 const PICK_UP_ANIMATION = 827;
 const SHOT_GRAPHIC = 690;
 const GRIND_ANIMATION = 364;
@@ -62,17 +64,18 @@ function pushHeavyDoor({ player, object, objectId, location }) {
     player.sendMessage(`You need a Strength level of ${DOOR_STRENGTH} to open this door.`);
     return;
   }
-  player.performAnimation(new Animation(DOOR_PUSH_ANIMATION));
+  player.performAnimation(new Animation(objectId === ObjectIdentifiers.HEAVY_DOOR_3 ? RECORDED_DOOR_PUSH_ANIMATION : DOOR_PUSH_ANIMATION));
   // Wiki: the northern door gives 0-11 XP (averaging about 3), the southern one 0 or 1.
   const roll = Math.random();
   const xp = objectId === ObjectIdentifiers.HEAVY_DOOR
     ? (roll < 0.25 ? 0 : roll < 0.5 ? 1 : Guild.random(2, 11))
     : (roll < 0.57 ? 1 : 0);
-  if (xp > 0) player.getSkillManager().addExperiences(Skill.STRENGTH, xp);
   const east = player.getLocation().getX() <= location.x;
-  // rsprox_transcripts/226/1698.txt tick 3660 (door 15660): the message comes as the player goes through, a tick after the push.
+  // rsprox_transcripts/226/1698.txt tick 3660 (door 15660): the message, the Strength XP and the step through come a tick
+  // after the push.
   Guild.later(player, 1, () => {
     player.sendMessage("The door creaks slowly open - you rush through before it closes behind you.");
+    if (xp > 0) player.getSkillManager().addExperiences(Skill.STRENGTH, xp);
     Guild.crossDoor(player, object, Guild.tile(location.x + (east ? 1 : 0), location.y, location.z));
   });
 }

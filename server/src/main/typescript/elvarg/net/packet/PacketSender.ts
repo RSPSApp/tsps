@@ -26,6 +26,7 @@ import {
   encodeNpcSpotAnimationSpecific,
   encodeNpcHeadIconSpecific,
   encodeChatMessage,
+  privateMessageFrom,
   type ChatStyle,
   encodeCollectionLogSnapshot,
   encodeContentData,
@@ -858,7 +859,7 @@ export class PacketSender {
   sendPrivateMessage(target: any, message: Uint8Array, size: number): this {
     const text = Misc.ucFirst(Misc.textUnpack(Array.from(message), size).toLowerCase());
     this.player.getSession().sendClientPacket(encodeChatMessage(
-      "private_in", text, target?.getDisplayName?.() ?? "", "", target?.getIndex?.() ?? 0
+      "private_in", text, privateMessageFrom(target), "", target?.getIndex?.() ?? 0
     ));
     return this;
   }

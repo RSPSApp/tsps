@@ -891,9 +891,9 @@ test("More > Ranged shows the sigil and the chosen XP, independently of other pl
 test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill menus, stage 125 on the wire, 10,000 XP in the skill once", async (t) => {
   const { f, raw, before, said } = await finishFight(t, h.core.Skill.STRENGTH, ["--- More ---", "--- Previous ---", "* Strength *"]);
   assert.equal(f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId(), I.DARKLIGHT);
-  assert.deepEqual(said.slice(0, 3), [
+  // The second box takes the first's place by itself (after-the-fight, fight-end), so a reader this quick continues that one.
+  assert.deepEqual(said.slice(0, 2), [
     "ItemStatementDialogue: As you strike the final blow, Silverlight is drenched with Agrith-Naar's foul-smelling ichor!",
-    "ItemStatementDialogue: You try to wipe Silverlight clean, but Agrith-Naar's blood has fused with the blade. You heft the sword and sense that it has become more powerful.",
     "StatementDialogue: You feel the power flowing up into your arm. You can direct it into any combat skill...",
   ]);
   assert.ok(said.includes("MENU[Select a skill to advance]: * Hitpoints *|* Magic *|* Ranged *|--- Previous ---"), said.join("\n"));
@@ -1317,7 +1317,7 @@ test("only the owner's blow ends it: another player killing the owner's Agrith-N
   assert.notEqual(f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId(), I.DARKLIGHT);
 });
 
-test("the fight through the real combat loop: Fire Blast from range, Telekinetic Grab under Protect from Magic, and he stays put (the Wiki)", async (t) => {
+test("the fight through the real combat loop: Fire Blast from range, Telekinetic Grab under Protect from Magic; he stays put (the Wiki) until it lands, and then goes after them (e188f12e t23-t30)", async (t) => {
   const f = secondActor(t, S.READY);
   await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
   const demon = [...h.core.World.getNpcs()].find((n) => n?.getOwner?.() === f.player && n.getRealId() === N.AGRITH_NAAR);
@@ -1339,8 +1339,17 @@ test("the fight through the real combat loop: Fire Blast from range, Telekinetic
   f.player.moveTo(new h.core.Location(2719, 4910, 2));
   h.tick(f);
   demon.getCombat().attack(f.player);
-  fightTicks(12);
+  const tile = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+  for (let i = 0; i < 14 && tile(f.player)[1] === 4910; i++) {
+    assert.deepEqual(tile(demon), home, "he has not moved");
+    fightTicks(1);
+  }
   assert.ok(projectiles.includes(143), `Telekinetic Grab under Protect from Magic: ${projectiles}`);
-  assert.ok(h.core.CombatRange.canReach(demon, h.core.CombatFactory.MELEE_COMBAT, f.player), "pulled into melee");
-  assert.deepEqual([demon.getLocation().getX(), demon.getLocation().getY()], home, "he never moves");
+  assert.deepEqual(tile(f.player), [home[0] + 1, home[1]], "pulled under him");
+  // One who fights back holds him where he stands (red X, Combat.holdsRedX).
+  f.player.setAutoRetaliate(false);
+  f.player.getCombat().reset();
+  let moved = false;
+  for (let i = 0; i < 12; i++) { fightTicks(1); moved ||= String(tile(demon)) !== String(home); }
+  assert.ok(moved, "he steps off them");
 });

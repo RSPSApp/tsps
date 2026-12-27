@@ -57,6 +57,7 @@ function setup(register, options = {}) {
       },
       ticksToLand(end) { return Math.ceil(end / 30); },
       arrivalTicks() { return 3; },
+      arrivalCycles() { return 66; },
       centreOf(mobile) { return mobile.getLocation(); },
     },
   };
@@ -96,7 +97,8 @@ function setup(register, options = {}) {
         setPositionToFace: at => { npc.face = at; },
         performAnimation(animation) { npc.lastAnimation = animation; (npc.animations ??= []).push(animation); },
         performGraphic(graphic) { npc.lastGraphic = graphic; (npc.graphics ??= []).push(graphic); },
-        getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
+        getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; }, canWalkTo: () => false }), getHitpoints: () => 60,
+        getCombat: () => ({ reset() {}, attack() {} }),
         getSize: () => def.size ?? 1,
         calculateDistance(target) {
           const other = target.getLocation();

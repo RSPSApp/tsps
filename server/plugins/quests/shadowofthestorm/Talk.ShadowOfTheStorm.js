@@ -36,6 +36,12 @@ module.exports = function createTalks(api) {
       || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== chatbox && MODAL_TYPES.has(type));
   }
 
+  /** Whether nothing is on their screen that a box of ours would close or lie under: no chat, menu, make menu, window or prompt. */
+  function clear(player) {
+    return !player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET) && player.getDialogueManager().isActive() !== true
+      && !MultiChatboxPrompt.getPending(player) && !covered(player);
+  }
+
   function over(player, talk) {
     const sender = player.getPacketSender();
     return player.isRegistered() === false || taken(player) || player.getForceMovement() != null
@@ -190,5 +196,5 @@ module.exports = function createTalks(api) {
     api.onCustomEvent("npc-dialogue:choice", checkPick);
   }
 
-  return { play, show, ask, close, going, register };
+  return { play, show, ask, clear, close, going, register };
 };

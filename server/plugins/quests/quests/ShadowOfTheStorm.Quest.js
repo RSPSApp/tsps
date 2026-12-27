@@ -19,7 +19,7 @@
  * where they recorded the same step.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
-const { taken } = require("../../world/Landing");
+const { died, staying, taken } = require("../../world/Landing");
 
 module.exports = function registerShadowOfTheStormQuest(api) {
   const {
@@ -359,7 +359,15 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const SPELL_FAIL_SOUND = 227;
   const FIREBLAST_HIT_SOUND = 156; // t2513, as it lands
   const FIREBLAST_CAST_SOUND = 155;
-  const TELEGRAB = { projectile: 143, graphic: 409, arrivalDelay: 46, castSound: 3006, hitSound: 3007, moveSound: 1851 };
+  const TELEGRAB = { projectile: 143, graphic: 409, castSound: 3006, hitSound: 3007, moveSound: 1851 };
+  /**
+   * What he casts takes effect a tick for every 20 cycles of its projectile's flight, rounded down. Rev 243: e188f12e's grab ends at cycle
+   * 196 and pulls 9 ticks after the cast (t14-t23), its Fire Blast at 176 and hits 8 after (t18-t26); nine at 56 in db1de8c7 hit 2 after.
+   */
+  const CYCLES_PER_TICK = 20;
+  /** Both are launched at 51 and land at 46 and 10 a tile from the nearest of his (e188f12e t14-t26; db1de8c7 t14326 at two tiles, t14338 at one). */
+  const SPELL_LAUNCH = 51;
+  const spellLanding = (npc, target) => Projectile.arrivalCycles(target, npc, 46);
   const AGRITH_MAX_HIT = 10;
   const AGRITH_ATTACK_SPEED = 4;
   const AGRITH_ATTACK_DISTANCE = 32;
@@ -548,6 +556,15 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     return THRONE_ZONE.levels.includes(at.getZ()) && at.getX() >= THRONE_ZONE.minX && at.getX() <= THRONE_ZONE.maxX
       && at.getY() >= THRONE_ZONE.minY && at.getY() <= THRONE_ZONE.maxY;
   }
+
+  /** From now on: whether they are still there, alive, with no teleport, shove or other move having them. */
+  function present(player) {
+    const there = staying(player);
+    return () => there() && free(player);
+  }
+
+  /** Alive, and neither a teleport nor a forced movement has them this tick. */
+  const free = (player) => !taken(player) && player.getForceMovement?.() == null;
 
   function chatboxOpen(player) {
     const prompt = api.core.MultiChatboxPrompt?.getPending?.(player) ?? null;
@@ -1894,8 +1911,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     const npc = Scenes.actor(scene, NpcIdentifiers.AGRITH_NAAR, [DEMON_TILE.x, DEMON_TILE.y, DEMON_TILE.z], null, { direction: 0 });
     if (!npc) return;
     demonNpcs.set(player, npc);
-    // The Wiki: "he stays in the same position" (the north-western torch flinch). Ours t2229-t2758
-    // has him shift a tile or two after the player; listed as a recorded difference.
+    // Until his first pull (pullToHim) he stands where he was summoned: rev 243, e188f12e t14-t22, with the player 5 to 14 tiles off;
+    // the Wiki: "he stays in the same position".
     npc.getMovementQueue?.().setBlockMovement?.(true)?.reset?.();
     npc.performAnimation?.(new Animation(SEQ_AGRITH_SUMMONED));
     npc.performGraphic?.(new Graphic(GFX_AGRITH_SUMMON));
@@ -2281,6 +2298,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   const MUSIC_INCANTATION = 519;
   const MUSIC_GRIP_OF_THE_TALON = 520;
+  const MUSIC_THRONE_OF_THE_DEMON = 379;
   const SEQ_DEATH_DELAY = 30;
 
   /** A quest's own track: unlocked (with its message) and played (ours t1636, t2204). */
@@ -2929,54 +2947,55 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     });
   }
 
-  /** Telekinetic Grab pulls the player to a walkable tile against the demon's footprint. */
-  function teleportPlayerAdjacent(npc, player) {
-    if (!player?.isPlayer?.()) return false;
-    const at = npc.getLocation?.() ?? player.getLocation();
-    const size = Math.max(1, npc.getSize?.() ?? 1);
-    const playerTile = player.getLocation();
-    const area = player.getPrivateArea?.() ?? null;
-    // Never teleport across areas/planes or into scenery; a size-3 demon's ring
-    // is its 3x3 footprint plus the surrounding tiles.
-    if (at.getZ() !== playerTile.getZ() || (npc.getPrivateArea?.() ?? null) !== area) return false;
-    const candidates = [];
-    for (let dx = -1; dx <= size; dx++) {
-      for (let dy = -1; dy <= size; dy++) {
-        const inside = dx >= 0 && dx < size && dy >= 0 && dy < size;
-        const corner = (dx === -1 || dx === size) && (dy === -1 || dy === size);
-        if (inside || corner) continue;
-        candidates.push(new Location(at.getX() + dx, at.getY() + dy, at.getZ()));
-      }
-    }
-    candidates.sort((a, b) => a.getDistance(playerTile) - b.getDistance(playerTile));
-    for (const tile of candidates) {
-      if (RegionManager.blocked?.(tile, area) === true) continue;
-      player.moveTo(tile);
-      return true;
-    }
-    return false;
+  /** Those who have pulled their player to them. */
+  const pulled = new WeakSet();
+  /** Rev 243, e188f12e t26 and t30: after a pull he casts at one 4 tiles off, and not at one within 2, whom he walks up to. */
+  const AFTER_PULL_WALKS_IN = 2;
+
+  /**
+   * Rev 243, e188f12e t23: the pull lands the player on the tile east of his south-west one, under him, and he steps off on that tick,
+   * south-west, towards the tile they were taken from. From then on he goes after them: he walks (t24, t27, t28, t30), casts on the
+   * way (t26), and stands where he can get no nearer (from t30).
+   */
+  function pullToHim(npc, player) {
+    const at = npc.getLocation(), from = player.getLocation(), area = player.getPrivateArea?.() ?? null;
+    if (at.getZ() !== from.getZ() || (npc.getPrivateArea?.() ?? null) !== area) return false;
+    const tile = new Location(at.getX() + 1, at.getY(), at.getZ());
+    if (RegionManager.blocked?.(tile, area) === true) return false;
+    player.moveTo(tile);
+    pulled.add(npc);
+    npc.setFlag("combat:close-in"); // walks on while he casts
+    const combat = npc.getCombat(), movement = npc.getMovementQueue().setBlockMovement(false);
+    // One moved this tick cannot be fought until the next (ours): he takes the first step now, and fights on from there.
+    combat.reset();
+    const step = at.transform(Math.sign(from.getX() - at.getX()), Math.sign(from.getY() - at.getY()));
+    if (movement.canWalkTo(step)) movement.setPursuitCheckpoint(step);
+    const there = present(player);
+    Scenes.later(player, 1, () => { if (npc.getHitpoints() > 0 && there()) combat.attack(player); });
+    return true;
   }
 
   /**
-   * Rsprox 572 t1385-t1388: telegrab_cast_and_fire plays at him and projectile 143 flies, 3 ticks at
-   * that distance; telegrab_hit plays at the player, who then moves with spotanim 409 as golem_teleport
-   * plays at him. This uses the projectile's own arrival, which is 3 there and scales with distance.
+   * Rev 243, e188f12e t14-t23: telegrab_cast_and_fire plays at him and projectile 143 flies, ending at cycle 196 from 15 tiles;
+   * telegrab_hit plays at the player with a delay of 9, and 9 ticks after the cast they are moved, with spotanim 409 and
+   * golem_teleport at him (CYCLES_PER_TICK, which is 3 at two tiles, as in rsprox 572 t1385-t1388).
    */
   function castTelegrab(npc, player) {
     const from = npc.getLocation();
     player.getPacketSender().sendAreaSound(TELEGRAB.castSound, from.getX(), from.getY(), from.getZ(), 1, 0, 10);
     Projectile.createProjectile(
-      npc, player, TELEGRAB.projectile, FIRE_BLAST.start, FIRE_BLAST.end,
+      npc, player, TELEGRAB.projectile, SPELL_LAUNCH, spellLanding(npc, player),
       FIRE_BLAST.startHeight, FIRE_BLAST.endHeight
     ).withAngle(16).withProgress(64).sendProjectile();
-    const ticks = Projectile.arrivalTicks(npc, player, TELEGRAB.arrivalDelay);
+    const ticks = Math.floor(spellLanding(npc, player) / CYCLES_PER_TICK);
     const tile = player.getLocation();
     player.getPacketSender().sendAreaSound(TELEGRAB.hitSound, tile.getX(), tile.getY(), tile.getZ(), 1, ticks, 10);
+    const there = present(player);
     TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (npc.getHitpoints?.() <= 0 || player.getHitpoints() <= 0) return;
+      if (npc.getHitpoints() <= 0 || !there()) return;
       // Ours: a player who has already walked into melee stays where they are. No capture shows it.
       if (api.core.CombatRange.canReach(npc, api.core.CombatFactory.MELEE_COMBAT, player)) return;
-      if (!teleportPlayerAdjacent(npc, player)) return;
+      if (!pullToHim(npc, player)) return;
       player.performGraphic?.(new Graphic(TELEGRAB.graphic));
       const at = npc.getLocation();
       player.getPacketSender().sendAreaSound(TELEGRAB.moveSound, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
@@ -2986,8 +3005,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   /**
    * Agrith-Naar, per the Wiki: melee up close by default; Fire Blast out of range or
    * against Protect from Melee; and, out of range with Protect from Magic, a
-   * Telekinetic Grab that pulls the player back into melee. The room is an instance
-   * and he remains where he was summoned.
+   * Telekinetic Grab that pulls the player back. The room is an instance. He remains where he was
+   * summoned until he has pulled the player, and goes after them from then on (pullToHim).
    */
   class AgrithNaarCombat extends CombatMethod {
     constructor() {
@@ -3005,8 +3024,19 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       return AGRITH_ATTACK_SPEED;
     }
 
-    attackDistance() {
+    attackDistance(npc) {
+      const player = pulled.has(npc) ? npc.getOwner?.() : null;
+      return player && api.core.CombatRange.within(npc, player, AFTER_PULL_WALKS_IN) ? 1 : AGRITH_ATTACK_DISTANCE;
+    }
+
+    /** His room is his whatever his reach. */
+    aggressionReach() {
       return AGRITH_ATTACK_DISTANCE;
+    }
+
+    /** Beside the player only an open side is in his reach, as for a blow, whatever his last attack was (e188f12e t30-t294: none from a corner). */
+    finished() {
+      this.style = CombatType.MELEE;
     }
 
     start(npc, target) {
@@ -3029,10 +3059,9 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       }
       // No cast graphic: none of the capture's 45 casts shows 129 on him.
       const projectile = Projectile.createProjectile(
-        npc, target, FIRE_BLAST.projectile, FIRE_BLAST.start, FIRE_BLAST.end,
+        npc, target, FIRE_BLAST.projectile, SPELL_LAUNCH, spellLanding(npc, target),
         FIRE_BLAST.startHeight, FIRE_BLAST.endHeight
       ).withAngle(16).withProgress(64);
-      // Ours t2235/t2513: launched at 51, landing at 46 + 10 a tile (56 next to him, 66 a tile further).
       this.landing = projectile.getTiming().endCycleOffset;
       projectile.sendProjectile();
       const at = npc.getLocation();
@@ -3041,7 +3070,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
     hits(npc, target) {
       if (this.telekinetic) return [];
-      const delay = this.style === CombatType.MAGIC ? Projectile.ticksToLand(this.landing) : 0;
+      const delay = this.style === CombatType.MAGIC ? Math.floor(this.landing / CYCLES_PER_TICK) : 0;
       const hit = new PendingHit(npc, target, this, delay);
       hit.setTotalDamage(Math.min(AGRITH_MAX_HIT, hit.getTotalDamage()));
       if (this.style === CombatType.MAGIC) {
@@ -3059,33 +3088,60 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     }
   }
 
+  /**
+   * His last hitpoint, whatever took it: a blow, a spell, poison, recoil, Vengeance. He is his summoner's, so the
+   * summoner alone answers for it. The Wiki: Silverlight equipped and in melee distance, or his health is restored to 12.
+   */
   function handleAgrithNaarBeforeDeath(event) {
     const npc = event.npc;
-    if (!npc || npc.getId?.() !== NpcIdentifiers.AGRITH_NAAR) return;
-    const killer = event.killer ?? npc.getCombat?.().getKiller?.(false);
-    if (!killer || killer.isPlayer?.() !== true) return;
-    if (demonNpcs.get(killer) !== npc) return;
-    // The Wiki: Silverlight equipped and in melee distance as he loses his last hitpoints, whatever
-    // lands it (a spell or poison included), or his health is restored to 12.
-    const inMelee = api.core.CombatRange.canReach(npc, api.core.CombatFactory.MELEE_COMBAT, killer);
-    if (silverlightEquipped(killer) && inMelee) return;
+    if (npc?.getId?.() !== NpcIdentifiers.AGRITH_NAAR) return;
+    const player = npc.getOwner?.();
+    if (!player || demonNpcs.get(player) !== npc) return;
+    const armed = silverlightEquipped(player);
+    const inMelee = api.core.CombatRange.canReach(npc, api.core.CombatFactory.MELEE_COMBAT, player);
+    // Ours: one who falls with him has not beaten him.
+    const fallen = died(player) || player.getHitpoints() <= 0;
+    if (armed && inMelee && !fallen) return;
     npc.setHitpoints(DEMON_HP_ON_REGEN);
-    // Ours t2709: the player had stepped away as the blow landed. No capture has the unarmed case;
-    // it restores him without a message.
-    if (!inMelee) killer.sendMessage("Silverlight's power can't affect Agrith-Naar from this far away.");
     event.preventDeath = true;
+    if (fallen) return;
+    // Rev 243, e188f12e t267-t268 (in melee, another weapon): the message comes the tick after the blow. The user's
+    // capture t2709 has the other, the player having stepped away as the blow landed.
+    if (!armed) Scenes.later(player, 1, () => player.sendMessage("You can't kill Agrith-Naar except with Silverlight."));
+    else player.sendMessage("Silverlight's power can't affect Agrith-Naar from this far away.");
   }
 
-  function handleAgrithNaarDeath(event) {
-    const killer = event.killer;
-    const npc = event.npc;
-    if (!killer?.isPlayer?.() || !npc) return;
-    if (demonNpcs.get(killer) !== npc) return;
-    demonNpcs.delete(killer);
-    convertSilverlightToDarklight(killer);
-    setStage(killer, STAGE_KILLED);
+  /** Rev 243, e188f12e t294-t300: Darklight, stage 124 and the box come as he starts to fall, 5 ticks before he is gone. */
+  function handleAgrithNaarFalling({ npc }) {
+    if (npc?.getId?.() !== NpcIdentifiers.AGRITH_NAAR) return;
+    const player = npc.getOwner?.();
+    if (!player || demonNpcs.get(player) !== npc) return;
+    demonNpcs.delete(player);
+    // Killed since the blow (ours): stage 120 stays, and the room has him again.
+    if (died(player) || player.getHitpoints() <= 0 || player.isRegistered?.() === false) return;
+    convertSilverlightToDarklight(player);
+    setStage(player, STAGE_KILLED);
+    playTrack(player, MUSIC_THRONE_OF_THE_DEMON); // both, with the box
+    untold.add(player);
+    tellOfDarklight(player, staying(player));
+  }
+
+  /** Those who have still to be told what became of Silverlight. */
+  const untold = new WeakSet();
+
+  /**
+   * Another chat or window that is up as he falls (a level-up box, a bank) stays, with nothing under it. Ours: the boxes come once it
+   * is gone. For one who has left by then the journal says how to hear them (darklightRemoved).
+   */
+  function tellOfDarklight(player, there) {
+    if (!untold.has(player)) return;
+    if (!there()) { untold.delete(player); return; }
+    if (!free(player) || !Talks.clear(player)) { Scenes.later(player, 1, () => tellOfDarklight(player, there)); return; }
+    untold.delete(player);
     // Rsprox 572 tick 1419: this line is not in the transcript, and comes first.
-    Talks.show(killer, [new ItemStatementDialogue(0, DARKLIGHT_ITEM_ID, FINAL_BLOW_TEXT)], () => finishTalk(killer));
+    // The sword's own words take its place a tick later, with no continue (rev 243, e188f12e t295-t296, db1de8c7 t14467-t14468).
+    const box = Talks.show(player, [new ItemStatementDialogue(0, DARKLIGHT_ITEM_ID, FINAL_BLOW_TEXT)], () => finishTalk(player));
+    Scenes.later(player, 1, () => { if (Talks.going(player, box)) finishTalk(player); });
   }
 
   // ============================================================================
@@ -3155,12 +3211,13 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     if (!player || equipped || quest.getStage(player) !== STAGE_KILLED) return;
     if ((player.getEquipment().getItems() || []).some((item) => item?.getId?.() === DARKLIGHT_ITEM_ID)) return;
     // A death takes the sword off too: the talk is for one who is there to answer it.
-    if (taken(player) || chatboxOpen(player)) return;
+    if (!free(player) || !Talks.clear(player)) return;
     finishTalk(player);
   }
 
   /** The sword's words and the skill menus, which complete the quest. */
   function finishTalk(player) {
+    untold.delete(player);
     Talks.play(player, NpcIdentifiers.MATTHEW, PAGE, "summoning-agrith-naar-killing-agrith-naar");
   }
 
@@ -3215,6 +3272,18 @@ module.exports = function registerShadowOfTheStormQuest(api) {
         "<str>summoned Agrith-Naar, and I slew him with Silverlight.",
         "",
         "<col=ff0000>QUEST COMPLETE!</col>",
+      ];
+    }
+    if (stage >= STAGE_KILLED) {
+      // Ours: no capture opens it here. The Wiki: taking Darklight off brings the talk that completes the quest (darklightRemoved).
+      const worn = (player.getEquipment().getItems() || []).some((item) => item?.getId?.() === DARKLIGHT_ITEM_ID);
+      return [
+        ...RETURNED_STRUCK,
+        "<str>where he would be far more powerful! I assembled the",
+        "<str>surviving wizards, Fr. Badden, Fr. Reen and the golem, and we",
+        "<str>summoned Agrith-Naar, and I slew him with Silverlight.",
+        `${B}The demon's blood has turned ${R}Silverlight${B} into ${R}Darklight${B}. To learn`,
+        worn ? `${B}what else it has done, I should take ${R}Darklight${B} off.` : `${B}what else it has done, I should wield ${R}Darklight${B} and take it off.`,
       ];
     }
     if (stage >= STAGE_SUMMONED) {
@@ -3379,7 +3448,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   api.onZoneExit(UZER_ZONE, handleUzerExit);
   api.registerNpcCombatMethodProvider([NpcIdentifiers.AGRITH_NAAR], AgrithNaarCombat, { singleton: false });
   api.onNpcBeforeDeath(handleAgrithNaarBeforeDeath);
-  api.onNpcDeath(handleAgrithNaarDeath);
+  api.onNpcDeathAnimation(handleAgrithNaarFalling);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

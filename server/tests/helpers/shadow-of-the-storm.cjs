@@ -34,7 +34,10 @@ h.tick = (f) => {
   HitQueue.processAll(h.core.World.processCycle);
   const mine = [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player);
   h.core.World.updateLocalNpcs(f.player, mine);
-  for (const npc of mine) npc.setNeedsPlacement(false);
+  for (const npc of mine) {
+    npc.setNeedsPlacement(false);
+    npc.getMovementQueue().process();
+  }
 };
 h.ticks = (f, count) => { for (let i = 0; i < count; i++) h.tick(f); };
 const tick = (f, count = 1) => h.ticks(f, count);
@@ -69,6 +72,7 @@ function actor(t, { stage = 0, at: tile = UZER, items = () => [], worn = () => [
   spy("sendCameraMoveTo", () => { f.view.moved = true; });
   spy("sendCameraReset", () => { f.view.moved = false; });
   spy("sendChatboxInterface", (id) => f.boxes.push(id));
+  for (const name of ["sendInterfaceAnimation", "sendSong"]) spy(name, (...args) => f.calls.push({ tick: f.tick, name, args }));
   tick(f, 3);
   return f;
 }

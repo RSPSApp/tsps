@@ -587,7 +587,7 @@ test('Red Reef dives at 30, repairs through 32/34/36, surfaces at 38 and finishe
     assert.equal(h.quest.getStage(p), 30, 'the dive itself changes nothing (trr stays 30 until tick 1890)');
     assert.equal(p.varbits.get(19526), 1, 'the dive publishes player_diving');
     assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2837, 8922], 'the dive lands on the captured player tile');
-    // The_Red_Reef capture tick 1821: option_run 1->0 in the same tick as player_diving 0->1.
+    // rsprox 241/900144 tick 4664 (reviewer's reading): option_run 1->0 in the same tick as player_diving 0->1.
     assert.equal(p.running, false, 'the dive turns run off');
     assert.ok(p.log.some(([key]) => key === 'sendRunStatus'), 'the orb is sent off at the dive');
     const first = h.npcs.find(npc => npc.id === 15018 && !npc.removed);
@@ -689,8 +689,8 @@ test('Red Reef journal is the recorded page at 40 and crosses out the recorded h
 
 test('Red Reef seabed refuses the run orb with the recorded line; ashore it is left alone', () => {
   const h = harness('RedReef'), p = player();
-  // The_Red_Reef capture (rev 241, live world 425): orb click at tick 1946 at 2846,8940,1, the line at tick 1947.
-  p.moveTo(new core.Location(2846, 8940, 1));
+  // rsprox 241/900144 (reviewer's reading): orb click and the line in the same tick at 4815, 4820 and 4822, at 2846,8941,1.
+  p.moveTo(new core.Location(2846, 8941, 1));
   const on = { player: p, varpId: 173, value: 1, handled: false };
   h.emit('player:varp-transmit', on);
   assert.equal(on.handled, true);

@@ -378,8 +378,8 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   /**
-   * The run orb on the seabed: refused with a line and the orb stays off. The_Red_Reef capture
-   * (rev 241, live world 425): orb click at tick 1946 at 2846,8940,1, the line at tick 1947.
+   * The run orb on the seabed: refused with a line and the orb stays off. rsprox 241/900144 (the
+   * reviewer's reading): orb click and the line in the same tick at 4815, 4820 and 4822, at 2846,8941,1.
    */
   function refuseRunOnSeabed(event) {
     if (event.varpId !== RUN_VARP || event.handled || event.value === 0 || !inRedReefSeabed(event.player)) return;
@@ -886,8 +886,8 @@ module.exports = function registerRedReefQuest(api) {
       player.getArea().leave(player, false);
       player.moveTo(new Location(SEABED_DIVE_TILE.x, SEABED_DIVE_TILE.y, SEABED_DIVE_TILE.z));
       sendDiving(player, 1);
-      // The_Red_Reef capture tick 1821: player_diving 0->1 and option_run 1->0 together; surfacing
-      // (tick 1978) leaves run off until the player clicks the orb again (tick 2203).
+      // rsprox 241/900144 tick 4664 (the reviewer's reading): player_diving 0->1 and option_run 1->0
+      // together; surfacing (tick 4917) leaves run off until the orb is clicked ashore (tick 5712).
       if (player.isRunningReturn()) {
         player.setRunning(false);
         player.getPacketSender().sendRunStatus();

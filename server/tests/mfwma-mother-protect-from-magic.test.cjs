@@ -215,6 +215,6 @@ test("a change of Mother's protection turns the same NPC, keeping the player's t
   assert.equal(mother.getId(), 8429, "his Protect from Missiles form");
   assert.equal(PrayerHandler.isActivated(mother, PrayerHandler.PROTECT_FROM_MISSILES), true, "praying it");
   assert.equal(!!PrayerHandler.isActivated(mother, PrayerHandler.PROTECT_FROM_MELEE), false);
-  assert.equal(p.getCombat().getTarget(), mother, "still the same troll");
+  assert.ok(p.getCombat().getTarget() === mother, "still the same troll");
   assert.equal(mother.getHitpoints(), 200, "hitpoints kept");
 });

@@ -65,10 +65,11 @@ module.exports = function createMakingFriendsThrows(api, ctx) {
 
   const inSurface = (at) => at.getZ() === 0
     && at.getX() >= 2840 && at.getX() <= 2900 && at.getY() >= 3915 && at.getY() <= 3965;
-  // The town inside the fence (33219 at 2890,3948): the surface box without the coast and the ledge above Weiss to its
-  // north (Ours: the fence's line), and east of the fence's gap (squeezeThroughFence counts x 2865 and below as
-  // outside: the approach the player squeezes in from).
-  const insideFence = (at) => inSurface(at) && at.getY() < 3947 && at.getX() >= 2866;
+  // The town inside the fence (33219 at 2890,3948): the surface box south of y 3947. By the server's collision the town
+  // is one walkable area (x 2850-2893, y 3918-3949; the broken fence at 2865/2866,3938 blocks only its own step, and
+  // the town runs on around it west of x 2866), and the ledge above Weiss outside it has no tile south of 3947. Ours:
+  // the town's 36 northernmost tiles (y 3947-3949, between ledge tiles on the same rows) count as outside.
+  const insideFence = (at) => inSurface(at) && at.getY() < 3947;
   const inCave = (at) => at.getZ() === 0
     && at.getX() >= 2690 && at.getX() <= 2760 && at.getY() >= 5760 && at.getY() <= 5840;
   // Between the western and eastern shore crossings (main file CAVE_CROSSINGS).

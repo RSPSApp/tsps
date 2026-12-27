@@ -127,8 +127,8 @@ test("a rock landing on a player standing in the mid-water piece knocks them out
   assert.equal(h.stage(f), 65, "the way in is the fence again, nothing more is lost");
 });
 
-// Review of #10634: a player who logs out while sneaking through the town and back in there is still under fire; one who logs
-// in above Weiss, outside the fence, is not.
+// Review of #10634: a player who logs out while sneaking through the town and back in there is still under fire, west of the
+// broken fence too; one who logs in on the ledge above Weiss, outside the fence, is not.
 test("a relog inside the town keeps the trolls throwing; a login above Weiss does not start them", async (t) => {
   const f = h.actor(t, { stage: 50, at: [2870, 3930, 0], done: [] });
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
@@ -136,17 +136,19 @@ test("a relog inside the town keeps the trolls throwing; a login above Weiss doe
   assert.ok(f.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), "a throw is marked");
   assert.deepEqual(tile(f), ABOVE_WEISS, "and it knocks the player out of Weiss");
   await finishTalk(f);
-  const g = h.actor(t, { stage: 50, at: ABOVE_WEISS, done: [] });
-  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
-  h.ticks(g, 20);
-  assert.ok(!g.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), "nothing is thrown outside the fence");
-  // West of the fence line (squeezeThroughFence counts x 2865 and below as outside), on the approach the player
-  // squeezes in from: no throw either.
-  for (const at of [[2860, 3938, 0], [2864, 3938, 0]]) {
+  // The ledge above Weiss, outside the town: no throw.
+  for (const at of [ABOVE_WEISS, [2858, 3952, 0], [2860, 3949, 0]]) {
+    const g = h.actor(t, { stage: 50, at, done: [] });
+    h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+    h.ticks(g, 40);
+    assert.ok(!g.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), `nothing is thrown at ${at}, above Weiss`);
+  }
+  // The town runs on west of the broken fence's tile, around it (the fence blocks only its own step): thrown at there too.
+  for (const at of [[2864, 3938, 0], [2860, 3931, 0]]) {
     const w = h.actor(t, { stage: 50, at, done: [] });
     h.PM.emitPlayerLogin({ player: w.player, username: w.player.getUsername() });
-    h.ticks(w, 40);
-    assert.ok(!w.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), `nothing is thrown at ${at}, west of the fence`);
+    for (let i = 0; i < 40 && !w.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615); i++) h.tick(w);
+    assert.ok(w.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), `a throw is marked at ${at}, in the town west of the fence`);
   }
 });
 

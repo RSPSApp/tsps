@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Status effects",
+  "note": "2026-12-26, branch fix/suqah-ice-barrage: Suqah 787 on Lunar Isle casts its ice barrage in one attack of eight (rsprox 241/911550, 241/911554, 243/975051 and one more: 49 casts to 344 melee attacks). It hits 10 and freezes for 8 ticks, splashes on a player still frozen or immune, and Protect from Magic stops it. The Wiki's Water Wave is not built, as no recording has one, and whether 793 casts is open. Checked by server/tests/suqah-ice-barrage.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Suqah.plugin.js",
+    "server/tests/suqah-ice-barrage.test.cjs"
+  ]
+}

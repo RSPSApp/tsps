@@ -17,6 +17,7 @@
  */
 const Common = require("./Common.GridMaster");
 const League = require("../league/Common.LeagueMode");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const { weapons } = Common.DATA;
 
@@ -47,10 +48,7 @@ function struck(tile, mobile, reach = 1) {
 /** A hit of `damage`, `attacker`'s as far as it takes hitpoints. */
 function hurt(attacker, victim, damage) {
   const { HitDamage, HitMask } = ctx.core;
-  const hit = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker);
-  // A player's death names the killer as the blow lands, before onApplied.
-  if (victim.isNpc()) hit.onApplied((dealt) => victim.getCombat().addDamage(attacker, dealt));
-  else victim.getCombat().addDamage(attacker, Math.min(damage, victim.getHitpoints()));
+  const hit = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker).markCreditsSource();
   victim.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
@@ -199,7 +197,7 @@ let lingeringLightning = null;
 function passive({ attacker, target, hit }, call = callLightning, random = Math.random) {
   if (!target || !ctx.playing(attacker) || hit.getCombatMethod() === lingeringLightning) return;
   if (!hit.isAccurate() || hit.getCombatType() !== ctx.core.CombatType.MELEE) return;
-  const weapon = attacker.getEquipment().get(ctx.core.Equipment.WEAPON_SLOT)?.getId?.();
+  const weapon = attackWeaponId(hit, attacker);
   if (weapon === objId(weapons.khopesh.item) && random() < weapons.khopesh.chance) call(attacker, target, "passive");
 }
 

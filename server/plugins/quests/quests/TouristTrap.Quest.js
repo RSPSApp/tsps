@@ -689,6 +689,7 @@ module.exports = function registerTouristTrapQuest(api) {
     scrollItemZoom: SCROLL_DART_ZOOM,
     scrollItemPosition: SCROLL_DART_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     otherRewards: [
       "Desert Mining Camp Access",
       "Ability to make Throwing Darts",

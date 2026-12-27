@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Recruitment Drive",
-  "note": "2026-12-24, branch review/recruitment-drive-r2: a crossing holds the player to its tenth tick: they turn onward the tick after the last tile, and a click up to then does nothing (rsprox.com 413f63545a9a43f68cd884ee46c17681 t984-994, 832af650e6ca474db5aba69fa37c5778 t5426-5438, t5441-5451 and t5550-5569). Before, they were let go as the walk ended."
-}

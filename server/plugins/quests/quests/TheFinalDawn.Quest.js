@@ -967,7 +967,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /**
    * Captured ground loot inside the Janus house; the purse appears upstairs. It lies where the player can take it:
-   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open.
+   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open. It is the player's
+   * alone and stays (rsprox 232/3128 t980: 65534 ticks); the street's house has an ordinary knife as well (t941).
    */
   function ensureSafehouseLoot(player) {
     const stage = quest.getStage(player);
@@ -992,7 +993,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
         (held(player, COIN_PURSE_ITEM) || held(player, EMPTY_COIN_PURSE_ITEM) || held(player, SANDY_COIN_PURSE_ITEM))) continue;
       const tile = new Location(entry.x, entry.y, entry.z);
       if (manager.getGroundItem?.(player.getUsername(), entry.itemId, tile, area)) continue;
-      placed.push(manager.registerLocation(player, new Item(entry.itemId, 1), tile));
+      const options = { goesGlobal: false, despawnDelay: 65534 };
+      placed.push(Scenes.prop(manager.registerLocation(player, new Item(entry.itemId, 1), tile, area, options)));
     }
   }
 
@@ -2640,13 +2642,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
         spawnCultistWave(player);
         return;
       }
-      if (stage === STAGE_WAVES) spawnCultistWave(player);
-      if (stage === STAGE_ENNIUS) {
-        // A death or a logout during the fight leaves no Ennius: going back in starts it again.
+      // Left in the middle of it (a death, a teleport): going back in takes the assault up again.
+      if (stage > STAGE_CRYPT) {
         fadePulse(player);
-        openCryptScene(player);
-        syncTracked(player, "ennius-boss", null);
-        spawnEnnius(player);
+        player.moveTo(new Location(1331, 9353, 2));
+        resumeAssault(player);
       }
     }
   }
@@ -2979,26 +2979,66 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return npc;
   }
 
+  const CRYPT_HALL = [1300, 1343, 9340, 9385, 2];
+
   function openCryptScene(player) {
     if (Scenes.get(player)) return;
-    const scene = Scenes.open(player, "crypt-assault", [[1300, 1343, 9340, 9385, 2]]);
+    const scene = Scenes.open(player, "crypt-assault", [CRYPT_HALL]);
     for (const [id, x, y, face] of CRYPT_SCENE_LOCS) Scenes.loc(scene, { id, x, y, z: 2, face });
+  }
+
+  /**
+   * The assault from where the quest stands, for a player in the hall (back through the entrance, or logged in there): the
+   * wave they were on, the fight with Ennius, or the talk after either, which leads on. Ours: no recording leaves it.
+   */
+  function resumeAssault(player) {
+    const stage = quest.getStage(player);
+    openCryptScene(player);
+    if (stage === STAGE_WAVES) {
+      // By name, over every NPC: one left from before a login has the earlier Player for its owner.
+      const username = player.getUsername?.();
+      removeCultists(api.getWorld()?.getNpcs?.(), (owner) => owner === player || (username && owner?.getUsername?.() === username));
+      spawnCultistWave(player);
+    } else if (stage === STAGE_WAVES_END) {
+      play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
+    } else if (stage === STAGE_ENNIUS) {
+      syncTracked(player, "ennius-boss", null);
+      spawnEnnius(player);
+    } else if (stage === STAGE_ENNIUS_DEAD) {
+      play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
+    }
+  }
+
+  function inCryptHall(player) {
+    const at = player.getLocation();
+    const [minX, maxX, minY, maxY, z] = CRYPT_HALL;
+    return at.getZ() === z && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+  }
+
+  /** The cultists among `npcs` whose owner is the player's: one left over would keep their wave from coming again. */
+  function removeCultists(npcs, owns) {
+    for (const npc of [...(npcs ?? [])]) {
+      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
+    }
   }
 
   const WAVE_COMPOSITION = [
     [4, 0], [3, 0], [2, 1], [2, 2], [3, 2], [2, 2],
   ];
 
+  // rsprox 1162 (9590-9660) and 3128 (2273-2447): the first wave stands in the hall, the later ones come in by its
+  // south way, wherever the player is.
+  const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
+  const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
+
   function spawnCultistWave(player) {
     if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
     const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
-    const tile = player.getLocation();
-    for (let i = 0; i < melee; i++) {
-      spawnSceneNpc(player, { id: CULTIST_MELEE_ID, x: tile.getX() + 1 + (i % 2), y: tile.getY() + Math.floor(i / 2), z: tile.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
-    }
-    for (let i = 0; i < ranged; i++) {
-      spawnSceneNpc(player, { id: CULTIST_RANGED_ID, x: tile.getX() - 1 - (i % 2), y: tile.getY() + Math.floor(i / 2), z: tile.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
+    const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
+    for (let i = 0; i < melee + ranged; i++) {
+      const [x, y] = tiles[i % tiles.length];
+      spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
   }
 
@@ -3049,6 +3089,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [56662, 1334, 9358], [56662, 1335, 9358], [56662, 1336, 9358], [56662, 1337, 9358], // vmq4_crypt_ennius_itzla_blockage
     [26209, 1335, 9359], [26209, 1336, 9359], // invisible_type8_blocking
   ];
+
+  /** 1162 ticks 9834-9865: once he has fallen the fires are out, and the player walks north over 1336,9358 and 1336,9359. */
+  function openEnniusArena(player) {
+    const scene = Scenes.get(player);
+    if (!scene) return;
+    const closing = new Set(ENNIUS_ARENA_LOCS.map(([id]) => id));
+    for (const object of scene.locs.filter((loc) => closing.has(loc.getId()))) {
+      scene.locs.splice(scene.locs.indexOf(object), 1);
+      api.core.ObjectManager.deregister(object, true);
+    }
+  }
 
   function spawnEnnius(player) {
     if (tracked(player, "ennius-boss")) return;
@@ -3158,6 +3209,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (npcId === ENNIUS_BOSS_ID) {
       if (stage !== STAGE_ENNIUS) return;
       syncTracked(player, "ennius-boss", null);
+      openEnniusArena(player);
       setStage(player, STAGE_ENNIUS_DEAD);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
       return;
@@ -3524,7 +3576,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     ensureSafehouseTopObjects(player);
     syncNeypotzliCheckpoint(player);
     syncQuestVarbits(player);
-    if (quest.getStage(player) === STAGE_WAVES) spawnCultistWave(player);
+    // Out of the hall the assault waits for them at the entrance.
+    if (quest.getStage(player) >= STAGE_WAVES && quest.getStage(player) < STAGE_DESCEND && inCryptHall(player)) resumeAssault(player);
     if (quest.getStage(player) === STAGE_METZLI && inMetzliChamber(player)) beginMetzliFight(player);
     if (quest.getStage(player) === STAGE_QUEEN_CAM && inInterrogationZone(player)) resumeInterrogation(player);
     if (quest.getStage(player) === STAGE_TRAVEL && inInterrogationZone(player)) handleInterrogationZoneEnter({ player });
@@ -3551,11 +3604,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     clearSafehouseLoot(player);
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
-    // The next login starts the crypt's wave again (handleLogin).
+    // A login in the hall, or the entrance, starts the crypt's wave again (resumeAssault).
+    // Their own NPCs only: this runs at every logout, whoever leaves.
     const world = api.getWorld();
-    for (const npc of [...(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.() ?? [])]) {
-      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && npc.getOwner?.() === player) api.removeNpc(npc);
-    }
+    removeCultists(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.(), (owner) => owner === player);
   }
 
   function buildJournal(player, questHandle) {

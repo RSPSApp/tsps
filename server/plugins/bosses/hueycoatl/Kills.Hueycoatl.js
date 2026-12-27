@@ -86,10 +86,12 @@ function fightOf(npc) {
 
 /**
  * Reflected damage (Demonic Pacts' Thorns and shield reflect, a recoil ring, Vengeance) comes as
- * damage, not a hit: the same parts take nothing of it.
+ * damage, not a hit: the same parts take nothing of it. So does a thrall's: on the beaten head, which is
+ * kept at 1 hitpoint, it would become the last hit in the place of the one that beat it (Death Charge).
  */
 function reflectedDamage({ target, hit }) {
-  if (!hit?.isReflected?.() || hit.getDamage() <= 0) return;
+  if (!hit || hit.getDamage() <= 0) return;
+  if (!hit.isReflected?.() && target?.getId?.() !== Shared.NPC.HEAD_DEFEATED) return;
   const fight = fightOf(target);
   if (fight && takesNothing(target, fight)) hit.setDamage(0);
 }
@@ -179,7 +181,7 @@ function describe(drop) {
   return drop.amount > 1 ? `${drop.amount.toLocaleString("en-US")} x ${itemName(drop.itemId)}` : itemName(drop.itemId);
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   api.emitCustomEvent("npc-drops:ground-options", request);

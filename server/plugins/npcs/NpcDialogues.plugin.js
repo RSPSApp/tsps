@@ -183,17 +183,27 @@ function platformForm(first, second, mobile) {
 /** The address words the wiki templates use for each gender. */
 const MALE_ADDRESS_WORDS = new Set([
   "he", "him", "his", "himself", "sir", "sirrah", "mister", "master", "milord", "lord", "lad", "laddie", "man", "men", "boy", "boys",
-  "brother", "fellow", "fella", "chap", "guy", "prince", "strongman", "craftsman", "monsieur",
+  "brother", "fellow", "fella", "chap", "guy", "prince", "strongman", "craftsman", "salesman", "fisherman", "monsieur",
 ]);
 const FEMALE_ADDRESS_WORDS = new Set([
   "she", "her", "hers", "herself", "madam", "madame", "ma'am", "m'am", "miss", "lady", "milady", "m'lady", "mistress", "lass", "lassie",
-  "woman", "women", "girl", "girls", "gal", "sister", "princess", "strongwoman", "craftswoman",
+  "woman", "women", "girl", "girls", "gal", "sister", "princess", "strongwoman", "craftswoman", "saleswoman", "fisherwoman",
 ]);
+
+/**
+ * Gendered only as a whole alternative ("[king/queen/ruler]"): in a longer one they are someone's title ("Queen Zyanyi Arkan").
+ * Kevin and Lisa: "Aren't ye Toothless [Kevin/Lisa/Riley]?", a Mos Le'Harmless pirate, in the order of his page's "[lad/lass/kid]".
+ */
+const WHOLE_WORDS = new Map([["king", "male"], ["queen", "female"], ["kevin", "male"], ["lisa", "female"]]);
+/** What a man is called where the other word has no gender of its own: "[love/pal]" ("Hey, whatever pal.", RSProx 3024), "[mate/darling]". */
+const PAL = /^(?:pal|mate)$/i;
 
 /** The gender an alternative addresses, or null when it addresses neither or both. */
 function genderedForm(text) {
-  // "He's", "Sir's": the word without its ending.
-  const words = (String(text).toLowerCase().match(/[a-z']+/g) ?? []).map((word) => word.replace(/'s$/, ""));
+  const whole = WHOLE_WORDS.get(String(text).toLowerCase());
+  if (whole) return whole;
+  // "He's", "Sir's", "he'll": the word without its ending.
+  const words = (String(text).toLowerCase().match(/[a-z']+/g) ?? []).map((word) => word.replace(/'(?:s|ll)$/, ""));
   const male = words.some((word) => MALE_ADDRESS_WORDS.has(word));
   const female = words.some((word) => FEMALE_ADDRESS_WORDS.has(word));
   return male === female ? null : male ? "male" : "female";
@@ -203,7 +213,10 @@ function genderedForm(text) {
 function pickAlternative(parts, name, pronouns) {
   if (parts.some((part) => PLAYER_NAME_ALTERNATIVE.test(part))) return name ?? null;
   const forms = parts.map((part) => ({ text: part, gender: genderedForm(part) }));
-  if (!forms.some((form) => form.gender)) return null;
+  if (!forms.some((form) => form.gender)) {
+    if (parts.length !== 2 || !parts.some((part) => PAL.test(part))) return null;
+    return parts.find((part) => PAL.test(part) !== (pronouns === 1));
+  }
   const wanted = pronouns === 0 ? "male" : pronouns === 1 ? "female" : null;
   const match = forms.find((form) => form.gender === wanted) ?? forms.find((form) => !form.gender);
   return (match ?? forms[0]).text;

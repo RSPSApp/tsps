@@ -235,3 +235,38 @@ test('a new fight starts Plant-Based Diet over', (t) => {
   World.fixDice(player, boss, [20]);
   assert.ok(kill(player, boss).includes('Plant-Based Diet'));
 });
+
+const experienceOf = (player) => Object.values(core.Skill).filter((skill) => typeof skill?.getIndex === 'function').reduce((sum, skill) => sum + player.getSkillManager().getExperience(skill), 0);
+
+/** One attack of a weapon on an awake flower of the farming Hespori: the splats that landed, what the flower has left and the experience. */
+function attackFlower(t, { weapon, damages, special }) {
+  const player = World.player(t, CAVE);
+  fight(player);
+  const flower = flowers(player)[0];
+  World.wear(player, ...weapon);
+  const dice = [...damages];
+  t.mock.method(core.CombatFactory, 'getHitDamage', () => new core.HitDamage(dice.shift() ?? 0, core.HitMask.RED));
+  if (special) World.armSpecial(player);
+  const landed = [];
+  const execute = core.CombatFactory.executeHit;
+  t.mock.method(core.CombatFactory, 'executeHit', function (hit) { if (hit.getTarget() === flower) landed.push(hit.getHits().map((splat) => splat.getDamage())); return execute.apply(this, arguments); });
+  const before = experienceOf(player);
+  player.getCombat().attack(flower);
+  assert.ok(World.until(() => flower.getHitpoints() <= 0, 40), 'the flower died');
+  World.tick(3);
+  const result = { landed, left: flower.getHitpoints(), experience: experienceOf(player) - before };
+  return result;
+}
+
+test('an ordinary flower takes the attack once, whatever the number of splats or a miss, and the experience is that of one splat', (t) => {
+  const single = attackFlower(t, { weapon: ['DRAGON_DAGGER'], damages: [5] });
+  assert.deepEqual(single.landed, [[10]]);
+  const missed = attackFlower(t, { weapon: ['DRAGON_DAGGER'], damages: [0] });
+  assert.deepEqual(missed, single, 'a missed splat behaves as before: the flower still dies to it');
+  const stabs = attackFlower(t, { weapon: ['DRAGON_DAGGER'], damages: [5, 5], special: true });
+  assert.deepEqual(stabs, { landed: [[10, 0]], left: 0, experience: single.experience });
+  const missedFirst = attackFlower(t, { weapon: ['DRAGON_DAGGER'], damages: [0, 5], special: true });
+  assert.deepEqual(missedFirst, stabs, 'the first splat missing changes nothing');
+  const slices = attackFlower(t, { weapon: ['DRAGON_CLAWS'], damages: [3, 3, 3, 3], special: true });
+  assert.deepEqual(slices, { landed: [[10, 0, 0, 0]], left: 0, experience: single.experience });
+});

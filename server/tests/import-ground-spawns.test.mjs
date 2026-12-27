@@ -70,7 +70,7 @@ test("rows listed under the Wiki's Scenery object spawns heading are never groun
  assert.equal(result.report.counts["scenery-object-spawn"],1);
 });
 test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
- const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
+ const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Bronze axe",id:1351,x:1683,y:2975,members:true}),
   row({page:"Wine of Zamorak",id:245,x:3018,y:10353,members:true}),
   row({page:"Tinderbox",id:590,x:3280,y:5347,members:true,location:"[[Chambers of Xeric]]"})];
  const result=importSpawns(source(owned),[]);
@@ -89,6 +89,11 @@ test("Scrambled!'s hammer, saw and second plank are world spawns the importer wr
  assert.equal(result.report.counts.added,3);
  assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),
   [[2347,1207,3108,100,true],[8794,1212,3093,100,true],[960,1238,3076,100,true]]);
+});
+test("the knife in The Final Dawn's house is a world spawn the importer writes",()=>{
+ // rsprox 232/3128 (a normal world) adds it at tick 941, nobody's, at stage 11: before the quest brings the player to the house.
+ const result=importSpawns(source([row({page:"Knife",id:946,x:1646,y:3095,members:true})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),[[946,1646,3095,100,true]]);
 });
 test("known owners/instances deferred without banning every quest region",()=>{
  const result=importSpawns(source([row({id:560,x:2500,y:2967,page:"Death rune"}),

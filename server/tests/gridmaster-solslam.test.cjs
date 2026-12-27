@@ -85,17 +85,20 @@ test("Sol Slam and the khopesh's bolt count towards a kill only as far as they t
   t.mock.method(DamageFormulas, "calculateMaxMeleeHit", () => 200);
   t.mock.method(World, "sendLocalGraphics", () => {});
   t.mock.method(Math, "random", () => 0.5);
+  let safe = null; // the NPC whose hits do 0, as an immunity does it
+  PluginManager.createApi("SolSlamCreditTest").onCustomEvent("combat:damage-apply", ({ target, hit }) => { if (target === safe) hit.setDamage(0); });
   const attacks = { slam: (player) => Weapons.solSlam(player, () => 0.5), bolt: (player, victim) => Weapons.callLightning(player, victim, "passive") };
   for (const [name, start] of Object.entries(attacks)) {
     for (const [hitpoints, prevent, expected] of [[80, false, 50], [20, false, 20], [80, true, 0]]) {
       const victim = npc(t, 3201, 3200, hitpoints);
       const player = slammer(t, [victim]);
-      if (prevent) t.mock.method(victim, "decrementHealth", (hit) => { hit.setDamage(0); return hit; });
+      safe = prevent ? victim : null;
       const credit = [];
-      t.mock.method(victim.getCombat(), "addDamage", (from, damage) => credit.push([from === player, damage]));
+      t.mock.method(victim.getCombat(), "addDamage", (from, damage) => { if (damage > 0) credit.push([from === player, damage]); }); // a 0 is ignored
       start(player, victim);
       for (let i = 0; i < 5; i++) tick(victim);
-      assert.deepEqual(credit, [[true, expected]], `${name}, ${hitpoints} hitpoints${prevent ? ", nothing taken" : ""}`);
+      assert.equal(hitpoints - victim.getHitpoints(), expected);
+      assert.deepEqual(credit, expected > 0 ? [[true, expected]] : [], `${name}, ${hitpoints} hitpoints${prevent ? ", nothing taken" : ""}`);
     }
   }
 });

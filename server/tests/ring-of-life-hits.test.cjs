@@ -278,6 +278,41 @@ test('a hit for 0 does it for a wearer already that low (Wiki: Passive effect)',
   saved();
 });
 
+test("a monster's hit that Dinh's bulwark on Block takes to 0 is a hit for 0; one called off, or a bleed's, is not", (t) => {
+  const { bossHit } = plugin('minigames/toa/Shared.TombsOfAmascut');
+  const onBlock = () => {
+    it = fresh(t, HERE, 'RING_OF_LIFE', 'DINHS_BULWARK');
+    it.setFightType(core.FightType.BULWARK_BLOCK);
+    World.tick(8);
+    it.setHitpoints(9);
+  };
+  const landed = [];
+  api.onCustomEvent('combat:hit-landed', ({ target, hit }) => { if (target === it) landed.push(hit.getDamage()); });
+  for (const [name, hit, saves] of [
+    ['cut as it lands', () => queue(red(1).markMonsterHit()), true],
+    ['cut as it is dealt', () => assert.equal(bossHit(it, 1), 0), true],
+    ["a monster's attack", () => {
+      const npc = monster(t, 'GUARD');
+      it.getCombat().getHitQueue().addPendingHit(new core.PendingHit(npc, it, core.CombatFactory.getMethod(npc),
+        { delay: 1, rollAccuracy: false, damage: 1 }), core.World.getProcessCycle() + 1);
+    }, true],
+    ['called off', () => {
+      const hit = red(20).markMonsterHit();
+      queue(hit);
+      hit.cancel();
+    }, false],
+    ["a boss's bleed", () => assert.equal(bossHit(it, 1, { carried: true }), 0), false],
+  ]) {
+    onBlock();
+    hit();
+    landed.length = 0;
+    World.tick();
+    assert.deepEqual([landed, it.getHitpoints(), it.isTeleportingReturn()], [[0], 9, saves], name);
+    if (saves) saved();
+    else notSaved();
+  }
+});
+
 /**
  * The wearer, left on 9 Hitpoints, strikes the boss down on a tick on which one of its own hits waits for them.
  * `twice`: the first time only starts its last phase. `landed`: what its hits did to them from then on.
@@ -482,8 +517,14 @@ test("nor do a boss's own: Yama's burn, Akkha's, Zebak's bleed, Araxxor's venom,
   const { AkkhaRoom } = plugin('minigames/toa/Akkha.TombsOfAmascut')._test;
   const { ZebakRoom } = plugin('minigames/toa/Zebak.TombsOfAmascut')._test;
   const bleeding = { bleeding: new Map(), maxHit: (amount) => amount };
+  const burning = Object.assign(Object.create(AkkhaRoom.prototype), { fires: new Map(), isStarted: () => true, later: (_, act) => act(),
+    challengePlayers: (who = () => true) => [it].filter(who), damageFactorPastCap: () => 1 });
   for (const [name, start] of [
-    ["Akkha's burn", () => AkkhaRoom.prototype.burn.call({ affected: () => true, later: (_, act) => act(), challengePlayers: () => [] }, it, 99)],
+    ["Akkha's burn", () => {
+      const fire = new Set([it]);
+      burning.fires.set(it, fire);
+      burning.burn(it, fire, 5); // the last of its five flames
+    }],
     ["Zebak's bleed", () => {
       bleeding.bleeding.set(it, { until: Infinity, moved: true });
       ZebakRoom.prototype.tickBleeding.call(bleeding, [it]);

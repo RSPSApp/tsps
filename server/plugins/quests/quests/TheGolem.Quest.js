@@ -1281,6 +1281,7 @@ module.exports = function registerTheGolemQuest(api) {
     ],
     // Jingle 152 and the statuette at zoom 400 on 78,126, in all four runs (rsprox.com db46b082 tick 1564).
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: STATUETTE_ITEM_ID,
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: [78, 126],

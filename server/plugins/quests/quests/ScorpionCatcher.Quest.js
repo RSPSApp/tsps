@@ -600,6 +600,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: 6625, label: "Strength" }],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     scrollItemId: ItemIdentifiers.SCORPION_CAGE_2,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

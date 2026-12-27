@@ -16,8 +16,10 @@
  *
  * The customer requests and hand-in lines are the generated npc-dialogues.json records. The
  * Varlamore Envoy is only requested once The Depths of Despair is complete (the Wiki: it is
- * obtained during that quest, then normally available in the Library); while that quest's own
- * Galana search is active the shelf is left to the quest.
+ * obtained during that quest, then normally available in the Library). Its shelf gives it from the
+ * moment Galana names it, and it stands in the layout like the other books: the 40 shelves searched in
+ * rsprox.com 8d60194028b5415c94bb8c95f77d07ad (ticks 568-884), with the Envoy and Ricktor's
+ * Diary 7 on two of them, fit one layout of RuneLite's data and no other.
  *
  * Help (the customers' second option) starts the request directly, and Talk-to with the requested
  * book in the inventory hands it in. Biblia names the floor and bay of the requested book from the
@@ -28,7 +30,8 @@
  *
  * The empty-shelf line and the search animation are the live ones (846/207,
  * human_pickuptable); RuneLite detects an empty shelf from "You don't find anything useful
- * here." The found item box follows the format the Bear Your Soul shelf search already uses.
+ * here." The line, or the book with its item box, comes the tick after the animation (8d601940 ticks
+ * 570-571 and 586-587). A dropped library book is gone (the same, ticks 896 and 899; Wiki: Varlamore Envoy).
  */
 
 const LIBRARY = require("./data/arceuus-library.json");
@@ -56,18 +59,21 @@ const STAIRS_DOWN = new Set([27852, 27855, 27856]);
 const FLOOR_NAMES = ["bottom", "middle", "top"];
 /** The Arceuus church beside the library has the same stairs (rsprox 1702 ticks 738-773: no prompt). */
 const CHURCH_ZONE = { minX: 1678, maxX: 1710, minY: 3780, maxY: 3805, levels: [0, 1, 2] };
-// The central room sits between the two north-south shelf lines; the bays are the four corners.
-const CENTRE = { x: 1632.5, y: 3807.5, halfWidth: 7, halfHeight: 7 };
+// The central area is the square of shelves around the middle, 1625-1640 by 3800-3815: Galana calls the shelf at 1632,3800,2
+// "top floor, central area" (rsprox.com d174517363d44f45a4cc72e23763a6b9 ticks 1831 and 1987). The bays are the four corners.
+const CENTRE = { x: 1632.5, y: 3807.5, halfWidth: 7.5, halfHeight: 7.5 };
 const BIBLIA_FLOOR_PLACEHOLDER = "[bottom/middle/top] floor, [central area/north-eastern bay/south-eastern bay/south-western bay/north-western bay]";
 const BOOK_HINT_PLACEHOLDER = "[book]";
 const HELPING_CONDITION = "If the player is helping NPCs find books in the Arceuus Library:";
 const VARLAMORE_ENVOY = 21756;
 const DEPTHS_OF_DESPAIR = "the_depths_of_despair";
 const DEPTHS_GALANA_STAGE = 3;
+const DEPTHS_COMPLETE_STAGE = 9;
 
 const LIBRARY_ZONE = { minX: 1600, maxX: 1665, minY: 3780, maxY: 3835, levels: [0, 1, 2] };
 const SEARCH_ANIMATION = 832;
 const SEARCH_ANIMATION_DELAY = 15;
+const SEARCH_TICKS = 1;
 const EMPTY_MESSAGE = "You don't find anything useful here.";
 const RESET_MESSAGE = "<col=ef1020>You hear the shifting of books due to a mysterious force...or are you just hearing things?</col>";
 const RESET_MIN_MINUTES = 80;
@@ -91,6 +97,8 @@ let bookIds = new Set();
 let bookcasesByPoint = new Map();
 let arrangement = null;
 let nextResetAt = 0;
+/** Player -> the game cycle of their search that has not been answered yet. */
+const searches = new WeakMap();
 
 const isCustomer = (npcId) => CUSTOMERS.has(npcId);
 
@@ -121,7 +129,12 @@ function questStage(player, key) {
 }
 
 function depthsComplete(player) {
-  return (questStage(player, DEPTHS_OF_DESPAIR) ?? 0) >= 9;
+  return (questStage(player, DEPTHS_OF_DESPAIR) ?? 0) >= DEPTHS_COMPLETE_STAGE;
+}
+
+/** Whether the Envoy can be taken from its shelf: once Galana has named it. */
+function canTakeEnvoy(player) {
+  return (questStage(player, DEPTHS_OF_DESPAIR) ?? 0) >= DEPTHS_GALANA_STAGE;
 }
 
 function requestOf(player) {
@@ -164,9 +177,15 @@ function bookAt(location) {
   return null;
 }
 
-function foundText(itemId) {
+function foundText(itemId, outcome = "You take a copy.") {
   const book = LIBRARY.books.find((entry) => entry.itemId === itemId);
-  return `You find:<br><col=00007f>${book?.description ?? "a book"}</col><br>You take a copy.`;
+  return `You find:<br><col=00007f>${book?.description ?? "a book"}</col><br>${outcome}`;
+}
+
+function showBook(player, itemId, outcome) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ItemStatementDialogue(0, itemId, foundText(itemId, outcome)),
+  ));
 }
 
 function later(player, ticks, action) {
@@ -184,27 +203,53 @@ function search(event) {
   const { player } = event;
   const location = event.location ?? player.getLocation();
   if (!inLibrary(location)) return false;
-  // The Depths of Despair's Galana step owns its assigned shelf while it is active.
-  if (questStage(player, DEPTHS_OF_DESPAIR) === DEPTHS_GALANA_STAGE) return false;
 
   event.handled = true;
+  // A second click before the first has been answered is no second search: it would take a second copy.
+  const cycle = core.World?.getProcessCycle?.() ?? 0;
+  if (cycle - searches.get(player) <= SEARCH_TICKS) return true;
+  searches.set(player, cycle);
   const book = bookAt(location);
   player.performAnimation?.(new core.Animation(SEARCH_ANIMATION, SEARCH_ANIMATION_DELAY));
-  if (book == null || (book === VARLAMORE_ENVOY && !depthsComplete(player))) {
-    player.sendMessage(EMPTY_MESSAGE);
-    return true;
-  }
-  if (player.getInventory().isFull()) {
-    player.getInventory().full();
-    return true;
-  }
-  later(player, 1, () => {
-    player.getInventory().adds(book, 1);
-    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-      new core.ItemStatementDialogue(0, book, foundText(book)),
-    ));
+  const from = { ...pointOf(player.getLocation()), ...whereabouts(player) };
+  later(player, SEARCH_TICKS, () => {
+    searches.delete(player);
+    if (!stillSearching(player, from)) return;
+    if (book == null || (book === VARLAMORE_ENVOY && !canTakeEnvoy(player))) {
+      player.sendMessage(EMPTY_MESSAGE);
+      return;
+    }
+    const inventory = player.getInventory();
+    // The Envoy's two refusals are the quest's transcript's; the Wiki has none for the other books.
+    if (book === VARLAMORE_ENVOY && inventory.contains(book)) return showBook(player, book, "You already have a copy.");
+    if (inventory.isFull()) return book === VARLAMORE_ENVOY ? showBook(player, book, "You don't have room to take a copy.") : inventory.full();
+    inventory.adds(book, 1);
+    showBook(player, book);
   });
   return true;
+}
+
+/** What a tile does not tell: a teleport back onto it, and a private copy of it. */
+const whereabouts = (player) => ({ teleports: player.getTeleportSerial?.(), area: player.getPrivateArea?.() ?? null });
+
+/** Ours: a player who has gone, or is dying, a tick into the search finds nothing. */
+function stillSearching(player, from) {
+  const at = pointOf(player.getLocation()), { teleports, area } = whereabouts(player);
+  return at.x === from.x && at.y === from.y && at.z === from.z && teleports === from.teleports && area === from.area
+    && !(player.getHitpoints?.() <= 0) && player.isTeleportingReturn?.() !== true && player.getForceMovement?.() == null;
+}
+
+/** A library book is gone as it is dropped, so no pile of them can be kept (Wiki: Varlamore Envoy). */
+function dropBook(event) {
+  if (!bookIds.has(event.itemId) || event.handled || event.dropToGround === false) return;
+  event.handled = true;
+  event.dropToGround = false;
+  event.player.getInventory().setItem(event.slot, new core.Item(-1, 0)).refreshItems();
+}
+
+/** "arceuus-library:locate" { itemId, spot }: where a book stands now, for who tells a player (Galana). */
+function answerLocate(request) {
+  request.spot = locateBook(request.itemId);
 }
 
 /** Bear Your Soul's shelf fallback yields when the library layout can serve the shelf. */
@@ -212,7 +257,6 @@ function claimSearch(request) {
   if (request.handled) return;
   const location = request.location ?? request.player?.getLocation?.();
   if (!inLibrary(location)) return;
-  if (questStage(request.player, DEPTHS_OF_DESPAIR) === DEPTHS_GALANA_STAGE) return;
   request.handled = true;
 }
 
@@ -392,6 +436,8 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("npc-dialogue:choice", onChoice);
   pluginApi.onCustomEvent("npc-dialogue:line", onLine);
   pluginApi.onCustomEvent("arceuus-library:shelf-claim", claimSearch);
+  pluginApi.onCustomEvent("arceuus-library:locate", answerLocate);
+  pluginApi.onItemDropPolicy(dropBook);
   pluginApi.onItemOnNpc(onItemOnNpc);
   pluginApi.onNpcDialogueCondition(onBibliaCondition);
   pluginApi.onCustomEvent("npc-dialogue:line", onBibliaLine);

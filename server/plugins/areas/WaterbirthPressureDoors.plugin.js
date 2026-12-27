@@ -19,8 +19,8 @@
  *
  * Ours (no source): Open from the west without both pads held does nothing (no capture tries
  * it); only the player who dropped a rock can Take it, and it goes back to their inventory
- * (the bank when full) when they log out, and every save has it in the inventory; a teleport
- * or walk-away cancels the east exit.
+ * (the bank when full) when they log out or a minigame puts their things aside, and every save
+ * has it in the inventory; a teleport or walk-away cancels the east exit.
  */
 
 const { died, landing } = require("../world/Landing");
@@ -258,6 +258,7 @@ module.exports = {
     api.onItemDropPolicy(dropPetRock);
     api.onNpcInteraction("<col=ff9040>Pet rock</col>", { Take: takePetRock });
     api.onPlayerLogout(returnRocks);
+    api.onCustomEvent("belongings:put-aside", returnRocks);
     api.onCustomEvent("persistence:window-items", savedRocks);
   },
 };

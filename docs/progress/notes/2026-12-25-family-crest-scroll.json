@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Family Crest",
-  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: completion plays the recorded jingle 152 (quest complete 1) in place of the default 238, and the scroll draws the steel gauntlets at zoom 400 at 73,128 in place of zoom 1 at the interface's own place. Recordings 8a4df274 tick 2952 and 4e067f43 tick 4419 (revision 243, normal worlds). Verified by server/tests/family-crest-parity.test.cjs. Task statuses unchanged."
-}

@@ -12,12 +12,15 @@ module.exports = function registerArmadylCrossbowSpecialAttack(api) {
   const SPECIAL_PROJECTILE = 301;
   const SHOT = { delay: 41, speed: 75, startHeight: 38.75, endHeight: 36.5, angle: 5, progress: 11 };
 
+  function landingTicks(character, target) {
+    if (character.getLocation().getZ() === target.getLocation().getZ()) return 2;
+    const distance = CombatPosition.projectileDistance(character, target);
+    return Math.max(2, Projectile.ticksToLand(RangedCombatMethod.projectileEnd(SHOT, distance)));
+  }
+
   class ArmadylCrossbowCombatMethod extends RangedCombatMethod {
     hits(character, target) {
-      const differentFloor = character.getLocation().getZ() !== target.getLocation().getZ();
-      const distance = CombatPosition.projectileDistance(character, target);
-      const delay = differentFloor ? Math.max(2, Projectile.ticksToLand(RangedCombatMethod.projectileEnd(SHOT, distance))) : 2;
-      return [new PendingHit(character, target, this, delay)];
+      return [new PendingHit(character, target, this, landingTicks(character, target))];
     }
 
     canAttack(character, target) {
@@ -47,7 +50,7 @@ module.exports = function registerArmadylCrossbowSpecialAttack(api) {
         SHOT.startHeight,
         SHOT.endHeight,
       ).withAngle(SHOT.angle).withProgress(SHOT.progress).sendProjectile();
-      CombatFactory.decrementAmmo(player, target.getLocation(), 1);
+      this.payWhenRolled(character, target, 1, landingTicks(character, target));
     }
   }
 

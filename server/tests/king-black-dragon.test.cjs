@@ -96,3 +96,39 @@ test('Echo KBD is the normal dragon in a private lair, configured once, cleaning
   hooks.logout({player:b});
   assert.equal(events.filter(e=>e==='echo-boss:release').length,2);
 });
+
+// dragon_ranged_ice_attack is 395 and dragon_ranged_lightning_attack 396 in the cache; 393 is fire, 394 toxic.
+test("each breath sends its own projectile", () => {
+  let Method = null;
+  const sent = [];
+  const api = new Proxy({
+    core: {
+      CombatMethod: class {},
+      CombatType: { MAGIC: 1, MELEE: 2 },
+      NpcIdentifiers: { KING_BLACK_DRAGON: 239, KING_BLACK_DRAGON_2: 2642, KING_BLACK_DRAGON_3: 6502 },
+      Animation: class {},
+      PrivateArea: class {},
+      Task: class { stop() {} },
+      TaskManager: { submit() {} },
+      Boundary: class {},
+      Location: class {},
+      MapObjects: { get: () => null },
+      Projectile: {
+        arrivalCycles: () => 60,
+        createProjectile: (from, to, id) => ({ sendProjectile: () => sent.push(id) }),
+      },
+    },
+    getPrayerHandler: () => ({}),
+    getCombatFactory: () => ({}),
+    registerNpcCombatMethodProvider: (ids, method) => { Method ||= method; },
+  }, { get: (obj, key) => obj[key] ?? (() => {}) });
+  require("../plugins/bosses/KingBlackDragon.plugin").register(api);
+  const breath = { dragon: 0, ice: 1, poison: 2, shock: 3 };
+  for (const [name, projectile] of [["dragon", 393], ["ice", 395], ["poison", 394], ["shock", 396]]) {
+    const method = new Method();
+    method.currentAttackType = 1;
+    method.currentBreath = breath[name];
+    method.start({ performAnimation() {} }, {});
+    assert.equal(sent.pop(), projectile, name);
+  }
+});

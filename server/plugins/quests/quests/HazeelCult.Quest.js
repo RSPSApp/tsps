@@ -1457,7 +1457,7 @@ module.exports = function registerHazeelCultQuest(api) {
     };
     packet.sendInterfaceRemoval();
     restoreAtCompletion(api, player);
-    packet.sendJingle(PARTIAL_SCROLL_JINGLE, 0);
+    packet.sendJingle(PARTIAL_SCROLL_JINGLE, 5418);
     packet.sendInterface(COMPLETED_GROUP);
     packet.sendInterfaceFlagsRange((COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD, -1, -1, 1 << 1);
     setText((COMPLETED_GROUP << 16) | COMPLETED_TITLE_CHILD, "Congratulations!");
@@ -1513,6 +1513,7 @@ module.exports = function registerHazeelCultQuest(api) {
     scrollItemZoom: SCROLL_VALVE_ZOOM,
     scrollItemPosition: SCROLL_VALVE_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "2,000 Coins",
     buildJournal,
     onReward: grantReward,

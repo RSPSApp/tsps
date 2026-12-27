@@ -167,7 +167,6 @@ module.exports = function registerKingsRansomQuest(api) {
     court.wake(player);
     state.sync(player);
     mansion.syncDoors(player);
-    mansion.placePaper(player);
     refreshQuestList(player);
   }
 
@@ -196,6 +195,7 @@ module.exports = function registerKingsRansomQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [77, 128],
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
     otherRewards: ["Access to the Knight Waves training grounds"],
     buildJournal: (player) => {
       const found = [I.ADDRESS_FORM, I.SCRAP_PAPER, I.BLACK_KNIGHT_HELM].reduce((bits, id, index) => bits | (carries(player, id) ? 1 << index : 0), 0);

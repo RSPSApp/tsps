@@ -193,11 +193,12 @@ export class HitDamage {
     }
 
     /**
-     * Whether this reflected damage counts as its source's for the kill. A reflection is not
-     * normally anyone's damage — a monster killed by ring of recoil alone drops nothing (Wiki:
-     * Ring of recoil) — but a League's Thorns damage does count as the wearer's, which is why it
-     * could stop a "specific type of damage only" Combat Achievement and needed a fix (Jagex,
-     * Further Leagues VI Changes).
+     * Whether this damage counts as its source's for the kill, for as many hitpoints as it takes and before
+     * a death it causes reads the killer. For damage queued by itself (an explosion, a lightning bolt), not for an
+     * attack's hit, which CombatFactory.executeHit counts already. A reflection is not normally anyone's damage — a
+     * monster killed by ring of recoil alone drops nothing (Wiki: Ring of recoil) — but a League's Thorns
+     * damage does count as the wearer's, which is why it could stop a "specific type of damage only"
+     * Combat Achievement and needed a fix (Jagex, Further Leagues VI Changes).
      */
     private creditsSource = false;
 
@@ -308,6 +309,23 @@ export class HitDamage {
     public countsAsAttack(): boolean {
         if (this.reflected || this.startHitmask === HitMask.GREEN) return false;
         return this.attack || this.source?.isNpc() === true;
+    }
+
+    private monsterHit: boolean | null = null;
+
+    /**
+     * For damage that is a monster's hit though it neither names one nor counts for the logout timer (a raid boss's
+     * special, a burn it leaves), so that what reduces monsters' hits reduces it. `false`: a death a script deals, which
+     * nothing may reduce. Nothing else changes.
+     */
+    public markMonsterHit(monsterHit = true): HitDamage {
+        this.monsterHit = monsterHit;
+        return this;
+    }
+
+    /** Whether what reduces monsters' hits reduces this one: as marked, or else when it counts as an attack. */
+    public isMonsterHit(): boolean {
+        return !this.reflected && (this.monsterHit ?? this.countsAsAttack());
     }
 
     /**

@@ -573,6 +573,84 @@ test("Who Is the King Now?: ten kills in one rented lair, counted again after le
   assert.equal(done(player, "Who Is the King Now?"), true, "ten in this one");
 });
 
+/** The dragon of a rented lair, hurt by the player and standing still; nothing but the test harms it from here. */
+function hurtDragon(t) {
+  const player = login(t, [3067, 10253, 0]);
+  wield(player, Items.ABYSSAL_WHIP);
+  rentLair(player);
+  const lair = player.getPrivateArea();
+  if (!lair.boss) lair.spawnBoss();
+  until(() => lair.boss?.isRegistered(), "his return", 5, player);
+  const dragon = lair.boss;
+  pause(dragon);
+  player.moveTo(new core.Location(2268, 4697, 0));
+  const full = dragon.getMaxHitpoints();
+  until(() => {
+    if (dragon.getHitpoints() < full) return true;
+    dragon.setDefenceLevel(0);
+    if (player.getCombat().getTarget() !== dragon) player.getCombat().attack(dragon);
+    return false;
+  }, "a hit on him", 150, player);
+  player.getCombat().reset();
+  tick(6, player);
+  return { player, dragon };
+}
+const poison = (npc, damage) => npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.GREEN)]);
+const pray = (player, on) => core.PrayerHandler[on ? "activatePrayerPrayerId" : "deactivatePrayer"](player, core.PrayerHandler.PROTECT_FROM_MELEE);
+
+test("Claw Clipper: poison takes his last hitpoints, with Protect from Melee on or off at that moment", (t) => {
+  for (const praying of [true, false]) {
+    const { player, dragon } = hurtDragon(t);
+    if (praying) pray(player, true);
+    dragon.setHitpoints(3);
+    poison(dragon, 3);
+    gone(dragon, player);
+    assert.equal(done(player, "Claw Clipper"), praying);
+  }
+});
+
+test("Claw Clipper: a lethal hit he outlived does not decide it, the hit that kills him does", (t) => {
+  const { player, dragon } = hurtDragon(t);
+  // The player's hit resolves as lethal with the prayer on, and he is healed before it lands.
+  let healed = false;
+  PM.createApi("kings-test").onCombatHitResolved(({ attacker, target, hit }) => {
+    if (healed || attacker !== player || target !== dragon || hit.getTotalDamage() < 1) return;
+    healed = true;
+    dragon.setHitpoints(dragon.getMaxHitpoints());
+  });
+  pray(player, true);
+  until(() => {
+    if (healed) return true;
+    dragon.setHitpoints(1);
+    dragon.setDefenceLevel(0);
+    if (player.getCombat().getTarget() !== dragon) player.getCombat().attack(dragon);
+    return false;
+  }, "a hit", 150, player);
+  player.getCombat().reset();
+  tick(3, player);
+  assert.ok(dragon.getHitpoints() > 1, "he outlived it");
+  pray(player, false);
+  dragon.setHitpoints(3);
+  poison(dragon, 3);
+  gone(dragon, player);
+  assert.equal(done(player, "Claw Clipper"), false);
+});
+
+test("the killing blow is the hit that took the last hitpoint: the player's own, or not theirs", (t) => {
+  const Fights = require("../plugins/achievements/combatachievements/Fights.CombatAchievements");
+  const blows = [];
+  Fights.onKill("King Black Dragon", { "Hide Penetration": (fight) => { blows.push([fight.player, fight.killingBlow]); return false; } });
+  const own = hurtDragon(t);
+  kill(own.player, own.dragon);
+  const other = hurtDragon(t);
+  other.dragon.setHitpoints(3);
+  poison(other.dragon, 3);
+  gone(other.dragon, other.player);
+  const noted = (player) => blows.filter(([who]) => who === player).map(([, blow]) => [blow.type, blow.weapon]);
+  assert.deepEqual(noted(own.player), [["MELEE", Items.ABYSSAL_WHIP]]);
+  assert.deepEqual(noted(other.player), [["", -1]]);
+});
+
 // ------------------------------------------------------------------ Lizardman shamans
 
 const TEMPLE_SHAMAN = 8565;

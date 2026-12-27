@@ -179,7 +179,7 @@ class GuardiansRoom extends Raid.Room {
     TaskManager.submit(new ForceMovementTask(player, 1,
       new ForceMovement(at.clone(), new Location(dx, dy), 0, 10, direction, ANIM.KNOCKED)));
     for (const guardian of living) {
-      Shared.damage(player, Shared.random(0, KNOCK_BACK.MAX));
+      Shared.bossHit(player, Shared.random(0, KNOCK_BACK.MAX));
       const points = Math.min(KNOCK_BACK.POINTS, this.knockBackPoints);
       this.knockBackPoints -= points;
       this.raid.addPoints(player, points);
@@ -212,9 +212,7 @@ class GuardiansRoom extends Raid.Room {
       Shared.areaSound(this.raiders(), SOUND.STOMP_HIT, at, { range: 6 });
       for (const player of this.raiders()) {
         if (player.getLocation().getDistance(at) > 1) continue;
-        const amount = Shared.random(0, max);
-        if (amount > 0) this.hitByRocks.add(player);
-        Shared.damage(player, amount);
+        if (Shared.bossHit(player, Shared.random(0, max)) > 0) this.hitByRocks.add(player);
       }
     });
   }

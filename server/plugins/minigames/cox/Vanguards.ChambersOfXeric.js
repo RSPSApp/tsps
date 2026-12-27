@@ -286,7 +286,7 @@ class VanguardRoom extends Raid.Room {
       for (const player of this.raiders()) {
         const x = player.getLocation().getX() - at.getX();
         const y = player.getLocation().getY() - at.getY();
-        if (x >= 0 && x < 3 && y >= 0 && y < 3) Shared.damage(player, Shared.random(3, 6));
+        if (x >= 0 && x < 3 && y >= 0 && y < 3) Shared.bossHit(player, Shared.random(3, 6));
       }
     }
   }

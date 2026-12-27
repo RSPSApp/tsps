@@ -50,7 +50,7 @@ function actor(t, { stage = 0, items = [], at, level = 90 }) {
   };
   note(f.player, "performAnimation", (a) => [a.getId(), a.getDelay()]);
   note(sender, "sendSoundEffect", (id, _loops, delay) => [id, delay]);
-  note(sender, "sendJingle", (id) => [id]);
+  note(sender, "sendJingle", (...args) => args);
   note(sender, "sendInterfacePosition", (...args) => args);
   note(sender, "sendInterfaceAnimation", (widget, id) => [widget >>> 16, id]);
   f.frames = [];
@@ -318,7 +318,7 @@ test("the hand-in: the ball's jingle and scroll (bbe t975)", async (t) => {
   assert.equal(count(f, BALL), 1, "until the talk is over");
   await goOn(f); go(f);
   assert.deepEqual([stage(f), count(f, BALL), count(f, DOOR_KEY)], [7, 0, 1]);
-  assert.deepEqual(of(f, "sendJingle").map(([, id]) => id), [154]);
+  assert.deepEqual(of(f, "sendJingle").map(([, ...args]) => args), [[154, 5869]]);
   assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[1] === BALL).map((c) => c.args[2]), [400]);
   assert.deepEqual(of(f, "sendInterfacePosition").map(([, , x, y]) => [x, y]), [[78, 128]]);
 });
@@ -693,6 +693,29 @@ test("one ball a player (4df t1037, cc7 t18558), and none after the quest", asyn
   await take(done, [2928, 3453]);
   go(done, 3);
   assert.deepEqual([count(done, BALL), texts(done).at(-1)], [0, "Another ball! The witch must have found another one. You decide to leave this one here."]);
+});
+
+test("with the shed's own ball gone, the wolf's lies on its crate in the open world, also for a player who has gone into an instance", async (t) => {
+  for (const gone of [false, true]) {
+    const f = await shed(t);
+    for (let i = 0; i < 3; i++) { kill(experiment(f)); go(f); }
+    const wolf = experiment(f);
+    wolf.getMovementQueue().setBlockMovement(true);
+    for (const pile of [...core.World.getItems()].filter((ground) => ground.getItem().getId() === BALL)) core.ItemOnGroundManager.deregister(pile);
+    go(f, 4);
+    wolf.getCombat().addDamage(f.player, 51);
+    kill(wolf);
+    go(f, 2);
+    const room = gone ? new core.PrivateArea([new core.Boundary(BALL_TILE[0] - 20, BALL_TILE[0] + 20, BALL_TILE[1] - 20, BALL_TILE[1] + 20, 0)]) : null;
+    room?.enter(f.player);
+    until(f, () => stage(f) === 6, "the end", 9);
+    const balls = [...core.World.getItems()].filter((ground) => ground.getItem().getId() === BALL && ground.getOwner() === f.player.getUsername());
+    assert.equal(balls.length, 1, "one ball");
+    assert.ok(balls[0].getPrivateArea() === null, gone ? "gone" : "there");
+    assert.ok(balls[0].getPosition().equals(new core.Location(...BALL_TILE, 0)));
+    assert.ok(f.player.getPrivateArea() === room, "still in there");
+    room?.leave(f.player, false);
+  }
 });
 
 const graves = (f) => { const held = { player: f.player, grave: null, office: [] }; h.PM.emitCustomEvent("gravestones:state", held); return held; };

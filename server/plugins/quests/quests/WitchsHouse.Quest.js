@@ -642,7 +642,8 @@ module.exports = function registerWitchsHouseQuest(api) {
     itemOnGroundManager?.registerLocation(
       player,
       new Item(BALL_ITEM_ID, 1),
-      new Location(BALL_SPAWN_TILE.x, BALL_SPAWN_TILE.y, BALL_SPAWN_TILE.z)
+      new Location(BALL_SPAWN_TILE.x, BALL_SPAWN_TILE.y, BALL_SPAWN_TILE.z),
+      null
     );
   }
 
@@ -1231,6 +1232,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     questPoints: 4,
     xpRewards: [{ skillId: Skill.HITPOINTS.getIndex(), amount: 6325, label: "Hitpoints" }],
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     scrollItemId: BALL_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

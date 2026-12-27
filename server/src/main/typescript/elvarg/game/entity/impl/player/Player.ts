@@ -972,6 +972,11 @@ export class Player extends Mobile {
         return this.deathTask?.isRunning() === true;
     }
 
+    /** The latest death, over or not (ShutdownDeaths finishes one that a server stop cuts short). */
+    getDeathTask(): PlayerDeathTask | null {
+        return this.deathTask;
+    }
+
     /**
      * Whether a player queued for removal must wait for their death to finish, so that what is saved is the death's
      * outcome. Every way out waits (a lost connection, a kick, an update). A death that never ends holds them for
@@ -1373,10 +1378,11 @@ export class Player extends Mobile {
      * `player:interaction-cleared` { player, reason }: the player's interaction was replaced, so a
      * repeating action held outside the task keys (a chop, a fire, a smelt) ends. `reason` is "item"
      * (an inventory or equipment action), "attack" (an Attack click, a spell on a target, or
-     * auto-retaliate) or "interface" (a full stop from an interface button, `stopAction`).
+     * auto-retaliate), "interface" (a full stop from an interface button, `stopAction`) or "teleport"
+     * (the player's teleport starts, `TeleportHandler.endActions`).
      * osrs-docs: Entity Interactions - Interruptions.
      */
-    interactionCleared(reason: "item" | "attack" | "interface"): void {
+    interactionCleared(reason: "item" | "attack" | "interface" | "teleport"): void {
         PluginManager.emitCustomEvent("player:interaction-cleared", { player: this, reason });
     }
 
@@ -1439,6 +1445,9 @@ export class Player extends Mobile {
         const previous = this.audioSettings[varpId];
         if (!this.setAudioSetting(varpId, value)) return false;
         const next = this.audioSettings[varpId];
+        // The Music plugin answers its own two varps: it reads the mode as last sent to know which one a playlist
+        // click left, and sends the settings back with the bits the server owns.
+        if (varpId !== Music.MODE_VARP && varpId !== Music.SETTINGS_VARP) this.getPacketSender().noteClientVarp(varpId, next);
         if (next !== previous) {
             PluginManager.emitCustomEvent("audio:setting-changed", { player: this, varpId, previous, value: next });
         }

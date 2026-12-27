@@ -723,6 +723,10 @@ module.exports = function registerRumDealQuest(api) {
     varpId: VARP_QUEST,
     startedValue: STAGES.STARTED,
     completionValue: STAGES.COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [76, 128],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.PRAYER.getIndex(), amount: 7000, label: "Prayer" },

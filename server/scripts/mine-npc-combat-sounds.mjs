@@ -292,6 +292,8 @@ const SCOPED_SOUNDS = new Map([
     [272, [499]], // Thermonuclear smoke devil's attack (bosses/data/thermonuclear-smoke-devil.json, Fight.ThermonuclearSmokeDevil.js); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
     [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
     [4085, [8610, 8611, 10398, 10399, 12584, 12585]], // magic-capable Wyrms (npcs/Wyrms.plugin.js sends melee [4085, 0] vs magic [4085, 5] + [1965, 20]); Wyrmlings keep it
+    [276, [7410]], // the greater abyssal demon's every attack (npcs/superiors/GreaterAbyssalDemon.Superiors.js); the other abyssal demons keep it
+    [1075, []], // the Supreme pet in a house's pet arena, an area sound (skills/construction/Menagerie.Construction.js); Dagannoth Rex keeps his attack
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
     [713, []], // a cat pet's catch of a rat, the same rat_hit synth (npcs/pets/Chase.Pets); the rats' own hit keeps it
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)

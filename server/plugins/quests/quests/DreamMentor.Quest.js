@@ -1458,6 +1458,12 @@ module.exports = function registerDreamMentorQuest(api) {
     varbitValue: nativeProgress,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
+    scrollItemId: DREAM_POTION_ITEM_ID,
+    rewardText: ["2 Quest Points", "New Lunar Spells", "15,000 Hitpoints XP", "10,000 Magic XP", "A Dreamy Lamp"],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.HITPOINTS.getIndex(), amount: 15000, label: "Hitpoints" },

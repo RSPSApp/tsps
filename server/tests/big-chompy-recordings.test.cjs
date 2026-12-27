@@ -42,7 +42,7 @@ test("the reward scroll: the bow's size and place, and the jingle", async (t) =>
   await h.converse(f, () => h.talk(f, h.spawn(f, RANTZ, RANTZ_AT)));
   assert.equal(h.stage(f), 65);
   assert.deepEqual(calls.map(({ name, args }) => [name, ...args]).filter(([name, uid]) => name === "sendJingle" || uid === SCROLL_MODEL),
-    [["sendJingle", 154, 0], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
+    [["sendJingle", 154, 5869], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === SCROLL_MODEL)
     .map(({ args }) => args.slice(1)), [[I.OGRE_BOW, 400]]);
 });

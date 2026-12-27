@@ -188,9 +188,14 @@ export async function connectHeadlessClient(username: string, password: string):
   return player ? { player } : { error: connection.getLoginFailure() ?? "Login did not complete." };
 }
 
+/** The name a player typed to log in, as shown in game. Underscores alone have always led to the save "player" (PlayerPersistence's normalizeUsername). */
+function typedLoginName(rawUsername: string): string {
+  return Misc.formatDisplayName(rawUsername) || (rawUsername.trim() ? "player" : "");
+}
+
 /** "Log out" on the remembered-account screen: the server drops that browser's token from this world's character's save. */
 async function forgetLoginToken(rawUsername: string, token: string): Promise<void> {
-  const username = Misc.formatDisplayName(rawUsername);
+  const username = typedLoginName(rawUsername);
   const protocolName = Misc.formatNameForProtocol(username);
   if (protocolName.length < 1 || protocolName.length > 12 || !Misc.isValidName(protocolName)) return;
   const profile = GameConstants.WORLD_PROFILE;
@@ -341,7 +346,8 @@ function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
 function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undefined {
   const index = clickedNpcIndex(packet);
   const npc = index === undefined ? undefined : World.getNpcs().get(index);
-  return npc && NPCOptionPacketListener.clickDropReason(player, npc) === null ? npc : undefined;
+  const option = packet.type === "npc_option" ? packet.clickType : undefined;
+  return npc && NPCOptionPacketListener.clickDropReason(player, npc, option) === null ? npc : undefined;
 }
 
 /** Clicks that walk the player somewhere, replacing their interaction. */
@@ -1811,7 +1817,7 @@ export class ClientConnection {
     // A league world logs the account's league character in: a separate save under the same name.
     const profile = GameConstants.WORLD_PROFILE;
     this.releasePendingName();
-    const typedName = Misc.formatDisplayName(rawUsername);
+    const typedName = typedLoginName(rawUsername);
     const protocolName = Misc.formatNameForProtocol(typedName);
     const key = protocolName.toLowerCase();
 
@@ -2163,7 +2169,8 @@ export class ClientConnection {
       console.error(`[login] failed to read the display name of ${pending.username}`, error);
     }
     player.setProfile(pending.profile);
-    player.setLongUsername(Misc.stringToLongBigInt(pending.username));
+    // Friends and ignore lists hold a name without its extra spaces, which a stored name can have.
+    player.setLongUsername(Misc.stringToLongBigInt(Misc.formatDisplayName(pending.username)));
     player.setHostAddress(this.channel.remoteAddress);
     // Transient (not persisted) so a mobile login never overwrites the layout
     // saved from a desktop session; resolveGameframeRoot reads it at boot.
@@ -2225,6 +2232,7 @@ export class ClientConnection {
     // Mobile clients resolve to the stock mobile toplevel (601) instead.
     const layoutRoot = resolveGameframeRoot(player);
     for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
+    player.getPacketSender().forgetClosedSubInterfaces();
     player.getPacketSender()
       // Publish the saved spellbook before the remaining login state.
       .sendTabInterface(6, player.getSpellbook().getInterfaceId())

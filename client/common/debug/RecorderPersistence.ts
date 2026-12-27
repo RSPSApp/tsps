@@ -20,6 +20,7 @@ interface Saved {
 export interface CrashStore {
     get(): Promise<Saved | undefined>;
     put(saved: Saved): Promise<void>;
+    delete(): Promise<void>;
 }
 
 export interface CrashFlag {
@@ -56,20 +57,37 @@ export async function startCrashRecovery(recorder: FrameRecorder, deps: CrashDep
     } catch { return; } // Storage blocked: nothing to recover from, and nothing to compare later.
     // Read the old copy before the first write replaces it.
     const saved = await store.get().catch(() => undefined);
+
+    // One change of the stored copy at a time, so a discard and a write cannot overtake each other.
+    let changing: Promise<void> | undefined;
+    const change = (op: () => Promise<void>) => {
+        const current: Promise<void> = op().catch(() => undefined).finally(() => { if (changing === current) changing = undefined; });
+        return changing = current;
+    };
+    /** The stored copy is this visit's own: nothing of the crashed one is left. */
+    let replaced = false;
+    const discard = () => {
+        recorder.crashed = undefined;
+        const pending = changing;
+        return change(async () => {
+            await pending;
+            if (!replaced) await store.delete();
+        });
+    };
     if (previous && saved && saved.session === previous && saved.layout === RECORDER_LAYOUT && saved.state.starts.length) {
         const copy = FrameRecorder.from(saved.state);
         const end = saved.state.starts[saved.state.starts.length - 1] + 1;
         const crash = { savedAt: saved.savedAt, hidden: saved.hidden };
-        recorder.crashed = { ...crash, trace: () => copy.snapshot(end, crash) };
+        recorder.crashed = { ...crash, trace: () => copy.snapshot(end, crash), discard };
     }
 
-    let writing = false;
     const write = (hidden: boolean) => {
-        if (writing) return;
-        writing = true;
+        if (changing) return;
         const state = recorder.export(deps.now(), SAVED_WINDOW_MS, SAVED_FRAMES);
-        store.put({ session, layout: RECORDER_LAYOUT, savedAt: deps.wall(), hidden, state })
-            .catch(() => undefined).finally(() => { writing = false; });
+        void change(async () => {
+            await store.put({ session, layout: RECORDER_LAYOUT, savedAt: deps.wall(), hidden, state });
+            replaced = true;
+        });
     };
     deps.every(() => { if (!deps.hidden()) write(false); }, SAVE_EVERY_MS);
     // A tab in the background can be ended too, and then nothing more is drawn: keep the moment it left.
@@ -86,26 +104,60 @@ const DB = "tsps-profile";
 const STORE = "recording";
 const RECORD = "last";
 
+/**
+ * The copy in IndexedDB. A browser can close the connection while the page stays open (iOS does to a suspended tab), so
+ * one that failed is opened again: at once if it was an older one, else at the next call.
+ */
+export function crashStore(factory: IDBFactory): CrashStore {
+    let db: Promise<IDBDatabase> | undefined;
+    const open = () => {
+        if (db) return db;
+        const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
+            const request = factory.open(DB, 1);
+            request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+            request.onsuccess = () => {
+                request.result.onclose = () => forget(opening);
+                resolve(request.result);
+            };
+            request.onerror = () => reject(request.error);
+        });
+        return db = opening;
+    };
+    const forget = (connection: Promise<IDBDatabase>) => {
+        if (db !== connection) return;
+        db = undefined;
+        connection.then(d => d.close()).catch(() => undefined);
+    };
+    const attempt = <T>(connection: Promise<IDBDatabase>, mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest) =>
+        connection.then(d => new Promise<T>((resolve, reject) => {
+            const transaction = d.transaction(STORE, mode);
+            const request = op(transaction.objectStore(STORE));
+            // Only a finished transaction is stored; one cut off by a lost connection or a full disk aborts.
+            transaction.oncomplete = () => resolve(request.result as T);
+            transaction.onabort = () => reject(transaction.error);
+        }));
+    const run = async <T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest): Promise<T> => {
+        const reused = db !== undefined, connection = open();
+        try {
+            return await attempt<T>(connection, mode, op);
+        } catch (error) {
+            forget(connection);
+            if (!reused) throw error;
+        }
+        const fresh = open();
+        return attempt<T>(fresh, mode, op).catch(error => { forget(fresh); throw error; });
+    };
+    return {
+        get: () => run<Saved | undefined>("readonly", s => s.get(RECORD)),
+        put: saved => run<void>("readwrite", s => s.put(saved, RECORD)),
+        delete: () => run<void>("readwrite", s => s.delete(RECORD)),
+    };
+}
+
 function browserDeps(): CrashDeps | undefined {
     if (typeof indexedDB === "undefined" || typeof localStorage === "undefined") return;
-    let db: Promise<IDBDatabase> | undefined;
-    const open = () => db ??= new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(DB, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
-    const run = <T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest) => open().then(d =>
-        new Promise<T>((resolve, reject) => {
-            const request = op(d.transaction(STORE, mode).objectStore(STORE));
-            request.onsuccess = () => resolve(request.result as T);
-            request.onerror = () => reject(request.error);
-        }));
     return {
-        store: {
-            get: () => run<Saved | undefined>("readonly", s => s.get(RECORD)),
-            put: saved => run<void>("readwrite", s => s.put(saved, RECORD)),
-        },
+        store: crashStore(indexedDB),
         flag: {
             get: () => localStorage.getItem(FLAG_KEY),
             set: session => localStorage.setItem(FLAG_KEY, session),

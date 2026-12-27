@@ -265,9 +265,9 @@ function clickPermissions(player, clan, event) {
 
 // ---------------------------------------------------------------- Bans
 
-/** The list's Unban answers with the name through resume_stringdialog (clan_banned_unban). */
+/** The list's Unban answers with the name through resume_stringdialog (clan_banned_unban), a box the client opens itself. */
 function listenForUnban(player, clan) {
-  player.setEnteredSyntaxAction({ execute: (name) => unban(player, clan, String(name ?? "")) });
+  player.setEnteredSyntaxAction({ prompt: "text", execute: (name) => unban(player, clan, String(name ?? "")) });
 }
 
 function canBan(player, clan) {

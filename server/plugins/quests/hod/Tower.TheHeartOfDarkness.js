@@ -23,6 +23,9 @@ module.exports = function tower(shared) {
   const KEY = 29877, BOOK = 29878, POEM = 29879, SCRAPS = [29880, 29881, 29882], NOTE = 29883, BANDAGE = 29884;
   const GATE = 55354, BOOK_CHEST = 54372, LETTER_CHEST = 54376, DIRECTION_CHEST = 54374, MEDICAL_BOX = 54378, STAIRS = [54370, 54371];
   const LETTER_INTERFACE = 809, DIRECTION_INTERFACE = 810, PAPER_INTERFACE = 808;
+  // Pick-lock on the locked gate (RSProx 1695 ticks 3274-3277): the try with its sound as the player gets there, the
+  // failure three ticks on.
+  const PICK_ANIMATION = 10095, PICK_SOUND = 2407, PICK_FAIL_SOUND = 2402;
   const MAIN_MODAL = (161 << 16) | 16;
   const WORDS = [['Chua', 'Moki', 'Lini', 'Kualt'], ['Chaki', 'Koma', 'Ueai', 'Huka'], ['Iknil', 'Kemo', 'Ami', 'Ikam']];
   const DIRECTIONS = ['Makt', 'Takam', 'Uitt', 'Silam'], COMPASS = ['North', 'East', 'South', 'West'];
@@ -43,14 +46,14 @@ module.exports = function tower(shared) {
     SECOND_ITZLA: PREFIX + 'second-trial-talking-to-itzla-before-beginning-the-fight',
     SECOND_DONE: PREFIX + 'second-trial-after-the-fight',
     SECOND_ITZLA_DONE: PREFIX + 'second-trial-after-the-fight-talking-to-itzla',
-    THIRD: PREFIX + 'third-trial', THIRD_ITZLA: PREFIX + 'third-trial-talking-to-prince-itzla-again',
+    THIRD: PREFIX + 'third-trial', THIRD_PLAN: PREFIX + 'third-trial-strategizing-with-prince-itzla', THIRD_ITZLA: PREFIX + 'third-trial-talking-to-prince-itzla-again',
     CHOOSE: PREFIX + 'third-trial-choosing-the-traitor',
     THIRD_DONE: PREFIX + 'third-trial-talking-to-prince-itzla-arkan-after-the-execution',
     FOURTH: PREFIX + 'fourth-trial', YIELDED: PREFIX + 'speaking-to-forebearer-janus-after-defeating-prince-itzla',
   };
   const pick = values => values[Math.floor(Math.random() * values.length)];
   const active = player => Scenes.get(player)?.name === 'tower' ? Scenes.get(player) : null;
-  const locks = new WeakMap();
+  const locks = new WeakMap(), picking = new WeakMap();
   /** Where every way out of the tower lands: the trial exit's tile in the lobby. */
   const LOBBY = new Location(1637, 3221, 0);
 
@@ -103,7 +106,7 @@ module.exports = function tower(shared) {
       if (current === S.TRIAL_1) return held(player, NOTE) ? V.NOTE : state(player).readPoem ? V.TRANSLATE : V.HINT;
       if (current === S.TRIAL_2) return V.SECOND_ITZLA;
       if (current === S.SURVIVED) return V.SECOND_ITZLA_DONE;
-      if (current === S.TRIAL_3) return V.THIRD_ITZLA;
+      if (current === S.TRIAL_3) return state(player).consulted ? V.THIRD_ITZLA : V.THIRD_PLAN;
       if (current === S.TRAITOR) return V.THIRD_DONE;
     }
     if (ASCENDED.includes(npcId)) return current < S.PASSPHRASE ? V.ASCENDED : V.ASCENDED_DONE;
@@ -273,6 +276,25 @@ module.exports = function tower(shared) {
     return true;
   }
 
+  /** Ours: the failure is only told to a player still on the tile they tried from, in the same trial. */
+  function pickLock(event) {
+    const { player } = event, scene = active(player);
+    if (!scene || (event.objectId ?? event.object?.getId?.()) !== GATE || stage(player) !== S.TRIAL_1 || state(player).gate) return false;
+    const attempt = {}, from = player.getLocation().clone();
+    picking.set(player, attempt);
+    player.performAnimation(new Animation(PICK_ANIMATION));
+    player.sendMessage('The lock looks too challenging to pick, but you attempt to do so all the same...');
+    player.getPacketSender().sendSound(PICK_SOUND, 255, 5);
+    Scenes.later(scene, 3, () => {
+      if (picking.get(player) !== attempt) return;
+      picking.delete(player);
+      if (active(player) !== scene || !player.getLocation().equals(from) || state(player).gate) return;
+      player.sendMessage('Unsurprisingly, you fail to pick the lock on the gate.');
+      player.getPacketSender().sendSound(PICK_FAIL_SOUND, 255, 0);
+    });
+    return true;
+  }
+
   function chest(event) {
     const { player } = event, id = event.objectId ?? event.definition?.id;
     if (!active(player) || stage(player) !== S.TRIAL_1 || ![BOOK_CHEST, LETTER_CHEST, DIRECTION_CHEST].includes(id)) return false;
@@ -370,6 +392,8 @@ module.exports = function tower(shared) {
     if (text.startsWith('Welcome to your third trial.')) {
       trigger(text, S.SURVIVED, () => transition(player, S.TRIAL_3, JANUS, V.THIRD, steps => steps.find(step => step.type === 'choice').options.find(option => option.text === 'Yes.').steps.slice(2)));
     }
+    // Varbit 11134 stays at 1 from this talk on (RSProx 1053 and 1161, at login); that its last line sets it is inferred.
+    trigger("Fair enough. I guess I'd better get questioning.", S.TRIAL_3, () => change(player, { consulted: 1 }));
     trigger('Ready yourselves! May the best warrior win!', S.TRAITOR, () => startDuel(player));
     if (text.startsWith('You and your companion will fit in nicely here.')) trigger(text, S.YIELDED, () => leave(player));
   }
@@ -506,8 +530,10 @@ module.exports = function tower(shared) {
     const { player, itemId = BANDAGE } = event;
     const npc = event.target ?? event.npc;
     const scene = active(player);
-    if (!scene || scene.itzla !== npc || itemId !== BANDAGE || !held(player, BANDAGE)) return false;
+    if (!scene || scene.itzla !== npc || itemId !== BANDAGE) return false;
     event.handled = true;
+    // RSProx 1695 tick 3523: Heal with none to hand.
+    if (!held(player, BANDAGE)) { player.sendMessage('You need some bandages in order to heal Itzla.'); return true; }
     player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); return true;
   }
 
@@ -613,7 +639,7 @@ module.exports = function tower(shared) {
   }
 
   function leave(player) {
-    locks.delete(player);
+    locks.delete(player); picking.delete(player);
     Scenes.end(player, false);
     player.moveTo(LOBBY.clone());
     player.getPacketSender().sendInterfaceRemoval();
@@ -630,7 +656,7 @@ module.exports = function tower(shared) {
   }
 
   function logout(player) {
-    locks.delete(player);
+    locks.delete(player); picking.delete(player);
     if (player.getLocation().getX() >= 1632 && player.getLocation().getX() <= 1649 && player.getLocation().getY() >= 3214 && player.getLocation().getY() <= 3229 && player.getLocation().getZ() > 0) player.moveTo(LOBBY.clone());
   }
 
@@ -638,6 +664,7 @@ module.exports = function tower(shared) {
     api.persistAttribute(STATE_ATTRIBUTE);
     api.onNpcsInteraction(['Forebearer Janus', 'Prince Itzla Arkan', 'Emissary Ascended', ...NAMES], { 'Talk-to': talk, Pickpocket: pickpocket, Choose: choose, Heal: bandage });
     api.onObjectInteraction('Chest', { Open: chest });
+    api.onObjectInteraction('Gate', { 'Pick-lock': pickLock });
     api.onObjectInteraction('Medical box', { 'Take-from': medical, 'Take-many': medicalMany });
     api.onCustomEvent('ladders:climb', stairs);
     api.onObjectInteraction('Staircase', { Exit: stairs, 'Quick-exit': stairs });

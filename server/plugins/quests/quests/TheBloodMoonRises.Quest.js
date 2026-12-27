@@ -286,8 +286,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     { id: ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA, name: "From Misthalin to Morytania", varbitValue: 1, shelf: [3411, 3492] },
     { id: ItemIdentifiers.SCRUFFY_NOTEBOOK, name: "Scruffy notebook", varbitValue: 3, shelf: [3409, 3488] },
     { id: ItemIdentifiers.THE_LIFE_OF_FRIAR, name: "The Life of Friar", varbitValue: 5, shelf: [3414, 3491] },
-    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious proceedings", varbitValue: 4, shelf: [3411, 3491] },
+    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious Proceedings", varbitValue: 4, shelf: [3411, 3491] },
   ];
+  // rsprox 4288 ticks 2362 and 2404: human_pickuptable, and a sound each for taking a book off and putting one on.
+  const PLINTH_ANIMATION = 832, PLINTH_TAKE_SOUND = 2582, PLINTH_PUT_SOUND = 2739;
   const SLEPE_PLINTHS = [
     { x: 3409, y: 3483, window: "Essiandar", itemId: ItemIdentifiers.ESSIANDARS_NOTES },
     { x: 3408, y: 3485, window: "Sarl", itemId: ItemIdentifiers.SARLS_JOURNAL },
@@ -3557,11 +3559,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function readSlepeJournal(event) {
     const player = event?.player;
-    if (!player || event.itemId !== ItemIdentifiers.SQUIRES_JOURNAL || stage(player) !== STAGE.SLEPE ||
-      !(player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.journalGiven)) return;
+    if (!player || event.itemId !== ItemIdentifiers.SQUIRES_JOURNAL) return;
     event.handled = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...player.getAttribute(SLEPE_STORY_ATTRIBUTE), journalRead: true });
-    player.sendMessage("The squire records that Ivandis left a book describing the Seven Priestly Warriors somewhere within Paterdomus.");
+    // rsprox 4288 tick 1828: the first Read turns myq6 28 -> 30 as the book opens.
+    const story = slepeStory(player);
+    if (stage(player) === STAGE.SLEPE && story.journalGiven && !story.journalRead) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, journalRead: true });
+      syncSlepeNativeStage(player);
+    }
+    books.read(player, "squires_journal");
   }
 
   function slepeStory(player) { return player?.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}; }
@@ -3838,25 +3844,47 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     if (!plinth || objectName !== "Plinth") return;
-    if (option === "inspect") {
-      event.handled = true;
-      startTranscript(api, player, 0, PAGE, "the-truth-hurtz-inspecting-the-plinths");
+    if (option !== "inspect") return;
+    event.handled = true;
+    const book = bookOnPlinth(player, plinth);
+    if (!book) startTranscript(api, player, 0, PAGE, "the-truth-hurtz-inspecting-the-plinths");
+    else inspectPlinthBook(player, plinth, book);
+  }
+
+  function bookOnPlinth(player, plinth) {
+    const placed = slepeStory(player).bookPlacements?.[`${plinth.x},${plinth.y}`];
+    return SLEPE_BOOKS.find(({ id }) => id === placed) ?? null;
+  }
+
+  function bookBox(player, book, text) {
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    return new DialogueChainBuilder().add(new ItemStatementDialogue(0, book.id, text));
+  }
+
+  /** A plinth with a book on it says which, then offers it: rsprox 4288 ticks 2359-2362 (Sarl's journal). */
+  function inspectPlinthBook(player, plinth, book) {
+    const { ActionDialogue } = api.core;
+    player.getDialogueManager().startDialogues(bookBox(player, book, `On the plinth is a book: ${book.name}.`)
+      .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "What would you like to do?",
+        `Take ${book.name}.`, () => takePlinthBook(player, plinth, book),
+        `Read ${book.name}.`, () => describePaterdomusBook(player, book),
+        "Do nothing.", () => {}) })));
+  }
+
+  function takePlinthBook(player, plinth, book) {
+    const story = slepeStory(player);
+    if (story.booksPlaced || bookOnPlinth(player, plinth) !== book) return;
+    if (player.getInventory().getFreeSlots() <= 0 || !player.getInventory().adds(book.id, 1)) {
+      player.sendMessage("Make room in your inventory before taking the book.");
       return;
     }
-    if (option === "take") {
-      const placements = { ...(story.bookPlacements ?? {}) };
-      const key = `${plinth.x},${plinth.y}`;
-      const bookId = placements[key];
-      if (!bookId) return;
-      event.handled = true;
-      if (player.getInventory().getFreeSlots() <= 0 || !player.getInventory().adds(bookId, 1)) {
-        player.sendMessage("Make room in your inventory before taking the book.");
-        return;
-      }
-      delete placements[key];
-      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, bookPlacements: placements });
-      player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], 0);
-    }
+    const placements = { ...story.bookPlacements };
+    delete placements[`${plinth.x},${plinth.y}`];
+    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, bookPlacements: placements });
+    player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], 0);
+    player.performAnimation(new api.core.Animation(PLINTH_ANIMATION));
+    player.getPacketSender().sendSound(PLINTH_TAKE_SOUND, 1, 0);
+    player.getDialogueManager().startDialogues(bookBox(player, book, `You take ${book.name} from the plinth.`));
   }
 
   function handlePaterdomusItemOnObject(event) {
@@ -3888,8 +3916,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       placements[`${spot.x},${spot.y}`] === spot.itemId);
     player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, bookPlacements: placements, ...(complete ? { booksPlaced: true } : {}) });
     player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], book.varbitValue);
-    player.sendMessage(`You place ${book.name} on the plinth.`);
-    if (!complete) return;
+    player.performAnimation(new api.core.Animation(PLINTH_ANIMATION));
+    player.getPacketSender().sendSound(PLINTH_PUT_SOUND, 1, 0);
+    if (!complete) {
+      player.getDialogueManager().startDialogues(bookBox(player, book, `You put ${book.name} on the plinth.`));
+      return;
+    }
     for (const varbit of SLEPE_PLINTH_VARBITS) player.getPacketSender().sendVarbit(varbit, 0);
     player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, booksPlaced: true, bookPlacements: {} });
     startTranscript(api, player, NpcIdentifiers.IVAN_STROM_4, PAGE, "the-truth-hurtz-upon-completing-the-book-puzzle");
@@ -3921,27 +3953,37 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function readPaterdomusBook(event) {
     const player = event?.player;
     const book = SLEPE_BOOKS.find(({ id }) => id === event?.itemId);
-    if (!player || !book || stage(player) !== STAGE.SLEPE || !slepeStory(player).upstairsTalked ||
-      !player.getInventory().contains(book.id)) return;
+    if (!player || !book) return;
     event.handled = true;
-    const identities = {
-      [ItemIdentifiers.ESSIANDARS_NOTES]: "Essiandar Gar",
-      [ItemIdentifiers.SARLS_JOURNAL]: "Sarl Dunegun",
-      [ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA]: "Iriandul Caistlyn",
-      [ItemIdentifiers.SCRUFFY_NOTEBOOK]: "Derygull Templeton",
-      [ItemIdentifiers.THE_LIFE_OF_FRIAR]: "Friar Twiblick",
-      [ItemIdentifiers.PIOUS_PROCEEDINGS]: "Erysail the Pious",
-    };
-    player.sendMessage(`The book identifies ${identities[book.id]} as one of the Seven Priestly Warriors.`);
+    describePaterdomusBook(player, book);
+  }
+
+  /** Read from the inventory or from a plinth's "Read" option (rsprox 4288 lines 39400-39532). */
+  function describePaterdomusBook(player, book) {
+    if (book.id === ItemIdentifiers.SARLS_JOURNAL) {
+      books.readSarlsJournal(player);
+      return;
+    }
+    books.read(player, {
+      [ItemIdentifiers.ESSIANDARS_NOTES]: "essiandars_notes",
+      [ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA]: "from_misthalin",
+      [ItemIdentifiers.SCRUFFY_NOTEBOOK]: "scruffy_notebook",
+      [ItemIdentifiers.THE_LIFE_OF_FRIAR]: "life_of_friar",
+      [ItemIdentifiers.PIOUS_PROCEEDINGS]: "pious_proceedings",
+    }[book.id]);
   }
 
   function readIvandisWritings(event) {
     const player = event?.player;
-    if (!player || event?.itemId !== ItemIdentifiers.IVANDIS_WRITINGS || stage(player) !== STAGE.SLEPE ||
-      !slepeStory(player).writingsGiven || !player.getInventory().contains(ItemIdentifiers.IVANDIS_WRITINGS)) return;
+    if (!player || event?.itemId !== ItemIdentifiers.IVANDIS_WRITINGS) return;
     event.handled = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), writingsRead: true });
-    player.sendMessage("Ivandis describes his final attempt to reach Castle Drakan through a tunnel near his tomb.");
+    // rsprox 4288 tick 2470: the first Read turns myq6 42 -> 44 as the book opens.
+    const story = slepeStory(player);
+    if (stage(player) === STAGE.SLEPE && story.writingsGiven && !story.writingsRead) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, writingsRead: true });
+      syncSlepeNativeStage(player);
+    }
+    books.read(player, "ivandis_writings");
   }
 
   function inspectHideoutShrine(event) {
@@ -7442,9 +7484,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   function buildJournal(player) {
-    if (quest.isComplete(player)) return ["The confrontation at the blood moon is over.", "The Myreque have survived the battle and must regroup."];
+    return books.journal(player);
+  }
+
+  /** This server's own lines, shown under the recorded journal only for a step no recording shows the wording of. */
+  function keptJournalLines(player) {
     const value = stage(player);
-    if (!quest.isStarted(player)) return ["I can start this quest by talking to <col=800000>Sarius Guile</col> in the <col=800000>Icyene Graveyard</col>."];
     if (value >= STAGE.FINAL) return ["The Myreque have set out for Castle Drakan.", "I must follow them and stop Lowerniel Drakan."];
     if (value >= STAGE.FENCE_FOUND) return ["Safalaan escaped toward Castle Drakan.", "I should join the Myreque in Burgh de Rott and prepare to pursue him."];
     if (value >= STAGE.WYRD_DEFEATED) return ["The Wyrd knocked me unconscious and fled north.", "I should inspect the broken fence beyond Barrows and follow Safalaan's trail."];
@@ -8997,6 +9042,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     "1JPVz5": STAGE.THEATRE,
     "4G5OZg": STAGE.WYRDS,
   };
+  const books = require("../bmr/Books.TheBloodMoonRises")({ api, quest: () => quest, stage, STAGE,
+    myq6: player => nativeStage(stage(player), player), prep: player => player.getAttribute(PREP_ATTRIBUTE) ?? {},
+    kept: keptJournalLines });
 
   quest = registerQuest(api, {
     key: "the_blood_moon_rises",

@@ -289,6 +289,43 @@ test('raking with a full inventory clears the patch for XP, silently losing the 
     }
 });
 
+// Rev 243, worlds 464 (16953–16972) and 422 (14252–14259).
+for (const [cropKey, picks, full] of [['TORSTOL', 7, false], ['SNAPDRAGON', 3, true]]) {
+    test(`herb harvest plays one sound per delivered ${cropKey} until ${full ? 'full' : 'empty'}`, t => {
+        const patch = Data.CACHE.patches.find(p => p.id === (full ? 8152 : 8150));
+        const f = fixture(t, patch, Array(full ? 25 : 1).fill('Spade'));
+        const crop = Data.CROPS.get(cropKey);
+        Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown',
+            lives: picks + Number(full), nextAt: Number.MAX_SAFE_INTEGER });
+        t.mock.method(Math, 'random', () => 0.999999);
+        f.click('Harvest');
+        for (let i = 0; i < picks; i++) {
+            if (i) ticks(2);
+            assert.deepEqual(f.anims, Array(i + 1).fill(2282));
+            assert.equal(f.sounds.length, i);
+            ticks(1);
+            assert.equal(f.player.getInventory().getAmount(crop.produce), i + 1);
+            assert.deepEqual(f.sounds, Array(i + 1).fill(2581));
+        }
+        ticks(4);
+        assert.equal(f.sounds.length, picks);
+        assert.deepEqual(f.said.at(-1), full ? ['spam', 'You have run out of inventory space.']
+            : ['game', 'The herb patch is now empty.']);
+    });
+}
+
+test('no herb sound if the last slot fills between the swing and the pick', t => {
+    const f = fixture(t, Data.CACHE.patches.find(p => p.id === 8150), Array(27).fill('Spade'));
+    const crop = Data.CROPS.get('TORSTOL');
+    Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', lives: 1, nextAt: Number.MAX_SAFE_INTEGER });
+    f.click('Harvest');
+    assert.deepEqual(f.anims, [2282]);
+    f.player.getInventory().add(new core.Item(Data.itemId('Spade')), false);
+    ticks(4);
+    assert.equal(f.player.getInventory().getAmount(crop.produce), 0);
+    assert.deepEqual(f.sounds, []);
+});
+
 test('an allotment harvest says it begins, digs every three ticks and says when it is empty', t => {
     const f = fixture(t, 'ALLOTMENT', ['Spade']);
     Object.assign(f.state, { crop: 'POTATO', stage: 4, status: 'grown', lives: 1, nextAt: Number.MAX_SAFE_INTEGER });

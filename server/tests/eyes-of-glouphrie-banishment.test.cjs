@@ -84,7 +84,7 @@ async function actor(t) {
   for (const [name, note] of [
     ["sendCameraMoveTo", (x, y, height, rates) => ["move", height, rates.rate]],
     ["sendCameraLookAt", (x, y, height, rates) => ["look", height, rates.rate]],
-    ["sendJingle", (id) => ["jingle", id]],
+    ["sendJingle", (id, length = 0) => ["jingle", id, length]],
     ["sendSound", (id, volume, delay) => (delay ? ["sound", id, delay] : ["sound", id])],
     ["sendGraphic", (graphic, at) => ["graphic", graphic.id]],
     ["mountSubInterface", (target, id, mode, { postScripts } = {}) => [postScripts?.[0]?.args[1] === 255 ? "dark" : "mount"]],
@@ -148,6 +148,7 @@ test("Argento's death: the tree's forms, the overlays, the camera and the sounds
   await proceed(f);
   until(f, DEATH[0][1]);
   assert.equal(f.player.getNpcTransformationId(), UNSEEN);
+  assert.deepEqual(kinds(f, "jingle"), [["jingle", 224, 155000]]);
   assert.deepEqual(kinds(f, "move", "look", "loc"), [["loc", 17273, 4570, ...ARGENTO], ["move", 450, 232], ["look", 400, 232], ["move", 525, 1]]);
   f.log.length = 0;
   await proceed(f);
@@ -160,7 +161,7 @@ test("Argento's death: the tree's forms, the overlays, the camera and the sounds
   }
   assert.deepEqual(forms.filter((form, index) => form !== forms[index - 1]), ["17279", "17274", "17277"], "one tree at a time");
   assert.deepEqual(kinds(f, "sound", "graphic", "jingle", "loc"),
-    [["loc", 17279, 4571, ...ARGENTO], ["sound", 2941], ["sound", 3424], ["graphic", 775], ["sound", 2945], ["jingle", 225]]);
+    [["loc", 17279, 4571, ...ARGENTO], ["sound", 2941], ["sound", 3424], ["graphic", 775], ["sound", 2945], ["jingle", 225, 12000]]);
   assert.deepEqual(kinds(f, "overlay").map(([, id]) => id).filter((id) => [450, 96, 97, 98].includes(id)), [450, 97, 98, 96, 96, 98]);
 });
 
@@ -205,7 +206,10 @@ test("the banishment: the camera, the jingles and the tree", async (t) => {
   await reach(f, SUMMONED);
   f.log.length = 0;
   await reach(f, WHERE);
-  assert.deepEqual(kinds(f, "jingle").map(([, id]) => id), [210, 211, 212, 213, 214, 215, 216]);
+  assert.deepEqual(kinds(f, "jingle"), [
+    ["jingle", 210, 110000], ["jingle", 211, 110000], ["jingle", 212, 110000], ["jingle", 213, 110000],
+    ["jingle", 214, 110000], ["jingle", 215, 110000], ["jingle", 216, 14000],
+  ]);
   assert.deepEqual(kinds(f, "move", "look"), [["move", 325, 232], ["look", 100, 232], ["move", 250, 1], ["look", 100, 5], ["move", 350, 1]]);
   assert.deepEqual(kinds(f, "sound", "loc"), [["sound", 2944], ["loc", 17277, 4576, ...ARGENTO]]);
 });

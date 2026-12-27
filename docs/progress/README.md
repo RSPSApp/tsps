@@ -98,12 +98,16 @@ counted progress. Do not store hand-entered percentages or change weights to inc
 the score. The checker validates structure; it does not certify gameplay completeness
 or reproduce the site's category/overall aggregation.
 
-The maintainer can use the **merged main** version of this file as the website's
-`osrs-progress.json` input. An automatic update should copy the reviewed file and use
-the site's existing calculation/rendering code, after checking that consumer's schema
-and weighted aggregation. This PR does not configure a website deployment or sync job.
-Do not automatically overwrite repository assessments with a later website snapshot;
-reconcile changes with their source evidence, preserving newer repository deliveries.
+Every deploy of main copies this file over the one rsps.app/progress reads
+(`publishProgress` in `.github/scripts/web-deploy.mjs`), so a merged status shows there
+after the next deploy. Only the items' `parity` blocks are left out, because the page doesn't
+read them; if it ever shows them, `publishProgress` has to keep them. The copy is written
+without line breaks. The page's own code still does the scoring and rendering. If the
+copy fails, the previous file stays and the Deploy log says so; where the site has two
+copies, each is replaced on its own, the log names the one that failed, and the two differ
+until the next deploy that works. Don't edit the website's copy: the next deploy replaces
+it. Do not overwrite repository assessments with an older website snapshot; reconcile
+changes with their source evidence, preserving newer repository deliveries.
 
 ## Post-import deliveries to reconcile
 

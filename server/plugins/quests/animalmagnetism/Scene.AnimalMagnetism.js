@@ -49,15 +49,18 @@ function createScene(api, common) {
     for (const [name, value] of DATA.varps) sender.sendConfig(cache.getVarpId(name), on ? value : 0);
   }
 
+  // Normal world 6a2e12566b9e46298af1fce846130f3c, ticks 1199 and 1304.
+  const jingleLengthMs = { 235: 104000, 236: 5000 };
+
   /** Silence, then the jingle (1679 and 1833); the copy's own track is silence, so the farm's music stays off. */
   function music(player, jingle) {
     const session = player.getSession?.();
     if (typeof session?.setCurrentMusicTrack === "function") {
       session.setCurrentMusicTrack(DATA.silence);
-      player.getPacketSender().sendJingle(jingle);
-      return;
+    } else {
+      player.getPacketSender().sendSong(DATA.silence);
     }
-    player.getPacketSender().sendSong(DATA.silence).sendJingle(jingle);
+    player.getPacketSender().sendJingle(jingle, jingleLengthMs[jingle]);
   }
 
   function closeChat(player) {

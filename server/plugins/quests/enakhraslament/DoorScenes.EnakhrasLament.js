@@ -59,7 +59,7 @@ const VARPS = [["option_areasounds_override", 25], ["areasounds_override", 1]];
 const SCENES = {
   north: {
     variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north",
-    jingle: 125, rumble: 9, chunks: [390, 1165, 2, 3], at: [3129, 9327],
+    jingle: 125, jingleLengthMs: 17100, rumble: 9, chunks: [390, 1165, 2, 3], at: [3129, 9327],
     events: [
       [6, "add", "enakhra", ENAKHRA, 3130, 9328, "south"],
       [6, "camera", [3129, 9322, 600], [3130, 9332, 250]],
@@ -74,7 +74,7 @@ const SCENES = {
   },
   "north-west": {
     variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north-west",
-    jingle: 127, rumble: 19, chunks: [384, 1166, 3, 2], at: [3079, 9337],
+    jingle: 127, jingleLengthMs: 25100, rumble: 19, chunks: [384, 1166, 3, 2], at: [3079, 9337],
     events: [
       [5, "add", "leader", KNIGHT, 3089, 9337, "south"],
       [5, "add", "first", KNIGHT, 3089, 9338, "south"],
@@ -106,7 +106,7 @@ const SCENES = {
   },
   "south-west": {
     variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-west",
-    jingle: 128, rumble: 19, chunks: [384, 1160, 3, 3], at: [3079, 9297],
+    jingle: 128, jingleLengthMs: 23100, rumble: 19, chunks: [384, 1160, 3, 3], at: [3079, 9297],
     events: [
       [5, "add", "enakhra", ENAKHRA, 3079, 9296, "south"],
       [5, "add", "akthanakos", AKTHANAKOS, 3079, 9294, "south"],
@@ -125,7 +125,7 @@ const SCENES = {
   },
   "south-east": {
     variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-east",
-    jingle: 126, rumble: 13, chunks: [389, 1160, 3, 3], at: [3128, 9286],
+    jingle: 126, jingleLengthMs: 18200, rumble: 13, chunks: [389, 1160, 3, 3], at: [3128, 9286],
     events: [
       [6, "add", "enakhra", ENAKHRA, 3129, 9286, "north"],
       [6, "loc", "bonepile", BONEPILE, 3129, 9287],
@@ -145,7 +145,7 @@ const SCENES = {
   },
   pedestal: {
     variant: "middle-floor-of-enakhra-s-temple-using-the-stone-head-cavity-on-the-pedestal",
-    jingle: 129, rumble: 17, chunks: [386, 1163, 4, 3], at: [3104, 9310],
+    jingle: 129, jingleLengthMs: 21100, rumble: 17, chunks: [386, 1163, 4, 3], at: [3104, 9310],
     events: [
       [4, "add", "akthanakos", AKTHANAKOS, 3104, 9311, "south"],
       [4, "add", "enakhra", ENAKHRA, 3105, 9312, "south"],
@@ -166,7 +166,7 @@ const SCENES = {
   },
   ending: {
     variant: "middle-floor-of-enakhra-s-temple-enakhra-cutscene",
-    jingle: 130, chunks: [387, 1160, 3, 3], planes: [1, 2], at: [3104, 9292],
+    jingle: 130, jingleLengthMs: 42150, chunks: [387, 1160, 3, 3], planes: [1, 2], at: [3104, 9292],
     events: [
       [5, "add", "akthanakos", FREED_AKTHANAKOS, 3105, 9297, "south"],
       [5, "camera", [3098, 9297, 500], [3104, 9295, 350]],
@@ -232,11 +232,11 @@ function createDoorScenes(api, { released = () => {} } = {}) {
   }
 
   /** Silence, then the jingle; the copy's own track is silence too, so the temple's music waits for the end. */
-  function music(player, jingle) {
+  function music(player, { jingle, jingleLengthMs }) {
     const session = player.getSession?.();
     if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(SILENCE);
     else player.getPacketSender().sendSong(SILENCE);
-    player.getPacketSender().sendJingle(jingle);
+    player.getPacketSender().sendJingle(jingle, jingleLengthMs);
   }
 
   /** A line without "Click here to continue". */
@@ -397,7 +397,7 @@ function createDoorScenes(api, { released = () => {} } = {}) {
     Scenes.controls(player, true, true);
     sceneVars(player, true);
     Scenes.fade(player, true);
-    music(player, spec.jingle);
+    music(player, spec);
     darken(player, state, from, 1);
     return true;
   }

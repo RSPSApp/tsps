@@ -55,20 +55,20 @@ function buildDarkBowSpecialAttack(core) {
   const { Ammunition, Animation, CombatFactory, CombatPosition, CombatSpecial, Graphic, ItemIdentifiers, PendingHit, Projectile, RangedCombatMethod, RangedWeapon, Sound, Sounds, WeaponProfiles } = core;
   const ANIMATION = new Animation(426);
 
+  function landingTicks(character, target) {
+    const distance = CombatPosition.projectileDistance(character, target);
+    const delays = WeaponProfiles.hitDelays(character.getAsPlayer(), distance);
+    if (character.getLocation().getZ() === target.getLocation().getZ()) return delays;
+    const arrivals = [
+      Projectile.ticksToLand(46 + (target.isNpc() ? 5 : 6) * distance),
+      Projectile.ticksToLand(55 + 10 * distance),
+    ];
+    return delays.map((delay, index) => Math.max(delay, arrivals[index] ?? delay));
+  }
+
   class DarkBowCombatMethod extends RangedCombatMethod {
     hits(character, target) {
-      const distance = CombatPosition.projectileDistance(character, target);
-      const delays = WeaponProfiles.hitDelays(character.getAsPlayer(), distance);
-      if (character.getLocation().getZ() !== target.getLocation().getZ()) {
-        const arrivals = [
-          Projectile.ticksToLand(46 + (target.isNpc() ? 5 : 6) * distance),
-          Projectile.ticksToLand(55 + 10 * distance),
-        ];
-        return delays.map((delay, index) => new PendingHit(character, target, this, {
-          delay: Math.max(delay, arrivals[index] ?? delay), hitAmount: 1,
-        }));
-      }
-      return delays.map((delay) => new PendingHit(character, target, this, { delay, hitAmount: 1 }));
+      return landingTicks(character, target).map((delay) => new PendingHit(character, target, this, { delay, hitAmount: 1 }));
     }
 
     canAttack(character, target) {
@@ -109,7 +109,7 @@ function buildDarkBowSpecialAttack(core) {
         Sounds.playAreaSoundAt(target, new Sound(Sound.DARK_BOW_IMPACT.getId(), 1, end, 0), 10);
       }
       target.performGraphic(new Graphic(dragon ? DRAGON_IMPACT : SHADOW_IMPACT, flights[1].end, GRAPHIC_HEIGHT));
-      CombatFactory.decrementAmmo(player, target.getLocation(), HIT_COUNT);
+      this.payWhenRolled(character, target, HIT_COUNT, Math.max(...landingTicks(character, target)));
     }
 
     attackSpeed(character) {

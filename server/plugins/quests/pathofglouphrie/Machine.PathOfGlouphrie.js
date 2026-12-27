@@ -7,9 +7,11 @@
  * - The exchanger (849) takes up to three discs and offers others of the same worth, as Oaknock's does.
  * - Both open the player's discs beside them (852): pick one, then the place for it. A disc put in leaves the side
  *   panel but not the inventory; it is taken when the machine starts or the exchange is accepted.
+ * - A place clicked with no disc picked says "You need to select a disc first." with pillory_wrong, on either
+ *   (226/01694 ticks 3261, 3292 and 3297).
  *
  * Ours: which discs may be drawn (two recordings only, 16+5 with 16 and 4+12 with 24), what the machine says to a
- * wrong set, and that a closed panel gives its discs back.
+ * wrong set, that a closed panel gives its discs back, and that a place already filled says the same with no disc picked.
  */
 module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolved }) {
   const { Inventory, Item, Misc } = api.core;
@@ -27,7 +29,8 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
   const SIDE_MODAL_UID = (161 << 16) | 74;
   const SIDE_FLAGS = (1 << 1) | (1 << 10); // Select, Examine
   const MODEL_ZOOM = 200;
-  const SOUND_DISC = 10, SOUND_TAKE = 2114, SOUND_LEVER = 2400;
+  const SOUND_DISC = 10, SOUND_TAKE = 2114, SOUND_LEVER = 2400, SOUND_NO_DISC = 2277; // pillory_wrong
+  const NO_DISC_MESSAGE = "You need to select a disc first.";
 
   const uid = (group, child) => (group << 16) | child;
   const open = new WeakMap();
@@ -112,6 +115,11 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
   const openExchanger = (player) => openPanel(player, EXCHANGER);
 
   function put(player, state, place) {
+    if (!state.selected) {
+      player.sendMessage(NO_DISC_MESSAGE);
+      player.getPacketSender().sendSound(SOUND_NO_DISC, 1, 0);
+      return false;
+    }
     if (state.placed[place] || !spare(player, state, state.selected)) return false;
     if (state.group === EXCHANGER && worth([...state.placed, state.selected]) > discs.MAX_EXCHANGE) return false;
     state.placed[place] = state.selected;

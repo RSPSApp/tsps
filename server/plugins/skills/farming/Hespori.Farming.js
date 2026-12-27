@@ -337,7 +337,9 @@ class HesporiCombat extends core.CombatMethod {
             // Wiki: Protect from Missiles caps each spore at 2 (8+8 -> 2+2) and Protect from
             // Magic caps the wave at 3; it is a cap, not a quarter of the roll.
             const capped = prayer ? Math.min(damage, ranged ? 2 : 3) : damage;
-            hit.setTotalDamage(Math.min(target.getHitpoints(), capped));
+            hit.setTotalDamage(capped);
+            hit.getHits()[0].capTo(target.getHitpoints());
+            hit.updateTotalDamage();
             return hit;
         });
     }
@@ -425,7 +427,11 @@ function hesporiHit(event) {
 function hesporiDamage(event) {
     const fight = NPC_FIGHTS.get(event.target);
     if (fight?.echo) { echoDamage(fight, event); return; }
-    if (fight?.flowers.includes(event.target) && !fight.quest) event.hit.setTotalDamage(event.target.getHitpoints());
+    if (fight?.flowers.includes(event.target) && !fight.quest) {
+        // One attack takes the flower's hitpoints once, on its first splat, hit or miss; the other splats take none.
+        let share = event.target.getHitpoints();
+        event.hit.changeRolls(() => { const taken = share; share = 0; return taken; });
+    }
 }
 /**
  * Settled as the attack starts. While a flower is awake, an attack on the Hespori does nothing and the
@@ -444,7 +450,9 @@ function echoDamage(fight, event) {
     }
     if (!echo.isAwake(target)) return;
     const left = Math.max(0, target.getHitpoints() - target.getCombat().getHitQueue().getQueuedDamage());
-    hit.setTotalDamage(echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left);
+    // The damage is for the whole attack: the first splat takes it, the others none (setTotalDamage would give every splat all of it).
+    let share = echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left;
+    hit.changeRolls(() => { const taken = share; share = 0; return taken; });
     // The flower's prayer is settled here, so the engine's protection pass leaves it.
     hit.markImpactProtectionApplied?.();
 }

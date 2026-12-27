@@ -93,7 +93,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
-  let `walkTo` route around a door that would not open, as in rs-sdk.
+  let `walkTo` route around a door that would not open, as in rs-sdk. A crossing (a shortcut, a boat) that did nothing on two walks
+  is planned round for the next 15 minutes while there is another way.
 - **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
   `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
   `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,
@@ -163,7 +164,7 @@ trying again. `collectGEOffer` and `collectGE` succeed when every part was seen 
 `getGEState()` is built from the packets: the offers come with the exchange or the collection box, so until one was opened since login
 `offersKnown` is false and the empty `offers` says nothing; closed, they stay as last sent (a completion is sent to a closed screen too).
 Onboarding: `skipTutorial`, which in tsps answers a new account's first-login screens (the
-character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
+Set display name screen, the character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
 Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
 
 `walkTo(x, y, tolerance?, { z?, run?, timeoutTicks? })` goes anywhere a player can walk to. On

@@ -2085,6 +2085,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handlePirateFoodItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    // Mixing needs four ingredients, but only two were selected. Keep first-free placement for the product.
+    const inventory = player.getInventory();
+    const takeIngredient = (id) => {
+      const slot = event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : undefined;
+      if (slot === undefined) inventory.deleteNumber(id, 1);
+      else inventory.deleteAtSlot(slot, 1);
+    };
     // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
     // knife is still the breadcrumbs' own, with Murphy's line.
     if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
@@ -2102,8 +2109,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(ingredient, 1);
-      player.getInventory().adds(output, 1);
+      takeIngredient(ingredient);
+      inventory.adds(output, 1);
       const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
       if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
@@ -2122,8 +2129,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         player.sendMessage("The recipe calls for ground cod, ground kelp, ground giant crab meat and breadcrumbs.");
         return;
       }
-      for (const id of pieces) player.getInventory().deleteNumber(id, 1);
-      player.getInventory().adds(ItemIdentifiers.RAW_FISHCAKE, 1);
+      for (const id of pieces) takeIngredient(id);
+      inventory.adds(ItemIdentifiers.RAW_FISHCAKE, 1);
       const { startTranscript } = require("../QuestRuntime");
       startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-combining-the-ingredients");
     }
@@ -2132,14 +2139,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAction(event) {
     const { player, stepId, action } = event;
     if (event.handled || stage(player) === 0) return;
-    if (stepId === "kMq9sJ" && action === "receive") {
-      if (!has(player, ItemIdentifiers.FRUIT_BLAST) || !has(player, ItemIdentifiers.ASHES) || !hasSpace(player)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.FRUIT_BLAST, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ASHES, 1);
-      player.getInventory().adds(ItemIdentifiers.DIRTY_BLAST, 1);
-      event.handled = true;
-      return;
-    }
     // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
     if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
       if (charcoalHeld(player) === null) return;
@@ -2386,16 +2385,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   // RFD-EvilDave capture (2026-12-16, ticks 1232-3160): every hell-rat the cat catches leaves its ashes
   // (others see them after 100 ticks) and one spice of 1-4 doses, owner-only, both for 200 ticks, with
   // no game message. Wiki (Hell-Rat): before Doris has been spoken to it leaves only the ashes.
-  function dropDaveSpice({ player, verminName, location }) {
+  function dropDaveSpice({ player, vermin, verminName, location }) {
     if (verminName !== "Hell-Rat" || !location) return;
+    const area = vermin?.getPrivateArea?.() ?? null; // the rat's, wherever the cat's owner is by now
     api.getItemOnGroundManager().registerLocation(player, new api.core.Item(ItemIdentifiers.ASHES, 1), location.clone(),
-      player.getPrivateArea(), { despawnDelay: 200 });
+      area, { despawnDelay: 200 });
     if (stage(player) < STAGE_OPENING_COMPLETE || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2)) return;
     const spice = DAVE_SPICES[Math.floor(Math.random() * DAVE_SPICES.length)];
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
     api.getItemOnGroundManager().registerLocation(player, new Item(spice.ids[spice.ids.length - dose], 1),
-      new Location(location.getX(), location.getY(), location.getZ()), player.getPrivateArea(),
+      new Location(location.getX(), location.getY(), location.getZ()), area,
       { goesGlobal: false, despawnDelay: 200 });
   }
 
@@ -2978,7 +2978,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && [usedItemId, usedWithItemId].includes(ItemIdentifiers.ASHES)) {
       event.handled = true;
       const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast");
+      // Normal worlds 2a1242bd t224 and eccb0e89 t3365: the lower input slot holds
+      // the drink while the player is speaking, whichever ingredient was there.
+      const { usedItemSlot, usedWithItemSlot } = event;
+      const inventory = player.getInventory();
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId
+        || inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      inventory.setItem(Math.min(usedItemSlot, usedWithItemSlot), new api.core.Item(ItemIdentifiers.DIRTY_BLAST, 1))
+        .setItem(Math.max(usedItemSlot, usedWithItemSlot), new api.core.Item(-1, 0)).refreshItems();
+      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast",
+        steps => steps.filter(step => step.id !== "kMq9sJ"));
       return;
     }
     const fruitCuts = new Map([
@@ -5323,7 +5332,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     setAwowogeiBits(player, AWOWOGEI_SNAKE_FOUND);
     const { ItemOnGroundManager, Item } = api.core;
     const at = event.npc?.getLocation?.() ?? player.getLocation();
-    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at, event.npc?.getPrivateArea?.());
   }
 
   /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */

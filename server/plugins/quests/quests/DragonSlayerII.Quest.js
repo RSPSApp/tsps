@@ -36,9 +36,9 @@ function restoreSphinxGeneralTopic(steps, general) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
-  const { talkMaySetOff, tileOf } = require("../../world/LastClick");
+  const { tileOf } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
@@ -322,13 +322,19 @@ module.exports = function registerDragonSlayerII(api) {
   // are its map-piece transforms, which are not placed as separate locs.
   const MAP_OBJECT_IDS = new Set([29910, 32441, 32442, 32443, 32444]);
   // Cache CS2 2104/2106 and the DS2 map puzzle's current-position/current-rotation varbits.
-  const MAP_POSITION_VARBITS = [6156, 6168, 6159, 6178, -1, 6203, 6173, 6167, 6158, 6169, 6208, 6199,
+  // The piece and the turn of each of the 36 places, as the map's own script 2110 reads them; -1 for the five that are
+  // fixed. The one before the first, ds2_map_shuffled (6156), is no piece.
+  const MAP_SHUFFLED_VARBIT = 6156;
+  const MAP_POSITION_VARBITS = [6157, 6168, 6159, 6178, -1, 6203, 6173, 6167, 6158, 6169, 6208, 6199,
     6204, 6174, 6183, 6176, 6162, -1, -1, 6179, -1, 6180, 6182, 6175,
     6184, 6170, 6209, 6190, 6191, 6216, -1, 6217, 6198, 6171, 6200, 6211];
   const MAP_ROTATION_VARBITS = [6166, 6172, 6177, 6181, -1, 6197, 6201, 6202, 6160, 6161, 6163, 6164,
     6165, 6205, 6206, 6207, 6185, -1, -1, 6186, -1, 6187, 6188, 6189,
     6210, 6212, 6213, 6214, 6215, 6192, -1, 6193, 6194, 6195, 6196, 6218];
   const MAP_INTERFACE_GROUP = 305;
+  const MAP_GRID = (MAP_INTERFACE_GROUP << 16) | 2; // ds2_fossil_map:grid, its tiles made by script 2104
+  // Rotate-right and Rotate-left, dragged by the tile itself, and dropped on.
+  const MAP_TILE_FLAGS = (1 << 1) | (1 << 2) | (1 << 17) | (1 << 20);
   const ATTR_MAP_POSITIONS = "dragon-slayer-ii:fossil-map-positions";
   const ATTR_MAP_ROTATIONS = "dragon-slayer-ii:fossil-map-rotations";
   const ATTR_MAP_PUZZLE_READY = "dragon-slayer-ii:fossil-map-puzzle-ready";
@@ -346,11 +352,13 @@ module.exports = function registerDragonSlayerII(api) {
   // (3659,3849) is inside its footprint. Varbit6104 changes it from Build to Travel.
   const ROWBOAT_OBJECT_TILE = { x: 3658, y: 3848, z: 0 };
   const ROWBOAT_SPACE_TILE = { x: 3659, y: 3849, z: 0 };
-  // After the quest the rowboat stays usable through the Ferries plugin's recorded
+  // The crossing, in the quest and after it, is the Ferries plugin's recorded
   // `lithkren`/`lithkren-back` fade trips (fade, minimap off, move, fade in, close).
   const LITHKREN_ROWBOAT_TILE = { x: 3582, y: 3971, z: 0 };
-  // QuestHelper's surface route continues at the courtyard stairs on Lithkren.
-  const LITHKREN_LANDING = new Location(3559, 4004, 0);
+  /** From the landing until the trip's fade is off the screen (the route lands on tick 3 and closes on 7). */
+  const LITHKREN_FADE_TICKS = 4;
+  /** Player -> what Dallas's talk goes on with once they have landed. */
+  const lithkrenTalks = new WeakMap();
   // The ancient doors lead into the Deep Lithkren vault, on the north edge of the
   // Ancient Cavern map. These are the cache/QH room bounds and entry tile.
   const DEEP_LITHKREN_BOUNDS = new Boundary(1539, 1596, 5059, 5107, 0);
@@ -990,6 +998,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function sendMapPuzzleState(p, positions, rotations) {
     const packet = p.getPacketSender();
+    packet.sendVarbit(MAP_SHUFFLED_VARBIT, 1);
     for (let index = 0; index < MAP_POSITION_VARBITS.length; index++) {
       const positionVarbit = MAP_POSITION_VARBITS[index];
       if (positionVarbit < 0) continue;
@@ -1020,51 +1029,30 @@ module.exports = function registerDragonSlayerII(api) {
     }
     sendMapPuzzleState(p, positions, rotations);
     p.getPacketSender().sendInterface(MAP_INTERFACE_GROUP);
+    p.getPacketSender().sendInterfaceFlagsRange(MAP_GRID, 0, MAP_POSITION_VARBITS.length - 1, MAP_TILE_FLAGS);
   }
-  function mapScriptArgs(data) {
-    if (!data) return [];
-    const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data);
-    const values = [];
-    for (let offset = 0; offset < bytes.length;) {
-      let raw = 0, shift = 0, byte;
-      do {
-        if (offset >= bytes.length || shift > 28) return [];
-        byte = bytes[offset++];
-        raw |= (byte & 0x7f) << shift;
-        shift += 7;
-      } while (byte & 0x80);
-      values.push((raw >>> 1) ^ -(raw & 1));
-    }
-    return values;
-  }
-  function handleMapPuzzleClick(event) {
-    const { player: p } = event;
-    if (event.groupId !== MAP_INTERFACE_GROUP || stage(p) !== S.MAP
-      || !p.getAttribute(ATTR_MAP_PUZZLE_READY) || p.getAttribute(ATTR_MAP_SOLVED)) return;
+  const isFreeMapTile = (index) => MAP_POSITION_VARBITS[index] > 0;
+  /** The open map's own messages: a tile dragged onto another, or its Rotate-right (option 1) or Rotate-left (2). */
+  function handleMapPuzzleAction(event) {
+    const { player: p, packet } = event;
+    const drag = packet?.type === "widget_drag" && packet.sourceWidgetId === MAP_GRID;
+    if (!drag && !(packet?.type === "widget_action" && packet.widgetId === MAP_GRID)) return;
+    event.handled = true;
+    if (stage(p) !== S.MAP || !p.getAttribute(ATTR_MAP_PUZZLE_READY) || p.getAttribute(ATTR_MAP_SOLVED)
+      || p.getInterfaceId() !== MAP_INTERFACE_GROUP) return;
     const positions = p.getAttribute(ATTR_MAP_POSITIONS);
     const rotations = p.getAttribute(ATTR_MAP_ROTATIONS);
     if (!Array.isArray(positions) || !Array.isArray(rotations)) return;
-    const args = mapScriptArgs(event.argsData);
-    if (args.length < 3) return;
-    let changed = false;
-    if (args.length >= 4) {
-      const from = args[1], to = args[3];
-      if (from >= 0 && from < 36 && to >= 0 && to < 36
-        && MAP_POSITION_VARBITS[from] >= 0 && MAP_POSITION_VARBITS[to] >= 0 && from !== to) {
-        [positions[from], positions[to]] = [positions[to], positions[from]];
-        [rotations[from], rotations[to]] = [rotations[to], rotations[from]];
-        changed = true;
-      }
+    if (drag) {
+      const { sourceSlot: from, targetSlot: to } = packet;
+      if (packet.targetWidgetId !== MAP_GRID || from === to || !isFreeMapTile(from) || !isFreeMapTile(to)) return;
+      [positions[from], positions[to]] = [positions[to], positions[from]];
+      [rotations[from], rotations[to]] = [rotations[to], rotations[from]];
     } else {
-      const index = args.length >= 3 ? args[2] : (Number.isInteger(event.slot) ? event.slot : event.childId);
-      const turn = args.length >= 1 ? args[0] : event.action;
-      if (index >= 0 && index < 36 && MAP_ROTATION_VARBITS[index] >= 0 && (turn === 1 || turn === 2)) {
-        rotations[index] = (rotations[index] + (turn === 1 ? 1 : 3)) % 4;
-        changed = true;
-      }
+      const { slot: index, buttonNum: option } = packet;
+      if (!isFreeMapTile(index) || (option !== 1 && option !== 2)) return;
+      rotations[index] = (rotations[index] + (option === 1 ? 1 : 3)) % 4;
     }
-    if (!changed) return;
-    event.handled = true;
     p.setAttribute(ATTR_MAP_POSITIONS, positions);
     p.setAttribute(ATTR_MAP_ROTATIONS, rotations);
     sendMapPuzzleState(p, positions, rotations);
@@ -1140,23 +1128,46 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You successfully build the boat.");
     return true;
   }
+  /** Whether the player may take the finished rowboat to Lithkren for the quest. */
+  const mayCrossToLithkren = (p) => p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) >= S.TO_LITHKREN && stage(p) < S.COMPLETE;
+  /** Rows the player over, however they asked for it; false when the trip does not go. */
+  function crossToLithkren(p, npc = null, from = tileOf(p)) {
+    lithkrenTalks.delete(p); // a talk left from a crossing that never landed; Dallas's own is set again after this returns
+    const trip = { player: p, npc, from, route: "lithkren", handled: false };
+    api.emitCustomEvent("ferries:travel", trip);
+    return trip.handled === true;
+  }
+  function landOnLithkren({ player: p, route }) {
+    if (route !== "lithkren") return;
+    const goOn = lithkrenTalks.get(p);
+    lithkrenTalks.delete(p);
+    if (!mayCrossToLithkren(p)) return;
+    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
+    if (goOn) TaskManager.submit(new CountdownTask(p, LITHKREN_FADE_TICKS, goOn));
+  }
+  /** Jardric's own Travel, which he has from the finished boat on; once they have landed there the Ferries plugin takes it. */
+  function travelWithJardric({ player: p }) {
+    if (!mayCrossToLithkren(p) || p.getAttribute(ATTR_LITHKREN_ARRIVED) || !nearRowboat(p)) return false;
+    crossToLithkren(p);
+    return true;
+  }
   function travelRowboat({ player: p, objectId, location }) {
     if (![29916, O.ROWBOAT_14, O.ROWBOAT_SPACE].includes(objectId)
       || location.x !== ROWBOAT_OBJECT_TILE.x || location.y !== ROWBOAT_OBJECT_TILE.y || location.z !== 0
-      || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return false;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
+      || !mayCrossToLithkren(p)) return false;
+    crossToLithkren(p);
     return true;
   }
   function onLithkrenDialogueAction(event) {
     const { player: p, stepId } = event;
-    if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
-    if (!talkMaySetOff(event)) return;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);
-    p.getPacketSender?.().sendVarbit?.(6104, 70);
+    if (stepId !== "wKz-eF" || !mayCrossToLithkren(p)) return;
+    event.handled = true;
+    if (!crossToLithkren(p, event.npc, event.startedOn)) {
+      event.end = true;
+      return;
+    }
+    // The rest of the talk is had on Lithkren's shore.
+    event.wait = (resume) => lithkrenTalks.set(p, resume);
   }
   function syncLithkrenNativeStage({ player: p }) {
     if (stage(p) !== S.TO_LITHKREN || !p.getAttribute(ATTR_LITHKREN_ARRIVED)) return;
@@ -3362,8 +3373,9 @@ module.exports = function registerDragonSlayerII(api) {
   api.onCustomEvent("npc-dialogue:choice", recruitLeader);
   api.onCustomEvent("door:toggle", enterLeadersMeeting);
   api.onCustomEvent("quest:stage-changed", onStageChanged);
+  api.onCustomEvent("ferries:arrived", landOnLithkren);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
-  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });
+  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric, Travel: travelWithJardric });
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept
   // for cache revisions that expose the descriptive name instead.
   onNpcInteractions(["Bob", "Bob the Cat"], { "Talk-to": talkBob });
@@ -3401,7 +3413,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onObjectInteraction("Gap", { Jump: jumpAssaultGap });
   api.onObjectInteraction("Wreckage", { "Jump-to": jumpAssaultWreckage });
   api.onObjectRoute(routeLithkrenNorthStairs);
-  api.onInterfaceActionClick(handleMapPuzzleClick);
+  api.onCustomEvent("player:widget-action", handleMapPuzzleAction);
   api.onObjectFirstClick(MAP_SOURCES.map((source) => source.id), searchFossilMapSource);
   api.onObjectFirstClick([30715, 30716], searchAncientDiary);
   api.onObjectFirstClick([...MAP_OBJECT_IDS], interactWithFossilMap);

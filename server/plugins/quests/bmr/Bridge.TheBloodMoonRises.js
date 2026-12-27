@@ -1,4 +1,6 @@
 /** Wiki bridge defence: silvthrill shots destroy portals; defenders eventually fall back. */
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
+
 module.exports = function registerBridge({ api, stage, attribute, ready, play, sync }) {
   const { PrivateArea, Boundary, Location, ItemIdentifiers: I, NpcIdentifiers: N, Equipment, CombatType, World } = api.core;
   const sessions = new WeakMap(), portals = new WeakMap();
@@ -99,7 +101,7 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
   function hit({ npc, hit }) {
     if (!portals.has(npc)) return;
     const player = hit.getAttacker();
-    hit.setTotalDamage(sessions.get(player)?.cast.has(npc) && equipped(player) && hit.getCombatType() === CombatType.RANGED ? 1 : 0);
+    hit.setTotalDamage(sessions.get(player)?.cast.has(npc) && attackWeaponId(hit, player) === I.SILVTHRILL_BALLISTA && hit.getCombatType() === CombatType.RANGED ? 1 : 0);
   }
   function roll(event) {
     if (portals.has(event.target) && sessions.get(event.attacker)?.cast.has(event.target) && equipped(event.attacker)) event.forceAccurate = true;

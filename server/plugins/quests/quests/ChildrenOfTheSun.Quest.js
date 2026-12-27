@@ -2029,6 +2029,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
   });
 

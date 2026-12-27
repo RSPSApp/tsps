@@ -34,6 +34,12 @@ export interface FiredRangedShot {
     readonly projectile: Item | null;
 }
 
+/** What a player's attack was made with (PendingHit.getAttackWeapon). */
+interface AttackGear {
+    readonly weapon: Item | null;
+    readonly fightType: any;
+}
+
 type PendingHitConfig = {
     delay?: number;
     handleAfterHitEffects?: boolean;
@@ -42,6 +48,13 @@ type PendingHitConfig = {
     hitDelays?: readonly number[];
     /** Split the final maximum into this many integer shares; a single hit takes the first share. */
     hitMaximumSplitCount?: number;
+    /**
+     * The hit this one follows from (a second bolt, a bounce, an echo): it was made with that hit's weapon, whatever is
+     * worn when it is built.
+     */
+    derivedFrom?: PendingHit;
+    /** Not made with what is worn (a cannonball, a shield's blast): it names no weapon. Status damage never does. */
+    noWeapon?: boolean;
     /** Later splats cannot roll accuracy when the first splat missed. */
     requireFirstAccurate?: boolean;
     rollAccuracy?: boolean;
@@ -143,6 +156,9 @@ export class PendingHit {
     /** Index of the `firstSuccessfulAccuracyDamageRanges` branch that landed; -1 when every roll missed. */
     private firstSuccessfulRangeIndex: number | undefined;
     private firedRangedShot: FiredRangedShot | null = null;
+    /** See getAttackWeapon; undefined when what was worn could not be read. */
+    private attackGear: AttackGear | undefined;
+    private unrolled = false;
 
     constructor(attacker: Mobile, target: Mobile, method: CombatMethod, delayOrConfig?: number | PendingHitConfig, handleAfterHitEffects?: boolean,
         private readonly spellContext: SpellCastContext | null = null) {
@@ -152,15 +168,24 @@ export class PendingHit {
         this.method = method;
         this.combatType = method.type();
         this.protectionType = this.combatType;
-        if (this.combatType === CombatType.RANGED && attacker?.isPlayer?.()) {
+        if (attacker?.isPlayer?.()) {
             const player = attacker.getAsPlayer();
             const equipment = player.getEquipment?.();
             const copy = (slot: number): Item | null => {
                 const item = equipment?.get?.(slot);
                 return typeof item?.clone === "function" && item.getId() > 0 && item.getAmount?.() > 0 ? item.clone() : null;
             };
+            const config = typeof delayOrConfig === "object" ? delayOrConfig : null;
+            const worn = equipment?.get?.(Equipment.WEAPON_SLOT);
+            if (config?.derivedFrom) this.attackGear = config.derivedFrom.attackGear;
+            else if (config?.noWeapon === true || config?.statusDamage === true) this.attackGear = { weapon: null, fightType: null };
+            else if (typeof equipment?.getItems === "function" && (!worn || typeof worn.clone === "function")) {
+                this.attackGear = { weapon: copy(Equipment.WEAPON_SLOT), fightType: player.getFightType?.() ?? null };
+            }
             // Only a real Equipment is read (stand-in players keep the worn-slot fallback).
-            if (typeof equipment?.getItems === "function") {
+            const parentShot = config?.derivedFrom?.firedRangedShot;
+            if (this.combatType === CombatType.RANGED && parentShot) this.firedRangedShot = parentShot;
+            else if (this.combatType === CombatType.RANGED && typeof equipment?.getItems === "function") {
                 const weapon = copy(Equipment.WEAPON_SLOT);
                 const ammo = copy(Equipment.AMMUNITION_SLOT);
                 this.firedRangedShot = {
@@ -256,6 +281,25 @@ export class PendingHit {
     /** A player's ranged shot as it was fired (see FiredRangedShot), or null. */
     public getFiredRangedShot(): FiredRangedShot | null {
         return this.firedRangedShot;
+    }
+
+    /**
+     * The weapon a player's attack was made with, as it was then: what decides an effect of the weapon when the hit
+     * lands. Null for bare hands and for damage that is no weapon's attack; undefined when it isn't known (an NPC's
+     * hit, a stand-in player).
+     */
+    public getAttackWeapon(): Item | null | undefined {
+        return this.attackGear?.weapon;
+    }
+
+    /** The fight type a player's attack was made with; null for damage that is no weapon's attack, undefined when it isn't known. */
+    public getAttackFightType(): any {
+        return this.attackGear?.fightType;
+    }
+
+    /** Fixed damage no roll was made for, so "combat hit roll" hooks never saw it (a cannonball, a dynamite blast). Status damage is not included: see isStatusDamage. */
+    public isUnrolled(): boolean {
+        return this.unrolled;
     }
 
     public getAttacker(): Mobile {
@@ -573,6 +617,7 @@ export class PendingHit {
         // Scripted follow-up/cannon rolls are authoritative, not another roll of the worn weapon.
         // Player attackers only: an NPC's fixed roll (Duke Sucellus) still meets Ward of Arceuus in rollHitDamage.
         if (hitAmount === 1 && fixedDamage !== undefined && !rollAccuracy && !this.handleAfterHitEffects && this.attacker.isPlayer()) {
+            this.unrolled = true;
             const value = Math.floor(Math.max(0, Math.floor(fixedDamage)) * this.damageMultiplier);
             const damage = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
             this.accurate = damage.getDamage() > 0;

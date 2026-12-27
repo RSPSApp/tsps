@@ -23,8 +23,8 @@ a key still owned in a carried or banked ring does block duplicate replacement.
 
 ## Sources and identifiers
 
-The Wiki supplies site coordinates, order and the dig radius. Feel's six readings and their
-distance cuts follow the recordings instead of the Wiki's eight-band table; see
+The Wiki supplies the site coordinates (five of them moved to agree with the recordings), order, the
+dig radius and Feel's six readings; see
 [docs/quests/the-enchanted-key](quests/the-enchanted-key/README.md), which also has the journal,
 completion and merchant facts from the user's revision 243 capture.
 The inspected decoded recording **1702**, revision **226.1**, is **24,281,417 bytes**,

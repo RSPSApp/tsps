@@ -3,6 +3,9 @@ const C = require("./Common.ClanWars");
 const Restrictions = require("./Restrictions.ClanWars");
 const GHAST_GAMEVAL = "templetrek_ghast_vis_2";
 const SPAWNS = Object.freeze([[3410, 4936, 0], [3438, 4983, 0]].map(Object.freeze));
+// Wiki (Ghast): 7/10 of its attacks miss completely; the rest rot a food, or "deal 1-3 points of damage if not".
+const MISS_CHANCE = 0.7;
+const MAX_HURT = 3;
 const MORTAL_ATTRIBUTE = "dev:mortal"; // Mobile's existing developer-immunity setting.
 // Weak records deliberately survive death/leave/finish while old queued hits retain their source.
 const owners = new WeakMap();
@@ -128,13 +131,14 @@ function claimDrops(event) { if (owners.has(event.npc)) event.handled = true; }
 
 function combatClass() {
   return class GhastMelee extends C.core.MeleeCombatMethod {
+    /** An arena's own ghast rolls the Wiki's attack, armour or not; its harm becomes rotten food as it lands (damageApply). */
     hits(npc, target) {
-      const hits = super.hits(npc, target);
       const game = owners.get(npc);
-      if (game && pair(game, npc, target)) {
-        for (const hit of hits) attacks.set(hit, { npc, target, game, method: this });
-      }
-      return hits;
+      if (!game || !pair(game, npc, target)) return super.hits(npc, target);
+      const damage = Math.random() < MISS_CHANCE ? 0 : 1 + Math.floor(Math.random() * MAX_HURT);
+      const hit = new C.core.PendingHit(npc, target, this, { damage, rollAccuracy: false });
+      attacks.set(hit, { npc, target, game, method: this });
+      return [hit];
     }
   };
 }

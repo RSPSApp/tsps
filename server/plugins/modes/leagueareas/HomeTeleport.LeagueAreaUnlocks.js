@@ -57,6 +57,7 @@ function throughPortal(player, home, target) {
   core.World.sendLocalGraphics(portal, start);
   player.getMovementQueue().setBlockMovement(true).reset();
   const onWay = onTheWay(player);
+  core.TeleportHandler.announceDestination(player, target);
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {

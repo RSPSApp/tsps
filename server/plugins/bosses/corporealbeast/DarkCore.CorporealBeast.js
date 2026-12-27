@@ -19,6 +19,7 @@
  */
 
 const Shared = require("./Shared.CorporealBeast");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const SPAWN = { chance: 8, minHit: 32, lowHitpoints: 1000, attackDelay: 4 };
 const LEECH = { min: 5, max: 13, every: 2, stunnedEvery: 10 };
@@ -97,9 +98,10 @@ function leech(state, players) {
   const { HitDamage, HitMask } = Shared.core();
   announceFedOrKilled(state.corp);
   for (const player of players) {
-    const amount = Math.min(player.getHitpoints(), Shared.randomInclusive(LEECH.min, LEECH.max));
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markAttack()]);
-    state.corp.heal(amount);
+    const hit = new HitDamage(Shared.randomInclusive(LEECH.min, LEECH.max), HitMask.RED).markAttack();
+    hit.capTo(player.getHitpoints());
+    player.getCombat().getHitQueue().addPendingDamage([blockNow(player, hit)]);
+    state.corp.heal(hit.getDamage());
     player.sendMessage("The dark core creature steals some life from you for its master.");
   }
 }

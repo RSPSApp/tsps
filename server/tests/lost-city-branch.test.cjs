@@ -145,14 +145,15 @@ test("a branch does not come to a player who left, and the busy varbit goes down
     assert.equal(h.stage(f), 3 + expected, name);
     assert.notEqual(busy(f).at(-1)?.[1], 1, name);
   }
-  // A teleport cast meanwhile leaves the player at the tree when the branch is due: they get it and still go.
+  // A teleport cast meanwhile stops the cut, though the player still stands at the tree when the branch is due.
   const cast = actor(t);
   await click(cast);
   for (let i = 0; i < 6 && !swings(cast).length; i++) h.tick(cast);
   h.tick(cast);
   core.TeleportHandler.teleport(cast.player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
   h.ticks(cast, 8);
-  assert.equal(branches(cast), 1);
+  assert.equal(branches(cast), 0);
+  assert.equal(h.stage(cast), 3);
   assert.equal(cast.player.getLocation().getX(), 3222);
   assert.equal(busy(cast).at(-1)[1], 0);
 

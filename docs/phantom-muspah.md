@@ -200,6 +200,8 @@ A new corruption while one runs starts it again.
 
 ## The kill
 
+**Floor items.** Whatever lands on the room's floor, tradeable or not, what the player drops by hand included, lasts 18,000 ticks, a scroll box 200 (rsprox 234/03282, 235/03329), through the room's `groundItemDespawnDelay`. The usual 200 or 300 ticks apply everywhere else, and a pile that is moved out of the room takes them there, its age starting again.
+
 At 0 hitpoints, seq 9941. Five ticks later "Your Phantom Muspah kill count is: N." (varp
 `total_muspah_kills` 3752), the fight's length against the personal best ("Fight duration: m:ss.SS
 (new personal best)" or "... Personal best: ..."; m:ss to the nearest second with precise timing
@@ -319,7 +321,11 @@ world. The rules are the Wiki's, but for Can't Escape's.
 
 - **Can't Escape** fails when the player takes any step with Run on. In 227/1762 turning Run on fails
   nothing by itself and the first run step does, 12 times of 12 (on at tick 12986, stood until 12987,
-  ran at 12988, the line at 12990; here the line comes a tick after the step, not two). The Wiki
+  ran at 12988). The line comes two ticks after that step (12990), 9 times of 12. The other three
+  aren't done here: a step on the tick the Muspah appeared took three (15378, 15381), and a run into its
+  teleport for the shockwave was told only as it wound up, two ticks after landing (15506, 15771). A step
+  the Muspah falls too soon after still fails it, with the line as it falls (ours; no recording shows
+  one). The Wiki
   (revision 15118524) has turning it on during the fight fail it too. The recording is of a Leagues V
   world, whose league doesn't change this rule.
 - **Walk Straight Pray True** fails when a cloud, a spike, the shockwave, the melee hit, the magic

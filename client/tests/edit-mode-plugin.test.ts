@@ -78,7 +78,7 @@ type Call = [string, ...unknown[]];
             controlledPlayerServerId: 1, menuState: new MenuState(), settings: {}, menuActiveSimpleEntries: [],
             npcEcs: { isActive: () => true, isLinked: () => true, getSize: () => 1, getMapId: () => mapId,
                 getX: () => localX, getY: () => localY, getNpcTypeId: () => npcTypeId, getServerId: () => 5,
-                getLevel: () => 0, queryByTile: () => [1] },
+                getLevel: () => 0, queryByTile: () => [1], getEnabledOps: () => undefined },
             playerEcs: { getAllActiveIndices: () => [2], getServerIdForIndex: () => 2, getName: () => "Opponent",
                 getLevel: () => 0, getCombatLevel: () => 126, getTeam: (index: number) => index === 0 ? 1 : 2,
                 getIndexForServerId: () => 0, getX: () => (tileX << 7) + 64, getY: () => (tileY << 7) + 64 },

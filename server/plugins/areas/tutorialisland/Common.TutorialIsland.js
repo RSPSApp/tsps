@@ -23,6 +23,29 @@ function giveBankCoins(player) {
   player.setAttribute(BANK_COINS_ATTRIBUTE, true);
   player.getBank(0).adds(core.ItemIdentifiers.COINS, BANK_COINS);
 }
+
+/** An Ultimate Ironman can't open the bank (Wiki: Tutorial Island). A world without the island never sets `api`. */
+function canUseBank(player) {
+  const query = { player };
+  api?.emitCustomEvent("ironman:mode", query);
+  return query.mode !== "ultimate";
+}
+
+/**
+ * How many of those coins a player without a bank gets in hand instead, with the starter kit (ours: the Wiki has them
+ * banked for everyone). The ones the booth gave before they chose the mode come out of the bank.
+ */
+function takeBankCoins(player) {
+  if (player.getAttribute(BANK_COINS_ATTRIBUTE) !== true) {
+    player.setAttribute(BANK_COINS_ATTRIBUTE, true);
+    return BANK_COINS;
+  }
+  const bank = player.getBank(core.Bank.getTabForItem(player, core.ItemIdentifiers.COINS));
+  const left = Math.min(BANK_COINS, bank.getAmount(core.ItemIdentifiers.COINS));
+  if (left > 0) bank.delete(core.ItemIdentifiers.COINS, left);
+  return left;
+}
+
 /** The past-experience answer: "new", "returning" or "experienced". */
 const EXPERIENCE_ATTRIBUTE = "tutorial-island:experience";
 /** Before the varp values: a 0..53 stage index of our own. Read once at login and migrated. */
@@ -191,7 +214,8 @@ function showBoxes(player, boxes, then) {
 }
 
 module.exports = {
-  init, data, STEP, ORDER, IDS, NPCS, PROGRESS_ATTRIBUTE, LEGACY_STAGE_ATTRIBUTE, EXPERIENCE_ATTRIBUTE, BANK_COINS_ATTRIBUTE, giveBankCoins,
+  init, data, STEP, ORDER, IDS, NPCS, PROGRESS_ATTRIBUTE, LEGACY_STAGE_ATTRIBUTE, EXPERIENCE_ATTRIBUTE, BANK_COINS_ATTRIBUTE,
+  giveBankCoins, takeBankCoins, canUseBank,
   appliesTo, progress, isActive, setProgress, advance, advanceFrom, onStep, step,
   inTutorial, atTutorial, hasItem, worn, pronoun, later, showBoxes,
   get api() { return api; },

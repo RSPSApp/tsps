@@ -150,6 +150,34 @@ const DISC = 9597, FURNACE = [2725, 9874], FLUFFS = 3497, NORA = [2917, 3463, 0]
 const FIRE = 1 << 7, LAVA_BOWL = "A_STONE_BOWL_2";
 const WORKSHOP = 1 << 1 | 1 << 2 | 1 << 16 | 1 << 13 | 1 << 5 | 1 << 6 | 1 << 9;
 
+/** Talks to `npc` as a client does, taking `picks` in the menus, until the player stands in a scene's copy of the map. */
+async function talkIntoScene(client, npc, picks = []) {
+  const { player, connection } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  await ticks(2);
+  await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 120 && !player.getPrivateArea(); i++) {
+    const menu = MultiChatboxPrompt.getPending(player);
+    if (menu) {
+      const option = menu.options.findIndex((text) => picks.includes(text));
+      assert.ok(option >= 0, menu.options.join());
+      await connection.dispatch([{ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option + 1 }]);
+    } else if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+    await ticks(1);
+  }
+  await ticks(3);
+  inScene(player);
+}
+function inScene(player) {
+  assert.ok(player.getPrivateArea() instanceof core.TemplatedInstanceArea, "in the scene's copy");
+}
+/** Out of the scene on the real map, with nothing of it left open. */
+function outOfScene(player, tile) {
+  assert.deepEqual([where(player), player.getPrivateArea(), player.getPacketSender().getChatboxGroupId()], [tile, null, -1]);
+}
+
 /** `start` begins the step, `saved` is what the next login has, `after` what a player has a while after a stop that was called off. */
 const STEPS = {
   // The machine holds nothing: the discs stay in the pack until Submit, so a stop, a logout or a challenge only ever sees the player's own things.
@@ -310,6 +338,31 @@ const STEPS = {
       assert.ok(player.getSkillManager().getExperience(core.Skill.AGILITY) > client.xp);
     },
   },
+  "Dragon Slayer I: on the way to Crandor": {
+    actor: () => ({ key: "dragon_slayer_i", stage: 8, at: [3048, 3208, 1] }),
+    start: (client) => talkIntoScene(client, place(core.NpcIdentifiers.CAPTAIN_NED_2, [3048, 3207, 1]), ["Yes, let's go!"]),
+    saved: (player) => {
+      outOfScene(player, [3048, 3208, 1]);
+      assert.equal(quest("dragon_slayer_i").getStage(player), 8);
+    },
+  },
+  "Dragon Slayer I: Elvarg seen through the hole on Crandor": {
+    actor: () => ({ key: "dragon_slayer_i", stage: 9, at: [2834, 3256, 0] }),
+    start: async (client) => {
+      clickLoc(client, core.ObjectIdentifiers.HOLE_40, [2833, 3255]);
+      await ticks(6);
+      inScene(client.player);
+    },
+    saved: (player) => outOfScene(player, [2833, 9658, 0]),
+  },
+  "Getting Ahead: Gordon and the mounted head": {
+    actor: () => ({ key: "getting_ahead", stage: 32, at: [1248, 3686, 0] }),
+    start: (client) => talkIntoScene(client, place(core.NpcIdentifiers.GORDON, [1248, 3687, 0])),
+    saved: (player) => {
+      outOfScene(player, [1249, 3684, 0]);
+      assert.equal(quest("getting_ahead").getStage(player), 32);
+    },
+  },
   "Haunted Mine: the tinderbox in the flooded lift": {
     actor: () => ({ key: "haunted_mine", stage: 3, at: [2807, 4493, 0], items: { [I.TINDERBOX]: 1, [I.GLOWING_FUNGUS]: 1 }, attributes: { "quest.haunted_mine.bits": 1 << 2 | 1 << 3 } }),
     start: async (client) => {
@@ -395,6 +448,27 @@ test("one player whose step fails doesn't keep the others from theirs", async (t
   STEPS["Gertrude's Cat: the milk in Fluffs' bowl"].saved(player);
 });
 
+for (const name of ["Dragon Slayer I: on the way to Crandor", "Dragon Slayer I: Elvarg seen through the hole on Crandor", "Getting Ahead: Gordon and the mounted head"]) {
+  test(`${name}: a player dying there as the server stops has died, and comes back at the respawn`, async (t) => {
+    for (const calledOff of [false, true]) {
+      const client = await enter(STEPS[name].actor());
+      await STEPS[name].start(client);
+      PM.emitCustomEvent("gravestones:met-death", { player: client.player });
+      client.player.setHitpoints(0);
+      await ticks(2);
+      assert.equal(client.player.isFinishingDeath(), true);
+      if (calledOff) {
+        exit.mock.resetCalls();
+        await stopCalledOff(t);
+        await ticks(5);
+      }
+      const player = calledOff ? client.player : await stopAndLogIn(client);
+      outOfScene(player, [3222, 3218, 0]);
+      assert.equal(player.isFinishingDeath(), false);
+      assert.ok(player.getHitpoints() > 1);
+    }
+  });
+}
 // Settled at the login (leaveWaterOnLogin), not at the stop.
 test("Waterfall Quest: a swimmer saved by a stop logs in out of the river", async () => {
   const client = await enter({ key: "waterfall_quest", stage: 1, at: [2512, 3476, 0] });

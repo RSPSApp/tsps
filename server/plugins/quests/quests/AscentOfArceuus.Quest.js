@@ -74,8 +74,14 @@
  *    loc-teleport rows; the plugin itself does not move the player there.
  *  - a lost A Dark Disposition page is replaced by Lord Trobin's canonical
  *    lost-page branch only before varbit 7917 records it in the memoir.
- *  - the "ghost busting" overhead shouts are not played; a Tower Mage talked
- *    to during the fight says the one-line ghost-busting variant instead.
+ *  - a struck Tower Mage shouts "Clear off!", "Get out of it!" or "Somebody
+ *    deal with this!", the only shouts in the recorded fights (f9557f42 ticks
+ *    14792-14892, 3191da84 4502-4623, 58d96786 1014-1139, ec0ac4a8 3552-3637,
+ *    c8df92f4 739-829: 364 shouts). The transcript's Overhead dialogue also
+ *    lists "Someone sort out these souls!" and "We need to deal with these
+ *    souls!", which none of them shows, so they are not played. Ours: the line
+ *    is picked at random. A Tower Mage talked to during the fight says the
+ *    one-line ghost-busting variant.
  */
 module.exports = function registerAscentOfArceuusQuest(api) {
   const { settleAtShutdown } = require("../QuestShutdown");
@@ -1266,6 +1272,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     buildJournal,
     onReward: grantReward,
   });

@@ -1619,6 +1619,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     scrollItemZoom: 400, // live's if_setobject size (rsprox bcc1c3e9 tick 2712)
     scrollItemPosition: [76, 128],
     completionJingleId: 152, // quest_complete_1, the same tick
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

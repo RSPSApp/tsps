@@ -1360,6 +1360,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "The Trollheim Teleport Spell",
     buildJournal,
     onReward: grantReward,

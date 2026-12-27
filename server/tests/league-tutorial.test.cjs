@@ -701,3 +701,20 @@ test("explicit Agent onboarding skip ends only the initial league tutorial witho
     assert.equal(points(league), before);
   }
 });
+
+test("the first page waits for the display name screen, closed or not", async (t) => {
+  const pendingBefore = custom["account:creation-pending"];
+  t.after(() => { custom["account:creation-pending"] = pendingBefore; });
+  let naming = true;
+  custom["account:creation-pending"] = [(query) => { if (naming) query.pending = true; }];
+  const league = character("namer");
+  league.getPacketSender().sendInterface(558);
+  await tick();
+  closeMain(league); // it comes back a tick later
+  await tick();
+  assert.equal(league.open.has(MAIN), false, "not over the name screen's tick away");
+  naming = false;
+  emit("account:creation-complete", { player: league });
+  await tick();
+  assertPage(league, 0);
+});

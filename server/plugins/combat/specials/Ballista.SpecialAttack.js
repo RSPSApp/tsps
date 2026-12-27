@@ -58,7 +58,7 @@ module.exports = function registerBallistaSpecialAttack(api) {
       projectile.sendProjectile();
       target.performGraphic(new Graphic(IMPACT_GRAPHIC, end, IMPACT_HEIGHT));
 
-      CombatFactory.decrementAmmo(player, target.getLocation(), 1);
+      this.payWhenRolled(character, target, 1, RangedCombatMethod.playerHitDelays(character, target, distance)[0]);
     }
   }
 

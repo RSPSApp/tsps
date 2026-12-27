@@ -35,10 +35,13 @@ function woke(player) {
   stateOf(player).fight = { startTick: tick(), specialDamage: 0, prayer: prayerOf(player), prayerLost: false };
 }
 
-/** Damage from one of her specials; `acid` for the acid phase's pools and rapid fire. */
+/**
+ * One of her specials hit for `amount`, 0 if Block on Dinh's bulwark took it all: Dodging the Dragon forbids the damage.
+ * `acid` for the acid phase's pools and rapid fire: The Walk forbids being hit by those, whatever it took.
+ */
 function specialDamage(player, amount, { acid = false } = {}) {
   const state = states.get(player);
-  if (!state || amount <= 0) return;
+  if (!state) return;
   if (state.fight) state.fight.specialDamage += amount;
   if (acid && state.walk) state.walk.spoiled = true;
 }

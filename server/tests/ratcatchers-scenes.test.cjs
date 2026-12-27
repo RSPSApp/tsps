@@ -64,6 +64,34 @@ test("weeds in a pot, lit with a tinderbox, make the smouldering pot", async (t)
   assert.deepEqual([I.WEEDS, I.POT, I.TINDERBOX, I.SMOULDERING_POT].map((id) => amount(f, id)), [0, 0, 1, 1]);
 });
 
+for (const [first, second] of [["WEEDS_2", "POT"], ["POT_2", "WEEDS"], ["TINDERBOX_2", "POT_OF_WEEDS"]]) {
+  test(`Joe's pot recipe rejects a bank note for ${first}`, async (t) => {
+    const items = [I[first], I[second]];
+    const f = actor(t, { stage: 15, at: [2932, 10213, 0], items });
+    await onItem(f, ...items);
+    assert.deepEqual(f.player.getInventory().getItems().slice(0, 2).map(item => item.getId()), items);
+    assert.equal(texts(f).filter(line => line === "Nothing interesting happens.").length, 1);
+  });
+}
+
+test("filling a pot consumes the chosen weeds and pot", async (t) => {
+  const f = actor(t, { stage: 15, at: [2932, 10213, 0], items: [I.POT, I.WEEDS, I.POT, I.WEEDS] });
+  await h.dispatch(f, { type: "inventory_use_on", itemId: I.POT, slot: 2,
+    target: { kind: "inventory", itemId: I.WEEDS, slot: 3 } });
+  assert.deepEqual(f.player.getInventory().getItems().slice(0, 4).map(item => item.getId()), [I.POT, I.WEEDS, I.POT_OF_WEEDS, -1]);
+});
+
+for (const reverse of [false, true]) test(`lighting clears the chosen pot and fills an earlier gap (pot first: ${reverse})`, async (t) => {
+  const f = actor(t, { stage: 15, at: [2932, 10213, 0], items: [I.VIAL, I.POT_OF_WEEDS, I.TINDERBOX, I.POT_OF_WEEDS] });
+  const inv = f.player.getInventory();
+  inv.deleteAtSlot(0);
+  const pot = { itemId: I.POT_OF_WEEDS, slot: 3 };
+  const tinderbox = { itemId: I.TINDERBOX, slot: 2 };
+  await h.dispatch(f, { type: "inventory_use_on", ...(reverse ? pot : tinderbox),
+    target: { kind: "inventory", ...(reverse ? tinderbox : pot) } });
+  assert.deepEqual(inv.getItems().slice(0, 4).map(item => item.getId()), [I.SMOULDERING_POT, I.POT_OF_WEEDS, I.TINDERBOX, -1]);
+});
+
 async function smoke(f) {
   f.said.length = 0;
   await h.converse(f, async () => {
@@ -131,9 +159,11 @@ async function play(f, notes) {
 
 test("the right tune on the docks drowns the rats and moves the quest on; the player gets everything back", async (t) => {
   const f = await open(t, 20);
+  const jingle = t.mock.method(f.player.getPacketSender(), "sendJingle");
   await play(f, TUNE);
   assert.deepEqual([1395, 1396, 1397, 1398, 1399, 1400, 1401].map((id) => varbit(f, id)), TUNE.slice(0, 7));
   h.ticks(f, 70);
+  assert.deepEqual(jingle.mock.calls.map((call) => call.arguments), [[147, 35249]]);
   assert.equal(h.stage(f), 21);
   assert.equal(varbit(f, 1404), 125);
   assert.deepEqual(texts(f).filter((text) => /rat/i.test(text)), ["Rats appear as if from nowhere, drawn to your music.", "Each rat in turn throws itself into the water and drowns."]);

@@ -136,8 +136,8 @@ function end(player, burn, task) {
 }
 
 function hit(source, player, amount) {
-  const damage = new core.HitDamage(amount, core.HitMask.RED);
-  damage.markStatusDamage().setSplatTypes(SPLAT, SPLAT);
+  const damage = new core.HitDamage(amount, core.HitMask.RED).markMonsterHit().markStatusDamage();
+  damage.setSplatTypes(SPLAT, SPLAT);
   player.getCombat().getHitQueue().addPendingDamage([damage]);
   player.getCombat().addDamage?.(source, amount);
 }

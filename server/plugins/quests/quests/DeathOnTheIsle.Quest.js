@@ -2478,6 +2478,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     varbitId: STAGE_VARBIT,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     scrollItemId: MASKS[0],
     xpRewards: [

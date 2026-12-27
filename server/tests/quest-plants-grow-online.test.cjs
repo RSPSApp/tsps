@@ -143,3 +143,93 @@ test("a player who comes back to growing hops hears of them too", (t) => {
   run(f, 20);
   assert.deepEqual([varbit(f, FARMING), heard(f, HOPS_LINE)], [8, 1]);
 });
+
+// Normal world 551 rev 243, f9b30c6f79494ebc8a358e863230864c, ticks 1015–1040.
+async function useGardenItem(f, itemId) {
+  await h.dispatch(f, { type: "item_on_object", itemId, slot: slotOf(f, itemId), widgetId: 149 << 16,
+    objectId: 9399, x: 2919, y: 3562 });
+}
+function gardenSounds(f, sound) {
+  return f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === sound).map(c => c.tick);
+}
+
+test("Unferth's rake works in four-tick steps and the full bag still gets Farming XP", async t => {
+  const f = gardener(t, { garden: 0, at: [2920, 3562, 0] });
+  const inv = f.player.getInventory();
+  inv.adds(I.RAKE, 1);
+  for (let i = 0; i < 23; i++) inv.adds(I.SPADE, 1);
+  assert.equal(inv.getFreeSlots(), 2);
+  const xp = t.mock.method(f.player.getSkillManager(), "addExperience", () => {});
+  await useGardenItem(f, I.RAKE);
+  const start = f.tick;
+  for (let i = 0; i < 3; i++) {
+    assert.equal(varbit(f, TIDY_GARDEN), i);
+    h.ticks(f, 3);
+    assert.equal(varbit(f, TIDY_GARDEN), i);
+    h.tick(f);
+    assert.equal(inv.getAmount(I.WEEDS), Math.min(2, i + 1));
+  }
+  assert.equal(varbit(f, TIDY_GARDEN), 3);
+  assert.deepEqual(xp.mock.calls.map(c => c.arguments.slice(0, 2)), Array(3).fill([h.core.Skill.FARMING, 4]));
+  assert.deepEqual(gardenSounds(f, 2442), [start, start + 4, start + 8]);
+  assert.deepEqual(f.animations.filter(a => a.id === 2273).map(a => a.tick), gardenSounds(f, 2442));
+});
+
+test("Unferth's rake stops after losing the tool and resumes from the completed weed", async t => {
+  const f = gardener(t, { garden: 0, at: [2920, 3562, 0] });
+  const inv = f.player.getInventory();
+  inv.adds(I.RAKE, 1);
+  await useGardenItem(f, I.RAKE);
+  h.ticks(f, 4);
+  inv.deleteNumber(I.RAKE, 1);
+  h.ticks(f, 9);
+  assert.equal(varbit(f, TIDY_GARDEN), 1);
+  inv.adds(I.RAKE, 1);
+  await useGardenItem(f, I.RAKE);
+  h.ticks(f, 8);
+  assert.equal(varbit(f, TIDY_GARDEN), 3);
+  assert.equal(inv.getAmount(I.WEEDS), 3);
+});
+
+test("Unferth's four potato seeds leave on the swing and the patch and spam line follow three ticks later", async t => {
+  const f = gardener(t, { at: [2920, 3562, 0] });
+  comesBack(f);
+  assert.equal(varbit(f, TIDY_GARDEN), 3);
+  await useGardenItem(f, I.POTATO_SEED);
+  const start = f.tick;
+  assert.equal(slotOf(f, I.POTATO_SEED), -1);
+  assert.deepEqual(gardenSounds(f, 2432), [start]);
+  assert.ok(f.animations.some(a => a.tick === start && a.id === 2291));
+  h.ticks(f, 2);
+  assert.equal(varbit(f, TIDY_GARDEN), 3);
+  h.tick(f);
+  assert.equal(varbit(f, TIDY_GARDEN), 4);
+  assert.deepEqual(f.messages.filter(m => m.text.includes("You plant")), [
+    { tick: start + 3, text: "You plant 4 potato seeds in Unferth's patch.", type: h.core.ChatType.SPAM },
+  ]);
+});
+
+test("Unferth's garden cannot charge a second set of seeds during the planting animation", async t => {
+  const f = gardener(t, { at: [2920, 3562, 0] });
+  const inv = f.player.getInventory();
+  inv.adds(I.POTATO_SEED, 4);
+  await useGardenItem(f, I.POTATO_SEED);
+  await useGardenItem(f, I.POTATO_SEED);
+  h.ticks(f, 5);
+  assert.equal(inv.getAmount(I.POTATO_SEED), 4);
+  assert.equal(gardenSounds(f, 2432).length, 1);
+  assert.equal(varbit(f, TIDY_GARDEN), 4);
+  assert.equal(heard(f, "You plant 4 potato seeds in Unferth's patch."), 1);
+});
+
+test("Unferth's rake yields to a replacement animation during the XP award", async t => {
+  const f = gardener(t, { garden: 0, at: [2920, 3562, 0] });
+  f.player.getInventory().adds(I.RAKE, 1);
+  const replacement = h.core.Animation.DEFAULT_RESET_ANIMATION;
+  t.mock.method(f.player.getSkillManager(), "addExperience", () => f.player.performAnimation(replacement));
+  await useGardenItem(f, I.RAKE);
+  h.ticks(f, 12);
+  assert.equal(varbit(f, TIDY_GARDEN), 1);
+  assert.equal(gardenSounds(f, 2442).length, 1);
+  assert.ok(f.player.isLastAppliedAnimation(replacement));
+});

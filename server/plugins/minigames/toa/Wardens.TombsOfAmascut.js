@@ -169,6 +169,8 @@ const DAMAGE = {
   BEAM: [15, 18], WINDMILL: [12, 14], BOMB: [9, 14], LIGHTNING: [9, 12], PENETRATION: 2,
   BLADES: [11, 17], THUNDER: [7, 12], SLAM: [9, MAX_HIT.FINAL],
 };
+/** Penetration: the share of the current Defence and Prayer an obelisk hit takes (see `penetrate`). */
+const PENETRATION_DRAIN = 0.3;
 const BALL = { elidinis: { SOLO: 18, PARTY: 12 }, tumeken: { SOLO: 12, PER_EXTRA: 0.26, SPLIT: 3 } };
 
 /** Stages of the obelisk's charge in ticks: first / later, with and without Acceleration. */
@@ -531,7 +533,7 @@ class WardenRoomBase extends Raid.Room {
   /** Unblockable tile damage: a scaled roll between two base values. */
   tileHit(player, [low, high], source) {
     this.avoidable(player, source);
-    Shared.damage(player, Shared.random(this.maxHit(low), this.maxHit(high)));
+    Shared.bossHit(player, Shared.random(this.maxHit(low), this.maxHit(high)));
   }
 
   /**
@@ -543,11 +545,24 @@ class WardenRoomBase extends Raid.Room {
     this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} was hit by ${source}.`);
   }
 
-  disablePrayers(player) {
-    const { PrayerHandler } = Shared.core();
+  /**
+   * What Penetration adds to an obelisk hit: the protection prayers go off and 30% of the current Defence and of the
+   * current Prayer points is lost, each rounded down (227/00553 11013: 124 to 87 and 85 to 60). All Leagues V; the Wiki
+   * says "lower defence level", without a number and without the Prayer. The hits: 11 skull bombs, 3 of the windmill and 2
+   * of the beams. Lightning doing the same is ours.
+   * - Prayer: 16 of 16 hits, before Deadly Prayers takes its fifth of the damage (227/01753 7126: 69 to 43, 20 and 6 of 32).
+   * - Defence: 16 of 16. Two came on a tick on which smelling salts give 25 levels back, which follows the hit: 82 to 58 to
+   *   83 (227/01852 19994, five ticks after another hit) and 117 to 82 to 107 (25020).
+   */
+  penetrate(player) {
+    const { PrayerHandler, Skill } = Shared.core();
     for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
-    player.sendMessage("<col=ff3045>Your protection prayers have been disabled!</col>");
     player.getCombat().getPrayerBlockTimer().start(5);
+    player.sendMessage("You've been injured and can't use protection prayers!");
+    const skills = player.getSkillManager();
+    const drain = (skill) => skills.decreaseCurrentLevel(skill, Math.floor(skills.getCurrentLevel(skill) * PENETRATION_DRAIN), 0);
+    drain(Skill.PRAYER);
+    drain(Skill.DEFENCE);
   }
 
   /** Throws a player one tile (two if need be) off something landing on them. */
@@ -767,7 +782,7 @@ class WardensRoom extends WardenRoomBase {
       // one tile off is inside the block instead, so the orb appears and bursts where it is.
       const onTile = this.challengePlayers().find((player) => standingOn(player, origin));
       if (onTile) {
-        Shared.damage(onTile, ORB_DAMAGE);
+        Shared.bossHit(onTile, ORB_DAMAGE);
         continue;
       }
       const npc = this.spawnFixed(CHARGING_ORB, { ...ORB_SPAWNS[key], z: Z }, { scale: false, points: 0, face: key === "elidinis" ? 3 : 4 });
@@ -797,7 +812,7 @@ class WardensRoom extends WardenRoomBase {
     const { Animation } = Shared.core();
     orb.burst = true;
     orb.npc.performAnimation(new Animation(ANIMATION.ORB_CHARGE));
-    Shared.damage(victim, ORB_DAMAGE);
+    Shared.bossHit(victim, ORB_DAMAGE);
   }
 
   moveOrbs() {
@@ -956,10 +971,10 @@ class WardensRoom extends WardenRoomBase {
       const near = targets.filter((other) => other !== player && chebyshev(other.getLocation(), player.getLocation()) <= 1).length;
       if (warden.key === "elidinis") {
         const base = this.maxHit(solo ? BALL.elidinis.SOLO : BALL.elidinis.PARTY);
-        for (let splat = 0; splat <= near; splat++) Shared.damage(player, base);
+        for (let splat = 0; splat <= near; splat++) Shared.bossHit(player, base);
       } else {
         const pool = this.maxHit(BALL.tumeken.SOLO) * (1 + BALL.tumeken.PER_EXTRA * (this.raid.original.size - 1));
-        Shared.damage(player, Math.floor(pool / BALL.tumeken.SPLIT ** near));
+        Shared.bossHit(player, Math.floor(pool / BALL.tumeken.SPLIT ** near));
       }
     }
   }
@@ -1196,11 +1211,11 @@ class WardensRoom extends WardenRoomBase {
         // Prayed against, nothing lands - but for Quiet Prayers' share: 227/01844 takes 4, 4 and 3 four ticks after the
         // line (3934, 3969, 4033), where those hit in full take 32 to 53.
         if (Shared.isProtected(player, kind.style)) {
-          Shared.damage(player, damage * this.throughPrayer());
+          Shared.bossHit(player, damage * this.throughPrayer());
           continue;
         }
         this.avoidable(player, "the Warden's attack");
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
       }
     });
   }
@@ -1353,9 +1368,10 @@ class WardensRoom extends WardenRoomBase {
     this.setObject(-1, this.coreTile, 10, 0);
   }
 
+  /** Up again after the core's return, unless its last hits killed it on the way: then the other one has risen already. */
   revive() {
     const moving = this.moving;
-    if (!moving || !this.down || !this.isStarted()) return;
+    if (!moving || !this.down || this.phase !== 1 || !this.isStarted()) return;
     const { Animation } = Shared.core();
     this.down = false;
     this.realHp = moving.getHitpoints();
@@ -1491,7 +1507,7 @@ class WardensRoom extends WardenRoomBase {
   obeliskHit(player, [low, high]) {
     const top = high + (this.penetration ? DAMAGE.PENETRATION : 0);
     this.tileHit(player, [low, top], "the obelisk's attack");
-    if (this.penetration) this.disablePrayers(player);
+    if (this.penetration) this.penetrate(player);
   }
 
   /** Lines out from the obelisk that then close in: north-south first, east-west 6 ticks later. */
@@ -2140,7 +2156,7 @@ class WardensFinalRoom extends WardenRoomBase {
         const at = player.getLocation();
         if (!wave.has(`${at.getX()},${at.getY()}`)) continue;
         this.avoidable(player, "the Warden's skull attack");
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
       }
     });
     this.later(3, () => this.warden?.setNpcTransformationId(this.tumeken ? I.TUMEKENS_WARDEN_7 : I.ELIDINIS_WARDEN_7));
@@ -2322,7 +2338,7 @@ class WardensFinalRoom extends WardenRoomBase {
             if (!standingOn(player, location)) continue;
             this.avoidable(player, "Kephri's Phantom");
             const damage = Shared.random(Math.floor(top * 0.75), Math.floor(top));
-            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
+            Shared.bossHit(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
           }
         }
       });

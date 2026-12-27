@@ -153,3 +153,13 @@ test("Pagida never moves a later stage back, and still offers the prison", async
   assert.ok(seen.some(({ text }) => text.startsWith("Well the prison is abandoned")));
   assert.deepEqual(state(f), [5, 7]);
 });
+
+test("Phileas, asked again before the writing is found, has sent nobody to Lord Shayzien", async (t) => {
+  for (const [stage, varbit] of [[1, 1], [2, 3]]) {
+    const { f, npc } = meet(t, "PHILEAS_RIMOR", PHILEAS, stage);
+    const texts = (await play(f, npc)).map(({ text }) => text);
+    assert.ok(texts.includes("I haven't actually started yet."), `stage ${stage}: ${texts.join(" | ")}`);
+    assert.ok(!texts.some((text) => text.includes("Lord Shayzien")), `stage ${stage}`);
+    assert.deepEqual(state(f), [stage, varbit]);
+  }
+});

@@ -198,12 +198,17 @@ class CrondisPuzzleRoom extends Raid.Room {
     else this.placeContainers(player);
   }
 
-  /** Each player sees their own pair of containers to pick up (untradeables only show to their owner). */
+  /**
+   * Each player sees their own pair of containers to pick up (untradeables only show to their owner). The pair belongs to
+   * the name, as the raid knows a member who logs back in (`rejoin`): a new Player finds the pair still lying.
+   */
   placeContainers(player) {
     const { ItemOnGroundManager, Item } = Shared.core();
+    const name = player.getUsername();
+    if (this.floorContainers.has(name)) return;
     const items = CONTAINER_TILES.map((tile) =>
       ItemOnGroundManager.registerLocation(player, new Item(CONTAINER, 1), Shared.loc(tile, 0), this.area));
-    this.floorContainers.set(player, items);
+    this.floorContainers.set(name, items);
   }
 
   onStart() {

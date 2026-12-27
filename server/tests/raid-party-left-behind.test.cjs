@@ -326,6 +326,58 @@ test("Path of Crondis: a container kept through a failed attempt stays in the to
   assert.equal(containers(other), 0, "and as the raid fails");
 });
 
+/** A pickup as the client sends it: stood on the tile, the first floor container the player sees. */
+function pickUp(client) {
+  const { player } = client;
+  const ground = core.World.getItems().find((item) => item.getItem().getId() === CONTAINER && item.getOwner() === player.getUsername());
+  assert.ok(ground, "a container to take");
+  place(client, { x: ground.getPosition().getX(), y: ground.getPosition().getY(), z: ground.getPosition().getZ() });
+  core.ItemOnGroundManager.pickup(player, ground);
+  ticks(1);
+}
+
+test("Path of Crondis: a member who logs back in finds the pair lying, takes one if they hold none, and none is doubled", async (t) => {
+  const { raid, party: [leader, other] } = await tombs(t, 2);
+  const room = begin(raid, [leader, other], "CRONDIS_PUZZLE");
+  const name = other.name;
+  assert.deepEqual([floorContainers(leader), floorContainers(other)], [2, 2]);
+  let back = await relog(other);
+  assert.equal(floorContainers(back), 2, "after one relog in the room");
+  back = await relog(back);
+  assert.equal(floorContainers(back), 2, "after a second");
+  pickUp(back);
+  assert.equal(containers(back), 1, "a returning member takes one when they hold none");
+  pickUp(back);
+  assert.equal(containers(back), 1, "and not a second while they hold one");
+  for (const { player } of [leader, back]) player.setHitpoints(0);
+  ticks(25);
+  assert.equal(room.isStarted(), false, "the attempt is over");
+  assert.deepEqual([floorContainers(leader), floorContainers(back), containers(back)], [2, 2, 1], "after a failed attempt");
+  room.start();
+  room.complete();
+  ticks(2);
+  assert.deepEqual([floorContainers(leader), core.World.getItems().filter((ground) => ground.getOwner() === name
+    && ground.getItem().getId() === CONTAINER).length, containers(back)], [0, 0, 0], "grown: every pair and container goes");
+  raid.dispose();
+});
+
+test("Path of Crondis: a member out at the wipe has the one pair when they return for the next attempt", async (t) => {
+  const { raid, party: [leader, other] } = await tombs(t, 2);
+  const room = begin(raid, [leader, other], "CRONDIS_PUZZLE");
+  const name = other.name;
+  other.player.getInventory().adds(CONTAINER, 1);
+  await logout(other);
+  leader.player.setHitpoints(0);
+  ticks(25);
+  assert.equal(room.isStarted(), false, "the attempt is over");
+  const back = login(name);
+  ticks(8);
+  assert.deepEqual([floorContainers(back), containers(back)], [2, 1], "the pair is not placed again, the container is kept");
+  raid.dispose();
+  ticks(2);
+  assert.equal(core.World.getItems().filter((ground) => ground.getOwner() === name
+    && ground.getItem().getId() === CONTAINER).length, 0, "nothing lies on once the instance ends");
+});
 /** The leader's "Yes, abandon any stragglers." at the first path. */
 async function abandon(raid, leader) {
   raid.abandonPrompt(leader.player, "Do you wish to proceed", () => {});

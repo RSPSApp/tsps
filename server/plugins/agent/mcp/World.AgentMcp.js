@@ -103,6 +103,13 @@ module.exports = function registerWorldTools(ctx) {
     nearby, nearest, npcClick, inventorySlot, MAX_WAIT_TICKS, movementBlocked,
   } = ctx;
   const { World, Skill, BoatManager, BOAT_VIEW_DISTANCE, RegionManager, MapObjects, ObjectDefinition } = core;
+  // A single click is only sent; what it did shows ticks later, so these tools wait for it as interact does.
+  const WAITS = "Then waits until the player is idle or a dialogue, input box or interface opens, and returns result, the player's status fields and new game messages.";
+  const maxTicks = z.number().int().min(1).max(MAX_WAIT_TICKS).default(20);
+  const clickAndSettle = async (username, message, ticks) => ({
+    ...send(find(username), message),
+    ...(await settle(username, ticks)),
+  });
 
   /** Read-only mirror of WorldEntitySync's visibility/root-range/plane filter. */
   const worldEntities = (p) => {
@@ -263,30 +270,30 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "npc_option",
-    "Click a menu option (e.g. Talk-to, Attack, Pickpocket) on an NPC by its index from observe.",
-    { player, index: z.number().int(), option: z.string() },
-    ({ player: username, index, option }) => {
+    `Click a menu option (e.g. Talk-to, Attack, Pickpocket) on an NPC by its index from observe. ${WAITS}`,
+    { player, index: z.number().int(), option: z.string(), maxTicks },
+    ({ player: username, index, option, maxTicks }) => {
       const p = find(username);
       const npc = World.getNpcs().get(index);
       if (!npc) throw new Error(`No NPC at index ${index}`);
-      return send(p, npcClick(p, npc, option));
+      return clickAndSettle(username, npcClick(p, npc, option), maxTicks);
     }
   );
 
   tool(
     "object_option",
-    "Click a menu option (e.g. Chop down, Open, Climb-up) on an object at a tile.",
-    { player, id: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string() },
-    ({ player: username, id, x, y, option }) =>
-      send(find(username), { type: "object_option", id, x, y, action: option })
+    `Click a menu option (e.g. Chop down, Open, Climb-up) on an object at a tile. ${WAITS}`,
+    { player, id: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string(), maxTicks },
+    ({ player: username, id, x, y, option, maxTicks }) =>
+      clickAndSettle(username, { type: "object_option", id, x, y, action: option }, maxTicks)
   );
 
   tool(
     "ground_item_option",
-    "Click a menu option (default Take) on a ground item.",
-    { player, itemId: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string().default("Take") },
-    ({ player: username, itemId, x, y, option }) =>
-      send(find(username), { type: "ground_item_action", itemId, x, y, option })
+    `Click a menu option (default Take) on a ground item. ${WAITS}`,
+    { player, itemId: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string().default("Take"), maxTicks },
+    ({ player: username, itemId, x, y, option, maxTicks }) =>
+      clickAndSettle(username, { type: "ground_item_action", itemId, x, y, option }, maxTicks)
   );
 
   tool(
@@ -294,24 +301,25 @@ module.exports = function registerWorldTools(ctx) {
     "Click a menu option (e.g. Eat, Wield, Drop, Bury) on an inventory item, chosen by item name or slot: one of the item's `options` in observe's inventory (Use is use_item). "
       + "With the bank open, Eat/Drink and Wield/Wear use the bank side panel's own clicks. "
       + "With subOption, click that entry of the option's submenu (e.g. option Rub, subOption Air Altar), "
-      + "sent as the client's sub-op widget packet.",
+      + `sent as the client's sub-op widget packet. ${WAITS}`,
     {
       player, option: z.string(),
       item: z.string().optional().describe("Item name, e.g. Shrimps; the first matching slot is used"),
       slot: z.number().int().min(0).max(27).optional(),
       subOption: z.string().optional().describe("Submenu entry under option, by its cache label"),
+      maxTicks,
     },
-    ({ player: username, item: name, slot, option, subOption }) => {
+    ({ player: username, item: name, slot, option, subOption, maxTicks }) => {
       const p = find(username);
       if (name !== undefined) slot = inventorySlot(p, name);
       if (slot === undefined) throw new Error("item or slot is required");
       const item = p.getInventory().getItems()[slot];
       if (!item || item.getId() < 0) throw new Error(`Inventory slot ${slot} is empty`);
       checkInventoryOption(core, item.getId(), option);
-      if (subOption !== undefined) return send(p, inventorySubOp(core, item.getId(), slot, option, subOption));
-      const panel = bankPanelOption(core, p, slot, item.getId(), option);
-      if (panel) return send(p, panel);
-      return send(p, { type: "inventory_action", slot, itemId: item.getId(), widgetId: 3214, option });
+      const message = subOption !== undefined ? inventorySubOp(core, item.getId(), slot, option, subOption)
+        : bankPanelOption(core, p, slot, item.getId(), option)
+          ?? { type: "inventory_action", slot, itemId: item.getId(), widgetId: 3214, option };
+      return clickAndSettle(username, message, maxTicks);
     }
   );
 

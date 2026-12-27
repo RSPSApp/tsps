@@ -404,6 +404,8 @@ const ROW_QUESTS = new Map([
   ["quest_fremenniktrials", "fremennik_trials"],
   ["quest_thebloodmoonrises", "the_blood_moon_rises"],
 ]);
+/** The Karamjan monkeys' two remains, which the export tells apart only by these notes: bones until the quest is started, the corpse from then on. */
+const MONKEY_REMAINS_NOTE = /^Monkey (bones|corpses) are dropped (before|during and after) Tai Bwo Wannai Trio\.$/;
 const SPEAR_OR_HASTA_NOTE = /^Players who have not completed Barbarian training will receive the spear instead of the hasta\.$/i;
 
 /**
@@ -426,7 +428,7 @@ function withSouthWestTile(table, player, location) {
  * a dragon's coins before Monkey Madness II and dragon javelin tips after it, a spear before the smithing part of
  * Barbarian Training and a hasta after it. Rolled side by side they would take twice their slots, so the other
  * side goes before the roll. Without its other side a row leaves an empty slot. An unanswered question keeps the row.
- * A guaranteed row can wait for a quest too (the ancient feral vyre's vampyre dust).
+ * A guaranteed row can wait for a quest too (the ancient feral vyre's vampyre dust, a Karamjan monkey's bones or corpse; on a free world only the bones).
  */
 function withoutOtherPlayers(table, player) {
   if (!player || !pluginApi) return table;
@@ -436,7 +438,7 @@ function withoutOtherPlayers(table, player) {
     if (!answers.has(key)) {
       const request = { player, complete: null, ...event };
       pluginApi.emitCustomEvent(name, request);
-      answers.set(key, request.complete);
+      answers.set(key, name === "quest:is-started" ? request.started : request.complete);
     }
     return answers.get(key);
   };
@@ -451,6 +453,13 @@ function withoutOtherPlayers(table, player) {
     } else if ((entry.notes || []).some((note) => SPEAR_OR_HASTA_NOTE.test(note))) {
       complete = ask("barbarian-training:sections-complete", { sections: ["smithing"] });
       wanted = / hasta$/i.test(entry.name || "");
+    } else {
+      const remains = (entry.notes || []).map((note) => MONKEY_REMAINS_NOTE.exec(note)).find(Boolean);
+      if (remains) {
+        // A free world never has the members-only corpse (Wiki: Monkey corpse): its monkeys leave bones, whatever the quest says.
+        complete = pluginApi.core.WorldDefinition?.isMembersWorld?.() === false ? false : ask("quest:is-started", { key: "tai_bwo_wannai_trio" });
+        wanted = remains[2] !== "before";
+      }
     }
     return typeof complete !== "boolean" || complete === wanted;
   };

@@ -24,7 +24,7 @@ Rows the Wiki limits to a place ("Only dropped in Ruins of Tapoyauik", "only dro
 
 Other rows depend on the player, and the Wiki lists both sides of the choice on the same slots of the main table. `withoutOtherPlayers` takes the side the player can't get out before the roll:
 
-- **Monkey Madness II:** the chromatic and metal dragons' coins (or the larger share of runes, knives and javelin tips) before it, dragon javelin tips after it. The Observatory Quest decides the chaos druids' unholy moulds and one slot of their mithril bolts, the Fremennik Trials the Rellekka fighters' Fremennik blade, shield and helm. The Blood Moon Rises decides a guaranteed row: ancient feral vyres drop vampyre dust only once it is complete.
+- **Monkey Madness II:** the chromatic and metal dragons' coins (or the larger share of runes, knives and javelin tips) before it, dragon javelin tips after it. The Observatory Quest decides the chaos druids' unholy moulds and one slot of their mithril bolts, the Fremennik Trials the Rellekka fighters' Fremennik blade, shield and helm. The Blood Moon Rises decides a guaranteed row: ancient feral vyres drop vampyre dust only once it is complete. Tai Bwo Wannai Trio decides another: a Karamjan monkey leaves its bones until the quest is started and its corpse from then on (on a free-to-play world, always its bones).
 - **Barbarian Training:** the brutal dragons' spear, or the hasta once Otto has heard of the smithing part. The Wiki says "completed Barbarian training"; the smithing part, which hastae need to be wielded, is our reading.
 
 A row without another side leaves an empty slot. If nobody answers, every row stays and the roll grows by what is over, so the last rows are never cut off. The drop viewer shows what that player can get.

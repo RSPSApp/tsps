@@ -109,6 +109,9 @@ Uniform draws from 0, 1 and 2 and from the six Wiki pleas are assumptions. The c
 A kill counts for the owner even without a credited attacker. After death or departure the camp dog can resume the rescue.
 A saved character outside the staging tiles stays where they logged out.
 
+**The shelter.** Talia, Chase and Sky wander for everyone. At 120 the player sees Blaze, Vinny and Rumi and Chase offers Adopt.
+The adoption conversation checks its owner. A tick after the final reply the player must still be beside Chase with no other window open.
+
 **Remaining differences.**
 The uninterrupted route test credits both kills directly.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
@@ -124,7 +127,7 @@ these on its own two outlaws and on no other NPC: for a maintainer to replace.
 
 **Ours, with no public recording:**
 
-- Scoped dialogue checks movement and replacement windows before continuing. Adoption and pet release have separate handlers.
+- Scoped dialogue checks movement and replacement windows before continuing. Pet release and the later purchase questions have separate handlers.
 - The craft choice checks the grain and fur objects in their clicked slots. The stuffed dog consumes those slots immediately.
   Grain only triggers the pouch menu. Shared Leather Crafting takes four furs by id two ticks later and can spend different copies.
   Moving the same object away and back between checks is invisible.

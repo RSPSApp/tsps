@@ -175,6 +175,28 @@ for (const [when, at, delayed] of [
   assert.deepEqual(X.PUPPIES().map((id) => pack(loaded, id)), [1, 1, 1]);
 });
 
+test("the shelter: two players at once, one before the quest and one after, each with what their client draws", async (t) => {
+  const before_ = actor(t, { at: X.SHELTER }), done = actor(t, { at: X.SHELTER, stage: 0 });
+  const residents = (f) => X.seen(f).filter(([, x, y, npc]) => !npc.getOwner?.() && [16486, 16487, 16490, 16512, 16513, 16514].includes(npc.getRealId?.() ?? npc.getId()));
+  const drawn = (f) => residents(f).map(([id]) => id).filter((id) => id >= 0).sort();
+  const which = (f) => residents(f).map(([, , , npc]) => npc.getIndex());
+  const shared = which(before_);
+  assert.equal(shared.length, 6, "one of each");
+  assert.deepEqual(which(done), shared, "the same six for both");
+  const early = drawn(before_);
+  assert.equal(early.length, 3, "Talia, Chase and Sky");
+  h.quest().complete(done.player);
+  tick(done, 2);
+  assert.deepEqual(drawn(before_), early, "still, for the other");
+  assert.equal(drawn(done).length, 6, "and the three puppies");
+  const chase = residents(done).find(([, , , npc]) => (npc.getRealId?.() ?? npc.getId()) === 16487)[0];
+  assert.ok(core.CacheDefinitions.getNpc(chase).actions.includes("Adopt"));
+  const again = X.relog(t, done);
+  assert.deepEqual(drawn(again), drawn(done));
+  assert.deepEqual(which(again), shared);
+  assert.deepEqual(owned(again).map((npc) => npc.getId()).filter((id) => id >= 16486 && id <= 16538), [], "none of a player's own");
+});
+
 test("a login in the shelter's scene resumes it, and at its last word brings the puppies back for another handover", async (t) => {
   const f = actor(t, { stage: 110, at: X.SHELTER, items: X.PUPPIES() });
   await play(f);
@@ -286,3 +308,101 @@ for (const stage of [40, 85, 95, 110]) {
     });
   });
 }
+
+async function askChase(t) {
+  const f = actor(t, { at: X.SHELTER });
+  h.quest().complete(f.player);
+  tick(f, 2);
+  const chase = X.seen(f).find(([id]) => id === 16489)[3];
+  await click(f, chase);
+  await until(f, says("If you want to."), [], 20);
+  return f;
+}
+
+test("shared Chase opens adoption a tick after the reply for a player still there", async (t) => {
+  const f = await askChase(t);
+  await X.goOn(f);
+  assert.notEqual(f.player.getInterfaceId(), 227);
+  tick(f);
+  assert.equal(f.player.getInterfaceId(), 227);
+});
+
+test("Chase answers a Talk-to at once over any other box, and still opens adoption", async () => {
+  for (const [what, [show]] of Object.entries(X.CHATS)) await each(async (t) => {
+    const f = actor(t, { at: X.SHELTER });
+    h.quest().complete(f.player);
+    tick(f, 2);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    show(f);
+    await X.send(f, { type: "npc_option", index: X.seen(f).find(([id]) => id === 16489)[3].getIndex(), clickType: 1 });
+    for (let i = 0; i < 20 && text(f) !== "Hello there, Chase. Could I adopt a puppy?"; i++) tick(f);
+    assert.equal(text(f), "Hello there, Chase. Could I adopt a puppy?", what);
+    await until(f, says("If you want to."), [], 5);
+    await X.goOn(f);
+    tick(f);
+    assert.equal(f.player.getInterfaceId(), 227, what);
+  });
+});
+
+test("Talia takes the puppies in at once over any other box, and from two, three and five tiles away", async () => {
+  const ways = [...Object.entries(X.CHATS).map(([what, [show]]) => [what, show, 1]), ...[2, 3, 5].map((away) => [`from ${away}`, () => {}, away])];
+  for (const [what, show, away] of ways) await each(async (t) => {
+    const f = actor(t, { stage: 105, at: X.SHELTER, items: X.PUPPIES() }), talia = X.seen(f).find(([id]) => id === 16486)[3], [x, y] = spot(talia);
+    X.go(f, [x, y - away, 0]);
+    show(f);
+    await X.send(f, { type: "npc_option", index: talia.getIndex(), clickType: 1 });
+    for (let i = 0; i < 16 && h.stage(f) < 115; i++) tick(f);
+    assert.equal(h.stage(f), 115, what);
+  });
+});
+
+test("Chase cannot open adoption after departure or over a replacement chat or window", async () => {
+  for (const [what, interrupt, kept] of [
+    ...Object.entries(X.AWAY).map(([name, leave]) => [name, leave]),
+    ...Object.entries(X.WINDOWS).map(([name, [show, up]]) => [name, show, up]),
+    ...Object.entries(X.CHATS).map(([name, [show, id]]) => [name, show, (f) => f.player.getPacketSender().getChatboxGroupId() === id]),
+  ]) await each(async (t) => {
+    const f = await askChase(t);
+    await X.goOn(f);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, what);
+    await interrupt(f);
+    tick(f, 5);
+    assert.ok(!f.log.some(([, kind, id]) => kind === "interface" && id === 227), what);
+    if (kept) assert.ok(kept(f), what);
+  });
+});
+
+test("a bank opened during Chase's last line survives a stale Continue", async (t) => {
+  const f = await askChase(t);
+  X.WINDOWS.bank[0](f);
+  await X.send(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  tick(f, 3);
+  assert.equal(f.player.getInterfaceId(), 12);
+});
+
+for (const amount of [true, false]) test(`Chase yields to a held or same-turn ${amount ? "amount" : "text"} reply`, async () => {
+  for (const wait of [0, 1]) await each(async (t) => {
+    const f = await askChase(t), sender = f.player.getPacketSender();
+    const replies = [], action = { execute(value) { replies.push(value); } };
+    if (amount) {
+      f.player.setEnteredAmountAction(action);
+      sender.sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      sender.sendEnterInputPrompt("Name?");
+    }
+    tick(f, wait);
+    await X.send(f, amount ? { type: "dialogue_amount", amount: 2 } : { type: "dialogue_input", value: "Sky" });
+    f.connection.processTurnPackets();
+    assert.deepEqual(replies, [amount ? 2 : "Sky"]);
+    await X.send(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+    tick(f, 3);
+    assert.notEqual(f.player.getInterfaceId(), 227);
+    assert.equal(sender.getChatboxGroupId(), -1);
+    await click(f, X.seen(f).find(([id]) => id === 16489)[3]);
+    await until(f, says("If you want to."), [], 20);
+    await X.goOn(f);
+    tick(f);
+    assert.equal(f.player.getInterfaceId(), 227);
+  });
+});

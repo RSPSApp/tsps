@@ -48,6 +48,7 @@ module.exports = function registerARuffSituationQuest(api) {
 
   const TALIA_NPC_ID = NpcIdentifiers.TALIA_2; // 16486
   const CHASE_NPC_ID = NpcIdentifiers.CHASE; // 16488
+  const CHASE_ADOPTS_NPC_ID = NpcIdentifiers.CHASE_2; // 16489, Talk-to|Adopt
   const GERTRUDE_NPC_IDS = new Set([NpcIdentifiers.GERTRUDE, NpcIdentifiers.GERTRUDE_2]);
   const QUEST_GUARD_NPC_ID = NpcIdentifiers.GUARD_302; // 16493
   const STRAY_DOG_NPC_ID = NpcIdentifiers.STRAY_DOG_8; // 16504, Interact
@@ -87,9 +88,6 @@ module.exports = function registerARuffSituationQuest(api) {
   const COSTUME_NEEDLE_ITEM_ID = ItemIdentifiers.COSTUME_NEEDLE; // 29920
   const STUFFED_DOG_ITEM_ID = ItemIdentifiers.STUFFED_DOG; // 34602
 
-
-  const TALIA_TILE = { x: 3036, y: 3456 };
-  const CHASE_TILE = { x: 3037, y: 3457 };
   const GUARD_TILE = { x: 3179, y: 3425 };
   const BANK_DOG_TILE = { x: 3180, y: 3425 };
   const DEN_DOG_TILE = { x: 3197, y: 3414 };
@@ -721,8 +719,6 @@ module.exports = function registerARuffSituationQuest(api) {
 
   function syncNpcs(player) {
     if (!player) return;
-    spawnTracked(player, "talia", { id: TALIA_NPC_ID, ...TALIA_TILE, z: 0, wanderRadius: 0 });
-    spawnTracked(player, "chase", { id: 16487, ...CHASE_TILE, z: 0, wanderRadius: 0 });
 
     const stage = quest.getStage(player);
     if (stage >= STAGE_GERTRUDE && stage <= STAGE_INSPECTED) {
@@ -774,10 +770,16 @@ module.exports = function registerARuffSituationQuest(api) {
 
   function talkChase(event) {
     const { player, npcId } = event;
-    if (![CHASE_NPC_ID, 16487, 16489].includes(npcId)) return false;
+    if (![CHASE_NPC_ID, CHASE_ADOPTS_NPC_ID, SHELTER_MULTIS.CHASE].includes(npcId)) return false;
     if (quest.isComplete(player)) return puppies.talkChase(event);
     say(player, npcId, quest.getStage(player) === 0 ? "starting-off-talking-to-chase"
       : "starting-off-talking-to-chase-after-starting-the-quest");
+  }
+
+  /** Sky is up for a pat, not for adoption (OSRS Wiki, Transcript:Sky). */
+  function petSky({ player, npc, npcId }) {
+    if (npcId !== NpcIdentifiers.SKY) return false;
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: "overhead-dialogue-upon-petting-sky", exact: true, handled: false });
   }
 
   function talkGertrude(event) {
@@ -1296,6 +1298,21 @@ module.exports = function registerARuffSituationQuest(api) {
     ];
   }
 
+  /** Chase, who has Adopt too once the quest is done, and the three puppies, who show then: each turns on the quest's varbit. */
+  const SHELTER_MULTIS = { CHASE: 16487, BLAZE: 16512, VINNY: 16513, RUMI: 16514 };
+  /** The Dog Shelter's own, for everyone. Tiles and radii: about where the recordings have each. */
+  const SHELTER = [
+    { id: TALIA_NPC_ID, x: 3036, y: 3455, wanderRadius: 3 },
+    { id: SHELTER_MULTIS.CHASE, x: 3036, y: 3456, wanderRadius: 3 },
+    { id: NpcIdentifiers.SKY, x: 3037, y: 3458, wanderRadius: 3 },
+    { id: SHELTER_MULTIS.BLAZE, x: 3038, y: 3458, wanderRadius: 3 },
+    { id: SHELTER_MULTIS.VINNY, x: 3037, y: 3453, wanderRadius: 2 },
+    { id: SHELTER_MULTIS.RUMI, x: 3039, y: 3457, wanderRadius: 2 },
+  ];
+  function atStartup() {
+    for (const spawn of SHELTER) api.spawnNpc({ ...spawn, z: 0 });
+  }
+
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.CRAFTING, 1000);
   }
@@ -1327,7 +1344,7 @@ module.exports = function registerARuffSituationQuest(api) {
     onReward: grantReward,
   });
 
-  const puppies = require("../ruff/Puppies.Quests")(api, quest);
+  const puppies = require("../ruff/Puppies.Quests")(api, quest, talk);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", markVersion);
@@ -1336,6 +1353,7 @@ module.exports = function registerARuffSituationQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction("Talia", { "Talk-to": talkTalia });
   api.onNpcInteraction("Chase", { "Talk-to": talkChase, Adopt: talkChase });
+  api.onNpcInteraction("Sky", { Pet: petSky });
   api.onNpcInteraction("Gertrude", { "Talk-to": talkGertrude });
   api.onNpcInteraction("Guard", { "Talk-to": talkQuestGuard });
   api.onNpcInteraction("Picklenose", { "Talk-to": talkGoblins });
@@ -1355,5 +1373,6 @@ module.exports = function registerARuffSituationQuest(api) {
   api.onPlayerLogout(handleLogout);
   talk.register(); // Observe chatbox replacements before a scene can close its old box.
   cutscenes.register();
+  api.onServerStartup(atStartup);
   api.onPlayerDisconnect(handleLogout);
 };

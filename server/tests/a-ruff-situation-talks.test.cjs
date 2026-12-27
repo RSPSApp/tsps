@@ -261,6 +261,30 @@ test("the dog after the third puppy tells it again, and asks to be off only once
   await until(f, (it) => h.stage(it) === 110);
 });
 
+test("the shelter has its people and dogs, and the three puppies for one who brought them", (t) => {
+  const f = actor(t);
+  const there = new Map([...core.World.getNpcs()].filter((it) => it && !it.getOwner?.()).map((it) => [it.getRealId?.() ?? it.getId(), it]));
+  for (const id of [16486, 16487, 16490, 16512, 16513, 16514]) assert.ok(there.has(id), `npc ${id}`);
+  assert.deepEqual(owned(f).map((it) => it.getId()).filter((id) => id >= 16486 && id <= 16490), [], "none of a player's own");
+  for (const id of [16486, 16487, 16490, 16512, 16513, 16514]) {
+    const { x, y } = { x: there.get(id).getLocation().getX(), y: there.get(id).getLocation().getY() };
+    assert.equal(core.RegionManager.blocked(new core.Location(x, y, 0), null), false, `npc ${id} stands on open ground`);
+  }
+});
+
+test("Sky can be petted, and answers", async (t) => {
+  const f = actor(t), sky = [...core.World.getNpcs()].find((it) => it?.getId() === 16490), said = [];
+  for (const [who, them] of [["player", f.player], ["Sky", sky]]) {
+    const real = them.forceChat;
+    them.forceChat = function (words) { said.push([who, words]); return real.call(this, words); };
+    t.after(() => { them.forceChat = real; });
+  }
+  f.player.getLocalNpcs().push(sky); // in the player's view, which these ticks do not build
+  await click(f, sky, 1, 0);
+  tick(f, 12);
+  assert.deepEqual(said, [["player", "Who's a beautiful girl?"], ["Sky", "Woof woof!"]]);
+});
+
 test("the guard: at the bank until she leads off from her den, then about the bank until the third puppy is safe", (t) => {
   for (const [stage, x, y, about] of [[10], [15, 3179, 3425, 0], [30, 3179, 3425, 0], [35, 3180, 3426, 3], [100, 3180, 3426, 3], [105]]) {
     const f = actor(t, { stage, at: X.LUMBRIDGE });

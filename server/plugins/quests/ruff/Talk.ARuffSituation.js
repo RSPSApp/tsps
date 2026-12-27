@@ -148,10 +148,21 @@ module.exports = function createTalks(api, page) {
 
   /** One box of its own (an ItemStatementDialogue, say, at index 0). */
   function showBox(player, dialogue) {
-    const talk = begin(player), finish = new ActionDialogue(1, { execute: () => end(player, talk) });
+    showBoxes(player, [dialogue]);
+  }
+
+  /** Keep the same owner through consecutive boxes and release only those boxes on the last Continue. */
+  function showBoxes(player, boxes, then) {
+    const talk = begin(player), chain = new DialogueChainBuilder();
+    for (const box of boxes) chain.add(box);
+    chain.add(new ActionDialogue(boxes.length, { execute() {
+      const accepted = !over(player, talk) && player.getDialogueManager().getOwner() === talk.owner;
+      end(player, talk);
+      if (accepted) then?.(talk.here);
+    } }));
     talk.owner = Object.freeze({});
     talk.cancel = closeOf(player, talk.owner);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue).add(finish), talk.owner);
+    player.getDialogueManager().startDialogues(chain, talk.owner);
     watch(player, talk);
   }
 
@@ -255,5 +266,5 @@ module.exports = function createTalks(api, page) {
     api.onCustomEvent("player:input", answered);
   }
 
-  return { play, ask, showBox, close, stop, still, free, settled, covered, register };
+  return { play, ask, showBox, showBoxes, close, stop, still, free, settled, covered, register };
 };

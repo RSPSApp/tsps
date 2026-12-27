@@ -90,7 +90,7 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   ([rsprox.com fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t8632-8637, t8656-8660 and t8679-8683, one
   recording).
 - **fixed** (2026-12-27) Radimus, talked to with the four claims made, said his last line again. The quest ends on that click, as
-  it did with the line still up (fa746e61 t8699-8700, one recording). After an interruption he repeats the line.
+  it did with the line still up (fa746e61 t8699-8700, one recording). After an interruption, or clicked over any other chatbox, he says the line again at once.
 - **fixed** (2026-12-27) Gujuo's parting lines had the default head, whatever was recorded for them, and eleven lines that the
   private table lacks now have public evidence: [rsprox.com 827919fb](https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/) t961 and t5210-5250,
   [rsprox.com 189a3dd8](https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/) t4931-4935 and e3c9417b t1342, t1352 and t2796.

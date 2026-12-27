@@ -542,14 +542,14 @@ function register(api, common) {
     if (input.handled || packet?.type !== "npc_option" || packet.clickType !== 1) return;
     const npc = api.core.World.getNpcs().get(packet.index);
     if (npc?.getId() !== NPC.RADIMUS_GUILD || stage(player) !== STAGE.TRAINED_4) return;
-    const line = lastLine.get(player), sender = player.getPacketSender();
+    const line = lastLine.get(player);
     if (common.talks.covered(player) || common.talks.gone(player)) {
       input.handled = true;
       return;
     }
-    if (sender.getChatboxGroupId() < 0) return; // A fresh talk repeats the final line.
+    // Anything else open, or nothing, and the click goes the normal way: a fresh talk repeats the final line.
+    if (!line || player.getDialogueManager().getCurrent() !== line || !common.talks.holdsBox(player)) return;
     input.handled = true;
-    if (!line || player.getDialogueManager().getCurrent() !== line) return;
     const valid = common.talks.ownsBox(player) && near(player, npc);
     common.talks.stop(player);
     if (valid) complete(player);

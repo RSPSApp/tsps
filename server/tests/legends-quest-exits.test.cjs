@@ -629,3 +629,56 @@ test("Viyeldi Attack from a distance does nothing after a walk that is cut short
     assert.ok(!f.messages.some((m) => /Viyeldi/.test(m.text)), how);
   }
 });
+
+/** The fourth training claimed, its box still up. */
+async function fourthClaim(f) {
+  await reopen(f, { ...OURS["the training menu"], stage: STAGE.TRAINED_3 });
+  await pickAt(f, 1);
+  go(f);
+  assert.deepEqual([h.stage(f), box(f)], [STAGE.TRAINED_4, "The training increases your Attack experience."]);
+}
+
+test("Radimus answers Talk-to at once over any chatbox but his open last line (fa746e61 t8632, t8679)", async (t) => {
+  const f = actor(t, [HALL[0] + 1, HALL[1], 0]);
+  const click = () => send(f, { type: "npc_option", index: f.npc[NPC.RADIMUS_GUILD].getIndex(), clickType: 1 });
+  // Between two claims an open box has always given way.
+  await reopen(f, { ...OURS["the training menu"], stage: STAGE.TRAINED_2 });
+  await pickAt(f, 1);
+  go(f);
+  assert.match(box(f), /^The training increases/);
+  await click();
+  go(f, 2);
+  assert.match(box(f), /^Hello again!/);
+
+  await fourthClaim(f);
+  await click();
+  go(f, 2);
+  assert.equal(h.stage(f), STAGE.TRAINED_4);
+  assert.match(box(f), /^Right, that's all the training/);
+  await click();
+  go(f, 2);
+  assert.equal(h.stage(f), STAGE.COMPLETE);
+
+  for (const [group, open] of Object.entries(OTHERS)) for (const over of ["the claim's box", "his last line", "nothing"]) for (const queued of [false, true]) {
+    const what = `${group} over ${over}${queued ? ", opened in the click's turn" : ""}`;
+    if (over === "the claim's box") await fourthClaim(f); else await reopen(f, OURS["the last line"]);
+    if (over === "nothing") { f.player.getPacketSender().sendInterfaceRemoval(); go(f, 2); }
+    if (queued) { await click(); f.first = () => open(f); } else { open(f); await click(); }
+    go(f, 2);
+    assert.deepEqual([h.stage(f), chatbox(f)], [STAGE.TRAINED_4, 231], what);
+    assert.match(box(f), /^Right, that's all the training/, what);
+    await click();
+    go(f, 2);
+    assert.equal(h.stage(f), STAGE.COMPLETE, what);
+    f.player.getPacketSender().sendInterfaceRemoval(); // the completion scroll
+  }
+
+  for (const [name, [open, up]] of Object.entries(WINDOWS)) {
+    await fourthClaim(f);
+    open(f);
+    await click();
+    go(f, 3);
+    assert.deepEqual([h.stage(f), up(f)], [STAGE.TRAINED_4, true], name);
+    f.player.getPacketSender().sendInterfaceRemoval();
+  }
+});

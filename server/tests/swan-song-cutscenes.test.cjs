@@ -9,7 +9,7 @@ const RECORDED = require("../plugins/quests/quests/data/swan-song-scenes.json");
 
 const HERMAN = 4291, QUEEN = 4315, FLOORED_MAN = 4307;
 const FRANKLIN = 4292, ARNOLD = 4293;
-const SWANSONG = 2098;
+const SWANSONG = 2098, COLONY = 2112;
 const OUTSIDE = [2345, 3650, 0], OFFICE = [2354, 3681, 0], SHORE = [2345, 3692, 0];
 
 before(async () => {
@@ -30,6 +30,7 @@ function turn(f) {
   while (going.length) World.getNpcs().remove(going.shift());
   while (coming.length) World.getNpcs().add(coming.shift());
   for (const npc of own(f)) npc.process();
+  h.PM.emitPlayerProcess({ player: f.player });
   f.player.getCombat().getHitQueue().process(World.getProcessCycle());
 }
 
@@ -143,6 +144,7 @@ const leavesTheWorld = (f) => {
 test("Herman's tales play as recorded, and the talk goes on after them", async (t) => {
   const f = starter(t), seen = watch(f);
   const first = await talkTo(f, seen, TO_THE_TALES());
+  assert.deepEqual([h.stage(f), varbit(f)], [5, 5], "taken on before them (t2695)");
   const says = follow(f, seen, RECORDED.flashbacks, first, 2, 109);
   assert.equal(says.length, 12);
   assert.ok(f.calls.some((c) => c.name === "sendString" && /^Herman talks about the Wise Old Man's adventures/.test(c.args[0])));
@@ -152,15 +154,20 @@ test("Herman's tales play as recorded, and the talk goes on after them", async (
   assert.equal(own(f).length, 0);
   turn(f);
   assert.equal(h.shown(f), null, "the talk waits for the screen");
+  assert.equal(varbit(f), 5);
   turn(f);
   turn(f);
   assert.equal(f.tick - first, 113);
   assert.equal(h.shown(f)?.text, "Right... so you want me to fetch this old man who used to be a great adventurer.");
+  assert.equal(varbit(f), 10, "with that line (t2828)");
   free(f);
   assert.equal(f.said.some((line) => /Take THAT|matey/.test(line.text)), false, "no overhead line of the tales in the chatbox");
   await h.continueLine(f);
   assert.equal(h.shown(f)?.text, "Yes, that's right. And do watch out for the sea trolls!");
   assert.equal(h.stage(f), 5);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(varbit(f), 10);
+  assert.equal(varbit(f, COLONY), 0);
 });
 
 /** Where something is in the copy the fight is in, in the map's own coordinates: the queen never leaves 2345,3702. */
@@ -245,6 +252,9 @@ test("the final battle plays as recorded, and runs into the queen's fight in the
   assert.equal(says.length, 29);
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231, "his line is up");
   assert.equal(varbit(f), 170, "from that line on");
+  const sent = (id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id);
+  assert.deepEqual(sent(COLONY).map((c) => c.args[1]), [1, 2], "1 through the battle, as in the colony, and 2 with the queen (t4789)");
+  assert.equal(sent(COLONY)[1].tick, sent(SWANSONG).at(-1).tick);
   turn(f);
   facesTheQueen(f, [2345, 3692]);
   assert.equal(h.shown(f), null);
@@ -442,9 +452,11 @@ test("she falls on the tick she is killed, and four ticks later the player is on
     turn(f);
     assert.deepEqual(inCopy(f), [2346, 3701]);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "recorded: busy from her death on");
+    assert.equal(varbit(f, COLONY), 2);
   }
   turn(f);
   assert.deepEqual(at(f.player), [2346, 3701, 0]);
+  assert.equal(varbit(f, COLONY), 0, "in the colony itself (t4948)");
   assert.equal(f.player.getPrivateArea(), null);
   assert.equal(own(f).length, 0, "she, the Wise Old Man and the colony's people are gone");
   assert.equal(h.shown(f), null);
@@ -464,6 +476,7 @@ const WAYS_OUT = {
     await h.dispatch(f, { type: "object_option", id: 12725, x: gate.getX(), y: gate.getY(), clickType: 1 });
     for (let i = 0; i < 4; i++) turn(f);
     assert.deepEqual(at(f.player), [2343, 3661, 0]);
+    assert.equal(varbit(f, COLONY), 1);
     free(f);
   },
   async "a teleport"(f) {
@@ -471,6 +484,7 @@ const WAYS_OUT = {
     f.player.moveTo(new h.core.Location(3222, 3218, 0));
     for (let i = 0; i < 2; i++) turn(f);
     assert.deepEqual(at(f.player), [3222, 3218, 0]);
+    assert.equal(varbit(f, COLONY), 0);
     free(f);
   },
   async "a logout"(f) {
@@ -497,7 +511,7 @@ for (const [name, leave] of Object.entries(WAYS_OUT)) {
 
 // Ours: no recording leaves either scene early.
 for (const [name, ticks] of [["behind the first fade", 1], ["in the first shot", 8], ["as the Wise Old Man", 95]]) {
-  test(`a logout ${name} of Herman's tales leaves the player where they stood, the quest not started (ours)`, async (t) => {
+  test(`a logout ${name} of Herman's tales leaves the player where they stood, with the tales still to be heard (ours)`, async (t) => {
     const f = starter(t), seen = watch(f);
     await talkTo(f, seen, TO_THE_TALES());
     for (let i = 0; i < ticks; i++) turn(f);
@@ -505,7 +519,11 @@ for (const [name, ticks] of [["behind the first fade", 1], ["in the first shot",
     assert.deepEqual(at(f.player), OUTSIDE);
     assert.equal(f.player.getNpcTransformationId(), -1);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-    assert.equal(h.stage(f), 0);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.deepEqual([h.stage(f), varbit(f)], [5, 5]);
+    f.player.getDialogueManager().reset();
+    await h.talk(f, h.spawn(f, HERMAN, f.herman));
+    assert.equal(h.shown(f)?.text, "Hello. Lovely day, isn't it?", "Herman starts over");
   });
 }
 
@@ -523,6 +541,7 @@ for (const [name, ticks, form, last] of [
     free(f);
     assert.equal(seen.at(-1).name, last, "the fade or the camera is given back, and nothing follows");
     assert.equal(varbit(f), 170);
+    assert.equal(varbit(f, COLONY), 0);
     assert.equal(own(f).length, 0);
     assert.equal(h.stage(f), 140, "the queen is met from Herman");
   });

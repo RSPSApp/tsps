@@ -90,11 +90,11 @@ test("the player crawls after the Wise Old Man, and the first three trolls come 
   setRandom(t, 0.5);
   const f = actor(t, { at: [2344, 3651, 0], stage: 30, done: [] });
   await h.converse(f, () => h.talk(f, h.spawn(f, TUNNEL_WISE_OLD_MAN, [2345, 3651, 0])), ["I'm ready to fight."]);
-  assert.equal(h.stage(f), 40);
+  assert.deepEqual([h.stage(f), varbit(f, SWANSONG)], [40, 40]);
   assert.equal(own(f, SEA_TROLL).length, 0, "none before they are through");
   until(f, () => own(f, WISE_OLD_MAN).length === 1);
   assert.deepEqual([where(f.player), where(own(f, WISE_OLD_MAN)[0])], [[2344, 3657], [2343, 3657]]);
-  assert.equal(varbit(f, BUSY), 1);
+  assert.deepEqual([varbit(f, BUSY), varbit(f, SWANSONG)], [1, 40]);
 
   const [man] = own(f, WISE_OLD_MAN), spoken = [], cast = [];
   const say = man.forceChat.bind(man), animate = man.performAnimation.bind(man);
@@ -103,6 +103,7 @@ test("the player crawls after the Wise Old Man, and the first three trolls come 
   until(f, () => h.shown(f)?.text === LINE);
   const at = f.tick;
   assert.deepEqual(spoken, [[at, LINE]]);
+  assert.equal(varbit(f, SWANSONG), 50);
 
   const seen = [];
   for (let i = 1; i <= 13; i++) {

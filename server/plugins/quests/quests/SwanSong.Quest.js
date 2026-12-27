@@ -7,10 +7,11 @@
  * condition answers, the item hand-ins, the colony wall repair, the fresh-monkfish
  * fishing, the battle spawns and the completion reward.
  *
- * Stages (varbit 2098 "swansong", varp 723 bits 0-8; scripts/lookup-gameval.ts).
- * The cache transforms NPCs by this varbit (2109 -> 2108 in Draynor for 0-29,
- * 4300 -> Wise Old Man for 30/40/50/55, 3365 -> Wise Old Man for 65+), so the
- * values follow those indices where the flow allows:
+ * Stages, as saved. The client is sent live's own values for varbit 2098
+ * ("swansong", varp 723 bits 0-8; scripts/lookup-gameval.ts), which nativeStage
+ * and RECORDED_LINES have, and the cache transforms NPCs by those (2109 -> 2108 in
+ * Draynor for 0-29 and 190+, 4300 -> Wise Old Man for 30/40/50/55, 3365 -> Wise
+ * Old Man for 65-90, 110-150 and 180):
  *   0 not started; 5 Herman asked (fetch the Wise Old Man); 10 runes requested
  *   (5 blood, 10 lava, 10 mist); 30 back at the colony with the Wise Old Man
  *   waiting outside; 40 sea-troll battle; 55 entered the colony (find Herman);
@@ -31,11 +32,8 @@
  * - Herman's tales of the Wise Old Man and the final battle play as recorded
  *   (Scenes.SwanSong.js). The emote stage directions (Yawn, Wave, Cry,
  *   Headbang) are performed, and the Wise Old Man's teleport stage directions
- *   set the stage varbit to the values live sends (60 as his line asking for
- *   Herman opens, 65 as he arrives in Herman's office, 190 after his farewell:
- *   rsprox_transcripts/243/976020.txt, revision 243, members world 519, tick
- *   1917 for the 60; values as quoted in the review of PR #10636, transcript
- *   not available to us).
+ *   set the stage varbit to the values live sends (60 as the colony is entered,
+ *   65 as he arrives in Herman's office, 190 after his farewell).
  * - The colony map has no metal press (13592-13596) or broken wall (13583-13585)
  *   placements - OSRS instances that area - so they are registered at runtime on
  *   free tiles near the small furnace (press 2334,3674; firebox 2335,3674) and the
@@ -206,6 +204,7 @@ module.exports = function registerSwanSongQuest(api) {
   const MOST_FISH = 7; // it has three bits
   const VARBIT_FISHING_TROLLS = 2107; // swansong_trolls: the trolls that came for them, beaten
   const VARBIT_AMBUSH = 2111; // swansong_ambush: the trolls outside the gate, beaten
+  const VARBIT_COLONY = 2112; // swansong_colony: 1 past the tunnel, 2 with the queen
 
   const ONE_SMALL_FAVOUR_KEY = "one_small_favour";
   const GARDEN_OF_TRANQUILLITY_KEY = "garden_of_tranquillity";
@@ -224,7 +223,8 @@ module.exports = function registerSwanSongQuest(api) {
   const MALIGNIUS_MET_ATTRIBUTE = "quest.swan_song.malignius-met";
   const BONES_GIVEN_ATTRIBUTE = "quest.swan_song.bones-given";
   const CRAFTER_TOLD_ATTRIBUTE = "quest.swan_song.crafter-told";
-  const FRUMSCONE_DECLINED_ATTRIBUTE = "quest.swan_song.frumscone-declined";
+  const FRUMSCONE_TOLD_ATTRIBUTE = "quest.swan_song.frumscone-declined"; // he has told of the necromancer, whatever the player says to it
+  const TALES_OWED_ATTRIBUTE = "quest.swan_song.tales-owed"; // started, with Herman's tales still to be heard
   const JOB_ATTRIBUTES = new Set([FRANKLIN_MET_ATTRIBUTE, FIREBOX_LOADED_ATTRIBUTE, FIREBOX_LIT_ATTRIBUTE,
     WALL_BITS_ATTRIBUTE, ARNOLD_MET_ATTRIBUTE, MONKFISH_GIVEN_ATTRIBUTE]);
   const ENTERED_COLONY_ATTRIBUTE = "quest.swan_song.entered-colony";
@@ -281,6 +281,9 @@ module.exports = function registerSwanSongQuest(api) {
   const POLL_BOOTH_OBJECT_ID = 26813; // pollbooth_brown at 2329,3693, by Arnold
 
   const COLONY_ZONE = { minX: 2311, maxX: 2360, minY: 3663, maxY: 3700, levels: [0] };
+
+  /** Past the tunnel hole: the fenced ground outside the gate, and the colony, which its walls and the sea close. */
+  const PAST_THE_TUNNEL = [[2339, 2348, 3654, 3662], [2304, 2360, 3663, 3710]];
 
   const MALIGNIUS_BONES_VARIANT = "talking-to-malignius-mortifer-giving-bones-to-malignius";
   const STARTING_OUT_VARIANT = "starting-out";
@@ -501,6 +504,8 @@ module.exports = function registerSwanSongQuest(api) {
         case 0:
           return STARTING_OUT_VARIANT;
         case STAGE_STARTED:
+          // Ours: whoever left before his tales were over hears him out from the start.
+          return flag(player, TALES_OWED_ATTRIBUTE) ? STARTING_OUT_VARIANT : "starting-out-talking-to-herman-again";
         case STAGE_RUNES_WANTED:
         case STAGE_COLONY:
         case STAGE_BATTLE:
@@ -591,7 +596,7 @@ module.exports = function registerSwanSongQuest(api) {
 
     if (npcId === FRUMSCONE_NPC_ID) {
       if (stage === STAGE_ARMY) {
-        return flag(player, FRUMSCONE_DECLINED_ATTRIBUTE)
+        return flag(player, FRUMSCONE_TOLD_ATTRIBUTE)
           ? "talking-to-wizard-frumscone-talking-to-frumscone-after-declining-originally"
           : "talking-to-wizard-frumscone";
       }
@@ -740,16 +745,6 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, npcId, option } = event;
     if (npcId === HERMAN_NPC_ID && option === "Yes, I missed it. Show me the battle again.") {
       event.steps = [{ type: "action", id: FINAL_CUTSCENE_STEP }]; // the Wiki's "same as above" has no steps of its own
-      return;
-    }
-    if (npcId === FRUMSCONE_NPC_ID) {
-      if (option === "Enough of this - I'm off.") {
-        setFlag(player, FRUMSCONE_DECLINED_ATTRIBUTE);
-        return;
-      }
-      if (option === "I'll see what the necromancer needs me to do.") {
-        if (quest.getStage(player) === STAGE_ARMY) quest.setStage(player, STAGE_MALIGNIUS);
-      }
     }
   }
 
@@ -793,6 +788,69 @@ module.exports = function registerSwanSongQuest(api) {
     event.text = text;
   }
 
+  /**
+   * The lines the quest moves on with, by who is talked to, as recorded (RSProx 20261226T164607-dc3eca5, by tick): `shown`
+   * runs as the line opens and `read` as the player continues past it. A value sent without a stage of its own (15, 40 and
+   * 150, and 65 and 190 in handleAction) is not kept, ours: that talk starts over after a login, at the value before it.
+   */
+  const RECORDED_LINES = [
+    { // t2695: 5
+      npc: HERMAN_NPC_ID, line: "Ok, the Piscatoris Fishing Colony gratefully accepts your offer of help.", at: 0,
+      shown(player) {
+        if (!meetsRequirements(player)) return notifySkillRequirements(player);
+        setFlag(player, TALES_OWED_ATTRIBUTE);
+        quest.setStage(player, STAGE_STARTED);
+      },
+    },
+    { // t2828: 10
+      npc: HERMAN_NPC_ID, line: "Right... so you want me to fetch this old man", at: STAGE_STARTED,
+      shown(player) {
+        setFlag(player, TALES_OWED_ATTRIBUTE, 0);
+        sendStage(player);
+      },
+    },
+    { npc: WISE_OLD_MAN_IDS, line: "Yes, I'll do it!", at: STAGE_STARTED, shown: (player) => sendStage(player, 15) }, // t2886
+    { npc: WISE_OLD_MAN_IDS, line: "I'm rather short of runes.", at: STAGE_STARTED, shown: (player) => quest.setStage(player, STAGE_RUNES_WANTED) }, // t2894: 20
+    { npc: WISE_OLD_MAN_IDS, line: "Are you sure you're ready?", at: STAGE_COLONY, read: (player) => sendStage(player, 40) }, // t2920
+    { npc: WISE_OLD_MAN_IDS, line: "Excellent. I think this little tunnel will lead us there...", at: STAGE_COLONY, read: startColonyBattle }, // t2925
+    { npc: HERMAN_NPC_ID, line: "Reward? Well...", at: STAGE_INSIDE, shown: (player) => quest.setStage(player, STAGE_JOBS) }, // t3297: 70
+    { npc: HERMAN_NPC_ID, line: "In the Wizards' Guild in Yanille,", at: STAGE_JOBS_DONE, shown: (player) => quest.setStage(player, STAGE_ARMY) }, // t4149: 90
+    { // t4315: 95
+      npc: FRUMSCONE_NPC_ID, line: "Now, you mustn't breathe a word of this", at: STAGE_ARMY,
+      shown(player) {
+        setFlag(player, FRUMSCONE_TOLD_ATTRIBUTE);
+        sendStage(player);
+      },
+    },
+    { npc: FRUMSCONE_NPC_ID, line: "Excellent. His name's Malignius Mortifer.", at: STAGE_ARMY, shown: (player) => quest.setStage(player, STAGE_MALIGNIUS) }, // t4327: 100
+    { // t4421: 110
+      npc: MALIGNIUS_NPC_ID, line: "Firstly, I need 7 bones", at: STAGE_MALIGNIUS,
+      shown(player) {
+        setFlag(player, MALIGNIUS_MET_ATTRIBUTE);
+        sendStage(player);
+      },
+    },
+    { npc: MALIGNIUS_NPC_ID, line: "You must go to the Crafting Guild", at: STAGE_MALIGNIUS, shown: (player) => sendStage(player) }, // t4427: 120
+    { // t4462: 130
+      npc: HELPFUL_MASTER_CRAFTER_ID, line: "Yeah, you just need a pot with a lid.", at: STAGE_MALIGNIUS,
+      shown(player) {
+        setFlag(player, CRAFTER_TOLD_ATTRIBUTE);
+        quest.setStage(player, STAGE_CRAFTER);
+      },
+    },
+    { npc: HERMAN_NPC_ID, line: "You can talk about that later!", at: STAGE_SEEDS, shown: (player) => sendStage(player, 150) }, // t4595
+  ];
+
+  /** A line's event comes as the talk is built, often several lines ahead of the chatbox, so the step waits for the line. */
+  function awaitRecordedLine(event) {
+    const { player, npcId, text } = event;
+    const step = RECORDED_LINES.find(({ npc, line }) => text.startsWith(line) && (npc === npcId || npc.has?.(npcId)));
+    if (!step) return;
+    const once = (run) => run && (() => { if (quest.getStage(player) === step.at) run(player); });
+    event.before = once(step.shown);
+    event.after = once(step.read);
+  }
+
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (typeof text !== "string") return;
@@ -801,27 +859,7 @@ module.exports = function registerSwanSongQuest(api) {
       return;
     }
     fillPlaceholders(event, player, npcId);
-    const stage = quest.getStage(player);
-
-    if (npcId === HERMAN_NPC_ID) {
-      if (stage === 0 && text === "Yes, that's right. And do watch out for the sea trolls!") {
-        if (!meetsRequirements(player)) {
-          notifySkillRequirements(player);
-          return;
-        }
-        quest.setStage(player, STAGE_STARTED);
-        return;
-      }
-      if (stage === STAGE_INSIDE && text === "Yes, yes... now please excuse us.") {
-        quest.setStage(player, STAGE_JOBS);
-        return;
-      }
-      if (stage === STAGE_JOBS_DONE && text === "Yes, please hurry!") {
-        quest.setStage(player, STAGE_ARMY);
-        return;
-      }
-      return;
-    }
+    awaitRecordedLine(event);
 
     if (npcId === FRANKLIN_NPC_ID) {
       // Without a tinderbox he is met as he gives one (0s9YAn), so a chat closed before that keeps the offer.
@@ -832,32 +870,6 @@ module.exports = function registerSwanSongQuest(api) {
     if (npcId === ARNOLD_NPC_ID) {
       // Without a net he is met as he gives one (49LcQc), so a chat closed before that keeps the offer.
       if (text.includes("You go catch 5 fresh monkfish") && held(player, SMALL_FISHING_NET_ITEM_ID)) setFlag(player, ARNOLD_MET_ATTRIBUTE);
-      return;
-    }
-
-    if (npcId === MALIGNIUS_NPC_ID) {
-      if (text.startsWith("Firstly, I need 7 bones")) setFlag(player, MALIGNIUS_MET_ATTRIBUTE);
-      return;
-    }
-
-    if (MASTER_CRAFTER_IDS.has(npcId)) {
-      if (
-        npcId === HELPFUL_MASTER_CRAFTER_ID &&
-        text === "Yeah, yeah. You need to chill out more, dude."
-      ) {
-        setFlag(player, CRAFTER_TOLD_ATTRIBUTE);
-        if (stage === STAGE_MALIGNIUS) quest.setStage(player, STAGE_CRAFTER);
-      }
-      return;
-    }
-
-    if (!WISE_OLD_MAN_IDS.has(npcId)) return;
-    if (stage === STAGE_STARTED && text === "Right, 5 Blood runes, 10 Lava runes and 10 Mist runes.") {
-      quest.setStage(player, STAGE_RUNES_WANTED);
-      return;
-    }
-    if (stage === STAGE_COLONY && text === "Excellent. I think this little tunnel will lead us there...") {
-      startColonyBattle(player);
     }
   }
 
@@ -889,7 +901,6 @@ module.exports = function registerSwanSongQuest(api) {
       case "HgNl4Z":
       case "W04stv":
 
-      case "evQhgd":
       case "nhBFeR":
         event.handled = true;
         return;
@@ -914,17 +925,16 @@ module.exports = function registerSwanSongQuest(api) {
 
       // The Wise Old Man's teleports, sent as the varbit values live sends
       // them (the cache hides him at 60 and 190, shows him at 65).
-      case "NOSOn4": // He teleports in, in Herman's office.
+      case "NOSOn4": // He teleports in, in Herman's office (t3294).
         event.handled = true;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 65);
+        sendStage(player, 65);
         return;
-      case "U_qTlY": // He teleports away after the colony entry.
+      case "U_qTlY": // He teleports away after the colony entry: gone since the entry's 60.
         event.handled = true;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
         return;
-      case "L-Xlyw": // He teleports away after his farewell.
+      case "L-Xlyw": // He teleports away after his farewell (t4986).
         event.handled = true;
-        player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 190);
+        sendStage(player, 190);
         return;
 
       case "wRvY4K": // The Wise Old Man teleports away (runes handed over, first meeting).
@@ -974,7 +984,6 @@ module.exports = function registerSwanSongQuest(api) {
           if (taken > 0) {
             player.getInventory().deleteNumber(BONES_ITEM_ID, taken);
             setFlag(player, BONES_GIVEN_ATTRIBUTE, flag(player, BONES_GIVEN_ATTRIBUTE) + taken);
-            player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
           }
         }
         return;
@@ -1017,11 +1026,16 @@ module.exports = function registerSwanSongQuest(api) {
         Cinema.queen(player, QUEEN_SHORE_TILE);
         return;
 
+      case "evQhgd": // 25000 Coins: the varbit, the quest points and the coins (t5001), the scroll two lines later (t5003).
+        event.handled = true;
+        if (npcId === HERMAN_NPC_ID) quest.complete(player, { scroll: false, announce: false });
+        return;
+
       case "RV_XI6": // Congratulations! Quest complete!
         if (npcId !== HERMAN_NPC_ID) return;
         event.handled = true;
         event.end = true;
-        if (!quest.isComplete(player)) quest.complete(player);
+        quest.announceCompletion(player);
         return;
 
       case "u8lbvG": // "Continues below": the bone hand-in dialogue.
@@ -1324,17 +1338,24 @@ module.exports = function registerSwanSongQuest(api) {
   // ==========================================================================
 
   /**
-   * What the client is sent for a saved stage: what the player does next, as Quest Helper's steps have it (SwanSong.java).
-   * The cache agrees where it can: the colony's Wise Old Man (3365) is there at 65-150 and 180 and gone at 160-170, for the
-   * queen. Recording 976020 (rev 243, members world 519) confirms 60, 65 and 190 (as quoted in the review of PR #10636;
-   * transcript not available to us); the other values are not checked against it.
+   * What the client is sent for a saved stage, also at login: every value as recorded (RSProx 20261226T164607-dc3eca5), with
+   * those in between in RECORDED_LINES. The cache has the colony's Wise Old Man (3365) gone at 95 and 100, when Herman says
+   * "He said he'd be back in a minute" (Wiki), and at 160-170, for the queen.
    */
   function nativeStage(stage, player) {
     if (stage >= STAGE_COMPLETE) return 200;
     switch (stage) {
-      case STAGE_BATTLE: return flag(player, TROLLS_LEFT_ATTRIBUTE) > 0 ? 50 : 55; // beat the trolls, then go in to Herman
+      case STAGE_STARTED: return flag(player, TALES_OWED_ATTRIBUTE) ? 5 : 10; // the Wise Old Man once the tales are told
+      case STAGE_RUNES_WANTED: return 20;
+      case STAGE_BATTLE:
+        if (flag(player, TROLLS_LEFT_ATTRIBUTE) <= 0) return 55; // in to Herman
+        return Trolls.has(player) ? 50 : 40; // the trolls, once the Wise Old Man hears them
+      case STAGE_INSIDE: return 60; // Herman, in his office
       case STAGE_JOBS: return 70; // Franklin's and Arnold's jobs
-      case STAGE_MALIGNIUS: return flag(player, BONES_GIVEN_ATTRIBUTE) >= 7 ? 120 : 110; // the crafter once he has his bones
+      case STAGE_ARMY: return flag(player, FRUMSCONE_TOLD_ATTRIBUTE) ? 95 : 90; // he has told of the necromancer
+      case STAGE_MALIGNIUS:
+        if (flag(player, BONES_GIVEN_ATTRIBUTE) >= 7) return 120; // the crafter once he has his bones
+        return flag(player, MALIGNIUS_MET_ATTRIBUTE) ? 110 : 100;
       case STAGE_CRAFTER: return 130; // bring the airtight pot
       case STAGE_SEEDS: return 140; // back to Herman
       case STAGE_QUEEN: return 170; // kill the queen
@@ -1343,9 +1364,32 @@ module.exports = function registerSwanSongQuest(api) {
     }
   }
 
-  /** He leads the way: once his talk is over the player crawls after him, and the trolls come when they are through. */
+  function sendStage(player, value = nativeStage(quest.getStage(player), player)) {
+    player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, value);
+  }
+
+  /**
+   * swansong_colony, recorded (RSProx 20261226T164607-dc3eca5): 1 from the way in through the tunnel (t2928, t4562) to a
+   * teleport out (t4179), 2 from the Wise Old Man's last line in the battle (t4789) until the player is back from the dead
+   * queen (t4948), and 0 in the colony after that. On live 1 and 2 are its own copies of the colony; ours goes by the tile.
+   * Ours, not recorded: 0 in the colony before the battle, and 1 for a login inside and for one who has left the queen alive.
+   */
+  function colonyValue(player) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_BATTLE || stage > STAGE_QUEEN_DEAD) return 0;
+    if (Cinema.Scenes.get(player)) return player.getPacketSender().getVarbit(VARBIT_SWAN_SONG) === NATIVE_FINAL_CUTSCENE ? 1 : 2;
+    if (stage === STAGE_QUEEN_DEAD) return 0;
+    const at = player.getLocation(), x = at.getX(), y = at.getY();
+    return PAST_THE_TUNNEL.some(([minX, maxX, minY, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY) ? 1 : 0;
+  }
+
+  function sendColony({ player }) {
+    const value = colonyValue(player), packets = player.getPacketSender();
+    if (packets.getVarbit(VARBIT_COLONY) !== value) packets.sendVarbit(VARBIT_COLONY, value);
+  }
+
+  /** He leads the way: the talk over, the player crawls after him, and the trolls come when they are through. */
   function startColonyBattle(player) {
-    if (quest.getStage(player) !== STAGE_COLONY) return;
     setFlag(player, TROLLS_LEFT_ATTRIBUTE, Trolls.TROLLS); // the stage's varbit is read from it
     setFlag(player, WOM_CASTS_LEFT_ATTRIBUTE, WOM_CASTS_AT_START);
     quest.setStage(player, STAGE_BATTLE);
@@ -1397,6 +1441,7 @@ module.exports = function registerSwanSongQuest(api) {
         const [{ text }] = variantSteps(AMBUSH_VARIANT);
         man.forceChat(text);
         player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, WISE_AMBUSH_NPC_ID, text)));
+        sendStage(player); // t2948: 50
       },
       broken: () => removeBattle(player),
     });
@@ -1544,7 +1589,7 @@ module.exports = function registerSwanSongQuest(api) {
     setFlag(player, TROLLS_LEFT_ATTRIBUTE, left);
     sendCounts(player);
     if (left > 0) Trolls.next(player, left);
-    else player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(STAGE_BATTLE, player));
+    else sendStage(player);
   }
 
   /** The final battle's cutscene. The queen is next from its start, so one who leaves it early finds her step at Herman's. */
@@ -1570,9 +1615,7 @@ module.exports = function registerSwanSongQuest(api) {
     if (flag(player, ENTERED_COLONY_ATTRIBUTE)) return;
     setFlag(player, ENTERED_COLONY_ATTRIBUTE);
     removeBattle(player); // the Wise Old Man goes in with them
-    quest.setStage(player, STAGE_INSIDE);
-    // Recorded (976020 tick 1917, as quoted in the review): 60, the Wise Old Man gone, as his line about Herman opens.
-    player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
+    quest.setStage(player, STAGE_INSIDE); // t3271: 60, the tick before his line about Herman
     play(player, WISE_OLD_MAN_CHATHEAD, "inside-the-colony-after-entering-the-colony");
   }
 
@@ -1586,10 +1629,9 @@ module.exports = function registerSwanSongQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     sendJobs(player);
-    const stage = quest.getStage(player);
     sendCounts(player);
     if (inYard(player)) awaitBattle(player);
-    if (stage === STAGE_INSIDE) player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, 60);
+    sendColony({ player });
   }
 
   function handleLogout({ player }) {
@@ -1756,7 +1798,8 @@ module.exports = function registerSwanSongQuest(api) {
   api.persistAttribute(MALIGNIUS_MET_ATTRIBUTE);
   api.persistAttribute(BONES_GIVEN_ATTRIBUTE);
   api.persistAttribute(CRAFTER_TOLD_ATTRIBUTE);
-  api.persistAttribute(FRUMSCONE_DECLINED_ATTRIBUTE);
+  api.persistAttribute(FRUMSCONE_TOLD_ATTRIBUTE);
+  api.persistAttribute(TALES_OWED_ATTRIBUTE);
   api.persistAttribute(ENTERED_COLONY_ATTRIBUTE);
   api.persistAttribute(TROLLS_LEFT_ATTRIBUTE);
   api.persistAttribute(WOM_CASTS_LEFT_ATTRIBUTE);
@@ -1811,6 +1854,7 @@ module.exports = function registerSwanSongQuest(api) {
   api.onCustomEvent("npc:added", configureTunnelWom);
   api.onZoneEnter(COLONY_ZONE, handleZoneEnter);
   api.onZoneEnter(YARD, ({ player }) => awaitBattle(player));
+  api.onPlayerProcess(sendColony);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

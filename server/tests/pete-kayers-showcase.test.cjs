@@ -7,7 +7,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { before, after, mock, test } = require("node:test");
+const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 require("./helpers/isolated-plugin-runtime.cjs")("pete-kayers-showcase");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -52,7 +52,7 @@ let next = 6500;
 let realProcessCycle;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  if (TURNS) switchOff("SpecialAttacks");
+  if (TURNS) require("./helpers/with-plugins-off.cjs")("SpecialAttacks");
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
@@ -66,16 +66,6 @@ after(() => {
   if (realProcessCycle) core.World.getProcessCycle = realProcessCycle;
   PM.emitServerShutdown({});
 });
-
-/** As `"plugins": { name: false }` in the world's settings does. */
-function switchOff(name) {
-  const settings = require("../dist/game/definition/WorldDefinition");
-  const { readWorldConfig } = settings;
-  mock.method(settings, "readWorldConfig", (...args) => {
-    const world = readWorldConfig(...args);
-    return { ...world, plugins: { ...world.plugins, [name]: false } };
-  });
-}
 
 function actor(t) {
   const channel = {
@@ -388,6 +378,7 @@ test(SWITCHED_OFF, async (t) => {
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const file = path.join(directory, "turns.json");
   const { NODE_TEST_CONTEXT, ...env } = process.env; // Else the second run would report into this one.
-  execFileSync(process.execPath, ["--test-name-pattern", SWITCHED_OFF, __filename], { env: { ...env, PETE_KAYERS_SHOWCASE_TURNS: file }, stdio: "pipe" });
+  execFileSync(process.execPath, ["--test-name-pattern", SWITCHED_OFF, __filename],
+    { env: { ...env, PETE_KAYERS_SHOWCASE_TURNS: file }, stdio: "pipe", encoding: "utf8", timeout: 100000 });
   assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), turns);
 });

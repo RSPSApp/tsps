@@ -30,7 +30,7 @@ before(async () => {
 
 /** The two units over one fake player: every later() lands after its tick count, the packets are kept. */
 function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {} } = {}) {
-  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], boxes: [], held: [], plays: [], damage: [] };
+  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [] };
   const attrs = new Map(), items = new Map(), tasks = [];
   if (order) attrs.set("the-heart-of-darkness:ruins", { order, intact: 0, repaired: 15, levers: 15, touches });
   for (const [id, amount] of Object.entries(holding)) items.set(Number(id), amount);
@@ -51,6 +51,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
       sendCameraReset: () => sent.shakes.push({ tick: now, reset: true }),
       sendCameraShake: (slot, random) => sent.shakes.push({ tick: now, slot, random }),
     }),
+    getSkillManager: () => ({ addExperiences: (skill, amount) => sent.xp.push([skill === core.Skill.THIEVING, amount]) }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => sent.damage.push(hits[0].getDamage()) }) }),
   };
   const Scenes = {
@@ -198,6 +199,12 @@ test("searching an urn finds its icon and shows the empty urn for 49 ticks", () 
   assert.equal(f.player.items.get(29887), 1);
   assert.ok(f.sent.boxes.some((box) => box.text === "You find an icon inside the urn."));
   assert.deepEqual(f.sent.objects, [{ tick: 0, id: 54486 }]);
+  // RSProx 1695 ticks 4616, 4676 and 4683: the sound and 5 Thieving XP come with the box.
+  assert.deepEqual(f.sent.sounds, [{ tick: 0, id: 5581, delay: 0 }]);
+  assert.deepEqual(f.sent.xp, [[true, 5]]);
+  f.handlers.Urn.Search({ player: f.player, objectId: 55358, object });
+  assert.equal(f.sent.sounds.length, 1, "nothing left to find: no sound");
+  assert.equal(f.sent.xp.length, 1, "and no XP");
   f.tick(48);
   assert.equal(f.sent.objects.length, 1);
   f.tick(1);

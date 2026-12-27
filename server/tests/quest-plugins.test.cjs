@@ -2787,6 +2787,9 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
 
 test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes before the siege stage', () => {
   const { api, handlers } = mockApi();
+  // The siege handoff arms the player and opens the bridge area; this stub has no combat sidebar or area to join.
+  api.core = { ...api.core, WeaponInterfaceManager: undefined, BonusManager: undefined,
+    PrivateArea: class { constructor() {} enter() {} leave() {} postLeave() {} } };
   const originalForId = api.core.NpcDefinition.forId;
   api.core.NpcDefinition.forId = () => ({ getName: () => 'Safalaan Hallow' });
   const messages = [];
@@ -2811,6 +2814,7 @@ test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes 
     adds: (id, amount) => (counts.set(id, (counts.get(id) ?? 0) + amount), true),
     deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
   };
+  const worn = [];
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -2818,13 +2822,15 @@ test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes 
     getAsPlayer() { return this; },
     getLocation: () => new api.core.Location(2588, 7854, 0),
     getInventory: () => inventory,
-    getEquipment: () => ({ contains: () => false }),
+    getEquipment: () => ({ contains: () => false, getItems: () => worn, get: (slot) => worn[slot], set: (slot, item) => { worn[slot] = item; } }),
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {} }),
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) }, {
       get: (target, key) => target[key] ?? (() => {}),
     }),
     sendMessage: (text) => messages.push(text),
+    getCombat: () => ({ reset() {} }),
+    moveTo() {},
   };
   quest.setStage(player, 60);
   const object = handlers.objects.find((handler) => handler.name === 'handlePrepObject');
@@ -14980,32 +14986,70 @@ test('all four Surok elemental surges launch from his reachable tile', () => {
  assert.equal(created.length,4);for(const spell of created){assert.ok([13505,13506,13507,13508].includes(spell.id));assert.deepEqual([spell.x,spell.y,spell.z],[4145,4850,2]);}
 });
 
+// The bridge defence (myq6 116) as rsprox 239/4288 plays it, ticks 23530-23718: see Bridge.TheBloodMoonRises.js.
 function bloodBridgeFixture() {
- const {api}=mockApi(),attrs=new Map(),items=new Map(),eq=[];let tick=0,progress=70,allowed=true,free=28;const scenes=[];
- api.core={...api.core,World:{getProcessCycle:()=>tick},PrivateArea:class{enter(m){m.area=this;}leave(m,logout){this.postLeave(m,logout);m.area=null;}postLeave(){}}};
- const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getInventory:()=>({contains:id=>items.has(id),getFreeSlots:()=>free,adds:(id,n)=>items.set(id,n)}),getEquipment:()=>({contains:id=>eq.some(i=>i?.getId()===id),getItems:()=>eq}),getCombat:()=>({reset(){}}),moveTo:l=>player.position=l,sendMessage(){},getDialogueManager:()=>({isActive:()=>false})};
- api.spawnNpc=spec=>({getOwner:()=>spec.owner,getHitpoints:()=>1,setMaxHitpoints(){return this;},setHitpoints(){return this;},setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}})});api.removeNpc=()=>{};
- const f=require('../plugins/quests/bmr/Bridge.TheBloodMoonRises')({api,stage:()=>progress,attribute:'bridge',ready:()=>allowed,play:(...args)=>scenes.push(args)});
- return {api,player,f,attrs,items,eq,scenes,advance:n=>tick+=n,setStage:n=>progress=n,setReady:v=>allowed=v,setFree:v=>free=v};
+ const {api}=mockApi(),attrs=new Map(),eq=[],spawned=[],removed=[],messages=[],sent=[],projectiles=[];let tick=0,progress=70,allowed=true;const scenes=[];
+ class Projectile{constructor(from,to){this.to=to;}withAngle(){return this;}withProgress(){return this;}sendProjectile(){projectiles.push([this.to.getX(),this.to.getY()]);}}
+ api.core={...api.core,World:{getProcessCycle:()=>tick},Projectile,GameObject:undefined,ObjectManager:undefined,WeaponInterfaceManager:undefined,BonusManager:undefined,
+  PrivateArea:class{enter(m){m.area=this;}leave(m,logout){this.postLeave(m,logout);m.area=null;}postLeave(){}}};
+ const sender=new Proxy({},{get:(_,key)=>(...args)=>{sent.push([key,...args]);return sender;}});
+ const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getEquipment:()=>({getItems:()=>eq,set:(slot,item)=>{eq[slot]=item;}}),
+  getCombat:()=>({reset(){},getHitQueue:()=>({addPendingDamage(){}})}),moveTo:l=>player.position=l,getLocation:()=>player.position,sendMessage:m=>messages.push(m),getPacketSender:()=>sender,getDialogueManager:()=>({isActive:()=>false})};
+ api.spawnNpc=spec=>{let hp=1;const npc={...spec,anims:[],getOwner:()=>spec.owner,getLocation:()=>new api.core.Location(spec.x,spec.y,0),getHitpoints:()=>hp,setMaxHitpoints(){return this;},setHitpoints(n){hp=n;return this;},
+  setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),performAnimation(a){npc.anims.push(a.getId());},performGraphic(){},setPositionToFace(){},showHitsplat(){}};spawned.push(npc);return npc;};
+ api.removeNpc=npc=>removed.push(npc);
+ const f=require('../plugins/quests/bmr/Bridge.TheBloodMoonRises')({api,stage:()=>progress,attribute:'bridge',ready:()=>allowed,play:(...args)=>scenes.push(args),random:()=>0.5});
+ const run=n=>{for(let i=0;i<n;i++){f.sessions.get(player)?.process(player);tick++;}};
+ return {api,player,f,attrs,eq,scenes,spawned,removed,messages,sent,projectiles,run,setStage:n=>progress=n,setReady:v=>allowed=v};
 }
 
-test('bridge handoff checks quest readiness and inventory before creating the encounter',()=>{
- const t=bloodBridgeFixture();t.setStage(60);assert.equal(t.f.start(t.player),false);t.setStage(70);t.setReady(false);assert.equal(t.f.start(t.player),false);t.setReady(true);t.setFree(1);assert.equal(t.f.start(t.player),false);assert.equal(t.items.size,0);assert.equal(t.attrs.size,0);
- t.setFree(2);assert.equal(t.f.start(t.player),true);assert.equal(t.items.get(t.api.core.ItemIdentifiers.SILVTHRILL_BALLISTA),1);assert.equal(t.items.get(t.api.core.ItemIdentifiers.SILVTHRILL_JAVELIN),100);assert.equal(t.f.start(t.player),false);
+test('bridge defence arms the player with the ballista and 2,000 javelins in place of their weapon, with no made-up lines',()=>{
+ const t=bloodBridgeFixture(),{Item,ItemIdentifiers:I,Equipment:E}=t.api.core;t.eq[E.WEAPON_SLOT]=new Item(I.ABYSSAL_WHIP,1);
+ t.setStage(60);assert.equal(t.f.start(t.player),false);t.setStage(70);t.setReady(false);assert.equal(t.f.start(t.player),false);t.setReady(true);
+ assert.equal(t.f.start(t.player),true,'a full pack does not stop the defence: live equips the ballista itself (23532)');assert.equal(t.f.start(t.player),false);
+ assert.deepEqual([t.eq[E.WEAPON_SLOT].getId(),t.eq[E.AMMUNITION_SLOT].getId(),t.eq[E.AMMUNITION_SLOT].getAmount()],[I.SILVTHRILL_BALLISTA,I.SILVTHRILL_JAVELIN,2000]);
+ assert.deepEqual([t.player.position.getX(),t.player.position.getY()],[2975,7682]);
+ t.run(1);
+ assert.ok(t.sent.some(([k,,id])=>k==='sendSubInterface'&&id===968),'the Defender Integrity bar opens');
+ assert.ok(t.sent.some(([k,text])=>k==='sendString'&&text==='Defender Integrity'));
+ assert.deepEqual(t.sent.find(([k,id])=>k==='sendClientScript'&&id===9674).slice(2),[640,640,151,150],'640 integrity and the 150-tick timer (23540)');
+ assert.deepEqual(t.spawned.filter(n=>n.id>=16243&&n.id<=16250).map(n=>[n.id,n.x,n.y]),[[16249,2968,7681],[16245,2970,7683],[16244,2972,7684],[16250,2973,7681],[16246,2976,7682],[16247,2978,7684],[16243,2980,7682],[16248,2982,7683]]);
+ assert.ok(t.spawned.some(n=>n.id===16241&&n.x===2974&&n.y===7697)&&t.spawned.some(n=>n.id===16242&&n.x===2978&&n.y===7680),'Lowerniel and Sarei');
+ assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_43,location:{x:2974,y:7677,z:0}}),true);
+ t.run(40);assert.deepEqual(t.messages,[],'the bridge sends no game messages: none of the old four is in any recording');
 });
 
-test('bridge portals require the owned silvthrill ranged hit; passive defence retries',()=>{
- const t=bloodBridgeFixture();t.f.start(t.player);const area=t.f.sessions.get(t.player);t.advance(5);area.process(t.player);const npc=[...area.cast][0];let damage=42,type=t.api.core.CombatType.RANGED;
- const hit={getAttacker:()=>t.player,getCombatType:()=>type,setTotalDamage:n=>damage=n};t.f.hit({npc,hit});assert.equal(damage,0);
- t.eq[t.api.core.Equipment.WEAPON_SLOT]=new t.api.core.Item(t.api.core.ItemIdentifiers.SILVTHRILL_BALLISTA);t.f.hit({npc,hit});assert.equal(damage,1);type=t.api.core.CombatType.MAGIC;t.f.hit({npc,hit});assert.equal(damage,0);
+test('bridge portals open on the recorded clock and their blasts take the aranei hitpoints off the bar',()=>{
+ const t=bloodBridgeFixture();t.f.start(t.player);t.run(1);
+ const portals=()=>t.spawned.filter(n=>n.id===16251).map(n=>[n.x,n.y]);
+ assert.deepEqual(portals(),[[2970,7692]],'the first portal is open as the bar comes up');
+ t.run(4);assert.equal(t.projectiles.length,3,'three blood blasts two ticks after the portal opened');
+ assert.equal(t.attrs.get('bridge').integrity,640,'nothing lands before the blasts fly three ticks');
+ t.run(3);assert.equal(t.attrs.get('bridge').integrity,640-33,'all three land on the aranei aimed at: 11 each');
+ t.run(5);assert.deepEqual(portals(),[[2970,7692],[2967,7691]],'the second opens at t 11');
+});
+
+test('bridge portals die to one ballista javelin only; kills count once',()=>{
+ const t=bloodBridgeFixture(),{Item,ItemIdentifiers:I,Equipment:E,CombatType}=t.api.core;t.f.start(t.player);t.run(1);
+ const npc=[...t.f.sessions.get(t.player).cast][0];let damage=42,type=CombatType.RANGED;
+ const hit={getAttacker:()=>t.player,getCombatType:()=>type,setTotalDamage:n=>damage=n};t.f.hit({npc,hit});assert.equal(damage,50,'a 50 splat (23552)');
+ t.eq[E.WEAPON_SLOT]=new Item(I.ABYSSAL_WHIP,1);t.f.hit({npc,hit});assert.equal(damage,0);t.eq[E.WEAPON_SLOT]=new Item(I.SILVTHRILL_BALLISTA,1);type=CombatType.MAGIC;t.f.hit({npc,hit});assert.equal(damage,0);
  const event={target:npc,attacker:t.player};t.f.roll(event);assert.equal(event.forceAccurate,true);
- t.attrs.set('bridge',{phase:'bridge',integrity:60,shots:0});area.process(t.player);assert.equal(t.attrs.get('bridge').integrity,100);assert.equal(t.scenes.length,0);
+ t.f.death({npc,killer:t.player});t.f.death({npc,killer:t.player});assert.equal(t.attrs.get('bridge').shots,1);assert.ok(npc.anims.includes(14175),'the portal closes');
 });
 
-test('bridge qualification falls back only at zero and portal kills cannot count twice',()=>{
- const t=bloodBridgeFixture();t.f.start(t.player);const area=t.f.sessions.get(t.player);
- for(let i=0;i<3;i++){t.advance(10);area.process(t.player);const npc=[...area.cast][0];t.f.death({npc,killer:t.player});t.f.death({npc,killer:t.player});}
- assert.equal(t.attrs.get('bridge').shots,3);t.attrs.get('bridge').integrity=60;area.process(t.player);assert.equal(t.attrs.get('bridge').qualified,true);assert.equal(t.scenes.length,0);t.attrs.get('bridge').integrity=0;area.process(t.player);assert.equal(t.scenes.length,1);assert.equal(t.scenes[0][2],'drakan-s-siege-upon-reaching-0-defender-integrity');assert.equal(t.f.finish(t.player),true);assert.equal(t.f.sessions.has(t.player),false);assert.deepEqual([t.player.position.getX(),t.player.position.getY(),t.player.position.getZ()],[3168,7855,1]);
+test('bridge defence without taking part starts again before 60%; with it the aranei die and Sarei calls the fall-back',()=>{
+ const t=bloodBridgeFixture(),{Item,ItemIdentifiers:I,Equipment:E}=t.api.core;t.eq[E.WEAPON_SLOT]=new Item(I.ABYSSAL_WHIP,1);t.f.start(t.player);t.run(1);
+ t.attrs.get('bridge').hp=[40,40,40,40,40,40,40,0];t.run(1);
+ assert.equal(t.attrs.get('bridge').integrity,640,'Wiki: no part taken by ~60% fails, and it starts over');assert.equal(t.scenes.length,0);
+ t.attrs.get('bridge').shots=3;t.attrs.get('bridge').hp=[40,40,40,40,40,40,40,0];t.run(1);assert.equal(t.attrs.get('bridge').qualified,true);
+ const dying=t.spawned.filter(n=>n.id===16248).at(-1);assert.deepEqual(dying.anims,[14105],'an aranei at 0 ends its spell and dies');
+ t.run(2);assert.ok(t.removed.includes(dying),'and is gone two ticks later');
+ t.attrs.get('bridge').hp=[0,0,0,0,0,0,0,0];t.run(1);
+ assert.equal(t.attrs.get('bridge').phase,'fall-back');assert.equal(t.scenes.length,1);assert.equal(t.scenes[0][2],'drakan-s-siege-upon-reaching-0-defender-integrity');
+ assert.equal(t.eq[E.WEAPON_SLOT].getId(),I.ABYSSAL_WHIP,'the ballista goes and the weapon comes back (23720)');assert.equal(t.eq[E.AMMUNITION_SLOT].getId(),-1);
+ assert.ok(t.sent.some(([k,uid])=>k==='closeSubInterface'&&uid===((161<<16)|8)),'the bar closes');
+ assert.equal(t.f.finish(t.player),true);assert.equal(t.f.sessions.has(t.player),false);assert.deepEqual([t.player.position.getX(),t.player.position.getY(),t.player.position.getZ()],[3168,7855,1]);
 });
 
 test('silvthrill ballista uses its actual javelins through the shared ranged checks',()=>{
@@ -15048,8 +15092,8 @@ test('Blood Moon restores owner-scoped palace preparation NPCs on login and remo
  assert.equal(removed.length,6);
 });
 
-test('bridge uses the actual cache palace exit and lets a full-inventory handoff retry',()=>{
- const t=bloodBridgeFixture();t.setFree(0);assert.equal(t.f.start(t.player),false);t.setFree(2);assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_46,location:{x:3167,y:7860,z:1}}),true);assert.ok(t.f.sessions.has(t.player));
+test('bridge uses the actual cache palace exit',()=>{
+ const t=bloodBridgeFixture();assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_46,location:{x:3167,y:7860,z:1}}),true);assert.ok(t.f.sessions.has(t.player));
 });
 
 test('Blood Moon native bitfield mapping restores Slepe refinery phase without changing quest stage',()=>{

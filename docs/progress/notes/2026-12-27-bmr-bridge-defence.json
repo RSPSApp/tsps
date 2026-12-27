@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-27, branch fix/bmr-bridge-defence: the defence of the bridge (stage 116) plays as rsprox 239/4288 does it (ticks 23530-23718), and the p2 recording agrees. The ballista and 2,000 javelins replace the weapon and come off at the end. Eight aranei, Lowerniel, Sarei and the barrier stand where recorded. The Defender Integrity bar is the aranei's hitpoints (8 x 80 = 640) with its 150-tick timer. Portals open on the recorded clock and tiles, and each fires three blood blasts. One javelin (50) closes a portal. Aranei at 0 hitpoints die, and when the last falls Sarei calls the fall-back. The four made-up game messages are gone. Ours: the participation rule (Wiki: about 60%, here 3 portals closed), a quiet restart when it fails, blast spread, portals after the recording's last one, and the worn items return to their own slots. Not tested in game. Verified by server/tests/quest-plugins.test.cjs (bridge tests). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/Bridge.TheBloodMoonRises.js"
+  ]
+}

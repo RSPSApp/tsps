@@ -271,6 +271,19 @@ test("a talk begun while the house is still dark is not closed as it lights up",
   assert.equal(f.fades.at(-1)[1], "in");
 });
 
+for (const [name, group, widget] of [["equipment stats", 84, (387 << 16) | 1], ["the settings", 134, null]]) {
+  test(`${name} opened while the house is still dark stays open as it lights up`, async (t) => {
+    const f = await begin(wait(t));
+    await until(f, /^Whack him!/);
+    await go(f);
+    tick(f, 5);
+    await f.connection.dispatch([{ type: "widget_action", widgetId: widget ?? h.core.CacheDefinitions.getComponentId("settings_side:settings_open"), buttonNum: 1, slot: -1, itemId: -1 }]);
+    tick(f, 4);
+    assert.deepEqual([f.player.getInterfaceId(), box(f), f.fades.at(-1)[1]], [group, -1, "in"]);
+    assert.equal(f.player.getDialogueManager().isActive(), false);
+  });
+}
+
 test("the heads are live's: calm for the player and Vibia, shocked for Janus", async (t) => {
   const f = await begin(wait(t));
   const seen = [];
@@ -298,12 +311,17 @@ test("a click while the screen goes dark, or in the scene, moves nobody and clos
   const f = wait(t);
   await talkUp(f);
   await go(f);
-  await f.connection.dispatch([{ type: "walk", x: 1651, y: 3094 }]);
+  const click = ([x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }, { type: "interface_close" }]);
+  const from = real(f.player);
+  await click([from[0] + 1, from[1]]);
+  tick(f);
+  assert.deepEqual([real(f.player), box(f)], [from, 229]);
   for (let i = 0; i < 6 && !inCopy(f); i++) tick(f);
   assert.ok(inCopy(f));
   f.area = f.player.getArea(); f.start = f.tick;
   await until(f, /^Hey, look!/);
-  await f.connection.dispatch([{ type: "walk", x: 1651, y: 3094 }]);
+  const [x, y] = real(f.player);
+  await click([x + 1, y]);
   tick(f, 2);
   assert.equal(h.shown(f)?.text, "Hey, look! I'm a distraction!");
   assert.deepEqual(tile(f), HALL);

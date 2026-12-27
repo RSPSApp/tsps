@@ -178,7 +178,7 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
   }
 
   /** "Whack him!" is continued: a step up to him, the blow, his fall, and out as the screen goes dark. */
-  function whack(player, state, resume) {
+  function whack(player, state) {
     const { scene, janus } = state;
     state.struck = true;
     emptyBox(player);
@@ -207,8 +207,8 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
       const talk = player.getDialogueManager().getCurrent();
       Scenes.later(player, 2, () => {
         Scenes.fade(player, false);
-        // The empty box goes as the lines end, unless the player has already opened something else.
-        if (talk && player.getDialogueManager().getCurrent() === talk) resume();
+        // The empty box goes with the lines, and nothing else: the player may have opened a window or another talk by now.
+        if (talk && player.getDialogueManager().getCurrent() === talk) player.getPacketSender().closeChatForPlayerAction();
       });
     });
   }
@@ -239,7 +239,7 @@ module.exports = function attach(api, { Scenes, vibiaIds, ready, caught, back })
     if (!state?.scene) { event.wait = () => dropLines(player); return; }
     if (stepId === ACTION_ENTERS) event.wait = (resume) => { state.goOn = resume; emptyBox(player); };
     if (stepId === ACTION_SACK) event.wait = (resume) => putSackOn(player, state, resume);
-    if (stepId === ACTION_WHACK) event.wait = (resume) => whack(player, state, resume);
+    if (stepId === ACTION_WHACK) event.wait = () => whack(player, state);
   }
 
   /** The words are the transcript's; who says them, and how, is the scene's. */

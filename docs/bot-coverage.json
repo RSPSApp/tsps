@@ -1087,7 +1087,18 @@
       "covers": [
         "Minigames/Nightmare Zone"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/nightmare_zone_solo.json",
+        "server/plugins/bots/plans/default/default-nightmare_zone.json"
+      ],
+      "tests": [
+        "server/tests/nightmare-zone-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "One bot paid for a normal Rumble, fought boss after boss for 2,334 ticks and woke itself by the vial with its supplies gone: 159,634 points in all."
+      }
     },
     {
       "id": "pest-control",
@@ -1257,7 +1268,19 @@
       "covers": [
         "Minigames/Forestry"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/forestry_solo.json",
+        "server/plugins/bots/plans/forestry-group.json",
+        "server/plugins/bots/plans/default/default-forestry.json"
+      ],
+      "tests": [
+        "server/tests/forestry-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Four bots at Draynor's willows saved the first sapling together within two and a half minutes and were paid 350, 363, 364 and 359 Anima-infused bark."
+      }
     },
     {
       "id": "giants-foundry",
@@ -1631,7 +1654,18 @@
       "covers": [
         "Minigames/Intelligence Gathering"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/intelligence_gathering_solo.json",
+        "server/plugins/bots/plans/default/default-intelligence_gathering.json"
+      ],
+      "tests": [
+        "server/tests/intelligence-gathering-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "One bot read the board, waited upstairs in Lovakengj for the 02:30 meeting, beat the gang boss and handed in the papers for a training manual. It had come too late for the 02:00 meeting and waited for the next."
+      }
     },
     {
       "id": "golem-crafting",

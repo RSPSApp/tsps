@@ -1,0 +1,43 @@
+{
+  "id": "default-forestry",
+  "name": "Forestry (default setup)",
+  "description": "A woodcutter with a forestry kit, a dragon axe and the lumberjack outfit.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "forestry"
+    ]
+  },
+  "rows": [
+    {
+      "script": "forestry",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "woodcutting": 80,
+          "farming": 60,
+          "fletching": 60,
+          "hunter": 60,
+          "thieving": 60,
+          "construction": 50,
+          "hitpoints": 60,
+          "agility": 60
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Forestry kit",
+          "Lumberjack hat",
+          "Lumberjack top",
+          "Lumberjack legs",
+          "Lumberjack boots"
+        ],
+        "inventory": [
+          "Dragon axe"
+        ]
+      }
+    }
+  ]
+}

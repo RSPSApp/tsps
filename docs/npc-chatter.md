@@ -134,7 +134,9 @@ excluded:
 
 `shownAs` names the multi-NPCs of the world that say the lines of a form players see. The data is
 keyed by that form, so a multi-NPC without an entry here is silent. Only Sheep Herder's plague
-sheep (6179-6182) are listed so far.
+sheep (6179-6182) are listed so far. It also gives an NPC with too few recordings to be counted
+with its family the family's lines: green goblin soldier 664 (5 recordings, 4 of the 5 lines)
+says what the other green soldiers say.
 
 ## Ours
 

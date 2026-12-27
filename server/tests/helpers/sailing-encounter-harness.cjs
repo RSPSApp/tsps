@@ -108,6 +108,7 @@ function createHarness() {
         forceAdd: (_player, item) => { who.items.push([item.getId(), item.getAmount()]); note("item", item.getId()); },
       }),
       getPacketSender: () => sender,
+      getLocalPlayers: () => [],
     };
     const dialogues = new DialogueManager(who);
     who.getDialogueManager = () => dialogues;
@@ -121,7 +122,7 @@ function createHarness() {
   };
   const player = h.sailor();
   h.player = player;
-  World.getPlayers = () => ({ get: (index) => (index === INDEX ? player : undefined) });
+  World.getPlayers = () => ({ get: (index) => (index === INDEX ? player : undefined), forEach: (run) => run(player) });
   Sailing.instanceAboard = (who) => (who === player && player.aboard ? boat : undefined);
   Sailing.activeBoat = () => undefined;
   Sailing.ownedOf = (of) => (of === boat ? {} : undefined);

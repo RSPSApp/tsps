@@ -27,8 +27,14 @@
  * - With a full inventory the hoop snake is dropped where the snake lay. The Wiki says the item
  *   "can appear on the ground" then; no recording shows it.
  * - A player who faces no direction yet (just logged in, not moved) rolls it south.
- * Not built: a rolled snake stunning the Tar Monsters it hits. The Tar Swamp's tar monsters
- * (7801, 7804, 7805) have no plugin yet.
+ *
+ * A rolled snake stuns Tar Bubbles (708 ticks 2464 and 3150): they become the Passive Tar Monster (7805), with no
+ * graphic or sound, for 22 ticks (708 2471 -> 2493), then bubbles again where they lie. The snake is on its Nth tile on
+ * tick 2N - 1 and catches a monster whose own (south-west) tile is within one square: five recorded stuns, 1, 5, 7, 9
+ * and 13 ticks after the roll, all fit. Whom it catches is settled at the roll: the player's flag for it
+ * (fossil_activity_stuntarmonster) is sent then, and bubbles that moved on meanwhile were still stunned (708 2470).
+ * Not built: the Tar Monster coming out of its bubbles (7804), so neither is its own stun (animation 7679, spotanim 80
+ * at height 150, area sound 2727).
  */
 
 const SNAKE_NAME = "Hoop Snake";
@@ -48,6 +54,9 @@ const ROLL_PROGRESS = 0;
 const ROLL_HEIGHT = 0;
 const STUN_TICKS = 10;
 const RESPAWN_TICKS = 17;
+const TAR_STUN_TICKS = 22;
+const TAR_ATTRIBUTE = "hoop-snake:stunned-tar-monster";
+const TAR_VARBIT = "fossil_activity_stuntarmonster";
 /** Ours: 11 stuns in 28 blunt attempts across the recordings. */
 const STUN_CHANCE = 0.4;
 
@@ -59,6 +68,8 @@ const ROLL_QUESTION = "Roll the hoop snake forward?";
 let core = null;
 /** Snakes that are stunned or picked up, with the movement block they had before. */
 const held = new WeakMap();
+/** Tar Bubbles a snake has stunned. */
+const stunnedTar = new WeakSet();
 
 function initialize(api) {
   core = api.core;
@@ -146,12 +157,55 @@ function holdsSnake(player, slot) {
   return player.getInventory().get(slot)?.getId?.() === core.ItemIdentifiers.HOOP_SNAKE;
 }
 
-function rollTarget(player) {
+/** The tile a rolled snake reaches after `distance` squares. */
+function rollTarget(player, distance = ROLL_DISTANCE) {
   const { Direction, Location } = core;
   const facing = player.getFacingDirection();
   const direction = facing === Direction.NONE ? Direction.SOUTH : facing;
   const at = player.getLocation();
-  return new Location(at.getX() + direction.getX() * ROLL_DISTANCE, at.getY() + direction.getY() * ROLL_DISTANCE, at.getZ());
+  return new Location(at.getX() + direction.getX() * distance, at.getY() + direction.getY() * distance, at.getZ());
+}
+
+function showTarFlag(player) {
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(TAR_VARBIT), 1);
+}
+
+/** Every Tar Bubbles along the roll is stunned as the snake gets to it. */
+function stunTarOnTheWay(player) {
+  const area = player.getPrivateArea?.() ?? null;
+  const bubbles = [];
+  core.World.getNpcs().forEach((npc) => {
+    if (npc?.getId() === core.NpcIdentifiers.TAR_BUBBLES && (npc.getPrivateArea?.() ?? null) === area) bubbles.push(npc);
+  });
+  let any = false;
+  for (const npc of bubbles) {
+    const at = npc.getLocation();
+    for (let distance = 1; distance <= ROLL_DISTANCE; distance++) {
+      const tile = rollTarget(player, distance);
+      if (tile.getZ() !== at.getZ() || Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY())) > 1) continue;
+      core.TaskManager.submit(new core.CountdownTask(npc, 2 * distance - 1, () => stunTar(npc)));
+      any = true;
+      break;
+    }
+  }
+  if (!any || player.getAttribute(TAR_ATTRIBUTE) === true) return;
+  player.setAttribute(TAR_ATTRIBUTE, true);
+  showTarFlag(player);
+}
+
+function stunTar(npc) {
+  if (!npc.isRegistered() || stunnedTar.has(npc)) return;
+  stunnedTar.add(npc);
+  const queue = npc.getMovementQueue();
+  const blocked = queue.isMovementBlocked();
+  queue.reset();
+  queue.setBlockMovement(true);
+  npc.setNpcTransformationId(core.NpcIdentifiers.PASSIVE_TAR_MONSTER);
+  core.TaskManager.submit(new core.CountdownTask(npc, TAR_STUN_TICKS, () => {
+    stunnedTar.delete(npc);
+    npc.setNpcTransformationId(-1);
+    queue.setBlockMovement(blocked);
+  }));
 }
 
 function rollSnake(player, slot) {
@@ -162,6 +216,7 @@ function rollSnake(player, slot) {
     player.getLocation(), rollTarget(player), null, ROLL_PROJECTILE, ROLL_START, ROLL_END,
     ROLL_HEIGHT, ROLL_HEIGHT, player.getPrivateArea?.() ?? null,
   ).withAngle(ROLL_ANGLE).withProgress(ROLL_PROGRESS).sendProjectile();
+  stunTarOnTheWay(player);
 }
 
 function askToRoll({ player, slot }) {
@@ -192,6 +247,10 @@ module.exports = {
     initialize(api);
     api.onNpcInteraction(SNAKE_NAME, { Stun: stunSnake });
     api.onNpcInteraction(STUNNED_NAME, { "Pick-up": pickUpSnake });
+    api.persistAttribute(TAR_ATTRIBUTE, false);
+    api.onPlayerLogin(({ player }) => {
+      if (player.getAttribute(TAR_ATTRIBUTE) === true) showTarFlag(player);
+    });
     api.onItemAction(ITEM_NAME, { Roll: askToRoll, Release: releaseSnake });
   },
   _test: { STUN_CHANCE, STUN_TICKS, RESPAWN_TICKS, rollTarget },

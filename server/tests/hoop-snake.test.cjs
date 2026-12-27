@@ -253,3 +253,68 @@ test("Release lets the snake go", async (t) => {
   assert.equal(f.inv.getAmount(ITEM), 0);
   assert.deepEqual(f.animations, []);
 });
+
+function tar(t, x, y) {
+  const npc = core.NPC.create(7801, new core.Location(x, y, 0));
+  core.World.getNpcs().add(npc);
+  t.after(() => { core.TaskManager.cancelTasks(npc); core.World.getNpcs().remove(npc); });
+  return npc;
+}
+
+/** Rolls a snake the way the player faces; the tick it is rolled on is tick 0. */
+async function roll(t, f, facing) {
+  f.inv.add(new core.Item(ITEM, 1), true);
+  t.mock.method(f.p, "getFacingDirection", () => facing);
+  await action(f, "Roll");
+  await answer(f, 1);
+  assert.equal(f.projectiles.length, 1);
+}
+
+/** Ticks until each monster is passive, and until it is bubbles again. */
+function watch(f, npcs, ticks) {
+  const seen = npcs.map(() => ({}));
+  for (let now = 1; now <= ticks; now++) {
+    tick(f, 1);
+    npcs.forEach((npc, i) => {
+      const passive = npc.getNpcTransformationId() === 7805;
+      if (passive) seen[i].stunned ??= now;
+      else if (seen[i].stunned) seen[i].woke ??= now;
+    });
+  }
+  return seen;
+}
+
+test("a rolled snake stuns the Tar Bubbles it passes, on the recorded ticks", async (t) => {
+  const flags = (f) => {
+    const sent = [], sender = f.p.getPacketSender(), send = sender.sendVarbit.bind(sender);
+    t.mock.method(sender, "sendVarbit", (id, value) => { if (id === 252) sent.push(value); return send(id, value); });
+    return sent;
+  };
+  // 708 tick 3150: two on one roll, 5 and 13 ticks after it. The third lies two squares off the path.
+  const east = actor(t, [3672, 3744]), sent = flags(east);
+  const row = [tar(t, 3676, 3744), tar(t, 3680, 3745), tar(t, 3676, 3746)];
+  await roll(t, east, core.Direction.EAST);
+  assert.deepEqual(sent, [1], "the flag comes with the roll");
+  PM.emitPlayerLogin({ player: east.p, username: east.p.getUsername() });
+  assert.deepEqual(sent, [1, 1], "and again at login");
+  assert.equal(row[0].getNpcTransformationId(), -1, "not before the snake gets there");
+  assert.deepEqual(watch(east, row, 40), [{ stunned: 5, woke: 27 }, { stunned: 13, woke: 35 }, {}]);
+  assert.equal(row[0].getMovementQueue().isMovementBlocked(), false);
+
+  // 708 tick 2464: 7 ticks, though the bubbles moved a square meanwhile; they stand still while stunned.
+  const south = actor(t, [3683, 3753]);
+  const bubbles = tar(t, 3683, 3748);
+  await roll(t, south, core.Direction.SOUTH);
+  bubbles.setLocation(new core.Location(3684, 3749, 0));
+  assert.deepEqual(watch(south, [bubbles], 10), [{ stunned: 7 }]);
+  assert.equal(bubbles.getMovementQueue().isMovementBlocked(), true);
+});
+
+test("a snake that passes no Tar Bubbles changes nothing", async (t) => {
+  // 708 tick 1866.
+  const f = actor(t, [3685, 3754]);
+  const bubbles = tar(t, 3685, 3748);
+  await roll(t, f, core.Direction.WEST);
+  assert.deepEqual(watch(f, [bubbles], 16), [{}]);
+  assert.notEqual(f.p.getAttribute("hoop-snake:stunned-tar-monster"), true);
+});

@@ -27,7 +27,7 @@ test("the Wise Old Man leaves Draynor in his coffin and is home again once he ha
   swanSong().setStage(f.player, swanSong().completionValue);
   assert.equal(sent(f), 200);
   assert.equal(atHome(sent(f)), true);
-  for (const [stage, value, home] of [[135, 205, false], [178, 205, false], [180, 210, true], [200, 210, true]]) {
+  for (const [stage, value, home] of [[135, 205, false], [178, 205, false], [180, 205, false], [185, 210, true], [200, 210, true]]) {
     h.quest().setStage(f.player, stage);
     assert.equal(sent(f), value, `stage ${stage}`);
     assert.equal(atHome(value), home, `stage ${stage}`);

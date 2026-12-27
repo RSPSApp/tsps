@@ -114,7 +114,7 @@ What is known to differ is under "Findings". None of it has been watched in a cl
 - **open** The Wise Old Man landed 14 strikes and splashed 3 before he ran out of runes (t2956-3036). The Wiki says ten casts and rsprox 243/976020 has ten; ours has
   ten.
 - **recorded** Varbit 2098 goes on to 205 (t15402) and 210 (t18015) in Making Friends with My Arm, as the Wise Old Man is put in his coffin and as he leaves
-  Weiss. In the cache 205 hides him from his house in Draynor (2109) and 210 shows him there again. Ours sends 210 as his goodbye begins, not as it ends.
+  Weiss. In the cache 205 hides him from his house in Draynor (2109) and 210 shows him there again. Ours sends 210 as the wedding talk with his goodbye begins, not as he leaves.
 
 ## Runs
 

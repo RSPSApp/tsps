@@ -109,9 +109,9 @@ module.exports = function registerSwanSongQuest(api) {
 
   const VARP_SWAN_SONG = 723; // "swansong"
   const VARBIT_SWAN_SONG = 2098; // "swansong", varp 723 bits 0-8
-  // Making Friends with My Arm's stages: he is in the coffin, and he has said his goodbye in Weiss.
+  // Making Friends with My Arm's stages: he is in the coffin, and the wedding talk in Weiss that holds his goodbye.
   const MY_ARM_COFFIN = 135;
-  const MY_ARM_WISE_OLD_MAN_LEFT = 180;
+  const MY_ARM_WISE_OLD_MAN_LEFT = 185;
   const REQUIRED_QUEST_POINTS = 100;
 
   const STAGE_STARTED = 5;

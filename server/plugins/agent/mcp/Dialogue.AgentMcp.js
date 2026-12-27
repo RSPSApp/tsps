@@ -16,7 +16,7 @@ const describeOptions = (dialogue) =>
   `${dialogue.text && dialogue.text !== NO_QUESTION ? `"${dialogue.text}" ` : ""}${dialogue.options.join(" | ")}`;
 
 module.exports = function registerDialogueTools(ctx) {
-  const { core, tool, z, player, find, send, status, sleepTicks, inputPrompt } = ctx;
+  const { core, tool, z, player, find, send, status, sleepTicks, inputPrompt, heldOnInterface } = ctx;
   const { MultiChatboxPrompt, OptionDialogue, ActionDialogue } = core;
   const SEARCHED = { item: "item", npc: "NPC" };
   const instruction = ({ kind, search }) => ({
@@ -24,15 +24,20 @@ module.exports = function registerDialogueTools(ctx) {
     text: "A box asking you to type is open: answer it with dialogue_text.",
     search: `A search is open: answer it with dialogue_text and the ${SEARCHED[search]}'s id, not its name. close_interface closes it.`,
   })[kind];
+  // The conversation is held on an interface it opened (a letter, a designer, a shop). Use the interface, then close
+  // it with close_interface when done; content decides whether the conversation then carries on or ends there.
+  const heldNote = (name) => `The conversation is held on the ${name} interface it opened. Use it, then close it with close_interface when you are done.`;
   // An input box is what the player sees over whatever chat was there.
   const read = (p) => {
     const box = inputPrompt(p);
-    return box ? { ...box, text: instruction(box) } : optionsDialogue(readDialogue(core, p));
+    if (box) return { ...box, text: instruction(box) };
+    const held = heldOnInterface?.(p);
+    return held ? { kind: "interface", interface: held, text: heldNote(held) } : optionsDialogue(readDialogue(core, p));
   };
 
   tool(
     "dialogue",
-    "Read the open dialogue: kind (npc/player/statement/item/options), speaker, text (for options, the question the box asks), and options to pick from. Returns null when no dialogue is open. kind=amount, text or search: an input box is open, with its question when known; answer it with dialogue_amount or dialogue_text (a search takes an id). Internal timed actions return kind=other; wait_ticks instead of continuing them.",
+    "Read the open dialogue: kind (npc/player/statement/item/options), speaker, text (for options, the question the box asks), and options to pick from. Returns null when no dialogue is open. kind=amount, text or search: an input box is open, with its question when known; answer it with dialogue_amount or dialogue_text (a search takes an id). kind=interface: the conversation is held on an interface it opened (a letter, a designer); use it, then close it with close_interface when you are done. Internal timed actions return kind=other; wait_ticks instead of continuing them.",
     { player },
     ({ player: username }) => read(find(username))
   );
@@ -45,6 +50,8 @@ module.exports = function registerDialogueTools(ctx) {
       const p = find(username);
       const box = inputPrompt(p);
       if (box) throw new Error(instruction(box));
+      const held = heldOnInterface?.(p);
+      if (held) throw new Error(heldNote(held));
       const dialogue = optionsDialogue(readDialogue(core, p));
       if (!dialogue) throw new Error("No dialogue is open");
       if (dialogue.kind === "options") throw new Error(`This box asks you to choose; pick an option with dialogue_choose: ${describeOptions(dialogue)}`);
@@ -65,6 +72,8 @@ module.exports = function registerDialogueTools(ctx) {
       const p = find(username);
       const box = inputPrompt(p);
       if (box) throw new Error(instruction(box));
+      const held = heldOnInterface?.(p);
+      if (held) throw new Error(heldNote(held));
       const dialogue = optionsDialogue(readDialogue(core, p));
       if (dialogue?.kind !== "options") throw new Error(dialogue ? "This dialogue has no options; use dialogue_continue" : "No dialogue is open");
       const lower = String(option).toLowerCase();

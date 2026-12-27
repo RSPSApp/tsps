@@ -1168,10 +1168,22 @@ test('a guest who joins that clan is in its channel once, as a member (#10841)',
   runTicks(3);
   const mine = () => CoreClans().channelFor(clan).users.filter((user) => user.player === self).map((user) => user.guest);
   assert.deepEqual(mine(), [true]);
+  // They have applied to this clan and to another one, and the Guest Info screen says so.
+  const second = player('Second Owner');
+  createClan(second, 'Second');
+  const application = { account: CoreClans().accountOf(self), name: 'Guest', stats: '' };
+  clan.applicants = [application];
+  StoreClans().byName('Second').applicants = [{ ...application }];
+  self.varbits.set(12165, 1);
+  self.varbits.set(12166, 1);
   hooks.commands.get('clanadd').handler({ player: owner, parts: ['clanadd', 'Guest'] });
   assert.deepEqual(mine(), [false]);
-  assert.equal(CoreClans().guestClanOf(self), undefined, 'and the Guest Clan tab is empty');
-  assert.equal(CoreClans().channelOf(self).clan, clan);
+  assert.equal(CoreClans().guestClanOf(self) === undefined, true, 'and the Guest Clan tab is empty');
+  assert.equal(CoreClans().channelOf(self).clan.key, clan.key);
+  assert.equal(clan.applicants.length, 0, 'their application to this clan is withdrawn');
+  assert.equal(StoreClans().byName('Second').applicants.length, 1, 'the one to another clan stays');
+  assert.equal(self.varbits.get(12165), 0, 'loaded as guest is off');
+  assert.equal(self.varbits.get(12166), 0, 'applying is off');
 });
 
 test('a ban from the screen removes a guest from the channel and the hall', () => {

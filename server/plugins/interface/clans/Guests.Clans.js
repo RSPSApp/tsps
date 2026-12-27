@@ -118,7 +118,7 @@ function viewClan(player, clan) {
 
 function discard(player) {
   Core.removeGuestViewer(player);
-  player.getPacketSender().sendVarbit(LOAD_AS_GUEST_VARBIT, 0).sendVarbit(APPLYING_VARBIT, 0);
+  Core.clearGuestScreenVarbits(player);
 }
 
 // ---------------------------------------------------------------- the guest channel

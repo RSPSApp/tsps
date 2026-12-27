@@ -8,6 +8,11 @@
  * rsprox-815-rev234), west of Burthorpe (2821,3527 to 2839,3529, rsprox-3276-rev234), at Port Sarim (3038,3286 to
  * 3040,3296), by the Wise Old Man's house (3087,3251 to 3097,3240) and north of Falador (3054,3334 to 3059,3360). In
  * every one he is death_growncat_black with its multinpc death_growncat_black_vis: one Bob, always in the world.
+ * Recordings on members' worlds at revisions 241 to 243 also put him west of the Wiki's region, in Kandarin: East
+ * Ardougne (2643-2649,3271-3272, rsprox 243/923418 from tick 419), Seers' Village (2704-2714,3491-3496, 243/921869
+ * from tick 10673, and 241/911576), south of it (2711-2716,3467-3468, 242/920303 from tick 10985, and 243/920788)
+ * and by Camelot (2742-2746,3448-3453, 242/912134 from tick 3397). Recordings win over the Wiki, so his region takes
+ * those in.
  *
  * When he is idle (no walk queued, nobody talking to him, at home by his movement coordinator) he now and then walks a
  * leg to a random tile the route finder reaches exactly, and that tile becomes his spawn, so his ordinary wander (radius
@@ -16,10 +21,10 @@
  * Ours, as no source gives Bob's pace or the exact edges of his region:
  *  - LEG_CHANCE: the chance per idle tick that he sets off (about one leg a minute).
  *  - LEG_REACH: a leg's target is up to this many tiles from him on each axis.
- *  - BOUNDS / WILDERNESS: a box over Asgarnia, Misthalin and the northern desert (west of the Salve, north of the
- *    Shantay Pass gate, south of Death Plateau), less the Wilderness south-west corner (x 2944, y 3520); its west edge
- *    takes in the recorded tiles at x 2821. Every tile of a leg lies at least his wander radius inside it, so wherever
- *    he stops, his wander stays in it too.
+ *  - BOUNDS / WILDERNESS: a box over Asgarnia, Misthalin, the northern desert and Kandarin as far west as the recorded
+ *    East Ardougne tiles (west edge x 2638: a leg can end on x 2643, and his wander reaches x 2638), north of the
+ *    Shantay Pass gate and south of Death Plateau, less the Wilderness south-west corner (x 2944, y 3520). Every tile
+ *    of a leg lies at least his wander radius inside it, so wherever he stops, his wander stays in it too.
  *  - STUCK_TICKS: a leg he has not moved on for this many ticks (a door shut in his way) is given up and he settles
  *    where he stands. Shut in a room, he stays in it until the door opens.
  *  - World spawns come in lazily, when a player first comes near. At server start Bob alone is spawned from his own
@@ -31,7 +36,7 @@ const LEG_CHANCE = 1 / 100;
 const LEG_REACH = 24;
 const STUCK_TICKS = 30;
 const PLANE = 0;
-const BOUNDS = Object.freeze({ minX: 2790, maxX: 3390, minY: 3117, maxY: 3590 });
+const BOUNDS = Object.freeze({ minX: 2638, maxX: 3390, minY: 3117, maxY: 3590 });
 const WILDERNESS = Object.freeze({ minX: 2944, minY: 3520 });
 const COORDINATOR_HOME = 0; // NPCMovementCoordinator's CoordinateState.HOME: no walk home or retreat under way
 
@@ -60,9 +65,10 @@ function routeInside(from, points, margin) {
 
 /**
  * `npcId`: the world Bob's spawn id. `home`: his npc-spawns.json tile [x, y, z], spawned from at start-up. `refresh`:
- * called after every tick's steps (the amulet's open compasses).
+ * called after every tick's steps (the amulet's open compasses). `random`: the draws for setting off and for a leg's
+ * target, in [0, 1) (Math.random unless a caller gives its own).
  */
-function createRoaming(api, { npcId, home, refresh }) {
+function createRoaming(api, { npcId, home, refresh, random = () => Math.random() }) {
   const { core } = api;
   /** World Bobs -> { end, at, still } for the leg he is walking, else null. */
   const bobs = new Map();
@@ -120,8 +126,8 @@ function createRoaming(api, { npcId, home, refresh }) {
   function startLeg(npc) {
     const here = npc.getLocation();
     const margin = npc.getMovementCoordinator().getRadius();
-    const x = here.getX() + core.Misc.randomInclusive(-LEG_REACH, LEG_REACH);
-    const y = here.getY() + core.Misc.randomInclusive(-LEG_REACH, LEG_REACH);
+    const x = here.getX() + Math.floor(random() * (2 * LEG_REACH + 1)) - LEG_REACH;
+    const y = here.getY() + Math.floor(random() * (2 * LEG_REACH + 1)) - LEG_REACH;
     if (!inside(x, y, here.getZ(), margin) || (x === here.getX() && y === here.getY())) return;
     const queue = npc.getMovementQueue();
     core.PathFinder.calculateWalkRoute(npc, x, y);
@@ -160,7 +166,7 @@ function createRoaming(api, { npcId, home, refresh }) {
       }
       if (npc.getInteractingMobile() != null || npc.getMovementQueue().hasPendingWork()) continue;
       if (npc.getMovementCoordinator().getCoordinateState() !== COORDINATOR_HOME) continue;
-      if (Math.random() < LEG_CHANCE) startLeg(npc);
+      if (random() < LEG_CHANCE) startLeg(npc);
     }
     refresh?.();
   }

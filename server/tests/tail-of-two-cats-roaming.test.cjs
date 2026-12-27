@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
-const { _test: R } = require("../plugins/quests/tailoftwocats/Roaming.TailOfTwoCats");
+const { createRoaming, _test: R } = require("../plugins/quests/tailoftwocats/Roaming.TailOfTwoCats");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
@@ -72,11 +72,15 @@ function spawnBob(t, tile) {
   return npc;
 }
 
-/** One server tick for Bob alone: the plugins' tasks, then his coordinator and (unless held, as by a shut door) his step. */
-function tick(npc, step = true) {
+/**
+ * One server tick for Bob alone: the plugins' tasks (then `roam`, a roaming unit of the test's own, if given), then his
+ * coordinator and (unless held, as by a shut door) his step.
+ */
+function tick(npc, step = true, roam = null) {
   const { core } = h;
   core.World.processCycle++;
   core.TaskManager.process();
+  roam?.process();
   npc.getMovementQueue().beginCycle();
   npc.getMovementCoordinator().process();
   if (step) npc.getMovementQueue().process();
@@ -108,7 +112,13 @@ test("his region holds Misthalin, Asgarnia and the northern desert, not the Wild
   // Where recordings saw him (rsprox-815, rsprox-3276, rsprox-3270 rev234 and the Mahogany Homes submissions).
   const recorded = [[2821, 3441], [2821, 3527], [2839, 3529], [2918, 3505], [3038, 3286], [3037, 3296], [3087, 3251],
     [3097, 3240], [3054, 3334], [3059, 3360]];
+  // And west of the Wiki's region, on members' worlds at revisions 241-243: East Ardougne (243/923418), Seers' Village
+  // (243/921869, 241/911576), south of it (242/920303, 243/920788) and by Camelot (242/912134). A leg can end on each.
+  const kandarin = [[2643, 3271], [2649, 3272], [2704, 3491], [2714, 3496], [2711, 3467], [2716, 3468], [2742, 3448],
+    [2746, 3453]];
   for (const [x, y] of recorded) assert.ok(R.inside(x, y, 0), `recorded at ${x},${y}`);
+  for (const [x, y] of kandarin) assert.ok(R.inside(x, y, 0, WANDER_RADIUS), `recorded at ${x},${y}, a leg's end`);
+  assert.ok(!R.inside(2637, 3271, 0), "the region's west edge is x 2638");
   const outside = {
     "the Wilderness by Edgeville": [3094, 3525], "the Wilderness by the Ice Mountain": [3007, 3540],
     "south of the Shantay Pass": [3304, 3100], "an upper floor of Unferth's house": [2924, 3565, 1],
@@ -117,14 +127,18 @@ test("his region holds Misthalin, Asgarnia and the northern desert, not the Wild
 });
 
 test("a leg he cannot step on (a door shut in his way) is given up after a while, and he settles where he stands", (t) => {
+  // Other plugins' tasks draw from Math.random in the same ticks, so the leg's draws are this unit's own; every other
+  // draw (the quest's own roaming among them) gets 0.99, which never sets Bob off.
+  t.mock.method(Math, "random", () => 0.99);
   const rolls = [0, 27 / 49, 27 / 49]; // set off now, for a tile 3 east and 3 north
-  t.mock.method(Math, "random", () => rolls.shift() ?? 0.99);
+  const roam = createRoaming({ core: h.core }, { npcId: BOB, home: SPAWN, random: () => rolls.shift() ?? 0.99 });
   const bob = spawnBob(t, SPAWN);
-  tick(bob, false);
+  roam.added({ npc: bob });
+  tick(bob, false, roam);
   assert.ok(bob.getMovementQueue().hasPendingWork(), "the leg is queued");
-  for (let i = 1; i < R.STUCK_TICKS; i++) tick(bob, false);
+  for (let i = 1; i < R.STUCK_TICKS; i++) tick(bob, false, roam);
   assert.ok(bob.getMovementQueue().hasPendingWork(), "still waiting on the step");
-  tick(bob, false);
+  tick(bob, false, roam);
   assert.equal(bob.getMovementQueue().hasPendingWork(), false, "the leg is given up");
   assert.ok(bob.getSpawnPosition().equals(bob.getLocation()), "home is where he stands");
 });

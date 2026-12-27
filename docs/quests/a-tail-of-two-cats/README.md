@@ -29,7 +29,9 @@ and no recording contains the quest's own NPCs. A full native route was not repl
   object/NPC transforms survive the login bootstrap.
 - **accepted difference** Bob roams from his spawn at Unferth's house (spawned alone at server start)
   in legs to random reachable tiles, kept inside a box over Misthalin, Asgarnia and the northern
-  desert (Wiki) that also takes in the Catherby tiles recordings show him on; how often he sets
+  desert (Wiki) that also takes in the Kandarin tiles recordings show him on (Catherby; and, on
+  members' worlds at revisions 241-243, East Ardougne, Seers' Village and Camelot, so the west
+  edge is x 2638, wider than the Wiki's region); how often he sets
   off, how far a leg goes, when a stalled leg is given up and the box's edges are ours
   (`tailoftwocats/Roaming.TailOfTwoCats.js`). The plain 8034 Bob npc-spawns.json stands in
   Varrock (3186,3423) has no Wiki spawn or recording; the amulet ignores it.

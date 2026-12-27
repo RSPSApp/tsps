@@ -409,6 +409,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Where captures 3128 and 1162 stand to use the stairs from above. */
   const TEMPLE_STAIRS_TOP_TILE = { x: 1678, y: 3246, z: 0 };
   const TEMPLE_BASEMENT_ENTRY_TILE = { x: 1672, y: 9687, z: 0 };
+  // Ours: the basement's extent; 1162 is refused at 1712,9707 and walks it from 1672,9687 to 1723,9714.
+  const TEMPLE_BASEMENT_ZONE = { minX: 1664, maxX: 1727, minY: 9680, maxY: 9720, z: 0 };
+  const KEEP_ROBES_ON_MESSAGE = "You should leave your robes on while you're in the temple."; // 1162 ticks 8387-8389
 
   // The sermon (captures 3128, 1162). Tiles are the real temple's; the scene plays in a copy of it.
   // Both captured runs faded out as the player walked in as far as x 1691.
@@ -896,6 +899,37 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const body = equipment.get(Equipment.BODY_SLOT)?.getId?.();
     const legs = equipment.get(Equipment.LEG_SLOT)?.getId?.();
     return body === ItemIdentifiers.EMISSARY_ROBE_TOP && legs === ItemIdentifiers.EMISSARY_ROBE_BOTTOM;
+  }
+
+  const EMISSARY_ROBE_IDS = new Set([
+    ItemIdentifiers.EMISSARY_HOOD,
+    ItemIdentifiers.EMISSARY_ROBE_TOP,
+    ItemIdentifiers.EMISSARY_ROBE_BOTTOM,
+    ItemIdentifiers.EMISSARY_SANDALS,
+  ]);
+
+  function robedInBasement(player) {
+    const location = player.getLocation();
+    const { minX, maxX, minY, maxY, z } = TEMPLE_BASEMENT_ZONE;
+    if (location.getZ() !== z || location.getX() < minX || location.getX() > maxX) return false;
+    return location.getY() >= minY && location.getY() <= maxY && wearingEmissaryRobes(player);
+  }
+
+  /** 1162 ticks 8386-8389: in the temple's basement in robes, every piece of gear put on is refused, a line each. */
+  function keepRobesOn(event) {
+    if (EMISSARY_ROBE_IDS.has(event.item?.getId?.()) || !robedInBasement(event.player)) return;
+    event.allow = false;
+    if (!event.unprompted) event.player.sendMessage(KEEP_ROBES_ON_MESSAGE);
+  }
+
+  /**
+   * The Wiki's Final Dawn guide: "While in the basement you will be unable to unequip your robes." No recording
+   * shows the attempt. Ours: the line, reused from the equip refusal, as the Wiki gives no text.
+   */
+  function keepRobesOnWhenRemoving(event) {
+    if (!EMISSARY_ROBE_IDS.has(event.item?.getId?.()) || !robedInBasement(event.player)) return;
+    event.allow = false;
+    event.player.sendMessage(KEEP_ROBES_ON_MESSAGE);
   }
 
   function play(player, npcId, variant, select, npc = null) {
@@ -4143,6 +4177,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);
+  api.onCanEquip(keepRobesOn);
+  api.onCanUnequip(keepRobesOnWhenRemoving);
   // The twins' fight (Lucius and Chimalli) keys on their ids alone, so it lives in its own file.
   require("../finaldawn/Twins.TheFinalDawn")(api);
   api.onPlayerLogin(handleLogin);

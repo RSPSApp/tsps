@@ -97,3 +97,46 @@ test('he throws out who he meets, and stands a moment before he goes on (3128 ti
   const [met] = after[0];
   assert.deepEqual(after.map(([x]) => x - met), [0, 0, 0, 1, 2], 'three ticks on his tile, then on east');
 });
+
+test('in robes in the basement, gear stays off with the captured line (1162 ticks 8386-8389)', (t) => {
+  const { player } = fixture(t);
+  const messages = [];
+  t.mock.method(player, 'sendMessage', (text) => messages.push(text));
+  const { EquipPacketListener } = require('../dist/net/packet/impl/EquipPacketListener');
+  const wear = (id) => {
+    player.getInventory().adds(id, 1);
+    EquipPacketListener.equip(player, id, player.getInventory().getSlotForItemId(id), core.Inventory.INTERFACE_ID);
+    return player.getEquipment().getAmount(id) > 0;
+  };
+  assert.equal(wear(1153), true, 'no robes, no rule'); // iron full helm
+  assert.equal(wear(29870), true); // Emissary robe top
+  assert.equal(wear(29872), true); // Emissary robe bottom
+  assert.equal(wear(1115), false, 'the platebody stays in the pack'); // iron platebody
+  assert.equal(wear(1067), false); // iron platelegs
+  assert.deepEqual(messages, Array(2).fill("You should leave your robes on while you're in the temple."));
+  assert.equal(player.getEquipment().getAmount(29870), 1, 'the robe top is still worn');
+
+  player.moveTo(new core.Location(1697, 3140, 0)); // 1162 tick 8408: out of the temple the gear goes on (8415-8417)
+  assert.equal(wear(1115), true);
+  assert.equal(messages.length, 2);
+});
+
+test('in robes in the basement, the robe pieces go on and the robes stay on (Wiki: unable to unequip your robes)', (t) => {
+  const { player } = fixture(t);
+  const messages = [];
+  t.mock.method(player, 'sendMessage', (text) => messages.push(text));
+  const { EquipPacketListener } = require('../dist/net/packet/impl/EquipPacketListener');
+  const wear = (id) => {
+    player.getInventory().adds(id, 1);
+    EquipPacketListener.equip(player, id, player.getInventory().getSlotForItemId(id), core.Inventory.INTERFACE_ID);
+    return player.getEquipment().getAmount(id) > 0;
+  };
+  const wornSlot = (id) => player.getEquipment().getItems().findIndex((item) => item?.getId() === id);
+  assert.equal(wear(29870), true); // Emissary robe top
+  assert.equal(wear(29872), true); // Emissary robe bottom
+  assert.equal(wear(29868), true, 'the hood goes back on'); // Emissary hood
+  assert.equal(wear(1153), false, 'an iron helm is still refused'); // iron full helm
+  assert.equal(EquipPacketListener.unequip(player, wornSlot(29870)), false);
+  assert.equal(player.getEquipment().getAmount(29870), 1, 'the robe top stays on');
+  assert.deepEqual(messages, Array(2).fill("You should leave your robes on while you're in the temple."));
+});

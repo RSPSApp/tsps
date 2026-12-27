@@ -902,7 +902,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
   }
 
-  /** A gesture, and what comes of it a tick later, unless the player is gone or has moved on by then. */
+  /** A gesture, and what comes of it a tick later. Ours: not for a player who is gone or has moved by then. */
   function gesture(player, animation, ready, action) {
     const from = player.getLocation().clone();
     player.performAnimation(new Animation(animation));

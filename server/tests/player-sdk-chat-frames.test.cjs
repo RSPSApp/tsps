@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/player-sdk-chat-frames.test.cjs
 //
-// Raw CHAT_MESSAGE frames carry their channel's kind in the client mirror: friends chat and settings
-// notices are game messages, public and private lines keep their chat type's kind, and trade or duel
-// requests are request lines.
+// Raw CHAT_MESSAGE frames carry their channel's kind in the client mirror: friends chat and friend
+// notification notices are game messages, public and private lines keep their chat type's kind, and
+// trade or duel requests are request lines. A recorded sendTypedMessage uses the same kinds as a raw frame.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
@@ -54,4 +54,27 @@ test("raw chat frames are named by their kind: public, private, request, clan an
     "challenges you to a duel.",
   ]);
   assert.equal(fresh().filter((line) => line.type === "typed").length, 0, "every line has its own kind");
+});
+
+test("recorded chat on a game chat type is game, like the same raw frame", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0] });
+  s.sdk.client.read.getPlayer();
+  const before = s.sdk.client.read.getChat({ limit: 1000 }).length;
+  const sender = s.player.getPacketSender();
+  sender.sendTypedMessage(P.ChatType.FRIENDS_CHAT_NOTIFICATION, "Upper level complete!", "");
+  sender.sendTypedMessage(30, "Changes will take effect on your friends channel in the next 60 seconds.", "");
+  sender.sendTypedMessage(P.ChatType.SPAM, "You're stunned!", "");
+  await s.ticks(1);
+
+  const lines = s.sdk.client.read.getChat({ limit: 1000 }).slice(before)
+    .map(({ type, chatType, from, channel, text }) => ({ type, chatType, from, channel, text }));
+  assert.deepEqual(lines, [
+    { type: "game", chatType: undefined, from: null, channel: undefined, text: "Upper level complete!" },
+    { type: "game", chatType: undefined, from: null, channel: undefined, text: "Changes will take effect on your friends channel in the next 60 seconds." },
+    { type: "typed", chatType: 105, from: null, channel: undefined, text: "You're stunned!" },
+  ]);
+  const game = s.sdk.client.read.getChat({ types: ["game"], limit: 1000 }).map((line) => line.text);
+  assert.ok(game.includes("Upper level complete!"), "the recorded type 11 line is a game message");
+  assert.ok(game.includes("Changes will take effect on your friends channel in the next 60 seconds."), "the recorded type 30 line is a game message");
+  assert.ok(!game.includes("You're stunned!"), "spam stays typed");
 });

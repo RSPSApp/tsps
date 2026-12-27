@@ -57,8 +57,8 @@ function applyGround(state, frame) {
 const CHAT_MESSAGE = 120;
 /**
  * The chat types a chat frame carries that the mirror names (the client's chat types, as rsprox names them): game
- * messages (0) and the notices sent as game messages on their own types (11 friends chat notification, 30 settings
- * change); public chat (1 modchat, 2 publicchat, 90/91 autochat); private messages (3 private, 7 mod private, 6 the
+ * messages (0) and the notices sent as game messages on their own types (11 friends chat notification, 30 friend
+ * notification, which this server sends the friends channel setup notice on); public chat (1 modchat, 2 publicchat, 90/91 autochat); private messages (3 private, 7 mod private, 6 the
  * player's own sent line); friends chat (9); clan and guest clan chat (41, 44); and trade and duel requests (101, 103),
  * which the client makes clickable to answer the player.
  */
@@ -168,4 +168,4 @@ function applyClan(state, frame) {
   return true;
 }
 
-module.exports = { applyGround, applyClan, decodeChat, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };
+module.exports = { applyGround, applyClan, decodeChat, CHAT_KINDS, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };

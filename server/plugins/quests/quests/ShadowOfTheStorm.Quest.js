@@ -23,12 +23,10 @@ const { died, staying, taken } = require("../../world/Landing");
 
 module.exports = function registerShadowOfTheStormQuest(api) {
   const {
-    ActionDialogue,
     Animation,
     CombatMethod,
     CombatType,
     CountdownTask,
-    DialogueChainBuilder,
     Flag,
     Graphic,
     GraphicHeight,
@@ -52,7 +50,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Talks = require("../shadowofthestorm/Talk.ShadowOfTheStorm")(api);
 
   const PAGE = "Shadow of the Storm";
@@ -472,8 +470,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const wizardNpcs = new WeakMap();
   /** player -> their Agrith-Naar. */
   const demonNpcs = new WeakMap();
-  /** player -> the owner of the escort's message box. */
-  const escortBoxes = new WeakMap();
+  /** Players a cutscene holds: from beginCutscene (the escort's box) until endCutscene, or the scene's end however it comes. */
+  const heldPlayers = new WeakSet();
   /** player -> incantation words picked this run. */
   const ritualPicks = new WeakMap();
   const ritualViewDistances = new WeakMap();
@@ -808,17 +806,23 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   function startEscort(player) {
     if (quest.getStage(player) !== STAGE_INFILTRATE) return;
     setStage(player, STAGE_IN_GROUP);
-    // A box of its own, held until Dave's "Master!" (rev 243, db1de8c7 at 13132-13169): the talk at the portal ends on
-    // this tick, and the player is moved under the box, so it is the scene's rather than a talk's.
-    const owner = Object.freeze({}), sender = player.getPacketSender();
-    const box = new ActionDialogue(0, {
-      execute: () => sender.withChatboxOwner(owner, () => StatementDialogue.send(player, "Evil Dave escorts you into the demonic throne room.", false)),
-    }, true);
-    escortBoxes.set(player, owner);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box), owner);
-    Scenes.fade(player, true, 15);
+    // Held until Dave's "Master!" (rev 243, db1de8c7 at 13132-13169): the talk at the portal ends on this tick, and the
+    // player is moved under the box, so it is the scene's rather than that talk's.
+    const box = Talks.hold(player, "Evil Dave escorts you into the demonic throne room.");
+    heldPlayers.add(player);
+    const dark = Scenes.fade(player, true, 15);
+    darks.set(player, dark);
     Scenes.later(player, 1, () => {
+      // Dead, carried off or in another chat or window by now: they are not brought in. The portal takes them from here on (stage 30).
+      if (!Talks.going(player, box) || fadedOver(player)) {
+        heldPlayers.delete(player);
+        Talks.close(player, box);
+        darks.delete(player);
+        if (player.getPacketSender().getSubInterfaceAt(dark.targetUid) === dark) Scenes.fade(player, false);
+        return;
+      }
       Scenes.place(player, ESCORT_ENTRY);
+      Talks.carry(player, box);
       const scene = roomScene(player, "escort");
       beginCutscene(player);
       scene.__shadowWalls = ESCORT_WALLS.map(({ x, y, face }) =>
@@ -827,29 +831,29 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       const dave = Scenes.actor(scene, NpcIdentifiers.EVIL_DAVE_2, ESCORT_ENTRY, null, { direction: 0 });
       scene.__escortDave = dave;
       player.getPacketSender().sendJingle(DENATH_CUTSCENE_JINGLE, 0);
-      Scenes.later(scene, 1, () => {
+      const cut = cutscene(player, scene, "escort", () => endEscort(player, scene), box);
+      cut.at(1, () => {
         Scenes.camera(player, [2715, 4883, 375], [2720, 4884, 350]);
-        Scenes.fade(player, false);
+        darks.set(player, Scenes.fade(player, false));
       });
-      Scenes.later(scene, 5, () => { Scenes.walk(dave, [2720, 4908, 2]); Scenes.walk(dave, [2719, 4911, 2]); });
-      Scenes.later(scene, 7, () => {
+      cut.at(5, () => { Scenes.walk(dave, [2720, 4908, 2]); Scenes.walk(dave, [2719, 4911, 2]); });
+      cut.at(7, () => {
         walkHeld(player, scene, [2720, 4911]);
         Scenes.camera(player, [2715, 4883, 375], [2720, 4892, 375], Scenes.CAMERA_RATES, { rate: 1, rate2: 1 });
       });
-      Scenes.later(scene, 12, () => {
+      cut.at(12, () => {
         Scenes.camera(player, [2720, 4881, 300], [2720, 4884, 150]);
         Scenes.camera(player, [2720, 4891, 1000], [2720, 4911, 150], { rate: 1, rate2: 1 });
       });
-      Scenes.later(scene, 23, () => Scenes.camera(player, [2712, 4902, 600], [2720, 4902, 150]));
-      Scenes.later(scene, 29, () => {
+      cut.at(23, () => Scenes.camera(player, [2712, 4902, 600], [2720, 4902, 150]));
+      cut.at(29, () => {
         Scenes.camera(player, [2718, 4917, 325], [2720, 4912, 150]);
         Scenes.camera(player, [2718, 4917, 325], [2720, 4912, 150], { rate: 1, rate2: 1 });
       });
-      Scenes.later(scene, 35, () => {
+      cut.at(35, () => {
         if (dave) dave.setPositionToFace(wizardNpcs.get(player)?.get("denath")?.getLocation() ?? tileOf(scene, [2720, 4912, 2]));
-        Talks.play(player, NpcIdentifiers.EVIL_DAVE_2, PAGE, "infiltrating-the-wizards",
-          (steps) => stepsAfter(steps, MSG_ESCORT_THRONE) ?? [], dave);
-        guardCutscene(player, scene, "escort", () => endEscort(player, scene));
+        cut.talk(() => Talks.play(player, NpcIdentifiers.EVIL_DAVE_2, PAGE, "infiltrating-the-wizards",
+          (steps) => stepsAfter(steps, MSG_ESCORT_THRONE) ?? [], dave));
       });
     });
   }
@@ -857,7 +861,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   /** The held player walks one tile a tick to `target` (ours t724-t751), whatever blocks a click. */
   function walkHeld(player, scene, [x, y]) {
     const step = () => {
-      if (Scenes.get(player) !== scene) return;
+      if (Scenes.get(player) !== scene || scene.phase !== "escort") return;
       const at = player.getLocation();
       const dx = Math.sign(x - at.getX());
       const dy = Math.sign(y - at.getY());
@@ -866,6 +870,24 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       Scenes.later(scene, 1, step);
     };
     step();
+  }
+
+  const FADE_GROUP = 174;
+  /** Player -> the escort's own fade, as mounted. Its fade in closes itself after three ticks. */
+  const darks = new WeakMap();
+
+  /** Another feature's fade is up, or something of another's is where the escort's was. */
+  function fadedOver(player) {
+    const dark = darks.get(player);
+    return player.getPacketSender().getOpenSubInterfaces()
+      .some((mount) => mount !== dark && (mount.groupId === FADE_GROUP || mount.targetUid === dark?.targetUid));
+  }
+
+  /** Takes the escort's own fade off, if it is still up; one that has taken its place is another's to close. */
+  function liftDark(player) {
+    const dark = darks.get(player);
+    darks.delete(player);
+    if (dark) player.getPacketSender().closeSubInterfaceMount(dark);
   }
 
   function tileOf(scene, tile) {
@@ -938,7 +960,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     scene.__shadowWalls = [];
   }
 
-  /** The escort's talk gone before Denath's welcome (guardCutscene): the walls and Dave go, the scene ends. */
+  /** The escort cut short before Denath's welcome (cutscene): the walls, Dave and the dark go, and the player is let go where they are. */
   function endEscort(player, scene) {
     if (scene.phase !== "escort") return;
     removeEscortWalls(scene);
@@ -1053,18 +1075,26 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   }
 
   /** A scene that ended without a successor leaves no owner-only cast or demon behind. */
-  function handleSceneEnd(player, scene) {
+  function handleSceneEnd(player, scene, logout) {
     if (!scene?.name?.startsWith("shadow-")) return;
-    // Without a continue line, the escort's box would stay up for one taken out of the room.
-    const box = escortBoxes.get(player);
-    escortBoxes.delete(player);
-    if (box) player.getPacketSender().closeChatboxFor(box);
+    if (logout) darks.delete(player);
+    else liftDark(player); // the escort's, that they were brought in under
+    heldPlayers.delete(player);
+    restoreRitualView(player);
+    settleRituals(player);
     Scenes.later(player, 1, () => {
       if (player.isRegistered?.() === false) return;
       if (Scenes.get(player)) return;
       removeAllWizards(player);
       removeDemon(player);
     });
+  }
+
+  /** The first ritual takes Denath away and the summoning kills Matthew (t1751, t2212), also for one who left before it showed. */
+  function settleRituals(player) {
+    const stage = quest.getStage(player);
+    const gone = (stage >= STAGE_RITUAL_DONE ? BIT_DENATH : 0) | (stage >= STAGE_SUMMONED ? BIT_MATTHEW : 0);
+    if (gone & ~helperBits(player)) setHelperBits(player, helperBits(player) | gone);
   }
 
   function removeDemon(player) {
@@ -1566,20 +1596,23 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   function playRitualMenus(player, npcId, variant, onDone) {
     const outcomeIds = new Set([COND_RITUAL_WRONG, COND_RITUAL_CORRECT, COND_SUMMON_BACKWARDS, COND_SUMMON_CORRECT]);
-    const scene = Scenes.get(player);
+    const scene = Scenes.get(player), there = present(player);
     if (!Talks.play(player, npcId, PAGE, variant, (steps) => ritualMenuSteps(steps, outcomeIds))) {
       return;
     }
     // The chat closes for a tick between a word's overhead echo and the next menu, so the chant is
     // over once five words are said and the chat has closed, or the chat has stayed shut (walked off).
+    const chant = Talks.current(player);
     let shut = 0;
     const watch = () => {
       if (player.isRegistered?.() === false || Scenes.get(player) !== scene) return;
-      if (chatboxOpen(player)) shut = 0;
-      else shut++;
-      const said = ritualPicks.get(player)?.length ?? 0;
-      if (said >= INCANTATION_WORDS.length && shut > 0) { onDone(); return; }
-      if (shut >= 3) { abandonChant(player); return; }
+      shut = chatboxOpen(player) ? 0 : shut + 1;
+      if (shut > 0 && (ritualPicks.get(player)?.length ?? 0) >= INCANTATION_WORDS.length) {
+        // What it does is for one who is still there, with nothing else on their screen.
+        if (there() && Talks.clear(player)) onDone(); else abandonChant(player);
+        return;
+      }
+      if (shut >= 3 || (chant && !Talks.going(player, chant))) { abandonChant(player); return; }
       Scenes.later(scene ?? player, 1, watch);
     };
     Scenes.later(scene ?? player, 1, watch);
@@ -1594,6 +1627,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   }
 
   function playOutcome(player, npcId, variant, conditionId, edit = (steps) => steps) {
+    if (!free(player) || !Talks.clear(player)) return; // on their way out, or with something else on their screen: no line for them
     Talks.play(player, npcId, PAGE, variant, (steps) =>
       edit(conditionSteps(steps, conditionId).filter((step) => step.type !== "reference")), wizardNpcs.get(player)?.get(npcId === NpcIdentifiers.DENATH ? "denath" : "matthew") ?? null);
   }
@@ -1618,10 +1652,10 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       startFirstRitualClosing(player);
       return;
     }
-    const scene = Scenes.get(player);
+    const scene = Scenes.get(player), there = present(player);
     Scenes.later(scene ?? player, 3, () => {
       wizardNpcs.get(player)?.get("denath")?.forceChat("You fool! Do it again, and get it right!");
-      playOutcome(player, NpcIdentifiers.DENATH, FIRST_RITUAL_VARIANT, COND_RITUAL_WRONG);
+      if (there()) playOutcome(player, NpcIdentifiers.DENATH, FIRST_RITUAL_VARIANT, COND_RITUAL_WRONG);
     });
     Scenes.later(scene ?? player, 5, () => {
       player.performAnimation(new Animation(-1));
@@ -1636,15 +1670,15 @@ module.exports = function registerShadowOfTheStormQuest(api) {
    */
   function startFirstRitualClosing(player) {
     const scene = roomScene(player, "first-ritual-close");
-    Scenes.later(scene, 3, () => {
+    const cut = cutscene(player, scene, "first-ritual-close", () => endClosing(player, scene));
+    cut.at(3, () => {
       beginCutscene(player);
       player.sendMessage(""); // t1742: a blank game message as the cutscene starts
       const circle = phaseLoc(scene, { id: AGRITH_RITUAL_CIRCLE_OBJECT_ID, x: 2719, y: 4899, face: 0 });
       scene.__shadowCircle = circle;
       player.getPacketSender().sendSoundEffect(AGRITH_CIRCLE_SOUND, 1, 0);
       Scenes.camera(player, [2720, 4907, 500], RITUAL_CAMERA_LOOK, { rate: 2, rate2: 2 });
-      playOutcome(player, NpcIdentifiers.DENATH, FIRST_RITUAL_VARIANT, COND_RITUAL_CORRECT, withBoom);
-      guardCutscene(player, scene, "first-ritual-close", () => endClosing(player, scene));
+      cut.talk(() => playOutcome(player, NpcIdentifiers.DENATH, FIRST_RITUAL_VARIANT, COND_RITUAL_CORRECT, withBoom));
     });
     const denath = wizardNpcs.get(player)?.get("denath");
     if (denath) denath.__shadowLeaving = true;
@@ -1759,30 +1793,55 @@ module.exports = function registerShadowOfTheStormQuest(api) {
    * t1741-t1743, t2200-t2202): nothing in the inventory can close the chat mid-scene.
    */
   function beginCutscene(player) {
+    heldPlayers.add(player);
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
   }
 
   /** And off, the tabs back (t772-t774, t1788-t1790, t2225-t2227) and the camera on the player. */
   function endCutscene(player) {
-    Scenes.controls(player, false);
-    Scenes.restoreTabs(player);
+    liftDark(player);
+    if (heldPlayers.delete(player)) {
+      Scenes.controls(player, false);
+      Scenes.restoreTabs(player);
+    }
     player.getPacketSender().sendCameraReset();
   }
 
   /**
-   * Ours: a scene that ends on a line also ends if its talk is gone (the chat shut for three ticks:
-   * a relogged client, an interface closed), the way its last line would end it.
+   * Ours: a cutscene plays on only for one who is still in it with its own chat on their screen: `talk`, or nothing at all until it
+   * has one. It is looked at every tick and again before each timed step (`at`). Whatever else comes, a death, a teleport, a move, a
+   * shove, another chat, a window or another's fade, stays as it is, and `finish` ends the scene at once the way its last line would.
    */
-  function guardCutscene(player, scene, phase, finish) {
-    let shut = 0;
-    const watch = () => {
-      if (player.isRegistered?.() === false || Scenes.get(player) !== scene || scene.phase !== phase) return;
+  function cutscene(player, scene, phase, finish, talk = null) {
+    const there = present(player);
+    let started = talk !== null, shut = 0;
+    const own = () => {
+      if (!there() || fadedOver(player)) return false;
+      if (talk) return Talks.going(player, talk);
+      if (!started) return Talks.clear(player);
+      // Without NpcDialogues (a test of the quest alone) the talk is not Talks' own.
       shut = Scenes.chatOpen(player) ? 0 : shut + 1;
-      if (shut >= 3) { finish(); return; }
-      Scenes.later(scene, 1, watch);
+      return shut < 3;
     };
+    const on = () => {
+      if (player.isRegistered?.() === false || Scenes.get(player) !== scene || scene.phase !== phase) return false;
+      if (own()) return true;
+      finish();
+      return false;
+    };
+    const watch = () => { if (on()) Scenes.later(scene, 1, watch); };
     Scenes.later(scene, 1, watch);
+    return {
+      at: (ticks, step) => Scenes.later(scene, ticks, () => { if (on()) step(); }),
+      /** The scene's lines from here on: whatever talk `play` starts. */
+      talk(play) {
+        const before = Talks.current(player);
+        play();
+        started = true;
+        talk = Talks.current(player) === before ? null : Talks.current(player);
+      },
+    };
   }
 
   /**
@@ -1795,11 +1854,11 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     const correct = secondRitualCorrect(player);
     ritualPicks.delete(player);
     animateRitualCast(player, true, correct);
-    const scene = Scenes.get(player);
     if (!correct) {
+      const scene = Scenes.get(player), there = present(player);
       Scenes.later(scene ?? player, 3, () => {
         wizardNpcs.get(player)?.get("matthew")?.forceChat("No, we need to perform the ritual forwards, as it appears in the book!");
-        playOutcome(player, NpcIdentifiers.MATTHEW, SECOND_RITUAL_VARIANT, COND_SUMMON_BACKWARDS);
+        if (there()) playOutcome(player, NpcIdentifiers.MATTHEW, SECOND_RITUAL_VARIANT, COND_SUMMON_BACKWARDS);
       });
       Scenes.later(scene ?? player, 5, () => {
         player.performAnimation(new Animation(-1));
@@ -1829,10 +1888,10 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     player.getPacketSender().sendSoundEffect(AGRITH_CIRCLE_SOUND, 1, 0);
     Scenes.camera(player, [2722, 4907, 500], [2720, 4900, 500]);
     Scenes.camera(player, [2719, 4907, 500], [2720, 4900, 500], { rate: 1, rate2: 1 });
-    Scenes.later(scene, 3, () => {
+    const cut = cutscene(player, scene, "summoning", () => demonAttacks(player));
+    cut.at(3, () => {
       spawnAgrithNaar(player);
-      playOutcome(player, NpcIdentifiers.MATTHEW, SECOND_RITUAL_VARIANT, COND_SUMMON_CORRECT);
-      guardCutscene(player, scene, "summoning", () => demonAttacks(player));
+      cut.talk(() => playOutcome(player, NpcIdentifiers.MATTHEW, SECOND_RITUAL_VARIANT, COND_SUMMON_CORRECT));
     });
     Scenes.later(scene, 9, () => removeSceneLoc(scene, circle));
   }
@@ -2379,7 +2438,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     if (quest.getStage(player) !== STAGE_BOOK_SHOWN || !inThroneRoom(player)) return;
     const scene = roomScene(player);
     Scenes.later(scene, 9, () => {
-      if (quest.getStage(player) !== STAGE_BOOK_SHOWN || !inThroneRoom(player)) return;
+      if (quest.getStage(player) !== STAGE_BOOK_SHOWN || !inThroneRoom(player) || taken(player)) return;
       quest.setStage(player, STAGE_RITUAL);
       syncShadowVarbits(player);
       playTrack(player, MUSIC_INCANTATION);
@@ -2684,12 +2743,13 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   /** Falling rocks: spotanim 271, a shake, the collapse sound and a hit of 1 (ours t1901-t1902, t2036-t2037; 3333 t2342). */
   function fallingRocks(player, message) {
+    const there = present(player);
     if (message) player.sendMessage("You are hit by falling rocks!");
     player.performGraphic(new Graphic(GFX_ROOF_COLLAPSE, 0, GraphicHeight.HIGH));
     shake(player, 10);
     player.getPacketSender().sendSoundEffect(ROOF_COLLAPSE_SOUND, 1, 0);
     Scenes.later(player, 1, () => {
-      if (player.getHitpoints() <= 0) return;
+      if (!there()) return;
       player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(1, api.core.HitMask.RED)]);
       player.getPacketSender().sendSoundEffect(HUMAN_HIT_SOUND, 1, 20);
     });
@@ -2728,7 +2788,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       // Ours: 10 ticks after arriving below (t2026 -> t2036); 572 3, 3333 18. The spread is ours, from those three.
       const delay = 3 + Math.floor(Math.random() * 16);
       Scenes.later(player, delay, () => {
-        if (stormRaging(player) && inUnderground(player)) fallingRocks(player, false);
+        if (stormRaging(player) && inUnderground(player) && free(player)) fallingRocks(player, false);
       });
     }
     return false;
@@ -2767,10 +2827,15 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     player.moveTo(new Location(2721, 4911, 0));
   }
 
+  function inUzer(player) {
+    const at = player.getLocation();
+    return at.getZ() === 0 && at.getX() >= UZER_ZONE.minX && at.getX() <= UZER_ZONE.maxX && at.getY() >= UZER_ZONE.minY && at.getY() <= UZER_ZONE.maxY;
+  }
+
   /** Ours t1905-t1906: the storm a tick after the stairs land the player in Uzer. */
   function stormArrival({ player, objectId }) {
     if (objectId !== STAIRS_UP_OBJECT_ID || !player) return;
-    Scenes.later(player, 1, () => enterStorm(player));
+    Scenes.later(player, 1, () => { if (inUzer(player) && free(player)) enterStorm(player); });
   }
 
   function handleObjectInteraction(event) {
@@ -2929,7 +2994,10 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     Scenes.end(player);
     removeAllWizards(player);
     player.moveTo(new Location(2721, 4911, 0));
+    const there = present(player);
     Scenes.later(player, 1, () => {
+      // Dead or carried off in between: the closing portal shows it when they are back.
+      if (!there()) return;
       const scene = Scenes.open(player, "shadow-tanya-death", [[2706, 2738, 4879, 4918, 0]], { canTeleport: () => null, npcAggression: () => null });
       const tanya = Scenes.actor(scene, 919, [2722, 4905, 0], [2722, 4904]);
       const ghosts = [[2721, 4904], [2722, 4904], [2723, 4904]].map(([x, y]) => Scenes.actor(scene, 1989, [x, y, 0], [2722, 4905]));
@@ -2946,12 +3014,17 @@ module.exports = function registerShadowOfTheStormQuest(api) {
         if (tanya) Scenes.removeActor(scene, tanya);
         for (const ghost of ghosts) if (ghost) Scenes.removeActor(scene, ghost);
         player.getPacketSender().sendSoundEffect(GHOST_DEATH_SOUND, 1, 0);
+        witness();
+      });
+      // Ours: her death counts for one who is still there to see it, with no other chat or window up.
+      const witness = () => {
+        if (!Talks.clear(player) || !free(player)) { Scenes.later(scene, 1, witness); return; }
         if (tanyaKilled(player)) player.sendMessage("You see Tanya killed by ghosts!");
-      });
-      Scenes.later(scene, 10, () => {
-        Scenes.end(player);
-        itemOnGroundManager.onRegionChange(player);
-      });
+        Scenes.later(scene, 3, () => {
+          Scenes.end(player);
+          itemOnGroundManager.onRegionChange(player);
+        });
+      };
     });
   }
 
@@ -3201,9 +3274,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     refreshQuestList(player);
     // A helper on their way (or Denath on his) when the player left has arrived (gone).
     settleArrivals(player);
-    if (quest.getStage(player) >= STAGE_RITUAL_DONE) setHelperBits(player, helperBits(player) | BIT_DENATH);
-    // The summoning kills Matthew (t2212); a logout before his line still leaves him dead.
-    if (quest.getStage(player) >= STAGE_SUMMONED) setHelperBits(player, helperBits(player) | BIT_MATTHEW);
+    settleRituals(player);
     syncShadowVarbits(player);
     handleZoneEnter({ player });
     if (quest.getStage(player) === STAGE_RITUAL_DONE && !(helperBits(player) & BIT_TANYA) && inThroneRoom(player)) {
@@ -3428,6 +3499,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   api.persistAttribute(REWARD_ATTRIBUTE);
 
   Talks.register();
+  holdSceneClicks(api, (player) => heldPlayers.has(player));
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);

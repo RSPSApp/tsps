@@ -16,7 +16,7 @@ const CHATBOX_TARGET = (162 << 16) | 568;
 const MODAL_TYPES = new Set([0, 3]);
 
 module.exports = function createTalks(api) {
-  const { Task, TaskManager, DialogueChainBuilder, ActionDialogue, MultiChatboxPrompt } = api.core;
+  const { Task, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, MultiChatboxPrompt } = api.core;
   const { startTranscript } = require("../QuestRuntime");
   /**
    * Player -> their talk: { owner, serial, cancel, startedOn, opens }. `serial` counts the teleports before it began, `opens` the
@@ -122,6 +122,24 @@ module.exports = function createTalks(api) {
     return talk;
   }
 
+  /** A message with no continue: it stands until something takes its place, or until it is over as any talk. */
+  function hold(player, text) {
+    const talk = begin(player), sender = player.getPacketSender();
+    talk.owner = Object.freeze({});
+    const execute = () => sender.withChatboxOwner(talk.owner, () => StatementDialogue.send(player, text, false));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute }, true)), talk.owner);
+    watch(player, talk);
+    return talk;
+  }
+
+  /** The quest itself has just moved the player, with this talk still on their screen. */
+  function carry(player, talk) {
+    if (talks.get(player) === talk) talk.serial = player.getTeleportSerial();
+  }
+
+  /** The talk they are in, or null. */
+  const current = (player) => (talks.get(player)?.owner ? talks.get(player) : null);
+
   /** A menu of its own: `options` are [words, what it does]. */
   function ask(player, title, options) {
     const talk = begin(player), sender = player.getPacketSender();
@@ -196,5 +214,5 @@ module.exports = function createTalks(api) {
     api.onCustomEvent("npc-dialogue:choice", checkPick);
   }
 
-  return { play, show, ask, clear, close, going, register };
+  return { play, show, ask, hold, carry, current, clear, close, going, register };
 };

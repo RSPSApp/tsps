@@ -1153,16 +1153,21 @@ test("t785-811: Denath's menu in the escort's talk leaves out the question just 
 });
 
 
-// --- A chat closed mid-cutscene (the review's case: an inventory item op ends the chat) -------------
+// --- A chat closed mid-cutscene (an inventory item op is held in a scene; the game's own close is not) -------------
 
 /** The side tabs: closed as the scene starts and mounted again as it ends (ours t716-774, t1741-1790, t2200-2227). */
 function tabCalls(f) {
   return { closed: f.calls.filter((c) => c.name === "closeSubInterface").length, mounted: f.calls.filter((c) => c.name === "sendTabInterface").length };
 }
 
-async function eatMidScene(f) {
+async function closeMidScene(f) {
+  const line = h.shown(f)?.text;
   await itemOption(f, I.SHARK, "Eat");
-  h.ticks(f, 8);
+  assert.equal(count(f, I.SHARK), 1, "held");
+  assert.equal(h.shown(f)?.text, line, "its line stays");
+  f.player.getDialogueManager().reset();
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 16);
 }
 
 function assertSceneOver(f) {
@@ -1179,7 +1184,7 @@ test("the escort: the tabs close and come back; a chat closed at Dave's 'Master!
     until: () => f.said.some((s) => String(s.text).startsWith("Master! This person wants to join us!")) });
   assert.ok(tabCalls(f).closed > 0, "the tabs closed");
   assert.equal(varbit(f, 542), 1, "control: mid-scene");
-  await eatMidScene(f);
+  await closeMidScene(f);
   assertSceneOver(f);
   assert.ok(tabCalls(f).mounted > 0, "the tabs back");
   assert.equal(stage(f), S.IN_GROUP);
@@ -1193,7 +1198,7 @@ test("the first ritual's closing: a chat closed at 'Oh my gods!' still ends it (
     until: () => f.said.some((s) => String(s.text) === "Oh my gods!") });
   assert.equal(varbit(f, 542), 1, "control: mid-scene");
   assert.ok(tabCalls(f).closed > 0, "the tabs closed");
-  await eatMidScene(f);
+  await closeMidScene(f);
   assertSceneOver(f);
   assert.ok(tabCalls(f).mounted > 0, "the tabs back");
   assert.equal(stage(f), S.RITUAL_DONE);
@@ -1208,7 +1213,7 @@ test("the summoning: a chat closed at 'How dare you summon me?' still ends it: M
     until: () => f.said.some((s) => String(s.text) === "How dare you summon me?") });
   assert.equal(varbit(f, 542), 1, "control: mid-scene");
   assert.ok(tabCalls(f).closed > 0, "the tabs closed");
-  await eatMidScene(f);
+  await closeMidScene(f);
   assertSceneOver(f);
   assert.ok(tabCalls(f).mounted > 0, "the tabs back");
   assert.equal(stage(f), S.SUMMONED);

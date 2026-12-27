@@ -143,6 +143,42 @@ test("Lunar Diplomacy's journal leaves the Defence level out, and Rag and Bone M
   }
 });
 
+test("the Quest Helper and the Activity Adviser leave the same Defence levels out, and no other level", (t) => {
+  const { Skill } = core;
+  const runtime = require("../plugins/quests/QuestHelper.plugin").getRuntime();
+  const { classify } = require("../plugins/interface/ActivityAdviser.plugin")._test;
+  const quests = [["between_a_rock", "Defence 30"], ["kings_ransom", "Defence 65"], ["lunar_diplomacy", "Defence 40"], ["rag_and_bone_man_ii", "Defence 20"]];
+  const four = new Set(quests.map(([key]) => key));
+  const others = require("../plugins/quests/QuestRuntime").getRegisteredQuests().filter((quest) => !four.has(quest.key)).map((quest) => quest.name);
+  for (const [profile, magic, waived] of [["deadman", 65, true], ["deadman", 1, true], ["main", 65, false]]) {
+    const player = character(t, [], profile);
+    ask("league:complete-quests", { player, quests: others, items: false, announce: false });
+    for (const skill of Skill.values()) if (skill !== Skill.DEFENCE) player.getSkillManager().setMaxLevel(skill, skill === Skill.MAGIC ? magic : 70);
+    const progress = new Map(runtime.progress(player).map((entry) => [entry.questKey, entry.eligibility]));
+    const adviser = new Set(classify(player).available.map(({ quest }) => quest.key));
+    for (const [key, defence] of quests) {
+      const wantsMagic = magic === 1 && ["kings_ransom", "lunar_diplomacy"].includes(key);
+      const { missing, eligible } = progress.get(key);
+      const name = `${key}, ${profile}, ${magic} Magic: ${missing.join("; ")}`;
+      assert.equal(missing.includes(`${defence} (you: 1)`), !waived, name);
+      assert.equal(missing.some((line) => line.startsWith("Magic ")), wantsMagic, name);
+      assert.equal(eligible, waived && !wantsMagic, name);
+      assert.equal(adviser.has(key), waived && !wantsMagic, `Adviser: ${name}`);
+    }
+  }
+});
+
+test("the bot SDK's quest list leaves the Defence levels out too, by the world flags the login sent", (t) => {
+  const { track } = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk");
+  const { questStates } = require("../plugins/player-sdk/client/mirror/ClientQuests.PlayerSdk");
+  for (const [profile, skills] of [["deadman", { magic: 45 }], ["main", { defence: 65, magic: 45 }]]) {
+    const player = character(t, [], profile);
+    PM.emitPlayerLogin({ player, username: player.getUsername() });
+    const [quest] = questStates(core, track(player, core.World).widgets.vars, { name: "King's Ransom" });
+    assert.deepEqual(quest.requirements.skills, skills, profile);
+  }
+});
+
 test("a black wizard hat and priest gown pass King's Ransom's fortress wall (Wiki, Deadman Mode, 27 August 2025)", (t) => {
   const { Equipment, Item } = core;
   for (const [profile, legs, passes] of [["deadman", 428, true], ["deadman", 1077, false], ["main", 428, false]]) {

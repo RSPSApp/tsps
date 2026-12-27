@@ -11,7 +11,7 @@
 // spot of the player's own ghost sequence (asked of the miniquest through its requirementEvent).
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
-const { playDig } = require("./Dig.TreasureTrails");
+const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const { byName } = require("./Tiers.TreasureTrails");
 const PASS = ["treasure-trails-master", "treasure-trails-master-with-inventory-space-available"];
 const NO_SPACE = "Hey, I have something for you but you don't have any space for it!";
@@ -218,13 +218,12 @@ function search(event) {
 }
 
 function dig(event) {
-  const I = core.ItemIdentifiers;
-  if (event.allow === false || !/\bdig\b/i.test(String(event.option)) || ![I.SPADE, I.EASTFLOOR_SPADE].includes(event.itemId)) return;
+  if (!isDig(core, event)) return;
   const { player } = event;
   const found = partAt(player, step => step.target === "coord" && distance(location(player), step.location) === 0);
   if (!found) return;
   event.allow = false;
-  playDig(core, player);
+  playDig(core, event);
   // Live captures: digging again while the part is still had.
   if (!found.open) { player.sendMessage(ALREADY_FOUND); return; }
   if (!carries(player, found.step)) return;
@@ -259,7 +258,7 @@ module.exports = function attachParts(pluginApi) {
   core = api.core;
   api.onBeforeNpcInteraction(talk);
   api.onBeforeObjectInteraction(search);
-  api.onCanUseItem(dig);
+  attachDig(api, dig);
   for (const part of [1, 2, 3]) api.onItemAction(`Torn clue scroll (part ${part})`, { Combine: combine, Inspect: inspect });
 };
 

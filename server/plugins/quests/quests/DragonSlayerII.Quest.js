@@ -3217,7 +3217,7 @@ module.exports = function registerDragonSlayerII(api) {
   const orbFeltOn = new WeakMap();
   const orbHits = new WeakSet();
   /**
-   * Feel, as the recordings have it (rsprox local 1003256 ticks 90-122, 426 ticks 1074-1108): the sound, the hit and the
+   * Feel, as the recordings have it (rsprox 243/950006 ticks 90-122, 426 ticks 1074-1108): the sound, the hit and the
    * filterable message come on the click's own tick, once a tick however often it is clicked (426: 28 clicks, 13 answers).
    */
   function feelLocatorOrb(event) {

@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/dragon-slayer-ii-locator-orb.test.cjs
 //
-// The Locator orb's Feel as live answers it, clicked by packet on a real player with every plugin loaded: rsprox local
-// 1003256 (rev 243) ticks 90-122, 426 (rev 232) ticks 1074-1108, 2510 (rev 229, a PvP world) ticks 841-923.
+// The Locator orb's Feel as live answers it, clicked by packet on a real player with every plugin loaded: rsprox
+// 243/950006 ticks 90-122, 426 (rev 232) ticks 1074-1108, 2510 (rev 229, a PvP world) ticks 841-923.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

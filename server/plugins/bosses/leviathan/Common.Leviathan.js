@@ -3,6 +3,8 @@ const path = require("path");
 const INSIDE_ATTRIBUTE = "leviathan:inside";
 const KILLS_ATTRIBUTE = "leviathan:kills";
 const AWAKENED_KILLS_ATTRIBUTE = "leviathan:awakened-kills";
+/** How many of the awakened kills the normal count does not hold (Rewards.Leviathan, separateAwakened). */
+const AWAKENED_APART_ATTRIBUTE = "leviathan:awakened-kills-apart";
 const BEST_ATTRIBUTE = "leviathan:best-ticks";
 const DEATHS_ATTRIBUTE = 'leviathan:deaths';
 const AWAKENED_BEST_ATTRIBUTE = "leviathan:awakened-best-ticks";
@@ -191,5 +193,5 @@ function shadowSpell(spell) {
 }
 module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, shove, damage, biteDamage, protectedFrom, projectile, tileProjectile,
   shadowSpell,
-  INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, AWAKENED_BEST_ATTRIBUTE, DEATHS_ATTRIBUTE,
+  INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, AWAKENED_APART_ATTRIBUTE, BEST_ATTRIBUTE, AWAKENED_BEST_ATTRIBUTE, DEATHS_ATTRIBUTE,
   get api() { return api; }, get core() { return core; }, get data() { return data; }, get ids() { return ids; } };

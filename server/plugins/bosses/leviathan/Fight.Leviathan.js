@@ -10,7 +10,6 @@ class Fight {
     this.quest = session.quest === true; // Desert Treasure II's boss (Quest.Leviathan)
     session.awakened = false; // one orb, one attempt (Wiki: Awakener's orb)
     this.stats = Common.data[this.quest ? "questFight" : this.awakened ? "awakened" : "normal"];
-    this.normalKillsAtStart = Common.normalKills(this.player);
     this.tick = 0; this.events = []; this.pendingDamage = new Set(); this.tier = 0; this.shots = 0; this.stuns = 0; this.volleyEpoch = 0;
     this.bites = 0; this.volleyRoars = 0;
     this.stunnedUntil = 0; this.special = null; this.nextSpecial = Common.pick(["lightning", "smoke"]);

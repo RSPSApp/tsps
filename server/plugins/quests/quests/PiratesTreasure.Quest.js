@@ -538,12 +538,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
   function handleItemOnObject(event) {
     const { objectId, itemId } = event;
     if (objectId === PLANTATION_CRATE_ID && itemId === BANANA_ITEM_ID) {
-      packBanana(event.player);
+      packBanana(event.player, event.itemSlot);
       event.handled = true;
       return;
     }
     if (objectId === PLANTATION_CRATE_ID && itemId === RUM_ITEM_ID) {
-      stashRum(event.player);
+      stashRum(event.player, event.itemSlot);
       event.handled = true;
       return;
     }
@@ -872,7 +872,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
     if (attr(player, RUM_ATTRIBUTE) === 1) setAttr(player, RUM_ATTRIBUTE, 2);
   }
 
-  function packBanana(player) {
+  function packBanana(player, slot) {
     if (!isEmployed(player, 1)) {
       player.sendMessage("Why would I want to do that?");
       return;
@@ -882,8 +882,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       player.sendMessage("The crate is already full.");
       return;
     }
-    if (!hasItem(player, BANANA_ITEM_ID)) return;
-    player.getInventory().deleteNumber(BANANA_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== BANANA_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
     setAttr(player, BANANA_ATTRIBUTE, stored + 1);
     player.performAnimation(new Animation(PACK_BANANA_ANIMATION));
     player.getPacketSender().sendSoundEffect(PACK_BANANA_SOUND);
@@ -917,7 +918,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
       : "You pack all your bananas into the crate.");
   }
 
-  function stashRum(player) {
+  function stashRum(player, slot) {
     if (!isEmployed(player, 1)) {
       player.sendMessage("Why would I want to do that?");
       return;
@@ -927,8 +928,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       player.sendMessage("There's already some rum in here...");
       return;
     }
-    if (!hasItem(player, RUM_ITEM_ID)) return;
-    player.getInventory().deleteNumber(RUM_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== RUM_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
     setAttr(player, RUM_ATTRIBUTE, 1);
     StatementDialogue.send(player, "You stash the rum in the crate.");
   }

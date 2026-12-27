@@ -559,6 +559,7 @@ class PlayerHouseInstance extends PrivateArea {
     Menagerie.refreshPets(this);
     Decorations.refresh(this);
     GamesRoom.resetGames(this);
+    Servants.afterHouseRebuild(this);
     return sent;
   }
 

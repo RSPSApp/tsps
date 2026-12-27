@@ -1307,13 +1307,15 @@ accepts either varbit if a quest ever sets it.
 
 When the owner enters, the hired servant appears on a random open tile of a built room,
 including the basement and the upper floor. The pick chooses a built room and then a tile
-of that room, and retries a blocked tile a fixed number of times. The house tiles are not
-listed. Call Servant still brings the servant to the player. After that the servant wanders
+of that room, and retries a blocked tile, or an open tile with no step to a neighbour, a
+fixed number of times. The house tiles are not listed. Call Servant still brings the servant
+to the player, including when the owner is sitting on a chair. After that the servant wanders
 with a radius equal to the house width, so the spawn tile does not cap how far they walk.
 Wander destinations and wander steps stay on built rooms of the current floor, so a garden
-does not open onto the unbuilt filler. A servant left outside a built room, or on a blocked
-tile after a room is removed, is placed on a load tile again. No recording shows a servant
-using the stairs while watched, so wandering stays on one floor.
+does not open onto the unbuilt filler. After a house rebuild, a servant left outside a built
+room, or on a blocked tile after a room is removed, is placed on a load tile again. Guiding
+a guest, carrying goods and a call keep the servant where that work puts them. No recording
+shows a servant using the stairs while watched, so wandering stays on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,

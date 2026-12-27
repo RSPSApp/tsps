@@ -193,10 +193,19 @@ function builtRooms(house) {
   return found;
 }
 /**
- * House entry: a built room, then one tile of that room. Blocked tiles are retried a fixed
- * number of times. The house tiles are not listed.
+ * House entry: a built room, then one tile of that room. A blocked tile, or an open tile with
+ * no step to a neighbour, is retried a fixed number of times. The house tiles are not listed.
  */
 const LOAD_TILE_TRIES = 24;
+const LOAD_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function canStepFrom(tile, house) {
+  if (RegionManager.blocked(tile, house)) return false;
+  for (const [dx, dy] of LOAD_STEPS) {
+    const next = new Location(tile.getX() + dx, tile.getY() + dy, tile.getZ());
+    if (RegionManager.canMovestart(tile, next, 1, 1, house)) return true;
+  }
+  return false;
+}
 function loadTile(player, house) {
   if (!house?.allocation || typeof house.roomCorner !== "function") return player.getLocation();
   const rooms = builtRooms(house);
@@ -205,7 +214,7 @@ function loadTile(player, house) {
     const room = rooms[Math.floor(Math.random() * rooms.length)];
     const corner = house.roomCorner(room);
     const tile = new Location(corner.getX() + Math.floor(Math.random() * 8), corner.getY() + Math.floor(Math.random() * 8), corner.getZ());
-    if (!RegionManager.blocked(tile, house)) return tile;
+    if (canStepFrom(tile, house)) return tile;
   }
   return player.getLocation();
 }
@@ -233,7 +242,9 @@ function roamHouse(npc, house, plane) {
 }
 /**
  * A room edit can leave the servant on a removed tile: blocked upstairs or in the basement,
- * open filler on the ground floor. Put them back on a load tile.
+ * open filler on the ground floor. Put them back on a load tile after the house is rebuilt.
+ * Guiding, carrying goods, a call and a seated owner can stand on tiles this check would reject,
+ * so it does not run every tick.
  */
 function keepServantInHouse(player, runtime) {
   const npc = runtime.npc;
@@ -244,6 +255,12 @@ function keepServantInHouse(player, runtime) {
   npc.getMovementQueue().reset();
   npc.moveTo(typeof tile.clone === "function" ? tile.clone() : tile);
   wanderFrom(npc, runtime.house, tile);
+}
+function afterHouseRebuild(house) {
+  const owner = house?.owner;
+  if (!owner) return;
+  const runtime = runtimes.get(owner);
+  if (runtime?.house === house) keepServantInHouse(owner, runtime);
 }
 /** Wander from this tile, including after a call or a move that can change floor. */
 function wanderFrom(npc, house, location) {
@@ -960,7 +977,6 @@ function processServant(player) {
     return;
   }
   if (runtime.absent) return; // A replaced bed takes effect on the next house entry.
-  keepServantInHouse(player, runtime);
   const cycle = World.getProcessCycle();
   if (runtime.due !== undefined && cycle >= runtime.due) returnFromErrand(player, runtime);
   if (runtime.due !== undefined) return;
@@ -1052,4 +1068,4 @@ function attachServants(api) {
   api.onPlayerLogin(login);
 }
 
-Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });
+Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, afterHouseRebuild, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });

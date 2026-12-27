@@ -66,6 +66,8 @@ function boot() {
     PM.loadFromDirectory(path.join(ROOT, "plugins"));
     PM.emitServerStartup({});
     RegionManager.init();
+    // As the server does as it starts: without it no weapon or ammunition is a poisoned one.
+    require(path.join(ROOT, "dist/game/task/impl/CombatPoisonEffect")).CombatPoisonData.init();
     Math.random = random;
     return PM.getCoreApi();
   })();

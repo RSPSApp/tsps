@@ -25,6 +25,7 @@ const LAST_TICKS = 100;
 const PASS_TICKS = 5;
 const TALK_TICKS = 6;
 const CHAT_LINES = 60;
+const GATHER_TILES = 3;
 const BAG_SLOTS = 28;
 const SHOP_TICKS = 60;
 const LEAST_RESTORES = 4;
@@ -236,7 +237,9 @@ function turn(ctx, boss, skill, fight) {
     return;
   }
   const stage = Stage.stage(ctx, room, known, { skill, fight, safeHitpoints: boss.safeHitpoints });
-  const started = room.gate ? within : !stage.npcs.some(({ id }) => id === room.forms.waiting);
+  // She of the last room sits further off than can be seen from its door.
+  const fights = room.forms && stage.npcs.some(({ id }) => id !== room.forms.waiting && Object.values(room.forms).includes(id));
+  const started = room.gate ? within : known.fought || fights;
   if (started) {
     known.fought = true;
     ROOMS[name].turn(stage);
@@ -244,7 +247,14 @@ function turn(ctx, boss, skill, fight) {
   }
   if (answer(sdk.client, theatre)) return;
   // Whoever leads goes first, once everyone is there; the others are told to wait and try again.
-  const here = stage.players.filter((player) => rowsOf(room, { ...player, z: me.z })).length + 1;
+  // Without a barrier they gather before the host, where each of them sees the fight begin.
+  const gathered = (at) => room.gate ? rowsOf(room, { ...at, z: me.z }) : Stage.gap(at, room.landing) <= GATHER_TILES;
+  known.gathered ||= gathered(me);
+  if (!known.gathered) {
+    write.walk(room.landing.x, room.landing.y);
+    return;
+  }
+  const here = stage.players.filter(gathered).length + 1;
   if (here < partyNames(sdk.client, theatre).length && tick - known.since < LAST_TICKS) return;
   if (me.hitpoints < me.maxHitpoints * 0.75) Supplies.eat(sdk);
   if (room.gate) go(sdk.client, visit, fight, [theatre.barrier], room.gate, ["Pass"], tick);

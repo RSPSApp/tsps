@@ -95,6 +95,15 @@ function bossFight({ CacheDefinitions: cache }) {
           floor: Verzik.ARENA, landing: { x: Verzik.PHASE2_TILE.x, y: Verzik.PHASE2_TILE.y },
           pillars: { npc: Verzik.PILLAR_NPC.STANDING, falling: Verzik.PILLAR_NPC.COLLAPSING, size: Verzik.PILLAR_SIZE, tiles: Verzik.PILLARS.map(({ x, y }) => ({ x, y })) },
           blast: { animation: Verzik.ANIMATION.P1_BLAST, first: Verzik.P1.first, every: Verzik.P1.every, after: 2 },
+          // Off her throne: from each of her animations to her next attack, in ticks, and faster below `under` of her health. Whoever is beside her then is hit.
+          clock: {
+            flying: { gaps: { [Verzik.ANIMATION.P2_ATTACK]: Verzik.P2.every, [Verzik.ANIMATION.P2_BOUNCE]: Verzik.P2.every, [Verzik.ANIMATION.P2_HEAL]: Verzik.P2.afterMatomenos }, every: Verzik.P2.every },
+            spider: {
+              gaps: { ...Object.fromEntries([Verzik.ANIMATION.P3_MELEE, Verzik.ANIMATION.P3_MAGIC, Verzik.ANIMATION.P3_RANGED].map((id) => [id, Verzik.P3.every])),
+                [Verzik.ANIMATION.P3_WEBS]: Verzik.WEBS.next, [Verzik.ANIMATION.P3_DOTS]: Verzik.DOTS.next.normal },
+              every: Verzik.P3.every, faster: { under: Verzik.P3.enrageBelow, every: Verzik.P3.enraged },
+            },
+          },
           dawnbringer: ITEM.DAWNBRINGER,
           urn: Verzik.GRAPHIC.URN, purple: Verzik.GRAPHIC.PURPLE, blood: Verzik.GRAPHIC.BLOOD,
           call: { animation: Verzik.ANIMATION.P2_HEAL, ticks: Verzik.P2.shieldTicks },

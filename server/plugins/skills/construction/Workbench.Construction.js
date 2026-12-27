@@ -144,7 +144,7 @@ function workAtStool(player, bench) {
   const stool = stoolOf(bench);
   // Ours: a player who walked off while the nails went in, or whose stool someone else sits on, doesn't sit down.
   if (!stool || player.getMovementQueue().hasPendingWork() || !nextTo(player.getLocation(), stool.getLocation())
-    || [...seats.values()].some(other => other.stool === stool)) return;
+    || [...seats.values()].some(other => other.house === bench.house && other.stool.getLocation().equals(stool.getLocation()))) return;
   const poses = STOOLS.get(stool.getId());
   const target = { house: bench.house, stool, from: player.getLocation().clone(), poses, previousAnimation: player.getSkillAnimation() ?? 0 };
   seats.set(player, target);

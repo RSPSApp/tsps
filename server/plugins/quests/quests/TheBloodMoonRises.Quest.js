@@ -9125,6 +9125,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("npc-dialogue:hook", onStartHook);
   api.onCustomEvent("potions:area", handleVampyriumPotionArea);
   api.onCustomEvent("food:area", handleVampyriumPotionArea);
+  // "vampyrium:inside" { player, inside }: everywhere in_vampyrium is set, the siege hall too; food and potions have their own areas.
+  api.onCustomEvent("vampyrium:inside", request => { if (isInVampyriumRealm(request.player)) request.inside = true; });
   api.onWalkRoute(handleFinalDrakanDodgeRoute);
   api.onCustomEvent("npc-dialogue:action", onTranscriptAction);
   api.onCustomEvent("quest:stage-changed", syncHideoutIvan);

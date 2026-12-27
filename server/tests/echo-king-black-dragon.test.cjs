@@ -405,6 +405,14 @@ test("an Echo black dragon melees a player under it or within halberd range, wal
   session.ended = true;
 });
 
+test("the risen dragons melee as hard as an ordinary black dragon", () => {
+  const { session, npc } = fight();
+  npc.setHitpoints(420);
+  ticks(1);
+  assert.deepEqual(session.dragons.map((dragon) => dragon.getCurrentMaxHit(core.CombatType.MELEE)), [21, 21, 21, 21]);
+  session.ended = true;
+});
+
 test("a King killed by an attack in the air takes its living brood with it, so the next fight starts clean", () => {
   const { session, npc } = fight();
   npc.setHitpoints(420);

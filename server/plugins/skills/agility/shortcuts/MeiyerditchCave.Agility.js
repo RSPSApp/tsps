@@ -16,7 +16,8 @@
  *
  * - Below 93 Agility, the rubble still there (rsprox 227/910252, a Leagues world, Agility 43, ticks 1717-1721): +1
  *   faces the cave, +2 the box "You need an Agility level of 93 to do that.", so the level comes before the dead end.
- *   Recorded difference: here the box opens on +1, when every shortcut's refusal is answered.
+ *   Recorded differences: here the box opens on +1, when every shortcut's refusal is answered, and BUSY (12393), which
+ *   live holds while the box is up (also 227/01840 ticks 10947-10948), is not sent.
  *
  * Ours: the way back from the wall mirrors the recorded way (it was not recorded); the line for Darkness of Hallowvale,
  * which the Wiki asks for; and a dead end cut short (a death, a teleport) takes the overlay and the box down.

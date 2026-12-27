@@ -256,3 +256,11 @@ The agent MCP, with `::infhp`, `::quest desert_treasure_ii complete` and a whip:
 6. Leave, a logout inside and a death inside: the grave appears at 1117,3428.
 7. The tablet at 1116,3426 after the quest: Read opens 832; a kill and a death inside reach
    `data/saves/vardorvis-scoreboard.json`. `node --test tests/vardorvis-scoreboard.test.cjs`.
+
+## Bots
+
+`boss_fighter` with `boss: "vardorvis"` fights him by the facts in `Facts.Vardorvis.js` (`sdk.data.server.bossFight("Vardorvis")`):
+Protect from Melee throughout, Protect from Missiles as the head's shot lands, off the cracks before they erupt, out of an axe's
+lane from the tendril that is about to throw it (`sweeps`), and the spores of the strangle clicked away two a tick (`struggle`). It
+gets there by the ring of shadows, which is also its way out while the rocks are sealed. The expert kit (scythe, Torva) kills him in 10 of 10
+seeded fights, in 180 to 270 ticks; the average kit in about half, and the learner's is not enough for him.

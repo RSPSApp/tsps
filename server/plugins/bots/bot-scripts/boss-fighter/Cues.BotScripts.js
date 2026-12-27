@@ -113,7 +113,7 @@ const SHAPES = {
 };
 
 /** Adds what the client shows now to the memory and forgets what has landed. `me` and `bodies` (the boss) are for its wind-ups, `pools` the objects that hurt whoever stands on them, `bursters` the living helpers that burst by the player, `callers` the row that attacks one after another. */
-function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [], bursters = [], callers = [], shelter = null, covers = [], otherSign = false, blocked = () => false }, skill, random = Math.random) {
+function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [], bursters = [], callers = [], sweepers = [], shelter = null, covers = [], otherSign = false, blocked = () => false }, skill, random = Math.random) {
   memory.pools = new Set(pools.map(({ x, y }) => `${x},${y}`));
   const firstSight = (key) => {
     if (memory.seen.has(key)) return false;
@@ -225,6 +225,12 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (!me || distanceTo(me, npc, npc.size ?? 1).tiles > boss.burster.near || !firstSight(`b${npc.index}`)) continue;
     falls(tick, boss.burster.landsAfter, SHAPES.around({ corner: npc, size: npc.size ?? 1, length: boss.burster.length }));
   }
+  // One that throws a blade over the floor: every tile of its lane from when the blade gets there.
+  for (const npc of sweepers) {
+    if (!firstSight(`w${npc.index}`)) continue;
+    const sweep = boss.sweeps[npc.id];
+    for (const { tiles, after } of lane(boss, npc, sweep)) falls(tick, sweep.landsAfter + after, tiles, 1);
+  }
   memory.falling.push(...showers.values());
   for (const attack of memory.attacks) {
     if (attack.counted || attack.noticedAt > tick) continue;
@@ -244,6 +250,18 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   // What steps after the player is on a tile beside its last one next.
   if (boss.stalkers) for (const graphic of graphics) if (boss.stalkers[graphic.id] && tick - graphic.tick <= 1) for (const tile of tilesAround(graphic, 1)) memory.pools.add(tile);
   for (const [key, at] of memory.seen) if (tick - at > 30) memory.seen.delete(key);
+}
+
+/** Where a blade thrown over the middle of the floor (`sweeps`) is on each tick from the throw, `inset` tiles in from whoever throws it. */
+function lane({ floor }, npc, { size, inset, steps }) {
+  const middle = (size - 1) / 2;
+  const dx = Math.sign((floor.minX + floor.maxX) / 2 - npc.x - middle);
+  const dy = Math.sign((floor.minY + floor.maxY) / 2 - npc.y - middle);
+  let gone = inset;
+  return [0, ...steps].map((step, after) => {
+    gone += step;
+    return { after, tiles: bodyTiles({ x: npc.x + dx * gone, y: npc.y + dy * gone }, size) };
+  });
 }
 
 /** A cell that went up round the player (`cage`: the graphic on each of its walls): where it is open, and until when it stands. */

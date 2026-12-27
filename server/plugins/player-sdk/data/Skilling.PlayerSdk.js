@@ -93,7 +93,9 @@ class QueriesDataSkilling {
    * lands on, its south-west one, as a pool object does with `poolTiles`; `poolsMild`: a pool hurts less than what else comes down.
    * `phases`: it comes up in one of a few set `orders`, after the `opening` and before the `closing` one: each phase the `form`, where it is (`at`),
    * the south-west corners of the `clouds` it throws (`cloudTiles` wide) and the style it `turns` begin with; `rises` and `dives` are its animations.
-   * `teleport`: the player's own `item` that leads to the lair (its `option`, and the `tile` it lands on), and out of it while there is no exit.
+   * `teleport`: the player's own `item` that leads to the lair (its `option`, what to `pick` on its menu if it goes to several places, and the `tile` it lands on), and out of it while there is no exit.
+   * `sweeps`: by NPC id, helpers that throw a blade over the middle of the floor `landsAfter` ticks after they come up: it starts `inset` tiles in, is `size` wide and moves on by `steps`.
+   * `struggle`: an `interface` over the game that holds the player while bits of its `varp` are set: a click on the component of each frees them.
    * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
    * An exit that is `shut` opens only once the boss is dead.
    * `burster`: the helper (`npc`) that stops `near` the player and bursts `landsAfter` ticks later, `length` tiles round it.

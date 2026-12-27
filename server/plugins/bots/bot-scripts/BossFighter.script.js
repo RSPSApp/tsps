@@ -66,6 +66,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/jaltok-jad.json"),
   require("./boss-fighter/data/tzkal-zuk.json"),
   require("./boss-fighter/data/sol-heredit.json"),
+  require("./boss-fighter/data/vardorvis.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -194,7 +195,10 @@ async function teleportThere({ sdk }, { teleport }) {
   const item = teleport && read.getInventory().find((held) => held.name === teleport.item);
   if (!item || near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES)) return;
   write.useItem(item.slot, teleport.option);
-  for (let waited = 0; waited < TELEPORT_TICKS && !near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES); waited++) await actions.waitForTicks(1);
+  for (let waited = 0; waited < TELEPORT_TICKS && !near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES); waited++) {
+    Fight.pickTeleport({ client: { read, write } }, { teleport });
+    await actions.waitForTicks(1);
+  }
 }
 
 /** Asks whoever lets people in; one it has not met yet only talks at first (`greeting`). */

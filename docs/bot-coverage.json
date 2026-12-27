@@ -278,7 +278,8 @@
       "covers": [
         "Bosses/The Forgotten Four"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Vardorvis done (expert 10 of 10 seeds, tests in boss-fighter-bosses and boss-fighter-forgotten-four); Duke Sucellus, the Leviathan and the Whisperer to do. The row covers all four."
     },
     {
       "id": "gemstone-crab",

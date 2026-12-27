@@ -1,0 +1,8 @@
+{
+  "item": "Account types & game modes/PvP worlds",
+  "note": "2026-12-27, branch fix/energy-transfer-recent-combat: Energy Transfer is refused on a PvP world for 16 ticks after its target was attacked or attacked anyone (Wiki; the length and the line are ours). Verified by server/tests/lunar-spellbook.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/LunarSpells.ts",
+    "server/tests/lunar-spellbook.test.cjs"
+  ]
+}

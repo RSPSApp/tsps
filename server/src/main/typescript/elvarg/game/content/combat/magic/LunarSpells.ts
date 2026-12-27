@@ -22,6 +22,7 @@ import { ARCEUUS_LOCKED_MESSAGE, arceuusLocked, lockingQuest, spellbookOpen } fr
 import { DialogueOption } from "../../../model/dialogues/DialogueOption";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
+import { hasGlobalWorldTag } from "../../../definition/WorldDefinition";
 import { Wilderness } from "../../wilderness/Wilderness";
 import { AreaManager } from "../../../model/areas/AreaManager";
 
@@ -123,6 +124,8 @@ const HEAL_GROUP_COOLDOWN_TICKS = 150;
 const DREAM_HEAL_TICKS = 33;
 /** Energy Transfer costs the caster 10 Hitpoints (Wiki). */
 const ENERGY_TRANSFER_HITPOINTS = 10;
+/** Ticks in which a target counts as recently in combat on a PvP world (recentlyInCombat). */
+const PVP_WORLD_COMBAT_TICKS = 16;
 
 /**
  * Wiki (Dream Mentor, Rewards): the quest gives "the ability to use" these seven Lunar spells; the rest of the book
@@ -598,6 +601,11 @@ export class LunarSpells {
         // Wiki (Energy Transfer): it can't be cast in single-way combat PvP areas, nor from multi onto a player
         // standing in single-way Wilderness.
         if (key === "energy transfer" && (this.inSingleWayPvp(player) || this.inSingleWayPvp(target))) return false;
+        // Wiki (Energy Transfer, 22 November 2018): nor "on targets who have recently been in combat on PvP worlds".
+        if (key === "energy transfer" && hasGlobalWorldTag("pvp") && this.recentlyInCombat(target)) {
+            player.sendMessage("That player has been in combat too recently.");
+            return true;
+        }
         // Wiki (Vengeance Other): "unable to cast" it "in a single-combat area inside the Wilderness" (the house half
         // is Construction's spell-disabled hook). The Wilderness itself, levelled: not a PvP zone elsewhere.
         if (key === "vengeance other" && (this.singleWayByRule(player) || (this.inSingleWayPvp(player) &&
@@ -846,6 +854,15 @@ export class LunarSpells {
      */
     private static sameInstance(player: Player, target: any): boolean {
         return (player.getPrivateArea() ?? null) === (target.getPrivateArea?.() ?? null);
+    }
+
+    /**
+     * Attacked, or swung at anything, within the PvP worlds' own 16-tick combat window (Combat.pvpPjTimer). The Wiki gives
+     * no length, so the window and the line are ours.
+     */
+    private static recentlyInCombat(player: Player): boolean {
+        const combat = player.getCombat();
+        return Math.min(combat.ticksSinceAttacked(), combat.ticksSinceSwing()) < PVP_WORLD_COMBAT_TICKS;
     }
 
     /** Standing on single-way PvP ground (the Wilderness or another PvP zone, outside its safe spots). */

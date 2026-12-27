@@ -165,6 +165,42 @@ test("Energy Transfer is refused in single-way Wilderness, for the caster or the
   assert.deepEqual([player.hp, target.special], [89, 100], "both in multi: it works");
 });
 
+// Wiki (Energy Transfer, 22 November 2018): not "on targets who have recently been in combat on PvP worlds". The 16 ticks
+// are the PvP worlds' own combat window (ours).
+test("on a PvP world Energy Transfer is refused for 16 ticks after the target was attacked or attacked someone", (t) => {
+  const { World } = require("../dist/game/World");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { Location } = require("../dist/game/model/Location");
+  let cycle = 5000, pvp = true;
+  t.mock.method(World, "getProcessCycle", () => cycle);
+  t.mock.method(require("../dist/game/definition/WorldDefinition"), "hasGlobalWorldTag", (tag) => pvp && tag === "pvp");
+  const real = () => { const player = new Player(null); player.setLocation(new Location(3200, 3200, 0)); t.after(() => World.unregisterPlayerPosition(player)); return player; };
+  const cast = (combat, caster = {}) => {
+    const player = Object.assign(fighter(), caster), target = Object.assign(fighter({ special: 0, run: 5 }), { getCombat: () => combat });
+    castable(() => LunarSpells.handlePlayerTarget(player, target, "Energy Transfer"));
+    return { state: [player.hp, player.special, target.special, target.run], messages: player.messages };
+  };
+  const given = [89, 0, 100, 100], refused = [99, 100, 0, 5];
+  const attacked = real(), attacker = real();
+  assert.deepEqual(cast(attacked.getCombat()).state, given, "never in combat");
+  attacked.getCombat().setUnderAttack(attacker);
+  attacker.getCombat().lastSwingCycle = cycle; // what a swing notes
+  for (const [who, combat] of [["attacked", attacked.getCombat()], ["attacker", attacker.getCombat()]]) {
+    cycle = 5000;
+    const now = cast(combat);
+    assert.deepEqual(now.state, refused, `${who}: nothing paid or given`);
+    assert.deepEqual(now.messages, ["That player has been in combat too recently."]);
+    cycle = 5015;
+    assert.deepEqual(cast(combat).state, refused, `${who}: still on the 15th tick`);
+    cycle = 5016;
+    assert.deepEqual(cast(combat).state, given, `${who}: 16 ticks later`);
+  }
+  cycle = 5000;
+  assert.deepEqual(cast(real().getCombat(), { getCombat: () => attacker.getCombat() }).state, given, "the caster's own fight does not count");
+  pvp = false;
+  assert.deepEqual(cast(attacked.getCombat()).state, given, "other worlds have no such rule");
+});
+
 test("aid spells don't reach a duelist, and a duelist aids no one (the duel is the two duelists' alone)", () => {
   const spectator = fighter(), duelist = fighter({ hp: 50, special: 0, run: 5, dueling: true });
   assert.equal(LunarSpells.handlePlayerTarget(spectator, duelist, "Heal Other"), false);

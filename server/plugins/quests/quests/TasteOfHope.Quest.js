@@ -352,6 +352,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
   ]);
   const warningPending = new WeakSet();
   const flailPurchasePending = new WeakSet();
+  /** Said Yes with the coins and room: the player's "I'll take it." is followed by Vertida's item box, which hands the flail over (rsprox 1637 tick 2452). */
+  const flailBought = new WeakSet();
+  const FLAIL_BOX_STEP = "taste-of-hope:flail-bought";
+  const FLAIL_BOX_TEXT = "Vertida gives you an Ivandis Flail.";
   const lastImmuneMessage = new WeakMap();
   /** A hit rolled at a vampyre it can't harm -> what tells its player so once it lands. */
   const unharmed = new WeakMap();
@@ -954,15 +958,38 @@ module.exports = function registerTasteOfHopeQuest(api) {
     return player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() !== IVANDIS_FLAIL_ITEM_ID;
   }
 
-  /** The canonical purchase prompt's "Yes." is the only step that hands over a flail. */
+  /**
+   * The canonical purchase prompt's "Yes." checks the coins and the room; the flail and the coins move
+   * together with Vertida's item box, as live does (rsprox 1637 tick 2452: the inventory update arrives
+   * with the box, not at Yes on tick 2450).
+   */
   function buyAnotherFlail(player) {
+    flailBought.delete(player);
     if (!held(player, COINS_ITEM_ID, 20000)) {
       player.sendMessage("You need 20,000 coins to buy another flail.");
       return;
     }
-    if (!give(player, IVANDIS_FLAIL_ITEM_ID, 1)) return;
+    if (freeSlots(player) < 1) {
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    flailBought.add(player);
+  }
+
+  /**
+   * Vertida's item box: hands the flail over for 20,000 coins. Ours: if the coins or the room are gone since Yes,
+   * the talk closes with no box and no trade (no recording shows that case; it only stops a free flail).
+   */
+  function handOverFlail(event) {
+    const { player } = event;
+    if (!held(player, COINS_ITEM_ID, 20000) || freeSlots(player) < 1) {
+      event.end = true;
+      return;
+    }
     player.getInventory().deleteNumber(COINS_ITEM_ID, 20000);
-    narrate(player, ["You buy an Ivandis flail from Vertida."]);
+    player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);
+    event.text = FLAIL_BOX_TEXT;
+    event.box = { items: [IVANDIS_FLAIL_ITEM_ID] };
   }
 
   /** Answers Sins of the Father's question about the post-quest flail reclaim. */
@@ -1078,6 +1105,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const { player, stepId, kind } = event;
     if (!player || !stepId) return;
     if (IGNORED_ACTION_IDS.has(stepId)) return;
+    if (kind === "message" && stepId === FLAIL_BOX_STEP) {
+      handOverFlail(event);
+      return;
+    }
     switch (stepId) {
       case "O2i4uQ": // Garth's tale ends with Vanstrom and Ranis entering the theatre
         event.handled = true;
@@ -1169,6 +1200,18 @@ module.exports = function registerTasteOfHopeQuest(api) {
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
+    // Live shows the item box right after the player's line (rsprox 1637 ticks 2451-2452). The recording ends with
+    // the box still open (closed by a teleport at tick 2456), so the Wiki's "Here you go. Put it to good use" still
+    // follows it; `end` then drops the Wiki's full-inventory refusal, which belongs to the other branch.
+    if (text === "Sounds good to me. I'll take it." && VERTIDA_IDS.has(npcId) && flailBought.has(player)) {
+      flailBought.delete(player);
+      event.steps = [
+        { type: "message", id: FLAIL_BOX_STEP, text: FLAIL_BOX_TEXT },
+        { type: "line", speaker: "Vertida Sefalatis", text: "Here you go. Put it to good use", speaker_ids: [8220, 8221, 8222, 8223] },
+        { type: "end" },
+      ];
+      return;
+    }
     if (text.includes("He used us as bait")) {
       if (!SAFALAAN_IDS.has(npcId)) return;
       const stage = quest.getStage(player);

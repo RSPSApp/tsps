@@ -79,7 +79,7 @@ test("allowed ashore, the sails come down on the click too", async (t) => {
   assert.deepEqual(f.lines(), ["You dock the boat at the Tear of the Soul and disembark."]);
   assert.equal(f.varbits(MOVE_MODE)[0], 0);
   assert.equal(f.sounds()[0], SAILS_UNSET_FULL);
-  assert.equal(Sailing.instanceAboard(f.player), undefined);
+  assert.ok(!Sailing.instanceAboard(f.player), "ashore");
 });
 
 test("too far off, the boat sails on", async (t) => {

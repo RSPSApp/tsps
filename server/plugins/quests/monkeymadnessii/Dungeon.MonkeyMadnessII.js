@@ -128,6 +128,10 @@ const HANDHOLD_SOUNDS = [2450, 2459, 2460];
 const LEDGE_INTO = 753; // human_into_sidestepl
 const LEDGE_SOUND = 2451;
 const LOG_SOUND = 2470;
+// Recorded in rsprox 1002451: each of these crossings pays it as the player is let go, two ticks after the last move
+// (the pads a tick after the dive). The squeeze and a walk off a pillar pay nothing. Not recorded, so none is given:
+// the vines, the gaps and a failed crossing.
+const CROSSING_XP = 5;
 const SQUEEZE_IN = 746; // human_pipesqueeze
 const SQUEEZE_OUT = 748; // human_pipeunsqueeze
 const SQUEEZE_MESSAGE = "You squeeze through the narrow tunnel.";
@@ -172,6 +176,9 @@ function pillarSteps(to) {
   ];
 }
 
+// A jump onto a pillar holds the player for two more ticks and then pays.
+const pillarJumpSteps = (to) => [...pillarSteps(to), { wait: 2 }, { xp: CROSSING_XP }];
+
 // ticks 7-16: a step onto the support, then one exact move every 2 ticks facing the wall.
 function wallSteps(from, to, { face }) {
   const [first, ...rest] = line(from, to);
@@ -182,8 +189,9 @@ function wallSteps(from, to, { face }) {
       ...glide(tile, { speed: part === 0 ? [46, 60] : [34, 52], anim: HANDHOLDS[part], dir: WALL_SIDE[face] }),
       { sound: HANDHOLD_SOUNDS[part], delay: part === 1 ? 35 : 0 },
     );
-    if (index < rest.length - 1) steps.push({ wait: 2 });
+    steps.push({ wait: 2 });
   });
+  steps.push({ xp: CROSSING_XP });
   return steps;
 }
 
@@ -196,7 +204,7 @@ function ledgeSteps(from, to) {
     else if (index > 1) steps.push({ sound: LEDGE_SOUND, loops: 2 });
     steps.push({ wait: 2 });
   });
-  steps.push({ sound: LEDGE_SOUND, loops: 2 });
+  steps.push({ sound: LEDGE_SOUND, loops: 2 }, { xp: CROSSING_XP });
   return steps;
 }
 
@@ -208,6 +216,7 @@ function logSteps(from, to) {
     if (index === 0) steps.push({ sound: LOG_SOUND }, { wait: 2 });
     else steps.push({ wait: 1 }, { sound: LOG_SOUND }, { wait: 1 });
   });
+  steps.push({ xp: CROSSING_XP });
   return steps;
 }
 
@@ -255,6 +264,7 @@ function attach(api, { hasAccess, entry }) {
       { sound: PAD_SOUND, delay: 20 },
       { wait: 1 },
       collapse(tile),
+      { xp: CROSSING_XP },
       { wait: 1 },
       collapse(tile),
     ];
@@ -265,7 +275,7 @@ function attach(api, { hasAccess, entry }) {
     scale: { ids: [O.ROCKS_118, O.ROCKS_119], option: "Scale" },
     swing: { ids: [O.VINE_27], option: "Swing", steps: (from, to) => [{ move: to, anim: VINE_SWING }] },
     vine: { ids: [O.VINE_28], option: "Walk on", steps: walkSteps, render: LOG_WALK },
-    wall: { ids: [O.WALL_SUPPORT_4], option: "Climb", steps: wallSteps },
+    wall: { ids: [O.WALL_SUPPORT_4], option: "Climb", steps: wallSteps, keepAnimation: true },
     ledge: { ids: [O.ROCKY_LEDGE_4], option: "Walk-across", steps: ledgeSteps, render: LEDGE_WALK },
     pad: { ids: [O.PRESSURE_PAD_2], option: "Pass", steps: padSteps, keepAnimation: true },
     log: { ids: [O.LOG_BALANCE_24], option: "Walk-on", steps: logSteps, render: LOG_WALK },
@@ -402,7 +412,7 @@ function attach(api, { hasAccess, entry }) {
       player.sendMessage("You are too far away to jump to that pillar.");
       return;
     }
-    attempt(player, from, pillarSteps(to), { branch: branches.get(to.slice(0, 2).join(",")) });
+    attempt(player, from, pillarJumpSteps(to), { branch: branches.get(to.slice(0, 2).join(",")), keepAnimation: true });
   }
 
   function stepOffPillar(event) {

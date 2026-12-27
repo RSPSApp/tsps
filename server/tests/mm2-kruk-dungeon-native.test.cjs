@@ -298,6 +298,87 @@ test("Jump-on lands on the pillar with the spot jump on the click's tick", async
   assert.deepEqual(sounds(f, 2462), [[1, 15]]);
 });
 
+const agilityXp = (f) => f.player.getSkillManager().getExperience(h.core.Skill.AGILITY);
+
+/** Clicks, then plays `count` ticks one at a time: the ticks (1 is the click's) on which the player moved and was paid. */
+async function crossing(f, [id, x, y, action], count) {
+  const moved = [], paid = [];
+  let at = position(f).join(), xp = agilityXp(f);
+  for (let tick = 1; tick <= count; tick++) {
+    if (tick === 1) await click(f, id, x, y, action, 1);
+    else ticks(1);
+    if (position(f).join() !== at) moved.push(tick);
+    if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
+    at = position(f).join();
+    xp = agilityXp(f);
+  }
+  return { last: moved.at(-1), paid };
+}
+
+// rsprox 1002451: 5 XP as the player is let go. [name, start, click, ticks from the last move to the XP]
+for (const [name, at, option, after] of [
+  ["wall support", [2596, 9176, 1], [28756, 2599, 9176, "Climb"], 2], // ticks 16-18
+  ["rocky ledge", [2515, 9135, 1], [28757, 2516, 9135, "Walk-across"], 2], // tick 34, with the last scrape
+  ["pillar", [2529, 9140, 1], [28759, 2530, 9140, "Jump-on"], 2], // ticks 42-44
+  ["pressure pad", [2516, 9148, 1], [28758, 2517, 9148, "Pass"], 1], // ticks 105-106
+  ["log", [2560, 9156, 1], [28763, 2561, 9156, "Walk-on"], 2], // tick 138, a tick after the last creak
+]) {
+  test(`crossing the ${name} gives 5 Agility experience once, ${after} tick(s) after the last move`, async (t) => {
+    const f = actor(t, at);
+    t.mock.method(Math, "random", () => 0.5);
+    const { last, paid } = await crossing(f, option, 24);
+    assert.deepEqual(paid, [[last + after, 5]]);
+  });
+}
+
+test("the squeeze gives no Agility experience", async (t) => {
+  const f = actor(t, [2554, 9152, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  assert.deepEqual((await crossing(f, [28764, 2555, 9152, "Squeeze-through"], 8)).paid, []);
+  assert.deepEqual(position(f), [2558, 9152, 1]);
+});
+
+test("a failed crossing gives no Agility experience", async (t) => {
+  const f = actor(t, [2516, 9148, 1]);
+  t.mock.method(Math, "random", () => 0.001);
+  assert.deepEqual((await crossing(f, [28758, 2517, 9148, "Pass"], 8)).paid, []);
+  assert.deepEqual(position(f), [2319, 9147, 1]);
+});
+
+test("each jump from pillar to pillar pays, and stepping off one does not", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  const start = agilityXp(f);
+  await click(f, 28759, 2530, 9140, "Jump-on", 4);
+  await click(f, 28759, 2531, 9140, "Jump-on", 4);
+  assert.deepEqual(position(f), [2531, 9140, 1]);
+  assert.equal(agilityXp(f) - start, 10);
+  await click(f, 28759, 2530, 9140, "Jump-on", 4);
+  assert.equal(agilityXp(f) - start, 15);
+  await input(f, { type: "move", worldX: 2529, worldY: 9140, modifierFlags: 0, run: false }, 6);
+  assert.deepEqual(position(f), [2529, 9140, 1]);
+  assert.equal(agilityXp(f) - start, 15);
+});
+
+test("the jump's pose is not cut off as the player is let go", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 6);
+  assert.deepEqual(f.animations.map(a => a.id), [741]);
+});
+
+test("a logout on the ledge lands on the far bank and pays once", async (t) => {
+  const f = actor(t, [2515, 9135, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  const start = agilityXp(f);
+  await click(f, 28757, 2516, 9135, "Walk-across", 4);
+  assert.equal(agilityXp(f) - start, 0);
+  require("../plugins/skills/agility/ObstacleRunner.Agility").completeNow(f.player);
+  assert.deepEqual(position(f), [2520, 9135, 1]);
+  ticks(12);
+  assert.equal(agilityXp(f) - start, 5);
+});
+
 test("a second Unlock adds no second open chest, and the open chest leaves with its unlocker", async (t) => {
   const f = actor(t, [2652, 9163, 1]);
   const owned = () => h.core.World.getObjects().filter(o => o.getOwner?.() === f.player);

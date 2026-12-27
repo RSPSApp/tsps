@@ -52,6 +52,16 @@ Ours: each guard's stretch and the three ticks at its ends; the sight, which is 
 the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
 safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
 
+### Agility experience in Kruk's Dungeon
+
+rsprox captures (recording 1002451, rev 241, main world, ticks 9-147): the wall support, the rocky ledge, each
+jump onto a pillar, the pressure pad and the log each give 5 Agility experience. It comes as the player is let
+go, two ticks after the last move (the pads: one tick after the dive). The squeeze (ticks 116-118) gives none,
+and neither does walking off the last pillar (ticks 99-105). The Wiki has no figure for any of them.
+
+Not recorded, so they give nothing here: the vines (swing and walk-on), the gaps, the slopes of the tank route,
+the monkeybars and a failed crossing.
+
 ### Kruk's form and Glough's laboratory (Chapter III)
 
 The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).

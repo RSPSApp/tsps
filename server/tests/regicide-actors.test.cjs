@@ -57,6 +57,23 @@ test("a second click while Idris dies cannot summon another pair of scouts", asy
   }
 });
 
+test("removing a scout retires the pair and its dialogue", async (t) => {
+  const f = await challenge(t);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  until(f, () => h.shown(f));
+  assert.equal(elves(f).length, 2);
+  h.core.World.getNpcs().remove(elves(f)[0]);
+  h.ticks(f, 3);
+  assert.equal(elves(f).length, 0);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 2);
+  move(f, AT.varrock);
+  h.ticks(f, 2);
+  move(f, AT.cave);
+  until(f, () => h.shown(f)?.npcId === NPC.IDRIS, 50);
+});
+
 for (const exit of ["road", "message"]) test(`Arianwyn rechecks the ${exit} behind a make menu`, async (t) => {
   const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
   const enter = () => f.connection.dispatch([{ type: "move", worldX: 2599, worldY: 3297, modifierFlags: 0, run: false }]);
@@ -81,4 +98,32 @@ for (const exit of ["road", "message"]) test(`Arianwyn rechecks the ${exit} behi
   }
   await enter();
   until(f, () => h.shown(f)?.npcId === NPC.ARIANWYN);
+});
+
+// ---- somebody else -------------------------------------------------------------------------------
+test("another player at the same places: each has their own scene, and a click on the other's does nothing", async (t) => {
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  h.tick(f);
+  await f.connection.dispatch([{ type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false }]);
+  until(f, () => h.shown(f));
+  const other = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] }), [hers] = mine(f, NPC.ARIANWYN);
+  move(other, [2602, 3298, 0]);
+  await other.connection.dispatch([{ type: "npc_option", index: hers.getIndex(), clickType: 1 }]);
+  h.ticks(other, 6);
+  assert.equal(h.shown(other)?.npcId, undefined, "not theirs to talk to");
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human/, "and the first one's talk stays");
+  await other.connection.dispatch([{ type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false }]);
+  until(other, () => h.shown(other));
+  assert.equal(mine(other, NPC.ARIANWYN).length, 1, "their own Arianwyn");
+  assert.equal(mine(f, NPC.ARIANWYN)[0], hers);
+  logout(other);
+  assert.equal(mine(f, NPC.ARIANWYN).length, 1, "one leaving takes only their own");
+
+  const a = actor(t, "cave", { stage: 2, bits: DOWN_WELL }), b = actor(t, "cave", { stage: 2, bits: DOWN_WELL });
+  login(a);
+  until(a, () => h.shown(a), 45);
+  await b.connection.dispatch([{ type: "npc_option", index: mine(a, NPC.IDRIS)[0].getIndex(), clickType: 1 }]);
+  h.ticks(b, 5);
+  assert.equal(h.shown(b), null);
+  assert.equal(h.stage(a), 2);
 });

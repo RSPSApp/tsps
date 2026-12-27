@@ -101,6 +101,7 @@ module.exports = function createGuard(api) {
    */
   function play(player, npcId, variant, { select, npc = null, then } = {}) {
     const talk = begin(player);
+    talk.npc = npc;
     // The last step ends the talk itself: the transcript's own end would close every interface the player has open.
     const finish = { type: "play", play: () => { end(player, talk, then); return []; } };
     const request = {
@@ -165,5 +166,10 @@ module.exports = function createGuard(api) {
   api.onCustomEvent("interface:opened", windowOpened);
   api.onCustomEvent("player:input", answered);
 
-  return { play, showBox, talking, ownBox, clear, room, close: (player, owner) => shut(player, { owner }) };
+  function retire(player, actors) {
+    const talk = talks.get(player);
+    if (talk?.npc && actors.includes(talk.npc)) end(player, talk);
+  }
+
+  return { retire, play, showBox, talking, ownBox, clear, room, close: (player, owner) => shut(player, { owner }) };
 };

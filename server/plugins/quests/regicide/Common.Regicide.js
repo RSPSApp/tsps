@@ -302,10 +302,9 @@ function createCommon(api) {
   function fade(player, values, { close } = {}) {
     const sender = player.getPacketSender();
     const mount = sender.mountSubInterface(ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: values }] });
-    if (close) later(player, close, () => closeFade(player));
+    if (close) later(player, close, () => sender.closeSubInterfaceMount(mount));
     return mount;
   }
-  const closeFade = (player) => player.getPacketSender().closeSubInterface(ATMOSPHERE_UID);
   const minimap = (player, off) => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, off ? 2 : 0);
   /**
    * Walks an NPC along `tiles` step by step (straight segments, as the capture's walks go). Scripted walks
@@ -335,7 +334,7 @@ function createCommon(api) {
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
     has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
     guard, mesbox, itemBox,
-    later, present, whenClear, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
+    later, present, whenClear, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, minimap, run, questComplete, walkNpc,
   };
 }
 

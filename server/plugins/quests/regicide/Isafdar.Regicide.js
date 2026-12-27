@@ -108,7 +108,18 @@ function register(api, common, talk) {
   const stage = (player) => common.stage(player);
   const agility = (player) => player.getSkillManager().getCurrentLevel(Skill.AGILITY);
   const xy = (location) => [location.x ?? location.getX(), location.y ?? location.getY(), location.z ?? location.getZ?.() ?? 0];
-  const statement = (player, text, canContinue) => StatementDialogue.send(player, text, canContinue);
+  function journey(player, text) {
+    const owner = {}, sender = player.getPacketSender();
+    return {
+      show: () => {
+        if (common.guard.clear(player)) sender.withChatboxOwner(owner, () => StatementDialogue.send(player, text, false));
+      },
+      settle: () => {
+        if (common.guard.room(player, owner)) common.mesbox(player, text);
+        else common.guard.close(player, owner);
+      },
+    };
+  }
   const areaSound = (id, [x, y, z], radius = 5) => api.core.Sounds?.playAreaSound?.({ soundId: id, x, y, level: z, radius });
 
   // ---- the well and the cave exit ------------------------------------------------------------
@@ -116,12 +127,14 @@ function register(api, common, talk) {
   const EXIT_TEXT = "You exit the cave...";
 
   function travelWell(player) {
+    const box = journey(player, WELL_TEXT);
+    let portal;
     const sender = player.getPacketSender();
     common.later(player, 1, () => {
       if (stage(player) >= STAGE.STARTED) common.setFlag(player, "DOWN_WELL");
       common.minimap(player, true);
-      statement(player, WELL_TEXT, false);
-      sender.mountSubInterface(ATMOSPHERE_UID, PORTAL.OVERLAY, 1, { postScripts: [{
+      box.show();
+      portal = sender.mountSubInterface(ATMOSPHERE_UID, PORTAL.OVERLAY, 1, { postScripts: [{
         scriptId: PORTAL.OPEN_SCRIPT,
         args: [(PORTAL.OVERLAY << 16) | 1, (PORTAL.OVERLAY << 16) | 2, PORTAL.MODEL, PORTAL.COLOUR, -1, -1],
       }] });
@@ -136,14 +149,15 @@ function register(api, common, talk) {
       sender.sendClientScript(PORTAL.REMOVE_SCRIPT, (PORTAL.OVERLAY << 16) | 1, (PORTAL.OVERLAY << 16) | 2, -1, -1);
     });
     common.later(player, 4, () => {
-      sender.closeSubInterface(ATMOSPHERE_UID);
+      if (portal) sender.closeSubInterfaceMount(portal);
       common.busy(player, false);
-      common.mesbox(player, WELL_TEXT);
+      box.settle();
     });
   }
 
   function leaveCave(player) {
-    statement(player, EXIT_TEXT, false);
+    const box = journey(player, EXIT_TEXT);
+    box.show();
     common.run(player, [
       { anim: SEQ.LONGCRAWL },
       { run: () => common.fade(player, FADE.TO_BLACK) },
@@ -154,7 +168,7 @@ function register(api, common, talk) {
       { wait: 2 },
       { run: () => {
         common.fade(player, FADE.FROM_BLACK, { close: 2 });
-        common.mesbox(player, EXIT_TEXT);
+        box.settle();
         common.later(player, IDRIS_DELAY, () => meetIdris(player));
       } },
     ], { busyVarbit: true });
@@ -172,8 +186,9 @@ function register(api, common, talk) {
   function removeElves(player) {
     const out = elves.get(player);
     if (!out) return;
-    for (const npc of Object.values(out)) if (npc) api.removeNpc(npc);
     elves.delete(player);
+    common.guard.retire(player, Object.values(out));
+    for (const npc of Object.values(out)) if (npc?.isRegistered()) api.removeNpc(npc);
   }
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
@@ -245,8 +260,8 @@ function register(api, common, talk) {
     const morvran = spawn(player, NPC.MORVRAN, [px + 1, py + 5, 0]);
     Object.assign(out, { essyllt, morvran });
     if (!essyllt || !morvran) return removeElves(player);
-    if (essyllt) shoot(essyllt, idris, 66);
-    if (morvran) shoot(morvran, idris, 71);
+    shoot(essyllt, idris, 66);
+    shoot(morvran, idris, 71);
     common.later(player, 1, () => {
       if (elves.get(player) !== out) return;
       idris.addTickHit(new HitDamage(28, HitMask.RED));

@@ -101,3 +101,17 @@ for (const full of [false, true]) test(`Close on the still preserves a covering 
     assert.equal(count(f, ITEM.NAPHTHA), Number(full), name);
   }
 });
+
+test("the cave arrival and its fade leave a replacement menu and overlay alone", async (t) => {
+  const f = actor(t, "inCave", { stage: 2 });
+  await click(f, [4007, 2312, 9623]);
+  until(f, () => tile(f)[1] === 3216);
+  const [open, up] = COVER["a make menu"];
+  await open(f);
+  h.ticks(f, 2);
+  const target = (161 << 16) | 1;
+  const other = sender(f).mountSubInterface(target, 94, 1);
+  h.ticks(f, 5);
+  assert.ok(up(f));
+  assert.equal(sender(f).getSubInterfaceAt(target), other);
+});

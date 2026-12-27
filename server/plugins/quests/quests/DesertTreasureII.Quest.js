@@ -1456,7 +1456,7 @@ module.exports = function registerDesertTreasureII(api) {
     postLeave(mobile, logout) {
       if (mobile === this.questPlayer) {
         ghorrock.dusk(mobile, false);
-        if (!logout) dropBossBar(mobile, N.DUKE_SUCELLUS_6, N.DUKE_SUCELLUS_7);
+        dropBossBar(mobile, N.DUKE_SUCELLUS_6, N.DUKE_SUCELLUS_7);
         api.emitCustomEvent("dt2:sucellus-prison-leave", { player: mobile, area: this });
       }
       super.postLeave(mobile, logout);

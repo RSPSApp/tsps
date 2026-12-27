@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/special-last-ammo.test.cjs
 // A shooting special is paid like an ordinary shot: on its firing tick, but after its hits are rolled. The last two
 // dragon knives, or the last bolt, arrow or javelin, roll as they do from a full stack, keep their poison, and fall
-// under the target when the hit lands. A shot from Dizana's quiver is paid the same way, and so is the Eye of Ayak's
-// special, from its charges.
+// under the target when the hit lands. A shot from Dizana's quiver is paid the same way, and so is the special of the
+// Eye of Ayak and of Zorya's tome, from their charges.
 // Every plugin loaded, two players who logged in, their clicks as client messages, real World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -17,6 +17,7 @@ const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
+const Zorya = require("../plugins/items/ZoryasTome.plugin");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const WILDERNESS = [3100, 3580];
@@ -338,4 +339,64 @@ test("the Eye of Ayak's special from its last charge rolls as from a full staff"
   assert.ok(full.roll.attacks.length > 0 && full.roll.maxima.length > 0);
   assert.deepEqual(last.roll, full.roll);
   assert.deepEqual([full.left, last.left], [[I.EYE_OF_AYAK, 99], [I.EYE_OF_AYAK_UNCHARGED_, 0]], "one charge each, on the firing tick");
+});
+
+/** A cast of Zorya's tome at a monster, from a tome with this many charges, with its special armed or not. */
+function tomeCast(t, charges, armed) {
+  const [x, y] = [WILDERNESS[0], WILDERNESS[1] + 8 * (next / 2)];
+  const { player, connection } = enter(t, [x, y]);
+  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevels(core.Skill.MAGIC, 99, false);
+  const npc = core.NPC.create(core.NpcIdentifiers.HILL_GIANT, new core.Location(x + 4, y, 0));
+  npc.setHitpoints(500);
+  World.getNpcs().add(npc);
+  t.after(() => World.getNpcs().remove(npc));
+  const tome = new core.Item(I.ZORYAS_TOME, 1);
+  tome.setMetaValue("zoryas-tome-charges", charges);
+  player.getInventory().setItem(0, tome);
+  connection.dispatch([{ type: "inventory_action", slot: 0, itemId: I.ZORYAS_TOME, widgetId: core.Inventory.INTERFACE_ID, option: "Wield" }]);
+  World.process();
+  player.setSpecialPercentage(100);
+
+  queued.length = 0;
+  const attacks = [], maxima = [];
+  PM.createApi(`TomeRolls${next}`).onCustomEvent("combat:accuracy-rolled", (roll) => { if (roll.attacker === player) attacks.push(roll.attack); });
+  const bounds = core.DamageFormulas.sourceHitBounds;
+  t.mock.method(core.DamageFormulas, "sourceHitBounds", function (...args) {
+    const result = bounds.apply(this, args);
+    if (args[0] === player) maxima.push(result.maximum);
+    return result;
+  });
+  t.mock.method(Math, "random", () => 0.5);
+  const clicks = [{ type: "npc_option", index: npc.getIndex(), clickType: 2 }];
+  if (armed) clicks.unshift({ type: "widget_action", widgetId: specialOrb, groupId: specialOrb >>> 16, childId: specialOrb & 0xffff, buttonNum: 1 });
+  connection.dispatch(clicks);
+  for (let tick = 0; tick < 5 && queued.length === 0; tick++) World.process();
+  const hits = queued.filter((hit) => hit.getAttacker() === player), weapon = player.getEquipment().get(core.Equipment.WEAPON_SLOT);
+  const cast = {
+    roll: { attack: attacks[0], maximum: maxima[0], special: hits.map((hit) => hit.isSpecialAttack()), energy: player.getSpecialPercentage() },
+    left: [weapon.getId(), Number(weapon.getMetaValue("zoryas-tome-charges")) || 0],
+  };
+  // The buff a landed special starts is read as the hit lands; the later ticks only let it.
+  let buff = 0;
+  for (let tick = 0; tick < 8; tick++) { World.process(); buff = Math.max(buff, Zorya._test.buffAttacks(player)); }
+  t.mock.restoreAll();
+  return { ...cast, buff };
+}
+
+test("Zorya's flow from the last charge rolls, pays and buffs as from a full tome", (t) => {
+  const full = tomeCast(t, 100, true), last = tomeCast(t, 1, true);
+  assert.deepEqual([full.roll.special, full.roll.energy], [[true], 50]);
+  assert.ok(full.roll.attack > 0 && full.roll.maximum > 0);
+  assert.deepEqual(last.roll, full.roll);
+  assert.deepEqual([full.left, last.left], [[I.ZORYAS_TOME, 99], [I.ZORYAS_TOME_UNCHARGED_, 0]], "one charge each, on the firing tick");
+  // The full tome goes on casting and uses some of its buff before it is read; the emptied one keeps all of it.
+  assert.ok(full.buff > 0, "a landed special buffs the next attacks");
+  assert.deepEqual(last.buff, Zorya._test.BUFF_ATTACKS);
+});
+
+test("an ordinary cast from the last charge is the same as from a full tome, and takes the charge on its tick", (t) => {
+  const full = tomeCast(t, 100, false), last = tomeCast(t, 1, false);
+  assert.deepEqual([full.roll.special, full.roll.energy], [[false], 100]);
+  assert.deepEqual(last.roll, full.roll);
+  assert.deepEqual([full.left, last.left], [[I.ZORYAS_TOME, 99], [I.ZORYAS_TOME_UNCHARGED_, 0]]);
 });

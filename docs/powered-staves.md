@@ -1,7 +1,7 @@
 # Powered staves
 
 Powered staves cast a built-in spell, and nothing else, whatever is selected or autocast. Each cast
-spends a charge, and an emptied staff turns into its uncharged version.
+spends a charge, and an emptied staff turns into its uncharged version. A staff's special (the Eye of Ayak's) and Zorya's tome's special take that charge once the hit is rolled, so the special from the last charge is a full one.
 
 `server/plugins/items/PoweredStaff.js` holds what they share: the built-in spell, the combat method
 (attack speed, range, Longrange's 2 extra tiles, charge use, the special step-aside) and charge

@@ -94,7 +94,8 @@ too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empt
 or basement plot, stays a doorway. A garden's door space facing an indoor wall is not drawn as a
 wall: that would sit a second wall in front of the room's solid wall. Outside building mode a
 chapel window space is the house style's window, or that style's wall when the room across it is
-indoors. Built chapel glass replaces that loc. Deleting the window space left a hole in the wall.
+indoors. That drawn window or wall blocks movement across the edge. Built chapel glass replaces
+that loc. Deleting the window space left a hole in the wall.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages

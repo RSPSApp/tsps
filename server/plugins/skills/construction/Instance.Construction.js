@@ -710,10 +710,15 @@ class PlayerHouseInstance extends PrivateArea {
             if (Data.hotspotIn(room.roomKey, hotspot.id)?.key === "WINDOW") {
               if (!buildingMode) {
                 const style = Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)];
+                const face = (hotspot.face + room.rotation) & 3;
+                // The chapel template leaves these edges open. The drawn window or wall is what closes them.
+                const windowId = this.windowWalled(x, y, plane, local.x, local.y) ? style.wall : style.window;
                 player.getSession().sendClientPacket(encodeLocAddChange(
-                  this.windowWalled(x, y, plane, local.x, local.y) ? style.wall : style.window,
-                  worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3,
+                  windowId, worldX, worldY, plane, hotspot.type, face,
                 ));
+                const drawn = new GameObject(windowId, new Location(worldX, worldY, plane), hotspot.type, face, this);
+                RegionManager.addObjectClipping(drawn);
+                this.closedWalls.push(drawn);
               }
               continue;
             }

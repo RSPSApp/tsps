@@ -107,6 +107,31 @@ test("an empty chapel window facing a garden is the style window, and one facing
     assert.equal(gardenSide?.id, style.window);
     const roomSide = lastAdd(adds, chapel.getX() + 7, chapel.getY() + localY, chapel.getZ());
     assert.equal(roomSide?.id, style.wall);
+    const gardenX = chapel.getX();
+    const gardenY = chapel.getY() + localY;
+    const plane = chapel.getZ();
+    assert.equal(core.RegionManager.canMove(gardenX, gardenY, gardenX - 1, gardenY, plane, 1, 1, house), false);
+    assert.equal(core.RegionManager.canMove(gardenX - 1, gardenY, gardenX, gardenY, plane, 1, 1, house), false);
+  }
+});
+
+test("a style wall drawn on a chapel window facing an indoor window blocks the edge", (t) => {
+  const save = Instance.createDefaultHouseSave();
+  // Style 12's kitchen windows line up with the chapel windows, so the kitchen does not close the edge.
+  save.style = 12;
+  save.rooms[1][5][5] = { roomKey: "CHAPEL", rotation: 0, furniture: {} };
+  save.rooms[1][6][5] = { roomKey: "KITCHEN", rotation: 0, furniture: {} };
+  const { house, packets } = owner(t, save);
+  const style = Estate.HOUSE_STYLES[12];
+  const chapel = house.roomCorner({ plane: 1, x: 5, y: 5 });
+  const adds = locAdds(packets);
+  for (const localY of [2, 5]) {
+    const roomX = chapel.getX() + 7;
+    const roomY = chapel.getY() + localY;
+    const plane = chapel.getZ();
+    assert.equal(lastAdd(adds, roomX, roomY, plane)?.id, style.wall);
+    assert.equal(core.RegionManager.canMove(roomX, roomY, roomX + 1, roomY, plane, 1, 1, house), false);
+    assert.equal(core.RegionManager.canMove(roomX + 1, roomY, roomX, roomY, plane, 1, 1, house), false);
   }
 });
 
@@ -128,6 +153,7 @@ test("built chapel glass still draws on a window that faces a garden", (t) => {
   const glass = Data.BUILDABLE_BY_KEY.get("STAINED_GLASS").objectIds[variant];
   assert.equal(house.furnitureObjects.some(object => object.getId() === glass && object.getLocation().getX() === gardenWindow.x), true);
   assert.equal(house.furnitureObjects.some(object => object.getId() === glass && object.getLocation().getX() === roomWindow.x), false);
+  assert.equal(core.RegionManager.canMove(gardenWindow.x, gardenWindow.y, gardenWindow.x - 1, gardenWindow.y, gardenWindow.plane, 1, 1, house), false);
 });
 
 test("a superior garden beside a solid wall does not add a wall on the garden", (t) => {

@@ -70,9 +70,15 @@
  *    is "usable only within the Goblin Cave and Goblin Temple": ours refuses it elsewhere without a message (none is
  *    recorded). The player's own chathead is titled with the goblin name in goblin-form talks in the cave and temple,
  *    the only places live shows it (217:4 "Wormnose": the guards 980, Bighead 1088-1238, the crypt 1920; not with
- *    Zanik at 1037); the head stays the player's own. Not done: putting something on and teleporting in the temple
- *    end the form and throw the player out ("You are caught and thrown out of the Goblin Temple.", 1694 tick 1282
- *    after a house-portal teleport, 1702 tick 4552).
+ *    Zanik at 1037); the head stays the player's own. Putting something on in the temple ends the form at once
+ *    and throws the player out three ticks later ("You are caught and thrown out of the Goblin Temple.", 1702 ticks
+ *    4552-4558); a teleport is called off and does the same, the form ending with the throw-out (1694 ticks 1279-1285,
+ *    a house-portal teleport). Ours: only a player in goblin form is caught (both recordings are); goblin mail is let
+ *    on (the enclave guards ask for it); the called-off teleport plays nothing; both boxes stay open for a click (1702
+ *    keeps them open; in 1694 each is closed again on the tick it opens, 1282 and 1285, likely by the house teleport's
+ *    own interface close). In the crypt, putting something on only ends the form, with no throw-out (Wiki quest page:
+ *    "prepare for battle by equipping weapons and armour; you will change from goblin to human"; no recording puts
+ *    anything on there); a teleport from the crypt is still caught and thrown out.
  *  - Goblin names (Wiki: Goblin name, a prefix and a body part, 31 x 32): each "Is it [goblin name]?" of the guards
  *    is a new guess, "No. You guess again." guesses again over the same options, and "Yes, me <name>." keeps the
  *    name for every later "[goblin name]" (1694 ticks 977-982: Wormnose). Ours: a player never named (a save from
@@ -2194,6 +2200,70 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     });
   }
 
+  const TEMPLE_THROW_OUT_TEXT = "You are caught and thrown out of the Goblin Temple.";
+  const GOBLIN_MAIL_IDS = new Set(Object.entries(ItemIdentifiers)
+    .filter(([name]) => /^(?:[A-Z]+_)?GOBLIN_MAIL$/.test(name)).map(([, id]) => id));
+  /** Players between being caught in the temple and landing at the foot of its stairs. */
+  const caughtInTemple = new WeakSet();
+
+  const goblinInTemple = (player) => hasBit(player, BIT_GOBLIN_FORM) && tileInZone(player.getLocation(), TEMPLE_ZONE);
+
+  /**
+   * rsprox 1702 tick 4552: an amulet put on ends the form there and then; the throw-out follows at 4555.
+   * Ours: in the crypt the form only ends (Wiki: "equipping weapons and armour; you will change from goblin to human").
+   */
+  function catchWearingInTemple({ player, equipped, itemId }) {
+    if (!equipped || GOBLIN_MAIL_IDS.has(itemId) || !goblinInTemple(player)) return;
+    revertGoblinForm(player);
+    if (tileInZone(player.getLocation(), CRYPT_ZONE)) return;
+    catchInTemple(player);
+  }
+
+  /** rsprox 1694 ticks 1279-1282: the house-portal teleport never happens; the throw-out ends the form at 1282. */
+  function refuseTempleTeleport(event) {
+    if (!goblinInTemple(event.player)) return;
+    event.allow = false;
+    catchInTemple(event.player);
+  }
+
+  function catchInTemple(player) {
+    if (caughtInTemple.has(player)) return;
+    caughtInTemple.add(player);
+    Scenes.later(player, 3, () => throwOutOfTemple(player));
+  }
+
+  /** As the enclave's throw-out: the line over a fade out, the foot of the stairs two ticks later, then the line again. */
+  function throwOutOfTemple(player) {
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    const release = () => {
+      caughtInTemple.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+    };
+    if (!tileInZone(player.getLocation(), TEMPLE_ZONE) || player.isDyingReturn()) {
+      release();
+      return;
+    }
+    setGoblinForm(player, false);
+    player.getDialogueManager().reset();
+    player.getMovementQueue().reset().setBlockMovement(true);
+    StatementDialogue.send(player, TEMPLE_THROW_OUT_TEXT, false);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => {
+      if (!tileInZone(player.getLocation(), TEMPLE_ZONE) || player.isDyingReturn()) {
+        release();
+        Scenes.closeFade(player);
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
+      teleport(player, TEMPLE_STAIRS_TILE);
+      Scenes.later(player, 1, () => {
+        release();
+        Scenes.fade(player, false);
+        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, TEMPLE_THROW_OUT_TEXT)));
+      });
+    });
+  }
+
   function pickpocketPriest(player, npcId) {
     const tribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (tribe === undefined || !questActive(player) || quest.getStage(player) < STAGE_KEYS) return;
@@ -3020,6 +3090,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     // One who leaves the game before the throw-out is done comes back outside the enclave.
     const tribe = trespassedTribe(player);
     if (tribe !== -1) teleport(player, TRIBE_GUARD_PASS[tribe].from);
+    else if (caughtInTemple.has(player) && tileInZone(player.getLocation(), TEMPLE_ZONE)) teleport(player, TEMPLE_STAIRS_TILE);
+    caughtInTemple.delete(player);
     finishGuardPass(player);
     finishCutscene(player);
     machinePower.delete(player);
@@ -3216,6 +3288,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onZoneEnter(MINE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(CITY_ZONE, handleQuestZoneEnter);
   api.onCustomEvent("equipment:changed", checkEnclaveMail);
+  api.onCustomEvent("equipment:changed", catchWearingInTemple);
+  api.onCanTeleport(refuseTempleTeleport);
   for (const zone of TRIBE_ENCLAVE_ZONES) api.onZoneEnter(zone, checkEnclaveMail);
   api.onZoneEnter(TEMPLE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);

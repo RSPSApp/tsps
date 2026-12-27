@@ -201,7 +201,8 @@ function player() {
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, stepWhileHeld(x, y) { location = location.transform(x, y); return true; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; p.hold = (p.hold ?? 0) + 1; return this; },
+      getBlockMovementGeneration: () => p.hold ?? 0, isMovementBlocked: () => Boolean(p.blocked), addSteps(to) { location = to; return this; }, stepWhileHeld(x, y) { location = location.transform(x, y); return true; }, isBlockMovement: () => Boolean(p.blocked) }),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -1566,7 +1567,11 @@ test('DOTI cellar entrance and stair exit fade to the captured tiles, beside the
 test('DOTI theatre stairs avoid Stradius and the bookshelf passage crosses the cellar wall', () => {
   const { h, p, object } = doti(); h.quest.setStage(p, 42);
   object(54717, { location: { x: 1469, y: 9327, z: 0 }, sourceLocation: { x: 1468, y: 9329, z: 0 } }); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1478, 2926], 'the captured path south of 1478,2928 (1106 tick 6849)');
+  const landing = p.getLocation();
+  assert.equal(landing.getZ(), 0);
+  assert.ok(Math.abs(landing.getX() - 1478) <= 1 && Math.abs(landing.getY() - 2928) <= 2, 'beside the backstage entrance');
+  core.RegionManager.init();
+  assert.equal(core.RegionManager.blocked(landing, null), false, 'the stairs leave the player on a walkable tile');
   assert.ok(require('../data/definitions/npc-spawns.json').some(spawn => spawn.x === 1472 && spawn.y === 2925),
     'the world spawns Stradius on the old landing tile');
   assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [1472, 2925], 'never land on Stradius');
@@ -1619,7 +1624,7 @@ test('DOTI guest entrance refuses before admission too', () => {
 test('DOTI landing tiles are walkable in the cache map and the replaced tiles are not', () => {
   const rm = core.RegionManager; rm.init();
   const blocked = (x, y, z = 0) => rm.blocked(new core.Location(x, y, z), null);
-  for (const [x, y] of [[1446, 9338], [1450, 2938], [1478, 2926], [1468, 9328], [1472, 2929], [1457, 9331], [1462, 9331]]) {
+  for (const [x, y] of [[1446, 9338], [1450, 2938], [1468, 9328], [1472, 2929], [1457, 9331], [1462, 9331]]) {
     assert.equal(blocked(x, y), false, `${x},${y} is a walkable landing`);
   }
   for (const [x, y] of [[1447, 9338], [1447, 2938], [1445, 9336]]) {

@@ -2085,6 +2085,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handlePirateFoodItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    // Mixing needs four ingredients, but only two were selected. Keep first-free placement for the product.
+    const inventory = player.getInventory();
+    const takeIngredient = (id) => {
+      const slot = event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : undefined;
+      if (slot === undefined) inventory.deleteNumber(id, 1);
+      else inventory.deleteAtSlot(slot, 1);
+    };
     // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
     // knife is still the breadcrumbs' own, with Murphy's line.
     if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
@@ -2102,8 +2109,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(ingredient, 1);
-      player.getInventory().adds(output, 1);
+      takeIngredient(ingredient);
+      inventory.adds(output, 1);
       const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
       if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
@@ -2122,8 +2129,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         player.sendMessage("The recipe calls for ground cod, ground kelp, ground giant crab meat and breadcrumbs.");
         return;
       }
-      for (const id of pieces) player.getInventory().deleteNumber(id, 1);
-      player.getInventory().adds(ItemIdentifiers.RAW_FISHCAKE, 1);
+      for (const id of pieces) takeIngredient(id);
+      inventory.adds(ItemIdentifiers.RAW_FISHCAKE, 1);
       const { startTranscript } = require("../QuestRuntime");
       startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-combining-the-ingredients");
     }

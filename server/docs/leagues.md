@@ -1423,8 +1423,10 @@ that live reads the completion rather than the cape is inferred, as both changed
   solid to the movement queue (the relics' teleports otherwise land on the nearest open tile).
   Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
 - **Globetrotter** (Trailblazer Reloaded tier 2): the pendant's Nexus goes to the spellbooks'
-  teleports (standard, ancient, lunar, Arceuus, and the house when the character owns one: not
-  a Last-destination, which could not enter it), its
+  teleports (standard, ancient, lunar, Arceuus) and the other landings the Wiki's table lists
+  (Seers' Village, the Grand Exchange, Yanille, the Troll Stronghold's entrance and Weiss), and to
+  the house when the character owns one, inside (not a Last-destination, which could not enter it)
+  or outside; its
   Jewellery to the ornate jewellery box's 27 destinations, up to level 20 Wilderness, 30 for a
   dragonstone piece's destination and its last destination (Wiki, 6 December 2023). No runes.
 - **Banker's Note** (Trailblazer Reloaded tier 3, Raging Echoes tier 6): an item used on the note

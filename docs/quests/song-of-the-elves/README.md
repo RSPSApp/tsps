@@ -23,6 +23,7 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   398, before Biohazard). In that chapter the menu's title is "Which would you like to take?", the
   chemical comes with an item box, and a first chemical no longer also plays the line about returning
   another one (recording 1001293, revision 236, ticks 1503-1511).
+  Another clear liquid taken after Elena has hers no longer sets the escape back from 26 to 24.
 
 ## Runs
 

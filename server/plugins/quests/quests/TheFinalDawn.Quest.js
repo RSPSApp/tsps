@@ -2648,7 +2648,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // ==========================================================================
 
   /**
-   * The house's front doors, on the street, are locked (rsprox 243/1003032 ticks 2110-2161 the left leaf, 243/2007595
+   * The house's front doors, on the street, are locked (rsprox 243/923118 ticks 2110-2161 the left leaf, 243/975121
    * ticks 1037-1175 the right): the lock's sound and a message box together, on every Open. Both players had not started
    * the quest. Ours: the same answer at every stage and from inside. No recording has a player open them; they open only
    * for Janus in his arrival scene (3128 ticks 1127-1130), which safehouse-trap doesn't show yet.

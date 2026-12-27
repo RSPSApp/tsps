@@ -1,6 +1,6 @@
 // The Final Dawn: the front doors of Janus's house in Civitas illa Fortis are locked. Open on either leaf rattles the
-// lock and says so in a message box, and the leaf stays shut (rsprox 243/1003032 ticks 2110-2161, the left leaf;
-// 243/2007595 ticks 1037-1175, the right one). Neither player had started the quest.
+// lock and says so in a message box, and the leaf stays shut (rsprox 243/923118 ticks 2110-2161, the left leaf;
+// 243/975121 ticks 1037-1175, the right one). Neither player had started the quest.
 // From server/: node --test tests/final-dawn-front-doors.test.cjs
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
@@ -46,7 +46,7 @@ for (const [leaf, door] of [["left", LEFT], ["right", RIGHT]]) {
   });
 }
 
-test("from down the street the box comes a tick after the last step (2007595 ticks 1037-1039)", async (t) => {
+test("from down the street the box comes a tick after the last step (975121 ticks 1037-1039)", async (t) => {
   const f = actor(t, [1644, 3099, 0]);
   const from = f.tick + 1; // the click's tick, and its first steps
   await h.dispatch(f, click(RIGHT));
@@ -60,7 +60,7 @@ test("from down the street the box comes a tick after the last step (2007595 tic
   assert.deepEqual(rattles(f), [from + 2]);
 });
 
-test("Open again with the box up rattles again and leaves one box (2007595 tick 1040)", async (t) => {
+test("Open again with the box up rattles again and leaves one box (975121 tick 1040)", async (t) => {
   const f = actor(t, [...RIGHT.tile, 0]);
   await h.clickObject(f, RIGHT.id, RIGHT.tile);
   await h.dispatch(f, click(RIGHT));

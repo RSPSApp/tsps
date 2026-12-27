@@ -43,6 +43,7 @@ module.exports = function registerValeTotemsQuest(api) {
     StatementDialogue,
   } = api.core;
   const { registerQuest } = require("../QuestRuntime");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const Scenes = require("../valetotems/Scenes.ValeTotems")(api);
 
   const STAGE_VARP = 4758; // the parent varp of ent_totems_intro and its three chat bits
@@ -510,6 +511,13 @@ module.exports = function registerValeTotemsQuest(api) {
     Scenes.end(player, true);
   }
 
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them. */
+  function leaveSceneAtShutdown(player) {
+    if (!Scenes.active(player) || player.getHitpoints() <= 0) return;
+    Scenes.end(player, false);
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
@@ -578,6 +586,7 @@ module.exports = function registerValeTotemsQuest(api) {
 
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout?.(logout);
+  settleAtShutdown(api, leaveSceneAtShutdown);
   api.onCustomEvent("player:bootstrap-complete", onLogin);
   api.onCustomEvent("vale-totems:access", handleAccess);
   api.onCustomEvent("vale-totems:wrong-carve", handleWrongCarve);

@@ -289,10 +289,12 @@ module.exports = function createValeTotemsScenes(api) {
     player.getEquipment().refreshItems();
   }
 
-  /** Ends a running scene now (a logout before its area does it). */
+  /** Ends a running scene now (a logout before its area does it, a server stop). */
   function end(player, logout) {
     const scene = playing.get(player);
-    if (scene) finish(scene, logout);
+    if (!scene) return;
+    finish(scene, logout);
+    if (!logout) Quest.closeFade(player);
   }
 
   /**

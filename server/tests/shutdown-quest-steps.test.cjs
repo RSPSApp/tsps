@@ -372,6 +372,46 @@ const STEPS = {
     },
     saved: (player) => assert.deepEqual([count(player, I.TINDERBOX), count(player, I.DAMP_TINDERBOX)], [0, 1]),
   },
+  "Vale Totems: Ranulph at the old totem": {
+    actor: () => ({ key: "vale_totems", stage: 20, at: [1366, 3367, 0] }),
+    start: (client) => talkIntoScene(client, place(14576, [1367, 3367])),
+    saved: (player) => {
+      outOfScene(player, [1366, 3368, 0]);
+      assert.equal(quest("vale_totems").getStage(player), 20, "the totem still stands");
+    },
+  },
+  "The Great Brain Robbery: outside Rufus' shop": {
+    actor: () => ({ key: "great_brain_robbery", stage: 8, at: [3507, 3494, 0] }),
+    start: (client) => {
+      client.player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_CHAROS, 1));
+      return talkIntoScene(client, place(6478, [3507, 3495]), ["Talk about the meat shipment"]);
+    },
+    saved: (player) => {
+      outOfScene(player, [3503, 3492, 0]);
+      assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.CRATE_PART)], [9, 6], "the plan is theirs");
+    },
+  },
+  "The Great Brain Robbery: Rufus has given the order for the whistle": {
+    actor: () => ({ key: "great_brain_robbery", stage: 12, at: [3549, 3556, 2], items: { [I.WOLF_WHISTLE]: 1 } }),
+    start: async (client) => {
+      const { player, connection } = client;
+      player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_CHAROS, 1));
+      PM.emitCustomEvent("account:skip-onboarding", { player });
+      await ticks(2);
+      player.getPacketSender().sendInterfaceRemoval();
+      await connection.dispatch([{ type: "inventory_action", itemId: I.WOLF_WHISTLE, slot: 0, widgetId: 3214, option: "Blow" }]);
+      for (let i = 0; i < 120 && count(player, I.SHIPPING_ORDER) === 0; i++) {
+        if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+        await ticks(1);
+      }
+      inScene(player);
+      assert.equal(quest("great_brain_robbery").getStage(player), 12);
+    },
+    saved: (player) => {
+      outOfScene(player, [3549, 3556, 2]);
+      assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.WOLF_WHISTLE), count(player, I.SHIPPING_ORDER)], [13, 0, 1]);
+    },
+  },
 };
 
 for (const [name, step] of Object.entries(STEPS)) {

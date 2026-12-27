@@ -1293,6 +1293,8 @@ test("raids with outsiders: a Hardcore group's member is refused; a group with p
   const refused = check([alice, stranger]);
   assert.equal(refused.allowed, false);
   assert.equal(refused.reason, message("hardcoreOutsiders", { name: "alice", activity: "the Chambers of Xeric" }));
+  alice.setDisplayName("New Name");
+  assert.equal(check([alice, stranger]).reason, message("hardcoreOutsiders", { name: "New Name", activity: "the Chambers of Xeric" }));
 
   const carl = account("carl");
   const dana = account("dana");
@@ -1396,4 +1398,22 @@ test("a ranked leaver loses tradeables, reward caskets and untradeable forms of 
   assert.equal(lost("Dharok's helm 100"), true, "degraded Barrows");
   assert.equal(lost("Scroll box (easy)"), false, "scroll boxes are kept");
   assert.equal(lost("Fire cape"), false);
+});
+
+test("a rename redraws the group's tab for its members online, with the new name", () => {
+  const { Tab } = GroupIronman._test;
+  const alice = account("alice");
+  const bob = account("bob");
+  const stranger = account("stranger");
+  formed(alice, bob);
+  const drawn = [];
+  handlers.set("side-channels:refresh", [({ player }) => drawn.push([player.getUsername(),
+    Tab.settingsSnapshot(Common.groupOf(player).group, recordOf(player)).members.map((member) => member.name)])]);
+  DisplayNames.set("bob", "New Name", Date.now(), 0);
+  bob.setDisplayName("New Name");
+  emit("display-names:changed", { player: bob, previous: "bob", name: "New Name" });
+  assert.deepEqual(drawn.map(([name]) => name).sort(), ["alice", "bob"]);
+  for (const [, names] of drawn) assert.equal(names[1], "New Name");
+  emit("display-names:changed", { player: stranger, previous: "stranger", name: "Else" });
+  assert.equal(drawn.length, 2, "no group, nothing to redraw");
 });

@@ -14,6 +14,7 @@ const Management = require("./Management.Clans");
 const Settings = require("./Settings.Clans");
 const Store = require("./Store.Clans");
 const { FriendsChatManager } = require("../FriendsChatManager");
+const { DisplayNames } = require("../../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 
 const CLAN_CHAT_MESSAGE_TYPE = 41;
 const GUEST_CHAT_MESSAGE_TYPE = 44;
@@ -125,6 +126,11 @@ function describeChannel(request) {
   };
 }
 
+/** "display-names:changed" ({ player }). */
+function renamed({ player }) {
+  if (player) Core.renamed(player);
+}
+
 function logout({ player }) {
   Formation.endSession(player);
   Contents.playerGone(player);
@@ -178,6 +184,14 @@ function clickYourClan(event) {
   event.handled = true;
 }
 
+/** The channel user a name means: the one shown with it, else the account it belongs to (just renamed). */
+function channelUserNamed(channel, name) {
+  const shown = DisplayNames.key(name);
+  const account = DisplayNames.resolve(name);
+  return channel.users.find((user) => DisplayNames.key(user.player.getDisplayName()) === shown)
+    ?? channel.users.find((user) => DisplayNames.key(user.player.getUsername()) === account);
+}
+
 /** A channel user's right-click ops (clan_sidepanel_op), by name: slots shift as people leave. */
 function channelAction(event) {
   const { player, packet } = event;
@@ -185,8 +199,7 @@ function channelAction(event) {
   event.handled = true;
   const channel = Core.channelOf(player);
   const own = channel && Core.memberOf(channel.clan, Core.accountOf(player));
-  const wanted = packet.name.toLowerCase();
-  const target = channel?.users.find((user) => user.name.toLowerCase() === wanted);
+  const target = channel && channelUserNamed(channel, packet.name);
   if (!own || !target || target.player === player) return;
   const { clan } = channel;
   if (packet.action === "kick") {
@@ -217,7 +230,7 @@ function channelAction(event) {
     player.sendMessage("You are not a high enough rank to ban players.");
     return;
   }
-  Management.addBan(player, clan, target.name);
+  Management.addBan(player, clan, target.player.getUsername());
 }
 
 function chat(event) {
@@ -474,6 +487,8 @@ module.exports = {
   register(api) {
     attachUnits(api);
     api.onCustomEvent("player:bootstrap-complete", login);
+    api.onCustomEvent("display-names:changed", renamed);
+    api.onServerStartup(Core.settleStoredBans);
     api.onServerStartup(Hall.settleStoredCoffers);
     api.onPlayerLogout(logout);
     api.onCustomEvent("clans:release-guest", releaseGuest);

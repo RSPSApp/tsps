@@ -92,9 +92,10 @@ refuse counting as not available, and Look up name with nothing typed starting t
 
 The name above the player's head and in right-click menus, public chat, private messages,
 friends and ignore lists (renamed friends also show their previous name while it is held),
-chat-channels, trade, and the game messages that name another player.
+chat-channels, clans and their chat, Group Ironman chat, trade, and the game messages that name
+another player.
 
-A friend, ignore, private message, chat-channel join or kick can be typed with a player's
+A friend, ignore, private message, chat-channel join or kick, or clan ban can be typed with a player's
 display name or a name they still hold. A login name only finds its account while that account
 shows it or still holds it: 35 days after a player picks a display name, others can't look them
 up by their login name any more.

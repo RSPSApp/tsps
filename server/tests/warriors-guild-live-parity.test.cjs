@@ -338,25 +338,84 @@ test("failures split evenly between the toe and the Ref, and with no Ref about e
 
 // --- The heavy doors.
 
-test("the heavy door creaks open with live's message as the player goes through, a tick after the push", (t) => {
-  // rsprox_transcripts/226/1698.txt ticks 3659-3660: the push (sequence 2572), then the message, the Strength XP and the step
-  // through door 15660.
-  const DOOR = { x: 2852, y: 3551, z: 1 };
-  core.RegionManager.loadMapFiles(DOOR.x, DOOR.y);
-  const object = core.MapObjects.get(core.ObjectIdentifiers.HEAVY_DOOR_3, new core.Location(DOOR.x, DOOR.y, DOOR.z), null);
-  assert.ok(object, "door 15660 is on the map");
-  const { p, sent } = actor(t, DOOR.x, DOOR.y, DOOR.z);
+const DOOR = { x: 2852, y: 3551, z: 1 };
+const CREAKS = "The door creaks slowly open - you rush through before it closes behind you.";
+
+/** A player west of a heavy door (15660 unless told otherwise) who pushes it. */
+function pusher(t, objectId = core.ObjectIdentifiers.HEAVY_DOOR_3, at = DOOR) {
+  core.RegionManager.loadMapFiles(at.x, at.y);
+  const object = core.MapObjects.get(objectId, new core.Location(at.x, at.y, at.z), null);
+  assert.ok(object, `door ${objectId} is on the map`);
+  const { p, sent } = actor(t, at.x, at.y, at.z);
   p.getSkillManager().setMaxLevels(core.Skill.STRENGTH, 70);
   p.getSkillManager().setCurrentLevel(core.Skill.STRENGTH, 70, false);
-  const xp = () => p.getSkillManager().getExperience(core.Skill.STRENGTH);
-  const before = xp();
-  t.mock.method(Math, "random", () => 0.3); // 15660 gives 1 XP at this roll
-  ShotPut.pushHeavyDoor({ player: p, object, objectId: core.ObjectIdentifiers.HEAVY_DOOR_3, location: DOOR });
-  Math.random.mock.restore();
-  assert.deepEqual(sent.messages, [], "nothing on the push's own tick");
-  assert.equal(xp(), before, "no XP on the push's own tick");
-  assert.deepEqual(sent.animations.map((a) => a.id), [2572], "live's push sequence for door 15660");
+  t.mock.method(Math, "random", () => 0);
+  const xp = [];
+  t.mock.method(p.getSkillManager(), "addExperiences", (skill, amount) => xp.push([tick, skill === core.Skill.STRENGTH, amount]));
+  const push = () => ShotPut.pushHeavyDoor({ player: p, object, objectId, location: at });
+  return { p, sent, xp, push };
+}
+
+test("the heavy door: the push and its sound, then a tick later the message, the door's sound, the XP and the step", (t) => {
+  // rsprox_transcripts/226/1698.txt ticks 3659-3660, door 15660.
+  const { p, sent, xp, push } = pusher(t);
+  const start = tick;
+  push();
+  assert.deepEqual(sent.messages, [], "no message on the push's own tick");
+  assert.deepEqual(xp, [], "and no XP");
+  assert.deepEqual(sent.animations, [{ tick: start, id: 2572 }]);
+  assert.deepEqual(sent.sounds.map(({ id }) => id), [1927]);
   advance(1);
-  assert.deepEqual(sent.messages, ["The door creaks slowly open - you rush through before it closes behind you."]);
-  assert.ok(xp() > before, "the XP comes with the message");
+  assert.deepEqual(sent.messages, [CREAKS]);
+  assert.deepEqual(sent.sounds.map(({ id }) => id), [1927, 1926]);
+  assert.deepEqual(xp, [[start + 1, true, 1]]);
+  advance(3);
+  assert.equal(p.getLocation().getX(), DOOR.x + 1, "through the door");
+});
+
+test("the heavy door: a second click before the player is through is ignored, and the door works again after", (t) => {
+  const { p, sent, xp, push } = pusher(t);
+  push();
+  push();
+  advance(1);
+  push();
+  advance(3);
+  assert.deepEqual(sent.messages, [CREAKS]);
+  assert.equal(xp.length, 1);
+  assert.equal(p.getLocation().getX(), DOOR.x + 1);
+  push();
+  advance(4);
+  assert.equal(p.getLocation().getX(), DOOR.x, "and back out");
+  assert.equal(xp.length, 2);
+});
+
+test("the heavy door 15658 keeps push sequence 4188", (t) => {
+  const { p, sent, push } = pusher(t, core.ObjectIdentifiers.HEAVY_DOOR, { x: 2852, y: 3552, z: 1 });
+  push();
+  assert.deepEqual(sent.animations.map(({ id }) => id), [4188]);
+  advance(4);
+  assert.deepEqual(sent.messages, [CREAKS]);
+  assert.equal(p.getLocation().getX(), 2853);
+});
+
+test("the heavy door: a push another system cancels does not keep the door shut", (t) => {
+  const { p, sent, push } = pusher(t);
+  push();
+  core.TaskManager.cancelTasks(p);
+  advance(2);
+  assert.equal(p.getLocation().getX(), DOOR.x);
+  push();
+  advance(4);
+  assert.deepEqual(sent.messages, [CREAKS]);
+  assert.equal(p.getLocation().getX(), DOOR.x + 1);
+});
+
+test("the heavy door: the step no longer happens once the player has left", (t) => {
+  const { p, sent, xp, push } = pusher(t);
+  push();
+  p.moveTo(new core.Location(3222, 3218, 0));
+  advance(4);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
+  assert.deepEqual(sent.messages, []);
+  assert.deepEqual(xp, []);
 });

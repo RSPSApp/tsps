@@ -639,6 +639,7 @@
     "8061": {"name": "Vorkath", "anims": {"attack": 7952, "block": 7948, "death": 7949}, "sounds": {"death": 1523}, "deathTicks": 6},
     "8062": {"name": "Zombified Spawn", "anims": {"block": 7890, "death": 7891}},
     "8063": {"name": "Zombified Spawn", "anims": {"block": 7890, "death": 7891}},
+    "8090": {"name": "Adamant dragon", "anims": {"death": 92}, "deathTicks": 5, "sounds": {"hit": 410, "death": 409}, "$comment": "ds2_adamant_dragon, Dragon Slayer II's assault: 5 ticks and sounds 410/409 inferred from the vault's adamant dragon 8030 on the same rig (no recording of 8090)"},
     "8338": {"name": "Xarpus", "anims": {"attack": -1, "block": -1, "death": -1}},
     "8339": {"name": "Xarpus", "anims": {"attack": -1, "block": -1, "death": -1}},
     "8340": {"name": "Xarpus", "anims": {"attack": 8059, "block": -1, "death": 8062}, "sounds": {"death": 3549}},

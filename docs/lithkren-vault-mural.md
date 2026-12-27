@@ -22,7 +22,8 @@ scenery with no option.
 A kill counts for the player the death is credited to, when the NPC is `adamant_dragon` (8030) or
 `rune_dragon` (8031), the vault's own. Dragon Slayer II's dragons (`ds2_adamant_dragon`,
 `ds2_rune_dragon`) and the player-owned house's `poh_rune_dragon` don't count: the Wiki says "in the
-vault". The counts are saved with the player.
+vault". The quest's assault spawns those two variants (`DragonSlayerII.Quest.js`, `ASSAULT_DRAGONS`); it
+used to spawn the vault's 8030 as its adamant dragon. The counts are saved with the player.
 
 ## Ours
 

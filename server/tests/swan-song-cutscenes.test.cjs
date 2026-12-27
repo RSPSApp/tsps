@@ -322,7 +322,8 @@ test("out of her reach she drains the points of one who prays overhead, at once 
     return { tick: f.tick, sent: seen.filter((c) => c.tick === said.at(-1).tick) };
   };
   stand(f, 2346, 3693);
-  pray(f, "PIETY");
+  pray(f, "EAGLE_EYE");
+  assert.equal(h.core.PrayerHandler.isActivated(f.player, h.core.PrayerHandler.EAGLE_EYE), true);
   assert.ok(fightOn(f, seen, 40).length >= 10, "waves for a prayer that isn't overhead");
   assert.equal(said.length, 0);
   // Recorded (rsprox 243/976020): 65 to 42 at nine tiles, and 41 to 23 at three. The prayer's own drain is kept out of it.

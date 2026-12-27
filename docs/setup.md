@@ -39,7 +39,13 @@ This installs the root command runner, server dependencies, and client dependenc
 
 ## 3. Start the Server and Client
 
-The commands in this section require `yarn` on your PATH. Use Yarn 4.12.0, as pinned in the package manifests; `npm run setup` does not install a global `yarn` executable. Check `yarn --version` before continuing.
+The commands in this section require `yarn` on your PATH. Use Yarn 4.12.0, as pinned in the package manifests; `npm run setup` does not install a global `yarn` executable. If `yarn --version` does not print 4.12.0, install it:
+
+```bash
+npm install --global @yarnpkg/cli-dist@4.12.0
+```
+
+Then start both:
 
 ```bash
 yarn start

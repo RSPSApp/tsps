@@ -316,6 +316,13 @@ function player(overrides = {}) {
         sendCameraLookAt: (...args) => { log.push(['sendCameraLookAt', ...args]); return packet; },
         sendCameraReset: (...args) => { log.push(['sendCameraReset', ...args]); return packet; },
         sendInterfaceRemoval: (...args) => { log.push(['sendInterfaceRemoval', ...args]); return packet; },
+        withChatboxOwner: (_owner, present) => present(),
+        getChatboxGroupId: () => -1,
+        getChatboxOwner: () => undefined,
+        getInterruptibleInterfaceOpens: () => 0,
+        getOpenSubInterfaces: () => [],
+        getSubInterfaceAt: () => undefined,
+        hasInputPrompt: () => false,
       }, { get: (target, key) => target[key] ?? (() => packet) });
       return packet;
     },
@@ -327,6 +334,8 @@ function player(overrides = {}) {
     }),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity',
     isDyingReturn: () => false,
+    getTeleportSerial: () => 0,
+    getForceMovement: () => null,
     getInterfaceId: () => log.findLast(([name]) => name === 'sendInterface')?.[1] ?? -1,
     isPlayer: () => true,
     isNpc: () => false,
@@ -939,9 +948,9 @@ test('POG starts at stage 2 and the storeroom puzzle reaches the machine-ready s
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.varbits.get(15288), 2);
 
-  h.line(p, N.KING_BOLREN, 'Did you have a look down in the caves?');
+  h.line(p, N.KING_BOLREN, 'Did you have a look down in the caves?').before();
   assert.equal(h.quest.getStage(p), 4);
-  h.choice(p, N.GOLRIE, 'I need your help with a device.');
+  h.line(p, N.GOLRIE, "Have a look in the other chamber and you'll find a small tunnel into the storeroom.").before();
   assert.equal(h.quest.getStage(p), 6);
   assert.equal(h.npcs.filter((entry) => entry.owner === p && [N.COL_00FFFF_BIG_MONOLITH_COL, N.COL_00FFFF_SMALL_MONOLITH_COL].includes(entry.getId?.())).length, 5);
   assert.equal(core.NpcDefinition.forId(N.COL_00FFFF_BIG_MONOLITH_COL).getSize(), 2, 'cache big monolith is 2x2');
@@ -1135,11 +1144,11 @@ test('POG machine, creature and Longramble route uses the real stage values', ()
   h.api.core.World.getNpcs = () => h.npcs;
   (h.hooks.onNpcDeath ?? []).forEach((fn) => fn({ npc: evil, killer: p }));
   assert.equal(h.quest.getStage(p), 20);
-  h.line(p, N.KING_BOLREN, 'Thank you for dealing with that');
+  h.line(p, N.KING_BOLREN, "You'll find Aluft Gianne jnr. in his restaurant at the Grand Tree. Good luck!").before();
   assert.equal(h.quest.getStage(p), 22);
-  h.choice(p, N.GIANNE_JNR_, 'I need your help finding a certain gnome.');
+  h.line(p, N.GIANNE_JNR_, "Oh, if you do find Longramble, I'd appreciate it if you could deliver his order to him.").before();
   assert.equal(h.quest.getStage(p), 24);
-  h.line(p, N.LONGRAMBLE, 'Mr Longramble, I presume?');
+  h.line(p, N.LONGRAMBLE, 'Mr Longramble, I presume?').before();
   assert.equal(h.quest.getStage(p), 26);
   p.items.set(I.TANGLED_TOADS_LEGS, 1);
   h.action(p, N.LONGRAMBLE, 'fVX5us');
@@ -1148,25 +1157,31 @@ test('POG machine, creature and Longramble route uses the real stage values', ()
 
 test('POG tree, sewer, birds and Hazelmere\'s last words complete at 50', () => {
   const h = harness('PathOfGlouphrie');
+  // This isolated harness has no NpcDialogues listener. Play the requested variant through the real transcript runtime.
+  h.api.onCustomEvent('npc-dialogue:start', (request) => {
+    const { player, npcId, variant, select } = request;
+    request.handled = runtime.startTranscript(h.api, player, npcId, variant.page, variant.variant, select, null, { scoped: true });
+  });
   const p = player();
   p.items.set(I.CRYSTAL_CHIME, 1);
   h.quest.setStage(p, 26);
   const tree = core.ObjectIdentifiers.SPIRIT_TREE_24;
   (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: tree, location: { x: 2339, y: 3111, z: 0 } }));
+  h.line(p, N.HAZELMERE, 'Alright, let me try to sense the problem.').before();
+  assert.equal(h.quest.getStage(p), 30);
+  h.line(p, N.HAZELMERE, 'Right, all done.').before();
   assert.equal(h.quest.getStage(p), 34, 'the first talk goes on to 34 (rsprox 243/970523 tick 5512)');
   const useChime = () => (h.hooks.onItemOnObject ?? []).forEach((fn) => fn({ player: p, itemId: I.CRYSTAL_CHIME, objectId: tree }));
   useChime();
   assert.equal(h.quest.getStage(p), 34, 'early chime does not heal');
   assert.match(p.messages.at(-1), /hasn't finished speaking/);
-  (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: tree, location: { x: 2339, y: 3111, z: 0 } }));
+  h.line(p, N.HAZELMERE, 'Use your crystal chime to try and cleanse the tree.').before();
   assert.equal(h.quest.getStage(p), 36);
   useChime();
   assert.equal(h.quest.getStage(p), 36, 'the quest waits for the tree to heal');
   h.tick(24);
   assert.equal(h.quest.getStage(p), 38, 'the chime heals the tree through its transcript');
   assert.equal(p.manager.isActive(), true, 'chime on the spirit tree starts its transcript');
-  h.action(p, N.HAZELMERE, 'QJ5K9p');
-  assert.equal(h.quest.getStage(p), 38);
   assert.ok(p.log.some((row) => row[0] === 'sendCameraMoveTo' && row[1] === 2339 && row[2] === 3101 && row[3] === 620), 'spirit tree scene camera');
   (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: core.ObjectIdentifiers.SPIRIT_TREE_27, location: { x: 2339, y: 3111, z: 0 } }));
   assert.equal(h.quest.getStage(p), 40);

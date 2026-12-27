@@ -88,9 +88,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Task,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { aboard } = require("../../world/Landing");
+  const { createTalks } = require("../pathofglouphrie/Talk.PathOfGlouphrie");
 
   const PAGE = "The Path of Glouphrie";
   const GOLRIE_PAGE = "Golrie";
@@ -127,6 +128,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STAGE_HAS_COORDINATES = 24;
   const STAGE_LONGRAMBLE_MET = 26;
   const STAGE_LONGRAMBLE_HEARD = 28;
+  const STAGE_TREE_SENSED = 30;
   const STAGE_TREE_READY = 34;
   const STAGE_TREE_HEALED = 36;
   const STAGE_TREE_CHIMED = 38;
@@ -221,8 +223,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const SEWER_EXIT_OBJECT_IDS = new Set([49753, 49754, 49755, 49756, 49757, 49758]);
 
   const BOLREN_START_VARIANT = "the-king-s-little-dumpling-talking-to-king-bolren";
-  const GOLRIE_DEVICE_CHOICE = "i need your help with a device";
-  const GIANNE_LONGRAMBLE_CHOICE = "i need your help finding a certain gnome";
   const TREE_FIRST_VARIANT = "arbor-incomitata-talking-to-the-spirit-tree-after-talking-to-longramble";
   const TREE_AGAIN_VARIANT = `${TREE_FIRST_VARIANT}-talking-to-the-spirit-tree-again`;
   const TREE_CHIME_VARIANT = "arbor-incomitata-using-the-crystal-chime-on-the-spirit-tree";
@@ -250,6 +250,26 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const TREE_CHIME_ACTION_ID = "QJ5K9p";
   const TOADS_GIVE_STEP_ID = "fVX5us";
   const LONGRAMBLE_HEARD_LINES = ["Hmm, I'd better have a look myself", "Hello again. Where did you say that outlet was?"];
+  // The line each stage comes with, live's 15288 in brackets: rsprox 226/1694 ticks 2825 (2 to 4), 2919 (4 to 6), 3441 (22 to 24)
+  // and 3521 (24 to 26); 243/2325d95e ticks 3482 and 3674 agree on the first two.
+  const BOLREN_NPC_IDS = new Set([KING_BOLREN_NPC_ID]);
+  const LINE_STAGES = [
+    { npcIds: BOLREN_NPC_IDS, line: "It sounds like I need to pay Golrie a visit.", from: STAGE_STARTED, to: STAGE_GOLRIE_TOLD },
+    // Ours: whoever closed the first talk before its last line, or had it before that line moved them on.
+    { npcIds: BOLREN_NPC_IDS, line: "Did you have a look down in the caves?", from: STAGE_STARTED, to: STAGE_GOLRIE_TOLD },
+    { npcIds: GOLRIE_NPC_IDS, line: "Have a look in the other chamber", from: STAGE_STARTED, to: STAGE_STOREROOM },
+    { npcIds: BOLREN_NPC_IDS, line: "You'll find Aluft Gianne jnr. in his restaurant", from: STAGE_CREATURE_KILLED, to: STAGE_SENT_FOR_LONGRAMBLE },
+    { npcIds: new Set([GIANNE_JNR_NPC_ID]), line: "Oh, if you do find Longramble", from: STAGE_SENT_FOR_LONGRAMBLE, to: STAGE_HAS_COORDINATES },
+  ];
+  const TREE_NPC_IDS = new Set([HAZELMERE_NPC_ID]);
+  // 1694 ticks 3812 (30 to 32), 3828 (32 to 34, as the nightmare before the line ends) and 3854 (34 to 36). Without a chime
+  // Hazelmere says the other line at the same point: ours, both recordings have the chime.
+  LINE_STAGES.push(
+    { npcIds: TREE_NPC_IDS, line: "Alright, let me try to sense the problem.", from: STAGE_LONGRAMBLE_MET, to: STAGE_TREE_SENSED },
+    { npcIds: TREE_NPC_IDS, line: "Right, all done.", from: STAGE_LONGRAMBLE_MET, to: STAGE_TREE_READY },
+    { npcIds: TREE_NPC_IDS, line: "Use your crystal chime to try and cleanse the tree.", from: STAGE_TREE_READY, to: STAGE_TREE_HEALED },
+    { npcIds: TREE_NPC_IDS, line: "Bring a crystal chime here", from: STAGE_TREE_READY, to: STAGE_TREE_HEALED },
+  );
   const CAKE_RECEIVE_STEP_ID = "HDplvK";
   const LAMPS_MULTIPLE_MESSAGE_ID = "HCknfU";
   const LAMP_SINGLE_MESSAGE_ID = "dydZII";
@@ -380,6 +400,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       playLastWords(player);
     },
   });
+  const talks = createTalks(api);
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
@@ -460,7 +481,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   }
 
   function playVariant(player, npcId, variant) {
-    startTranscript(api, player, npcId, PAGE, variant);
+    talks.play(player, npcId, { variant: { page: PAGE, variant } });
   }
 
   function grantItem(player, itemId, amount = 1) {
@@ -554,7 +575,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (stage >= STAGE_CHIME_MADE) {
       return ["I made the <col=800000>crystal chime</col>. I should read Bolrie's diary on the lectern."];
     }
-    if (stage >= STAGE_GOLRIE_TOLD) {
+    if (stage >= STAGE_STOREROOM) {
       return [
         "Golrie told me to search the storeroom past the small tunnel",
         "in the eastern chamber of the village dungeon.",
@@ -640,7 +661,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (stage === STAGE_MACHINE_ACTIVATED) {
       return "yewnock-s-legacy-talking-to-king-bolren-after-activating-yewnock-s-machine";
     }
-    if (stage >= STAGE_GOLRIE_TOLD) {
+    if (stage >= STAGE_STOREROOM) {
       return "the-king-s-little-dumpling-talking-to-king-bolren-after-talking-to-golrie";
     }
     if (stage >= STAGE_STARTED) {
@@ -699,6 +720,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return null;
   }
 
+  /** Talk-to while this quest has something for the NPC to say: the talk they would have, whoever picks it, with an owner. */
+  function talkOfTheQuest({ player, npc, npcId }) {
+    return selectVariant({ player, npcId }) !== null && talks.play(player, npcId, { npc });
+  }
+
   /** Answer the page's prose conditions. */
   function answerCondition({ player, text, stepId }) {
     switch (stepId) {
@@ -743,8 +769,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   /** Hazelmere's last words, at his house after the final scene: the rest of its transcript. */
   function playLastWords(player) {
-    startTranscript(api, player, HAZELMERE_NPC_ID, PAGE, FINAL_VARIANT,
-      (steps) => steps.slice(steps.findIndex((step) => step.id === ARRIVED_STEP_ID) + 1));
+    talks.play(player, HAZELMERE_NPC_ID, { variant: { page: PAGE, variant: FINAL_VARIANT }, after: ARRIVED_STEP_ID });
   }
 
   /** The tick after the last terrorbird is gone (rsprox 226/1694 t4255, 243/970523 t6285). Whoever cannot see it then has the door. */
@@ -756,7 +781,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     finalScene.play(player);
   }
 
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook({ player, npcId, hook, end }) {
+    if (end) return;
     if (npcId !== KING_BOLREN_NPC_ID || hook !== START_HOOK) return;
     if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
     if (!meetsStartRequirements(player)) return;
@@ -764,17 +790,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ensureCuteCreature(player);
   }
 
-  function handleChoice({ player, npcId, option }) {
-    const choice = String(option ?? "").toLowerCase();
-    if (isGolrie(npcId) && choice.includes(GOLRIE_DEVICE_CHOICE)) {
-      const stage = quest.getStage(player);
-      if (stage === STAGE_STARTED || stage === STAGE_GOLRIE_TOLD) quest.setStage(player, STAGE_STOREROOM);
-      ensureMonoliths(player);
-      return;
+  /** The quest moves on as the line shows, not when the talk is built or a menu is answered. */
+  function reachLine(player, { from, to }) {
+    const stage = quest.getStage(player);
+    if (stage < from || stage >= to) return;
+    quest.setStage(player, to);
+    if (to === STAGE_STOREROOM) ensureMonoliths(player);
+    if (to === STAGE_SENT_FOR_LONGRAMBLE) {
+      setBit(player, BIT_BOLREN_DONE);
+      sendVarbit(player, VARBIT_KING_BOLREN_DONE, 1);
     }
-    if (npcId === GIANNE_JNR_NPC_ID && choice.includes(GIANNE_LONGRAMBLE_CHOICE)) {
-      if (quest.getStage(player) === STAGE_SENT_FOR_LONGRAMBLE) quest.setStage(player, STAGE_HAS_COORDINATES);
-    }
+    if (to === STAGE_TREE_READY) setBit(player, BIT_TREE_SPOKEN);
   }
 
   /** Stage transitions only the wiki's prose lines carry (no choice/action step). */
@@ -810,20 +836,25 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       event.before = () => { player.setAttribute(BOLREN_POSTQUEST_ATTRIBUTE, true); };
       return;
     }
-    if (npcId === KING_BOLREN_NPC_ID && text.includes("Did you have a look down in the caves?")) {
-      if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_GOLRIE_TOLD);
+    const moment = LINE_STAGES.find((entry) => entry.npcIds.has(npcId) && text.startsWith(entry.line));
+    if (moment) {
+      event.before = () => reachLine(player, moment);
       return;
     }
     if (npcId === LONGRAMBLE_NPC_ID && text.startsWith("Mr Longramble, I presume?")) {
-      if (quest.getStage(player) === STAGE_HAS_COORDINATES) quest.setStage(player, STAGE_LONGRAMBLE_MET);
-      setBit(player, BIT_LONGRAMBLE_MET);
-      sendVarbit(player, VARBIT_LONGRAMBLE_DONE, 1);
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_HAS_COORDINATES) quest.setStage(player, STAGE_LONGRAMBLE_MET);
+        setBit(player, BIT_LONGRAMBLE_MET);
+        sendVarbit(player, VARBIT_LONGRAMBLE_DONE, 1);
+      };
       return;
     }
     // The talk itself sends the player on (rsprox 243/970523 tick 5373, 226/01694 tick 3782); the toads' legs are optional. The
     // second line is for players who had the talk before this moved them on.
     if (npcId === LONGRAMBLE_NPC_ID && LONGRAMBLE_HEARD_LINES.some((line) => text.startsWith(line))) {
-      if (quest.getStage(player) === STAGE_LONGRAMBLE_MET) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_LONGRAMBLE_MET) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
+      };
       return;
     }
     // rsprox 243/970523 tick 5700: advance when the tree speaks after Hazelmere, not when the dialogue is built.
@@ -832,11 +863,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
       };
       return;
-    }
-    if (npcId === KING_BOLREN_NPC_ID && text.startsWith("Thank you for dealing with that")) {
-      if (quest.getStage(player) === STAGE_CREATURE_KILLED) quest.setStage(player, STAGE_SENT_FOR_LONGRAMBLE);
-      setBit(player, BIT_BOLREN_DONE);
-      sendVarbit(player, VARBIT_KING_BOLREN_DONE, 1);
     }
   }
 
@@ -965,12 +991,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("The tree doesn't look very well, or talkative.");
       return true;
     }
-    if (!hasBit(player, BIT_TREE_SPOKEN)) {
-      setBit(player, BIT_TREE_SPOKEN);
-      // rsprox 243/970523 ticks 5489-5637: 32 and 34 within the first talk, 36 in the second.
-      if (stage < STAGE_TREE_READY) quest.setStage(player, STAGE_TREE_READY);
+    if (stage < STAGE_TREE_READY) {
       playVariant(player, HAZELMERE_NPC_ID, TREE_FIRST_VARIANT);
     } else {
+      // Ours for whoever left before Hazelmere was done: he asks again, and the chime works from here.
       quest.setStage(player, STAGE_TREE_HEALED);
       playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
     }
@@ -1216,8 +1240,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
     if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
     Sounds.sendSound(player, new Sound(GATE_UNLOCK_SOUND, 1, 0, 0));
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ItemStatementDialogue(0, STRONGROOM_KEY_ITEM_ID, "You use the key to unlock the gate.")));
+    talks.showBox(player, new ItemStatementDialogue(0, STRONGROOM_KEY_ITEM_ID, "You use the key to unlock the gate."));
   }
 
   function handleGateToggle(event) {
@@ -1269,12 +1292,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     setBit(player, DIARY_BITS[chapter]);
     sendVarbit(player, VARBIT_DIARY_1 + chapter, 1);
     if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
+    advanceToMachineReady(player);
+    // The diary would count as a window opened over the chapter's talk.
+    player.getPacketSender().closeInterface(LECTERN_INTERFACE);
     playCamera(player, DIARY_CAMERA_TRACKS[chapter], 8);
     playVariant(player, KING_BOLRIE_NPC_ID, DIARY_VARIANTS[chapter]);
-    if (chapter === DIARY_BITS.length - 1) {
-      advanceToMachineReady(player);
-      player.getPacketSender().sendInterfaceRemoval();
-    }
   }
 
   function handleTunnelEnter(event) {
@@ -1605,26 +1627,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   }
 
   function resetMonoliths(player, state) {
-    api.sendMultiChatboxPrompt(
-      player,
-      "Reset all the monoliths?",
-      "Yes.",
-      () => {
-        state.positions = MONOLITH_INITIAL.map((spot) => [spot.x, spot.y]);
-        for (const entry of state.entries) {
-          const [x, y] = state.positions[entry.index];
-          entry.npc.exactMove(new Location(x, y, 0));
-        }
-        syncMonolithLocs(player, state);
-        persistMonoliths(player, state);
-        clearLegacyMonolithBits(player);
-        const location = player.getLocation();
-        if (monolithTile(state, location.getX(), location.getY())) player.moveTo(STOREROOM_LANDING);
-        player.sendMessage("The monoliths grind back into place.");
-      },
-      "No.",
-      () => {}
-    );
+    talks.ask(player, "Reset all the monoliths?", () => {
+      state.positions = MONOLITH_INITIAL.map((spot) => [spot.x, spot.y]);
+      for (const entry of state.entries) {
+        const [x, y] = state.positions[entry.index];
+        entry.npc.exactMove(new Location(x, y, 0));
+      }
+      syncMonolithLocs(player, state);
+      persistMonoliths(player, state);
+      clearLegacyMonolithBits(player);
+      const location = player.getLocation();
+      if (monolithTile(state, location.getX(), location.getY())) player.moveTo(STOREROOM_LANDING);
+      player.sendMessage("The monoliths grind back into place.");
+    });
   }
 
   function handleMonolithInteraction(event) {
@@ -2021,8 +2036,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Hazelmere", { "Talk-to": talkToHazelmere });
   api.onNpcInteraction(handleMonolithInteraction);
+  for (const name of ["King Bolren", "Golrie", "Gianne jnr.", "Longramble"]) api.onNpcInteraction(name, { "Talk-to": talkOfTheQuest });
+  talks.register();
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleGateToggle);

@@ -1,28 +1,46 @@
+const SPECIAL_ANIMATION = 7521;
+const SPECIAL_VFX = 1317;
+const IMPACT_GRAPHIC = 1318;
+
+function showSwing({ Animation, Graphic, GraphicHeight }, thrower) {
+  thrower.performAnimation(new Animation(SPECIAL_ANIMATION));
+  thrower.performGraphic(new Graphic(SPECIAL_VFX, 0, GraphicHeight.HIGH));
+}
+
+function showImpact({ Graphic }, target) {
+  target.performGraphic(new Graphic(IMPACT_GRAPHIC));
+}
+
+/** The swing and the axe in flight for an NPC, who wields no weapon that RangedCombatMethod could throw. */
+function showThrow(core, npc, target) {
+  const { Ammunition, CombatPosition, ItemIdentifiers, Projectile, RangedCombatMethod, WeaponInterfaces, WeaponProfiles } = core;
+  const [flight] = WeaponProfiles.forItem(ItemIdentifiers.DRAGON_THROWNAXE, WeaponInterfaces.THROWNAXE).projectiles;
+  const end = RangedCombatMethod.projectileEnd(flight, CombatPosition.edgeDistance(npc, target));
+  Projectile.createProjectile(npc, target, Ammunition.DRAGON_THROWNAXE.getProjectileId(), flight.delay, end, flight.startHeight, flight.endHeight).sendProjectile();
+  showSwing(core, npc);
+}
+
 // TODO: ported from xrsps-typescript; untested.
-module.exports = function registerDragonThrownaxeSpecialAttack(api) {
-  const { Animation, CombatSpecial, Graphic, GraphicHeight, ItemIdentifiers, RangedCombatMethod } = api.core;
+function buildDragonThrownaxeSpecialAttack(core) {
+  const { CombatSpecial, ItemIdentifiers, RangedCombatMethod } = core;
 
   const DRAIN = 25;
-  const SPECIAL_ANIMATION = new Animation(7521);
-  const SPECIAL_VFX = new Graphic(1317, 0, GraphicHeight.HIGH);
-  const IMPACT_GRAPHIC = new Graphic(1318);
 
   class DragonThrownaxeCombatMethod extends RangedCombatMethod {
     start(character, target) {
       CombatSpecial.drain(character, DRAIN);
       super.start(character, target);
-      character.performAnimation(SPECIAL_ANIMATION);
-      character.performGraphic(SPECIAL_VFX);
+      showSwing(core, character);
     }
 
     handleAfterHitEffects(hit) {
       if (hit.isAccurate()) {
-        hit.getTarget().performGraphic(IMPACT_GRAPHIC);
+        showImpact(core, hit.getTarget());
       }
     }
   }
 
-  api.registerCombatSpecial({
+  return {
     id: "dragon_thrownaxe",
     itemIds: [ItemIdentifiers.DRAGON_THROWNAXE],
     drainAmount: DRAIN,
@@ -36,5 +54,11 @@ module.exports = function registerDragonThrownaxeSpecialAttack(api) {
       bypassAttackDelay: true,
     },
     combatMethod: new DragonThrownaxeCombatMethod(),
-  });
+  };
+}
+
+module.exports = function registerDragonThrownaxeSpecialAttack(api) {
+  api.registerCombatSpecial(buildDragonThrownaxeSpecialAttack(api.core));
 };
+module.exports.showThrow = showThrow;
+module.exports.showImpact = showImpact;

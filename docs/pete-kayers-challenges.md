@@ -161,6 +161,22 @@ carries the client's list for this challenge (enum 6015) with nothing wielded. S
 | 2 | Dave, Double Decimation Daryl, Xx I DBOW I xX, Kinetic Katara and I D CLAW U | each struck by a special he has no prayer up against |
 | 3 | Kevin | the same, five times; they needn't be in a row |
 
+Six others practise on each other around the arena the whole time (`Showcase.PeteKayer.js`), and Pete says to mimic
+them. What each uses on whom is from their Wiki pages:
+
+| | On | With |
+| --- | --- | --- |
+| Daniel | Rowenna | an ordinary attack with the Armadyl godsword, then two granite maul specials |
+| Rowenna | Daniel | two granite maul specials, then an ordinary attack with the Armadyl godsword |
+| Adam | Kimmie | the dragon claws' special, then the granite maul's |
+| Kimmie | Adam | the dark bow's special, then the dragon thrownaxe's |
+| Jack and Kate | each other | an ordinary attack with the abyssal whip, then the dragon dagger's special |
+
+Each move has the animation, graphics and projectiles that a player's has, and the weapon in hand changes with it; the
+dark bow's and the thrownaxe's come from the two weapons' own files. They do all of it in a world that has
+`SpecialAttacks` switched off, too. The six make no sound. Nobody can attack them, and they strike nobody else.
+Hide, their one option, takes one away for this attempt, and the other of the pair then stops too.
+
 From stage 2 an opponent prays against the weapon the player holds, by what its special deals: melee, ranged, or
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
 the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
@@ -338,6 +354,12 @@ at 1; Justine and the crate read the same varbit on the server.
 - That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
   last two partners stay to be heard.
 - Bowman67's place, and the ticks and hits he falls to.
+- Where the six who practise around Special Attacks' arena stand, that the two of a pair take turns, a combination every
+  12 ticks, how soon the second weapon follows the first, that Kimmie shoots dragon arrows, what their hits come to,
+  that these never wear them down, that a pair stops when one is hidden, and that a hidden one is back at the next
+  attempt. The 12 ticks hold two attacks and a pause. The cache has an attack speed for each of the six, 6 ticks for
+  Daniel and Rowenna, 4 for Adam and Kimmie, 3 for Jack and Kate; how live uses it isn't known.
+- That the six make no sound: nothing shows what live plays for them.
 - Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
   stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
   way to the list in stage 2.
@@ -394,9 +416,4 @@ at 1; Justine and the crate read the same varbit on the server.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
-- The players practising around the arena in Special Attacks, whom Pete says to mimic. The Wiki has a page for each, and
-  all six have the option Hide: Daniel (16619) and Rowenna (16620) fight each other with an Armadyl godsword and two
-  granite maul specials, Adam (16621) uses a dragon claws special into a granite maul special on Kimmie (16622), she a
-  dark bow special into a dragon thrownaxe special on him, and Jack (16623) and Kate (16624) an abyssal whip into a
-  dragon dagger special on each other.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.

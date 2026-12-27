@@ -390,6 +390,36 @@
       "prayers": ["Your sparring partner will use prayers.", "Your sparring partner won't use prayers."],
       "movement": ["Your sparring partner will move around.", "Your sparring partner will stand still."]
     },
+    "showcase": {
+      "names": ["Daniel", "Rowenna", "Adam", "Kimmie", "Jack", "Kate"],
+      "weaponSlot": 7,
+      "turnTicks": 12,
+      "readyAt": 6,
+      "pairs": [
+        [
+          { "npc": "pvptut_sa_npc_showcase_1", "tile": [2653, 5928], "combination": [[0, "godsword", 27649], [1, "maulTwice", 5410]] },
+          { "npc": "pvptut_sa_npc_showcase_2", "tile": [2654, 5928], "combination": [[0, "maulTwice", 5410], [1, "godsword", 42644]] }
+        ],
+        [
+          { "npc": "pvptut_sa_npc_showcase_3", "tile": [2667, 5926], "combination": [[0, "claws", 29191], [2, "maul", 5410]] },
+          { "npc": "pvptut_sa_npc_showcase_4", "tile": [2668, 5926], "combination": [[0, "darkBow", 26279], [1, "thrownaxe", 32672]] }
+        ],
+        [
+          { "npc": "pvptut_sa_npc_showcase_5", "tile": [2660, 5924], "combination": [[0, "whip", 5409], [4, "dagger", 539]] },
+          { "npc": "pvptut_sa_npc_showcase_6", "tile": [2661, 5924], "combination": [[0, "whip", 5409], [4, "dagger", 42626]] }
+        ]
+      ],
+      "moves": {
+        "godsword": { "anim": 7045, "lands": 1, "hits": [50] },
+        "maul": { "anim": 1667, "spot": [340, 100], "lands": 1, "hits": [40] },
+        "maulTwice": { "anim": 1667, "spot": [340, 100], "lands": 1, "hits": [40, 40] },
+        "claws": { "anim": 7514, "spot": [1171, 0], "lands": 1, "hits": [40, 20, 10, 10] },
+        "darkBow": { "lands": 3, "hits": [48, 48] },
+        "thrownaxe": { "lands": 2, "hits": [40] },
+        "whip": { "anim": 1658, "lands": 1, "hits": [45] },
+        "dagger": { "anim": 1062, "spot": [252, 100], "lands": 1, "hits": [35, 35] }
+      }
+    },
     "overhead": {
       "boast": "You can't kill me!",
       "tooSlow": "Not fast enough!",
@@ -770,6 +800,8 @@
     "that a line marked overhead after a talk's others waits until the chat box is closed, and freeze.staysTicks: how long the last stage's partners stay to be heard, as long as a line shows",
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
     "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
+    "special.showcase: where the six who practise around the arena stand, that the two of a pair take turns and how often, how soon the second weapon follows the first, and their hits, which wear nobody down; that Kimmie shoots dragon arrows, and that none of the six makes a sound. What they use on whom is the Wiki's; the animations and graphics are those of our own weapons, and the dark bow's and the thrownaxe's come from the weapons' own files. The cache gives Daniel and Rowenna an attack speed of 6 ticks, Adam and Kimmie 4, Jack and Kate 3 (param 14); turnTicks holds two attacks and a pause",
+    "special.showcase weaponSlot and each combination's third number: the item's worn model, so that the weapon in use is seen. The cache gives Adam and Kimmie a shortbow, which neither uses by the Wiki, so live changes what they hold as well; how isn't known",
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
     "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded; special.stack is how many of each arrow, knife and thrownaxe",
     "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",

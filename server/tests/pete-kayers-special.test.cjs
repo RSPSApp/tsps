@@ -530,6 +530,9 @@ test("Kevin practises only once it is done, and does what his options say", asyn
   assert.equal(kevin.getLocation().equals(stood), true);
   assert.equal((await press(MOVEMENT)).includes(practice.movement[0]), true);
   const home = session.area.at(special.stages[2].foes[0][1]);
+  // From the middle: he may stand in the corner between walls and Pete by now, and the player is put in his way out.
+  kevin.setLocation(home.clone());
+  beside(f, kevin);
   const seen = new Set();
   for (let i = 0; i < practice.roam.everyTicks * 30; i++) {
     await tick(f, session);
@@ -1031,7 +1034,8 @@ test("an option of Pete's chosen twice at once is chosen once", async (t) => {
   assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin", "Larry", "Joe"]);
   await wait(f, session, 1);
   const here = [...core.World.getNpcs()].filter((npc) => npc?.getPrivateArea() === session.area).map((npc) => npc.getDefinition().getName());
-  assert.deepEqual(here.sort(), ["Joe", "Kevin", "Larry", "Pete Kayer"], "the five are gone from the world");
+  const practising = ["Adam", "Daniel", "Jack", "Kate", "Kimmie", "Rowenna"];
+  assert.deepEqual(here.sort(), [...practising, "Joe", "Kevin", "Larry", "Pete Kayer"].sort(), "the five are gone from the world");
   await listen(f);
   await askPete(f, session);
   await twice(2);

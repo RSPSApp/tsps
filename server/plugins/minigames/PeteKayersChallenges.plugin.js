@@ -19,6 +19,7 @@ const Loadouts = require("./petekayer/Loadouts.PeteKayer");
 const Menu = require("./petekayer/Menu.PeteKayer");
 const Prayer = require("./petekayer/Prayer.PeteKayer");
 const Session = require("./petekayer/Session.PeteKayer");
+const Showcase = require("./petekayer/Showcase.PeteKayer");
 const Special = require("./petekayer/Special.PeteKayer");
 const Vengeance = require("./petekayer/Vengeance.PeteKayer");
 const { registerCopies } = require("../items/ItemCopies");
@@ -78,6 +79,7 @@ module.exports = {
     api.onServerStartup(registerKits);
     Combo.attachCombo(api);
     Special.attachSpecial(api);
+    Showcase.attachShowcase(api);
     Gear.attachGear(api);
     Vengeance.attachVengeance(api);
     Fight.attachFight(api);

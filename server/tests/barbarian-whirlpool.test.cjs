@@ -83,6 +83,11 @@ function fixture(t, training) {
   sender.sendTypedMessage = (type, text) => { lines.push({tick: now, spam: type === core.ChatType.SPAM, text: String(text)}); return typed(type, text); };
   const message = p.sendMessage.bind(p);
   p.sendMessage = (text) => { lines.push({tick: now, spam: false, text: String(text)}); return message(text); };
+  /** Every hit queued on the player, with the tick it came on. */
+  const hits = [];
+  const queue = p.getCombat().getHitQueue();
+  const pending = queue.addPendingDamage.bind(queue);
+  queue.addPendingDamage = (list) => { for (const h of list) hits.push({tick: now, damage: h.getDamage()}); return pending(list); };
   /** Where the player stood after each tick. */
   const where = [];
   const tick = () => {
@@ -111,7 +116,7 @@ function fixture(t, training) {
     core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex());
     if (p.isRegistered()) core.World.getPlayers().removes(p);
   });
-  return {p, lines, where, tick, ticks: (n) => { for (let i = 0; i < n; i++) tick(); }, current, click, resume, choose,
+  return {p, lines, hits, where, tick, ticks: (n) => { for (let i = 0; i < n; i++) tick(); }, current, click, resume, choose,
     now: () => now, handled: () => handled};
 }
 
@@ -121,8 +126,12 @@ const firstAt = (where, tile, from = 0) => {
   return -1;
 };
 
-test('before the pyre-ship lesson the whirlpool sweeps the player down the river, its three lines once each', async (t) => {
+/** Hitpoints at `level`, current and maximum. */
+const setHitpoints = (p, level) => p.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, level).setCurrentLevel(core.Skill.HITPOINTS, level, true);
+
+test('before the pyre-ship lesson the whirlpool sweeps the player down the river, its three lines once each, and hurts them', async (t) => {
   const f = fixture(t, {firemaking: 3, pyreShips: 0});
+  setHitpoints(f.p, 99);
   await f.click();
   f.ticks(25);
   const handled = f.handled();
@@ -134,6 +143,21 @@ test('before the pyre-ship lesson the whirlpool sweeps the player down the river
   assert.deepEqual(f.where.at(-1), DOWNSTREAM);
   assert.equal(f.p.getPacketSender().getVarbit(TRIED), 0, 'brut_tried_pool stays unset');
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, 'the player may walk again');
+  // 1149 tick 9120, the fade in: a hitsplat of 12, hitpoints 99 to 87 (as quoted in the review of #10621).
+  assert.deepEqual(f.hits, [{tick: handled + 22, damage: 12}], 'one hit of 12 at the fade in (9120)');
+  assert.equal(f.p.getHitpointsAfterPendingDamage(), 87);
+});
+
+test('the sweep\'s hit never kills: a player on 5 hitpoints is left on 1, one on 1 takes none', async (t) => {
+  for (const [level, damage] of [[5, 4], [1, 0]]) {
+    const f = fixture(t, {firemaking: 3, pyreShips: 0});
+    setHitpoints(f.p, level);
+    await f.click();
+    f.ticks(25);
+    assert.deepEqual(f.hits.map((h) => h.damage), damage ? [damage] : [], `on ${level} hitpoints`);
+    assert.equal(f.p.getHitpointsAfterPendingDamage(), 1);
+    assert.deepEqual(f.where.at(-1), DOWNSTREAM);
+  }
 });
 
 test('after the lesson the first dive warns and asks; Yes dives into the Ancient Cavern and later dives go straight down', async (t) => {
@@ -166,6 +190,7 @@ test('after the lesson the first dive warns and asks; Yes dives into the Ancient
   const again = firstAt(f.where, CAVERN, handled + 1);
   assert.equal(again - handled, 17, 'in the cavern 17 ticks after the click is handled (1056 ticks 175 to 192)');
   assert.deepEqual(f.lines, DIVE.map((text, i) => ({tick: again + i, spam: true, text})));
+  assert.deepEqual(f.hits, [], 'a dive into the cavern does not hurt');
 });
 
 test('a logout asked for mid-dive is refused, and a dropped connection lands the player downstream, not in the pool', async (t) => {

@@ -5,7 +5,9 @@
  * Ancient Cavern. Words: Wiki "Transcript:Whirlpool (Baxtorian Falls)", all of them also seen live:
  *
  * - Before Otto's pyre-ship lesson (brut_craft_ship 0) the dive sweeps the player down the river to 2531,3446
- *   (leagues-vi rsprox 1149, ticks 9097-9122, lines 139033-139224).
+ *   (leagues-vi rsprox 1149, ticks 9097-9122, lines 139033-139224), and hurts them at the fade in: a hitsplat of 12
+ *   (hitpoints to 87) with the hurt sound 519 at tick 9120 (1149, as quoted in the review of #10621). The Wiki
+ *   ("Ancient Cavern") says the swept player loses a small amount of hitpoints.
  * - After it, the first dive asks first: the message box, then "Are you really sure you wish to enter?"
  *   (1149 ticks 9607-9721, lines 147556-148235). Yes dives into the Ancient Cavern (1763,5365,1) and sets
  *   brut_tried_pool (3765) on the move's tick; No answers with the Wiki's line. Every later dive goes straight
@@ -19,7 +21,9 @@
  * Ours: the "No" line's chat type (the Wiki gives only its words); the fade overlay closes as QuestScenes closes
  * it, a tick after live's two; Logout is refused during a dive with the server's usual "You can't log out right
  * now." (nothing recorded), and a dropped connection mid-dive lands the player where the dive goes, before the save,
- * so no one is saved standing in the whirlpool.
+ * so no one is saved standing in the whirlpool. The sweep's hit is the recorded 12 whatever the player's hitpoints
+ * (one recording, at 99), and it cannot kill: it leaves at least 1 hitpoint. A connection dropped mid-sweep lands the
+ * player downstream without the hit.
  */
 const { createQuestScenes } = require("../../quests/QuestScenes");
 const { died } = require("../../world/Landing");
@@ -43,6 +47,8 @@ const SWEPT = [
   "You are swirled beneath the water, dashed against sharp rocks.",
   "You find yourself on the banks of the river, far below the lake.",
 ];
+/** The sweep's hit at the fade in (1149 tick 9120). */
+const SWEEP_DAMAGE = 12;
 const DIVE = [
   "You dive into the swirling maelstrom of the whirlpool.",
   "You are swirled beneath the water, the darkness and pressure are overwhelming.",
@@ -60,7 +66,7 @@ const DECLINED = "You decide that discretion is the better part of valour.";
  *   lesson, and the saved brut_tried_pool
  */
 function createWhirlpool(api, training) {
-  const { Location, ForceMovement, ForceMovementTask, TaskManager, Task, ChatType,
+  const { Location, ForceMovement, ForceMovementTask, TaskManager, Task, ChatType, HitDamage, HitMask,
     DialogueChainBuilder, StatementDialogue, OptionDialogue } = api.core;
   const Scenes = createQuestScenes(api);
   /** Player -> the dive under way: where it goes, what landing does, and whether the player is there yet. */
@@ -68,10 +74,11 @@ function createWhirlpool(api, training) {
   const tile = ([x, y, z]) => new Location(x, y, z);
 
   /**
-   * One dive, `lead` ticks late: the jump, the fade, the move to `to` with `lines`, and the fade in. Movement is held
-   * throughout. It stops short if the player leaves, dies or is moved before the move; a fade it began is undone.
+   * One dive, `lead` ticks late: the jump, the fade, the move to `to` with `lines`, and the fade in, with a hit of
+   * `damage` there if given. Movement is held throughout. It stops short if the player leaves, dies or is moved
+   * before the move; a fade it began is undone.
    */
-  function dive(player, to, lines, lead = 0, arrived = null) {
+  function dive(player, to, lines, lead = 0, arrived = null, damage = 0) {
     const movement = player.getMovementQueue();
     const start = player.getLocation().clone();
     const middle = tile(POOL_MIDDLE);
@@ -109,6 +116,8 @@ function createWhirlpool(api, training) {
         } else if (at === AT.fadeIn) {
           Scenes.fade(player, false);
           faded = false;
+          const hit = Math.min(damage, player.getHitpointsAfterPendingDamage() - 1);
+          if (hit > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(hit, HitMask.RED)]);
           this.stop();
         }
       }
@@ -165,7 +174,7 @@ function createWhirlpool(api, training) {
     if (event.handled || event.clickType !== 1 || object?.getId?.() !== WHIRLPOOL) return;
     event.handled = true;
     if (diving.has(player)) return;
-    if (!training.taught(player)) dive(player, DOWNSTREAM, SWEPT);
+    if (!training.taught(player)) dive(player, DOWNSTREAM, SWEPT, 0, null, SWEEP_DAMAGE);
     else if (!training.tried(player)) ask(player);
     else dive(player, CAVERN, DIVE);
   }

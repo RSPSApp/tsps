@@ -167,7 +167,7 @@ test("Phileas, asked again before the writing is found, has sent nobody to Lord 
 // Wiki, History and Hearsay and Transcript:Lord Shiro Shayzien: a page lost before it is added comes back from him.
 test("Lord Shayzien replaces a lost History and Hearsay, once, and only for a player with a book", async (t) => {
   const I = h.core.ItemIdentifiers, PAGE = I.HISTORY_AND_HEARSAY, GIVES = "Here citizen. Your reward for helping with the expedition.";
-  const COMPLETE = 17, HEARSAY_ADDED = 7919;
+  const COMPLETE = 17;
   const meet = (items = [I.KHAREDSTS_MEMOIRS], npc = "LORD_SHIRO_SHAYZIEN_4") => {
     const m = meet_(npc);
     for (const id of items) m.f.player.getInventory().add(new h.core.Item(id, 1), false);
@@ -205,9 +205,24 @@ test("Lord Shayzien replaces a lost History and Hearsay, once, and only for a pl
   assert.deepEqual([await gives(after), count(after)], [true, 1], "after A Kingdom Divided");
 
   assert.equal(await gives(meet([])), false, "no book");
+
+  // Pages put into the book by using them on it: only his own page counts as added.
+  const addPage = async ({ f }, page) => {
+    const slot = (id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+    const book = I.KHAREDSTS_MEMOIRS;
+    f.player.getInventory().add(new h.core.Item(page, 1), false);
+    await h.dispatch(f, { type: "inventory_use_on", slot: slot(page), itemId: page, target: { kind: "inventory", slot: slot(book), itemId: book } });
+    assert.equal(f.player.getInventory().getAmount(page), 0, "in the book");
+    f.player.getDialogueManager().reset();
+  };
+  const jewellery = meet();
+  await addPage(jewellery, I.JEWELLERY_OF_JUBILATION);
+  assert.deepEqual([await gives(jewellery), count(jewellery)], [true, 1], "Jewellery added, History and Hearsay lost");
+
   const added = meet();
-  added.f.player.getPacketSender().sendVarbit(HEARSAY_ADDED, 1);
-  assert.equal(await gives(added), false, "already added");
+  await addPage(added, PAGE);
+  const told = await says(added);
+  assert.deepEqual([told[0], told.includes(GIVES), count(added)], ["Hello.", false, 0], "History and Hearsay added, Jewellery not");
 
   const full = meet([I.KHAREDSTS_MEMOIRS, ...Array(27).fill(I.BUCKET)]);
   assert.deepEqual([await gives(full), count(full)], [true, 0]);

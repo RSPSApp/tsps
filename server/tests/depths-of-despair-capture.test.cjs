@@ -1010,9 +1010,14 @@ test("after A Kingdom Divided the king (11137) replaces a lost Lunch by the Lanc
   worn.f.player.getEquipment().setItem(h.core.Equipment.SHIELD_SLOT, new h.core.Item(I.BOOK_OF_THE_DEAD, 1));
   assert.deepEqual([promised(await says(worn)), count(worn.f, PAGE)], [true, 1], "a worn Book");
 
-  const added = king();
-  added.f.player.setAttribute("depths-of-despair:memoir-page-added", 1);
-  assert.equal(promised(await says(added)), false, "already in the book");
+  // Put into the book by using it on it.
+  const added = king([[I.BOOK_OF_THE_DEAD], [PAGE]]);
+  await h.dispatch(added.f, { type: "inventory_use_on", slot: slotOf(added.f, PAGE), itemId: PAGE,
+    target: { kind: "inventory", slot: slotOf(added.f, I.BOOK_OF_THE_DEAD), itemId: I.BOOK_OF_THE_DEAD } });
+  assert.equal(count(added.f, PAGE), 0, "in the book");
+  added.f.player.getDialogueManager().reset();
+  const told = await says(added);
+  assert.deepEqual([told[0]?.startsWith("PLAYER: Hello there Artur."), promised(told), count(added.f, PAGE)], [true, false, 0], "already in the book");
   assert.equal(promised(await says(king([]))), false, "no book to put it in");
 
   const dropped = king([[I.BOOK_OF_THE_DEAD], ...fillers(27)]);

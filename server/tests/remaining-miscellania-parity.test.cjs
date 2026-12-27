@@ -339,6 +339,7 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
 
   // Changing heirs after trust keeps the quest stage but resets courtship.
   h.choice(p, N.KING_VARGAS, "I want to earn Prince Brand's approval instead.");
+  h.choice(p, N.KING_VARGAS, 'Yes, Your Majesty.');
   assert.equal(p.varbits.get(14607), 1);
   assert.equal(p.varbits.get(14606), 0, 'trust does not carry to the other heir');
   assert.equal(h.quest.getStage(p), 10);
@@ -349,6 +350,7 @@ test('Throne of Miscellania: Astrid uses the dance and bow, and switching heirs 
   // Completed quests never lose progress through a stray heir choice.
   h.quest.setStage(p, 100);
   h.choice(p, N.KING_VARGAS, 'I think Princess Astrid would make the best heir.');
+  h.choice(p, N.KING_VARGAS, 'Yes, Your Majesty.');
   assert.equal(h.quest.getStage(p), 100);
   assert.equal(p.varbits.get(14607), 1);
 });
@@ -388,10 +390,11 @@ test('Throne of Miscellania: anthem, treaty, giant pen, support and one completi
   p.items.set(I.GOOD_ANTHEM, 0);
   h.quest.setStage(p, 70);
 
-  // A lost treaty can be replaced; one copy at a time.
+  // Another for a lost one comes as her real talk closes: throne-of-miscellania-loose-ends.test.cjs.
   p.items.set(I.TREATY, 0);
   assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /after-getting-the-treaty$/);
-  assert.equal(p.items.get(I.TREATY), 1);
+  assert.equal(p.items.get(I.TREATY), 0, 'not as the talk opens');
+  p.items.set(I.TREATY, 1);
 
   h.action(p, N.KING_VARGAS, 'ZJ2xU5');
   assert.equal(p.items.get(I.TREATY), 0);

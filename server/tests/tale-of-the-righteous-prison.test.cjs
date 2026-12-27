@@ -238,7 +238,7 @@ test("push, magic, melee and ranged cleanse the crystals in turn and open the ga
   assert.ok(f.messages.some(({ text }) => text === "The cell gates spring open."), "the gates message");
   assert.deepEqual(sentTicks(f, encodeSound(71, { loops: 1, delay: 0 })), [shot + 2], "iron_door_open as the last crystal cleanses (t772)");
   assert.deepEqual([objectAt(f, 1577, 10208)?.getId(), objectAt(f, 1578, 10208)?.getId()], [31955, 31956], "the open gates stand");
-  assert.equal(objectAt(f, 1577, 10209), null, "the closed gates are gone");
+  assert.ok(objectAt(f, 1577, 10209) === null, "the closed gates are gone");
 
   // The cell is open now, and its skeleton gives the writing and the stage.
   walkIntoCell(f);
@@ -250,7 +250,7 @@ test("push, magic, melee and ranged cleanse the crystals in turn and open the ga
 
 test("a player already past the skeleton finds the open prison", async (t) => {
   const f = actor(t, 3, LANDING);
-  assert.equal(objectAt(f, 1577, 10209), null, "no closed gates");
+  assert.ok(objectAt(f, 1577, 10209) === null, "no closed gates");
   assert.deepEqual([objectAt(f, 1577, 10208)?.getId(), objectAt(f, 1578, 10208)?.getId()], [31955, 31956]);
   assert.deepEqual([crystalId(f, 1574, 10196), crystalId(f, 1574, 10203), crystalId(f, 1581, 10203), crystalId(f, 1581, 10196)],
     [WHITE_CRYSTAL, WHITE_CRYSTAL, WHITE_CRYSTAL, WHITE_CRYSTAL], "every crystal already white");

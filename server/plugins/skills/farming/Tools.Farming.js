@@ -153,7 +153,10 @@ function click(event) {
             if (selected === 3) prompt(player, session, amount => { session.amount = amount; });
             return;
         }
-        if (buttonId === uid("farming_tools:deposit_all")) { if (op === 1) deposit(player, null, MAX_AMOUNT); return; }
+        if (buttonId === uid("farming_tools:deposit_all")) {
+            if (op === 1) { Services.depositAllTools(player); sync(player); }
+            return;
+        }
     }
     const row = ROWS.find(row => buttonId === uid((main ? "farming_tools:" : "farming_tools_side:") + row.key));
     if (!row) return;

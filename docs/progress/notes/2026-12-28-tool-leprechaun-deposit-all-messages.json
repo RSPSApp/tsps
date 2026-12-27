@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Farming",
+  "note": "2026-12-28, fix/tool-leprechaun-deposit-all-messages: a tool leprechaun's Deposit-all, from his option or his store's Deposit inventory button, now stores every tool that fits without a line per item, then says \"Some of your items couldn't be deposited.\" when tools are left over, or \"None of your items could be deposited.\" when none fitted, as live does (rsprox 4221, rev 238, normal world 367, ticks 327, 344, 353 and 1191). Before, both said nothing when only part of a stack fitted, and \"I cannot store any more of those.\" once for each full tool. Other items carried don't count. Ours: nothing is said when every tool fitted, or when no tool was carried. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/skills/farming/Services.Farming.js",
+    "server/plugins/skills/farming/Tools.Farming.js",
+    "server/tests/farming-leprechaun-interface.test.cjs"
+  ]
+}

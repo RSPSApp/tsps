@@ -312,6 +312,7 @@ function handlePriceCheckerButton(player, buttonId) {
         player.getPacketSender().sendInterfaceRemoval();
       }
       getPriceChecker(player)?.open();
+      pluginApi.emitCustomEvent?.("worn-items:screen-opened", { player });
       return true;
     case PRICE_CHECKER_DEPOSIT_ALL_BUTTON:
       getPriceChecker(player)?.depositAll();

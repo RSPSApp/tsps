@@ -1,3 +1,4 @@
+const { inDelayedAction } = require("./EquipmentStats.plugin");
 let PrayerHandler;
 let core;
 let pluginApi;
@@ -32,7 +33,11 @@ const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you wi
 // recorded ones together take seven lines, which push the last toggle over the guide risk value: there is room for four.
 const GRAVE_AND_SERVICE = "Some of your items are held in a gravestone and an item retrieval service. If you <col=ffffff>die again</col> before collecting them, those in the service will be <col=ff0000>deleted</col>, and your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
 const TWO_SERVICES = "You have items stored in more than one item retrieval service.<br>If you <col=ffffff>die again</col> before collecting those items, they will be <col=ff0000>deleted</col>, and cannot be retrieved.";
+const FINISH_FIRST = "Please finish what you're doing before opening this menu.";
+const REFUSED_SOUND = 2277;
 const previewSettings = new WeakMap();
+/** Player -> the cycle another of the worn-items tab's screens last opened on. */
+const otherScreenOpened = new WeakMap();
 
 /**
  * The toggles open on the player's real state: the skull and Protect Item, and "killed by a player" while any death would
@@ -347,7 +352,16 @@ function open(player, settings = getSettings(player)) {
     );
 }
 
+/**
+ * Refused on the tick Guide prices or the equipment stats opened, which stays (rsprox 228/02246 t518, t566), and during a
+ * delayed action (228/02229 t238, Leagues V). The other two buttons send no such line. docs/interface-interruption.md.
+ */
 function openFromWornItems({ player }) {
+  if (otherScreenOpened.get(player) === core.World.getProcessCycle() || inDelayedAction(player)) {
+    player.getPacketSender().sendMessage(FINISH_FIRST);
+    player.getPacketSender().sendSoundEffect(REFUSED_SOUND, 1, 0);
+    return true;
+  }
   if (player.busy?.()) {
     player.getPacketSender().sendInterfaceRemoval();
   }
@@ -377,6 +391,7 @@ module.exports = {
     PrayerHandler = api.getPrayerHandler();
     api.onInterfaceActionButton(OPEN_ITEMS_KEPT_ON_DEATH_BUTTON, openFromWornItems);
     api.onInterfaceActionButton(ITEMS_KEPT_SETTINGS_COMPONENT, toggleSetting);
+    api.onCustomEvent?.("worn-items:screen-opened", ({ player }) => otherScreenOpened.set(player, core.World.getProcessCycle()));
   },
   NOTICES: { SAFE_AREA, GRAVE_AND_SERVICE, TWO_SERVICES },
 };

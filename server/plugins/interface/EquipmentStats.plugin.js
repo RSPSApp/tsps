@@ -271,7 +271,9 @@ function openFromWornItems({ player }) {
   }
   // Live stops everything on the open tick: walk, route, face, animation, skilling (Player.stopAction).
   player.stopAction();
-  return open(player);
+  open(player);
+  pluginApi.emitCustomEvent("worn-items:screen-opened", { player });
+  return true;
 }
 
 function open(player) {
@@ -308,6 +310,7 @@ function handleItemAction({ player, buttonId, action }) {
 }
 
 module.exports = {
+  inDelayedAction,
   name: "EquipmentStats",
   description: "Equipment stats screen opened from the worn-items tab, with the inventory beside it, so gear can be compared and swapped.",
   _test: { formatTargetBonus, getTargetBonuses, getWeight, describeEffects, setText, sendSetText, addDataSetTexts },

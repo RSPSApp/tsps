@@ -385,3 +385,34 @@ test("starting a skill keeps a panel that persists through world interactions", 
   assert.equal(f.p.getInterfaceId(), groupId);
   assert.equal(sender.getSubInterfaceAt(target), panel);
 });
+
+test("Items Kept on Death waits for another worn-items screen of the tick, and for a delayed action", async (t) => {
+  const button = (childId) => ({ ...STATS_BUTTON, widgetId: (387 << 16) | childId, childId });
+  const PRICES = button(3), KEPT = button(5), LINE = "Please finish what you're doing before opening this menu.";
+  const f = actor(t), sounds = [];
+  t.mock.method(f.p.getPacketSender(), "sendSoundEffect", (id) => { sounds.push(id); return f.p.getPacketSender(); });
+  const lines = () => f.messages.filter((message) => message === LINE).length;
+  ticks(1);
+  // rsprox 228/02246 t566 (Guide prices) and, for the stats, the same rule.
+  for (const [first, screen] of [[PRICES, 464], [STATS_BUTTON, STATS_INTERFACE]]) {
+    const before = lines();
+    await send(f, first, KEPT);
+    assert.equal(f.p.getInterfaceId(), screen, "the first one stays open");
+    assert.equal(lines(), before + 1);
+    assert.equal(sounds.at(-1), 2277);
+    ticks(1);
+    await send(f, KEPT);
+    assert.equal(f.p.getInterfaceId(), 4, "a tick later it opens");
+    assert.equal(lines(), before + 1);
+    ticks(1);
+  }
+  await send(f, KEPT, PRICES);
+  assert.equal(f.p.getInterfaceId(), 464, "pressed first it gives way without a word (t811)");
+  assert.equal(lines(), 2);
+  await send(f, { type: "interface_close" });
+  ticks(1);
+  t.mock.method(f.p, "isLocked", () => true);
+  await send(f, KEPT);
+  assert.notEqual(f.p.getInterfaceId(), 4);
+  assert.equal(lines(), 3);
+});

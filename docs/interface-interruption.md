@@ -60,13 +60,7 @@ from in reach on the same tick still runs, and the screen stays shut. A route wi
 cancelled instead. These are recorded only in Leagues V (corroboration only: 228/02229
 t236-238, a passageway; 227/1000370 t25076-25080, dying; 227/1000561 t12352, the route); tsps
 follows them (`inDelayedAction` and `interactionDueNow` in `EquipmentStats.plugin.js`). Ours:
-tsps also drops the click during a forced move such as a ditch jump, which is not recorded. On
-one tick during the passageway, a mix of worn-items clicks got "Please finish what you're doing
-before opening this menu." (228/02229 t238, Leagues V, corroboration only). That capture can't
-tell which button sent it, so tsps sends nothing. A normal-world recording shows the same
-message when two worn-items buttons arrive on one tick: in 228/02246 t566 the Guide prices and
-Items kept on death clicks land together, Guide prices opens and the message is sent. tsps does
-not send it there yet.
+tsps also drops the click during a forced move such as a ditch jump, which is not recorded.
 
 In tsps this is `Player.stopAction()`, which also ends every task keyed to the player, as a walk
 click does, so a make-X loop (a fletching Make-All) stops too. Live's make-X case is not recorded.
@@ -85,6 +79,13 @@ refused, t1969 opened). tsps uses the same in-combat rule as View equipment stat
 
 ## Other side-tab interfaces (recorded, not yet changed here)
 
+- **Items kept on death, refused:** "Please finish what you're doing before opening this menu." with
+  sound 2277, when Guide prices or the equipment stats open on the same tick, clicked first
+  (228/02246 t518 and t566: Guide prices opens), and during a delayed action (228/02229 t238,
+  Leagues V). All five recorded lines have this button on their tick, and the other two buttons
+  pressed second never send it (228/02246 t510, t811, t823, t827). It was also refused as a bank
+  closed (236/911325 t4876) and once for no visible reason (237/01084 t2326); tsps does not
+  follow those two.
 - **Items kept on death:** walking stops, but there is no `busy` and no animation reset. This
   rests on three recordings (224/01542 t109, 224/01440 t26288, 237/04030 t29).
 - **Call follower:** walking continues, and it works during a delayed action. Both are recorded

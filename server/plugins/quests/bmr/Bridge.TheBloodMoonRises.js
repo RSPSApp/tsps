@@ -86,15 +86,21 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     out.sendClientScript?.(BAR.script, current.integrity, INTEGRITY_MAX, current.timer, TIMER);
   }
 
-  /** The ballista and 2,000 javelins go on in place of the weapon, shield and ammunition (23530-23532). */
+  const SWAP_SLOTS = [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT, Equipment.AMMUNITION_SLOT];
+  const LENT = [I.SILVTHRILL_BALLISTA, I.SILVTHRILL_JAVELIN];
+
+  /**
+   * The ballista and 2,000 javelins go on in place of the weapon, shield and ammunition (23530-23532). The player's own
+   * three are kept in the persisted state, metadata (charges, attributes) and all, until `disarm` gives them back:
+   * a logout, a crash's next login, a death or the end. Only the first arm records them; a restart keeps that record.
+   */
   function arm(player, current) {
     const eq = player.getEquipment();
-    const slots = [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT, Equipment.AMMUNITION_SLOT];
     if (!current.worn) {
-      current.worn = slots.map(slot => {
+      current.worn = SWAP_SLOTS.map(slot => {
         const item = eq.getItems()[slot];
         const id = item?.getId?.() ?? -1;
-        return id > 0 && id !== I.SILVTHRILL_BALLISTA && id !== I.SILVTHRILL_JAVELIN ? [slot, id, item.getAmount()] : null;
+        return id > 0 && !LENT.includes(id) ? [slot, id, item.getAmount(), Item.cloneMeta?.(item.meta) ?? null] : null;
       }).filter(Boolean);
     }
     eq.set?.(Equipment.WEAPON_SLOT, new Item(I.SILVTHRILL_BALLISTA, 1));
@@ -103,17 +109,59 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     refreshGear(player);
   }
 
-  /** The defence over (23720) or left: the ballista and javelins go, the player's own gear comes back. */
-  function disarm(player, current) {
+  /** Every ballista and javelin goes, wherever it is: worn, in the pack or in the bank. */
+  function strip(player) {
     const eq = player.getEquipment();
-    for (const slot of [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT, Equipment.AMMUNITION_SLOT]) {
-      const id = eq.getItems()[slot]?.getId?.();
-      if (id === I.SILVTHRILL_BALLISTA || id === I.SILVTHRILL_JAVELIN) eq.set?.(slot, new Item(-1, 0));
+    eq.getItems().forEach((item, slot) => { if (LENT.includes(item?.getId?.())) eq.set?.(slot, new Item(-1, 0)); });
+    for (const container of [player.getInventory?.(), ...(player.getBanks?.() ?? [])]) {
+      if (!container?.getAmount) continue;
+      for (const id of LENT) {
+        const amount = container.getAmount(id);
+        if (amount > 0) { container.delete(id, amount); container.refreshItems?.(); }
+      }
     }
+  }
+
+  /**
+   * The defence over (23720) or left: the ballista and javelins go, the player's own gear comes back exactly once (the
+   * record is cleared as it is given). An item whose slot is somehow taken goes to the pack, or the bank if that is full.
+   */
+  function disarm(player, current) {
+    strip(player);
+    const eq = player.getEquipment(), inventory = player.getInventory?.();
     // Ours: live puts the weapon back and leaves a shield in the pack; here each item goes back to its own slot.
-    for (const [slot, id, amount] of current?.worn ?? []) eq.set?.(slot, new Item(id, amount));
+    for (const [slot, id, amount, meta] of current?.worn ?? []) {
+      const item = new Item(id, amount, meta ?? null);
+      if (!((eq.getItems()[slot]?.getId?.() ?? -1) > 0)) eq.set?.(slot, item);
+      else if (inventory?.canTake?.(item)) inventory.add(item);
+      else player.getBank(api.core.Bank.getTabForItem(player, id)).add(item, false);
+    }
     if (current) delete current.worn;
     refreshGear(player);
+  }
+
+  /** Ours: no recording tries; the three swapped slots stay as they are during the defence, without a message. */
+  function holdSlots(event) {
+    if (sessions.has(event.player) && state(event.player)?.phase === 'bridge' && SWAP_SLOTS.includes(event.slot)) event.allow = false;
+  }
+
+  /** One javelin per shot leaves the stack and none lands on the floor (4288 ticks 23549-23714: 2,000 down to 1,971, no obj_add). */
+  function spendJavelin(player, pos, amount) {
+    if (!sessions.has(player) || !equipped(player)) return false;
+    const eq = player.getEquipment(), ammo = eq.getItems()[Equipment.AMMUNITION_SLOT];
+    if (ammo?.getId?.() !== I.SILVTHRILL_JAVELIN) return false;
+    const left = ammo.getAmount() - amount;
+    eq.set?.(Equipment.AMMUNITION_SLOT, left > 0 ? new Item(I.SILVTHRILL_JAVELIN, left) : new Item(-1, 0));
+    eq.refreshItems?.();
+    return true;
+  }
+
+  /** Saved mid-defence and never logged out (a crash): the lent gear goes and the player's own comes back at login. */
+  function recoverLogin({ player }) {
+    const current = player && state(player);
+    if (!current || sessions.has(player) || (current.phase !== 'bridge' && !current.worn)) return;
+    disarm(player, current);
+    player.setAttribute(attribute, current);
   }
 
   function refreshGear(player) {
@@ -309,6 +357,8 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
 
   function start(player) {
     if (stage(player) !== SIEGE || !ready(player) || sessions.has(player)) return false;
+    const before = state(player);
+    if (before?.worn) disarm(player, before); // a record a login did not clear yet
     const current = freshState();
     arm(player, current);
     player.setAttribute(attribute, current);
@@ -360,6 +410,9 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     return false;
   }
   api.onNpcHitModify(hit); api.onCombatHitRoll(rollHit); api.onNpcDeath(death);
+  api.onCanEquip(holdSlots); api.onCanUnequip(holdSlots);
+  api.registerRangedAmmoHandler?.({ checkAmmo: () => null, decrementAmmo: spendJavelin });
+  api.onPlayerLogin(recoverLogin);
   api.onObjectInteraction('Doors', { Enter: doors });
-  return { start, finish, hit, roll: rollHit, death, doors, sessions, portals, BridgeArea, INTEGRITY_MAX, TIMER };
+  return { start, finish, hit, roll: rollHit, death, doors, recoverLogin, sessions, portals, BridgeArea, INTEGRITY_MAX, TIMER };
 };

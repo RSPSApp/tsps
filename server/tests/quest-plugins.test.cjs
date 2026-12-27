@@ -5901,7 +5901,7 @@ test('Blood Moon refiner brings the lab basin to 53 before destroying the stockp
   const makeVial = (itemId) => handlers.itemOnObject.find((handler) => handler.name === 'handleRefinerMixture')({
     player, itemId, objectId: 61709, location: { x: 2520, y: 7385, z: 0 }, handled: false,
   });
-  // Two ingredients make one vial, in the order of p1 lines 86530-86885: 17, 17, 13 and 6.
+  // Two ingredients make one vial, in the order of p1 ticks 6085-6111: 17, 17, 13 and 6.
   for (const itemId of [I.PURE_ESSENCE_4, I.VIAL_OF_BLOOD_5, I.PURE_ESSENCE_4, I.VIAL_OF_BLOOD_5,
     I.VIAL_OF_WATER_6, I.VIAL_OF_BLOOD_5, I.VIAL_OF_WATER_6, I.PURE_ESSENCE_4]) makeVial(itemId);
   assert.equal(counts.get(I.CHEMICAL_VIAL), 4);

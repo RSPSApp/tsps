@@ -48,14 +48,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const THRONE_PUZZLE_ATTRIBUTE = "quest.the_blood_moon_rises.castle-throne-puzzle";
   const THRONE_BUST_VARBITS = Object.freeze([15539, 15540, 15541, 15542]);
   const BASIN_PUZZLE_ATTRIBUTE = "quest.the_blood_moon_rises.castle-basin-puzzle";
-  // castle_drakan_puzzle_chapel_*_basin, one per basin tile: 1 once its potion is poured (p1 lines 81772-82070).
+  // castle_drakan_puzzle_chapel_*_basin, one per basin tile: 1 once its potion is poured (p1 ticks 5724-5744).
   const CHAPEL_BASIN_VARBITS = Object.freeze({ "2380,7384": 15527, "2387,7389": 15528, "2380,7389": 15529, "2387,7384": 15530 });
   const SOLID_KEY_ATTRIBUTE = "quest.the_blood_moon_rises.castle-solid-key-puzzle";
   const CLOCK_ATTRIBUTE = "quest.the_blood_moon_rises.castle-clocks";
   const GALLERY_CHEST_ATTRIBUTE = "quest.the_blood_moon_rises.gallery-chest";
   const REFINER_ATTRIBUTE = "quest.the_blood_moon_rises.castle-refiner";
   // castle_drakan_puzzle_lab_basin: the panel's haemalchemic potential; castle_drakan_refiner_item_1: what waits in the
-  // refiner's first slot (rsprox 4288 lines 156500-159080).
+  // refiner's first slot (rsprox 4288 ticks 14032-14264).
   const LAB_BASIN_VARBIT = 15534;
   const REFINER_SLOT_VARBIT = 15544;
   const LAB_BASIN_TARGET = 53;
@@ -374,7 +374,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // rsprox 4288, ticks 15616-15618: the message and a fade out, the chapel behind the bank on the next tick, a fade in.
   const HUNT_TRAPDOOR_CROSSING = Object.freeze({ to: [2581, 7844, 0], tick: 2, sound: 2453, soundDelay: 10, fade: true,
     message: "You climb through the long, dark tunnel." });
-  // altar_drakan01_chapel01_usable in the Sangvesti chapel; praying drains Prayer (rsprox 4288 lines 180372-180420:
+  // altar_drakan01_chapel01_usable in the Sangvesti chapel; praying drains Prayer (rsprox 4288 ticks 15701-15704:
   // human_pray 645, sound 2672 and the red line on the answer's tick, Prayer 94 -> 71).
   const HUNT_CHAPEL_ALTAR_ID = 61446;
   const HUNT_CHAPEL_ALTAR_PRAY = Object.freeze({ anim: 645, sound: 2672,
@@ -5490,7 +5490,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
       !castleEventHasObjectId(event, 61612) || x !== 2482 || y !== 7412 || z !== 0) return;
     const option = String(event?.option ?? "").toLowerCase();
-    // The wall shares castle_drakan_wall_destroyed with Vanescula's: still cracked, Inspect reads it (rsprox 4288 line 63143).
+    // The wall shares castle_drakan_wall_destroyed with Vanescula's: still cracked, Inspect reads it (rsprox 4288 tick 4683).
     if (option === "inspect" && !castleStory(player).vanesculaWallBlown) {
       event.handled = true;
       boxes.box(player, "The wall has a large crack in it. It might be possible to get through it, though it would take something rather strong to do so.");
@@ -7868,9 +7868,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!expected || !["61702", "61703", "61704", "61705"].includes(String(event.objectId))) return;
     // Ours: no recording pours a potion into another basin; that is left to the engine's default answer.
     if (basin !== expected) return;
-    event.handled = true;
     const state = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE) ?? { basins: {}, symbol: false };
-    if (!player.getInventory().contains(event.itemId) || state.basins[basin]) return;
+    // Ours: a filled basin, like a wrong one, is left to the engine's default answer.
+    if (state.basins[basin]) return;
+    event.handled = true;
+    if (!player.getInventory().contains(event.itemId)) return;
     player.getInventory().deleteNumber(event.itemId, 1);
     const basins = { ...state.basins, [basin]: true };
     player.setAttribute(BASIN_PUZZLE_ATTRIBUTE, { ...state, basins });
@@ -8283,7 +8285,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       { x: 2580, y: 7835, ids: [ObjectIdentifiers.MYRMEL_DOOR_3], item: HUNT_ITEMS.myrmelKey, flag: "bankDoorUnlocked", varbit: HUNT_DOOR_VARBITS.bankDoorUnlocked, name: "The bank door needs the Myrmel key." },
       { x: 2580, y: 7832, ids: [61854, 61855], flag: "innerBankDoorUnlocked", varbit: HUNT_DOOR_VARBITS.innerBankDoorUnlocked, name: "The bank gate is securely locked. Operate the crank base inside first.", extra: () => Boolean(state.bankCrank) },
       { x: 2579, y: 7830, ids: [HUNT_TRAPDOOR_ID], item: HUNT_ITEMS.trapdoorKey, flag: "trapdoorUnlocked", varbit: HUNT_DOOR_VARBITS.trapdoorUnlocked, consume: true, name: "The trapdoor is locked. Find its key and operate the bank crank.", extra: () => Boolean(state.bankCrank) },
-      // rsprox 4288 line 165822: a chat line while the crank has not released it.
+      // rsprox 4288 tick 14760: a chat line while the crank has not released it.
       { x: 2587, y: 7857, ids: [ObjectIdentifiers.DOOR_839], flag: "fancyHouseDoorUnlocked", varbit: HUNT_DOOR_VARBITS.fancyHouseDoorUnlocked, name: "The door is securely locked, but perhaps you can find some way nearby to unlock it.", extra: () => Number(state.crankTurns) >= 10 },
       { x: 2581, y: 7842, ids: [ObjectIdentifiers.DOOR_842], flag: "chapelBackDoorUnlocked", varbit: HUNT_DOOR_VARBITS.chapelBackDoorUnlocked, name: "The chapel door is locked. Solve the chest puzzle first.", extra: () => Boolean(state.chapelPuzzleSolved), success: "You unlock the door." },
     ];
@@ -8432,7 +8434,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       event.handled = true;
       if (Number(state.crankTurns) < 10) { player.sendMessage("You should finish operating the nearby crank first."); return; }
       if (inventory.contains(HUNT_ITEMS.viturKey) || inventory.contains(HUNT_ITEMS.dustyBook)) {
-        boxes.box(player, "There's nothing more to find here."); // rsprox 4288 line 168266
+        boxes.box(player, "There's nothing more to find here."); // rsprox 4288 tick 14901
         return;
       }
       inventory.adds(HUNT_ITEMS.dustyBook, 1);
@@ -8706,7 +8708,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (name === "refiner" && x === 2520 && y === 7385 && z === 0) {
       if (String(event.option ?? "").toLowerCase() !== "inspect") return;
       event.handled = true;
-      // rsprox 4288 line 156466.
+      // rsprox 4288 tick 14029.
       boxes.box(player, "The equipment here looks to be for refining chemicals. There are two slots that you can presumably put things into.");
       return;
     }
@@ -8741,7 +8743,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   /**
    * The refiner's ingredients: how live names them and the value castle_drakan_refiner_item_1 shows while one waits in
-   * the first slot (4288 lines 156505-159170, p1 lines 86530-86885; daeyalt ore is never placed first in a recording,
+   * the first slot (4288 ticks 14032-14264, p1 ticks 6087-6111; daeyalt ore is never placed first in a recording,
    * so its 4 is Ours).
    */
   const REFINER_INGREDIENTS = new Map([
@@ -8752,10 +8754,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   ]);
   /** The pairs the recordings make and the haemalchemic potential each vial pours (the panel's steps). */
   const REFINER_MIXTURES = [
-    [[ItemIdentifiers.VIAL_OF_WATER_6, ItemIdentifiers.PURE_ESSENCE_4], 6], // 4288 lines 156557, 157805, 159116; p1 86885
-    [[ItemIdentifiers.VIAL_OF_BLOOD_5, ItemIdentifiers.VIAL_OF_WATER_6], 13], // 4288 line 159036; p1 86788
-    [[ItemIdentifiers.VIAL_OF_BLOOD_5, ItemIdentifiers.PURE_ESSENCE_4], 17], // 4288 lines 158449, 158528; p1 86613, 86699
-    [[ItemIdentifiers.VIAL_OF_BLOOD_5, ItemIdentifiers.DAEYALT_ORE_3], 42], // 4288 line 156627, poured 6 -> 48
+    [[ItemIdentifiers.VIAL_OF_WATER_6, ItemIdentifiers.PURE_ESSENCE_4], 6], // 4288 ticks 14036, 14161, 14264; p1 tick 6111
+    [[ItemIdentifiers.VIAL_OF_BLOOD_5, ItemIdentifiers.VIAL_OF_WATER_6], 13], // 4288 tick 14259; p1 tick 6104
+    [[ItemIdentifiers.VIAL_OF_BLOOD_5, ItemIdentifiers.PURE_ESSENCE_4], 17], // 4288 ticks 14217, 14222; p1 ticks 6092, 6098
+    [[ItemIdentifiers.VIAL_OF_BLOOD_5, ItemIdentifiers.DAEYALT_ORE_3], 42], // 4288 tick 14040, poured 6 -> 48 on tick 14085
   ];
   const refinerMixture = (first, second) => REFINER_MIXTURES.find(([pair]) => pair.includes(first) && pair.includes(second) &&
     first !== second)?.[1];
@@ -8784,7 +8786,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     if (waiting === event.itemId) {
       event.handled = true;
-      // 4288 line 157766 (water); the other ingredients' refusal follows its words (Ours).
+      // 4288 tick 14158 (water); the other ingredients' refusal follows its words (Ours).
       boxes.box(player, `You've already placed ${ingredient.name} into the refiner.`);
       return;
     }
@@ -8801,7 +8803,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   /**
    * A chemical vial on the lab basin adds its potential to the panel: 53 clicks the door, past 53 it overflows back to 0
-   * (4288 lines 156900-159170, p1 86975-87123). Ours: the vials pour in the order they were made, since every chemical
+   * (4288 ticks 14065-14270, p1 ticks 6118-6129). Ours: the vials pour in the order they were made, since every chemical
    * vial is one item here (live keeps each one's value; p1 pours them out of order).
    */
   function handleRefinerVial(event) {
@@ -8820,7 +8822,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const poured = current + value;
     const total = poured > LAB_BASIN_TARGET ? 0 : poured;
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, mixtures, total });
-    // The overflow shows the sum for a moment before the reset, both on one tick (4288 lines 157886-157888).
+    // The overflow shows the sum for a moment before the reset, both on one tick (4288 tick 14167).
     if (poured > LAB_BASIN_TARGET) player.getPacketSender().sendVarbit(LAB_BASIN_VARBIT, poured);
     player.getPacketSender().sendVarbit(LAB_BASIN_VARBIT, total);
     boxes.box(player, poured > LAB_BASIN_TARGET

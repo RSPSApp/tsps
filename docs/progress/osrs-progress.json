@@ -13074,6 +13074,7 @@
             "server/tests/gertrudes-cat-kitten-sale.test.cjs"
           ],
           "devNotes": [
+            "Fluffs takes the selected milk and seasoned sardine. Continue follows the selected fish and leaves without substituting spares. Normal world rev 243 https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=375&to=389#t379 shows leaves 11 and fish 2, then https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=586&to=599#t589 shows milk 7 and fish 2. Spares, moved and missing items tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=3356&to=3357#t3356 shows completion jingle 152 with length 6325 ms, now sent instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/GertrudesCat.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Gertrude's Cat\"; the kitten is a pets-system feature (server/plugins/npcs/Pets.plugin.js), so hand the pet off to that plugin rather than owning follow behaviour here.",

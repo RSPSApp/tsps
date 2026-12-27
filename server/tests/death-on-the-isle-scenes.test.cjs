@@ -708,6 +708,94 @@ test("the case file with a full pack: it lies where the player comes out, once",
   assert.deepEqual([h.stage(f), at(f), X.pack(f, I.CASE_FILE), files], [22, [1438, 2940, 0], 0, [[1438, 2940, 0]]]);
 });
 
+const song = (f) => (f.player.getArea() ? h.PM.callArea(f.player.getArea(), "getMusicTrack", f.player) ?? null : null);
+// 1695 t6547-6548, f56c6e47712843e9a9e87cd26aec2db0 t1651-1652.
+test("the upstairs song waits for this fade to finish", async t => {
+  const [who, open, picks] = X.TALKS["the evidence"], f = actor(t, who), control = actor(t, who);
+  await toFade(control, open, [...picks]);
+  tick(control, 4);
+  assert.equal(song(control), 810);
+  await toFade(f, open, [...picks]);
+  tick(f, 3);
+  assert.deepEqual([h.stage(f), song(f)], [28, null]);
+  // Ours: broken off after the move, the fade is over and the player is upstairs with everyone.
+  f.player.moveTo(f.player.getLocation().clone());
+  tick(f, 2);
+  assert.equal(song(f), 810);
+});
+
+test("upstairs: A Matter of Intrigue starts as the screen comes back", async (t) => {
+  const [who, open, picks] = X.TALKS["the evidence"], f = actor(t, who);
+  await toFade(f, open, [...picks]);
+  tick(f, 3);
+  assert.deepEqual([h.stage(f), song(f)], [28, null]);
+  tick(f);
+  assert.equal(song(f), 810);
+});
+// F2487-2494 and B5373-5380. The private cast can already be present before the move.
+for (const cancel of [false, true]) test("stage song follows the equipment tick, cancelled=" + cancel, async t => {
+  const [who, open, picks] = X.TALKS["the killer named"], f = actor(t, who);
+  await open(f);
+  await readUntil(f, "Well, then we'll have to just speed things along", [...picks]);
+  assert.equal(h.stage(f), 42);
+  assert.equal(song(f), null);
+  for (let i = 0; i < 10 && !f.fades.length; i++) if (!await X.goOn(f, [])) tick(f);
+  assert.ok(f.fades.at(-1)?.out);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(song(f), null);
+    assert.equal(f.player.getEquipment().getAmount(I.PROP_SWORD_3), 0);
+    if (cancel && i === 2) f.player.getBank(0).open();
+    tick(f);
+  }
+  for (let i = 0; i < 3; i++) {
+    assert.equal(song(f), cancel ? null : 242);
+    assert.equal(f.player.getEquipment().getAmount(I.PROP_SWORD_3), cancel ? 0 : 1);
+    tick(f);
+  }
+  if (cancel) {
+    await X.CLICKS.Escape(f);
+    tick(f, 2);
+    await X.readThrough(f, X.toActor("Hutza"), []);
+    assert.equal(song(f), 242);
+    await X.readThrough(f, X.toActor("Hutza"), ["Yes."]);
+    assert.equal(song(f), null);
+  }
+});
+
+for (const stage of [42, 45]) test("villa and theatre entrance stay quiet, stage return restores 242 at " + stage, t => {
+  const f = actor(t, { stage, at: X.VILLA, flags: ["on.stage"] });
+  assert.equal(song(f), null);
+  for (const tile of [X.THEATRE, [1473, 2925, 0], [1472, 2928, 0]]) {
+    step(f, tile);
+    assert.equal(song(f), null);
+  }
+  for (const tile of [X.ON_STAGE, [1466, 2932, 0], [1470, 2937, 0]]) {
+    step(f, tile);
+    assert.equal(song(f), 242);
+  }
+  step(f, X.VILLA);
+  assert.equal(song(f), null);
+  step(f, X.ON_STAGE);
+  assert.equal(song(f), 242);
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1, 0));
+  assert.equal(song(f), null);
+});
+
+// F2494-2607 and B5380-5497 (normal worlds).
+test("the stage: Time Out from the first tick on it until Bravo!", async (t) => {
+  const [who, open, picks] = X.TALKS["the killer named"], f = actor(t, who);
+  await toFade(f, open, [...picks]);
+  tick(f, 3);
+  assert.deepEqual([at(f), song(f)], [X.ON_STAGE, 242]);
+  const end = actor(t, X.stageStep(3));
+  assert.equal(song(end), 242);
+  await X.toActor("Naiatli")(end);
+  await readUntil(end, "And so I take my leave");
+  assert.equal(song(end), 242);
+  await readUntil(end, "Bravo!");
+  assert.equal(song(end), null, "the villa's own");
+});
+
 const where = (f, name) => { const l = X.ownActor(f, name).getLocation(); return [l.getX(), l.getY()]; };
 const forms = (f) => Object.fromEntries([...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player).map((npc) => [npc.getDefinition().getName(), npc.getId()]));
 /** Hits of these sizes from one on the other, queued and landed in one tick by the engine's own combat. */

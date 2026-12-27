@@ -319,6 +319,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const BOX_DELAY_WINE = 3;
   // The theatre exchanges: the player's swing, the target's block, and Naiatli's fall (ticks 6903-6940).
   const STAGE_SWING_SEQ = 390;
+  // F1652-2009/B4497-4861 upstairs. F2494-2607/B5380-5497 on stage.
+  const MUSIC_ACCUSATION = 810, MUSIC_STAGE = 242;
   const STAGE_BLOCK_SEQ = 425;
   const STAGE_FALL_SEQ = 9101;
   const STAGE_SWING_SOUND = 2500;
@@ -1628,6 +1630,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     if (Scenes.get(player)?.name === 'doti-accusation') return;
     const scene = Scenes.open(player, 'doti-accusation', [TOP_FLOOR_BOUNDS], {
       multi: true,
+      // Behind a fade the song waits for the light; Adala beaten, the villa's own comes back.
+      get musicTrack() { return !fading.has(player) && stageOf(player) < STAGE_ADALA_BEATEN ? MUSIC_ACCUSATION : null; },
       process: (mobile) => mobile === player && watchFight(player),
       canAttack: (attacker, target) => target?.__dotiOwner === player || attacker?.__dotiOwner === player ? null : false,
     });
@@ -1643,6 +1647,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function openStage(player) {
     if (Scenes.get(player)?.name === 'doti-stage') return;
     const scene = Scenes.open(player, 'doti-stage', [THEATRE_BOUNDS], {
+      get musicTrack() { return performing(player) && finalFight(player) !== BRAVO ? MUSIC_STAGE : null; },
       process: (mobile) => mobile === player && direct(player),
       // No way out of the play by teleport, as before; elsewhere in the theatre the usual rules hold.
       canTeleport: () => performing(player) ? false : null,

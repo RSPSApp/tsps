@@ -109,6 +109,28 @@ test("another plugin's own bookcase still answers first, even when it loaded lat
   assert.deepEqual(f.sent, []);
 });
 
+// The Wise Old Man's house in Draynor (rsprox 3202 ticks 8984-9337 and 3209, rev 232; the tinderboxes
+// also 1768, rev 227) and the dwarves' bookcase (3188 tick 1828, rev 232): each its own line, in a
+// message box on the handler tick, with no "You search the books...".
+test("the Wise Old Man's old bookshelves and the dwarves' bookcase give their own line in a message box", () => {
+  for (const [gameval, text] of [
+    ["bookshelf_old_short_movedin", "The bookshelf contains lots of antiquarian books."],
+    ["wom_bookshelf_old_tall_double2", "The bookshelf contains lots of antiquarian books."],
+    ["bookshelf_old_tall2_movedin", "The bookshelf contains lots of antiquarian books,<br>and a little toy horsie."],
+    ["bookshelf_old_tall3_movedin3", "The bookshelf contains lots of antiquarian books,<br>and also a few tinderboxes."],
+    ["bookshelf_old_short_withsphinx", "The bookcase contains lots of antiquarian books,<br>and a curious feline statue."],
+    ["dwarf_keldagrim_bookcase", "You have no business looking through other people's bookcases!"],
+  ]) {
+    const f = fixture();
+    const boxes = [];
+    f.player.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(...[...chain.getDialogues().values()].map((d) => d.text)) });
+    assert.equal(search(f, gameval, 0.99), true, gameval);
+    assert.deepEqual(boxes, [text], gameval);
+    tick(3);
+    assert.deepEqual(f.sent, [], gameval);
+  }
+});
+
 test("the plain sacks find nothing on arrival; other sacks are left alone", () => {
   const f = fixture();
   assert.equal(search(f, "sacks"), true);

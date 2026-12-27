@@ -85,3 +85,22 @@ test("any other animation still counts as the player doing something", async () 
   assert.equal(result.result, "timeout");
   assert.deepEqual(result.busy, ["animating"]);
 });
+
+test("the block animation counts as animating when nobody attacks (a failed pickpocket's stun)", async () => {
+  const { player, wait, clock } = setup();
+  clock.onTick = () => block(player);
+  const result = await wait(5);
+  assert.equal(result.result, "timeout");
+  assert.deepEqual(result.busy, ["animating"]);
+});
+
+test("a hit that registers after the block (as melee plays it) still ends the wait", async () => {
+  const { player, other, wait, clock } = setup();
+  clock.onTick = () => {
+    block(player);
+    player.getCombat().setUnderAttack(other);
+  };
+  const result = await wait(10);
+  assert.equal(result.result, "idle");
+  assert.deepEqual(result.busy, []);
+});

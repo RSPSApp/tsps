@@ -14,6 +14,8 @@ const MAX_MESSAGES = 100;
 const MAX_CHAT = 500;
 const MAX_EVENTS = 200;
 const MAX_VISUALS = 64;
+// A block animation played this soon after a hit is still that fight's block, even if its attacker has been cleared.
+const BLOCK_HIT_TICKS = 6;
 
 /**
  * Every PacketSender method, classified:
@@ -169,7 +171,7 @@ function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
     messages: [], client: emptyClientLog(),
-    animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
+    animatedAtValue: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
     chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {},
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
@@ -202,6 +204,23 @@ function track(player, World) {
   tracked.set(player, state);
   const sender = player.getPacketSender();
   const tick = () => World.getProcessCycle?.() ?? 0;
+  // A block animation is the hit's, not the player's, and is left out of "animating" only when a hit belongs to it:
+  // played in a fight, or registered on or after its tick. A block played on its own (a failed pickpocket's stun, a
+  // scripted block) counts as animating like any other animation.
+  const block = { at: -Infinity, inFight: false };
+  Object.defineProperty(state, "animatedAt", {
+    get() {
+      if (block.at === -Infinity) return state.animatedAtValue;
+      const sinceAttacked = player.getCombat?.()?.ticksSinceAttacked?.() ?? Infinity;
+      if (block.inFight || sinceAttacked <= tick() - block.at) return state.animatedAtValue;
+      return Math.max(state.animatedAtValue, block.at);
+    },
+    set(value) {
+      state.animatedAtValue = value;
+      block.at = -Infinity;
+      block.inFight = false;
+    },
+  });
   state.setVar = (kind, id, value) => setVar(state, kind, id, value); // the widget packets that carry varps and varbits
   Widgets.tap(player, state, tick);
   // The frames themselves: ground items are decoded from what the session sends, not read from the server's list.
@@ -485,8 +504,14 @@ function track(player, World) {
   const animate = player.performAnimation?.bind(player);
   if (animate) {
     player.performAnimation = (animation) => {
-      // The block a hit plays is not something the player is doing.
-      if (animation && animation.getId?.() !== player.getBlockAnim?.()) state.animatedAt = tick();
+      if (animation) {
+        if (animation.getId?.() === player.getBlockAnim?.()) {
+          block.at = tick();
+          block.inFight = (player.getCombat?.()?.ticksSinceAttacked?.() ?? Infinity) <= BLOCK_HIT_TICKS;
+        } else {
+          state.animatedAt = tick();
+        }
+      }
       return animate(animation);
     };
   }

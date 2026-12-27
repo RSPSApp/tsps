@@ -397,11 +397,12 @@ function withoutOtherLocations(table, npc) {
 
 const isMainRow = (entry) => !entry.always && !entry.pre_roll && !entry.separate_roll;
 
-/** The Wiki quest keys of the main-table rows a quest decides, as this server's quest keys. */
-const MAIN_ROW_QUESTS = new Map([
+/** The Wiki quest keys of the main-table and guaranteed rows a quest's completion decides, as this server's quest keys. */
+const ROW_QUESTS = new Map([
   ["quest_monkeymadness2", "monkey_madness_ii"],
   ["quest_observatoryquest", "observatory_quest"],
   ["quest_fremenniktrials", "fremennik_trials"],
+  ["quest_thebloodmoonrises", "the_blood_moon_rises"],
 ]);
 const SPEAR_OR_HASTA_NOTE = /^Players who have not completed Barbarian training will receive the spear instead of the hasta\.$/i;
 
@@ -425,6 +426,7 @@ function withSouthWestTile(table, player, location) {
  * a dragon's coins before Monkey Madness II and dragon javelin tips after it, a spear before the smithing part of
  * Barbarian Training and a hasta after it. Rolled side by side they would take twice their slots, so the other
  * side goes before the roll. Without its other side a row leaves an empty slot. An unanswered question keeps the row.
+ * A guaranteed row can wait for a quest too (the ancient feral vyre's vampyre dust).
  */
 function withoutOtherPlayers(table, player) {
   if (!player || !pluginApi) return table;
@@ -439,9 +441,9 @@ function withoutOtherPlayers(table, player) {
     return answers.get(key);
   };
   const obtainable = (entry) => {
-    if (!isMainRow(entry)) return true;
+    if (!isMainRow(entry) && !entry.always) return true;
     const quest = questRequirement(entry);
-    const key = MAIN_ROW_QUESTS.get(quest?.key);
+    const key = ROW_QUESTS.get(quest?.key);
     let complete = null, wanted = true;
     if (key && /^Requires(Not)?Completed$/.test(quest.mode)) {
       complete = ask("quest:is-complete", { key });

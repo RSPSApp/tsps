@@ -682,4 +682,4 @@ function openSeedVault(event) {
     Vault.open({ player: event.player, object: null, anywhere: true });
 }
 
-Object.assign(module.exports, { seedPackContents: contents, deathContainers, seedBoxGather, herbSackGather, seedBoxPickup, openHerbSack, CONTRACTS, contractWords, guildNpc, completeContract, harvestContract, giveSeedPack, guildItemOnNpc, rewardItem, storeCrop, splitForOpenSack, pickup, storagePair, storageAction, bankStorageOp, bankEmptyContainers, guildObject, guardGuildDoor, guardGuildTier, openSeedVault });
+Object.assign(module.exports, { seedPackContents: contents, deathContainers, seedBoxGather, herbSackGather, seedBoxPickup, openHerbSack, CONTRACTS, contractWords, guildNpc, completeContract, harvestContract, giveSeedPack, guildItemOnNpc, rewardItem, storeRoom, storeCrop, splitForOpenSack, pickup, storagePair, storageAction, bankStorageOp, bankEmptyContainers, guildObject, guardGuildDoor, guardGuildTier, openSeedVault });

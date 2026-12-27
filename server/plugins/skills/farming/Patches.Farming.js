@@ -904,9 +904,12 @@ function harvest(player, patch, resultSound) {
     const blessing = crop.type === "GRAPES" && player.getInventory().contains(Data.itemId("Bologa's blessing"));
     if (blessing) produce = Data.itemId("Zamorak's grapes");
     // Content may change what one pick yields and its XP ("farming:pick", a league relic's triple, noted harvests),
-    // or take some of it itself (`stored`, a league fragment's banked harvests).
+    // or take some of it itself (`stored`, a league fragment's banked harvests). `sackRoom`: how many of the herb the open herb
+    // sack takes, before the inventory.
     const experience = crop.harvest * (["FLOWER", "BELLADONNA"].includes(crop.type) ? 1 : amount);
-    const pick = { player, crop: crop.key, patch, itemId: produce, amount, experience, stored: 0 };
+    const herbSack = crop.type === "HERB" ? Guild.openHerbSack(player) : undefined;
+    const sackRoom = herbSack ? Guild.storeRoom(player, herbSack, produce) : 0;
+    const pick = { player, crop: crop.key, patch, itemId: produce, amount, experience, stored: 0, sackRoom };
     core.PluginManager.emitCustomEvent("farming:pick", pick);
     const picked = Number.isInteger(pick.itemId) && pick.itemId > 0 ? pick.itemId : produce;
     const pickedAmount = Number.isSafeInteger(pick.amount) && pick.amount > 0 ? pick.amount : amount;

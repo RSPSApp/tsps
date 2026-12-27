@@ -7,6 +7,7 @@
 
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Moons = require("./boss-fighter/Moons.BotScripts");
+const Colosseum = require("./boss-fighter/Colosseum.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
@@ -64,12 +65,15 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/tztok-jad.json"),
   require("./boss-fighter/data/jaltok-jad.json"),
   require("./boss-fighter/data/tzkal-zuk.json"),
+  require("./boss-fighter/data/sol-heredit.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
 const OUTER_REACH = 100;
 const OUTER_TICKS = 20;
 const ENTER_TRIES = 8;
+const MEET_TICKS = 100;
+const MEET_AGAIN_TICKS = 10;
 const PRIZE_TICKS = 3;
 /** From the click on a reward chest to its lid being up. */
 const CHEST_TICKS = 5;
@@ -209,6 +213,16 @@ function pickFrom({ client: { read, write } }, menu) {
   return true;
 }
 
+/** Has the talk whoever is by the way in wants first (`host`): until its varbit says they have met, the way is shut. */
+async function meet({ sdk }, { npc, option, met }) {
+  const { read, write, actions } = sdk.client;
+  for (let tick = 0; tick < MEET_TICKS && !read.getVarbit(met); tick++) {
+    if (read.getDialog()) write.continueDialog();
+    else if (tick % MEET_AGAIN_TICKS === 0) askIn(sdk, { npc, greeting: option }, option);
+    await actions.waitForTicks(1);
+  }
+}
+
 /** Goes in by the lair's entrance, answering its question; to a boss in the open it just walks up. */
 async function enter(ctx, boss) {
   const { sdk, params, state, log } = ctx;
@@ -224,6 +238,7 @@ async function enter(ctx, boss) {
   if (together !== true) return together;
   await makeReady(ctx);
   await Supplies.readySpell(sdk, Object.values(boss.forms ?? {}).flatMap((form) => form.frozenBy ?? []));
+  if (entrance.host) await meet(ctx, entrance.host);
   if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
@@ -456,6 +471,7 @@ const bossFighter = {
         ctx.state.partUsed = true;
         const boss = bossOf(ctx);
         if (boss.moon) Moons.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.colosseum) Colosseum.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else Fight.turn(ctx, boss, skillOf(ctx.params));

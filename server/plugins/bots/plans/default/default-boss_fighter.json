@@ -9914,6 +9914,262 @@
                 "5646": 2
               }
             }
+          },
+          {
+            "params": {
+              "boss": "sol-heredit",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "ranged": 99,
+                "agility": 80
+              },
+              "equipment": [
+                "Twisted bow",
+                [
+                  "Dragon arrow",
+                  2000
+                ],
+                "Masori mask (f)",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Venator ring"
+              ],
+              "inventory": [
+                "Scythe of Vitur",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Ferocious gloves",
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Super combat potion(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Anglerfish",
+                  500
+                ],
+                [
+                  "Dragon arrow",
+                  5000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true
+              },
+              "varbits": {
+                "5451": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "sol-heredit",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "ranged": 90,
+                "agility": 80
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Amulet of fury",
+                "Ava's assembler",
+                "Crystal body",
+                "Crystal legs",
+                "Pegasian boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Super combat potion(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Shark",
+                  500
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "sol-heredit",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "ranged": 80,
+                "agility": 80
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Runite bolts",
+                  1000
+                ],
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Black d'hide vambraces"
+              ],
+              "inventory": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Swordfish",
+                  500
+                ],
+                [
+                  "Runite bolts",
+                  5000
+                ]
+              ]
+            }
           }
         ]
       }

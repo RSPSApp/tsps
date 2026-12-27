@@ -1137,3 +1137,13 @@ module.exports.method = method;
 module.exports.nextAttack = nextAttack;
 module.exports.SPECIAL_GAP = SPECIAL_GAP;
 module.exports._test = { hurtBySolAttack, method, AOE, phaseDue, patrol, tileOf };
+/** What his wind-ups tell and when what follows lands (Facts.Colosseum). */
+module.exports.facts = {
+  animations: { [ANIM.spear]: "spear", [ANIM.shield]: "shield", [ANIM.tripleShort]: "triple", [ANIM.tripleLong]: "tripleLong", [ANIM.grapple]: "grapple" },
+  aoe: { hits: AOE.max, landsAfter: AOE.landsAfter },
+  triple: { triple: TRIPLE.hitsEarly, tripleLong: TRIPLE.hitsLate },
+  grapple: { window: GRAPPLE.window, slots: GRAPPLES.map(({ slot, part }) => ({ slot: slot.replace("_SLOT", "").toLowerCase(), says: part.toUpperCase() })) },
+  sand: { beam: GFX.beam, landsAfter: SAND.landsAfter },
+  laser: { charges: CRYSTALS.map(({ charge }) => charge), after: LASER.charge, enragedAfter: LASER.enragedCharge, hits: LASER.max },
+  enragedAt: PHASES[ENRAGED].hp,
+};

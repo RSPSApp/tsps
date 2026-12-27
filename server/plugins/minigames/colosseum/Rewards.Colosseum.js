@@ -503,3 +503,5 @@ Object.assign(module.exports, {
   start, startEcho, echoCompleted, intermission, gloryFor, waveCompleted, keepGlory, lost, bringOutChest, bringOutMinimus, announceVictory, announceClaim, removeChest,
   openChest, valueOf, rewardsOf, countChest,
 });
+/** The rewards chest as a player uses it (Facts.Colosseum). */
+module.exports.facts = { object: CHEST.id, option: "Search", interface: CHEST_INTERFACE, bankAll: COMPONENT.BANK_ALL, takeAll: COMPONENT.TAKE_ALL };

@@ -213,3 +213,4 @@ module.exports.ended = ended;
 module.exports.relentless = relentless;
 module.exports.myopia = myopia;
 module.exports.enemyHitLanded = enemyHitLanded;
+module.exports.MYOPIA_LOSS = MYOPIA_LOSS;

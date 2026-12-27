@@ -186,3 +186,5 @@ function barricade() {
 }
 
 module.exports = { ARENA, BARRICADE, DIRECTIONS, SIZE, inside, directionTo, spear, shield, sandTargets, barricade, line };
+/** The shapes themselves, for a player who has learnt them (Facts.Colosseum). */
+module.exports.facts = { arena: ARENA, size: SIZE, line: LINE, spear: SPEAR, diagonal: { length: DIAGONAL_LINE, ...DIAGONAL_OFFSETS }, shield: { reach: SHIELD_REACH, safe: SHIELD_SAFE_RING } };

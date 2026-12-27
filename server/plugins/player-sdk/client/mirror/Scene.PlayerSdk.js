@@ -257,7 +257,7 @@ function applyBlock(scene, record, block, cycle) {
   const animation = block.animation ? block.animation.seqId : block.seq ? block.seq.id : undefined;
   if (animation !== undefined) record.anim = animation >= 0 ? { id: animation, tick } : null;
   for (const spot of block.spotAnimations ?? block.spotAnims ?? []) {
-    if (spot.id >= 0) record.spots.push({ id: spot.id, tick, x: record.x, y: record.y }); // the tile it landed on them (ClientScene's frozen)
+    if (spot.id >= 0) record.spots.push({ id: spot.id, tick, slot: spot.slot ?? 0, x: record.x, y: record.y }); // the tile it landed on them (ClientScene's frozen)
   }
   while (record.spots.length > SPOTS_KEPT) record.spots.shift();
   const forced = block.forcedMovement ?? block.exactMove;

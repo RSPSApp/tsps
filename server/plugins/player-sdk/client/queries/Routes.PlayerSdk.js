@@ -24,8 +24,8 @@ class QueriesQueriesRoutes {
   /** Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). */
   projectileClear(handle, from, to) {
     // The map's sight lines between two tiles, in the map layer the client loaded; the shooter is only a size and that layer.
-    return this.core.RegionManager.canProjectileAttack(
-      this._mapActor(handle), locationOf(this.core, from), locationOf(this.core, to)) === true;
+    // The line is not the same both ways: an attack's goes from the player's tile to the nearest of who it fights, whoever strikes.
+    return this.core.RegionManager.canProjectileAttackBounds(locationOf(this.core, from), locationOf(this.core, to), 1, 1, 1, 1, this._region(handle)) === true;
   }
 
   /** Whether something stops the player walking (a freeze, a stun, a cutscene). */

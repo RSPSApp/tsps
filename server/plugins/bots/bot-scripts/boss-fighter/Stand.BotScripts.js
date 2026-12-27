@@ -11,6 +11,7 @@ const BY_COVER_TILES = 2;
 /** How far it goes for any other better tile, and how many tiles it runs in a tick. */
 const WITHIN_TILES = 5;
 const STRIDE = 2;
+const ALL_BUT_BESIDE_TILES = 3;
 /** What a hit takes on average of the hardest it could, with its misses. */
 const HIT_SHARE = 0.3;
 /** How often a prayer picked blind is the wrong one. */
@@ -18,6 +19,8 @@ const GUESS_SHARE = 0.5;
 /** What a shot of the player's takes off, what it is worth in hitpoints of its own, and by how much another tile has to be better. */
 const SHOT_DAMAGE = 12;
 const SHOT_WORTH = 7;
+/** What is left of that against one that another heals as fast as it is shot. */
+const HEALED_SHARE = 0.1;
 const STAY_BONUS = 4;
 const STEP_COST = 0.3;
 const SHOOTS_FROM = 15;
@@ -42,6 +45,8 @@ function mapOf({ blocked, clear }) {
   };
 }
 
+const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
 /** Every tile it can run to within reach, with the tiles on the way there. */
 function ways(map, me, within = WITHIN_TILES) {
   const found = new Map([[key(me.x, me.y), { x: me.x, y: me.y, steps: 0, from: null }]]);
@@ -62,7 +67,7 @@ function ways(map, me, within = WITHIN_TILES) {
 /** Whether a body fits on a tile: free of the map and of the other bodies. */
 function fits(map, bodies, body, x, y) {
   for (let dx = 0; dx < body.size; dx++) for (let dy = 0; dy < body.size; dy++) if (map.blocked(x + dx, y + dy)) return false;
-  return bodies.every((other) => other === body || other.appears > 0 || x >= other.x + other.size || other.x >= x + body.size || y >= other.y + other.size || other.y >= y + body.size);
+  return bodies.every((other) => other === body || body.ghost || other.ghost || other.appears > 0 || x >= other.x + other.size || other.x >= x + body.size || y >= other.y + other.size || other.y >= y + body.size);
 }
 
 /** Whether it can strike a player on the tile from where it stands. */
@@ -71,7 +76,8 @@ function strikes(map, body, x, y) {
   if (tiles === 0) return false;
   if (tiles === 1 && (body.uses === "melee" || body.close) && !atCorner(body, x, y)) return true;
   if (body.uses === "melee" || tiles > body.range) return false;
-  return map.clear(near(x, body.x, body.size), near(y, body.y, body.size), x, y);
+  // The game looks from the player's tile, whoever it is that strikes.
+  return map.clear(x, y, near(x, body.x, body.size), near(y, body.y, body.size));
 }
 
 /** Where a body of its size wants to stand beside a player on the tile: the side it is on, as the game has every monster walk. */
@@ -99,6 +105,42 @@ function step(map, bodies, body, x, y) {
   }
 }
 
+/** One tick of the walk of one that runs to a side of the player of its own (`side`), round and through whatever is there. */
+function toSide(map, body, x, y) {
+  const own = { x: x + body.side[0], y: y + body.side[1] };
+  const free = [own, ...SIDES.map(([dx, dy]) => ({ x: x + dx, y: y + dy }))].find((tile) => !map.blocked(tile.x, tile.y));
+  if (!free) return;
+  for (let n = 0; n < body.runs; n++) {
+    body.x += Math.sign(free.x - body.x);
+    body.y += Math.sign(free.y - body.y);
+  }
+}
+
+/** One tick of a body's walk; whether it moved. */
+function walks(map, bodies, body, x, y, reached) {
+  const { x: fromX, y: fromY } = body;
+  if (body.side) toSide(map, body, x, y);
+  else if (!reached) step(map, bodies, body, x, y);
+  return body.x !== fromX || body.y !== fromY;
+}
+
+/** What a body whose turn it is does, into `landing` (the most each style deals this tick). */
+function strikeOf(body, moved, beside, landing) {
+  body.waits = body.every - 1;
+  // One that runs up misses the turn it is still moving on, and one that has just caught sight of the player only winds up.
+  if (body.skips && moved) return;
+  if (body.spots) {
+    body.spots = false;
+    return;
+  }
+  if (!body.orbs) {
+    landing[beside ? body.close : body.uses] += body.hits;
+    return;
+  }
+  landing[body.orbs[0]] += body.hits;
+  body.volley = body.orbs.slice(1);
+}
+
 /** The parts of one that breaks up in `after` ticks: a slanted row over where it stood. */
 const parts = (body, after) => body.splits.into.map((part, index, { length }) => ({ ...part, x: body.x + length - 1 - index, y: body.y + length - 1 - index, appears: after }));
 
@@ -114,7 +156,7 @@ function shotFrom(map, bodies, at, reach) {
 }
 
 /** What going to a tile and standing there costs over the next ticks: what gets past one prayer, less what the player shoots meanwhile. */
-function costOf(map, foes, tile, { reach, waits = 0, every = 4 }) {
+function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE }) {
   const path = [];
   for (let at = tile; at; at = at.from) path.unshift(at);
   let bodies = foes.map((foe) => ({ ...foe }));
@@ -133,49 +175,72 @@ function costOf(map, foes, tile, { reach, waits = 0, every = 4 }) {
         continue;
       }
       if (body.still) continue;
+      if (body.volley?.length) landing[body.volley[0]] += body.hits;
+      body.volley = body.volley?.slice(1);
       const reached = strikes(map, body, before.x, before.y);
-      if (!reached) step(map, bodies, body, before.x, before.y);
+      const moved = walks(map, bodies, body, before.x, before.y, reached);
       if (body.waits > 0) body.waits -= 1;
       else if (reached || strikes(map, body, before.x, before.y)) {
         const beside = body.close && gap(body, before.x, before.y) === 1;
-        landing[beside ? body.close : body.uses] += body.hits;
+        strikeOf(body, moved, beside, landing);
         // Next to one that does both there is no telling which it will be.
-        if (beside && body.close !== body.uses) cost += body.hits * HIT_SHARE * GUESS_SHARE;
-        body.waits = body.every - 1;
+        if (beside && body.close !== body.uses) cost += body.hits * share * GUESS_SHARE;
       }
     }
     // One that reads the prayer guesses when it is shown one against a blow.
-    if (landing.melee > Math.max(landing.ranged, landing.magic)) for (const body of bodies) if (body.reads && body.waits === body.reads - 1) cost += body.hits * HIT_SHARE * GUESS_SHARE;
+    if (landing.melee > Math.max(landing.ranged, landing.magic)) for (const body of bodies) if (body.reads && body.waits === body.reads - 1) cost += body.hits * share * GUESS_SHARE;
+    if (bad) cost += bad(at.x, at.y, tick);
     // One prayer takes the worst of it.
-    cost += (landing.melee + landing.ranged + landing.magic - Math.max(landing.melee, landing.ranged, landing.magic)) * HIT_SHARE;
+    cost += (landing.melee + landing.ranged + landing.magic - Math.max(landing.melee, landing.ranged, landing.magic)) * share;
     mine -= 1;
     if (mine >= 0 || at !== before) continue;
     const target = shotFrom(map, bodies, at, reach);
     if (!target) continue;
     mine = every - 1;
-    cost -= SHOT_WORTH;
-    target.hitpoints -= SHOT_DAMAGE;
+    cost -= target.healed ? worth * HEALED_SHARE : worth;
+    target.hitpoints -= shot;
     if (target.hitpoints <= 0) bodies = [...bodies.filter((body) => body !== target), ...(target.splits ? parts(target, target.splits.after) : [])];
   }
   return cost;
 }
 
+/** What each style deals at most next tick to a player who is on the tile now, and the style to pray against for it (null with nothing coming). */
+function nextBlow(map, foes, me) {
+  const bodies = foes.map((foe) => ({ range: SHOOTS_FROM, ...foe }));
+  const landing = { melee: 0, ranged: 0, magic: 0 };
+  for (const body of bodies) {
+    if (body.appears > 0 || body.still) continue;
+    if (body.volley?.length) landing[body.volley[0]] += body.hits;
+    const reached = strikes(map, body, me.x, me.y);
+    const moved = walks(map, bodies, body, me.x, me.y, reached);
+    if (body.waits <= 0 && (reached || strikes(map, body, me.x, me.y))) strikeOf(body, moved, body.close && gap(body, me.x, me.y) === 1, landing);
+  }
+  const [style] = Object.keys(landing).sort((a, b) => landing[b] - landing[a]);
+  if (landing[style] > 0) return { landing, style };
+  // One that is loaded and all but beside it may find a way there that this did not see: a prayer against it costs next to nothing.
+  const [close] = foes.filter((foe) => foe.uses === "melee" && !foe.still && !(foe.appears > 0) && foe.waits <= 0 && gap(foe, me.x, me.y) <= ALL_BUT_BESIDE_TILES)
+    .sort((a, b) => b.hits - a.hits);
+  return { landing, style: close ? "melee" : null };
+}
+
 /**
- * The tile to stand on, or null to stay. `foes`: `{ x, y, size, order, hitpoints, uses, close?, range?, waits, every, hits, still? }`; `reach`: how far the
+ * The tile to stand on, or null to stay. `foes`: `{ x, y, size, order, hitpoints, uses, close?, range?, waits, every, hits, still?, healed? }`; `reach`: how far the
  * player's weapon does, `waits` and `every`: when its next shot is and the ticks between two; `held`: the tile it is on its way to; `covers`: what there
- * is to stand behind, `{ x, y, size }`.
+ * is to stand behind, `{ x, y, size }`; `bad`: what being on a tile so many ticks from now costs; `shot` and `worth`: what a
+ * shot takes off, and what it is worth in hitpoints of the player's own; `share`: how much of the hardest a hit takes
+ * on average; `within`: how far it looks.
  */
-function choose(map, me, foes, { reach, waits = 0, every = 4, held = null, covers = [] }) {
+function choose(map, me, foes, { reach, waits = 0, every = 4, held = null, covers = [], bad = null, shot = SHOT_DAMAGE, worth = SHOT_WORTH, share = HIT_SHARE, within = WITHIN_TILES }) {
   const bodies = foes.map((foe) => ({ range: SHOOTS_FROM, ...foe }));
   const here = held ?? me;
   let best = null;
   const byCover = ({ x, y }) => covers.some((cover) => gap(cover, x, y) <= BY_COVER_TILES);
-  for (const tile of ways(map, me, covers.length ? COVER_WITHIN_TILES : WITHIN_TILES)) {
-    if (tile.steps > WITHIN_TILES && !byCover(tile)) continue;
-    const cost = costOf(map, bodies, tile, { reach, waits, every }) - (tile.x === here.x && tile.y === here.y ? STAY_BONUS : 0);
+  for (const tile of ways(map, me, covers.length ? COVER_WITHIN_TILES : within)) {
+    if (tile.steps > within && !byCover(tile)) continue;
+    const cost = costOf(map, bodies, tile, { reach, waits, every, bad, shot, worth, share }) - (tile.x === here.x && tile.y === here.y ? STAY_BONUS : 0);
     if (!best || cost < best.cost) best = { x: tile.x, y: tile.y, cost };
   }
   return best && (best.x !== me.x || best.y !== me.y) ? best : null;
 }
 
-module.exports = { choose, parts, costOf, beside, shotFrom, mapOf, ways, strikes, step };
+module.exports = { WITHIN_TILES, choose, nextBlow, gap, parts, costOf, beside, shotFrom, mapOf, ways, strikes, step };

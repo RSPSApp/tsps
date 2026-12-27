@@ -573,6 +573,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `FossilCollector` | FossilCollector | areas | yes | The Fossil Collector at the Museum Camp trades numulites for Fossil Island fossils. (members only) |
 | `FossilIslandUnderwater` | FossilIslandUnderwater | areas | yes | Fossil Island rowboats and the sea floor dive, with an oxygen bar that drowns players lacking a fishbowl helmet and diving apparatus, and the merfolk trident's pufferfish charges. (members only) |
 | `FossilStorage` | FossilStorage | areas | yes | Fossil Island Museum Camp's fossil storage crates and the cleaning bench that cleans unidentified fossils. (members only) |
+| `GorakPlane` | GorakPlane | areas | yes | The Gorak Plane's cloud banks: through the inner rim into the ring of cloud and back, and lost in the outer rim. (members only) |
 | `GrandTree` | GrandTree | areas | yes | Opens and shuts the Grand Tree's front doors and the stronghold's main gate and walks the player through, as captured. (members only) |
 | `GrimstoneDungeon` | GrimstoneDungeon | areas | yes | Travel between Grimstone and its dungeon. (members only) |
 | `GryphonCaves` | GryphonCaves | areas | yes | Stops anyone without a gryphon Slayer task from attacking the gryphons in the south-eastern Gryphon Cave, with Elder Kelmo warning them off. (members only) |

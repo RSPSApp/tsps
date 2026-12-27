@@ -295,6 +295,36 @@ test("Search for traps plays the captured sequence and gives the loot on the six
   assert.ok(shownIds(object).includes(ROGUES_CHEST), `restocked 34 ticks after the loot (capture 462: 184 to 218): ${shownIds(object)}`);
 });
 
+// rsprox 462 (rev 233, world 367) ticks 182-187: on the loot tick every castle rogue (wilderness_rogue) within five tiles
+// of the thief says the line and comes for them; the plain rogues (526) and the castle rogues further off do not.
+test("the castle rogues near the thief shout and come for them as the chest is looted", async (t) => {
+  const f = actor(t, { thieving: 99 });
+  completeTier(f, "medium");
+  t.mock.method(Math, "random", () => 0.001);
+  const object = chestAt(t, ROGUES_CHEST);
+  const said = [];
+  const spawn = (name, x, y) => {
+    const npc = new core.NPC(core.CacheDefinitions.getNpcId(name), new core.Location(x, y, 0));
+    core.World.getNpcs().add(npc);
+    t.after(() => core.World.getNpcs().remove(npc));
+    const forceChat = npc.forceChat.bind(npc);
+    npc.forceChat = (text) => { said.push([clock, npc, text]); return forceChat(text); };
+    return npc;
+  };
+  const near = spawn("wilderness_rogue", WILD[0] + 3, WILD[1] + 2);
+  const far = spawn("wilderness_rogue", WILD[0] + 6, WILD[1]);
+  const plain = spawn("rogue", WILD[0], WILD[1] + 1);
+  await click(f, object, "Search for traps");
+  ticks(f, 3);
+  const start = textAt(f, "You search the chest for traps.");
+  assert.ok(start !== undefined, `the search begins: ${JSON.stringify(f.messages)}`);
+  while (clock < start + 6) tick(f);
+  assert.equal(textAt(f, "You find some nature runes inside."), start + 6);
+  assert.deepEqual(said, [[start + 6, near, "Someone's stealing from us, get them!"]]);
+  assert.equal(near.getCombat().getTarget(), f.player, "the rogue comes for the thief");
+  assert.deepEqual([far.getCombat().getTarget(), plain.getCombat().getTarget()], [null, null]);
+});
+
 test("the Rogues' chest uses the Hard table once the Hard diary is done, and for Elite completers", async (t) => {
   for (const tiers of [["medium", "hard"], ["medium", "elite"]]) {
     const f = actor(t, { thieving: 99 });

@@ -526,7 +526,10 @@ class PlayerHouseInstance extends PrivateArea {
   /** Replays the current saved layout after a room edit. */
   rebuild(player, buildingMode) {
     this.buildingMode = buildingMode;
-    if (buildingMode) require("./Fireplaces.Construction").extinguishForBuildingMode(this);
+    if (buildingMode) {
+      require("./Fireplaces.Construction").extinguishForBuildingMode(this);
+      require("./Altars.Construction").extinguishTorches(this);
+    }
     Trophies.refreshDisplays(this);
     // Remove old solid doors before the new scene installs its construction hotspots.
     if (buildingMode) this.refreshDoors();

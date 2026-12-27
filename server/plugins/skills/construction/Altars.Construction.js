@@ -55,6 +55,15 @@ function lightHouseBurner(event) {
   return true;
 }
 
+/**
+ * Building mode reloads the house, which puts the torches and candlesticks out (rsprox 230/02850: a wooden torch lit at tick 6128,
+ * a steel candlestick at 6195 and a gold one at 6313 are unlit again at 6165, 6282 and 6386, a tick or two after building mode
+ * went on). Incense burners are left lit: no recording shows a lit one at that moment.
+ */
+function extinguishTorches(house) {
+  for (const furniture of [...house.litBurners.keys()]) if (TORCHES.has(furniture.buildableKey)) house.litBurners.delete(furniture);
+}
+
 function expireHouseBurners(house, now = World.getProcessCycle()) {
   let changed = false;
   for (const [furniture, until] of house.litBurners) if (until <= now) {
@@ -131,4 +140,4 @@ function playHouseInstrument(event) {
   return true;
 }
 
-Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, offerHouseBones, playHouseInstrument });
+Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, extinguishTorches, offerHouseBones, playHouseInstrument });

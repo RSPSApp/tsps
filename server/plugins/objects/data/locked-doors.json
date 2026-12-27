@@ -64,6 +64,14 @@
       "message": "The gate is securely locked.",
       "box": true,
       "sound": 2402
+    },
+    {
+      "locs": ["contact_barricade"],
+      "where": "Sophanem's boarded-up west gate 3265,2784",
+      "recordings": "rsprox 230/00331 ticks 14796-14798 (message box, no sound)",
+      "message": "The gates are securely boarded up. There's no way through.",
+      "box": true,
+      "delay": 1
     }
   ]
 }

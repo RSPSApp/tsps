@@ -52,9 +52,9 @@ function refuseLockedDoor(request) {
     answerLockedDoor(player, door);
     return;
   }
-  // The outhouse's man, and Marim's trapdoor, answer a tick after the player turns to it. One answer is
-  // pending per player: a second click in that tick replaces the first rather than playing
-  // the line twice. A player who logged out, or was moved off the tile by a forced move
+  // The outhouse's man, Marim's trapdoor and Sophanem's boarded-up gate answer a tick after the
+  // player turns to them. One answer is pending per player: a second click in that tick replaces
+  // the first rather than playing the line twice. A player who logged out, or was moved off the tile by a forced move
   // (a teleport, say), gets no line (ours: live recorded neither).
   const at = player.getLocation().clone();
   const token = {};
@@ -100,7 +100,7 @@ function registerLockedDoorRoutes() {
 
 module.exports = {
   name: "LockedDoors",
-  description: "Doors that never open (the Port Sarim jail cells, Neitiznot's houses, a Civitas illa Fortis door, Marim's bamboo doors and trapdoors, the occupied outhouses) answer Open with their locked line.",
+  description: "Doors that never open (the Port Sarim jail cells, Neitiznot's houses, a Civitas illa Fortis door, Marim's bamboo doors and trapdoors, Sophanem's boarded-up gate, the occupied outhouses) answer Open with their locked line.",
   register(api) {
     pluginApi = api;
     core = api.core;

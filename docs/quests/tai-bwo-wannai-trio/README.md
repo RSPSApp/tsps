@@ -195,8 +195,8 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
   the flag or the open doorway, which are all given back once the crossing ends however it ends. A teleport (or
   any move) between the sound and the step cancels the step, or lands after it: the player ends where it put them.
 - **Statue.** After the quest and Tinsay's repair: the player kneels (human_pray), "You recharge your Prayer
-  points." (a filterable line) and sound 2674 play as the Prayer points are restored (03030 t2110-2115). Then it
-  follows the prayer altars: full Prayer only says "You already have full Prayer points.", the Prayer drain is
+  Points." (a filterable line, written as the altars write it since revision 240) and sound 2674 play as the Prayer points are restored (03030 t2110-2115). Then it
+  follows the prayer altars: full Prayer only says "You already have full Prayer Points.", the Prayer drain is
   reset, a dying player gets nothing and the altar events go out (the Desert and Falador diaries and the Lumbridge
   diary only credit their own altars by place; Leagues' prayer-restore counts it).
 

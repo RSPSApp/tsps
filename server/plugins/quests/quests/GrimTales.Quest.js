@@ -1100,7 +1100,10 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     const track = pianoSavedTracks.get(player);
     pianoSavedTracks.delete(player);
-    if (Number.isInteger(track) && track >= 0) player.getPacketSender().sendSong(track, SONG_NO_FADES);
+    if (!Number.isInteger(track) || track < 0) return;
+    player.getPacketSender().sendSong(track, SONG_NO_FADES);
+    // The session silenced itself under the piano; put the area's track back there too, or a second Play saves -1.
+    player.getSession().setCurrentMusicTrack(track);
   }
 
   function playPiano(event) {

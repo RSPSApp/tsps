@@ -203,6 +203,19 @@ test("a close without the X restores the music but sends no leaving line", async
   assert.equal(amount(f, "SHRINKING_RECIPE"), 0);
 });
 
+test("playing and closing the piano twice brings the area's song back both times", async (t) => {
+  const f = actor(t, 4, [2907, 9874, 0]);
+  const before = f.player.getSession().getCurrentMusicTrack();
+  assert.equal(before, 178);
+  for (const round of [1, 2]) {
+    await clickPiano(f, 1);
+    assert.equal(f.songs.at(-1)?.[0], 147, `round ${round}: silent under the piano`);
+    await h.dispatch(f, { type: "widget", action: "close", groupId: PIANO, modal: true });
+    assert.equal(f.songs.at(-1)?.[0], before, `round ${round}: the area's song is sent again`);
+    assert.equal(f.player.getSession().getCurrentMusicTrack(), before, `round ${round}: and the session plays it`);
+  }
+});
+
 test("Miazrqa's lines through the drain pipe carry her own chathead, not the pipe's", async (t) => {
   const f = actor(t, 1, [2968, 3464, 0]);
   await h.dispatch(f, { type: "object_option", id: 24723, x: 2966, y: 3465, clickType: 1 });

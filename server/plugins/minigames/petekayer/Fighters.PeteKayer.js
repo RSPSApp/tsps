@@ -69,14 +69,14 @@ function fight(session, foe) {
   foe.due = tick + blow.ticks;
 }
 
-/** Left alone he is whole again, and walks back to where he stood. */
+/** Left alone he is whole again, and walks back to where he stood, or waits while somebody is on that tile. */
 function rest(session, { npc, entry }) {
   Session.mend(npc);
   const home = session.area.at(entry[1]);
   const at = npc.getLocation().clone();
   if (at.equals(home)) return;
   const isTaken = taken(session, npc, session.player);
-  const [next] = Session.wayTo(session, at, (tile) => tile.equals(home), (tile) => !isTaken(tile));
+  const [next] = isTaken(home) ? [] : Session.wayTo(session, at, (tile) => tile.equals(home), (tile) => !isTaken(tile));
   npc.getMovementQueue().reset();
   if (next) npc.getMovementQueue().walkStep(next.getX() - at.getX(), next.getY() - at.getY());
 }

@@ -1445,6 +1445,21 @@ test("he lets go of a player who turns to another or stays away, and is whole ag
   assert.equal(session.fighting === null, true, "Kevin counts as another");
 });
 
+test("he waits while the player is on his tile, without a search for a way there", async (t) => {
+  const f = actor(t);
+  const { session, larry } = await train(f);
+  const home = larry.npc.getLocation().clone();
+  const away = home.transform(-2, 0);
+  larry.npc.setLocation(away.clone());
+  f.p.setLocation(home.clone());
+  const search = t.mock.method(Session, "wayTo");
+  await wait(f, session, 5);
+  assert.deepEqual([larry.npc.getLocation().equals(away), search.mock.callCount()], [true, 0]);
+  f.p.setLocation(home.transform(0, 3));
+  await wait(f, session, 5);
+  assert.equal(larry.npc.getLocation().equals(home), true);
+});
+
 test("he waits while Pete is listened to", async (t) => {
   const f = actor(t);
   const { session, larry } = await train(f);

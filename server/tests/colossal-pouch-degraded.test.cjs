@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/colossal-pouch-degraded.test.cjs
-// A degraded colossal pouch holds less than an intact one (Wiki, Colossal pouch: "holds less essence, starting at 35",
-// at 85 Runecraft where it holds 40), never more than the player's level allows (8 at 25). Real engine: every plugin
+// A degraded colossal pouch holds less than an intact one (Wiki, Essence pouch: 35 at 85 Runecraft where it holds 40,
+// scaled down with the level), less with further use, and it is gone in the end. Real engine: every plugin
 // loaded, a real Player, Fill through ItemActionPacketListener.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -90,9 +90,9 @@ function fill(t, level, degradedPouch) {
   return Pouches._test.states(p).colossal?.amount ?? 0;
 }
 
-test("at 25 Runecraft a degraded colossal pouch takes no more than the intact one's 8", (t) => {
+test("at 25 Runecraft a degraded colossal pouch takes less than the intact one's 8", (t) => {
   assert.equal(fill(t, 25, false), 8, "intact: 8 at 25");
-  assert.equal(fill(t, 25, true), 8, "degraded: not 35");
+  assert.equal(fill(t, 25, true), 7, "degraded: 35/40 of 8, not 35");
   assert.equal(fill(t, 85, true), 26, "at 85 the degraded pouch still takes all 26 held (its cap is 35)");
 });
 
@@ -192,3 +192,66 @@ for (const config of [
     assert.equal(f.state().amount + f.inventory.getAmount(f.essence), total, "partial or complete empty conserves the returned essence");
   });
 }
+
+/** An actor at 85 with the decayed `key` pouch, `stored` essence since its repair, and `carried` pure essence. */
+function decayed(key, stored, carried, held = 0) {
+  const p = actor(85), inventory = p.getInventory();
+  const obj = (name) => core.CacheDefinitions.getObjId(name);
+  const pouch = obj(`rcu_pouch_${key}_degrade`), essence = obj("blankrune_high");
+  inventory.add(new core.Item(pouch, 1), true);
+  if (carried > 0) inventory.add(new core.Item(essence, carried), true);
+  p.setAttribute(Pouches.POUCHES_ATTRIBUTE, { [key]: { amount: held, type: held ? 2 : 0, decay: stored } });
+  const messages = [];
+  const send = p.getPacketSender().sendMessage.bind(p.getPacketSender());
+  p.getPacketSender().sendMessage = (text, ...rest) => { messages.push(text); return send(text, ...rest); };
+  return { p, inventory, pouch, essence, messages, state: () => Pouches._test.states(p)[key] };
+}
+
+// Wiki, Essence pouch, the table under Degrading: [essence stored, what the pouch holds from then on].
+for (const [key, steps] of Object.entries({
+  large: [[261, 7], [392, 5], [522, 3]],
+  giant: [[120, 9], [180, 8], [240, 7], [360, 6], [480, 5], [600, 3]],
+  colossal: [[320, 35], [565, 30], [745, 25], [870, 20], [950, 15], [995, 10], [1015, 5]],
+})) {
+  test(`a decayed ${key} pouch holds less and less as it is used on`, () => {
+    for (const [stored, holds] of steps.slice(1)) {
+      const f = decayed(key, stored - 1, 1);
+      action(f.p, f.pouch, "Fill");
+      assert.ok(f.messages.includes("Your pouch has decayed through use."), `${stored}: the line at each step`);
+      assert.equal(f.state().amount, 1);
+      f.inventory.add(new core.Item(f.essence, 26), true);
+      action(f.p, f.pouch, "Fill");
+      const free = f.inventory.getFreeSlots();
+      if (holds > 26 && free > 0) { f.inventory.add(new core.Item(f.essence, free), true); action(f.p, f.pouch, "Fill"); }
+      assert.equal(f.state().amount, holds, `${stored}: it holds ${holds}`);
+    }
+  });
+}
+
+for (const [key, last, holds] of [["medium", 540, 3], ["large", 653, 3], ["giant", 720, 3], ["colossal", 1020, 5]]) {
+  test(`the ${key} pouch is gone at its last step, and its essence comes back when it fits`, () => {
+    const f = decayed(key, last - 1, 1, holds - 1);
+    action(f.p, f.pouch, "Fill");
+    assert.equal(f.inventory.getAmount(f.pouch), 0, "the pouch is gone");
+    assert.equal(f.inventory.getAmount(f.essence), holds, "its essence is in the inventory");
+    assert.deepEqual(f.state(), { amount: 0, type: 0, decay: 0 }, "a pouch had later starts unworn");
+    assert.ok(f.messages.includes("Your pouch has decayed completely and falls apart."));
+  });
+}
+
+test("a pouch decayed before its count was kept starts at the first step", () => {
+  const f = decayed("colossal", 0, 26);
+  action(f.p, f.pouch, "Fill");
+  assert.deepEqual(f.state(), { amount: 26, type: 2, decay: 346 });
+  assert.equal(f.inventory.getAmount(f.pouch), 1);
+});
+
+test("a repair starts the pouch over", () => {
+  const f = decayed("colossal", 1019, 0);
+  PM.emitCustomEvent("runecrafting:repair-pouches", { player: f.p, banked: false, repaired: 0 });
+  assert.equal(f.state().decay, 0);
+  f.inventory.add(new core.Item(f.essence, 26), true);
+  action(f.p, core.CacheDefinitions.getObjId("rcu_pouch_colossal"), "Fill");
+  assert.equal(f.state().amount, 26);
+  assert.equal(f.inventory.getAmount(core.CacheDefinitions.getObjId("rcu_pouch_colossal")), 1);
+});

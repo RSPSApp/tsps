@@ -250,7 +250,9 @@ Ticks from the rift opening:
   - The colossal pouch holds 8/16/27/40 at 25/50/75/85 Runecraft (Wiki).
   - Decay is simplified from the Wiki. A pouch decays after about 270/261/120/320 essence stored
     (medium, large, giant, colossal), never while a Runecraft or max cape is worn. A decayed pouch
-    holds 3/7/9/35 until repaired.
+    holds 3/7/9/35, less at each further step of the Wiki's table (Essence pouch, Degrading), and is gone
+    after about 540/653/720/1,020 essence unless it is repaired. Below 85 Runecraft the colossal pouch's
+    steps scale with what it holds intact.
   - Leaving the game empties guardian essence from every pouch (`colossal_essence_pouch` went to
     0 on leaving in the capture).
 

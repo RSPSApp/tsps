@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Runecraft",
+  "note": "2026-12-27, branch fix/pouches-wear-out: a decayed essence pouch keeps wearing down as it is filled, by the Wiki's table (the colossal pouch 35, 30, 25 and so on to 5), and is gone after about 540, 653, 720 or 1,020 essence (medium, large, giant, colossal) unless it is repaired; below 85 Runecraft the colossal pouch's steps scale with what it holds intact. Verified by server/tests/colossal-pouch-degraded.test.cjs. No recording shows a step after the first. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/runecrafting/Pouches.Runecrafting.js",
+    "server/tests/colossal-pouch-degraded.test.cjs"
+  ]
+}

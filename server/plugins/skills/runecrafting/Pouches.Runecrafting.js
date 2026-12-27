@@ -18,7 +18,8 @@
  *   ("... any more guardian essence.").
  * Wiki: capacities 3/6/9/12; the colossal pouch holds 8/16/27/40 at 25/50/75/85 Runecraft. Pouches
  * decay with essence stored (medium ~270, large ~261, giant ~120, colossal ~320), never while a
- * Runecraft or max cape is worn; a decayed pouch holds 3/7/9/35 until it is repaired.
+ * Runecraft or max cape is worn; a decayed pouch holds 3/7/9/35, less and less as it is used on, and
+ * vanishes in the end unless it is repaired (`decays`).
  *
  * The abyssal needle (Wiki): used on any of the four pouches with all of them, undecayed, in the
  * inventory, it stitches them into a colossal pouch: "You attempt to stitch together all of the
@@ -45,28 +46,35 @@ const GUARDIAN_ESSENCE_TYPE = 4;
 const SOUND_INVENTORY_FULL = 2277;
 const BANK_FILL_OP = 9; // bankside's cache param-595 action: Fill.
 
+/**
+ * `decays`: [essence stored since the last repair, what the pouch holds from then on]; 0 is a pouch that is gone.
+ * The steps are the Wiki's table (Essence pouch, Degrading, revision 15365726). The colossal pouch's are its counts as
+ * they stand: 7, 6, 5, 4, 3, 2 and 1 full uses. The other pouches' are counts that rise by 0 to 3 an essence, turned
+ * into essence at the rate that puts the first step at the Wiki's 270, 261 and 120 essence.
+ */
 const POUCHES = [
   { key: "small", item: "rcu_pouch_small", level: 1, capacity: 3, varbit: "small_essence_pouch", typeVarbit: "small_essence_pouch_type" },
   {
     key: "medium", item: "rcu_pouch_medium", degraded: "rcu_pouch_medium_degrade", level: 25, capacity: 6,
     varbit: "medium_essence_pouch", typeVarbit: "medium_essence_pouch_type",
-    decayVarp: "rcu_pouch_degradation_med", decaysAfter: 270, decayedCapacity: 3,
+    decayVarp: "rcu_pouch_degradation_med", decays: [[270, 3], [540, 0]],
   },
   {
     key: "large", item: "rcu_pouch_large", degraded: "rcu_pouch_large_degrade", level: 50, capacity: 9,
     varbit: "large_essence_pouch", typeVarbit: "large_essence_pouch_type",
-    decayVarp: "rcu_pouch_degradation_large", decaysAfter: 261, decayedCapacity: 7,
+    decayVarp: "rcu_pouch_degradation_large", decays: [[261, 7], [392, 5], [522, 3], [653, 0]],
   },
   {
     key: "giant", item: "rcu_pouch_giant", degraded: "rcu_pouch_giant_degrade", level: 75, capacity: 12,
     varbit: "giant_essence_pouch", typeVarbit: "giant_essence_pouch_type",
-    decayVarp: "rcu_pouch_degradation_giant", decaysAfter: 120, decayedCapacity: 9,
+    decayVarp: "rcu_pouch_degradation_giant", decays: [[120, 9], [180, 8], [240, 7], [360, 6], [480, 5], [600, 3], [720, 0]],
   },
   {
     key: "colossal", item: "rcu_pouch_colossal", degraded: "rcu_pouch_colossal_degrade", level: 25,
     capacityByLevel: [[85, 40], [75, 27], [50, 16], [25, 8]], namesEssence: true,
     varbit: "colossal_essence_pouch", typeVarbit: "colossal_essence_pouch_type",
-    decayVarbit: "rcu_pouch_degradation_colossal", decaysAfter: 320, decayedCapacity: 35,
+    decayVarbit: "rcu_pouch_degradation_colossal",
+    decays: [[320, 35], [565, 30], [745, 25], [870, 20], [950, 15], [995, 10], [1015, 5], [1020, 0]],
   },
 ];
 
@@ -126,10 +134,18 @@ function intactCapacity(player, pouch) {
 }
 
 function capacity(player, pouch) {
-  // Wiki (Colossal pouch): degraded, it "holds less essence, starting at 35" (at 85, where it holds 40): never more than
-  // the intact pouch would at the player's level (8 at 25 Runecraft).
-  if (isDegraded(player, pouch)) return Math.min(pouch.decayedCapacity, intactCapacity(player, pouch));
-  return intactCapacity(player, pouch);
+  const whole = intactCapacity(player, pouch);
+  if (!isDegraded(player, pouch)) return whole;
+  const held = decayedCapacity(pouch, stateOf(player, pouch).decay);
+  if (!pouch.capacityByLevel) return held;
+  // Wiki (Essence pouch): the colossal pouch's table is for 85 Runecraft, and its quantities "linearly scale downward"
+  // below it. Rounded down (ours): 7 where the intact pouch holds 8.
+  return Math.floor(held * whole / pouch.capacityByLevel[0][1]);
+}
+
+/** What a decayed pouch holds after `stored` essence. One that is decayed has made the first step, whatever its count says. */
+function decayedCapacity(pouch, stored) {
+  return pouch.decays.findLast(([after], step) => step === 0 || (stored ?? 0) >= after)[1];
 }
 
 // ------------------------------------------------------------------ state
@@ -327,22 +343,31 @@ function wearsRedwoodLantern(player) {
   return Number.isInteger(lantern) && shield?.getId?.() === lantern;
 }
 
-/** Wiki: pouches decay with stored essence; a worn Runecraft cape or Redwood lantern stops it. */
+/**
+ * Wiki: pouches decay with stored essence; a worn Runecraft cape or Redwood lantern stops it. Each step says the line
+ * rsprox shows for the first one; the line for a pouch that is gone is ours.
+ */
 function decay(player, pouch, state, stored) {
-  if (!pouch.degraded || stored <= 0 || wearsRunecraftCape(player) || wearsRedwoodLantern(player) || isDegraded(player, pouch)) return;
-  state.decay = (state.decay ?? 0) + stored;
-  if (state.decay < pouch.decaysAfter) return;
+  if (!pouch.degraded || stored <= 0 || wearsRunecraftCape(player) || wearsRedwoodLantern(player)) return;
+  const [firstStep] = pouch.decays[0];
+  const wasDecayed = isDegraded(player, pouch);
+  const before = wasDecayed ? Math.max(state.decay ?? 0, firstStep) : state.decay ?? 0;
+  state.decay = before + stored;
+  if (state.decay < firstStep) return;
+  const holds = decayedCapacity(pouch, state.decay);
+  if (wasDecayed && holds === decayedCapacity(pouch, before)) return;
   const inventory = player.getInventory();
-  inventory.delete(objId(pouch.item), 1);
-  inventory.adds(objId(pouch.degraded), 1);
-  const excess = Math.max(0, state.amount - pouch.decayedCapacity);
-  state.amount = Math.min(state.amount, pouch.decayedCapacity);
+  const essence = objId(essenceOfType(state.type).item);
+  inventory.delete(objId(wasDecayed ? pouch.degraded : pouch.item), 1);
+  if (holds > 0) inventory.adds(objId(pouch.degraded), 1);
+  const kept = holds > 0 ? Math.min(state.amount, capacity(player, pouch)) : 0;
+  const excess = state.amount - kept;
+  state.amount = kept;
+  if (holds === 0) state.decay = 0;
   // Wiki: return the excess only when all of it fits; stored excess is otherwise lost.
-  if (excess > 0 && inventory.getFreeSlots() >= excess) {
-    inventory.adds(objId(essenceOfType(state.type).item), excess);
-  }
+  if (excess > 0 && inventory.getFreeSlots() >= excess) inventory.adds(essence, excess);
   inventory.refreshItems();
-  player.sendMessage("Your pouch has decayed through use.");
+  player.sendMessage(holds > 0 ? "Your pouch has decayed through use." : "Your pouch has decayed completely and falls apart.");
 }
 
 /** The player's bank tabs, without the search results' copy. */
@@ -481,6 +506,8 @@ function stitch(event) {
   const colossal = POUCHES.find((pouch) => pouch.key === "colossal");
   inventory.adds(objId(colossal.item), 1);
   inventory.refreshItems();
+  // A new pouch starts unworn, whatever became of an earlier one.
+  save(player, colossal, { ...stateOf(player, colossal), decay: 0 });
   skills.addExperiences(core.Skill.CRAFTING, STITCH_XP);
   player.sendMessage("You attempt to stitch together all of the pouches.");
   player.sendMessage(`Your colossal pouch can hold ${capacity(player, colossal)} essence.`);

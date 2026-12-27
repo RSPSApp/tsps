@@ -21,6 +21,7 @@
  *   24 the meeting seen to its end; Fullore outside Kourend Castle
  *   25 spoke Fullore outside; find Martin
  *   30 Library Historical Archive (Istoria distracted 30-32)
+ *   32 the display case's key stolen from Istoria
  *   34 Rose's diary taken (display empty 34-35)
  *   35 Martin hands over Rose's note
  *   36 Rose's note read
@@ -454,7 +455,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const HUGHES_JUDGE_PORTAL_ID = 42442; // (1823,3684,0) Port Piscarilius re-entry
   /** Where a logout or a death in the fight comes back to: the tile the recorded player clicked the portal from. */
   const JUDGE_EXIT = [1822, 3686, 0];
-  const ARCHIVE_DISPLAY_ID = 42443; // (1559,10219,0)
   const SETTLEMENT_PANEL_ID = 42447; // (1543,3892,0)
   const ROSE_BASEMENT_ENTRY_ID = 42456; // (1281,3763,0) shack crates/trapdoor
   const ROSE_BASEMENT_LADDER_ID = 41853; // basement exit ladder
@@ -2624,6 +2624,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     arrest: beginArrest,
   });
 
+  const archive = require("../akd/Archive.AKingdomDivided")(api, {
+    stageOf, setStage: (player, stage) => quest.setStage(player, stage), held, owned: amountOwned, give, take,
+    keyId: BLUISH_KEY_ITEM_ID, diaryId: ROSES_DIARY_ITEM_ID, later: Scenes.later,
+  });
+
   const xamphurFight = require("../akd/Xamphur.AKingdomDivided")(api, {
     scenes: Scenes, exit: XAMPHUR_EXIT, onSpawn: prayBossProtections, say: playBetween,
     setStage: (player, stage) => { if (stageOf(player) < stage) quest.setStage(player, stage); },
@@ -2806,23 +2811,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return;
     }
     player.sendMessage(`You search ${clue.name} but find nothing useful.`);
-  }
-
-  function searchArchiveDisplay(player) {
-    const stage = stageOf(player);
-    if (stage < STAGE_ARCHIVE || stage >= STAGE_DIARY) {
-      player.sendMessage("The display case is already empty.");
-      return;
-    }
-    if (!held(player, BLUISH_KEY_ITEM_ID)) {
-      player.sendMessage("The display case is locked. Istoria must have the key.");
-      return;
-    }
-    take(player, BLUISH_KEY_ITEM_ID, 1);
-    if (give(player, ROSES_DIARY_ITEM_ID, 1, "You unlock the display case and take Rose's diary.")) {
-      quest.setStage(player, STAGE_DIARY);
-      player.sendMessage("Take the diary to Martin Holt.");
-    }
   }
 
   function searchSettlementPanel(player) {
@@ -3071,7 +3059,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       return;
     }
-    if (riddles.handleObject(event, tile)) {
+    if (riddles.handleObject(event, tile) || archive.handleObject(event)) {
       event.handled = true;
       return;
     }
@@ -3087,10 +3075,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
         api.sendMultiChatboxPrompt(player, "Are you sure you want to enter the portal?",
           "Yes.", () => enterJudgePortal(player),
           "No.", () => {});
-        return;
-      case ARCHIVE_DISPLAY_ID:
-        event.handled = true;
-        searchArchiveDisplay(player);
         return;
       case SETTLEMENT_PANEL_ID:
         event.handled = true;
@@ -3185,7 +3169,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       syncStageVarbits(player);
       receiptBox(player, "It's a receipt for a bed at The Deeper Lode. It lists an arrival date of Fentuary 27th.");
     } else if (itemId === ROSES_DIARY_ITEM_ID) {
-      lines.push("You flick through Rose's diary, but find nothing of note.");
+      archive.inspectDiary(player);
     } else if (itemId === ROSE_NOTE_ITEM_IDS[0]) {
       lines.push("The note is a riddle about a place Rose and her father loved.");
       if (stageOf(player) < STAGE_NOTE_READ) quest.setStage(player, STAGE_NOTE_READ);
@@ -3279,6 +3263,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
     if (!player || typeof player.getAttribute !== "function") return;
+    if (itemId === BLUISH_KEY_ITEM_ID && archive.handleObject(event)) {
+      event.handled = true;
+      return;
+    }
     if (objectId !== DOORS_OF_DINH_ID || itemId !== SHIELDING_POTION_ITEM_ID) return;
     if (stageOf(player) < STAGE_MEETING || stageOf(player) >= STAGE_ACCORD) {
       player.sendMessage("The Doors of Dinh do not need this potion.");
@@ -3587,7 +3575,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return [
         "<str>Rose's diary is on display in the Library Historical Archive.</str>",
         "",
-        "I should pickpocket <col=800000>Istoria</col> for the case key.",
+        held(player, BLUISH_KEY_ITEM_ID) ? "I should use Istoria's key on the display case."
+          : "I should pickpocket <col=800000>Istoria</col> for the case key.",
       ];
     }
     if (stage >= STAGE_FULLORE_OUTSIDE) {
@@ -3671,34 +3660,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (options?.autoCompleted === true) return;
     player.sendMessage("You can now use the new Arceuus spells and fight Yama.");
     player.sendMessage("Speak to Commander Fullore for the Book of the Dead and your antique lamps.");
-  }
-
-  function pickpocketIstoria(event) {
-    const { player } = event;
-    if (!player || typeof player.getAttribute !== "function") return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_ARCHIVE || stage >= STAGE_HOUSES) return false;
-    if (held(player, BLUISH_KEY_ITEM_ID) || stage >= STAGE_DIARY) {
-      event.handled = true;
-      player.sendMessage("Istoria has nothing else for you.");
-      return true;
-    }
-    event.handled = true;
-    if (give(player, BLUISH_KEY_ITEM_ID, 1, "You pickpocket a bluish key from Istoria.")) {
-      player.sendMessage("Use it on the pink display case in the south-east corner.");
-    }
-    return true;
-  }
-
-  function talkArcheio(event) {
-    const { player } = event;
-    if (!player || typeof player.getAttribute !== "function") return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_FULLORE_OUTSIDE || stage >= STAGE_HOUSES) return false;
-    event.handled = true;
-    player.moveTo(new Location(1553, 10219, 0));
-    player.sendMessage("Archeio teleports you to the Library Historical Archive.");
-    return true;
   }
 
   function pickpocketIceChunks(event) {
@@ -3793,8 +3754,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleTalk);
-  api.onNpcInteraction("Istoria", { Pickpocket: pickpocketIstoria });
-  api.onNpcInteraction("Archeio", { Teleport: talkArcheio });
+  api.onNpcInteraction("Istoria", { Pickpocket: archive.pickpocket });
   api.onNpcInteraction(pickpocketIceChunks);
   api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

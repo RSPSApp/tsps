@@ -9,7 +9,7 @@
   "companions": {
     "duck_female": {
       "names": ["duckling", "duck_update_ducklings"], "within": 5, "alone": "duck",
-      "weights": { "Quack?": 6161, "Quack!": 4399 },
+      "weights": { "Quack?": 6169, "Quack!": 4404 },
       "answers": { "Quack?": { "text": "Eep!", "sound": { "id": 412, "range": 5 }, "within": 2, "ticks": 2 } }
     }
   },

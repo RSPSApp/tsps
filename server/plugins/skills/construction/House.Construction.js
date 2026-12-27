@@ -130,7 +130,7 @@ const ADVERT_WARNING_TICKS = 100;
 // Expand the named furniture groups used by parlour hotspot menus.
 const FURNITURE_GROUPS = {
   PARLOUR_CHAIRS: ["CRUDE_WOODEN_CHAIR", "WOODEN_CHAIR", "ROCKING_CHAIR", "OAK_CHAIR", "OAK_ARMCHAIR", "TEAK_ARMCHAIR", "MAHOGANY_ARMCHAIR"],
-  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "LEAGUE_RUG"],
+  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "DEADMAN_RUG", "LEAGUE_RUG"],
   BOOKCASES: ["WOODEN_BOOKCASE", "OAK_BOOKCASE", "MAHOGANY_BOOKCASE"],
   FIREPLACES: ["CLAY_FIREPLACE", "STONE_FIREPLACE", "MARBLE_FIREPLACE"],
   CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS", "LEAGUE_CURTAINS"],
@@ -141,8 +141,8 @@ const FURNITURE_GROUPS = {
   DUNGEON_LIGHTINGS: ["CANDLES", "TORCH", "SKULL_TORCH"],
   DUNGEON_DECORATIONS: ["DECORATIVE_BLOOD", "DECORATIVE_PIPE", "HANGING_SKELETON"],
   // The hall and dungeon stair spaces take a rug or a staircase (cache hotspot row stair_hotspot).
-  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
-  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_DEADMAN_RUG", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_DEADMAN_RUG", "HALL_LEAGUE_RUG"],
 };
 
 const HOUSE_OPTIONS_INTERFACE = Ids.iface("poh_options");
@@ -1854,12 +1854,12 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
-/** What removing a piece gives back: the Greenman statue's materials, or a League rug/curtains item. */
+/** What removing a piece gives back: the Greenman statue's materials, or a League or Deadman rug item. */
 function returnedMaterials(furniture) {
   // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
   if (furniture?.free) return [];
   const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
-  // Wiki (Raging echoes rug/curtains (Construction)): Remove returns only the League item.
+  // Wiki (Raging echoes rug/curtains (Construction), Deadman rug): Remove returns only that item.
   if (buildable?.returnsItem) {
     const material = buildable.materials.find((entry) => entry.itemId === buildable.requiresItem);
     return material ? [material] : [];
@@ -1872,7 +1872,8 @@ function returnLeagueFurniture(player, room) {
   const returned = new Set();
   for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
     const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
-    if (!buildable?.returnsItem || furniture.free || returned.has(furniture.hotspotKey)) continue;
+    // Wiki (Deadman rug): deleting the room does not return the Armageddon rug.
+    if (!buildable?.returnsItem || buildable.lostOnRoomDelete || furniture.free || returned.has(furniture.hotspotKey)) continue;
     returned.add(furniture.hotspotKey);
     // ponytail: forceAdd, as a League scroll is returned; no live case to copy for a full inventory.
     player.getInventory().forceAdd(player, new Item(buildable.requiresItem, 1));

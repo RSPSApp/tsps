@@ -1203,8 +1203,18 @@ League item. Deleting the room gives that item back once per hotspot. The rug al
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
 on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
 League curtain draws `poh_wall_deco_league05` (rsprox 258).
-Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
-corridor and junction still have no rug space.
+Goblin decorations do not restyle League curtains. The dungeon corridor and junction still have
+no rug space.
+
+The Deadman rug is ordinary furniture on the same rug and stair spaces (Wiki: Deadman rug; cache
+row 5527 `poh_rug_deadman`). It is 28 Construction, 283 experience, 4 bolts of cloth and an
+Armageddon rug (item 29619). The cache rug hotspot lists it after the opulent rug and before the
+Raging Echoes rug; the stair hotspot lists it after the staircases and before the League rug.
+The League hall rug space does not take it (cache `league_rug_hotspot`). Building fills that
+room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. The
+three locs follow the hotspot pieces: `54116` on the centre, `54115` on the edge, `54114` on the
+corner. Examine: "A rug adorned with the icon of Deadman." rsprox.com has no recording of locs
+54114-54116 or item 29619.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

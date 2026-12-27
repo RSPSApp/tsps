@@ -298,12 +298,15 @@ function heldItemOps(itemId: number): { shiftClickOp: number; firstOp?: number }
     }
 }
 
-/** A worn slot (Worn Equipment tab, Equipment Stats) holds the ops; its visible child holds the item. */
+/**
+ * A worn slot (Worn Equipment tab, Equipment Stats) holds the ops; its visible child holds the item.
+ * Components 28 and 56 are the slot for the ammunition in Dizana's quiver.
+ */
 function wornMenuItemId(w: any, uid: number): number {
     const group = uid >>> 16;
     const component = uid & 0xffff;
-    const wornSlot = (group === WORNITEMS && component >= 15 && component <= 25) ||
-        (group === EQUIPMENT && component >= 10 && component <= 20);
+    const wornSlot = (group === WORNITEMS && ((component >= 15 && component <= 25) || component === 28)) ||
+        (group === EQUIPMENT && ((component >= 10 && component <= 20) || component === 56));
     if (!wornSlot) return -1;
     const item = (w?.children as (WidgetNode | null)[] | undefined)
         ?.find((child) => child && !child.hidden && !child.isHidden && (child.itemId ?? -1) > 0);

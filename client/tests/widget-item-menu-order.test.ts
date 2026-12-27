@@ -64,6 +64,8 @@ test("a worn slot's menu carries the item shown in it", () => {
     const shown = [{ itemId: -1 }, { itemId: 1127, hidden: true }, { itemId: 4151 }];
     assert.equal(seenItem(slot((387 << 16) | 18, shown)), 4151, "Worn Equipment");
     assert.equal(seenItem(slot((84 << 16) | 13, shown)), 4151, "Equipment Stats");
+    assert.equal(seenItem(slot((387 << 16) | 28, shown)), 4151, "Worn Equipment, quiver ammunition");
+    assert.equal(seenItem(slot((84 << 16) | 56, shown)), 4151, "Equipment Stats, quiver ammunition");
     assert.equal(seenItem(slot((387 << 16) | 18, [{ itemId: -1 }])), undefined, "an empty slot");
     assert.equal(seenItem(slot((387 << 16) | 1, shown)), undefined, "a component that is not a worn slot");
 });

@@ -10,9 +10,8 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
-const PAGE = "Another Slice of H.A.M.";
 const SCENE_EXIT_ATTRIBUTE = "another-slice-of-ham:scene-exit";
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 const ATMOSPHERE_UID = (161 << 16) | 1;
@@ -34,9 +33,9 @@ function chebyshev(a, b) {
   return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 }
 
-module.exports = function createSliceStage(api) {
+/** `talks`: the quest's talks (Talk.AnotherSliceOfHAM). */
+module.exports = function createSliceStage(api, talks) {
   const { Animation, Graphic, HitDamage, HitMask, ObjectManager } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   /** player -> the state of the copy they are in. */
   const states = new Map();
@@ -278,7 +277,7 @@ module.exports = function createSliceStage(api) {
    */
   function play(state, talk) {
     state.talk = { cues: [], actions: {}, heads: {}, cast: {}, missing: 0, ...talk };
-    const started = startTranscript(api, state.player, talk.npcId, PAGE, talk.variant, talk.select);
+    const started = talks.play(state.player, talk.npcId, talk.variant, { select: talk.select, here: () => states.get(state.player) === state });
     if (!started) state.talk = null;
     return started;
   }
@@ -290,7 +289,7 @@ module.exports = function createSliceStage(api) {
   /** False once the scene was given up because its conversation is gone. */
   function watchTalk(state) {
     const { talk, player } = state;
-    if (Scenes.chatOpen(player)) {
+    if (talks.isOn(player)) {
       talk.missing = 0;
       return true;
     }
@@ -302,8 +301,8 @@ module.exports = function createSliceStage(api) {
 
   function talkOf(event) {
     const state = states.get(event.player);
-    const variant = event.pages?.[0]?.variants?.[0];
-    return state?.talk && state.talk.variant === variant ? state : null;
+    const { page, variant } = event.playing ?? {};
+    return page === talks.PAGE && state?.talk?.variant === variant ? state : null;
   }
 
   function runCue(state, cue) {
@@ -340,7 +339,14 @@ module.exports = function createSliceStage(api) {
     state?.talk.actions[event.stepId]?.(state, event);
   }
 
+  /** Whether a cutscene has the player: Escape, a side tab or an emote would close the line its next step follows. The scroll may be closed. */
+  function held(player) {
+    const state = states.get(player);
+    return state?.cutscene === true && state.phase !== "complete";
+  }
+
   ObstacleRunner.init(api);
+  holdSceneClicks(api, held);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
 

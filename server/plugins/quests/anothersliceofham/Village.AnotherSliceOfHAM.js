@@ -123,13 +123,11 @@ const HUT_GENERALS = { move: [2954, 3511, 250], look: [2958, 3512, 100] };
 const KIDNAP_VIEW = { move: [2445, 5420, 700] };
 
 /**
- * `hooks`: STAGE, setStage(player, value), receiveMace(player, land), dismissZanik(player), reachedSnipers(player).
+ * `hooks`: STAGE, setStage(player, value), receiveMace(player, land), dismissZanik(player), reachedSnipers(player), talks.
  */
 module.exports = function createSliceVillage(api, stage, hooks) {
   const { CacheDefinitions, Item, ItemOnGroundManager, PrayerHandler } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
-  const { STAGE } = hooks;
-  const PAGE = "Another Slice of H.A.M.";
+  const { STAGE, talks } = hooks;
 
   function surfaceTile([x, y]) {
     return [x + SURFACE_OFFSET[0], y + SURFACE_OFFSET[1], 0];
@@ -373,7 +371,7 @@ module.exports = function createSliceVillage(api, stage, hooks) {
     const { player } = state;
     for (const id of ARROW_LAND_SPOTANIMS) player.getPacketSender().sendGraphic(new api.core.Graphic(id), player.getLocation());
     stage.sound(state, ARROW_SOUND);
-    startTranscript(api, player, ZANIK_ID, PAGE, ARROW_VARIANT);
+    talks.play(player, ZANIK_ID, ARROW_VARIANT);
     stage.walkPlayer(state, [state.safe], () => { state.jumping = false; });
   }
 

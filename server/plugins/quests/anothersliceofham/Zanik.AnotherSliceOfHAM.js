@@ -33,13 +33,11 @@ const FALL_SOUND = 3579; // slice_human_fall
 const OLDAK_CALL = "Ah! I was wrong about it all along!";
 const VILLAGE_TILE = [2960, 3502, 0];
 
-/** `hooks`: stage(player), STAGE. */
+/** `hooks`: stage(player), STAGE, talks. */
 module.exports = function createSliceZanik(api, stage, hooks) {
   const { Animation, Graphic, Location } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
   const { onTheWay } = require("../../world/Landing");
-  const { STAGE } = hooks;
-  const PAGE = "Another Slice of H.A.M.";
+  const { STAGE, talks } = hooks;
   const npcs = new Map();
   /** player -> the tile they stood on last tick, or null when the next jump is her own way of travelling. */
   const lastTiles = new Map();
@@ -146,7 +144,7 @@ module.exports = function createSliceZanik(api, stage, hooks) {
     if (slotTaken(player)) return sendAway(player);
     if (last && inVillage(last) && !inVillage(at) && at.getY() < ABOVE_GROUND_Y) {
       sendAway(player);
-      startTranscript(api, player, FOLLOWER_ID, PAGE, LEAVING_VARIANT);
+      talks.play(player, FOLLOWER_ID, LEAVING_VARIANT);
       return;
     }
     const npc = npcs.get(player);
@@ -157,7 +155,7 @@ module.exports = function createSliceZanik(api, stage, hooks) {
 
   function talk(player, npc, npcId) {
     const at = hooks.stage(player);
-    const play = (variant) => startTranscript(api, player, npcId, PAGE, variant, undefined, npc) || undefined;
+    const play = (variant) => talks.play(player, npcId, variant, { npc }) || undefined;
     if (npcId === DIG_ID) {
       if (at < STAGE.STARTED || at > STAGE.VILLAGE) return false;
       if (at < STAGE.ARTEFACTS) return play("the-archaeological-dig-talking-to-zanik");
@@ -174,7 +172,7 @@ module.exports = function createSliceZanik(api, stage, hooks) {
   /** The called branches carry no step ids, so the two moves go by their words. */
   function handleAction(event) {
     const { player, text } = event;
-    if (event.pages?.[0]?.page !== PAGE) return;
+    if (!event.pages?.some(({ page }) => page === talks.PAGE)) return;
     if (text === RETURN_ACTION_TEXT) sendAway(player);
     else if (text === FOLLOW_ACTION_TEXT) follow(player);
   }
@@ -201,6 +199,7 @@ module.exports = function createSliceZanik(api, stage, hooks) {
       landed = true;
       lastTiles.delete(player);
       player.moveTo(new Location(...VILLAGE_TILE));
+      talks.landed(player);
       bring(player);
     });
     Scenes.later(player, 19, () => {

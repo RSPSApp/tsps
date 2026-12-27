@@ -104,7 +104,7 @@ function isNook([x, y]) {
   return x >= 2399 && x <= 2409 && (y === 5535 || y === 5538);
 }
 
-/** `hooks`: descend(player), down the far ladder to the railway. */
+/** `hooks`: descend(player), down the far ladder to the railway, and talks. */
 module.exports = function createSliceTunnel(api, stage, hooks) {
   const same = (a, b) => a[0] === b[0] && a[1] === b[1];
   const near = (a, b, range) => stage.distance(a, b) <= range;
@@ -431,16 +431,15 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     const busy = sergeant.mode === "fight" || sergeant.mode === "charge";
     const speaker = { speakerId: sergeant.id, speakerName: SERGEANT_NAMES[sergeant.id] };
     state.speaking = { sergeant, other, ...speaker };
-    const { startTranscript } = require("../QuestRuntime");
     const variant = busy ? BUSY_VARIANT : sergeant.mode === "follow" && other.mode === "follow" ? BOTH_VARIANT : ONE_VARIANT;
     npc.setPositionToFace(player.getLocation());
-    return startTranscript(api, player, sergeant.id, "Another Slice of H.A.M.", variant, undefined, npc);
+    return hooks.talks.play(player, sergeant.id, variant, { npc });
   }
 
   /** Whoever the player talks to is the one who answers. */
   function handleLine(event) {
     const state = stage.stateOf(event.player);
-    const variant = event.pages?.[0]?.variants?.[0];
+    const variant = event.playing?.variant;
     if (!state?.speaking || ![BOTH_VARIANT, ONE_VARIANT, BUSY_VARIANT].includes(variant)) return;
     if (typeof event.step.player === "string") return;
     event.speakerId = state.speaking.speakerId;

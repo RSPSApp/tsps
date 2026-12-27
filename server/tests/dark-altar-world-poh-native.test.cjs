@@ -47,3 +47,21 @@ test('world and owned-house Dark Altar routes use their respective behavior',asy
   else{assert.equal(result.dense,0);assert.equal(result.dark,darkBefore+sourceSlots.length);assert.equal(result.normal,true);assert.equal(result.prayerAfter,Math.max(0,prayerBefore-sourceSlots.length));assert.equal(result.rcXpAfter-rcXpBefore,kind==='world xp locked'?0:2.5*sourceSlots.length);assert.equal(inventory.getAmount(core.ItemIdentifiers.RAKE),rakesBefore);for(const {slot,meta} of sourceSlots){const item=inventory.getItems()[slot];assert.equal(item.getId(),f.dark);assert.deepEqual(item.getMeta(),meta);}for(const {slot,meta} of existingDark){const item=inventory.getItems()[slot];assert.equal(item.getId(),f.dark);assert.deepEqual(item.getMeta(),meta);}if(kind==='world multi full'){seen.outer.length=0;seen.named.length=0;await objectClick(f,object,at,seen);for(let i=0;i<3;i++)tick(f);assert.equal(seen.named.length,1);assert.equal(seen.named[0].after,true);assert.equal(inventory.getAmount(f.dark),result.dark);assert.equal(skills.getCurrentLevel(core.Skill.PRAYER),result.prayerAfter);assert.equal(skills.getSkills().getExperiences()[core.Skill.RUNECRAFTING.getIndex()],result.rcXpAfter);assert.equal(f.p.getSpellbook(),core.MagicSpellbook.NORMAL);}}
  });
 });
+// rsprox 3899 (rev 235, world 367) ticks 5470-5471: human_pray and synth 3423 on arrival, the blocks turned the next tick.
+// rsprox 1672 (rev 226, world 481) ticks 422-423: no dense essence, an item box with the dense block.
+test('Venerate prays with its sound before the blocks turn, and without dense essence the altar refuses in an item box',async t=>{
+ for(const [kind,id] of [['with a block',6110],['without',6111]])await t.test(kind,async t=>{
+  const withBlock=kind==='with a block',f=actor(t,id,withBlock),anims=[],sounds=[];
+  const perform=f.p.performAnimation.bind(f.p);t.mock.method(f.p,'performAnimation',animation=>{anims.push(animation.getId());return perform(animation);});
+  const sender=f.p.getPacketSender(),send=sender.sendSound.bind(sender);t.mock.method(sender,'sendSound',(...args)=>{sounds.push(args);return send(...args);});
+  const {at}=prepare(f,worldAltar),seen=watch(t,f,worldAltar);await objectClick(f,worldAltar,at,seen);
+  if(!withBlock){
+   const box=f.p.getDialogueManager().getCurrent();assert.ok(box instanceof core.ItemStatementDialogue);
+   assert.deepEqual([box.getItemId(),box.getText()],[f.dense,'The Dark Altar ignores anyone who approaches it<br>without bringing suitable essence for it to infest.']);
+   assert.deepEqual([anims.includes(645),sounds.some(([sound])=>sound===3423)],[false,false]);return;
+  }
+  assert.ok(anims.includes(645),'human_pray');assert.ok(sounds.some(([sound,,delay])=>sound===3423&&delay===15),'synth 3423, delay 15');
+  assert.deepEqual([f.p.getInventory().getAmount(f.dense),f.p.getInventory().getAmount(f.dark)],[1,0],'the blocks wait a tick');
+  tick(f);assert.deepEqual([f.p.getInventory().getAmount(f.dense),f.p.getInventory().getAmount(f.dark)],[0,1]);
+ });
+});

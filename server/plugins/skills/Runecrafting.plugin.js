@@ -68,6 +68,14 @@ const BLOOD_RIFT_UNLOCK_TEXT = "The power of the Dark Altar redirects the rift t
 const KOUREND_BLOOD_CRAFTED_ATTRIBUTE = "runecrafting:kourend-blood-crafted";
 /** Set once dark essence has redirected the blood rift. Exit-through (Kourend) then uses the blood talisman's altar tile. */
 const BLOOD_RIFT_UNLOCK_ATTRIBUTE = "runecrafting:blood-rift-kourend";
+/** Venerate at the Dark Altar (rsprox 3899, rev 235, world 367, ticks 5470-5471): human_pray and synth 3423 as the player arrives. */
+const VENERATE_ANIMATION = 645;
+const VENERATE_SOUND = 3423;
+const VENERATE_SOUND_DELAY = 15;
+/** The dense blocks turn the tick after the prayer, with the Prayer drain and Runecraft XP (same recording, tick 5471). */
+const VENERATE_TICKS = 1;
+/** rsprox 1672 (rev 226, world 481) ticks 422-423: Venerate without dense essence, in a box showing a dense essence block. */
+const DARK_ALTAR_NO_ESSENCE = "The Dark Altar ignores anyone who approaches it<br>without bringing suitable essence for it to infest.";
 /** Wiki (Skull (status)): the Abyss's skull "disappears 10 minutes after exiting the Abyss", and entering again resets it. */
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /** Set while the player's skull waits for them to leave the Abyss: saved, so a logout inside doesn't start its 10 minutes. */
@@ -1322,9 +1330,29 @@ function handleEnterRift(event) {
   return true;
 }
 
-/** The world Dark Altar converts every carried dense block, even at zero Prayer. */
+/**
+ * The world Dark Altar takes every carried dense block, even at zero Prayer: the prayer now, the blocks infested the next tick
+ * (the inventory as it is then). With none, it refuses in an item box.
+ */
 function convertDenseEssence(player) {
   if (!player || !pluginApi.core.WorldDefinition.isMembersWorld()) return;
+  const { DialogueChainBuilder, ItemStatementDialogue, Task, TaskManager } = pluginApi.core;
+  if (!player.getInventory().contains(ItemIdentifiers.DENSE_ESSENCE_BLOCK)) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, ItemIdentifiers.DENSE_ESSENCE_BLOCK, DARK_ALTAR_NO_ESSENCE)));
+    return;
+  }
+  player.performAnimation(new Animation(VENERATE_ANIMATION));
+  player.getPacketSender().sendSound(VENERATE_SOUND, 1, VENERATE_SOUND_DELAY);
+  const task = new Task(VENERATE_TICKS, player, false);
+  task.execute = () => {
+    task.stop();
+    infestDenseEssence(player);
+  };
+  TaskManager.submit(task);
+}
+
+function infestDenseEssence(player) {
   const inventory = player.getInventory();
   const replacements = [];
   for (const [slot, item] of inventory.getItems().entries()) {

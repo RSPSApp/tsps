@@ -5,6 +5,7 @@
 
 const { botWorld, gameObjectIn, locationOf, reachCheckers } = require("../../runtime/Queries.PlayerSdk").shared;
 const { FINE_UNITS_PER_TILE, SeaRoutes, Travel, planRoute } = require("../../runtime/Sdk.PlayerSdk").shared;
+const { layerFor } = require("../mirror/ClientCollision.PlayerSdk");
 const SeaHazards = require("../../data/SeaHazards.PlayerSdk");
 const SeaCreatures = require("../../data/SeaCreatures.PlayerSdk");
 
@@ -15,17 +16,16 @@ const WALK_MAP_SIDE = 64;
 
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesRoutes {
-  /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
+  /** Whether a tile is blocked for the player (walls, objects; its scene's map with the objects it was sent). */
   tileBlocked(handle, tile) {
-    const player = this._srv(handle);
-    return this.core.RegionManager.blocked(locationOf(this.core, tile), this._region(handle)) === true;
+    return this.core.RegionManager.blocked(locationOf(this.core, tile), layerFor(this._srv(handle), this.core) ?? this._region(handle)) === true;
   }
 
   /** Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). */
   projectileClear(handle, from, to) {
-    // The map's sight lines between two tiles, in the map layer the client loaded; the shooter is only a size and that layer.
+    // The map's sight lines between two tiles, in the scene the client built; the shooter is only a size and that scene.
     // The line is not the same both ways: an attack's goes from the player's tile to the nearest of who it fights, whoever strikes.
-    return this.core.RegionManager.canProjectileAttackBounds(locationOf(this.core, from), locationOf(this.core, to), 1, 1, 1, 1, this._region(handle)) === true;
+    return this.core.RegionManager.canProjectileAttackBounds(locationOf(this.core, from), locationOf(this.core, to), 1, 1, 1, 1, layerFor(this._srv(handle), this.core) ?? this._region(handle)) === true;
   }
 
   /** Whether something stops the player walking (a freeze, a stun, a cutscene). */

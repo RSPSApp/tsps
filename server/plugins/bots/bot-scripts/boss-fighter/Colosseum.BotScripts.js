@@ -6,6 +6,7 @@
 
 const Stand = require("./Stand.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
+const { siege, rest } = require("./Siege.BotScripts");
 const Sol = require("./SolHeredit.BotScripts");
 
 const SIGHT = 40;
@@ -45,10 +46,6 @@ const SHOT_WORTH = 5;
 const HIT_SHARE = 0.5;
 const EVERY = 5;
 const SHOT = 30;
-/** Without a shot for this long it grows impatient: each tick more a shot is worth this much more, and it looks for a place this much further off. */
-const PATIENCE_TICKS = 12;
-const IMPATIENCE = 0.5;
-const FURTHER_TILES = 12;
 
 const component = (group, child) => (group << CHILD_BITS) | child;
 const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -249,7 +246,7 @@ const direOf = (me) => me.hitpoints <= me.maxHitpoints * DIRE_RATIO;
 function wave(ctx, boss, skill, fight, me, tick) {
   const { sdk, state } = ctx;
   const facts = boss.colosseum;
-  const { read, write, queries } = sdk.client;
+  const { read, queries } = sdk.client;
   const { visit } = state;
   mapHere(sdk, visit, me);
   const foes = [...foesOf(sdk, visit, facts, me, visit.map, tick), ...totemsOf(sdk, facts.totem)];
@@ -261,30 +258,7 @@ function wave(ctx, boss, skill, fight, me, tick) {
   if (fight.clickDue(visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, foes[0].npc.id);
   if (fight.clickDue(visit, "vial", tick)) Supplies.dropVial(sdk);
   const sky = skyOf(visit, facts.monsters, foes.map(({ npc }) => npc), me, tick);
-  const loads = queries.attackDelay(read.self());
-  // A shot at one who is healed again gets it nowhere.
-  if (loads > 0 && !visit.healed) visit.shotAt = tick;
-  const idle = Math.max(0, tick - (visit.shotAt ?? tick) - PATIENCE_TICKS);
-  visit.shotAt ??= tick;
-  const held = visit.stand && (visit.stand.x !== me.x || visit.stand.y !== me.y) ? visit.stand : null;
-  visit.stand = Stand.choose(visit.map, me, bodies, { reach: distance, waits: loads, every: EVERY, held, bad: badAt(sdk, facts, sky, tick), shot: SHOT,
-    worth: SHOT_WORTH + idle * IMPATIENCE, share: HIT_SHARE, within: Stand.WITHIN_TILES + (idle ? FURTHER_TILES : 0) });
-  const inShot = foes.filter(({ body }) => {
-    const tiles = Stand.gap(body, me.x, me.y);
-    return tiles > 0 && tiles <= distance && Stand.strikes(visit.map, { ...body, uses: "ranged", range: distance }, me.x, me.y);
-  }).sort((a, b) => a.body.order - b.body.order || a.body.hitpoints - b.body.hitpoints);
-  const [target] = inShot;
-  // One who flicks has the prayer for its own shots on only as one goes out.
-  fight.pray(sdk, state, { style, fighting: !skill.flicks || (loads <= 1 && !!target) }, own, skill);
-  if (visit.stand && !(target && loads <= 0)) {
-    if (visit.walkedTo?.x !== visit.stand.x || visit.walkedTo?.y !== visit.stand.y || fight.clickDue(visit, "stand", tick, 2)) write.walk(visit.stand.x, visit.stand.y, true);
-    visit.walkedTo = visit.stand;
-    visit.attackedAt = -Infinity;
-    return;
-  }
-  visit.walkedTo = null;
-  if (target) visit.healed = target.body.healed;
-  if (target && fight.attackDue(sdk, visit, me, target.npc, tick)) write.interactNpc(target.npc.index, "Attack");
+  siege(ctx, skill, fight, me, tick, { map: visit.map, foes, style, own, distance, every: EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: badAt(sdk, facts, sky, tick) });
 }
 
 /** One tick in the arena. `fight` is what the script does alike against every boss (Fight.BotScripts). */
@@ -322,8 +296,7 @@ function turn(ctx, boss, skill, fight) {
     return;
   }
   fight.pray(sdk, state, { style: null, fighting: false }, null, skill);
-  visit.stand = null;
-  visit.shotAt = null;
+  rest(visit);
   if (visit.won) finish(ctx, boss, visit, tick, fight);
   else between(ctx, facts, visit, me, tick, fight);
 }

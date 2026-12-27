@@ -5,6 +5,7 @@
 // between waves drinks, eats and goes back to where it waits for the next.
 
 const Cues = require("./Cues.BotScripts");
+const { rest, siege } = require("./Siege.BotScripts");
 const Stand = require("./Stand.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 
@@ -14,14 +15,26 @@ const SHOOTS_FROM = 16;
 /** From where a monster that has to come close is prayed against. */
 const COMES_CLOSE = 3;
 const WAIT_TILES = 3;
-/** How long it waits behind cover for something to come into view. */
-const STANDOFF_TICKS = 12;
-/** How often it thinks again about where to stand. */
-const THINK_TICKS = 2;
 const STEP_TICKS = 2;
 /** Between waves it drinks from this much of its prayer, and eats from this much of its hitpoints. */
 const REST_PRAYER_RATIO = 0.6;
 const REST_HITPOINTS_RATIO = 0.6;
+
+/** Behind cover: when it drinks (so much more than the hardest blow left, or this much of all),  and when it eats beside it, what a shot takes off, how often one goes out, and what one is worth in hitpoints. */
+const MEND_RATIO = 0.8;
+const SPARE_HITPOINTS = 5;
+const DRAWN_ORDER = 100;
+const BESIDE_COST = 40;
+const HEALS_WITHIN = 8;
+const DIRE_RATIO = 0.45;
+const SHOT = 25;
+const SHOT_EVERY = 4;
+/** What it shows one that goes by the prayer it sees. */
+const SHOWN = "magic";
+const SHOT_WORTH = 6;
+const HIT_SHARE = 0.4;
+/** How many times as much a shot is worth at one that gnaws at what it stands behind. */
+const GNAWER_PRIZE = 3;
 
 /** What each protection a client shows as up is against. */
 const PROTECTS = { "Protect from Melee": "melee", "Protect from Missiles": "ranged", "Protect from Magic": "magic" };
@@ -52,9 +65,13 @@ const readStyle = (visit, { reads }, tick) => OTHER_SHOT[visit.prayed.get(tick +
 /** The ticks from the next one until a monster's turn, by the last blow it was seen to strike; 0 once it may at any time. */
 function waitOf(visit, npc, monster, tick, every) {
   visit.blows ??= new Map();
+  visit.turns ??= new Map();
+  const pause = monster.pauses?.find(({ animation }) => animation === npc.animation);
   if (monster.blows?.includes(npc.animation)) visit.blows.set(npc.index, npc.animationTick);
-  const last = visit.blows.get(npc.index);
-  if (last !== undefined) return Math.max(0, last + every - (tick + 1));
+  if (pause) visit.turns.set(npc.index, npc.animationTick + pause.ticks);
+  else if (visit.blows.get(npc.index) === npc.animationTick) visit.turns.set(npc.index, npc.animationTick + every);
+  const next = visit.turns.get(npc.index);
+  if (next !== undefined) return Math.max(0, next - (tick + 1));
   if (!monster.first) return 0;
   visit.firstSeen ??= new Map();
   if (!visit.firstSeen.has(npc.index)) visit.firstSeen.set(npc.index, tick);
@@ -101,7 +118,7 @@ function foesOf(sdk, state, { horde }, me, tick) {
     npc, monster: horde.monsters[npc.id], hits: known(npc.id).maxHit, every: known(npc.id).attackSpeed, tiles: apart(me, npc), onMe: npc.interactingPlayer && npc.interactingIndex === me.index,
     waits: waitOf(state.visit, npc, horde.monsters[npc.id], tick, known(npc.id).attackSpeed), sees: seesMe(sdk, npc, horde.monsters[npc.id], me),
     splits: horde.monsters[npc.id].splits && { after: horde.monsters[npc.id].splits.after, into: horde.monsters[npc.id].splits.into.map((id) => ({
-      size: 1, order: horde.monsters[id].order, uses: horde.monsters[id].uses, range: SHOOTS_FROM, hits: known(id).maxHit, every: known(id).attackSpeed,
+      size: 1, order: horde.monsters[id].order, uses: horde.monsters[id].uses, range: horde.monsters[id].range ?? SHOOTS_FROM, hits: known(id).maxHit, every: known(id).attackSpeed,
       hitpoints: known(id).hitpoints, waits: horde.monsters[id].first - 1,
     })) },
     shoots: horde.monsters[npc.id].reads ? readStyle(state.visit, horde.monsters[npc.id], tick) : undefined,
@@ -109,9 +126,10 @@ function foesOf(sdk, state, { horde }, me, tick) {
 }
 
 /** A monster as the look-ahead takes it. */
-const bodyOf = ({ npc, monster, hits, waits, every, shoots, splits }) => ({
-  x: npc.x, y: npc.y, size: npc.size ?? 1, order: monster.order, hitpoints: npc.hitpoints, uses: shoots ?? monster.uses, close: monster.close, range: monster.range ?? SHOOTS_FROM,
-  hits, waits, every, reads: monster.reads, splits, still: monster.ignores,
+const bodyOf = ({ npc, monster, hits, waits, every, shoots, splits, aimed, onMe, healed }) => ({
+  // One that healed another and was drawn off it is left for last: it goes with the one it healed.
+  x: npc.x, y: npc.y, size: npc.size ?? 1, order: monster.draw && onMe ? DRAWN_ORDER : monster.order, hitpoints: npc.hitpoints, uses: shoots ?? monster.uses, close: monster.close, range: monster.range ?? SHOOTS_FROM,
+  hits, waits, every, aims: monster.aims, aimed, reads: monster.reads, splits, still: monster.ignores || (monster.draw && !onMe), prize: monster.ignores ? GNAWER_PRIZE : 1, healed, told: monster.last,
 });
 
 /** What stands there to hide behind. */
@@ -125,17 +143,6 @@ function coverMap(sdk, visit, me) {
   return visit.map;
 }
 
-/** Whether each can strike the player next tick, after the step it takes. */
-function canStrike(map, foes, me) {
-  const bodies = foes.map(bodyOf);
-  return foes.map((foe, index) => {
-    const body = { ...bodies[index] };
-    const others = bodies.filter((_, other) => other !== index);
-    if (!Stand.strikes(map, body, me.x, me.y)) Stand.step(map, [...others, body], body, me.x, me.y);
-    return { ...foe, sees: !body.still && Stand.strikes(map, body, me.x, me.y) };
-  });
-}
-
 /** What comes out of those that have just died, until it stands there. */
 function splitting(visit, all, tick) {
   visit.fell ??= new Map();
@@ -145,15 +152,71 @@ function splitting(visit, all, tick) {
   });
 }
 
-/** A player who thinks ahead goes and stands where the least gets past its prayer (`cover`: there is something to stand behind). */
-function standBy(sdk, visit, foes, dying, me, tick, distance) {
+/**
+ * What to pray against behind cover: a cue's; what strikes next tick; magic for one that goes by the prayer it sees and looks on that
+ * tick (or was not seen to strike yet); else what might.
+ */
+function guardOf(visit, map, foes, me, cue) {
+  if (cue) return cue;
+  const { style, landing } = Stand.nextBlow(map, foes.map(bodyOf), me);
+  const readers = foes.filter(({ monster }) => monster.reads);
+  if (style && landing[style] > 0) return style;
+  if (readers.some(({ npc, monster, waits }) => waits === monster.reads || !visit.blows.has(npc.index))) return SHOWN;
+  return style ?? (readers.length ? SHOWN : null);
+}
+
+/**
+ * What it costs to stand beside one whose shots are told ahead: there it strikes with no word, and sooner, and two of them that came one
+ * after the other come together.
+ */
+function keepOff(foes) {
+  const bodies = foes.filter(({ monster }) => monster.last && monster.close).map(({ npc }) => npc);
+  return bodies.length ? (x, y) => (bodies.some((npc) => Stand.gap({ size: 1, ...npc }, x, y) <= 1) ? BESIDE_COST : 0) : null;
+}
+
+/**
+ * Which of those that aim before they let go have begun to: it looks at each once a tick. One begins on the first tick it is ready and has the
+ * player in its sight, as both stood when that tick began, and its shot comes `aims` ticks later.
+ */
+function followAims(visit, map, foes, me, tick) {
+  visit.aimed ??= new Map();
+  visit.met ??= new Map();
+  const bodies = foes.map(bodyOf);
+  foes.forEach((foe, index) => {
+    const { npc, monster } = foe;
+    if (!monster.aims) return;
+    // One that has only just come up begins a tick later.
+    if (!visit.met.has(npc.index)) visit.met.set(npc.index, tick);
+    const begun = visit.aimed.get(npc.index);
+    // Its shot went out.
+    if (begun !== undefined && tick >= begun + monster.aims) visit.aimed.delete(npc.index);
+    const at = visit.lastAt ?? me;
+    const ready = (visit.turns.get(npc.index) ?? 0) - monster.aims <= tick;
+    if (!visit.aimed.has(npc.index) && ready && tick > visit.met.get(npc.index) && Stand.strikes(map, { range: SHOOTS_FROM, ...bodies[index] }, at.x, at.y)) visit.aimed.set(npc.index, tick);
+    foe.aimed = visit.aimed.has(npc.index);
+    foe.waits = foe.aimed ? Math.max(0, visit.aimed.get(npc.index) + monster.aims - (tick + 1)) : Math.max(foe.waits, monster.aims);
+  });
+  visit.lastAt = { x: me.x, y: me.y };
+}
+
+/** One tick of a wave with something to stand behind, for a player who thinks ahead. */
+function fromCover(ctx, boss, skill, fight, me, tick, { foes, dying, cue }) {
+  const { sdk, state } = ctx;
+  const { visit } = state;
   const { read, queries } = sdk.client;
-  const held = visit.stand && (visit.stand.x !== me.x || visit.stand.y !== me.y) ? visit.stand : null;
-  if (held && tick - visit.stoodAt < THINK_TICKS) return held;
-  if (!held && tick - (visit.stoodAt ?? -Infinity) < THINK_TICKS) return null;
-  visit.stoodAt = tick;
-  visit.stand = Stand.choose(visit.map, me, [...foes.map(bodyOf), ...dying], { reach: distance, waits: queries.attackDelay(read.self()), held, covers: visit.map.covers });
-  return visit.stand;
+  const { style: own, distance = 1 } = queries.attackReach(read.self());
+  const hardest = Math.max(0, ...foes.map(({ hits }) => hits));
+  Supplies.sustain(sdk, own, me.hitpoints <= Math.min(me.maxHitpoints * MEND_RATIO, Math.max(boss.safeHitpoints, hardest + SPARE_HITPOINTS)), me.hitpoints <= Math.min(me.maxHitpoints * DIRE_RATIO, hardest));
+  Supplies.dropVial(sdk);
+  if (foes.length && fight.clickDue(visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, foes[0].npc.id);
+  // Shooting one gets it nowhere while another still heals it.
+  const healers = foes.filter(({ monster, onMe }) => monster.draw && !onMe);
+  for (const foe of foes) foe.healed = !!foe.monster.last && healers.some(({ npc }) => Stand.gap({ size: 1, ...foe.npc }, npc.x, npc.y) <= HEALS_WITHIN);
+  followAims(visit, visit.map, foes, me, tick);
+  siege(ctx, skill, fight, me, tick, {
+    map: visit.map, foes: foes.map((foe) => ({ npc: foe.npc, body: bodyOf(foe) })), coming: dying, style: guardOf(visit, visit.map, foes, me, cue), own, distance,
+    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: keepOff(foes),
+  });
 }
 
 /** One tick of it. `fight` is what the script does alike against every boss (Fight.BotScripts). */
@@ -181,12 +244,19 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   }
   const standing = all.filter(({ npc }) => npc.hitpoints > 0);
   const cover = boss.horde.cover && skill.flicks && (standing.length > 0 || all.some(({ splits }) => splits));
-  const foes = cover ? canStrike(coverMap(sdk, visit, me), standing, me) : standing;
+  const foes = standing;
   Cues.remember(visit.memory, boss, { tick, myIndex: me.index, projectiles: [], graphics: [], me, bodies: foes.map(({ npc }) => npc) }, skill, random);
   const { style: own, distance = 1 } = queries.attackReach(read.self());
   const last = foes.find(({ monster }) => monster.last);
+  if (cover) {
+    coverMap(sdk, visit, me);
+    if (read.getDialog()) write.continueDialog();
+    fromCover(ctx, boss, skill, fight, me, tick, { foes, dying: splitting(visit, all, tick), cue: Cues.incomingStyle(visit.memory, boss, tick) });
+    return;
+  }
+  rest(visit);
   const cue = Cues.incomingStyle(visit.memory, boss, tick) ?? (last && !skill.flicks ? visit.memory.last : null);
-  fight.pray(sdk, state, { style: foes.length ? cue ?? worst(foes, skill.flicks) : null, fighting: foes.length > 0 }, own, skill);
+  fight.pray(sdk, state, { style: foes.length ? cue ?? worst(foes, skill.flicks) : boss.horde.cover && skill.flicks ? SHOWN : null, fighting: foes.length > 0 }, own, skill);
 
   // It keeps more in hand than the hardest blow of what it does not pray against.
   const eatAt = Math.min(me.maxHitpoints * 0.75, Math.max(boss.safeHitpoints, me.maxHitpoints * (foes.length ? skill.eatAtRatio : REST_HITPOINTS_RATIO)));
@@ -201,22 +271,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   }
   if (Supplies.wearAgain(sdk, state.worn)) return;
   const blocked = (tile) => queries.tileBlocked(read.self(), tile);
-  const stand = cover ? standBy(sdk, visit, foes, splitting(visit, all, tick), me, tick, distance) : null;
-  // From where it stands it shoots only what it can hit from there: a click on anything else walks out of cover.
-  const inShot = cover ? foes.filter(({ npc, tiles }) => tiles <= distance && tiles > 0 && visit.map.clear(me.x, me.y, Math.min(Math.max(me.x, npc.x), npc.x + (npc.size ?? 1) - 1), Math.min(Math.max(me.y, npc.y), npc.y + (npc.size ?? 1) - 1))) : foes;
-  // A shot that is ready goes out first; it walks while the next one loads.
-  if (stand && (stand.x !== me.x || stand.y !== me.y) && !(inShot.length && !me.moving && queries.attackDelay(read.self()) <= 0)) {
-    if (visit.walkedTo?.x !== stand.x || visit.walkedTo?.y !== stand.y || fight.clickDue(visit, "stand", tick, STEP_TICKS)) write.walk(stand.x, stand.y, true);
-    visit.walkedTo = stand;
-    visit.attackedAt = -Infinity;
-    return;
-  }
-  visit.walkedTo = null;
-  if (inShot.length) visit.shotAt = tick;
-  // Nothing came round the corner for a while: it goes and gets it.
-  const waited = tick - (visit.shotAt ??= tick) > STANDOFF_TICKS;
-  if (cover && !inShot.length && !waited) return;
-  const target = pick(inShot.length ? inShot : foes, visit.mainIndex);
+  const target = pick(foes, visit.mainIndex);
   if (!target) {
     visit.mainIndex = null;
     const [cover] = boss.horde.cover && skill.flicks ? coversNear(read).sort((a, b) => apart(me, { ...a }) - apart(me, { ...b })) : [];
@@ -225,7 +280,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
     if (Math.max(Math.abs(me.x - spot.x), Math.abs(me.y - spot.y)) > (cover ? 0 : WAIT_TILES) && fight.clickDue(visit, "wait", tick)) write.walk(spot.x, spot.y, true);
     return;
   }
-  const back = !cover && distance > 1 && queries.attackDelay(read.self()) > 0 ? stepBack(foes, me, blocked) : null;
+  const back = distance > 1 && queries.attackDelay(read.self()) > 0 ? stepBack(foes, me, blocked) : null;
   if (back) {
     if (fight.clickDue(visit, "back", tick, STEP_TICKS)) write.walk(back.x, back.y, true);
     return;

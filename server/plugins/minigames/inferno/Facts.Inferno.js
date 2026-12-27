@@ -14,6 +14,16 @@ const JAD_TELL_TICKS = 3;
 const SPLIT_AFTER_TICKS = 3;
 const SPLIT_FIRST_ATTACK_TICKS = 3;
 
+/** A Jal-Ak picks its shot by the prayer it sees and lets it go so many ticks later, wherever the player is by then (Monsters.Inferno: BLOB_SCAN_TICKS). */
+const AIM_TICKS = 2;
+
+/** A Jal-Zek that raised another skips a turn, and a Jal-ImKot that comes up out of the ground needs a while (Monsters.Inferno, Run.Inferno). */
+const REVIVED = { animation: 7611, ticks: 8 };
+const CAME_UP = { animation: 7601, ticks: 9 };
+
+/** How far what shoots does (Monsters.Inferno: LONG_RANGE). */
+const SHOOTS = 14;
+
 function factsOf(core, { bounds, centre, jumpTile }) {
   const { NpcIdentifiers: N } = core;
   const kind = (ids, monster) => Object.fromEntries(ids.map((id) => [id, monster]));
@@ -36,16 +46,17 @@ function factsOf(core, { bounds, centre, jumpTile }) {
         // They gnaw at the supports, never at the player while one stands.
         ...kind([N.JAL_NIB], { order: 1, uses: "melee", blows: [7574], ignores: true }),
         ...kind([N.JAL_MEJRAH], { order: 2, uses: "ranged", range: 4, blows: [7578] }),
-        ...kind([N.JAL_AKREK_MEJ], { order: 3, first: SPLIT_FIRST_ATTACK_TICKS, uses: "magic", blows: [7581] }),
-        ...kind([N.JAL_AKREK_XIL], { order: 3, first: SPLIT_FIRST_ATTACK_TICKS, uses: "ranged", blows: [7583] }),
-        ...kind([N.JAL_AKREK_KET], { order: 3, first: SPLIT_FIRST_ATTACK_TICKS, uses: "melee", blows: [7582] }),
-        // `splits`: what stands there once it is dead. `reads`: so many ticks before it shoots it sees which protection is up, and uses the other.
-        ...kind([N.JAL_AK], { order: 4, uses: "magic", reads: 3, blows: [7581, 7582, 7583], splits: { after: SPLIT_AFTER_TICKS, into: [N.JAL_AKREK_MEJ, N.JAL_AKREK_XIL, N.JAL_AKREK_KET] } }),
-        ...kind([N.JAL_ZEK, N.JAL_ZEK_2], { order: 5, uses: "magic", close: "melee", blows: [7610, 7611, 7612] }),
-        ...kind([N.JAL_XIL, N.JAL_XIL_2], { order: 6, uses: "ranged", close: "melee", blows: [7604, 7605] }),
-        ...kind([N.JAL_IMKOT], { order: 7, uses: "melee", blows: [7597] }),
+        ...kind([N.JAL_AKREK_MEJ], { order: 3, first: SPLIT_FIRST_ATTACK_TICKS, uses: "magic", range: SHOOTS, blows: [7581] }),
+        ...kind([N.JAL_AKREK_XIL], { order: 4, first: SPLIT_FIRST_ATTACK_TICKS, uses: "ranged", range: SHOOTS, blows: [7583] }),
+        ...kind([N.JAL_AKREK_KET], { order: 5, first: SPLIT_FIRST_ATTACK_TICKS, uses: "melee", blows: [7582] }),
+        // `splits`: what stands there once it is dead. `reads`: so many ticks before it shoots it sees which protection is up, and uses the other; `aims`: from so many ticks before,
+        // nothing keeps it from it.
+        ...kind([N.JAL_AK], { order: 6, uses: "magic", range: SHOOTS, reads: 3, aims: AIM_TICKS, blows: [7581, 7582, 7583], splits: { after: SPLIT_AFTER_TICKS, into: [N.JAL_AKREK_MEJ, N.JAL_AKREK_XIL, N.JAL_AKREK_KET] } }),
+        ...kind([N.JAL_ZEK, N.JAL_ZEK_2], { order: 7, uses: "magic", range: SHOOTS, close: "melee", blows: [7610, 7611, 7612], pauses: [REVIVED] }),
+        ...kind([N.JAL_XIL, N.JAL_XIL_2], { order: 8, uses: "ranged", range: SHOOTS, close: "melee", blows: [7604, 7605] }),
+        ...kind([N.JAL_IMKOT], { order: 9, uses: "melee", blows: [7597], pauses: [CAME_UP] }),
         ...kind([N.YT_HURKOT_2, N.YT_HURKOT_3], { order: 0, uses: "melee", draw: true, blows: [2637] }),
-        ...kind([N.JALTOK_JAD, N.JALTOK_JAD_2], { order: 8, uses: "magic", close: "melee", last: true }),
+        ...kind([N.JALTOK_JAD, N.JALTOK_JAD_2], { order: 10, uses: "magic", close: "melee", last: true }),
       },
     },
   };

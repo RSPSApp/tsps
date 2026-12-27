@@ -54,6 +54,36 @@ function flagsFor(player, api = core()) {
   return flags;
 }
 
+const layers = new WeakMap();
+
+/** NPCs a shot does not pass, by their ids' names: the Castle Wars and Soul Wars barricades. */
+const STOPS_SHOTS = "Barricade";
+
+/**
+ * `flagsFor` as the map layer the server's own rules take (`hasClip`, `getClip`), for whether a tile is blocked or a line is clear in the
+ * player's scene: a room set up on the real map (the Inferno's supports) is in the locs its client was sent, and no region rebuild tells of it.
+ * One a tick. Null before the client's first rebuild, and on a boat, whose deck is a scene of its own (mapLayer has it).
+ */
+function layerFor(player, api = core()) {
+  const scene = player ? ClientView.track(player, api.World).scene : null;
+  const me = scene?.players.get(scene.localIndex);
+  if (!scene?.region || (me && [...scene.boats.values()].some((boat) => boat.scene && Scene.inDeck(boat, me.x, me.y)))) return null;
+  const known = layers.get(scene);
+  if (known?.tick === scene.tick && known.locs === scene.locs.size) return known.layer;
+  const flags = flagsFor(player, api);
+  const stops = new Set();
+  for (const npc of scene.npcs.values()) if (api.NpcDefinition?.forId(npc.typeId)?.getName() === STOPS_SHOTS) stops.add(tileKey(npc.x, npc.y, npc.z));
+  const layer = {
+    hasClip: () => true,
+    getClip: (location) => {
+      const [x, y, z] = [location.getX(), location.getY(), location.getZ()];
+      return flags(x, y, z) | (stops.has(tileKey(x, y, z)) ? api.RegionManager.PROJECTILE_TILE_BLOCKED : 0);
+    },
+  };
+  layers.set(scene, { tick: scene.tick, locs: scene.locs.size, layer });
+  return layer;
+}
+
 const straightCopies = new WeakMap();
 
 /**
@@ -152,4 +182,4 @@ function locsAt(player, x, y, z, api = core()) {
   return [...locs.values()];
 }
 
-module.exports = { flagsFor, locsAt, mapPastScene, sceneBase };
+module.exports = { flagsFor, locsAt, mapPastScene, sceneBase, layerFor };

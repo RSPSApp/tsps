@@ -26,6 +26,8 @@ const STEP_COST = 0.3;
 const SHOOTS_FROM = 15;
 
 const key = (x, y) => x * 16384 + y;
+/** A tile within its 256 by 256: two of them still fit a number exactly. */
+const short = (x, y) => (x & 255) * 256 + (y & 255);
 const near = (value, from, size) => Math.min(Math.max(value, from), from + size - 1);
 const gap = (body, x, y) => Math.max(Math.abs(x - near(x, body.x, body.size)), Math.abs(y - near(y, body.y, body.size)));
 const atCorner = (body, x, y) => near(x, body.x, body.size) !== x && near(y, body.y, body.size) !== y;
@@ -41,7 +43,7 @@ function mapOf({ blocked, clear }) {
   };
   return {
     blocked: (x, y) => remember(tiles, key(x, y), () => blocked({ x, y })),
-    clear: (x, y, toX, toY) => remember(lines, key(x, y) * 268435456 + key(toX, toY), () => clear({ x, y }, { x: toX, y: toY })),
+    clear: (x, y, toX, toY) => remember(lines, short(x, y) * 65536 + short(toX, toY), () => clear({ x, y }, { x: toX, y: toY })),
   };
 }
 
@@ -75,6 +77,8 @@ function strikes(map, body, x, y) {
   const tiles = gap(body, x, y);
   if (tiles === 0) return false;
   if (tiles === 1 && (body.uses === "melee" || body.close) && !atCorner(body, x, y)) return true;
+  // One whose shots are told ahead is prayed against as they come.
+  if (body.told) return false;
   if (body.uses === "melee" || tiles > body.range) return false;
   // The game looks from the player's tile, whoever it is that strikes.
   return map.clear(x, y, near(x, body.x, body.size), near(y, body.y, body.size));
@@ -122,6 +126,28 @@ function walks(map, bodies, body, x, y, reached) {
   if (body.side) toSide(map, body, x, y);
   else if (!reached) step(map, bodies, body, x, y);
   return body.x !== fromX || body.y !== fromY;
+}
+
+/**
+ * Whether a body strikes this tick, its count taken one further. One that aims first (`aims` ticks) must have the player before it as it begins; from then on
+ * its shot comes, wherever the player goes.
+ */
+function strikesNow(body, sees) {
+  if (body.aims && !body.aimed) {
+    if (body.waits > body.aims) body.waits -= 1;
+    else if (sees()) {
+      body.aimed = true;
+      body.waits = body.aims - 1;
+    }
+    return false;
+  }
+  if (body.waits > 0) {
+    body.waits -= 1;
+    return false;
+  }
+  if (!body.aims) return sees();
+  body.aimed = false;
+  return true;
 }
 
 /** What a body whose turn it is does, into `landing` (the most each style deals this tick). */
@@ -179,8 +205,7 @@ function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot
       body.volley = body.volley?.slice(1);
       const reached = strikes(map, body, before.x, before.y);
       const moved = walks(map, bodies, body, before.x, before.y, reached);
-      if (body.waits > 0) body.waits -= 1;
-      else if (reached || strikes(map, body, before.x, before.y)) {
+      if (strikesNow(body, () => reached || strikes(map, body, before.x, before.y))) {
         const beside = body.close && gap(body, before.x, before.y) === 1;
         strikeOf(body, moved, beside, landing);
         // Next to one that does both there is no telling which it will be.
@@ -197,7 +222,7 @@ function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot
     const target = shotFrom(map, bodies, at, reach);
     if (!target) continue;
     mine = every - 1;
-    cost -= target.healed ? worth * HEALED_SHARE : worth;
+    cost -= target.healed ? worth * HEALED_SHARE : worth * (target.prize ?? 1);
     target.hitpoints -= shot;
     if (target.hitpoints <= 0) bodies = [...bodies.filter((body) => body !== target), ...(target.splits ? parts(target, target.splits.after) : [])];
   }
@@ -207,13 +232,14 @@ function costOf(map, foes, tile, { reach, waits = 0, every = 4, bad = null, shot
 /** What each style deals at most next tick to a player who is on the tile now, and the style to pray against for it (null with nothing coming). */
 function nextBlow(map, foes, me) {
   const bodies = foes.map((foe) => ({ range: SHOOTS_FROM, ...foe }));
-  const landing = { melee: 0, ranged: 0, magic: 0 };
+  // Of two that hit as hard the first here is prayed against: what one who shoots is dressed for the least.
+  const landing = { magic: 0, ranged: 0, melee: 0 };
   for (const body of bodies) {
     if (body.appears > 0 || body.still) continue;
     if (body.volley?.length) landing[body.volley[0]] += body.hits;
     const reached = strikes(map, body, me.x, me.y);
     const moved = walks(map, bodies, body, me.x, me.y, reached);
-    if (body.waits <= 0 && (reached || strikes(map, body, me.x, me.y))) strikeOf(body, moved, body.close && gap(body, me.x, me.y) === 1, landing);
+    if (strikesNow(body, () => reached || strikes(map, body, me.x, me.y))) strikeOf(body, moved, body.close && gap(body, me.x, me.y) === 1, landing);
   }
   const [style] = Object.keys(landing).sort((a, b) => landing[b] - landing[a]);
   if (landing[style] > 0) return { landing, style };
@@ -224,7 +250,8 @@ function nextBlow(map, foes, me) {
 }
 
 /**
- * The tile to stand on, or null to stay. `foes`: `{ x, y, size, order, hitpoints, uses, close?, range?, waits, every, hits, still?, healed? }`; `reach`: how far the
+ * The tile to stand on, or null to stay. `foes`: `{ x, y, size, order, hitpoints, uses, close?, range?, waits, every, hits, still?, healed?, prize? }`, `prize` how many times
+ * as much a shot at it is worth; `reach`: how far the
  * player's weapon does, `waits` and `every`: when its next shot is and the ticks between two; `held`: the tile it is on its way to; `covers`: what there
  * is to stand behind, `{ x, y, size }`; `bad`: what being on a tile so many ticks from now costs; `shot` and `worth`: what a
  * shot takes off, and what it is worth in hitpoints of the player's own; `share`: how much of the hardest a hit takes

@@ -70,4 +70,67 @@ function logout(f) {
 const actorsOf = (f) => [...core.World.getNpcs()].filter((npc) => npc?.isRegistered() && npc.getOwner?.() === f.player && npc.getId() >= 5139 && npc.getId() <= 5162).map((npc) => npc.getId());
 const quiet = (f) => { X.free(f, "free"); };
 
-module.exports = { X, h, send, setup, get core() { return core; }, I, FOLLOWING, MACED, HOLE, BY_GENERALS, BY_TEGDAK, go, until, chat, menu, copy, put, climb, state, player, begin, next, onward, quiet, logout, actorsOf };
+
+// ---- into the quest's scenes ----
+
+/** Reads on until a line that starts so is up. */
+async function readTo(f, words) {
+  for (let i = 0; i < 90; i++) {
+    if (h.shown(f)?.text?.startsWith(words)) return f;
+    if (chat(f) >= 0) await send(f, next(f));
+    go(f);
+  }
+  return assert.fail(`never "${words}"`);
+}
+const generals = (t) => begin(t, { npc: 670, by: [2958, 3511, 0], at: [2957, 3511, 0], stage: 5, attributes: FOLLOWING });
+const tower = async (t) => {
+  const f = player(t, { at: [2960, 3500, 0], stage: 6 });
+  until(f, () => copy(f), "the fight");
+  put(f, 2441, 5417);
+  go(f, 2);
+  climb(f, 23531);
+  go(f, 4);
+  return f;
+};
+const kidnap = async (t) => {
+  const f = await tower(t);
+  for (const npc of [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && [5157, 5158].includes(npc.getId()))) { npc.setHitpoints(0); core.World.getNpcs().remove(npc); }
+  until(f, () => chat(f) >= 0, "the kidnapping");
+  return f;
+};
+const tunnel = async (t) => {
+  const f = player(t, { at: HOLE, stage: 9, attributes: MACED });
+  climb(f, 23282);
+  until(f, () => chat(f) >= 0, "the guard's line");
+  go(f, 3);
+  return f;
+};
+const sneaking = async (t) => { const f = await tunnel(t); for (let i = 0; i < 4; i++) { await send(f, next(f)); go(f); } go(f, 2); return f; };
+const tracks = async (t) => {
+  const f = await sneaking(t);
+  put(f, 2413, 5527);
+  climb(f, 23376);
+  until(f, () => chat(f) >= 0, "Sigmund's speech");
+  return f;
+};
+const fight = async (t) => {
+  const f = player(t, { at: HOLE, stage: 9, attributes: { ...MACED, "sigmund-exposed": true } });
+  climb(f, 23282);
+  until(f, () => copy(f), "the tracks");
+  go(f, 6);
+  return f;
+};
+const opening = async (t) => {
+  const f = player(t, { at: HOLE, stage: 10, attributes: { ...MACED, "sigmund-exposed": true, "mace-special-used": true } });
+  climb(f, 23282);
+  until(f, () => copy(f), "the tracks");
+  go(f, 6);
+  put(f, 2543, 5512);
+  go(f);
+  const tile = copy(f).sourceTile(2542, 5512, 0);
+  await send(f, { type: "object_option", id: 23284, x: tile.getX(), y: tile.getY(), clickType: 1 });
+  until(f, () => chat(f) >= 0, "the opening", 60);
+  return f;
+};
+
+module.exports = { X, h, send, setup, get core() { return core; }, I, FOLLOWING, MACED, HOLE, BY_GENERALS, BY_TEGDAK, go, until, chat, menu, copy, put, climb, state, player, begin, next, onward, quiet, logout, actorsOf, readTo, generals, tower, kidnap, tunnel, sneaking, tracks, fight, opening };

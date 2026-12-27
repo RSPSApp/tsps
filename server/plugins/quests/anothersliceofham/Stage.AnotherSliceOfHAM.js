@@ -32,7 +32,7 @@ const SOUND_VOLUME = 255;
 const FIGHT_SOUND_RADIUS = 10;
 /**
  * From a new map to what plays on it: live waits for the client to have built it (map_build_complete), which this server is
- * not told. Four to seven ticks in the public recordings, most often four or five.
+ * not told. Five is an approximation. Tower map to line: 70d t1456-1460, f46 t1451-1458, feb24 t5809-5812.
  */
 const MAP_TICKS = 5;
 

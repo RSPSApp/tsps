@@ -50,7 +50,6 @@ async function boxesOf(talk) {
   });
 }
 
-
 for (const [name, talk] of Object.entries(TALKS)) {
   test(`${name}: broken off at its boxes by every exit, nothing more comes of it`, async () => {
     const count = await boxesOf(talk);
@@ -114,4 +113,3 @@ for (const [name, talk] of Object.entries(TALKS)) {
     }
   });
 }
-

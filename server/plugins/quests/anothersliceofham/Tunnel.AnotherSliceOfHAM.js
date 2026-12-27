@@ -96,9 +96,9 @@ const GUARD_SWING_SOUND = 2516;
 /** Each of the sergeant's blows as it lands, for a player who can see it. */
 const FIGHT_SOUND = 1980;
 const FIGHT_SOUND_RANGE = 14;
-/** Some of the guards say it with their first swing: two of eight. */
+/** Said by a guard who comes to a sergeant already fighting, on the other guard's swing: five of eight, and none of the eight who began a fight (70d75f90 t1895, f46dc501 t1876, feb24aa0 t6456, t6597, t6802). */
 const GUARD_WAR_CRY = "Die goblin!";
-const GUARD_WAR_CRY_CHANCE = 0.25;
+const GUARD_WAR_CRY_CHANCE = 5 / 8;
 const FIGHT_SHOUTS = ["Quick! Me keep human busy!", "Ha ha ha!", "Take that!"];
 
 /** The floor the guards and sergeants use: the passage, the corridor, the side room, the last stretch. */
@@ -384,7 +384,13 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     if (state.tick < guard.swing) return;
     const beat = (state.tick - guard.swing) % SWING_TICKS;
     if (beat === 0) {
-      if (state.tick === guard.swing && Math.random() < GUARD_WAR_CRY_CHANCE) guard.npc.forceChat(GUARD_WAR_CRY);
+      // The joining guard may still be several steps away (feb24 t6456, t6597).
+      for (const other of state.guards) {
+        if (other.sergeant !== guard.sergeant || other.rolledCry || other === guard) continue;
+        if (other.mode !== "engage" && !(other.mode === "fight" && other.swing > state.tick)) continue;
+        other.rolledCry = true;
+        if (Math.random() < GUARD_WAR_CRY_CHANCE) other.npc.forceChat(GUARD_WAR_CRY);
+      }
       stage.anim(guard.npc, GUARD_SWING_ANIM);
       stage.soundAt(guard.npc, GUARD_SWING_SOUND);
       if (!swings(state, guard.sergeant)) stage.anim(sergeant, SERGEANT_BLOCK_ANIM);
@@ -544,10 +550,16 @@ module.exports = function createSliceTunnel(api, stage, hooks) {
     return true;
   }
 
+  /** Up to the swamp caves: the view stays, and the player is there a tick later (rsprox.com feb24aa0 t6464, t6604, t6741). */
   function climbOut(player) {
     const state = stage.stateOf(player);
     if (state?.kind !== "tunnel") return false;
-    if (state.phase === "sneak") climb(state, () => stage.leaveFaded(state, CAVE_TILE));
+    if (state.phase !== "sneak") return true;
+    state.phase = "ladder";
+    hooks.talks.end(player);
+    player.getMovementQueue().reset();
+    stage.anim(player, CLIMB_ANIM);
+    stage.later(state, 1, () => stage.leave(state, CAVE_TILE));
     return true;
   }
 

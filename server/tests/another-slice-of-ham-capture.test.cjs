@@ -227,7 +227,7 @@ function watchActs(f, npc) {
 test("Zanik is the player's follower as she says she comes along (70d t998, f46 t942)", async (t) => {
   const talk = TALKS["Tegdak and the last two finds"], f = await begin(t, talk);
   for (let i = 0; i < 40 && !box(f).startsWith("It's covered in symbols"); i++) { await goOn(f); go(f); }
-  assert.equal(follower(f), undefined);
+  assert.equal(Boolean(follower(f)), false);
   await goOn(f);
   go(f);
   assert.equal(box(f).startsWith("Sure thing!"), true);
@@ -489,7 +489,7 @@ test("the generals: each part waits for its map, and the view fades over the way
   go(f);
   left = f.tick;
   assert.equal(stage(f), 6);
-  assert.notEqual(copy(f), speech, "a fresh copy");
+  assert.ok(copy(f) !== speech, "a fresh copy");
   assert.deepEqual([at(f), box(f)], [[2441, 5427, 0], null]);
   until(f, () => box(f), "Zanik behind the other building");
   assert.deepEqual([f.tick - left, box(f).slice(0, 14)], [5, "The shots came"]);
@@ -703,7 +703,25 @@ test("the tunnel: the guard runs back, calls the other, and they find the sergea
   assert.deepEqual(since(has(f, GUARD, "Kill it!")), [41]);
   assert.deepEqual(since(has(f, SLIMETOES, 6154)), [56, 62, 68, 74, 80]);
   assert.deepEqual(since(has(f, GUARD, 390)), [57, 58, 62, 63, 67, 68, 72, 73, 77, 78]);
+  assert.deepEqual(since(has(f, GUARD, "Die goblin!")), [57], "the second, a tick before he swings (f46 t1876)");
   assert.deepEqual(since(sentAt(f, "sound", 1980)), [57, 63, 69, 75], "each of the sergeant's blows as it lands");
+});
+
+test("a joining guard calls on the first guard's swing even four ticks from his own (feb24 t6456-6460)", async (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const f = await intoTunnel(t);
+  await order(f, "One of you wait here");
+  put(f, 2398, 5542);
+  await door(f);
+  toTick(f, f.ran + 56);
+  const target = f.sergeants.find((npc) => npc.getId() === SLIMETOES);
+  const joining = actorsOf(f, GUARD).find((npc) => npc !== f.guard && whereIs(f, npc)[1] > 5538);
+  const [x, y] = whereIs(f, target);
+  joining.moveTo(copy(f).sourceTile(x, y + 4, 0));
+  go(f, 12);
+  const first = f.ran + 57;
+  assert.deepEqual(has(f, GUARD, "Die goblin!"), [first]);
+  assert.deepEqual(has(f, GUARD, 390).slice(0, 2), [first, first + 4]);
 });
 
 test("the tunnel: the door closes behind the player, later when a sergeant follows, who comes through on the next two ticks (70d t1801-1805, t1847-1849)", async (t) => {
@@ -932,7 +950,7 @@ const SCENES = {
   "the hole, before the tunnel's map": async (t) => { const f = actor(t, { at: HOLE, stage: 9 }); watchScene(f); climb(f, 23282); go(f, 5); return f; },
   "the tunnel": async (t) => { const f = await intoTunnel(t); go(f, 3); return f; },
   "thrown out of the tunnel": async (t) => { const f = await intoTunnel(t); put(f, 2412, 5529); until(f, () => f.messages.some(({ text }) => /thrown out/.test(text)), "caught"); go(f, 1); return f; },
-  "the way up the tunnel's ladder": async (t) => { const f = await intoTunnel(t); climb(f, 23377); go(f, 5); return f; },
+  "the way up the tunnel's ladder": async (t) => { const f = await intoTunnel(t); climb(f, 23377); return f; },
   "the tracks, before the speech": async (t) => { const f = actor(t, { at: HOLE, stage: 9 }); f.player.setAttribute(KEY + "mace-special-used", true); h.quest().setStage(f.player, 10); climb(f, 23282); go(f, 5); return f; },
   "Sigmund's line after the special": async (t) => {
     const f = await toTheTracks(t, { seen: true });
@@ -973,7 +991,7 @@ for (const [scene, enter] of Object.entries(SCENES)) {
       go(f, 30);
       const { player } = f, sender = player.getPacketSender();
       if (how === "being moved") assert.deepEqual(place(f), FAR, how);
-      assert.equal(copy(f), null, how);
+      assert.equal(Boolean(copy(f)), false, how);
       assert.equal(player.getMovementQueue().isMovementBlocked(), false, `${how}: free to walk`);
       assert.deepEqual([sender.getVarbit(542), sender.getVarbit(6719), sender.getVarbit(3558)], [0, 0, 0], `${how}: the cutscene, the minimap and hiding are over`);
       assert.equal(box(f), null, how);
@@ -997,7 +1015,7 @@ test("the generals sell no second mace to a player whose own lies in the bank (o
   assert.deepEqual([box(f), count(f, MACE), count(f, COINS)], [null, 0, 1000]);
 });
 
-test("the tunnel: caught, the player is thrown out behind a dark view and gets up in the swamp; the ladder brings it back too", async (t) => {
+test("the tunnel: caught, the player is thrown out behind a dark view and gets up in the swamp; the ladder up takes a tick and no fade (feb24 t6464-6465)", async (t) => {
   const f = await intoTunnel(t);
   put(f, 2412, 5529);
   until(f, () => f.messages.some(({ text }) => text === "You are caught and thrown out of the tunnel."), "caught");
@@ -1009,11 +1027,12 @@ test("the tunnel: caught, the player is thrown out behind a dark view and gets u
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 
   const up = await intoTunnel(t);
+  const views = sentAt(up, "mount", 174).length;
   climb(up, 23377);
-  until(up, () => !copy(up), "up the ladder");
-  assert.deepEqual(place(up), HOLE);
-  go(up, 5);
-  assert.equal(up.sent.findLast(([, what, group]) => what === "mount" && group === 174)[3], 0, "the view is back");
+  go(up);
+  assert.deepEqual([Boolean(copy(up)), place(up)], [false, HOLE]);
+  go(up, 6);
+  assert.deepEqual([sentAt(up, "mount", 174).length, up.player.getMovementQueue().isMovementBlocked()], [views, false]);
 });
 
 test("completion sets Zanik and Grubfoot visibility flags, also after a login (70d t2104, f46 t2170)", (t) => {

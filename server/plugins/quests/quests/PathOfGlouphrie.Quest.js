@@ -52,13 +52,21 @@
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
  *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
+ * - the storeroom chests, the singing bowl's Inspect and the crystal chime follow rsprox 1694 (main game, rev 226)
+ *   t2968-t3032: item boxes with live's words, the bowl's Inspect box followed by "Use the bowl to create a crystal
+ *   chime?" for a player holding the seed, and the chime's box 5 ticks after the song (seq 8459, sound 8).
+ *   Ours (no recording): the boxes for a lost chest key, strongroom key or crystal seed found again. The chests'
+ *   open/close animations, sounds and open-chest locs are not played.
  */
 module.exports = function registerPathOfGlouphrieQuest(api) {
   const {
+    ActionDialogue,
+    Animation,
     Area,
     Boundary,
     GameObject,
     DialogueChainBuilder,
+    DoubleItemStatementDialogue,
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
@@ -71,6 +79,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Skill,
     Sound,
     Sounds,
+    StatementDialogue,
     Task,
     TaskManager,
   } = api.core;
@@ -887,12 +896,33 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     playVariant(player, HAZELMERE_NPC_ID, TREE_CHIME_VARIANT);
   }
 
+  // rsprox 1694 t3022-t3032 (main game, rev 226).
+  const BOWL_INSPECT_TEXT = "It's a beautiful and elegant-looking crystal bowl, much like the one in Brimstail's cave. " +
+    "Every now and again you're sure you can hear the bowl resonate with sounds echoing around the cave.";
+  const CHIME_PROMPT = "Use the bowl to create a crystal chime?";
+  const CHIME_TEXT = "With the help of the crystal bowl, you sing a beautiful song and shape the crystals.";
+  const CHIME_SING_SEQ = 8459;
+  const CHIME_SING_SOUND = 8;
+  /** The chime's box comes 5 ticks after the song (t3027 -> t3032). */
+  const CHIME_BOX_DELAY = 5;
+
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
+  }
+
+  /** Inspect shows the bowl's box; a player holding the seed is then asked to make the chime (t3022-t3026). */
   function handleBowlInspect(event) {
     if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
     const { player } = event;
     setBit(player, BIT_BOWL_EXAMINED);
     sendVarbit(player, VARBIT_BOWL_EXAMINED, 1);
-    player.sendMessage("The singing bowl hums faintly. Perhaps a crystal seed could be sung into it.");
+    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, BOWL_INSPECT_TEXT));
+    if (held(player, CRYSTAL_CHIME_SEED_ITEM_ID)) {
+      chain.add(new ActionDialogue(1, {
+        execute: () => api.sendMultiChatboxPrompt(player, CHIME_PROMPT, "Yes.", () => makeChime(player), "No.", () => {}),
+      }));
+    }
+    player.getDialogueManager().startDialogues(chain);
     return true;
   }
 
@@ -906,7 +936,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     setBit(player, BIT_CHIME);
     sendVarbit(player, VARBIT_BOWL_CHIME, 1);
     advanceToMachineReady(player);
-    player.sendMessage("You sing to the crystal seed and it forms into a crystal chime.");
+    player.performAnimation(new Animation(CHIME_SING_SEQ));
+    Sounds.sendSound(player, new Sound(CHIME_SING_SOUND, 1, 0, 0));
+    TaskManager.submit(
+      new (class extends Task {
+        constructor() {
+          super(CHIME_BOX_DELAY, player, false);
+        }
+        execute() {
+          showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_ITEM_ID, CHIME_TEXT));
+          this.stop();
+        }
+      })()
+    );
   }
 
   function handleBowlSing(event) {
@@ -962,7 +1004,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           return true;
         }
         player.getInventory().adds(lostKey, 1);
-        player.sendMessage("You search the chest and find some old elven artefacts.");
+        showBox(player, new ItemStatementDialogue(0, lostKey, "You search the chest and find a key.")); // ours: no recording has it
         return true;
       }
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
@@ -974,7 +1016,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           return true;
         }
         player.getInventory().adds(CRYSTAL_CHIME_SEED_ITEM_ID, 1);
-        player.sendMessage("You search the chest and find some old elven artefacts.");
+        showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_SEED_ITEM_ID, "You search the chest and find a crystal seed.")); // ours: no recording has it
         return true;
       }
       player.sendMessage("The chest is empty.");
@@ -999,12 +1041,18 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (keyUsed) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
     for (const itemId of loot) player.getInventory().adds(itemId, 1);
     setBit(player, bit);
-    player.sendMessage("You search the chest and find some old elven artefacts.");
+    showBox(player, new DoubleItemStatementDialogue(0, loot[0], loot[1], CHEST_FIND_TEXT.get(key) ?? DISCS_FOUND_TEXT));
     return true;
   }
 
   const KEY_CHEST = "2785,4261";
   const GOLDEN_CHEST = "2789,4258";
+  // Live's item boxes, the first two things found shown (rsprox 1694 t2968, t2989, t2995, t3010, t3019).
+  const DISCS_FOUND_TEXT = "You search the chest and find some crystalline discs.";
+  const CHEST_FIND_TEXT = new Map([
+    [KEY_CHEST, "You picklock the chest and find a key and a book inside."],
+    [GOLDEN_CHEST, "You unlock the chest and find a key and a crystal seed inside."],
+  ]);
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
     ["2788,4262", [GREEN_SQUARE_ITEM_ID, ORANGE_SQUARE_ITEM_ID, YELLOW_TRIANGLE_ITEM_ID]],

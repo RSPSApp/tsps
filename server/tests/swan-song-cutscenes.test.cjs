@@ -8,6 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 const RECORDED = require("../plugins/quests/quests/data/swan-song-scenes.json");
 
 const HERMAN = 4291, QUEEN = 4315, FLOORED_MAN = 4307;
+const FRANKLIN = 4292, ARNOLD = 4293;
 const SWANSONG = 2098;
 const OUTSIDE = [2345, 3650, 0], OFFICE = [2354, 3681, 0], SHORE = [2345, 3692, 0];
 
@@ -81,9 +82,10 @@ function general(t, stage = 130) {
 
 /**
  * Plays the scene's ticks from `first` (the tick of the fade) and holds every one against the recording: who is there, on
- * which tile and in which form, what is said, and where the camera, the projectiles and the sounds are.
+ * which tile and in which form, what is said, and where the camera, the projectiles and the sounds are. `each(tick, there)`
+ * has the actors of every tick, as [NPC id, x, y].
  */
-function follow(f, seen, script, first, opens, last) {
+function follow(f, seen, script, first, opens, last, each = () => {}) {
   const cast = new Map(), says = [];
   let tile = null, form = -1, base = null;
   while (f.tick - first < last) {
@@ -107,8 +109,9 @@ function follow(f, seen, script, first, opens, last) {
     assert.deepEqual(source(here), tile, `the player at ${tick}`);
     assert.equal(f.player.getNpcTransformationId(), form, `the player's form at ${tick}`);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `held at ${tick}`);
-    const there = own(f).map((npc) => [npc.getId(), ...source(at(npc))].join());
-    assert.deepEqual(there.sort(), [...cast.values()].map(({ id, x, y }) => [id, x, y].join()).sort(), `the cast at ${tick}`);
+    const actors = own(f).map((npc) => [npc.getId(), ...source(at(npc))]);
+    each(tick, actors);
+    assert.deepEqual(actors.map((actor) => actor.join()).sort(), [...cast.values()].map(({ id, x, y }) => [id, x, y].join()).sort(), `the cast at ${tick}`);
     const sent = seen.slice(from);
     const tiles = (name) => sent.filter((c) => c.name === name).map(({ args }) => source(args));
     const rows = (kind) => events.filter(([k]) => k === kind);
@@ -167,13 +170,35 @@ const inCopy = (f, mobile = f.player) => {
   return [x - queenX + 2345, y - queenY + 3702];
 };
 const tileInCopy = (f, x, y) => f.queen.getLocation().transform(x - 2345, y - 3702);
-/** The player is free in the copy, in front of the queen, with the Wise Old Man on the ground. */
+/**
+ * Arnold as the client was told of him in the battle, by recorded tick: where he came into view, his steps, and null when he
+ * was out of it, which ends 15 tiles from the player.
+ */
+const ARNOLD_SEEN = {
+  4655: [2330, 3688], 4656: [2331, 3687], 4657: [2331, 3686], 4686: [2331, 3687], 4687: [2331, 3688], 4688: [2332, 3689],
+  4695: [2332, 3688], 4698: [2331, 3689], 4699: [2330, 3690], 4700: null,
+  4747: [2330, 3690], 4748: [2331, 3689], 4749: [2332, 3688], 4760: [2332, 3689], 4763: [2332, 3688], 4770: [2331, 3689],
+  4771: [2330, 3688], 4772: null,
+  4788: [2330, 3689], 4789: [2331, 3690], 4790: [2332, 3690], 4792: [2331, 3690], 4793: [2330, 3691],
+};
+/** Where each stays, which takes in the tiles they were recorded on in the colony's copies: lowest and highest x, then y. */
+const BEATS = { [HERMAN]: [2354, 2354, 3683, 3683], [FRANKLIN]: [2340, 2344, 3665, 3669], [ARNOLD]: [2326, 2332, 3686, 3692] };
+const person = (f, id) => own(f).find((npc) => npc.getId() === id);
+const onTheirBeat = (f) => {
+  for (const [id, [minX, maxX, minY, maxY]] of Object.entries(BEATS)) {
+    const [x, y] = inCopy(f, person(f, Number(id)));
+    assert.ok(x >= minX && x <= maxX && y >= minY && y <= maxY, `${id} at ${x},${y}`);
+  }
+};
+/** The player is free in the copy, in front of the queen, with the Wise Old Man on the ground and the colony's people about. */
 function facesTheQueen(f, tile) {
   loose(f);
   f.queen = queenOf(f);
   assert.ok(f.player.getPrivateArea(), "still in the copy");
   assert.deepEqual(inCopy(f), tile);
-  assert.deepEqual(own(f).map((npc) => [npc.getId(), ...inCopy(f, npc)]).sort(), [[FLOORED_MAN, 2347, 3692], [QUEEN, 2345, 3702]]);
+  assert.deepEqual(own(f).map((npc) => npc.getId()).sort(), [HERMAN, FRANKLIN, ARNOLD, FLOORED_MAN, QUEEN]);
+  assert.deepEqual([FLOORED_MAN, QUEEN].map((id) => inCopy(f, person(f, id))), [[2347, 3692], [2345, 3702]]);
+  onTheirBeat(f);
 }
 
 /** Straight to the queen, by Herman's other choice; `hitpoints` keeps the player alive for as long as the test needs. */
@@ -205,7 +230,16 @@ test("the final battle plays as recorded, and runs into the queen's fight in the
   const first = await talkTo(f, seen, ["I'm ready. Let's fight!"]);
   assert.equal(h.stage(f), 140);
   assert.equal(varbit(f), 160);
-  const says = follow(f, seen, RECORDED.battle, first, 3, 194);
+  let arnold = null;
+  const says = follow(f, seen, RECORDED.battle, first, 3, 194, (tick, actors) => {
+    const people = [HERMAN, FRANKLIN, ARNOLD].map((id) => actors.filter((actor) => actor[0] === id).map(([, x, y]) => [x, y]));
+    assert.deepEqual(people.map((each) => each.length), [1, 1, 1], `one of each at ${tick}`);
+    const [[herman], [franklin], [there]] = people;
+    assert.deepEqual([herman, franklin], [[2354, 3683], [2344, 3667]]);
+    if (4603 + tick in ARNOLD_SEEN) arnold = ARNOLD_SEEN[4603 + tick];
+    if (arnold) assert.deepEqual(there, arnold, `Arnold at ${tick}`);
+    else assert.equal(there[0], 2329, `Arnold is just out of view at ${tick}`);
+  });
   assert.deepEqual(seen.filter((c) => c.name === "forceChat").map((c) => [c.tick - first, c.args[0]]),
     [[88, "The trolls are dead!"], [103, "Oh... dear..."], [171, "How did you do that?"]]);
   assert.equal(says.length, 29);
@@ -228,6 +262,42 @@ test("the battle can be seen again from Herman while the queen lives", async (t)
   await talkTo(f, seen, ["Yes, I missed it. Show me the battle again."]);
   for (let i = 0; i < 195; i++) turn(f);
   facesTheQueen(f, [2345, 3692]);
+  assert.equal(h.stage(f), 140);
+});
+
+test("the colony's people are there without the battle too, and walk about where they were recorded", async (t) => {
+  const f = await meetTheQueen(t);
+  assert.deepEqual([HERMAN, FRANKLIN, ARNOLD].map((id) => person(f, id)?.getFace().getDirection().getId()), [6, 4, 0], "facing as last recorded");
+  facesTheQueen(f, [2347, 3699]);
+  h.core.World.markActiveRegionsDirty();
+  const tiles = { [HERMAN]: new Set(), [FRANKLIN]: new Set(), [ARNOLD]: new Set() };
+  for (let i = 0; i < 300; i++) {
+    turn(f);
+    onTheirBeat(f);
+    for (const id of [HERMAN, FRANKLIN, ARNOLD]) tiles[id].add(inCopy(f, person(f, id)).join());
+  }
+  assert.equal(tiles[HERMAN].size, 1);
+  assert.ok(tiles[FRANKLIN].size > 4 && tiles[ARNOLD].size > 4, `${tiles[FRANKLIN].size} and ${tiles[ARNOLD].size} tiles`);
+  for (const id of [HERMAN, FRANKLIN, ARNOLD]) assert.equal(person(f, id).getCurrentDefinition(f.player).isAttackable(), false);
+  assert.ok(f.attacks.length > 60, "and the queen fights on");
+});
+
+test("Herman doesn't answer in the queen's fight, and Franklin and Arnold say what they do outside it (ours)", async (t) => {
+  const f = await meetTheQueen(t);
+  const scene = f.player.getPrivateArea();
+  stand(f, 2354, 3681);
+  await h.talk(f, person(f, HERMAN));
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getPrivateArea(), scene, "still in the same fight");
+  for (const [id, x, y, line] of [[FRANKLIN, 2342, 3666, /^Thanks a lot for your help earlier/], [ARNOLD, 2331, 3689, /^It good to see you/]]) {
+    stand(f, x, y);
+    const said = await h.converse(f, () => h.talk(f, person(f, id)));
+    assert.equal(said.length, 1);
+    assert.match(said[0].split(": ")[1], line);
+  }
+  const bank = await h.converse(f, () => h.talk(f, person(f, ARNOLD), 4));
+  assert.match(bank.join(), /No way can I send items to bank/);
+  assert.equal(f.player.getPrivateArea(), scene);
   assert.equal(h.stage(f), 140);
 });
 
@@ -361,6 +431,7 @@ test("she falls on the tick she is killed, and four ticks later the player is on
   const f = await meetTheQueen(t);
   stand(f, 2346, 3701);
   for (let i = 0; i < 6; i++) turn(f);
+  onTheirBeat(f);
   f.queen.getCombat().addDamage(f.player, f.queen.getHitpoints());
   f.queen.setHitpoints(0);
   assert.equal(f.attacks.at(-1).id, FALL);
@@ -375,7 +446,7 @@ test("she falls on the tick she is killed, and four ticks later the player is on
   turn(f);
   assert.deepEqual(at(f.player), [2346, 3701, 0]);
   assert.equal(f.player.getPrivateArea(), null);
-  assert.equal(own(f).length, 0, "she and the Wise Old Man are gone");
+  assert.equal(own(f).length, 0, "she, the Wise Old Man and the colony's people are gone");
   assert.equal(h.shown(f), null);
   turn(f);
   assert.equal(h.shown(f)?.text, "Now I've killed that THING, Herman's sure to reward me!");
@@ -417,6 +488,7 @@ for (const [name, leave] of Object.entries(WAYS_OUT)) {
   test(`${name} ends the fight, with the queen there to meet again (ours)`, async (t) => {
     const f = await meetTheQueen(t);
     for (let i = 0; i < 6; i++) turn(f);
+    onTheirBeat(f);
     await leave(f);
     assert.equal(own(f).length, 0);
     assert.equal(h.stage(f), 140);
@@ -460,7 +532,9 @@ test("a logout in the battle is saved in Herman's office, with the battle there 
   const f = general(t), seen = watch(f);
   await talkTo(f, seen, ["I'm ready. Let's fight!"]);
   for (let i = 0; i < 60; i++) turn(f);
+  assert.ok(person(f, HERMAN) && person(f, FRANKLIN) && person(f, ARNOLD));
   leavesTheWorld(f);
+  assert.equal(own(f).length, 0);
   assert.deepEqual(at(f.player), OFFICE);
   assert.equal(h.stage(f), 140);
 });

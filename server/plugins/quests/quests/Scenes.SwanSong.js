@@ -11,8 +11,11 @@
  * `data/swan-song-scenes.json` has every event by its tick from the first fade, in source coordinates. A row is an event
  * and its arguments, the same as those of `rows` below; `who` is "player" or the name an "add" gave an actor.
  *
- * Nothing in either cutscene waits for the player, who is held in it. The people of the colony the recording had in the
- * distance are not in the battle's copy.
+ * Nothing in either cutscene waits for the player, who is held in it.
+ *
+ * Herman, Franklin and Arnold are in the battle's copy, as recorded. The client is told of them only within 15 tiles: Herman
+ * from the start, Franklin until the player is put on the shore, and Arnold as he walks in and out of view, with every step
+ * it saw. Ours: out of view Arnold waits on the tile his next recorded step comes from, and Franklin where he was last seen.
  */
 const createHold = require("./Hold.GreatBrainRobbery");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
@@ -27,6 +30,16 @@ const BATTLE = { name: "battle", events: RECORDED.battle, opens: 3, ends: 195, l
 const SHORE = [2345, 3692];
 const QUEEN = { id: 4315, tile: [2345, 3702, 0] };
 const FLOORED_MAN = { id: 4307, tile: [2347, 3692, 0], direction: 6 }; // swan_wom_coma
+const HERMAN = 4291;
+/**
+ * The colony's people as the battle leaves them. Those with a `radius` then walk about that far round `home`, which takes in
+ * the tiles they were recorded on.
+ */
+const PEOPLE = [
+  { id: HERMAN, tile: [2354, 3683, 0], direction: 6 },
+  { id: 4292, tile: [2344, 3667, 0], direction: 4, home: [2342, 3667, 0], radius: 2 }, // Franklin
+  { id: 4293, tile: [2330, 3691, 0], direction: 0, home: [2329, 3689, 0], radius: 3 }, // Arnold
+];
 /** All of the colony, which its walls and the sea close; its gate leads out of the copy. */
 const COLONY = [[2304, 2360, 3663, 3710, 0]];
 /** Ticks after her death: the real map, and then the player's line. */
@@ -242,6 +255,7 @@ module.exports = function createScenes(api, { recoveryAttribute, queenDies, quee
     const scene = Scenes.open(player, "queen", COLONY, { musicTrack: LAST_STAND },
       { instance: copyAt(SHORE), at, exit: [from.getX(), from.getY(), from.getZ()] });
     Scenes.actor(scene, FLOORED_MAN.id, FLOORED_MAN.tile, null, { direction: FLOORED_MAN.direction });
+    for (const { id, tile, direction } of PEOPLE) Scenes.actor(scene, id, tile, null, { direction });
     fight(player, scene, Scenes.actor(scene, QUEEN.id, QUEEN.tile));
   }
 
@@ -256,6 +270,20 @@ module.exports = function createScenes(api, { recoveryAttribute, queenDies, quee
     npc.getMovementQueue().reset().setBlockMovement(true);
     npc.getCombat().setAttackDelay(1);
     npc.getCombat().attack(player);
+    for (const { id, home, radius } of PEOPLE) {
+      if (radius) walkAbout(scene.actors.find((actor) => actor.getId() === id), Scenes.tileFor(scene, home), radius);
+    }
+  }
+
+  /** From the recording's steps to an ordinary NPC's own, which walls stop. */
+  function walkAbout(npc, home, radius) {
+    for (const flag of GOES_ANYWHERE) npc.removeFlag(flag);
+    npc.setSpawnPosition(home).getMovementCoordinator().setRadius(radius);
+  }
+
+  /** Ours: Herman doesn't answer in the queen's fight. What he offers then, the battle again or the queen, starts from the real map. */
+  function hermanWaits(event) {
+    if (event.npcId === HERMAN && Scenes.get(event.player)?.queen) event.handled = true;
   }
 
   /** The player `npc` is the queen of, in a fight that is still going on. */
@@ -284,6 +312,7 @@ module.exports = function createScenes(api, { recoveryAttribute, queenDies, quee
 
   api.onNpcBeforeDeath((event) => { if (fighterOf(event.npc)) event.animateNow = true; });
   api.onNpcDeathAnimation(falls);
+  api.onBeforeNpcInteraction(hermanWaits);
   api.onPlayerLogout(({ player }) => Hold.cancel(player));
 
   return { Scenes, inScene, tales, battle, queen };

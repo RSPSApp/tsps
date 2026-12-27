@@ -2,7 +2,8 @@
  * The screens behind clan Settings: Members (693), Permissions (706), Bans (689) and Rank Titles
  * (695), and what they change. rsprox 2778, 2896 and 3086 show opening Members and setting a rank.
  * No capture opens Rank Titles; dragging needs varbit 12200, which script 4311 reads, and the Wiki
- * describes the drag, the swap and Save (docs/clans.md).
+ * describes the drag, the swap and Save (docs/clans.md). That varbit is bit 31 of varp 3026, so it
+ * is written after the title varps.
  */
 
 const Core = require("./Core.Clans");
@@ -50,14 +51,20 @@ const MAX_BANS = 100; // Wiki: Clan Settings
 const TITLES_GROUP = 695;
 const TITLES_CANCEL = 13;
 const TITLES_SAVE = 14;
-/** clan_editing_permitted. Script 4311 offers a drag and Save only while this is 1. */
+/**
+ * clan_editing_permitted. Script 4311 offers a drag and Save only while this is 1.
+ * It is bit 31 of varp 3026 (`clan_editing_3`), which also holds three title indices in bits 0-29.
+ */
 const EDITING_PERMITTED_VARBIT = 12200;
+const TITLE_EDIT_VARP = 3026;
+/** Three 10-bit title indices. Bits 30-31 of 3026 are lookup-in-progress and the edit permission. */
+const TITLE_VALUE_MASK = 0x3fffffff;
 /** clan_editing_0-4 mirror settings 1-5, bit for bit, while the screen edits them (scripts 4305, 4302). */
 const TITLE_VARPS = [
   [3023, 1],
   [3024, 2],
   [3025, 3],
-  [3026, 4],
+  [TITLE_EDIT_VARP, 4],
   [3027, 5],
   // Ranks 96-124's titles borrow these varps on the cache's own varbits, and settings 102-104.
   [733, 102],
@@ -345,16 +352,21 @@ function canEditTitles(player, clan) {
   return !!own && own.rank >= Core.permissionRank(clan, Core.SETTING_TITLES);
 }
 
+function titleValue(value) {
+  return (value ?? 0) & TITLE_VALUE_MASK;
+}
+
 function openTitles(player, clan) {
   const sender = player.getPacketSender();
   const edits = new Map();
-  // Script 4311 reads this on load: 1 lets titles be dragged and turns Save on, 0 leaves the screen read-only.
-  sender.sendVarbit(EDITING_PERMITTED_VARBIT, canEditTitles(player, clan) ? 1 : 0);
   for (const [varp, setting] of TITLE_VARPS) {
-    const value = Core.titleSetting(clan, setting);
+    const value = titleValue(Core.titleSetting(clan, setting));
     edits.set(varp, value);
     sender.sendConfig(varp, value);
   }
+  // After the title varps: sending 3026 writes the whole varp and would clear bit 31.
+  // Script 4311 reads this on load: 1 lets titles be dragged and turns Save on, 0 leaves the screen read-only.
+  sender.sendVarbit(EDITING_PERMITTED_VARBIT, canEditTitles(player, clan) ? 1 : 0);
   titleEdits.set(player, edits);
   sender.sendSubInterface(MODAL_UID, TITLES_GROUP, 0);
 }
@@ -363,7 +375,8 @@ function openTitles(player, clan) {
 function varpTransmitted(event) {
   const edits = titleEdits.get(event.player);
   if (!edits?.has(event.varpId)) return;
-  edits.set(event.varpId, event.value);
+  // A drag writes title bits with set_varbit, so a transmitted 3026 still carries bit 31 while editing.
+  edits.set(event.varpId, titleValue(event.value));
   event.handled = true;
 }
 

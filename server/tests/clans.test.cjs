@@ -119,6 +119,11 @@ function player(name) {
       getVarbit: (id) => self.varbits.get(id) ?? 0,
       sendVarbit(id, value) {
         self.varbits.set(id, value);
+        // clan_editing_permitted is bit 31 of clan_editing_3, as the cache has it.
+        if (id === 12200) {
+          const current = (self.configs ??= new Map()).get(3026) ?? 0;
+          self.configs.set(3026, (current & ~(1 << 31)) | ((value & 1) << 31));
+        }
         return this;
       },
       sendPlayerOption(slot, text) {
@@ -180,6 +185,8 @@ function player(name) {
       },
       sendConfig(id, value) {
         (self.configs ??= new Map()).set(id, value);
+        // A full varp write replaces bit 31, so Rank Titles must set 12200 after sending 3026.
+        if (id === 3026) self.varbits.set(12200, (value >>> 31) & 1);
         return this;
       },
       sendInventory(id, capacity, items) {
@@ -1203,8 +1210,11 @@ test('titles open from the settings, take the client\'s edits, and save', () => 
   const edit = { player: owner, varpId: 3023, value: 25, handled: false };
   hooks.custom.get('player:varp-transmit')(edit);
   assert.equal(edit.handled, true);
+  const packed = { player: owner, varpId: 3026, value: (1 << 31) | 25, handled: false };
+  hooks.custom.get('player:varp-transmit')(packed);
   clickGroup(owner, 695, 14);
   assert.equal(CoreClans().titleSetting(clan, 1), 25);
+  assert.equal(CoreClans().titleSetting(clan, 4), 25, 'bit 31 of 3026 is the edit permission, not a title');
   assert.equal(owner.mounted.at(-1), 690);
   const other = { player: owner, varpId: 3023, value: 30, handled: false };
   hooks.custom.get('player:varp-transmit')(other);

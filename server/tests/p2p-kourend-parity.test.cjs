@@ -224,7 +224,14 @@ test('Getting Ahead confirms and revalidates crafting, preserves tools, shows ca
 });
 
 test('Getting Ahead overnight flour fade advances at2 ticks and waits for Continue after4 ticks; cave beast belongs to its player',()=>{
-  const h=harness('GettingAhead'),p=player();h.quest.setStage(p,4);p.items.set(I.POT_OF_FLOUR,1);h.hooks.onItemOnObject[0]({player:p,itemId:I.POT_OF_FLOUR,objectId:40427});assert.equal(h.quest.getStage(p),8);assert.equal(p.items.get(I.POT),1);
+  const h = harness('GettingAhead'), p = player();
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  h.quest.setStage(p, 4);
+  inventory.adds(I.POT_OF_FLOUR, 1);
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.POT_OF_FLOUR, itemSlot: inventory.getSlotForItemId(I.POT_OF_FLOUR), objectId: 40427 });
+  assert.equal(h.quest.getStage(p), 8);
+  assert.equal(inventory.getAmount(I.POT), 1);
   h.continueUntil(p,()=>p.text.includes('There we go'));p.manager.advance();assert.equal(p.blocked,true);h.tick(1);assert.equal(h.quest.getStage(p),8);h.tick(1);assert.equal(h.quest.getStage(p),10);h.tick(2);assert.match(p.text,/You head off/);h.tick(3);assert.match(p.text,/You head off/);p.manager.advance();assert.match(p.text,/Looks like the beast/);assert.equal(p.blocked,false);
   h.clicks.get(core.ObjectIdentifiers.CAVE_55)({player:p,objectId:core.ObjectIdentifiers.CAVE_55,location:{x:1211,y:3646}});h.choose(p,'Yes.');h.tick(2);assert.equal(h.quest.getStage(p),12);const beast=h.npcs.find(npc=>npc.id===N.HEADLESS_BEAST_2);assert.equal(beast.owner,p);assert.equal(beast.ownerOnly,true);
   const stranger=player();h.quest.setStage(stranger,12);h.hooks.onNpcDeathAnimation.forEach(fn=>fn({npc:beast,npcId:beast.id}));assert.equal(h.quest.getStage(p),12);h.tick(1);assert.equal(h.quest.getStage(stranger),12);assert.equal(h.quest.getStage(p),14);

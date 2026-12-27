@@ -573,11 +573,11 @@ module.exports = function registerGettingAheadQuest(api) {
       return;
     }
     const inventory = player.getInventory();
-    if (!held(player, POT_OF_FLOUR_ITEM_ID)) {
-      return;
-    }
-    inventory.deleteNumber(POT_OF_FLOUR_ITEM_ID, 1);
-    inventory.adds(POT_ITEM_ID, 1);
+    // The clicked pot stays in its slot when emptied (d0223739, ticks 8451–8454).
+    const pot = inventory.get(event.itemSlot);
+    if (pot?.getId() !== POT_OF_FLOUR_ITEM_ID) return;
+    pot.setId(POT_ITEM_ID);
+    inventory.refreshItems();
     player.performAnimation(new Animation(8837));
     player.getPacketSender().sendSoundEffect(POUR_FLOUR_SOUND, 1, 0);
     quest.setStage(player, STAGE_FLOUR_POURED);

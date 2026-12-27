@@ -1684,20 +1684,22 @@ module.exports = function registerHandInTheSandQuest(api) {
     const first = event.usedItemId;
     const second = event.usedWithItemId;
     const pair = (a, b) => (first === a && second === b) || (first === b && second === a);
+    const inventory = player.getInventory();
+    function mix(result) {
+      inventory.deleteAtSlot(event.usedItemSlot, 1, false);
+      inventory.deleteAtSlot(event.usedWithItemSlot, 1, false);
+      inventory.adds(result, 1);
+    }
     if (pair(BOTTLED_WATER, REDBERRIES)) {
       event.handled = true;
-      player.getInventory().deleteNumber(BOTTLED_WATER, 1);
-      player.getInventory().deleteNumber(REDBERRIES, 1);
-      player.getInventory().adds(REDBERRY_JUICE, 1);
+      mix(REDBERRY_JUICE);
       setSerum(player, SERUM_JUICE);
       lensStep(player, JUICE_MESSAGE);
       return;
     }
     if (pair(REDBERRY_JUICE, WHITE_BERRIES)) {
       event.handled = true;
-      player.getInventory().deleteNumber(REDBERRY_JUICE, 1);
-      player.getInventory().deleteNumber(WHITE_BERRIES, 1);
-      player.getInventory().adds(PINK_DYE, 1);
+      mix(PINK_DYE);
       setSerum(player, SERUM_DYE);
       return;
     }
@@ -1714,9 +1716,10 @@ module.exports = function registerHandInTheSandQuest(api) {
         player.sendMessage("You have no need for a rose-tinted lens right now.");
         return;
       }
-      player.getInventory().deleteNumber(PINK_DYE, 1);
-      player.getInventory().deleteNumber(LANTERN_LENS, 1);
-      player.getInventory().adds(ROSE_TINTED_LENS, 1);
+      // Dyeing changes the selected lens in place, even with an earlier empty slot.
+      const dyeFirst = first === PINK_DYE;
+      inventory.deleteAtSlot(dyeFirst ? event.usedItemSlot : event.usedWithItemSlot, 1, false);
+      inventory.setItem(dyeFirst ? event.usedWithItemSlot : event.usedItemSlot, new api.core.Item(ROSE_TINTED_LENS, 1)).refreshItems();
       setSerum(player, SERUM_LENS);
       lensStep(player, LENS_MADE_MESSAGE);
       return;

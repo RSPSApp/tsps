@@ -78,6 +78,27 @@ async function toNight(f) {
   return f.fades[0][0];
 }
 
+// d0223739, normal world 630: use slot 12 at 8451, empty pot in slot 12 at 8454.
+for (const full of [false, true]) {
+  test(`pouring returns the pot in the selected slot with ${full ? "a full bag" : "an earlier gap"}`, async (t) => {
+    const f = actor(t, [1256, 3686, 0]);
+    const inventory = f.player.getInventory();
+    if (full) {
+      for (let slot = 1; slot < inventory.capacity(); slot++) inventory.setItem(slot, new core.Item(I.LOGS, 1));
+    } else {
+      inventory.resetItems();
+    }
+    inventory.setItem(12, new core.Item(I.POT_OF_FLOUR, 1));
+    await h.dispatch(f, { type: "item_on_object", objectId: 40428, x: 1258, y: 3686,
+      itemId: I.POT_OF_FLOUR, slot: 12, widgetId: core.Inventory.INTERFACE_ID });
+    h.ticks(f, 6);
+    assert.equal(h.stage(f), 8);
+    assert.equal(inventory.get(12).getId(), I.POT);
+    assert.equal(inventory.get(0).getId(), full ? I.POT_OF_FLOUR : -1);
+    assert.equal(inventory.getAmount(I.POT), 1);
+  });
+}
+
 test("pouring plays the sprinkle with the animation", async (t) => {
   const f = actor(t, [1256, 3686, 0]);
   await pour(f);

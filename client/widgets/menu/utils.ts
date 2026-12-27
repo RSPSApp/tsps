@@ -1,9 +1,10 @@
 import { ClientState } from "../../game/ClientState";
 import { MenuTargetType } from "../../rs/MenuEntry";
-import { SHOPSIDE } from "../../runelite/api/gameval/InterfaceID";
+import { EQUIPMENT, SHOPSIDE, WORNITEMS } from "../../runelite/api/gameval/InterfaceID";
 import { asLeftClickEntry, getShiftClickActionIndex, INVENTORY_OBJ_OP_WIDGET_OPS } from "../../ui/menu/MenuEngine";
 import { applyMenuTransform } from "../../ui/menu/menuTransforms";
 import { isDropTarget, isPauseButton, shouldShowMenuOption } from "../WidgetFlags";
+import type { WidgetNode } from "../WidgetNode";
 
 export type SimpleMenuEntry = {
     option: string;
@@ -298,6 +299,21 @@ function heldItemOps(itemId: number): { shiftClickOp: number; firstOp?: number }
 }
 
 /**
+ * A worn slot (Worn Equipment tab, Equipment Stats) holds the ops; its visible child holds the item.
+ * Components 28 and 56 are the slot for the ammunition in Dizana's quiver.
+ */
+function wornMenuItemId(w: any, uid: number): number {
+    const group = uid >>> 16;
+    const component = uid & 0xffff;
+    const wornSlot = (group === WORNITEMS && ((component >= 15 && component <= 25) || component === 28)) ||
+        (group === EQUIPMENT && ((component >= 10 && component <= 20) || component === 56));
+    if (!wornSlot) return -1;
+    const item = (w?.children as (WidgetNode | null)[] | undefined)
+        ?.find((child) => child && !child.hidden && !child.isHidden && (child.itemId ?? -1) > 0);
+    return item?.itemId ?? -1;
+}
+
+/**
  * An inventory item's menu as the client plugins order it (e.g. a swapped left-click), including
  * Sell menus on the shop's inventory side. `menu` is true for the opened right-click menu, which
  * plugins may extend.
@@ -307,8 +323,8 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
     entries: T[],
     menu: boolean = false,
 ): T[] {
-    const itemId = typeof w?.itemId === "number" ? w.itemId | 0 : -1;
     const uid = typeof w?.uid === "number" ? w.uid | 0 : 0;
+    const itemId = typeof w?.itemId === "number" && w.itemId >= 0 ? w.itemId | 0 : wornMenuItemId(w, uid);
     const inventoryItem = itemId >= 0 && (uid >>> 16) === INVENTORY_GROUP_ID;
     const shopSellItem =
         itemId >= 0 &&

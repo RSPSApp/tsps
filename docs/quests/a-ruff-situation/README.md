@@ -20,6 +20,31 @@ Fresh route with real dog routes, three puppies and a stuffed dog crafted from d
 - **fixed** Baraek's paid-fur dialogue gave neither fur nor payment; the fix is merged and verified live (100 → 80 coins, +1 fur). [#1238](https://github.com/RSPSApp/tsps/pull/1238)
 - **open (unconfirmed)** After the den route ended, the stray dog walked off her den tile while the player waited. She was reachable again, and her Interact then started the cook route. Not confirmed as a bug; check the den end state if a rerun shows her missing from the den.
 
+## As recorded
+
+Two recordings of the whole quest are public, both revision 243 on normal worlds by accounts that had done Gertrude's Cat:
+[A](https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1971&to=3482#t1971) (2026-12-12, world 566, ticks
+1971 to 3482) and [B](https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=300&to=1780#t300) (2026-12-22,
+world 426, ticks 300 to 1780). Where they differ it says so.
+The code is `server/plugins/quests/quests/ARuffSituation.Quest.js`.
+
+**Boxes.** A shows 255 chat boxes with words and B 254, the same but for one line only A's player clicked for (A t2320); three of
+them come twice, so 252 and 251 without the repeats. Each repeat is a talk the player closed and began again: by a click on the dog (A t2587
+and t2589, B t925 and t927), by a walk and a click on the goblins' puppy (A t2946 and t2948, B t1266 and t1269), and by a walk and a click
+on the dog (A t3259 and t3271, B t1547 and t1560). All of A's, in order, are in `server/tests/helpers/a-ruff-situation-lines.cjs`
+with interface, head, animation, name and words.
+The same bark has other heads from talk to talk, so the dog's lines are looked up by talk (`barks` in the quest's data file). Talia's
+introduction sets varbit 15911 as she asks for someone worldly (A t2043).
+
+**Two lines are not the player's.** "It bigger before." and "Picklenose not lie! Dog bigger before." are Picklenose's (head 16521). The Wiki's
+transcript gives them to the player and `npc-dialogues.json`, which comes from osrsreboxed-db, repeats it; the quest corrects those two
+steps until it is mended there.
+
+**Heads with no public recording.** Talia's eight lines after the quest keep the animations main had. They come from the private captures
+[the pair page](../../p2p-varlamore-pair-parity.md) names, whose ticks for these lines are not known: unverified. Every other line of
+a variant neither recording plays has the transcript's words and the default presentation, but a whole sentence of four words or more
+that one of them also has, by the same side.
+
 ## Runs
 
 ### 2026-10-30 · agent · claude-haiku-5-5

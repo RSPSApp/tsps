@@ -539,6 +539,9 @@ class PlayerHouseInstance extends PrivateArea {
     player.getPacketSender().sendVarbit(HOUSE_BUILDING_MODE_VARBIT, buildingMode ? 1 : 0);
     const center = this.getSceneCenter();
     const palette = this.buildPalette();
+    // Clear these before the templates rebuild collision. Removing a wall afterwards also
+    // clears the neighbouring room's wall flags on the shared edge.
+    this.clearClosedWalls();
     this.applyTemplateCollision(palette);
     const seenRegions = new Set();
     const xteas = [];
@@ -672,14 +675,18 @@ class PlayerHouseInstance extends PrivateArea {
       .filter(Boolean);
   }
 
-  refreshHotspots(player, buildingMode) {
-    for (const door of this.roomDoors.splice(0)) {
-      this.detach(door);
-    }
+  clearClosedWalls() {
     for (const wall of this.closedWalls.splice(0)) {
       RegionManager.removeObjectClipping(wall);
       this.detach(wall);
     }
+  }
+
+  refreshHotspots(player, buildingMode) {
+    for (const door of this.roomDoors.splice(0)) {
+      this.detach(door);
+    }
+    this.clearClosedWalls();
     this.doorTargets.clear();
 
     const gridOffset = Math.floor((Palette.HOUSE_SCENE_CHUNKS - this.gridSize) / 2);

@@ -156,6 +156,35 @@ test("built chapel glass still draws on a window that faces a garden", (t) => {
   assert.equal(core.RegionManager.canMove(gardenWindow.x, gardenWindow.y, gardenWindow.x - 1, gardenWindow.y, gardenWindow.plane, 1, 1, house), false);
 });
 
+test("switching to building mode or removing the chapel keeps the parlour windows closed", (t) => {
+  const save = Instance.createDefaultHouseSave();
+  save.style = 10;
+  // Parlour north of the chapel. Rotation 0 puts the chapel's north windows on the parlour's south windows.
+  save.rooms[1][5][5] = { roomKey: "CHAPEL", rotation: 0, furniture: {} };
+  save.rooms[1][5][6] = { roomKey: "PARLOUR", rotation: 0, furniture: {} };
+  const { player, house } = owner(t, save);
+  const chapel = house.roomCorner({ plane: 1, x: 5, y: 5 });
+  const parlour = house.roomCorner({ plane: 1, x: 5, y: 6 });
+  const blocked = (fromX, fromY, toX, toY, plane, current) => {
+    assert.equal(core.RegionManager.canMove(fromX, fromY, toX, toY, plane, 1, 1, current), false);
+    assert.equal(core.RegionManager.canMove(toX, toY, fromX, fromY, plane, 1, 1, current), false);
+  };
+  for (const localX of [2, 5]) {
+    blocked(chapel.getX() + localX, chapel.getY() + 7, parlour.getX() + localX, parlour.getY(), chapel.getZ(), house);
+  }
+  assert.equal(House.enterHouse(player, true), true);
+  const building = House.houseFor(player);
+  for (const localX of [2, 5]) {
+    blocked(chapel.getX() + localX, chapel.getY() + 7, parlour.getX() + localX, parlour.getY(), chapel.getZ(), building);
+  }
+  building.removeRoom({ plane: 1, x: 5, y: 5 });
+  assert.equal(House.enterHouse(player, true), true);
+  const removed = House.houseFor(player);
+  for (const localX of [2, 5]) {
+    blocked(parlour.getX() + localX, parlour.getY(), parlour.getX() + localX, parlour.getY() - 1, parlour.getZ(), removed);
+  }
+});
+
 test("a superior garden beside a solid wall does not add a wall on the garden", (t) => {
   const save = Instance.createDefaultHouseSave();
   save.style = 10;

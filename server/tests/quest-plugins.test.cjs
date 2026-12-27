@@ -4831,7 +4831,7 @@ test('Blood Moon Castle basin puzzle requires all four correct potions before re
     handlers.itemOnObject.find((handler) => handler.name === 'handleBasinPotion')(event);
     return event;
   };
-  assert.equal(pour(I.CLOUDY_GREY_POTION, 61704, 2380, 7389).handled, true);
+  assert.equal(pour(I.CLOUDY_GREY_POTION, 61704, 2380, 7389).handled, false, 'no recording answers a wrong basin');
   assert.equal(inventory.contains(I.CLOUDY_GREY_POTION), true, 'a wrong basin keeps the potion');
   pour(I.THICK_RED_POTION, 61704, 2380, 7389);
   pour(I.WEIGHTLESS_BLACK_POTION, 61703, 2387, 7389);
@@ -5849,7 +5849,7 @@ test('Blood Moon selects chapter dialogue for the shared Ivan and Safalaan NPCs'
   }
 });
 
-test('Blood Moon refiner requires the four correct chemical vials totalling 53 before destroying the stockpile', () => {
+test('Blood Moon refiner brings the lab basin to 53 before destroying the stockpile', () => {
   const { api, handlers } = mockApi();
   let prompt;
   api.sendMultiChatboxPrompt = (_player, title, ...options) => { prompt = { title, options }; };
@@ -5897,10 +5897,10 @@ test('Blood Moon refiner requires the four correct chemical vials totalling 53 b
   const makeVial = (itemId) => handlers.itemOnObject.find((handler) => handler.name === 'handleRefinerMixture')({
     player, itemId, objectId: 61709, location: { x: 2520, y: 7385, z: 0 }, handled: false,
   });
-  makeVial(I.VIAL_OF_BLOOD_5);
-  makeVial(I.VIAL_OF_BLOOD_5);
-  makeVial(I.VIAL_OF_BLOOD_5);
-  makeVial(I.PURE_ESSENCE_4);
+  // Two ingredients make one vial, in the order of p1 ticks 6085-6111: 17, 17, 13 and 6.
+  for (const itemId of [I.PURE_ESSENCE_4, I.VIAL_OF_BLOOD_5, I.PURE_ESSENCE_4, I.VIAL_OF_BLOOD_5,
+    I.VIAL_OF_WATER_6, I.VIAL_OF_BLOOD_5, I.VIAL_OF_WATER_6, I.PURE_ESSENCE_4]) makeVial(itemId);
+  assert.equal(counts.get(I.CHEMICAL_VIAL), 4);
   const vial = handlers.itemOnObject.find((handler) => handler.name === 'handleRefinerVial');
   for (let i = 0; i < 4; i++) {
     const event = { player, itemId: I.CHEMICAL_VIAL, objectId: 61707, location: { x: 2518, y: 7389, z: 0 }, handled: false };

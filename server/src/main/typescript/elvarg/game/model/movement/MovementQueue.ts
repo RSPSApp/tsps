@@ -801,7 +801,7 @@ export class MovementQueue {
         // A wander step stays on the tiles the coordinator allows. A path route is left alone,
         // so a guide or a follow can still use the route finder.
         if (this.character.isNpc() && !this.wasRouteEvaluated()) {
-            const coordinator = this.character.getAsNpc()?.getMovementCoordinator();
+            const coordinator = this.character.getAsNpc()?.getMovementCoordinator?.();
             if (coordinator && !coordinator.allowsWanderTile(next.getX(), next.getY(), next.getZ())) {
                 return false;
             }

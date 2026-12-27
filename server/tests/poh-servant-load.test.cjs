@@ -236,6 +236,38 @@ test("removing the room the servant stands in puts them back in a built room", (
   assert.equal(core.RegionManager.blocked(at, house), false);
 });
 
+test("a guest entering leaves a called servant on the seated owner", (t) => {
+  const owner = player(t);
+  const save = servantSave();
+  save.rooms[1][4][5].furniture.CHAIR_1 = "OAK_CHAIR";
+  owner.setAttribute("construction:house", save);
+  t.after(() => House.releaseHouse(owner, true));
+  t.mock.method(House, "saveHouse", () => {});
+  const house = enter(t, owner);
+  const chair = house.furnitureObjects.find(object => {
+    const at = object.getLocation();
+    return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType())?.buildableKey === "OAK_CHAIR";
+  });
+  assert.ok(chair, "the chair was built in the parlour");
+  const [dx, dy] = [[0, -1], [-1, 0], [0, 1], [1, 0]][chair.getFace() & 3];
+  const seat = chair.getLocation();
+  owner.moveTo(seat.transform(dx, dy));
+  owner.setNeedsPlacement(false);
+  assert.equal(House.sitOnChair({ player: owner, object: chair, objectId: chair.getId(), location: { x: seat.getX(), y: seat.getY(), z: seat.getZ() } }), true);
+  assert.equal(Servants.callServantFromOptions(owner), true);
+  const npc = servantOf(house);
+  assert.equal(npc.getLocation().getX(), owner.getLocation().getX());
+  assert.equal(npc.getLocation().getY(), owner.getLocation().getY());
+  const guest = player(t);
+  guest.moveTo(new core.Location(2954, 3224, 0));
+  guest.setNeedsPlacement(false);
+  House.visitHouse(guest, owner.getUsername(), 1);
+  assert.ok(House.houseFor(guest) === house, "the guest is in the house");
+  assert.equal(npc.getLocation().getX(), owner.getLocation().getX(), "the guest's entry moved the servant off the chair");
+  assert.equal(npc.getLocation().getY(), owner.getLocation().getY());
+  assert.equal(npc.getLocation().getZ(), owner.getLocation().getZ());
+});
+
 test("Call Servant from a chair leaves the servant on the seated owner", (t) => {
   const owner = player(t);
   const save = servantSave();
@@ -352,7 +384,7 @@ test("a walk guide still reaches the owner when the servant wanders every tick",
   guest.moveTo(new core.Location(2954, 3224, 0));
   guest.setNeedsPlacement(false);
   House.visitHouse(guest, owner.getUsername(), 1);
-  assert.equal(House.houseFor(guest), house);
+  assert.ok(House.houseFor(guest) === house, "the guest is in the house");
   const npc = servantOf(house);
   guest.moveTo(house.getEntryLocation().clone());
   guest.setNeedsPlacement(false);

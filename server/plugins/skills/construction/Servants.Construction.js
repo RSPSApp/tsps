@@ -257,7 +257,10 @@ function keepServantInHouse(player, runtime) {
   wanderFrom(npc, runtime.house, tile);
 }
 function afterHouseRebuild(house) {
-  const owner = house?.owner;
+  // Rooms are edited in building mode. A guest entering also rebuilds the house, and that
+  // rebuild must leave a called servant, or one holding goods, on the seated owner's tile.
+  if (!house?.buildingMode) return;
+  const owner = house.owner;
   if (!owner) return;
   const runtime = runtimes.get(owner);
   if (runtime?.house === house) keepServantInHouse(owner, runtime);

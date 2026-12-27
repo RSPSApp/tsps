@@ -1312,9 +1312,11 @@ fixed number of times. The house tiles are not listed. Call Servant still brings
 to the player, including when the owner is sitting on a chair. After that the servant wanders
 with a radius equal to the house width, so the spawn tile does not cap how far they walk.
 Wander destinations and wander steps stay on built rooms of the current floor, so a garden
-does not open onto the unbuilt filler. After a house rebuild, a servant left outside a built
-room, or on a blocked tile after a room is removed, is placed on a load tile again. Guiding
-a guest, carrying goods and a call keep the servant where that work puts them. A walk guide
+does not open onto the unbuilt filler. After a room edit in building mode, a servant left
+outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
+again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
+call or carried goods put them, including on a seated owner's chair. Guiding a guest,
+carrying goods and a call keep the servant where that work puts them. A walk guide
 pauses the wander until the guest arrives or stops following, then wandering resumes from
 that tile. No recording shows a servant using the stairs while watched, so wandering stays
 on one floor.

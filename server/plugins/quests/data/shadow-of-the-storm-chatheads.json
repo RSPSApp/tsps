@@ -1,0 +1,219 @@
+{
+  "897": {
+    "Jennifer": {
+      "Oh my gods!": 571,
+      "What was that?!": 596
+    },
+    "Eric": {
+      "He disappeared!": 596
+    },
+    "Patrick": {
+      "Where'd he go?": 554
+    },
+    "Matthew": {
+      "Of course! How could we be so stupid?": 571,
+      "What do you get when you perform a summoning ritual backwards?": 572,
+      "Denath was Agrith-Naar all along! We've just helped him return to his own dimension!": 597,
+      "No, don't leave!": 571,
+      "Who knows what Denath could do now?": 596,
+      "We've got to perform the ritual again so you can kill Agrith-Naar. But we need eight people!": 597,
+      "Quick, [player name], you've got to get those three to come back! And you'd better take Denath's sigil and find one more person to help.": 598
+    },
+    "player": {
+      "What happened?": 554,
+      "I forgot the incantation.": 610
+    },
+    "Tanya": {
+      "Look! The portal's closing!": 571
+    },
+    "Evil Dave": {
+      "I'm getting out of here!": 596
+    },
+    "Denath": {
+      "Leave me alone! I am preparing for the summoning ritual. You should make yourself a demonic sigil and practice the incantation with the other wizards.": 616,
+      "Ignoramus! Are you incapable of even the simplest task? The incantation is Agrith-Naar Tarren Nahudu Camerinthum Caldar.": 616,
+      "Get to your place in the circle, fool! I want you to lead these dunderheads in the summoning ritual!": 615,
+      "It is time for the ritual to commence!": 567
+    }
+  },
+  "902": {
+    "Evil Dave": {
+      "Master! This person wants to join us!": 567,
+      "Yeah! He's totally evil!": 567
+    },
+    "Denath": {
+      "Indeed? Well we are one wizard short since Josef ran away. Can you vouch for him?": 555,
+      "Thank you, Dave.": 588,
+      "So you wish to join us? You have made a wise choice. When we summon the demon Agrith-Naar, he will grant all our worldly desires.": 556,
+      "An abyssal whip, a dragon chain mail? To conjure these items is trivial for Agrith-Naar.": 568,
+      "But you will not need such weapons or armour, for Agrith-Naar will grant you the power of life and death over all creatures!": 594,
+      "You shall have every wish granted, and everyone who has ever wronged you will burn in a hell of your own devising!": 607,
+      "When I have finished preparing the magic circle, we will all recite the incantation that will summon Agrith-Naar.": 589,
+      "You must memorize the incantation carefully. It is Agrith-Naar Tarren Nahudu Camerinthum Caldar.": 589,
+      "You will also need to make yourself a demonic sigil to act as a focus of power. One of the group has the mould you need to make it.": 590,
+      "Now let me continue with my preparations!": 614
+    },
+    "player": {
+      "What do I have to do?": 554
+    }
+  },
+  "903": {
+    "Matthew": {
+      "Hello. Are you Josef's replacement?": 567,
+      "Shh! Listen, Denath doesn't know this...": 592,
+      "When we joined him, Denath told us we were going to learn all the secrets of demonic magic, but we still don't know anything.": 590,
+      "The others, they just think they're terribly evil, with their sigils and the incantation they learned by rote. But Josef and I wanted more - we wanted to know how it worked.": 613,
+      "Josef was more curious than me. Last night, he secretly read a book that Denath was keeping from us. He didn't know I was awake, but I saw what happened.": 594,
+      "I saw him read it, and then his face turned white, and he took the book and ran through the portal.": 597,
+      "But Denath was waking up, and when he saw Josef was gone he went through the portal to look for him. A bit later Denath returned, without Josef or the book.": 612,
+      "Josef didn't have money for the magic carpet, and he can't have got far in the desert at night with that heavy book.": 590,
+      "Josef must have hidden the book somewhere in the ruins, before Denath followed him. If you could find it, we'd know what it was that frightened him. We'd know what Denath is really up to!": 591,
+      "Did you find that book?": 554,
+      "Did the golem see what happened to Josef?": 554,
+      "Oh no!": 571,
+      "I knew Denath was a dark wizard but I didn't think he'd kill one of his disciples.": 611,
+      "Let me look at the book then.": 592,
+      "I don't understand. What's in here that Denath thought was worth killing over? Josef must have worked something out - but what?": 577,
+      "But look at the incantation in the book. The words are in the reverse order to the order that Denath taught us.": 590,
+      "More likely the book has the correct incantation and the one Denath taught us was backwards. But what does that mean?": 590,
+      "[player name], I'm not happy about this ritual. I don't think Agrith-Naar is going to grant all our wishes, I think he's going to kill us all. But if I try to stop it, Denath will kill me like he did Josef!": 599,
+      "Thank goodness! I think Denath is nearly ready for the ritual. We must prepare!": 568,
+      "Are you prepared for the ritual? You must be ready to slay Agrith-Naar when he appears.": 555,
+      "We've got eight people now. Are you ready to summon Agrith-Naar and slay him?": 589,
+      "*gulp*  Okay, here we go...": 598,
+      "Aaaargh!": 571
+    },
+    "player": {
+      "Do you know what happened to Josef?": 554,
+      "Yes. The golem saw Josef hide it in one of the broken kilns in the city.": 589,
+      "It said Denath killed him.": 610,
+      "The incantation in the book is backwards?": 554,
+      "Don't worry. I'm here to kill the demon! This is the demon-slaying sword Silverlight, the only weapon that can kill Agrith-Naar!": 569,
+      "I'll get ready.": 596,
+      "Yes.": 588,
+      "He didn't summon you.": 614,
+      "I did!": 614
+    },
+    "Agrith Naar": {
+      "Matthew!": 614,
+      "How dare you summon me?": 614,
+      "Then prepare to die!": 614
+    }
+  },
+  "905": {
+    "Jennifer": {
+      "Huh.": 610,
+      "Huh. So that's all you want. Here it is.": 611
+    },
+    "player": {
+      "Do you have the demonic sigil mould?": 554,
+      "Thanks!": 567
+    }
+  },
+  "913": {
+    "Evil Dave": {
+      "Eric's dead! Agrith-Naar killed him! That's EVIL!": 571,
+      "I mean, it's bad! In a BAD way!": 571,
+      "But the portal is closing! We'll be trapped!": 575,
+      "You can kill him?": 567,
+      "You'd better take this then. It was Eric's sigil. Everyone in the ritual will need one!": 589
+    },
+    "player": {
+      "You've got to get back to the throne room!": 588,
+      "Our only hope is to summon Agrith-Naar again so I can kill him! But I need eight people.": 589
+    }
+  },
+  "1984": {
+    "Father Reen": {
+      "Excuse me, I'm looking for [player name]. I have an urgent job for him.": 576,
+      "Thank Saradomin I found you!": 567,
+      "I believe you still have the magical sword Silverlight?": 554,
+      "There is an urgent task that only you can do - and only with Silverlight!": 568,
+      "My partner Badden and I have been observing the dark wizard Denath, who we believe has been preparing to summon the powerful demon Agrith-Naar.": 590,
+      "A week ago he took a group of apprentice dark wizards and moved to Uzer, the lost city in the desert. We think he's going to use the city's ancient temple to summon the demon!": 591,
+      "Stop him? No! We want you to wait until Agrith-Naar is summoned and then kill him once and for all!": 593,
+      "Let me explain. Agrith-Naar is not an ordinary demon. He has immense magical powers, and he can use these powers to influence the mortal plane.": 590,
+      "This summoning is our chance to rid the world of his evil influence!": 568,
+      "You should go to Uzer and find Badden at once. I'll follow once I've finished some business here.": 589
+    },
+    "player": {
+      "That's me!": 567,
+      "The sword I used to defeat the demon Delrith? Yes, I still have it.": 555,
+      "So you want me to stop him?": 554
+    }
+  },
+  "1985": {
+    "Father Reen": {
+      "What's happening? This sandstorm came out of nowhere!": 597,
+      "Oh no! What can we do?": 596,
+      "Oh! Oh dear! I don't think I could take part in a demonic ritual!": 576,
+      "Well... all right.": 610
+    },
+    "player": {
+      "Denath was Agrith-Naar all along! Now he's back in his own dimension!": 589,
+      "You've got to help me perform the ritual again so I can kill him!": 589,
+      "Oh, don't be so simple-minded! You'll be summoning a demon in order to kill it, to rid the world of great evil!": 615,
+      "Now take this demonic sigil, and hurry inside!": 588
+    }
+  },
+  "1986": {
+    "Father Badden": {
+      "What brings you to this godsforsaken desert?": 554,
+      "Saradomin be praised! And you have Silverlight! You're willing to help us, then?": 568,
+      "You have to be in position to kill Agrith-Naar as soon as he is summoned. The best way to do that is to infiltrate the group that is summoning him!": 590,
+      "I don't know. You'll have to find some way to convince them you're one of them.": 589,
+      "What's happening? The wind suddenly picked up! It's a desert sandstorm!": 555,
+      "Saradomin protect us! From his own dimension he'll be able to wreak havoc!": 597,
+      "Alright!": 588
+    },
+    "player": {
+      "Reen sent me.": 588,
+      "So what do you want me to do?": 554,
+      "How can I do that?": 554,
+      "Denath was Agrith-Naar all along! We've just sent him back to his own dimension!": 572,
+      "You've got to help me summon him again, so I can slay him with Silverlight!": 572,
+      "You'll need to hold this sigil for the ritual.": 588
+    }
+  },
+  "1987": {
+    "Evil Dave": {
+      "What do you want?": 554,
+      "Well we do need one more person now, since... um.": 592,
+      "But we're an evil group! To join, you have to be evil!": 614,
+      "Yeah, I can see that. That outfit is totally evil!": 567,
+      "And I love that evil black sword!": 567,
+      "Okay, I'll take you through to see Denath.": 588
+    },
+    "player": {
+      "I want to join your group.": 588,
+      "I'm evil!": 567
+    }
+  },
+  "6277": {
+    "Clay golem": {
+      "It is good to see a friendly face here. The priest has said nothing to me but 'Get ye away, foul construct!'": 589,
+      "I saw one of the men in dark robes run out of the temple. He looked very frightened and I feared for his safety.": 590,
+      "He was carrying a large book. He started to head out into the desert, but then turned back and hid the book in one of the broken kilns in which my kind were created long ago.": 591,
+      "Then another man came out of the temple. He said magical words and threw a fireball at the first man, turning him to dust!": 573,
+      "I should have saved him, but I was not fast enough to throw myself in the path of the fireball.": 611,
+      "I cannot remember. The shock of seeing a human being killed wiped the details of the incident from my memory.": 612,
+      "I sensed a great darkness, as of a demon revelling in its moment of triumph.": 589,
+      "And now this sandstorm appears, the likes of which I have not seen in three thousand years. What can it mean?": 590,
+      "It is a terrible thing for a demon to be victorious. I wish there was something I could do to rectify the situation.": 612,
+      "I cannot do that. It is forbidden for a golem to enter the portal.": 611,
+      "What are we waiting for? What do I need to do?": 567,
+      "That is true. Perhaps if you opened my head and removed the instruction concerning the portal I would be able to help you.": 577,
+      "But there must have been a reason why my builders imposed this restriction. I do not know what would happen to me if I went through the portal.": 590,
+      "I regret that I could not assist you in the slaying of Agrith-Naar.": 611
+    },
+    "player": {
+      "Did you see anything happen last night?": 554,
+      "Which kiln did he hide the book in?": 554,
+      "Denath was Agrith-Naar all along! We've accidentally helped him get back to his own dimension!": 589,
+      "You could help me summon the demon again so I could kill him!": 555,
+      "Take this demonic sigil and go through the portal.": 588,
+      "I could just reprogram you again.": 554,
+      "Don't worry, golem! You've done enough demon-slaying in your time.": 568
+    }
+  }
+}

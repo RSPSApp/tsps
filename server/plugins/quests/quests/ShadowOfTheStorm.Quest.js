@@ -53,6 +53,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const Talks = require("../shadowofthestorm/Talk.ShadowOfTheStorm")(api);
+  const setHead = require("../shadowofthestorm/ChatHeads.ShadowOfTheStorm");
 
   const PAGE = "Shadow of the Storm";
   const GOLEM_PAGE = "Clay golem";
@@ -2398,6 +2399,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     summonLine(event, text);
     roomLine(event, text);
     event.text = text;
+    setHead(event);
   }
 
   const MUSIC_INCANTATION = 519;

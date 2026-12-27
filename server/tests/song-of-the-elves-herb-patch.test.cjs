@@ -58,6 +58,7 @@ test("the seed goes in with the dibbing and its sound, and takes root three tick
   assert.equal(h.shown(f)?.text, "That's the seed planted.");
   assert.equal(f.said.at(-1).tick, at + 3);
   assert.equal(progress(f), PLANTED);
+  assert.equal(f.player.getInventory().getAmount(DIBBER), 1, "the dibber is kept");
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
@@ -146,6 +147,15 @@ test("the planting is saved on the tick the seed goes, so a logout before it tak
   await use(f);
   sown(f);
   assert.deepEqual([progress(f), spam(f).length], [PLANTED, 0]);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const codec = new (require("../plugins/persistence/JsonPlayerPersistence.plugin").JsonPlayerPersistence)();
+  const save = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  const back = arrive(t, { items: [], ready: null });
+  codec.hydratePlayerSave(JSON.parse(save, codec.reviver.bind(codec))).applyToPlayer(back.player);
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+  assert.deepEqual([progress(back), seeds(back)], [PLANTED, 0]);
+  assert.equal(varbits(back, VARBIT).at(-1)?.[1], PLANTED);
+  assert.equal(back.player.getMovementQueue().isMovementBlocked(), false);
 });
 
 test("a player moved away while planting has planted it, with no talk, and can move and is not busy", async (t) => {

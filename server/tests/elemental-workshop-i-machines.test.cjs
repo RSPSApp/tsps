@@ -328,3 +328,30 @@ test("a click or a teleport in the arrive delay: the turn and the scoop still ne
   assert.deepEqual(g.seen.filter(([, line]) => line === "chat You turn the handle."), []);
   assert.equal(held(g), false);
 });
+
+// a1475de8 t439-445 and f0b763e5 t630-636 clear the clicked ore with four coal.
+// 6e2a6d89 t760-777 fills and empties the same bowl. Spares and stale slots are local cases.
+for (const action of ["fill", "pour", "smelt"]) {
+  for (const stale of [false, true]) {
+    test(`workshop input slot: ${action} ${stale ? "stops if the slot changes" : "uses the later copy"}`, async (t) => {
+      const fill = action === "fill", smelt = action === "smelt";
+      const itemId = fill ? I.A_STONE_BOWL : smelt ? I.ELEMENTAL_ORE : I.A_STONE_BOWL_2;
+      const { id, at: [x, y] } = fill ? TROUGH : FURNACE;
+      const f = h.actor(t, fill ? [2720, 9874] : FURNACE.front, {
+        stage: smelt ? RUNNING | BIT.fire : RUNNING,
+        items: [[itemId, 2], [I.COAL, 4]],
+      });
+      const inv = f.p.getInventory();
+      await f.connection.dispatch([{ type: "inventory_use_on", slot: 1, itemId, target: { kind: "loc", id, x, y, level: 0 } }]);
+      if (fill) h.until(f, "anim 4862");
+      else h.tick(f);
+      if (stale) inv.setItem(1, new h.core.Item(I.LOGS, 1));
+      h.tick(f, 6);
+      assert.equal(inv.get(0).getId(), itemId);
+      const result = fill ? I.A_STONE_BOWL_2 : smelt ? I.ELEMENTAL_METAL : I.A_STONE_BOWL;
+      assert.equal(inv.get(1).getId(), stale ? I.LOGS : result);
+      assert.equal(h.count(f, I.COAL), smelt && !stale ? 0 : 4);
+      assert.equal(Boolean(h.stage(f) & BIT.fire), smelt || (action === "pour" && !stale));
+    });
+  }
+}

@@ -163,8 +163,9 @@ function define(api, common, engine) {
 
   // ---- the blessing -------------------------------------------------------------------------------------
   function meditation(player, state) {
+    const current = common.talks.during(player, null, true);
     CHANT.forEach(([who, text], index) => common.later(player, CHANT_TICKS * (index + 1), () => {
-      if (engine.talking.get(player) !== state) return;
+      if (engine.talking.get(player) !== state || !current()) return;
       if (who === "player") player.forceChat(text);
       else if (state.npc?.isRegistered?.() !== false) state.npc?.forceChat?.(text);
     }));

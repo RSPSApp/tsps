@@ -73,6 +73,10 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 - **fixed** (2026-12-23) A Yommi seed never failed. The Wiki gives 40 to 243 in 256 from level 1 to 99 and "You planted the
   seed incorrectly in the fertile soil". **Second source only:** "The plant withers and dies.", and that a
   failure costs the one seed and leaves the soil, from LostCity's rebuild (quest_legends.rs2).
+- **fixed** (2026-12-27) A box, menu or line of the quest went on for a player moved away, dead or with another feature's box or
+  window over it, and its end closed that window: the quest started, the totem was handed in and seeds were given that way.
+  Every chatbox is now the quest's own (`Talk.LegendsQuest.js`), as is what follows one a tick or more later. **Ours:** no
+  recording has a talk cut short.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

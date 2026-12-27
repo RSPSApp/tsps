@@ -172,7 +172,6 @@ function sectionAt(x) {
 function register(api, common) {
   const {
     Location, Skill, Item, GameObject, ObjectManager, MapObjects, RegionManager, CombatFactory, World, ChatType,
-    DialogueChainBuilder, NpcDialogue, EndDialogue,
   } = api.core;
   const { STAGE, NPC, ITEM, LOC, ATTR } = common;
 
@@ -249,12 +248,13 @@ function register(api, common) {
     }
     common.mesbox(player, TEXT.MAP_PREPARE, () => {
       common.anim(player, SEQ.MAPPING);
-      common.later(player, 1, () => drawSection(player, section));
+      common.after(player, 1, () => drawSection(player, section));
     });
   }
 
   function drawSection(player, section) {
     if (!common.has(player, ITEM.RADIMUS_NOTES) || !common.has(player, ITEM.PAPYRUS) || !common.has(player, ITEM.CHARCOAL)) return;
+    if (level(player, Skill.CRAFTING) < 50) return common.mesbox(player, TEXT.MAP_NO_CRAFTING);
     // Wiki: an attempt can fail and keep the papyrus. Ours: one attempt in four (no source has the chance).
     if (Math.random() < 0.25) {
       common.itemBox(player, ITEM.RADIMUS_NOTES, TEXT.MAP_MESS);
@@ -264,7 +264,7 @@ function register(api, common) {
     common.setFlag(player, ATTR.MAP, section);
     common.itemBox(player, ITEM.RADIMUS_NOTES, TEXT.MAP_ADDED, () => {
       common.anim(player, SEQ.MAPPING);
-      common.later(player, 1, () => sectionDrawn(player));
+      common.after(player, 1, () => sectionDrawn(player));
     });
   }
 
@@ -275,7 +275,7 @@ function register(api, common) {
       showStatus(player);
       return;
     }
-    common.itemBox(player, ITEM.RADIMUS_NOTES_COMPLETE, TEXT.MAP_DONE, () => common.later(player, 1, () => {
+    common.itemBox(player, ITEM.RADIMUS_NOTES_COMPLETE, TEXT.MAP_DONE, () => common.after(player, 1, () => {
       if (!common.replaceInSlot(player, ITEM.RADIMUS_NOTES, ITEM.RADIMUS_NOTES_COMPLETE, 1)) return;
       common.advance(player, STAGE.MAPPED);
       showStatus(player);
@@ -435,7 +435,7 @@ function register(api, common) {
       const forester = nearby(player, (npc) => npc.getId() === NPC.FORESTER_M || npc.getId() === NPC.FORESTER_F, 8);
       // Wiki (Transcript, "Swinging the bullroarer near a jungle forester"): the forester answers.
       if (forester && common.units.talk?.foresterHearsBullroarer) {
-        return [{ run: () => common.later(player, 1, () => common.units.talk.foresterHearsBullroarer(player, forester)) }];
+        return [{ run: () => common.after(player, 1, () => common.units.talk.foresterHearsBullroarer(player, forester)) }];
       }
       return [{ msg: TEXT.NOTHING_MUCH }];
     }
@@ -565,10 +565,7 @@ function register(api, common) {
     if (silent) return;
     common.message(player, TEXT.GUJUO_GONE);
     const text = line ?? TEXT.GUJUO_LEAVING[Math.floor(Math.random() * TEXT.GUJUO_LEAVING.length)];
-    const builder = new DialogueChainBuilder();
-    builder.add(new NpcDialogue(0, NPC.GUJUO, text));
-    builder.add(new EndDialogue(1));
-    player.getDialogueManager().startDialogues(builder);
+    common.chain(player, [{ npc: NPC.GUJUO, text }]);
   }
 
   // ---- the cave entrance ----------------------------------------------------------------------------
@@ -706,7 +703,7 @@ function register(api, common) {
 
   // ---- items ----------------------------------------------------------------------------------------
   function germinate(player) {
-    common.doubleBox(player, [ITEM.YOMMI_SEEDS, ITEM.BLESSED_BOWL_PURE], TEXT.SEEDS_IN_BOWL, () => common.later(player, 1, () => {
+    common.doubleBox(player, [ITEM.YOMMI_SEEDS, ITEM.BLESSED_BOWL_PURE], TEXT.SEEDS_IN_BOWL, () => common.after(player, 1, () => {
       const seeds = player.getInventory().getAmount(ITEM.YOMMI_SEEDS);
       if (seeds < 1 || !common.has(player, ITEM.BLESSED_BOWL_PURE)) return;
       // Wiki: "this will empty all your bowls if you had more than one".

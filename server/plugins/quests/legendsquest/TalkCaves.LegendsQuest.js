@@ -193,7 +193,10 @@ function register(api, common) {
     if (!text) return;
     if (step.by === "player") player.forceChat(text);
     else if (state.npc?.isRegistered?.() !== false) state.npc?.forceChat?.(text);
-    event.wait = (resume) => common.later(player, SAY_TICKS, resume);
+    event.wait = (resume) => {
+      const current = common.talks.during(player);
+      common.later(player, SAY_TICKS, () => { if (current()) resume(); });
+    };
   }
 
   const canonical = new Map();
@@ -391,24 +394,37 @@ function register(api, common) {
       skills.setCurrentLevel(skill, Math.max(0, current - 1), true);
       return [skill, current];
     });
+    state.drained = drained;
     state.restore = () => {
+      state.drained = null;
       for (const [skill, value] of drained) if (skills.getCurrentLevel(skill) < value) skills.setCurrentLevel(skill, value, true);
       state.restore = null;
     };
+  }
+  // A save can precede logout cleanup during the two ticks of temporary stat loss.
+  function snapshot({ player, save }) {
+    const drained = talking.get(player)?.drained;
+    if (!drained) return;
+    const levels = save.getSkills().level;
+    for (const [skill, value] of drained) levels[skill.getIndex()] = Math.max(levels[skill.getIndex()], value);
   }
   function wrests(event, state) {
     const { player } = event;
     const npc = state.npc;
     event.handled = true;
     event.wait = (resume) => {
+      const restore = () => {
+        if (possessed.get(npc) === player) transform(player, npc, false);
+        state.restore?.();
+      };
+      const current = common.talks.during(player, restore);
       common.later(player, 2, () => {
         // Ours: 1 to 7, Ungadulu's listed max hit (Wiki: Ungadulu); the capture's sample is 5.
-        common.hit(player, 1 + Math.floor(Math.random() * 7));
-        transform(player, npc, false);
-        state.restore?.();
+        if (current() && insideOctagram(player)) common.hit(player, 1 + Math.floor(Math.random() * 7));
+        restore();
       });
-      common.later(player, 4, () => npc?.performAnimation?.(new Animation(SEQ.CRY)));
-      common.later(player, 5, () => { state.scene = false; resume(); });
+      common.later(player, 4, () => current() && npc?.performAnimation?.(new Animation(SEQ.CRY)));
+      common.later(player, 5, () => { if (current()) { state.scene = false; resume(); } });
     };
   }
 
@@ -807,6 +823,7 @@ function register(api, common) {
   api.onNpcInteraction(npcInteraction);
   api.onItemOnNpc(itemOnNpc);
   api.onNpcAttackOption(attackOption);
+  api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCustomEvent("magic:npc-spell-route", claimUngaduluSpell);
   api.onSpellOnNpc(spellOnUngadulu);
   api.onCustomEvent("npc-dialogue:line", handleLine);

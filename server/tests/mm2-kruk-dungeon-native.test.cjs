@@ -254,6 +254,22 @@ test("Look-in counts only the players in the hole's own section, Look-in-all tho
   assert.deepEqual(await peek(f, HOLES[0], "Look-in"), ["You peek down and see 2 adventurers inside this section of the caverns."]);
 });
 
+test("A player in a private area over the same tiles is not below the hole", async (t) => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const f = actor(t, [2572, 9168, 1]);
+  const other = actor(t, [2380, 9168, 1]);
+  const area = new PrivateArea([new h.core.Boundary(2379, 2384, 9166, 9172, 1)]);
+  area.enter(other.player);
+  for (const [option, text] of [["Look-in", "this section"], ["Look-in-all", "any"]]) {
+    const lines = await peek(f, HOLES[1], option);
+    assert.equal(other.player.getPrivateArea(), area, "still in the private area at the peek");
+    assert.deepEqual(position(other), [2380, 9168, 1]);
+    assert.deepEqual(lines, [`You peek down and see no adventurers inside ${text} of the caverns.`]);
+  }
+  area.leave(other.player, false);
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in"), ["You peek down and see one adventurer inside this section of the caverns."]);
+});
+
 test("Every tile a player can walk to below a hole counts for its section alone", (t) => {
   const { inBoxes, CAVERNS_BELOW } = require("../plugins/quests/monkeymadnessii/Dungeon.MonkeyMadnessII");
   const { Location, RegionManager } = h.core;

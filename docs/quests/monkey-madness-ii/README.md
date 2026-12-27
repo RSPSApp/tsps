@@ -75,7 +75,9 @@ tells whether other players are in that hole's section, `Look-in-all` looks into
 - `Look-in-all`, a Leagues world: "You peek down and see one adventurer inside one of the caverns." (1156 tick 22639, at
   hole 1, two ticks after a `Look-in` there saw none).
 
-Ours: "no adventurers inside any of the caverns" for an empty `Look-in-all`, and the number in digits for two or more.
+Ours, no recording shows them: "You peek down and see no adventurers inside any of the caverns." for an empty
+`Look-in-all`; for two or more players, "2 adventurers inside this section of the caverns" (`Look-in`) and "2 adventurers
+inside the caverns" (`Look-in-all`), so the digits and the `Look-in-all` ending are both ours.
 
 ### Kruk's form and Glough's laboratory (Chapter III)
 

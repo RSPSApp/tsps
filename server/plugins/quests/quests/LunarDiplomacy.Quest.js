@@ -87,7 +87,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Sound,
     Sounds,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes } = require("../QuestScenes");
   const { tileOf } = require("../../world/LastClick");
@@ -753,7 +753,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       questComplete(player, "shilo_village") &&
       skills.getMaxLevel(Skill.HERBLORE) >= 5 &&
       skills.getMaxLevel(Skill.CRAFTING) >= 61 &&
-      skills.getMaxLevel(Skill.DEFENCE) >= 40 &&
+      (skills.getMaxLevel(Skill.DEFENCE) >= 40 || questDefenceWaived(api, player)) &&
       skills.getMaxLevel(Skill.FIREMAKING) >= 49 &&
       skills.getMaxLevel(Skill.MAGIC) >= 65 &&
       skills.getMaxLevel(Skill.MINING) >= 60 &&
@@ -986,7 +986,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       "",
       "I must have completed <col=800000>The Fremennik Trials</col>, <col=800000>Lost City</col>,",
       "<col=800000>Rune Mysteries</col> and <col=800000>Shilo Village</col>, and have 5 Herblore,",
-      "61 Crafting, 40 Defence, 49 Firemaking, 65 Magic, 60 Mining and",
+      `61 Crafting, ${questDefenceWaived(api, player) ? "" : "40 Defence, "}49 Firemaking, 65 Magic, 60 Mining and`,
       "55 Woodcutting.",
     ];
   }

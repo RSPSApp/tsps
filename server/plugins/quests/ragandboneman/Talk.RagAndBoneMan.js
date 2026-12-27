@@ -65,7 +65,7 @@ const box = (text, ...items) => ({ type: "message", text, box: items.length ? { 
 
 function createTalk(api, common) {
   const { ItemIdentifiers, NpcIdentifiers, ShopManager, Skill } = api.core;
-  const { questStartMessage } = require("../QuestRuntime");
+  const { questStartMessage, questDefenceWaived } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { first, second, flag, setFlag } = common;
   const ODD_OLD_MAN = NpcIdentifiers.ODD_OLD_MAN_2; // 16895, the named form of the spawned multinpc 1259
@@ -265,7 +265,8 @@ function createTalk(api, common) {
     }
     if (event.playing?.page !== PAGE || event.prompt !== START_SECOND) return;
     const skills = event.player.getSkillManager();
-    if (skills.getMaxLevel(Skill.SLAYER) < 40 || skills.getMaxLevel(Skill.DEFENCE) < 20) event.warning = SKILL_WARNING;
+    if (skills.getMaxLevel(Skill.SLAYER) < 40
+      || (skills.getMaxLevel(Skill.DEFENCE) < 20 && !questDefenceWaived(api, event.player))) event.warning = SKILL_WARNING;
   }
 
   const MORE_BONES = [

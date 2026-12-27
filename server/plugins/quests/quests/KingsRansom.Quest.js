@@ -11,7 +11,7 @@
  * lists what is neither.
  */
 module.exports = function registerKingsRansomQuest(api) {
-  const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage, questDefenceWaived } = require("../QuestRuntime");
   const { createState, varbitValue, STAGE, VARBIT, VARP_STAGE, ATTRIBUTE } = require("../kingsransom/State.KingsRansom");
   const { buildJournal } = require("../kingsransom/Journal.KingsRansom");
   const { ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O, Skill } = api.core;
@@ -43,7 +43,8 @@ module.exports = function registerKingsRansomQuest(api) {
   function start({ player, npcId, hook }) {
     if (hook !== "quest:king-s-ransom:start" || npcId !== N.GOSSIP || state.stage(player) !== STAGE.NOT_STARTED) return;
     const skills = player.getSkillManager();
-    const levels = SKILLS.filter(([skill, level]) => skills.getMaxLevel(skill) < level);
+    const levels = SKILLS.filter(([skill, level]) => skills.getMaxLevel(skill) < level
+      && !(skill === Skill.DEFENCE && questDefenceWaived(api, player)));
     for (const [, level, name] of levels) player.sendMessage(`You need a ${name} level of at least ${level} to start this quest.`);
     if (levels.length) return;
     const missing = QUESTS.filter(([key]) => {

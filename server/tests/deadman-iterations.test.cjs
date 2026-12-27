@@ -67,6 +67,12 @@ test("Annihilation has the rules its Wiki page shares with the permanent world, 
   assert.equal(ask("grand-exchange:fee-free", { player: p, free: false }).free, false);
 });
 
+test("Annihilation keeps quests' Defence levels and PK Skull Prevention", (t) => {
+  for (const waiver of ["quest:defence-waived", "skull-prevention:waived"]) {
+    assert.equal(ask(waiver, { player: character(t), waived: false }).waived, false, waiver);
+  }
+});
+
 test("protected characters cannot fight on Annihilation either", (t) => {
   const a = character(t), b = character(t);
   for (const p of [a, b]) p.setAttribute("deadman:protection-end-online", Number.MAX_SAFE_INTEGER);

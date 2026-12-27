@@ -70,7 +70,7 @@ module.exports = function registerBetweenARockQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
   const DATA = require("../data/between-a-rock.json");
@@ -646,7 +646,8 @@ module.exports = function registerBetweenARockQuest(api) {
 
   function missingSkillRequirements(player) {
     const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
+    return REQUIRED_SKILLS.filter(({ skill, level }) => skills.getMaxLevel(skill) < level
+      && !(skill === Skill.DEFENCE && questDefenceWaived(api, player)));
   }
 
   function meetsSkillRequirements(player) {

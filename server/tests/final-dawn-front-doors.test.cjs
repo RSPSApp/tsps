@@ -71,15 +71,17 @@ test("Open again with the box up rattles again and leaves one box (2007595 tick 
   assert.equal(h.shown(f), null);
 });
 
-// 15 the window forced, 18 the inner door open (the house is the player's own copy from here), 26 after Janus, then done.
-for (const stage of [15, 18, 26, "complete"]) {
-  test(`from inside at stage ${stage} the doors are locked as well, and the quest stays where it is (ours)`, async (t) => {
+// The hall behind the doors is reached through the inner door, open at stages 18 to 26 only; before and after, players
+// have just the street side. 15 the window forced, 18 the inner door open, 26 after Janus.
+const STREET = [1648, 3096, 0], HALL = [1648, 3095, 0];
+for (const [stage, side, tile] of [[15, "the street", STREET], [18, "inside", HALL], [26, "inside", HALL], ["complete", "the street", STREET]]) {
+  test(`at stage ${stage} the doors are locked from ${side} as well, and the quest stays where it is (ours)`, async (t) => {
     const value = stage === "complete" ? h.quest().completionValue : stage;
-    const f = actor(t, [1648, 3095, 0], value);
+    const f = actor(t, tile, value);
     await h.clickObject(f, LEFT.id, LEFT.tile);
     assert.equal(h.shown(f)?.text, LOCKED);
     assert.equal(rattles(f).length, 1);
-    assert.deepEqual(at(f), [1648, 3095, 0]);
+    assert.deepEqual(at(f), tile);
     assert.equal(h.stage(f), value);
   });
 }

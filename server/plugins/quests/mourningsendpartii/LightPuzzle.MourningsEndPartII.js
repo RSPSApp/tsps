@@ -171,9 +171,10 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
   const stateOf = (player) => {
     const saved = player?.getAttribute(STATE);
     const pillars = saved?.pillars ?? {}, opened = saved?.opened ?? {};
-    // Saves from before the tray waited for the lever count as pulled once anything was placed or opened.
-    const pulled = saved?.pulled === true || saved?.seeded === true
-      || Object.keys(pillars).length > 0 || Object.keys(opened).length > 0;
+    // A save from before the tray waited for the lever has no `pulled`: it counts as pulled once anything was placed or
+    // opened. A save written since has it, so a chest opened before the first pull is no pull.
+    const pulled = saved?.seeded === true
+      || (saved?.pulled ?? (Object.keys(pillars).length > 0 || Object.keys(opened).length > 0)) === true;
     return { pillars, opened, rope: saved?.rope === true, pulled, seeded: saved?.seeded === true };
   };
   const save = (player, state) => player.setAttribute(STATE, state);

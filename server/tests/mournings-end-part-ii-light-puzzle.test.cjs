@@ -20,7 +20,7 @@ const TRAY_MIRRORS = 1106, TRAY_FILLED = 1112, PARTS_2 = 1113, LIGHT_DOOR_PASSED
 const CROSS_2_12 = 1271, BEAM_1_D_WEST = 1251; // mourning_pillar_light_cross_2_12, mourning_light_temple_1_d_west
 const BEAM_1_6_WEST = 1168, BEAM_1_6_11 = 1170, ROPE_VARBIT = 1328;
 const WHITE = 7, CYAN_LIGHT = 4;
-let beams, MIRROR, YELLOW, CYAN, ROPE, random;
+let beams, MIRROR, YELLOW, CYAN, BLUE, ROPE, random;
 
 before(async () => {
   h.key = "mournings_end_part_ii";
@@ -30,6 +30,7 @@ before(async () => {
   MIRROR = ItemIdentifiers.HAND_MIRROR;
   YELLOW = ItemIdentifiers.YELLOW_CRYSTAL;
   CYAN = ItemIdentifiers.CYAN_CRYSTAL;
+  BLUE = ItemIdentifiers.BLUE_CRYSTAL;
   ROPE = ItemIdentifiers.ROPE;
   random = Misc.getRandom;
 });
@@ -135,6 +136,25 @@ const SOLVED = { pillars: SOLVED_PILLARS, opened: ALL_CHESTS, rope: false, seede
 test("the tray is empty until the lever's first pull, which fills it; it opens nothing by itself (ticks 690-697)", async (t) => {
   const f = actor(t, { stage: 5 });
   assert.equal(varbit(f, BEAM_2_7_9), WHITE, "until the first pull the light runs from 2_9 to 2_7 (tick 656)");
+  // A chest opened before the first pull gives its parts, but it is no pull: the tray stays empty and the light stays
+  // put, also after a relog.
+  const { MapObjects, Location } = h.core;
+  const blueAt = new Location(1858, 4613, 0);
+  const chestClick = (id, option) => PM.emitObjectInteraction({ ...objectEvent(f, id, [1858, 4613, 0], { clickType: 1, option }),
+    object: MapObjects.get(id, blueAt, null) });
+  f.player.setLocation(loc(f, 1857, 4613, 0));
+  assert.equal(chestClick(9758, "Open"), true);
+  h.tick(f);
+  assert.equal(amount(f, BLUE), 1);
+  await continues(f, "You find a blue crystal.");
+  assert.ok(MapObjects.get(9757, blueAt, null), "the blue crystal's chest stands open");
+  assert.equal(chestClick(9757, "Shut"), true);
+  assert.ok(MapObjects.get(9758, blueAt, null) && !MapObjects.get(9757, blueAt, null), "and shut again");
+  assert.equal(varbit(f, TRAY_FILLED) || 0, 0, "a chest does not fill the tray");
+  assert.equal(varbit(f, BEAM_2_7_9), WHITE, "nor turn the light round");
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(varbit(f, TRAY_FILLED) || 0, 0, "nor does it after a relog");
+  assert.equal(varbit(f, BEAM_2_7_9), WHITE);
   assert.equal(varbit(f, BEAM_2_9_UP) || 0, 0);
   const locAnims = [];
   const sender = f.player.getPacketSender();

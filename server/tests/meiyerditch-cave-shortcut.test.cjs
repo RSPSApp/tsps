@@ -193,3 +193,17 @@ test("the uncleared wall is still the wall's: its rubble, not a dead end", async
   assert.deepEqual(fades(f.calls), []);
   assert.equal(f.player.getPacketSender().getVarbit(CLEARED_VARBIT), 0);
 });
+
+// The two ends are 36 tiles apart with no way round: an object is only ever used from its own end.
+for (const [what, clicked, from, cleared] of [["the uncleared wall", WALL, TUNNEL, false], ["the cleared wall", WALL, TUNNEL, true],
+  ["the cave behind the rubble", TUNNEL, WALL, false], ["the cleared cave", TUNNEL, WALL, true]]) {
+  test(`${what} can't be reached from the other end`, async (t) => {
+    const f = actor(t, from[2], { cleared });
+    await click(f, clicked);
+    h.ticks(f, 12);
+    assert.ok(f.messages.some((m) => m.text === "I can't reach that!"), JSON.stringify(f.messages));
+    assert.equal(h.shown(f), null, "neither the rubble's box nor the dead end");
+    assert.deepEqual([fades(f.calls), f.animations, busy(f)], [[], [], false]);
+    assert.notDeepEqual(tile(f), clicked[2]);
+  });
+}

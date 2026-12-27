@@ -8,6 +8,7 @@ const { SIGHT, answer, plain } = require("./raid/Party.BotScripts");
 const Stage = require("./raid/Stage.BotScripts");
 const Olm = require("./chambers/Olm.BotScripts");
 const Party = require("./chambers/Party.BotScripts");
+const { strides } = require("./chambers/Room.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 
 const ROOMS = Object.freeze({
@@ -24,6 +25,9 @@ const ROOMS = Object.freeze({
   vasa: require("./chambers/Vasa.BotScripts"),
   vespula: require("./chambers/Vespula.BotScripts"),
 });
+const BAG_SLOTS = 28;
+/** So long after a room is done it still picks up what was left in it. */
+const GATHER_TICKS = 40;
 const PASS_TICKS = 5;
 /** A room shows whole a few ticks after it comes into view. */
 const SHOWN_TICKS = 3;
@@ -65,13 +69,20 @@ function goOn({ sdk, state }, { chambers }, fight, { room, version, box }, tick,
   if (fight.clickDue(visit, "walk", tick, 2)) write.walk(box.minX + on.x, box.minY + on.y, true);
 }
 
-/** Past what closed behind those who went in before; true while it is at it. */
-function passGate({ sdk, state }, fight, { room, box }, me, tick) {
-  if (!room.gates || me.y > box.minY + GATE_TILES) return false;
-  const { read, write } = sdk.client;
-  const gate = read.getNearbyLocs({ radius: SIGHT }).filter(({ id, x, y }) => room.gates.includes(id) && y >= me.y && y <= box.minY + GATE_TILES && Math.abs(x - me.x) <= SIGHT)
-    .sort((a, b) => Stage.gap(a, me) - Stage.gap(b, me))[0];
-  if (!gate) return false;
+/** Past what closed behind those who went in before: just inside the way in, or wherever it keeps the player from where the room is fought. True while it is at it. */
+function passGate({ sdk, state }, fight, { room, version, box }, me, tick) {
+  if (!room.gates) return false;
+  const { read, write, queries } = sdk.client;
+  const gates = read.getNearbyLocs({ radius: SIGHT }).filter((loc) => room.gates.includes(loc.id) && Stage.inside(box, loc)).sort((a, b) => Stage.gap(a, me) - Stage.gap(b, me));
+  if (!gates.length) return false;
+  let gate = me.y <= box.minY + GATE_TILES ? gates.find(({ y }) => y >= me.y && y <= box.minY + GATE_TILES) : null;
+  if (!gate) {
+    const steps = strides({ me, read, queries }, [me], box);
+    const beside = (at) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => steps.get(Stage.key(at.x + dx, at.y + dy)) ?? Infinity)).reduce((a, b) => Math.min(a, b));
+    const inner = gates.filter(({ y }) => y > box.minY + GATE_TILES);
+    if (!inner.length || room.posts[version].some((post) => beside(post) < Infinity)) return false;
+    gate = inner.sort((a, b) => beside(a) - beside(b))[0];
+  }
   if (fight.clickDue(state.visit, "gate", tick, PASS_TICKS)) write.interactLoc(gate.x, gate.y, gate.id, gate.options.find(Boolean));
   return true;
 }
@@ -97,6 +108,17 @@ function rested({ sdk, state }, { chambers }, known, skill, me, tick) {
   Supplies.restorePrayer(sdk);
   Supplies.keepRunning(sdk);
   return waited >= LAST_TICKS || (together && (waited >= REST_TICKS || me.hitpoints >= me.maxHitpoints * WELL_RATIO));
+}
+
+/** Takes what the room left for the player that mends, while there is a slot for it; true while it is at it. */
+function gather({ sdk, state }, { chambers }, fight, known, me, tick) {
+  const { read, write } = sdk.client;
+  if (tick - known.done > GATHER_TICKS) return false;
+  if (Supplies.dropVial(sdk)) return true;
+  const left = read.getGroundItems({ radius: SIGHT }).filter(({ id }) => chambers.spoils.includes(id)).sort((a, b) => Stage.gap(a, me) - Stage.gap(b, me))[0];
+  if (!left || read.getInventory().length >= BAG_SLOTS) return false;
+  if (fight.clickDue(state.visit, "gather", tick, PASS_TICKS)) write.pickup(left.x, left.y, left.id);
+  return true;
 }
 
 /** At the bottom: what is known of the Olm outlasts a death, everything else is as in a room. */
@@ -146,7 +168,9 @@ function turn(here, boss, skill, fight) {
     log(`Cleared: ${at.name}`);
   }
   fight.pray(sdk, state, { style: null, fighting: false }, "melee", skill);
-  if (rested(ctx, boss, known, skill, me, tick)) goOn(ctx, boss, fight, at, tick, me);
+  const ready = rested(ctx, boss, known, skill, me, tick);
+  if (known.fought && gather(ctx, boss, fight, known, me, tick)) return;
+  if (ready) goOn(ctx, boss, fight, at, tick, me);
 }
 
 module.exports = { goIn, turn };

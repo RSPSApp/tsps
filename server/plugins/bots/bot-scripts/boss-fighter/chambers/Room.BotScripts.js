@@ -57,6 +57,22 @@ function clearings({ me, reach, read, queries }, target, floor) {
   return { found, tiles };
 }
 
+/** How many steps every tile of the floor is from the nearest of `tiles`, round whatever is in the way. */
+function strides({ me, read, queries }, tiles, floor) {
+  const steps = new Map(tiles.map(({ x, y }) => [key(x, y), 0]));
+  const edge = [...tiles];
+  for (let next = 0; next < edge.length; next++) {
+    const { x, y } = edge[next];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const at = { x: x + dx, y: y + dy };
+      if (steps.has(key(at.x, at.y)) || !inside(floor, at) || queries.tileBlocked(read.self(), { ...at, z: me.z })) continue;
+      steps.set(key(at.x, at.y), steps.get(key(x, y)) + 1);
+      edge.push(at);
+    }
+  }
+  return steps;
+}
+
 /** Goes for `target`: by the shortest way while it is far, then tile by tile. `harm(on, x, y)`: what the tile costs on that tick. */
 function engage(stage, { target, harm = () => 0, floor = around(stage), ...how }) {
   const { me, own, reach, room, tick } = stage;
@@ -69,10 +85,11 @@ function engage(stage, { target, harm = () => 0, floor = around(stage), ...how }
   let far = target && from(me, target) > reach + APPROACH_TILES;
   if (target && !far && own !== "melee" && how.style !== "melee") {
     const { found, tiles } = clearings(stage, target, floor);
-    if (tiles.length) Object.assign(how, { hits: (x, y) => found.has(key(x, y)), far: (x, y) => (found.has(key(x, y)) ? 0 : tiles.reduce((least, at) => Math.min(least, gap(at, { x, y })), Infinity)) });
+    const steps = tiles.length ? strides(stage, tiles, floor) : new Map();
+    if (steps.has(key(me.x, me.y))) Object.assign(how, { hits: (x, y) => found.has(key(x, y)), far: (x, y) => steps.get(key(x, y)) ?? Infinity });
     else far = true;
   }
   act(stage, { target, floor, cost, ...how, chase: how.chase || (!!far && safe) });
 }
 
-module.exports = { apart, around, engage, living, seek, thrown, under };
+module.exports = { apart, around, engage, living, seek, strides, thrown, under };

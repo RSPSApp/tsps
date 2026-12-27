@@ -21,6 +21,7 @@ const Tightrope = require("./Tightrope.ChambersOfXeric");
 const Crabs = require("./Crabs.ChambersOfXeric");
 const Olm = require("./Olm.ChambersOfXeric");
 const Rewards = require("./Rewards.ChambersOfXeric");
+const Supplies = require("./Supplies.ChambersOfXeric");
 const Resources = require("./Resources.ChambersOfXeric");
 
 const ELDER_MAUL_IMPACT = 2805;
@@ -135,6 +136,8 @@ function bossFight() {
       begin: { leads: VARBIT.TAB_LEADER, players: VARBIT.TAB_PLAYERS, stage: VARBIT.STAGE, button: uid(INTERFACE.PARTY_TAB, TAB.START) },
       // Behind the barrier the Great Olm wakes; its rope is where they climb down.
       olm: olm(),
+      // The full potions its fights leave that heal or restore.
+      spoils: [...Supplies.POTION_BY_ID].filter(([, { family, dose }]) => dose === 4 && ["revitalisation", "xerics-aid"].includes(family.key)).map(([id]) => id),
       size: ROOM_TILES, passage: "Passage", versions: Layout.VARIANT_CHUNK_X.map((chunkX, version) => ({ x: chunkX * 8, on: ways[version] })),
       rooms: rooms(),
     },

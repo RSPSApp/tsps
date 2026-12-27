@@ -6,6 +6,8 @@ const { gap, inside } = require("../raid/Stage.BotScripts");
 const Supplies = require("../Supplies.BotScripts");
 
 const CLICK_TICKS = 8;
+const BAG_SLOTS = 28;
+const ROOM_TICKS = 3;
 
 /** The item in the pack with this id or a name like this. */
 const held = ({ read }, what) => read.getInventory().find(({ id, name }) => (typeof what === "number" ? id === what : what.test(name))) ?? null;
@@ -24,12 +26,18 @@ function click({ visit, fight, write, tick, me }, loc) {
   write.interactLoc(loc.x, loc.y, loc.id, loc.options.find(Boolean));
 }
 
-/** Whether there is a free slot in the pack; makes one if not. */
+/** Whether there is a free slot in the pack; makes one if not: a vial goes, or food is eaten, or without either the potion with the least left in it is dropped. */
 function room({ sdk, read, fight, visit, tick, write }) {
   const pack = read.getInventory();
-  if (pack.length < 28) return true;
-  const empty = pack.find(({ name }) => /^(Vial|Empty)/.test(name)) ?? pack.find(({ options = [] }) => options.includes("Eat"));
-  if (empty && fight.clickDue(visit, "room", tick, 3)) empty.options.includes("Eat") ? Supplies.eat(sdk) || write.useItem(empty.slot, "Eat") : write.useItem(empty.slot, "Drop");
+  if (pack.length < BAG_SLOTS) return true;
+  if (!fight.clickDue(visit, "room", tick, ROOM_TICKS) || Supplies.dropVial(sdk)) return false;
+  if (Supplies.foodCount(sdk)) {
+    Supplies.eat(sdk);
+    return false;
+  }
+  const doses = ({ name }) => Number(name.match(/\((\d)\)$/)?.[1] ?? Infinity);
+  const least = pack.filter((item) => doses(item) < Infinity).sort((a, b) => doses(a) - doses(b))[0];
+  if (least) write.useItem(least.slot, "Drop");
   return false;
 }
 

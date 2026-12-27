@@ -8,6 +8,8 @@ const { engage, living } = require("./Room.BotScripts");
 /** So much more of its health another must have left before it changes over. */
 const EVEN_RATIO = 0.06;
 const SHELL_COST = 10;
+/** They come up for whoever is this near, whichever way their room is turned. */
+const WAKE_TILES = 3;
 
 function turn(stage) {
   const { room, known, me, npcs } = stage;
@@ -31,7 +33,7 @@ function turn(stage) {
   const buried = npcs.find(({ id }) => id === room.buried);
   engage(stage, {
     target, style, harm: (_, x, y) => shells.reduce((sum, one) => (from({ x, y }, one) <= 1 ? sum + SHELL_COST : sum), 0),
-    far: target ? undefined : (x, y) => (buried ? Math.max(0, from({ x, y }, buried) - 5) : 0),
+    far: target ? undefined : (x, y) => (buried ? Math.max(0, from({ x, y }, buried) - WAKE_TILES) : 0),
   });
 }
 

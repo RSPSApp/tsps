@@ -12,6 +12,10 @@ const MOST_TURNS = 3;
 const FAR_TILES = 60;
 const LURE_TILES = 8;
 const LURE_STEPS = 24;
+const AWAY_TILES = 4;
+const STUCK_TICKS = 12;
+const ABOUT_TICKS = 5;
+const ABOUT_TILES = 4;
 /** A scythe's sweep would have the crabs beside it follow, too. */
 const single = ({ name }) => !/scythe/i.test(name);
 const step = (at, way) => ({ x: at.x + way.x, y: at.y + way.y });
@@ -91,7 +95,7 @@ function planned({ room, known, locs, me, read, queries }) {
 }
 
 function turn(stage) {
-  const { room, known, npcs, players, me, read, write } = stage;
+  const { room, known, npcs, players, me, read, write, tick } = stage;
   if (read.autoRetaliate(read.self())) write.setAutoRetaliate(false);
   keepUp(stage, { protect: "melee", boost: false });
   known.team ??= new Set([me.index]);
@@ -116,7 +120,11 @@ function turn(stage) {
     return;
   }
   const there = spot && crab.x === spot.x && crab.y === spot.y && Math.abs(me.x - spot.x) + Math.abs(me.y - spot.y) === 1 && free(me);
-  const to = there ? me : spot ? lureTo(crab, spot, me, { open: plan.open, free }) : free(me) && free(crab) ? me : lureOff(crab, me, { open: plan.open, free });
+  // A crab doesn't get past another: they are walls to it, and one nobody needs is kept well away from where the others have to be.
+  const others = new Set(all.filter((one) => one !== crab).map(({ x, y }) => key(x, y)));
+  const open = (at) => plan.open(at) && !others.has(key(at.x, at.y));
+  const away = (at) => free(at) && plan.turns.every((turn) => gap(turn, at) >= AWAY_TILES);
+  const to = there ? me : stuck(known, crab, spot || !away(crab), tick) ? about(me, open) : spot ? lureTo(crab, spot, me, { open, free }) : away(me) && away(crab) ? me : lureOff(crab, me, { open, free: away });
   if (to && (to.x !== me.x || to.y !== me.y)) {
     write.walk(to.x, to.y, true);
     return;
@@ -125,6 +133,23 @@ function turn(stage) {
   const { style, crab: wanted } = plan.colour;
   if (style && crab.id !== wanted) act(stage, { target: crab, style, wields: single, floor: around(stage, 1), cost: (_, x, y) => (x === me.x && y === me.y ? 0 : 1000) });
   else if (me.targetIndex >= 0) write.walk(me.x, me.y, true);
+}
+
+/** Whether the crab, wanted elsewhere, has not moved for a while: then it is led about for some ticks before it is lured again. */
+function stuck(known, crab, wanted, tick) {
+  if (!wanted || known.crab?.x !== crab.x || known.crab?.y !== crab.y) known.crab = { x: crab.x, y: crab.y, since: tick };
+  if (tick - known.crab.since >= STUCK_TICKS) Object.assign(known, { crab: null, aboutUntil: tick + ABOUT_TICKS });
+  return wanted && tick < (known.aboutUntil ?? 0);
+}
+
+/** Some open tile a few steps from here. */
+function about(me, open) {
+  const side = () => Math.floor(Math.random() * (2 * ABOUT_TILES + 1)) - ABOUT_TILES;
+  for (let tries = 0; tries < 20; tries++) {
+    const at = { x: me.x + side(), y: me.y + side() };
+    if (gap(at, me) > 1 && open(at)) return at;
+  }
+  return me;
 }
 
 /** The nearest tile to stand on with the crab and the player both out of the orb's way. */

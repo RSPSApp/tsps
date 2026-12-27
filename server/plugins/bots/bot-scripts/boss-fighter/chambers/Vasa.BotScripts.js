@@ -4,7 +4,7 @@
 // takes everyone up, those set down beside him stay together and whoever is by the walls keeps away with a prayer.
 
 const { from, gap, keepUp } = require("../raid/Stage.BotScripts");
-const { engage, living, thrown, under } = require("./Room.BotScripts");
+const { engage, living, seek, thrown, under } = require("./Room.BotScripts");
 
 const UNDER_COST = 15;
 const BLAST_COST = 40;
@@ -13,7 +13,10 @@ function turn(stage) {
   const { room, me, npcs, tick } = stage;
   const { special } = room;
   const him = npcs.find(({ id }) => [room.rocks, room.walks, room.siphons].includes(id));
-  if (!him) return;
+  if (!him) {
+    seek(stage);
+    return;
+  }
   const middle = { x: him.x + 2, y: him.y + 2 };
   const crystal = living(stage, [room.crystal])[0];
   const drinks = him.id === room.siphons;

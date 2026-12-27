@@ -191,7 +191,7 @@ for (const [name, stage, extra] of [
       await h.clickObject(f, ...TABLE_LOC);
       assert.equal(f.player.getPacketSender().getChatboxGroupId(), MESSAGE_BOX);
     });
-    assert.deepEqual(lines.map((line) => line.replace(/^null:/, "Brimstail:")), [REACH, SCOLDED]); // 4913 has no name in the cache
+    assert.deepEqual(lines, [REACH, SCOLDED]);
     const { args } = f.calls.find(({ name }) => name === "sendNpcHeadOnInterface");
     assert.deepEqual(args, [BRIMSTAIL, (231 << 16) | 2], "the head live sends for him");
     assert.equal(h.shown(f), null, "the talk ends there");
@@ -208,7 +208,7 @@ test("a second Take-bowl opens the box again, and walking off ends it without a 
   const f = actor(t, 8, BY_TABLE);
   await h.clickObject(f, ...TABLE_LOC);
   await h.continueLine(f);
-  assert.equal(`Brimstail: ${h.shown(f).text}`, SCOLDED);
+  assert.equal(`${h.shown(f).who}: ${h.shown(f).text}`, SCOLDED);
   await h.dispatch(f, { type: "object_option", id: TABLE_LOC[0], x: 2408, y: 9818, clickType: 1 });
   assert.equal(`${h.shown(f).who}: ${h.shown(f).text}`, REACH, "from the start");
   const said = f.said.length;

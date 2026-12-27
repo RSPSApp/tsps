@@ -1082,11 +1082,19 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     sendSideVarbits(player);
   }
 
-  /** Trust belongs to one heir, so changing heir drops it and restarts the courtship. */
+  /**
+   * Trust belongs to one heir, so changing heir drops it and restarts the courtship. King Vargas offers the change all through the
+   * quest and after it (Wiki transcript, revision 15263296). Ours: once Queen Sigrid has been asked for peace the quest needs no
+   * courtship, so only the heir changes, and an engagement with the first one ends.
+   */
   function switchHeir(player, value) {
-    if (quest.getStage(player) !== STAGE_STARTED) return;
-    if (partner(player) === value) return;
+    if (quest.getStage(player) < STAGE_STARTED || partner(player) === value) return;
     setPartner(player, value);
+    if (quest.getStage(player) > STAGE_STARTED) {
+      proposalStage.delete(player);
+      setMarried(player, false);
+      return;
+    }
     resetCourtship(player);
     setTrusted(player, false);
     setMarried(player, false);
@@ -1270,7 +1278,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       // Both come with this line (f239706f 1722).
       event.before = () => {
         if (!held(player, AWFUL_ANTHEM_ITEM_ID) && !held(player, GOOD_ANTHEM_ITEM_ID)) {
-          player.getInventory().adds(AWFUL_ANTHEM_ITEM_ID, 1);
+          // On the ground for a full pack (Wiki transcript, revision 15263296).
+          player.getInventory().forceAdd(player, new Item(AWFUL_ANTHEM_ITEM_ID, 1));
         }
         if (quest.getStage(player) === STAGE_ANTHEM_WANTED) advanceStage(player, STAGE_AWFUL_ANTHEM);
       };

@@ -603,8 +603,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   elsewhere in the house is an ordinary death that costs nothing: `human_death` three ticks after
   0 hitpoints, then on the seventh the line, the jingle and the way out by the portal, with every
   item kept and the stats restored (237/01087 ticks 1375-1382 and 2256-2263, 230/911189 ticks
-  297-304; `server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on
-  leave stay as the earlier burns fix.
+  297-304; `server/tests/poh-treasure-chest.test.cjs`). Content that takes a carried item on any
+  death asks `player:death-keeps-carried` first, so a Gnome Restaurant order and a stolen artefact
+  stay, as they do on leaving by the portal. A following cat still runs off, as on any death
+  (Wiki, Cat), and a looted Barrows run starts over, as the next dig would start it anyway.
+  Combat-ring burns on leave stay as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
   Wiki). An attack plays `human_boxing_jab` 3678 (2770 ticks 9738, 9761, 9765, 9769) and a block

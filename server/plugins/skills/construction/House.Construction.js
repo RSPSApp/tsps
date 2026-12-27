@@ -2420,6 +2420,14 @@ function keepItemsInHouse(event) {
   if (houseOfDeath(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * `player:death-keeps-carried` { player, keeps }: content that takes what the player carries on any death, a safe one too,
+ * asks first. A house death takes only what leaving by the portal would (rsprox 229/02530's notice).
+ */
+function keepCarriedInHouse(query) {
+  if (houseDeaths.has(query.player)) query.keeps = true;
+}
+
 function houseDeathDangerous(danger) {
   if (houseOfDeath(danger.player)) danger.groupDangerous = true;
 }
@@ -2652,6 +2660,7 @@ function attach(api) {
   api.onShouldDropItemsOnDeath(keepItemsInHouse);
   api.onCustomEvent("player:death-dangerous", houseDeathDangerous);
   api.onCustomEvent("player:death-bones", noHouseBones);
+  api.onCustomEvent("player:death-keeps-carried", keepCarriedInHouse);
   api.onCustomEvent("pvp:count-stats", noHousePvpStats);
   api.onPlayerDeath(respawnAtPortal);
   api.onCustomEvent("player:death-failed", respawnAtPortal);

@@ -164,6 +164,36 @@ test("a kill in a house counts for no PvP statistics, and the next death elsewhe
   assert.equal(counts(), true);
 });
 
+test("a house death keeps a gnome delivery and a stolen artefact, which the same death outside the house takes", (t) => {
+  const Gnome = require("../plugins/minigames/GnomeRestaurant.plugin")._test;
+  const Stealing = require("../plugins/minigames/stealingartefacts/Common.StealingArtefacts");
+  const owner = guest(t), p = guest(t);
+  activeHouse(t, owner, p);
+  // Trained by both Giannes' tutors and level enough to deliver.
+  p.setAttribute("gnome-restaurant:tutorial-aluft", 6);
+  p.setAttribute("gnome-restaurant:tutorial-blurberry", 6);
+  p.getSkillManager().setMaxLevel(core.Skill.COOKING, 99).setCurrentLevels(core.Skill.COOKING, 99);
+  Gnome.acceptOrder(p, Gnome.rollOrder("easy"));
+  assert.ok(Gnome.sessionOf(p), "an order to lose");
+  p.setAttribute("stealing-artefacts:task", { house: "north" });
+  const artefact = I.STOLEN_PENDANT;
+  Stealing.giveArtefact(p, artefact);
+  const held = () => [p.getInventory().getAmount(I.ALUFT_ALOFT_BOX), p.getInventory().getAmount(artefact)];
+
+  die(p);
+  tick(DEATH_TICKS);
+  assert.equal(p.getPrivateArea(), null);
+  assert.deepEqual(held(), [1, 1]);
+  assert.ok(Gnome.sessionOf(p), "the order goes on");
+  assert.ok(Stealing.taskOf(p), "and so does Khaled's task");
+
+  die(p);
+  tick(DEATH_TICKS);
+  assert.deepEqual(held(), [0, 0]);
+  assert.ok(!Gnome.sessionOf(p));
+  assert.ok(!Stealing.taskOf(p));
+});
+
 test("outside a house still runs the actual unsafe death task and drops items", (t) => {
   const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
   const p = guest(t), killer = guest(t);

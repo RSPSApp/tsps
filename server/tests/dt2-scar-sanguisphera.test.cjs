@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/dt2-scar-sanguisphera.test.cjs
-// Desert Treasure II's sanguispheras cast their blood spell as rsprox 1703 shows (lines 95093-96760, revision 226,
+// Desert Treasure II's sanguispheras cast their blood spell as rsprox 1703 shows (ticks 5629-5728, revision 226,
 // ordinary world): every accurate cast sends "The Sanguisphera leeches some of your life using blood magic." (type 105)
 // once, on the cast's own tick, with graphic 375 on the player; the splash (graphic 85) sends nothing; the life the spell
 // takes heals the sphere by as much. Every plugin is loaded and the world ticks. Supplied, not played: where the sphere

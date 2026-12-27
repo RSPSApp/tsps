@@ -157,7 +157,7 @@ const KNOCKOUT_LANDING = [2196, 6452];
 const TETHER = { x: 2210, y: 6433, severed: 49393, sound: 2566, snapSound: 2383 };
 
 /*
- * The sanguispheras' blood spell (crimson 12369, radiant 12370), rsprox 1703:95093-96760, nine casts.
+ * The sanguispheras' blood spell (crimson 12369, radiant 12370), rsprox 1703 ticks 5629-5728, nine casts.
  * Each plays seq 1789, area sound 106 (range 10) round the sphere and projectile 374 (launched at 20
  * cycles, landing at 46 + 5 a tile, angle 15, progress 0, heights 0 to 19). An accurate cast sends the
  * line (type 105) on its tick with graphic 375 and sound 104 timed to the landing: the eight lines

@@ -2990,23 +2990,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         steps => steps.filter(step => step.id !== "kMq9sJ"));
       return;
     }
-    const fruitCuts = new Map([
-      [ItemIdentifiers.PINEAPPLE, ItemIdentifiers.PINEAPPLE_CHUNKS],
-      [ItemIdentifiers.LEMON, ItemIdentifiers.LEMON_SLICES],
-      [ItemIdentifiers.ORANGE, ItemIdentifiers.ORANGE_SLICES],
-    ]);
-    const fruit = usedItemId === ItemIdentifiers.KNIFE ? usedWithItemId
-      : usedWithItemId === ItemIdentifiers.KNIFE ? usedItemId : null;
-    if (fruitCuts.has(fruit)) {
-      event.handled = true;
-      if (!hasSpace(player)) {
-        player.sendMessage("You need an empty inventory slot to cut that fruit.");
-        return;
-      }
-      player.getInventory().deleteNumber(fruit, 1);
-      player.getInventory().adds(fruitCuts.get(fruit), 1);
-      return;
-    }
+    // Leave knife use to Gnome Cooking so players still choose how to cut the fruit.
     const shaker = ItemIdentifiers.COCKTAIL_SHAKER;
     if (![usedItemId, usedWithItemId].includes(shaker)) return;
     event.handled = true;

@@ -41,9 +41,10 @@ Beast's lair most players go to (plane 2, 128 tiles south of the copy the Wiki m
 Island's Wyvern Cave (the Wiki maps it a plane above its floor). Impulses
 is painted over Zanaris around its crop circle, the server's only one (ours: within 3 tiles; live
 plays it beside any active crop circle).
-A private area's `getMusicTrack` hook names its track instead: a player-owned house, whose rooms
-sit at allocated tiles outside every map area, plays Home Sweet Home ("inside a Player-owned house."), a Hespori fight A Thorn in My Side while it
-lasts, and Dondakan's mine In Between once Between a Rock... is done.
+An area's `getMusicTrack` hook names its track instead. Private areas: a player-owned house, whose
+rooms sit at allocated tiles outside every map area, plays Home Sweet Home ("inside a Player-owned
+house."), and a Hespori fight A Thorn in My Side while it lasts. A world area: Dondakan's mine plays
+In Between once Between a Rock... is done.
 
 Content in an instance or private area gives its music through `getMusicTrack`, not `sendSong`.
 On entry, the session plays the music area of the tile under the player (the copied tile in an

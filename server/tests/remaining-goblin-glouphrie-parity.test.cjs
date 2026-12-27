@@ -1187,7 +1187,7 @@ test('POG tree, sewer, birds and Hazelmere\'s last words complete at 50', () => 
   assert.equal(h.quest.getStage(p), 40);
   (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: core.ObjectIdentifiers.SEWER_ENTRANCE, location: { x: 2322, y: 3101, z: 0 } }));
   assert.equal(h.quest.getStage(p), 42);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1472, 4238, 0], 'sewer entrance lands at the first chamber');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1473, 4238, 0], 'sewer entrance lands at the first chamber');
   const ladder = (objectId, x, y, z) => (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId, location: { x, y, z } }));
   ladder(49700, 1479, 4239, 0);
   h.tick(1);

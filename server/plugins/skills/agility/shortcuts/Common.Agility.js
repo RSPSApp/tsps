@@ -16,13 +16,19 @@ function walkOnto({ pos }, tile) {
   return pos.x === tile[0] && pos.y === tile[1] ? null : { walk: [tile], arrive: true };
 }
 
+/** Whether the player stepped on the previous tick: live's arrive delay (plugins/objects/ArriveDelay.js). */
+function justArrived({ player }) {
+  return player?.getMovementQueue().didMovePreviousCycle?.() === true;
+}
+
 /**
- * The start of a recorded squeeze: a player who has just walked up waits a tick (live's arrive delay,
- * plugins/objects/ArriveDelay.js), then BUSY and the step onto the first tile, and the squeeze a tick later.
+ * The start of a recorded squeeze, up to its tick. A player who was standing there squeezes a tick after the
+ * op, with BUSY on that tick; one who has just walked up squeezes a tick later, with BUSY the tick before.
  */
-function railingApproach(context, from) {
-  const justArrived = context.player?.getMovementQueue().didMovePreviousCycle?.() === true;
-  return [justArrived ? { wait: 1 } : null, { busy: true }, walkOnto(context, from), { wait: 1 }];
+function railingApproach(context, from, delayed) {
+  return delayed
+    ? [{ wait: 1 }, { busy: true }, walkOnto(context, from), { wait: 1 }]
+    : [walkOnto(context, from), { wait: 1 }, { busy: true }];
 }
 
 /**
@@ -50,7 +56,7 @@ module.exports = {
     steps: (context) => {
       const [from, to] = railingEnds(context, other);
       return [
-        ...(arriveDelay ? railingApproach(context, from) : [walkOnto(context, from), { wait: 1 }, { busy: true }]),
+        ...railingApproach(context, from, arriveDelay && justArrived(context)),
         { msg: { spam: "You squeeze through the loose railing." } },
         { move: to, anim: ShortcutAnim.SQUEEZE_RAILING, speed: [15, 90], ticks: 0, ...(dir ? { dir } : {}) },
         { tele: to, preserveForceMovement: true },
@@ -59,16 +65,18 @@ module.exports = {
     },
   }),
 
-  /** Taverley Dungeon's loose railing: its own line and squeeze, and the player is let go sooner. */
+  /** Taverley Dungeon's loose railing: its own line and squeeze, and the player may act again on its tick. */
   looseFence: ({ other }) => ({
     steps: (context) => {
       const [from, to] = railingEnds(context, other);
       return [
-        ...railingApproach(context, from),
+        // From a standing start BUSY would go on and off within the squeeze's tick, so live sends neither.
+        ...(justArrived(context) ? railingApproach(context, from, true) : [{ wait: 1 }]),
         { msg: "You squeeze through the fence." },
         { move: to, anim: ShortcutAnim.TIGHT_FIT, speed: [0, 76], ticks: 0 },
         { tele: to, preserveForceMovement: true },
-        // Ours: live frees the player on the tick of the move; the runner has to hold them for it.
+        { complete: true },
+        { letGo: true },
         { wait: 1 },
       ];
     },

@@ -1051,16 +1051,16 @@ const squeezed = (at, facing) => [
   [at, "spam: You squeeze through the loose railing."], [at, "anim 3844"], [at, `slide 15-90 ${facing}`], [at + 2, "busy 0"],
 ];
 
-test("Yanille's loose railing: the recorded line, squeeze and BUSY, a tick later for a player who just walked up (rsprox local 1001800, 1002235, 1003073, 1003208)", () => {
+test("Yanille's loose railing: BUSY comes with the squeeze from a standing start (rsprox local 1002873, 1002897, 1002949), a tick before it for a player who just walked up (1001800, 1002235, 1003073, 1003208)", () => {
   const railing = [2515, 3161];
-  const north = [2515, 3160];
-  assert.deepEqual(squeeze(2186, railing, north), { rows: [[0, "busy 1"], ...squeezed(1, "north")], tile: railing });
-  assert.deepEqual(squeeze(2186, railing, north, true), { rows: [[1, "busy 1"], ...squeezed(2, "north")], tile: railing });
-  assert.deepEqual(squeeze(2186, railing, railing), { rows: [[0, "busy 1"], ...squeezed(1, "south")], tile: north });
+  const outside = [2515, 3160];
+  assert.deepEqual(squeeze(2186, railing, outside), { rows: [[1, "busy 1"], ...squeezed(1, "north")], tile: railing });
+  assert.deepEqual(squeeze(2186, railing, railing), { rows: [[1, "busy 1"], ...squeezed(1, "south")], tile: outside });
+  assert.deepEqual(squeeze(2186, railing, outside, true), { rows: [[1, "busy 1"], ...squeezed(2, "north")], tile: railing });
   // local 1003073 ticks 3037-3045: clicked from inside the maze, the route ends beside the railing's tile;
   // the player steps onto it with BUSY and squeezes out a tick later, in one click.
   assert.deepEqual(squeeze(2186, railing, [2516, 3161], true), {
-    rows: [[1, "busy 1"], [1, "walk 2515,3161"], ...squeezed(2, "south")], tile: north,
+    rows: [[1, "busy 1"], [1, "walk 2515,3161"], ...squeezed(2, "south")], tile: outside,
   });
 });
 
@@ -1078,19 +1078,44 @@ test("McGrubor's Wood's loose railing: a tick facing it, then BUSY with the sque
   }
 });
 
-test("Taverley Dungeon's loose railing has its own line and squeeze (rsprox 362, 3250, local 1002289)", () => {
+test("Taverley Dungeon's loose railing: its own line and squeeze, BUSY only for a player who just walked up (rsprox 362, 3250, local 1002289, rsprox.com 41b45f22, 714ad099)", () => {
   const railing = [2935, 9810];
   const inside = [2936, 9810];
-  const fence = (at, facing) => [[at, "game: You squeeze through the fence."], [at, "anim 1237"], [at, `slide 0-76 ${facing}`], [at + 1, "busy 0"]];
-  assert.deepEqual(squeeze(28849, railing, railing), { rows: [[0, "busy 1"], ...fence(1, "east")], tile: inside });
-  assert.deepEqual(squeeze(28849, railing, inside, true), { rows: [[1, "busy 1"], ...fence(2, "west")], tile: railing });
+  const fence = (at, facing) => [[at, "game: You squeeze through the fence."], [at, "anim 1237"], [at, `slide 0-76 ${facing}`]];
+  assert.deepEqual(squeeze(28849, railing, railing), { rows: fence(1, "east"), tile: inside });
+  assert.deepEqual(squeeze(28849, railing, inside, true), { rows: [[1, "busy 1"], ...fence(2, "west"), [2, "busy 0"]], tile: railing });
+});
+
+test("Taverley Dungeon's loose railing takes a click from the squeeze's own tick on; the others hold the player two ticks (rsprox.com 41b45f22 t823-825, 714ad099 t1413-1416)", () => {
+  for (const [objectId, railing, stalledTicks] of [[28849, [2935, 9810], [0]], [2186, [2515, 3161], [0, 1, 2]], [51, [2662, 3500], [0, 1, 2]]]) {
+    const player = createPlayer(...railing, 0, 63);
+    const startTick = ticksPlayed;
+    const stalled = [];
+    let freed = null;
+    const setAttribute = player.setAttribute;
+    player.setAttribute = (key, value) => {
+      // The runner lets go of its own attribute as the run ends: only the feet were held until then.
+      if (key === "agility.obstacle" && value === null) freed = ticksPlayed - startTick;
+      return setAttribute(key, value);
+    };
+    const { getCombat } = player;
+    let from = null;
+    player.getCombat = () => Object.assign(getCombat(), {
+      holdFullStall: () => { from = ticksPlayed; },
+      releaseFullStall: () => { for (let t = from; t < ticksPlayed; t++) stalled.push(t - startTick); from = null; },
+    });
+    operate(player, objectId, [...railing, 0]);
+    assert.deepEqual(stalled, stalledTicks, `${objectId}: ticks whose clicks are dropped`);
+    assert.equal(freed, objectId === 28849 ? 2 : 3, `${objectId}: when the player can walk again`);
+    assert.equal(player.state.blocked, false);
+  }
 });
 
 test("Hemenster's loose railing crosses both ways as Yanille's does", () => {
   const railing = [2522, 3375];
   const across = [2523, 3375];
-  assert.deepEqual(squeeze(19171, railing, [2522, 3374]), { rows: [[0, "busy 1"], [0, "walk 2522,3375"], ...squeezed(1, "east")], tile: across });
-  assert.deepEqual(squeeze(19171, railing, across), { rows: [[0, "busy 1"], ...squeezed(1, "west")], tile: railing });
+  assert.deepEqual(squeeze(19171, railing, [2522, 3374]), { rows: [[0, "walk 2522,3375"], [1, "busy 1"], ...squeezed(1, "east")], tile: across });
+  assert.deepEqual(squeeze(19171, railing, across), { rows: [[1, "busy 1"], ...squeezed(1, "west")], tile: railing });
 });
 
 test("a railing crossing cut short by a death clears BUSY and leaves the player unlocked where they are", () => {
@@ -1100,7 +1125,7 @@ test("a railing crossing cut short by a death clears BUSY and leaves the player 
   operate(player, 2186, [2515, 3161, 0]);
   assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]]);
   assert.equal(player.state.blocked, false);
-  assert.deepEqual(tileOf(player), [2515, 3160, 0]);
+  assert.deepEqual(tileOf(player), [2515, 3161, 0], "the squeeze changes the tile at once");
 });
 
 test("the Piscatoris colony wall hole: a two-tick entry, three-tick crawl and exit, with its sounds (rsprox 224/1440)", () => {
@@ -2850,7 +2875,7 @@ test("a course mark picked up finishes a lap only when agility:mark-taken says s
     getItem: () => ({ getId: () => MARK_OF_GRACE }), getgoesGlobal: () => false, getDespawnDelay: () => 1000,
     getPosition: () => new Location(3098, 3281, 3),
   };
-  // The mark credited to the inventory (ItemOnGroundManager's "ground-items:taken"); a click that took nothing sends none.
+  // The mark freed to the inventory (ItemOnGroundManager's "ground-items:taken"); a click that took nothing sends none.
   const taken = (groundItem = mark, source = "pickup") => hooks.listeners["ground-items:taken"]({ player, groundItem, source, itemId: MARK_OF_GRACE, amount: 1 });
   assert.equal(hooks.pickup, undefined, "clicking a mark pays nothing before the pickup succeeds");
   hooks.events.length = 0;

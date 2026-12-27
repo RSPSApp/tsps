@@ -42,6 +42,9 @@
  *                                     stays open until the run ends, which closes it
  *   { busy: true }                    the client's BUSY varbit from here until the run ends (an entry's `busy`
  *                                     sets it from the start)
+ *   { letGo: true }                   the player may act again from here: BUSY and the full stall end, so a
+ *                                     click made while the last move is being sent counts. Only their feet
+ *                                     are held until the run ends
  *   { merge: { start, end, minX, minZ, maxX, maxZ } }
  *                                     send the legacy merge contract in client cycles
  *   { xp: n }                         Agility XP part-way through, on top of the obstacle's own at the
@@ -383,6 +386,8 @@ function createObstacleTask(Task) {
       } else if (step.busy) {
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
         this.busyVarbit = true;
+      } else if (step.letGo) {
+        letGo(player, this);
       } else if (step.fade) {
         sendFade(player, step.fade === "out");
         this.fadeOverlay = true;
@@ -505,6 +510,14 @@ function lock(player, task) {
   if (task.agility) player.getCombat().holdFullStall(true);
 }
 
+/** Ends a run's BUSY and full stall, once: at a `letGo` step or as it is released. */
+function letGo(player, task) {
+  if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  if (task.agility) player.getCombat().releaseFullStall();
+  task.busyVarbit = false;
+  task.agility = false;
+}
+
 function release(player, keepAnimation = false) {
   const task = player.getAttribute(BUSY_ATTRIBUTE);
   if (task == null) return;
@@ -513,8 +526,7 @@ function release(player, keepAnimation = false) {
   if (task.holdGeneration === undefined || movement.getBlockMovementGeneration?.() === task.holdGeneration) {
     movement.setBlockMovement(false);
   }
-  if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-  if (task.agility) player.getCombat().releaseFullStall();
+  letGo(player, task);
   // A fade step's overlay closes as the run ends, cut short or not (rsprox 4001: with BUSY's clear).
   if (task.fadeOverlay) closeFade(player);
   if (player.getForceMovement() != null) {

@@ -877,7 +877,8 @@
       "keepAnimation": true,
       "script": "looseRailing",
       "params": {"other":[2515,3160]},
-      "note": "rsprox captures 312, 1694, local 1001800, 1002235, 1003073, 1003208"
+      "unverified": "a click from a standing start beside the railing",
+      "note": "rsprox captures 312, 1694, local 1001800, 1002235, 1002873, 1002897, 1002949, 1003073, 1003208"
     },
     {
       "name": "Loose railing (Hemenster)",

@@ -157,14 +157,14 @@ Yanille). Ticks below count from the op, the tick after the player arrives, on w
 
 | Railing | Captured |
 | --- | --- |
-| Yanille (2186) | rsprox captures 312, 1694, local 1001800, 1002235, 1003073, 1003208, both ways: BUSY (with the step onto the railing's tile, if any), and a tick later "You squeeze through the loose railing." (spam), 3844 (`railing_squeeze`) and an exact move from cycle 15 to 90 facing the way they go; the player is on the far tile at once and BUSY clears 2 ticks later. A player who has just walked up gets all of it a tick later (the arrive delay) |
+| Yanille (2186) | both ways. From a standing start (rsprox captures local 1002873, 1002897, 1002949), a tick after the op: BUSY, "You squeeze through the loose railing." (spam), 3844 (`railing_squeeze`) and an exact move from cycle 15 to 90 facing the way they go; the player is on the far tile at once and BUSY clears 2 ticks later. A player who has just walked up (312, 1694, local 1001800, 1002235, 1003073, 1003208) squeezes a tick later (the arrive delay), with BUSY, and the step onto the railing's tile if any, the tick before |
 | McGrubor's Wood (51) | rsprox captures local 1002816, 1002913, 1002981, 1003034, 1003106, 1003148, 1003155, all east, into the wood: the same line, sequence and move, on the tick after the op whether or not the player has just walked up, with BUSY on that same tick; all seven face the player west |
-| Taverley Dungeon (28849) | rsprox captures 362, 3250, local 1002289, both ways: Yanille's timing with its own "You squeeze through the fence." (a game message), 1237 (`regicide_tightfit`) and cycles 0-76; BUSY clears with the move |
+| Taverley Dungeon (28849) | rsprox captures 362, 3250, local 1002289, rsprox.com 41b45f22, 714ad099, both ways: Yanille's timing with its own "You squeeze through the fence." (a game message), 1237 (`regicide_tightfit`) and cycles 0-76. The player may act again on the squeeze's own tick: BUSY clears on it (from a standing start it is never sent), a click made right after squeezes back 2 ticks later (41b45f22 t823-825) and a walk click steps on the next tick (714ad099 t1415-1416) |
 | Hemenster (19171) | none; it follows Yanille |
 
 No sound and no Agility XP in any of them. Ours: the way west out of McGrubor's Wood (facing west, the way
-they go), a click from beside that railing, and one more tick of BUSY at Taverley (the runner holds the player for the tick
-the move is sent on).
+they go), a click from beside that railing, and one from a standing start beside Yanille's: the step onto the
+tile comes on the op and BUSY with the squeeze.
 
 ## Varrock broken fence (the lumber yard)
 

@@ -7,10 +7,10 @@ through the pile of finds and take a random rock. Now to clean it!", `human_pick
 then another every 4 ticks from the one click until the pack is full, where it stops without a word. For a player who
 has just walked up the first find is a tick late (the arrive delay) and the second comes 3 ticks after it. A new click
 takes one straight away and starts the 4 ticks again, so clicking is faster, at most one a tick (rsprox local 1003041
-ticks 685-779, 1002900 ticks 18736-18831 and 2003045 ticks 173-214, rev 243, normal worlds; the Wiki's Varrock Museum
+ticks 685-779, 1002900 ticks 18736-18831, normal worlds, and 2003045 ticks 173-214, a minigame world, all rev 243; the Wiki's Varrock Museum
 changes, 14 March 2019). A click with a full pack shows the find in an item box: "You sort through the pile of
 finds...they all look a bit like rocks to you. You don't have space so you don't take one." (local 1000335 tick 32344,
-rev 227). The pile at the Digsite itself (3356,3415) is the same loc and answers "Nothing interesting happens."
+rev 227, a Leagues V world; no normal-world recording shows it). The pile at the Digsite itself (3356,3415) is the same loc and answers "Nothing interesting happens."
 (rec 3230 tick 504, rev 232). Ours: the line before The Dig Site is complete.
 
 Clean on a specimen table, or using a find on it, starts the same cancellable action, then one

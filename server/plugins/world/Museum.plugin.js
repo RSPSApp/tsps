@@ -500,7 +500,7 @@ function giveFind(player) {
   player.getPacketSender().sendSoundEffect(TAKE_SOUND, 1, 0, 1);
 }
 
-/** The recorded item box of a click with a full pack (local 1000335 tick 32344). */
+/** The item box of a click with a full pack (local 1000335 tick 32344, rev 227, a Leagues V world; no normal-world recording). */
 function showFullPack(player) {
   const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, ITEM.UNCLEANED_FIND,

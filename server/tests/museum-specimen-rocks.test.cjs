@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/museum-specimen-rocks.test.cjs
 //
-// Take on the Varrock Museum's specimen rocks, tick by tick, as rsprox recordings on normal worlds show it:
-// local 1003041 and 1002900 (rev 243; one click fills the pack), 2003045 (rev 243; clicks during a run),
-// local 1000335 (rev 227; a full pack), rec 3230 (rev 232; the pile at the Digsite itself).
+// Take on the Varrock Museum's specimen rocks, tick by tick, as rsprox recordings show it:
+// local 1003041 and 1002900 (rev 243, normal worlds; one click fills the pack), 2003045 (rev 243, a minigame world;
+// clicks during a run), local 1000335 (rev 227, a Leagues V world, the only kind that shows it; a full pack),
+// rec 3230 (rev 232; the pile at the Digsite itself).
 // Real packets, every plugin, the server's own turn.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

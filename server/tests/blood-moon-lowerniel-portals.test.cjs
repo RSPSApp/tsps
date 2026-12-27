@@ -48,6 +48,6 @@ test("all twelve portals, the four eastern ones included, stay in the duel's are
   assert.equal(east.length, 4);
   for (const portal of portals) {
     const at = portal.getLocation();
-    assert.equal(portal.getArea(), area, `the portal at ${at.getX()},${at.getY()} is still in the duel's area`);
+    assert.ok(portal.getArea() === area, `the portal at ${at.getX()},${at.getY()} is still in the duel's area`);
   }
 });

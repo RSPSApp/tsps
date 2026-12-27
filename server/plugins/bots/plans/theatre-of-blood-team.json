@@ -17,6 +17,7 @@
       "max": 5
     }
   },
+  "onDeath": false,
   "rows": [
     {
       "script": "boss_fighter",

@@ -95,18 +95,29 @@ The quest overrides 199 NPC/speaker/text keys (189 distinct texts, 190 text/anim
 Other keys use the shared lookup, including 588 for "Of course." with Elstan, then the default 589.
 The packet tests cover all 28 director greetings with corresponding memberships and four conductors.
 
+### The Kelda hops and stout
+
+The patch (varbit 823) is raked, planted, grown and picked as a hops patch: `Patch.ForgettableTale.js` has the ticks. The hops are
+grown on the fourth of the player's five-minute growth ticks (A 2678-4328, B 11518-13167) and the stout done on the third (A
+4677-5829, B 13369-14659).
+
+H also shows the pick (animation 2292 and sound 2437 at 350, XP at 353). Brewing handles the vat sequence 11743, sound 2444 and item box at 461-462.
+
+### The archive's papers
+
+A box, and with its Continue the paper (B 15887-15921, C 1195-1229): the employee records in 8910 at 1904,4967, the letter in 8914 and the
+report in 8915. The crate of lists (8916) is not needed to go on (C 1232).
+
 ## Not as live
 
 - **Still to come**, compared with the recordings and not built yet:
-  - the patch: raked, planted and picked over its ticks with sounds and Farming XP, and grown on the player's five-minute growth ticks
-    (A 2653-4559, B 11490-13230); it is instant here, and the hops take 15 minutes;
-  - H confirms the gap at harvest (animation 2292 and sound 2437 at 350, Farming XP at 353).
-    The vat sequence 11743, sound 2444 and item box (461-462) belong to Brewing. This comparison changes neither activity.
-  - the stout, done on the third growth tick (A 4677-5829, B 13369-14659; 15 minutes here);
-  - the archive's papers to read, from the crates live has them in (B 15887-15932, C 1195-1239);
-  - the scenes: from Veldaban past the statue to the drunken dwarf's door (A 1497-1565, B 10459-10527, D 1399-1477), the toast with
-    Gauss (A 2566-2572, B 11415-11420), the drunken dwarf's tale (A 5948-5995, C 227-273), the Red Axe's meeting (B 16283-16476,
-    C 1527-1718) and the end in the Laughing Miner (B 16691-16859, C 1936-2102, E 11662-11830). They are lines and moves here.
+  - as scenes, which are lines and moves here: the way from Veldaban past the statue to the drunken dwarf's door (A 1497-1565, B
+    10459-10527, D 1399-1477), the toast with Gauss (A 2566-2572, B 11415-11420) and the drunken dwarf's tale (A 5948-5995, C 227-273);
+  - as scenes, which are lines and a move here: the Red Axe's meeting (B 16283-16476, C 1527-1718) and the end in the Laughing Miner (B
+    16691-16859, C 1936-2102, E 11662-11830).
+- **The patch and the stout:** a swing of the rake that pulls nothing (A 2661-2669) is not there, and the stout's second stage shows
+  halfway through its time, not with the first growth tick (A 4835). The archive book's later pages, which B and C do not open, are the
+  Wiki's words.
 - **The closed tunnel** between the cart ride in and the last chasm has its junctions, platforms and boxes
   (`Junctions.ForgettableTale.js`), but each ride is a move to its end, the Red Axe's first talk is a talk and not a scene that is
   listened to, and the camera over each chasm is not there. Live refuses a teleport down there ("You cannot teleport from down here,

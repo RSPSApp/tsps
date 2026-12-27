@@ -4108,7 +4108,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     rewardItemId: ARKAN_BLADE_ITEM,
     rewardItemLabel: "The Arkan Blade",
     otherRewards: ["Access to Mokhaiotl", "55,000 Combat XP Lamp"],
-    rewardOrder: ["item", "other", "xp"], // rsprox_transcripts/237/1162.txt tick 136488-136494 (leagues-vi)
+    rewardOrder: ["item", "other", "xp"], // rsprox 232/3128 tick 4531; leagues-vi rsprox 237/1162 tick 10655 shows the same
     buildJournal,
     onReward: grantReward,
   });

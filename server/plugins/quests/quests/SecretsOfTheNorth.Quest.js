@@ -258,7 +258,7 @@ module.exports = function registerSecretsOfTheNorthQuest(api) {
     ],
     scrollItemId: REWARD_MODEL,
     otherRewards: ["Ghorrock Dungeon Access"],
-    rewardOrder: ["other", "xp"], // rsprox_transcripts/226/1694.txt tick 120072
+    rewardOrder: ["other", "xp"], // rsprox 226/1694 tick 8383
     buildJournal,
     onReward: grantReward,
   });

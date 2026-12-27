@@ -160,7 +160,7 @@ module.exports = function registerANightAtTheTheatre(api) {
       if (stage >= 32 && stage < 40) return stage === 32 ? 34 : stage < 35 ? 36 : 38;
       return stage % 2 ? stage + 1 : stage;
     },
-    otherRewards: ["4 Antique Lamps"], // rsprox_transcripts/227/101.txt tick 644090 (leagues-v)
+    otherRewards: ["4 Antique Lamps"], // rsprox 226/1695 tick 11112; leagues-v rsprox 227/101 tick 27498 shows the same
     onReward: reward,
     onReset: clearFinalMemory,
     buildJournal(player) {

@@ -2978,7 +2978,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
       { skillId: Skill.FISHING.getIndex(), amount: 5000, label: "Fishing" },
     ],
     otherRewards: ["Access to Neypotzli"],
-    rewardOrder: ["other", "xp"], // rsprox_transcripts/226/1693.txt tick 55584
+    rewardOrder: ["other", "xp"], // rsprox 226/1693 tick 3511
     buildJournal,
     onReward: grantReward,
   });

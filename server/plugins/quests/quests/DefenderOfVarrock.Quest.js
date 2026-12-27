@@ -1977,7 +1977,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       { skillId: Skill.HUNTER.getIndex(), amount: 15000, label: "Hunter" },
     ],
     otherRewards: ["Zemouregal's Base Access"],
-    rewardOrder: ["other", "xp"], // rsprox_transcripts/226/1636.txt tick 57277
+    rewardOrder: ["other", "xp"], // rsprox 226/1636 tick 3878
     buildJournal,
     onReward: grantReward,
   });

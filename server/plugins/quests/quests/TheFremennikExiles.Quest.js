@@ -3100,7 +3100,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 30000, label: "Runecraft" },
     ],
     scrollItemId: VS_SHIELD_ITEM,
-    rewardItemLabel: "V's Shield", // rsprox_transcripts/227/1768.txt tick 75844 (leagues-v): XP, then only the shield
+    rewardItemLabel: "V's Shield", // rsprox 227/1768 tick 4431 (leagues-v): XP, then only the shield
     buildJournal,
     onReward: grantReward,
   });

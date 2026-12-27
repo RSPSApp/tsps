@@ -94,7 +94,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     key:'while_guthix_sleeps',name:PAGE,varpId:4092,varbitId:9653,varbitValue:(s,p)=>progress.native(s,p),startedValue:1,completionValue:900,questPoints:5,
     xpRewards:[{skillId:Skill.THIEVING.getIndex(),amount:80000,label:'Thieving'},{skillId:Skill.FARMING.getIndex(),amount:75000,label:'Farming'},
       {skillId:Skill.HERBLORE.getIndex(),amount:75000,label:'Herblore'},{skillId:Skill.HUNTER.getIndex(),amount:50000,label:'Hunter'}],
-    // rsprox_transcripts/226/1696.txt tick 64736: the temple access on two lines, then XP.
+    // rsprox 226/1696 tick 2314: the temple access on two lines, then XP.
     otherRewards:['Ancient Guthixian Temple','Access'],rewardOrder:['other','xp'],
     onReward: reward,
     buildJournal: journal,

@@ -2118,7 +2118,9 @@ animation and dart projectile follow those recordings.
 - **Fang of the hound** (`items/FangOfTheHound.plugin.js`, `specials/FangOfTheHound.SpecialAttack.js`):
   each landed hit has a 5% chance to cast Flames of Cerberus, a fire hit of base max 10 that needs
   no accuracy roll, raised by magic strength and the target's fire weakness, and a fire spell to the
-  element pacts. Ferocity (50%) is an instant hit, one a tick, that always casts it when it lands.
+  element pacts: the hitpoints-for-damage pact counts it as a cast (`league-pacts:weapon-cast`; ours, the
+  Wiki says only that it "benefits from pacts"), and the burn pact's bounces show the Flames where they
+  hit. Ferocity (50%) is an instant hit, one a tick, that always casts it when it lands.
 - **Nature's recurve** (`items/NaturesRecurve.plugin.js`, RangedData `NATURES_RECURVE`): fires
   arrows up to dragon; half its landed hits restore Hitpoints and Prayer by 10% of the damage,
   rounded up, never above 99 Hitpoints, and not from a pact echo.

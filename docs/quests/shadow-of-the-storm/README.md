@@ -218,7 +218,16 @@ Silverlight, ..." with the dyed sword (6fda120d 3277) and the empty row after Ma
 Varbit 12393 (busy) around talks and scenes; client script 5931 as the escort's control ends (6fda120d 2776, db1de8c7 13181);
 at completion varp 456 to -50 and back, and scripts 5931 and 4871 (e188f12e 314); the Fire Blast on Matthew's sound 155 as the
 player's own (db1de8c7 14311; ours is an area sound). Hits of 1 in Uzer during the storm are not explained: 6fda120d 4387, 4419
-(it closes an open box), 4424, 4435, db1de8c7 14002, 14032, 14229.
+(it closes an open box), 4424, 4435.
+
+Five more hits of 1 are falling rocks in the temple, each a tick after spotanim 271, the shake and the collapse sound:
+6fda120d 4471 and db1de8c7 14229, the rocks 2 and 13 ticks after the climb down lands (4468, 14215); and db1de8c7 13997, 14002 and
+14032, on a player who stayed below after the first climb was stopped (13976). Ours has rocks fall once after a climb down,
+3 to 18 ticks after the click, and none on one who stays below.
+
+Agrith-Naar regains a hitpoint every 20 ticks: e188f12e 194, 214, 234, 254, 274 and 294, worked out from his boss bar and the hits
+on him, and db1de8c7 has the same interval. Ours has the server's default of 100, as on main: the shared list of
+measured rates (`npc-regen-rates.json`) does not have him, and was left alone.
 
 ## Menus
 

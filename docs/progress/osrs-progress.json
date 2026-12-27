@@ -41797,7 +41797,9 @@
                   "Whether he hits is main's roll from levels and equipment. Recorded: 10 of 25 Fire Blasts and 6 of 15 blows, for 1 to 10, the Wiki's most. The Wiki's 12 hitpoints given back are not followed: one recording, e188f12e t267-294, has 9.",
                   "After a pull the server ends his fight for that tick and he turns on the player again a tick later; under him he tries one straight side at random a tick, and red X holds him there: main's rules, not recorded for him.",
                   "His health bar stands at 0 at the unarmed last blow (e188f12e t267); ours may show 9 at once and was not checked in a client.",
-                  "Hits of 1 in Uzer during the sandstorm (6fda120d t4387, t4419, t4424, t4435; db1de8c7 t14002, t14032, t14229) are not explained and not sent. One of them closes an open box.",
+                  "Hits of 1 in Uzer during the sandstorm (6fda120d t4387, t4419, t4424, t4435) are not explained and not sent. One of them closes an open box.",
+                  "Falling rocks in the temple, a hit of 1 a tick after spotanim 271: after a climb down (6fda120d t4471 and db1de8c7 t14229, the rocks 2 and 13 ticks after it lands) and on a player who stayed below after the first climb was stopped (db1de8c7 t13997, t14002, t14032). Here they fall once after a climb down, 3 to 18 ticks after the click, and not on one who stays below.",
+                  "He regains a hitpoint every 20 ticks (e188f12e t194, t214, t234, t254, t274, t294, worked out from his boss bar and the hits on him; db1de8c7 has the same interval). Here he has the server's default of 100, as on main: the shared list of measured rates does not have him.",
                   "Varbit 12393 (busy) and client script 5931 around the scenes (6fda120d t2776, db1de8c7 t13181) are not sent. The Fire Blast on Matthew sounds 155 for the player alone (db1de8c7 t14311); ours is an area sound. Live fades back in three or four ticks after the escort's box and ours after two.",
                   "Matthew's bones are public with 299 ticks to go in the recordings; here they lie for the player alone first."
                 ],

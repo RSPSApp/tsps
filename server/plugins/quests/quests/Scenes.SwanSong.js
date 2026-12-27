@@ -245,7 +245,10 @@ module.exports = function createScenes(api, { recoveryAttribute, queenDies, quee
     fight(player, scene, Scenes.actor(scene, QUEEN.id, QUEEN.tile));
   }
 
-  /** From here the copy is an ordinary place to fight in, and leave. She stays where she is and attacks a tick later (recorded). */
+  /**
+   * From here the copy is an ordinary place to fight in, and leave. She attacks a tick later and stays where she is
+   * (recorded within nine tiles; the Wiki says running far away can make her move, which ours leaves out).
+   */
   function fight(player, scene, npc) {
     scene.queen = npc;
     Object.assign(scene.rules, { canTeleport: () => null, npcAggression: () => null });

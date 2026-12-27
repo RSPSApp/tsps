@@ -307,22 +307,53 @@ test("beside her she strikes or casts, and Protect from Magic stops the wave alo
   assert.equal(f.player.getSkillManager().getCurrentLevel(PRAYER()), 99, "and none drains");
 });
 
-test("her wave takes prayer points from one who prays overhead out of her reach (Wiki; the look and the 21 are ours)", async (t) => {
-  const f = await meetTheQueen(t), seen = watch(f), skills = f.player.getSkillManager();
-  const points = () => skills.getCurrentLevel(PRAYER());
-  const waves = () => fightOn(f, seen, 40).filter(({ sent }) => sent.some((c) => c.args[0] === 214)).length;
-  skills.setMaxLevels(PRAYER(), 99);
-  skills.setCurrentLevel(PRAYER(), 5000, false);
-  waves();
-  assert.equal(points(), 5000, "nothing without a prayer");
+test("out of her reach she drains the points of one who prays overhead, at once and with no wave", async (t) => {
+  const f = await meetTheQueen(t), seen = watch(f), lost = losses(f), skills = f.player.getSkillManager();
+  const points = () => skills.getCurrentLevel(PRAYER()), said = [], graphics = [];
+  const message = f.player.getPacketSender().sendMessage.bind(f.player.getPacketSender()), graphic = f.player.performGraphic.bind(f.player);
+  f.player.getPacketSender().sendMessage = (text, ...rest) => { said.push({ tick: f.tick, text }); return message(text, ...rest); };
+  f.player.performGraphic = (shown) => { graphics.push({ tick: f.tick, id: shown.getId(), delay: shown.getDelay() }); return graphic(shown); };
+  /** Plays until her next drain and returns what was sent with it. */
+  const drain = () => {
+    const before = said.length;
+    for (let i = 0; i < 5 && said.length === before; i++) turn(f);
+    assert.equal(said.at(-1)?.text, "Your prayer got drained!");
+    assert.equal(said.length, before + 1);
+    return { tick: f.tick, sent: seen.filter((c) => c.tick === said.at(-1).tick) };
+  };
+  stand(f, 2346, 3693);
   pray(f, "PIETY");
-  waves();
-  fightOn(f, seen, 4);
-  assert.equal(points(), 5000, "nor with one that isn't overhead");
-  pray(f, "PROTECT_FROM_MELEE");
-  const hits = waves();
-  assert.ok(hits > 0);
-  assert.ok([hits, hits - 1].includes((5000 - points()) / 21), `${5000 - points()} points by ${hits} waves`);
+  assert.ok(fightOn(f, seen, 40).length >= 10, "waves for a prayer that isn't overhead");
+  assert.equal(said.length, 0);
+  // Recorded (rsprox 243/976020): 65 to 42 at nine tiles, and 41 to 23 at three. The prayer's own drain is kept out of it.
+  for (const [prayer, y, from, to, end, loops] of [["PROTECT_FROM_MAGIC", 3693, 65, 42, 136, 6], ["PROTECT_FROM_MELEE", 3699, 41, 23, 76, 3]]) {
+    pray(f, prayer);
+    stand(f, 2346, y);
+    skills.setCurrentLevel(PRAYER(), from, false);
+    drain();
+    fightOn(f, seen, 3); // the last wave is down
+    skills.setCurrentLevel(PRAYER(), from, false);
+    lost.length = 0;
+    const casts = f.attacks.length, { tick, sent } = drain();
+    assert.equal(points(), to, "on the tick itself");
+    const [[at, , , ends, id, startHeight, endHeight, target, start, angle, progress], ...more] = sent.filter((c) => c.name === "sendProjectile").map((c) => c.args);
+    assert.deepEqual([id, start, ends, angle, progress, startHeight * 4, endHeight * 4], [171, 48, end, 16, 64, 144, 124]);
+    assert.deepEqual([at.getX(), at.getY(), target], [f.player.getLocation().getX(), f.player.getLocation().getY(), f.queen]);
+    assert.equal(more.length, 0, "no wave");
+    assert.deepEqual(sent.filter((c) => c.name === "sendAreaSound").map(({ args }) => [args[0], args[4], args[5], args[6]]), [[149, loops, 0, 10]]);
+    assert.deepEqual(graphics.filter((g) => g.tick === tick), [{ tick, id: 172, delay: 0 }]);
+    skills.setCurrentLevel(PRAYER(), 99, false);
+    assert.equal(drain().tick, tick + 4, "one every four ticks");
+    assert.equal(f.attacks.length, casts, "and she casts nothing");
+    assert.equal(lost.length, 0, "nor hurts the player");
+  }
+  skills.setCurrentLevel(PRAYER(), 5, false);
+  drain();
+  assert.equal(points(), 0, "never below zero");
+  h.core.PrayerHandler.processDrain(f.player); // the player's own tick, which `turn` leaves out
+  const before = said.length;
+  assert.ok(fightOn(f, seen, 12).some(({ id }) => id === CAST), "with no points left the prayer is off, and she casts again");
+  assert.equal(said.length, before);
 });
 
 test("she falls on the tick she is killed, and four ticks later the player is on the real map on the same tile", async (t) => {

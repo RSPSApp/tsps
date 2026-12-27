@@ -1113,7 +1113,12 @@ function sendStoredPickaxeOnLogin({ player }) {
   if (player.getAttribute(ATTR_STORED_PICKAXE)) sendStoredPickaxe(player);
 }
 
-module.exports = function registerHetPuzzle(api) {
+module.exports = Object.assign(registerHetPuzzle, {
+  BEAM_GRAPHIC, BEAM_INTERVAL, BEAM_START, BREAKABLE_END_RISING, BREAKABLE_RISING, CASTER_TILE, LOOSE_MIRRORS, MIRROR, MIRROR_DIRTY,
+  MIRROR_FIXED, MIRROR_ITEM, SEAL_TILE, SHIELD_TILE, SOLID_END_RISING, SOLID_RISING, _test: { HetPuzzleRoom, MIRROR_ITEM },
+});
+
+function registerHetPuzzle(api) {
   Shared.bind(api);
   Raid.registerRoom("HET_PUZZLE", HetPuzzleRoom);
   Raid.registerRaidItems(MIRROR_ITEM);
@@ -1128,7 +1133,7 @@ module.exports = function registerHetPuzzle(api) {
   api.persistAttribute(ATTR_STORED_PICKAXE);
   api.onItemOnObject(pickaxeOnStand);
   api.onPlayerLogin(sendStoredPickaxeOnLogin);
-};
+}
 
 function useMirrorObject(event) {
   return useMirror(withOption(event));
@@ -1143,4 +1148,3 @@ function withOption(event) {
   event.option = event.definition?.getInteractions?.()?.[event.clickType - 1] ?? event.object?.getDefinition?.()?.getInteractions?.()?.[event.clickType - 1] ?? "";
   return event;
 }
-module.exports._test = { HetPuzzleRoom, MIRROR_ITEM };

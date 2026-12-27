@@ -1,0 +1,38 @@
+{
+  "id": "tombs-of-amascut-team",
+  "name": "Tombs of Amascut team",
+  "description": "A party that forms at the Grouping Obelisk under the Jaltevas Pyramid, walks the paths of Crondis, Scabaras, Apmeken and Het, brings down Zebak, Kephri, Ba-Ba, Akkha and the Wardens, opens its chests and packs again for the next raid.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Players in the party",
+      "default": 5,
+      "min": 1,
+      "max": 5
+    }
+  },
+  "onDeath": false,
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "tombs-of-amascut",
+        "skill": "expert",
+        "party": "$bots"
+      },
+      "location": {
+        "x": 3358,
+        "y": 9117,
+        "z": 0
+      },
+      "prefix": "TombsBot"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ const LANES = 4;
 
 /** How much the container holds, by what the game has said of it. */
 function carried({ read, known, room }) {
-  for (const line of read.getChat({ limit: 20 })) {
+  for (const line of read.getChat({ types: ["game", "typed"], limit: 20 })) {
     if (line.serial <= (known.heard ?? -1)) continue;
     known.heard = line.serial;
     if (line.tick < known.since) continue;

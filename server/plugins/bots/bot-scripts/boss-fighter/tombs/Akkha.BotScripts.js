@@ -58,7 +58,7 @@ function turn(stage) {
   const last = body?.id === room.last || npcs.some(({ id }) => id === room.fake);
   const prays = room.forms[body?.id] ?? known.prays ?? "melee";
   known.prays = prays;
-  const lines = read.getChat({ limit: LINES });
+  const lines = read.getChat({ types: ["game", "typed"], limit: LINES });
   const marked = lines.findLast((line) => line.tick >= known.since && line.text.includes(mark.says))?.tick ?? -Infinity;
   const { shadow = null, open = null } = shadows(stage);
   const lured = open === null || !body || quadrantOf({ x: body.x + 1, y: body.y + 1 }, room) === open;

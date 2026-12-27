@@ -23,6 +23,12 @@ export class NPCMovementCoordinator {
      * content area such as a room's floor away from its doorways. Null for none.
      */
     private wanderBounds: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
+    /**
+     * Ours: tiles wandering may pick, and that a wander step may enter. Null for none.
+     * A bounds box cannot keep a walk inside a shape that is not a rectangle.
+     */
+    private wanderTile: ((x: number, y: number, z: number) => boolean) | null = null;
+    private static readonly WANDER_TILE_TRIES = 16;
     private leashRadius?: number;
     private nextRetreatRepathCycle: number;
     /**
@@ -303,27 +309,42 @@ export class NPCMovementCoordinator {
         const spawn = this.npc.getSpawnPosition();
         let dest;
         const bounds = this.wanderBounds;
-        if (bounds) {
-            // A tile of the bounds within the radius, so every step of the walk (diagonal, then straight) stays in them.
-            const pick = (centre: number, min: number, max: number) => {
-                const low = Math.max(min, centre - this.radius);
-                const high = Math.max(low, Math.min(max, centre + this.radius));
-                return low + Math.floor(Math.random() * (high - low + 1));
-            };
-            dest = spawn.clone().add(0, 0);
-            dest.setX(pick(spawn.getX(), bounds.minX, bounds.maxX));
-            dest.setY(pick(spawn.getY(), bounds.minY, bounds.maxY));
-        } else {
-            const dx = Math.round(Math.random() * this.radius * 2 - this.radius);
-            const dy = Math.round(Math.random() * this.radius * 2 - this.radius);
-            dest = spawn.clone().add(dx, dy);
+        const tries = this.wanderTile ? NPCMovementCoordinator.WANDER_TILE_TRIES : 1;
+        for (let attempt = 0; attempt < tries; attempt++) {
+            if (bounds) {
+                // A tile of the bounds within the radius, so every step of the walk (diagonal, then straight) stays in them.
+                const pick = (centre: number, min: number, max: number) => {
+                    const low = Math.max(min, centre - this.radius);
+                    const high = Math.max(low, Math.min(max, centre + this.radius));
+                    return low + Math.floor(Math.random() * (high - low + 1));
+                };
+                dest = spawn.clone().add(0, 0);
+                dest.setX(pick(spawn.getX(), bounds.minX, bounds.maxX));
+                dest.setY(pick(spawn.getY(), bounds.minY, bounds.maxY));
+            } else {
+                const dx = Math.round(Math.random() * this.radius * 2 - this.radius);
+                const dy = Math.round(Math.random() * this.radius * 2 - this.radius);
+                dest = spawn.clone().add(dx, dy);
+            }
+            if (this.allowsWanderTile(dest.getX(), dest.getY(), dest.getZ())) break;
+            dest = undefined;
         }
-        if (!dest.equals(this.npc.getLocation())) {
+        if (dest && !dest.equals(this.npc.getLocation())) {
             // The destination itself, not the tiles of a line to it: each step is aimed at it afresh
             // (diagonal, then east/west, then north/south), so a wanderer slides along a wall.
             this.npc.getMovementQueue().reset();
             this.npc.getMovementQueue().addCheckpoint(dest);
         }
+    }
+
+    /** Whether wandering may use this tile. With no tile check, every tile is allowed. */
+    public allowsWanderTile(x: number, y: number, z: number): boolean {
+        return this.wanderTile == null || this.wanderTile(x, y, z);
+    }
+
+    /** Wandering picks and steps only onto tiles `check` accepts, or lifts that with null. */
+    public setWanderTile(check: ((x: number, y: number, z: number) => boolean) | null): void {
+        this.wanderTile = check;
     }
 
     /** Confines wandering to these south-west tiles (inclusive), or lifts it with null. */

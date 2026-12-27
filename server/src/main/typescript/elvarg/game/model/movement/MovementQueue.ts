@@ -798,6 +798,14 @@ export class MovementQueue {
         if (this.isDynamicallyOccupied(next, source)) {
             return false;
         }
+        // A wander step stays on the tiles the coordinator allows. A path route is left alone,
+        // so a guide or a follow can still use the route finder.
+        if (this.character.isNpc() && !this.wasRouteEvaluated()) {
+            const coordinator = this.character.getAsNpc()?.getMovementCoordinator?.();
+            if (coordinator && !coordinator.allowsWanderTile(next.getX(), next.getY(), next.getZ())) {
+                return false;
+            }
+        }
         // The "full" flag is collision like a wall's: a diagonal step needs both tiles it
         // cuts past free as well, so a player can't slip between two Castle Wars barricades
         // (issue 1929). The NPC flag stays destination-only for NPCs.

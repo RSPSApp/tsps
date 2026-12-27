@@ -57,6 +57,18 @@ async function cast(f, npc) {
   return runes(f) < had;
 }
 
+/** Casts until the lure lands: it can splash. */
+async function lure(f, npc) {
+  for (let i = 0; i < 30 && !npc.getAttribute(LURED_UNTIL); i++) {
+    if (i > 0) ticks(COOLDOWN);
+    f.player.setHitpoints(99);
+    f.player.getInventory().adds(h.core.ItemIdentifiers.DEATH_RUNE, 1).adds(h.core.ItemIdentifiers.NATURE_RUNE, 1);
+    assert.equal(await cast(f, npc), true);
+    ticks(5);
+  }
+  assert.ok(npc.getAttribute(LURED_UNTIL) > 0, "the lure landed");
+}
+
 test("a second cast within the cooldown is refused with live's line, on any monster, and costs nothing", async (t) => {
   const f = caster(t), first = target(f, AT[0] - 1), other = target(f, AT[0] + 1);
   assert.equal(await cast(f, first), true);
@@ -71,10 +83,8 @@ test("a second cast within the cooldown is refused with live's line, on any mons
 
 test("a monster it is active on is refused to every caster until the 102 ticks are over", async (t) => {
   const f = caster(t), second = caster(t), npc = target(f, AT[0] - 1);
-  assert.equal(await cast(f, npc), true);
-  for (let i = 0; i < 10 && !npc.getAttribute(LURED_UNTIL); i++) ticks(1);
+  await lure(f, npc);
   const ends = npc.getAttribute(LURED_UNTIL);
-  assert.ok(ends > 0, "the lure landed");
   ticks(COOLDOWN);
   for (const who of [f, second]) {
     const left = runes(who);
@@ -88,9 +98,7 @@ test("a monster it is active on is refused to every caster until the 102 ticks a
 
 test("while another player is fighting the lured monster, live's line for that comes first", async (t) => {
   const f = caster(t), second = caster(t), npc = target(f, AT[0] - 1);
-  assert.equal(await cast(f, npc), true);
-  for (let i = 0; i < 10 && !npc.getAttribute(LURED_UNTIL); i++) ticks(1);
-  assert.ok(npc.getAttribute(LURED_UNTIL) > 0, "the lure landed");
+  await lure(f, npc);
   const left = runes(second);
   const refusedOnce = async (lines) => {
     assert.equal(await cast(second, npc), false);
@@ -104,18 +112,6 @@ test("while another player is fighting the lured monster, live's line for that c
   ticks(COOLDOWN); // the first player does nothing more, so the monster is free again
   await refusedOnce([FOUGHT, STILL_ACTIVE]);
 });
-
-/** Casts until the lure lands: it can splash. */
-async function lure(f, npc) {
-  for (let i = 0; i < 30 && !npc.getAttribute(LURED_UNTIL); i++) {
-    if (i > 0) ticks(COOLDOWN);
-    f.player.setHitpoints(99);
-    f.player.getInventory().adds(h.core.ItemIdentifiers.DEATH_RUNE, 1).adds(h.core.ItemIdentifiers.NATURE_RUNE, 1);
-    assert.equal(await cast(f, npc), true);
-    ticks(5);
-  }
-  assert.ok(npc.getAttribute(LURED_UNTIL) > 0, "the lure landed");
-}
 
 test("whatever else stops the attack is said instead, once: another player's tormented demon, a Slayer level, an attacker", async (t) => {
   const refused = async (who, npc, line) => {

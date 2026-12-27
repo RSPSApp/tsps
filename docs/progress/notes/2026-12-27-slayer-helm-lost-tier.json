@@ -1,0 +1,8 @@
+{
+  "item": "Armour & jewellery/Slayer helmet & black mask",
+  "note": "2026-12-27, branch fix/slayer-helm-lost-tier: a Tztok, Vampyric or Tzkal slayer helmet, imbued or not, cannot be put on while its Combat Achievement tier's rewards are not held (Wiki, Combat Achievements: they \"become unequippable until the new point requirement is met\"). A worn one stays on. The refusal line is the one the Wiki quotes for Ghommal's hilt 5. Verified by server/tests/slayer-helmet-customise.test.cjs with native Wear clicks. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/achievements/combatachievements/SlayerHelmets.CombatAchievements.js",
+    "server/tests/slayer-helmet-customise.test.cjs"
+  ]
+}

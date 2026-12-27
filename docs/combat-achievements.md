@@ -155,6 +155,9 @@ Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer h
   their Combat Achievements talk or by using the helmet on them. An imbued helmet stays imbued, and a Nightmare Zone, Soul Wars or Emir's Arena one keeps its kind.
 - A tier whose points the player no longer has (its threshold rose) gives no look, and a Tzkal helmet no boost: "rewards for
   the appropriate tiers are disabled" (Wiki, Combat Achievements).
+- Such a helmet also can't be put on while its tier's rewards aren't held (the same page: they "become unequippable until
+  the new point requirement is met"), from the inventory, the bank's worn-items panel or a preset. One already worn stays
+  on, and the helmet itself doesn't change. The refusal is the line the Wiki quotes for Ghommal's hilt 5; for a helmet it is ours.
 - Without a plain helmet they say "You don't appear to have any regular Slayer Helmets in your inventory.". Any other item
   used on them gets "What do you expect me to do with this?".
 - A Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task ([inferno.md](inferno.md)).

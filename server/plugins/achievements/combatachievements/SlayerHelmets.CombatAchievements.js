@@ -5,6 +5,10 @@
  * /w/Vampyric_slayer_helmet, /w/Tzkal_slayer_helmet). A talk and a helmet used on them play Laidee's transcript;
  * SlayerHelmet.plugin.js changes the helmet ("slayer-helmet:customise").
  *
+ * A helmet with one of these looks goes on only while its tier's rewards are held: when new tasks raise the threshold
+ * past the player's points, the rewards "are disabled and become unequippable until the new point requirement is met"
+ * (https://oldschool.runescape.wiki/w/Combat_Achievements). A worn one stays on, and nothing happens to the item.
+ *
  * Ours, as no recording shows it:
  * - The menu has only the looks the player has claimed the rewards for: the transcript gives every look, the item pages
  *   one tier each.
@@ -13,6 +17,7 @@
  * - Ghommal speaks Laidee's words: he "will also offer to create certain cosmetic variants" after the elite and master
  *   rewards (Wiki, Ghommal), but his transcript has no words for it. His option stands where Laidee's does.
  * - While a tier waits to be claimed, both have only the claim talk, so the option follows its one option there.
+ * - The refusal is the line the Wiki quotes for Ghommal's hilt 5 (GhommalsHilts.plugin.js); none is known for a helmet.
  * - A helmet with no look to offer (none claimed, or it already has a colour) is "any other item" to them.
  */
 const Data = require("./Data.CombatAchievements");
@@ -28,6 +33,9 @@ const LOOKS = new Map([
   ["Verzik Vitur", { colour: "Vampyric", tier: 5 }],
   ["TzKal-Zuk", { colour: "Tzkal", tier: GRANDMASTER }],
 ]);
+/** A helmet with a look, plain or imbued by any of the three: "Tzkal slayer helmet (i)". */
+const LOOK_HELMET = /^(\w+) slayer helmet( \(i\))?$/i;
+const WEAR_REFUSAL = (tier) => `You need to have completed the ${tier} tier of Combat Achievement rewards to use this item.`;
 const CUSTOMISE = "I'd like you to customize my Slayer helmet.";
 const CLAIM = "I think I've completed a combat tier!";
 const LEAVE = "I have to go.";
@@ -58,6 +66,16 @@ const isGhommal = (definition) => definition?.getName?.() === GHOMMAL;
 function hasRewards(player, tier) {
   return Progress.claimedTiers(player).has(tier)
     && Progress.points(player) >= Progress.thresholdFor(player, Data.tiers()[tier - 1]);
+}
+
+/** onCanEquip: a helmet with a tier's look stays off while that tier's rewards aren't held. */
+function refuseLostLook(event) {
+  if (event.allow === false) return;
+  const colour = LOOK_HELMET.exec(event.item.getDefinition().getName() ?? "")?.[1];
+  const look = colour && [...LOOKS.values()].find((each) => each.colour.toLowerCase() === colour.toLowerCase());
+  if (!look || hasRewards(event.player, look.tier)) return;
+  event.allow = false;
+  event.player.sendMessage(WEAR_REFUSAL(Data.tiers()[look.tier - 1].name));
 }
 
 /** The menu's options this doorman (his NPC definition) has for the player. */
@@ -165,6 +183,7 @@ function bind(pluginApi) {
 module.exports = function attachSlayerHelmets(pluginApi) {
   bind(pluginApi);
   api.onNpcDialogueCondition(condition);
+  api.onCanEquip(refuseLostLook);
   api.onCustomEvent("npc-dialogue:menu", offerCustomising);
   api.onCustomEvent("npc-dialogue:menu", offerClaimedLooks);
   api.onCustomEvent("npc-dialogue:choice", pickLook);

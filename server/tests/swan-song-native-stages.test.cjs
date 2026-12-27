@@ -290,6 +290,15 @@ test("a player who logged out with the trolls dead is sent on at login", (t) => 
   assert.equal(varbit(f), 55);
 });
 
+test("the bones Malignius has been given are counted (t4424)", async (t) => {
+  const f = h.actor(t, { at: [2937, 3289, 0], stage: 110, done: [], attributes: { "quest.swan_song.malignius-met": 1 }, items: Array(7).fill(BONES) });
+  const given = () => f.player.getPacketSender().getVarbit(2108);
+  assert.equal(given(), 0);
+  await h.converse(f, () => h.talk(f, h.spawn(f, MALIGNIUS, [2937, 3288, 0])));
+  assert.equal(f.player.getInventory().getAmount(BONES), 0);
+  assert.equal(given(), 7);
+});
+
 // The Wiki's quick guide: "Talk to the Master Crafter with dreadlocks"; its transcript has him nearest the door.
 test("the Master Crafter with dreadlocks is the one who knows about pot lids", async (t) => {
   const f = h.actor(t, { at: [2937, 3289, 0], stage: 110, done: [], attributes: { "quest.swan_song.bones-given": 7 } });

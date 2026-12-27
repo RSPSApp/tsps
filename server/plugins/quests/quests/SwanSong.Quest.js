@@ -199,10 +199,11 @@ module.exports = function registerSwanSongQuest(api) {
   const VARBIT_FRANKLIN = 2099; // swansong_franklin: 1 met, 2 logs in the firebox, 3 lit, 4 walls mended
   const VARBITS_WALLS = [2100, 2101, 2102, 2103, 2104]; // swansong_wall_1-5: 1 mended
   const VARBIT_ARNOLD = 2105; // swansong_arnold: 1 met, then one more for each fish handed in
-  /** Recorded; nothing in the cache changes with these three. */
+  /** Recorded; nothing in the cache changes with these four. */
   const VARBIT_FISH = 2106; // swansong_fish: fresh monkfish caught
   const MOST_FISH = 7; // it has three bits
   const VARBIT_FISHING_TROLLS = 2107; // swansong_trolls: the trolls that came for them, beaten
+  const VARBIT_BONES = 2108; // swansong_bones: those Malignius has
   const VARBIT_AMBUSH = 2111; // swansong_ambush: the trolls outside the gate, beaten
   const VARBIT_COLONY = 2112; // swansong_colony: 1 past the tunnel, 2 with the queen
 
@@ -329,12 +330,13 @@ module.exports = function registerSwanSongQuest(api) {
   const fishingTrollsDue = (player) => FISHING_TROLLS.filter(({ after }) => flag(player, CATCH_COUNT_ATTRIBUTE) >= after).length;
   const fishingTrollsBeaten = (player) => Number(player.getAttribute(FISHING_TROLLS_BEATEN_ATTRIBUTE) ?? fishingTrollsDue(player));
 
-  /** The fish and both lots of trolls, those that have changed. */
+  /** The fish, the bones and both lots of trolls, those that have changed. */
   function sendCounts(player) {
     const packets = player.getPacketSender(), stage = quest.getStage(player);
     const send = (varbit, value) => { if (packets.getVarbit(varbit) !== value) packets.sendVarbit(varbit, value); };
     send(VARBIT_FISH, Math.min(flag(player, CATCH_COUNT_ATTRIBUTE), MOST_FISH));
     send(VARBIT_FISHING_TROLLS, fishingTrollsBeaten(player));
+    send(VARBIT_BONES, flag(player, BONES_GIVEN_ATTRIBUTE));
     const left = stage === STAGE_BATTLE ? Math.min(flag(player, TROLLS_LEFT_ATTRIBUTE), Trolls.TROLLS) : 0;
     send(VARBIT_AMBUSH, stage < STAGE_BATTLE ? 0 : Trolls.TROLLS - left);
   }
@@ -984,6 +986,7 @@ module.exports = function registerSwanSongQuest(api) {
           if (taken > 0) {
             player.getInventory().deleteNumber(BONES_ITEM_ID, taken);
             setFlag(player, BONES_GIVEN_ATTRIBUTE, flag(player, BONES_GIVEN_ATTRIBUTE) + taken);
+            sendCounts(player);
           }
         }
         return;

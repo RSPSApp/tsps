@@ -207,6 +207,9 @@ bars and talks to whoever is behind them, as their own Talk-to does.
 - **Ours:** with nobody the player can see behind it (Maria outside stages 96-100, the prisoner after The
   Blood Moon Rises) a door stays shut with "Nothing interesting happens."; the prisoner answers the same
   during the quest as after it. Live turns him a tick after his first line, ours with it.
+- **Recorded difference:** at Maria's door live talks from (3619,3378), the tile at the end of the door's wall
+  (1140 ticks 21326-21327). The shared wall-door route (`routeWallDoor`, `Doors.plugin.js`) only uses the
+  tiles across a door's face, so ours walks on to (3618,3378) first. Not changed here: it covers every wall door.
 
 ## The finale
 

@@ -461,3 +461,64 @@ test("the spade, full inventory: the no-room line a tick after the arrival, even
   assert.deepEqual(sinceArrival(f), [`+1 message ${NO_ROOM}`]);
   assert.equal(spadeLoc(), SPADE_LOC);
 });
+
+const AXE_LOC = 5581, NO_AXE_LOC = 5582, AXE = 1351, AXE_SOUND = 2733;
+const AXE_RETURNS = 49; // rsprox 226/1695: taken on tick 8997, back on 9046
+const LOGS_TILE = [3232, 3296, 0];
+const logsLoc = ([x, y, z]) => {
+  const ids = core.MapObjects.getObjectsAt(new core.Location(x, y, z), null).map((object) => object.getId());
+  return [AXE_LOC, NO_AXE_LOC].find((id) => ids.includes(id)) ?? null;
+};
+/** Takes from the logs at `at` with `held` carried and `worn` in hand: what the player gets. */
+async function takeAxe(t, at, { held = [], worn = null, full = false } = {}) {
+  core.RegionManager.loadMapFiles(at[0], at[1]);
+  assert.equal(logsLoc(at), AXE_LOC);
+  const f = actor(t, [at[0] - 1, at[1], at[2]]);
+  held.forEach((id, slot) => f.p.getInventory().setItem(slot, new core.Item(id, 1)));
+  if (worn) f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(worn, 1));
+  if (full) fill(f);
+  const boxes = [], talk = f.p.getDialogueManager(), start = talk.startDialogues.bind(talk);
+  t.mock.method(talk, "startDialogues", (chain, ...rest) => {
+    boxes.push([...chain.getDialogues().values()][0].getText());
+    return start(chain, ...rest);
+  });
+  const had = count(f, AXE);
+  await click(f, AXE_LOC, at);
+  for (let i = 0; i < 3 && !boxes.length; i++) tick(f);
+  return { f, gained: count(f, AXE) - had, text: boxes[0], loc: logsLoc(at) };
+}
+
+test("the logs by Lumbridge and in the Avium Savannah: a bronze axe, sound 2733, a box, and the axe back 49 ticks later (226/1695)", async (t) => {
+  for (const at of [LOGS_TILE, [3186, 3277, 0], [1683, 2975, 0]]) {
+    const { f, gained, text, loc } = await takeAxe(t, at);
+    assert.equal(gained, 1, `${at}`);
+    assert.equal(text, "You take a bronze axe from the logs.");
+    assert.equal(loc, NO_AXE_LOC);
+    assert.ok(f.seen.some((line) => line.endsWith(`sound ${AXE_SOUND}`)), f.seen.join(" | "));
+    assert.equal(f.seen.some((line) => line.includes(" anim ")), false, "no animation");
+    for (let i = 1; i < AXE_RETURNS; i++) tick(f);
+    assert.equal(logsLoc(at), NO_AXE_LOC);
+    tick(f);
+    assert.equal(logsLoc(at), AXE_LOC);
+  }
+});
+
+test("the logs keep their axe from a player with one, carried or worn, a battleaxe included (241/911405; Wiki)", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const options of [{ held: [AXE] }, { held: [I.RUNE_BATTLEAXE] }, { worn: I.DRAGON_AXE }, { worn: core.ItemIdentifiers.ZOMBIE_AXE }]) {
+    const { gained, text, loc } = await takeAxe(t, LOGS_TILE, options);
+    assert.equal(gained, 0, JSON.stringify(options));
+    assert.equal(text, "You already have an axe.");
+    assert.equal(loc, AXE_LOC);
+  }
+  const pick = await takeAxe(t, LOGS_TILE, { full: true });
+  assert.equal(pick.gained, 0);
+  assert.equal(pick.text, NO_ROOM);
+  assert.equal(pick.loc, AXE_LOC);
+});
+
+test("no ground bronze axe lies on or beside the logs (Wiki: those are the logs')", () => {
+  const near = require("../data/definitions/ground-items.json").filter(({ id, location }) => id === AXE
+    && [LOGS_TILE, [3186, 3277, 0]].some(([x, y]) => Math.abs(location.x - x) <= 1 && Math.abs(location.y - y) <= 1));
+  assert.deepEqual(near, []);
+});

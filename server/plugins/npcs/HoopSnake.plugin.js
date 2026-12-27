@@ -29,7 +29,10 @@
  * - A player who faces no direction yet (just logged in, not moved) rolls it south.
  *
  * A rolled snake stuns Tar Bubbles (708 ticks 2464 and 3150): they become the Passive Tar Monster (7805), with no
- * graphic or sound, for 22 ticks (708 2471 -> 2493), then bubbles again where they lie. The snake is on its Nth tile on
+ * graphic or sound, for 22 ticks (708 2471 -> 2493), then bubbles again where they lie. The bubbles rise
+ * (fossil_npc_lavabeast_spawn, 7675) on the roll tick, with a client delay of 30 per tile up to the last one within one
+ * square of them (180 at 708 2464, 210 at 3150), and the monster sinks (fossil_npc_lavabeast_despawn, 7676) 20 ticks
+ * after the stun, two before it is bubbles again (708 2491, 3175, 3184; 709 111; 710 455). The snake is on its Nth tile on
  * tick 2N - 1 and catches a monster whose own (south-west) tile is within one square: five recorded stuns, 1, 5, 7, 9
  * and 13 ticks after the roll, all fit. Whom it catches is settled at the roll: the player's flag for it
  * (fossil_activity_stuntarmonster) is sent then, and bubbles that moved on meanwhile were still stunned (708 2470).
@@ -55,6 +58,10 @@ const ROLL_HEIGHT = 0;
 const STUN_TICKS = 10;
 const RESPAWN_TICKS = 17;
 const TAR_STUN_TICKS = 22;
+const TAR_RISE_ANIMATION = 7675; // fossil_npc_lavabeast_spawn
+const TAR_SINK_ANIMATION = 7676; // fossil_npc_lavabeast_despawn
+const TAR_SINK_LEAD = 2;
+const CLIENT_CYCLES_PER_TICK = 30;
 const TAR_ATTRIBUTE = "hoop-snake:stunned-tar-monster";
 const TAR_VARBIT = "fossil_activity_stuntarmonster";
 /** Ours: 11 stuns in 28 blunt attempts across the recordings. */
@@ -68,8 +75,8 @@ const ROLL_QUESTION = "Roll the hoop snake forward?";
 let core = null;
 /** Snakes that are stunned or picked up, with the movement block they had before. */
 const held = new WeakMap();
-/** Tar Bubbles a snake has stunned. */
-const stunnedTar = new WeakSet();
+/** Tar Bubbles a snake has stunned, with the world cycle each is bubbles again. */
+const stunnedTar = new WeakMap();
 
 function initialize(api) {
   core = api.core;
@@ -170,7 +177,7 @@ function showTarFlag(player) {
   player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(TAR_VARBIT), 1);
 }
 
-/** Every Tar Bubbles along the roll is stunned as the snake gets to it. */
+/** Every Tar Bubbles along the roll rises with it, and is stunned as the snake gets to it. */
 function stunTarOnTheWay(player) {
   const area = player.getPrivateArea?.() ?? null;
   const bubbles = [];
@@ -180,13 +187,20 @@ function stunTarOnTheWay(player) {
   let any = false;
   for (const npc of bubbles) {
     const at = npc.getLocation();
+    let first = 0, last = 0;
     for (let distance = 1; distance <= ROLL_DISTANCE; distance++) {
       const tile = rollTarget(player, distance);
       if (tile.getZ() !== at.getZ() || Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY())) > 1) continue;
-      core.TaskManager.submit(new core.CountdownTask(npc, 2 * distance - 1, () => stunTar(npc)));
-      any = true;
-      break;
+      first ||= distance;
+      last = distance;
     }
+    if (!first) continue;
+    const arrival = 2 * first - 1;
+    core.TaskManager.submit(new core.CountdownTask(npc, arrival, () => stunTar(npc)));
+    any = true;
+    // Not on a monster that will still be stunned when the snake gets there.
+    if ((stunnedTar.get(npc) ?? 0) > core.World.getProcessCycle() + arrival) continue;
+    npc.performAnimation(new core.Animation(TAR_RISE_ANIMATION, last * CLIENT_CYCLES_PER_TICK));
   }
   if (!any || player.getAttribute(TAR_ATTRIBUTE) === true) return;
   player.setAttribute(TAR_ATTRIBUTE, true);
@@ -195,12 +209,15 @@ function stunTarOnTheWay(player) {
 
 function stunTar(npc) {
   if (!npc.isRegistered() || stunnedTar.has(npc)) return;
-  stunnedTar.add(npc);
+  stunnedTar.set(npc, core.World.getProcessCycle() + TAR_STUN_TICKS);
   const queue = npc.getMovementQueue();
   const blocked = queue.isMovementBlocked();
   queue.reset();
   queue.setBlockMovement(true);
   npc.setNpcTransformationId(core.NpcIdentifiers.PASSIVE_TAR_MONSTER);
+  core.TaskManager.submit(new core.CountdownTask(npc, TAR_STUN_TICKS - TAR_SINK_LEAD, () => {
+    if (npc.isRegistered()) npc.performAnimation(new core.Animation(TAR_SINK_ANIMATION));
+  }));
   core.TaskManager.submit(new core.CountdownTask(npc, TAR_STUN_TICKS, () => {
     stunnedTar.delete(npc);
     npc.setNpcTransformationId(-1);

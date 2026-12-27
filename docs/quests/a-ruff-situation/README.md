@@ -33,6 +33,7 @@ them come twice, so 252 and 251 without the repeats. Each repeat is a talk the p
 and t2589, B t925 and t927), by a walk and a click on the goblins' puppy (A t2946 and t2948, B t1266 and t1269), and by a walk and a click
 on the dog (A t3259 and t3271, B t1547 and t1560). All of A's, in order, are in `server/tests/helpers/a-ruff-situation-lines.cjs`
 with interface, head, animation, name and words.
+`server/tests/a-ruff-situation-lines.test.cjs` plays the whole quest, those three interruptions too, and must give exactly those.
 The same bark has other heads from talk to talk, so the dog's lines are looked up by talk (`barks` in the quest's data file). Talia's
 introduction sets varbit 15911 as she asks for someone worldly (A t2043).
 
@@ -113,10 +114,9 @@ A saved character outside the staging tiles stays where they logged out.
 The adoption conversation checks its owner. A tick after the final reply the player must still be beside Chase with no other window open.
 
 **Remaining differences.**
-The uninterrupted route test credits both kills directly.
+The earlier smoke route credits both kills directly. The complete replay sets both outlaws to zero HP without damage credit.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
-The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
-The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
+The generated dialogue inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
 
 The first scene and shelter each face west on entry and return (A2523/2585/3305/3475 and B862/922/1593/1759). The player faces west on outlaw entry (A3106/B1425), north at combat (A3164/B1483) and west on rescue return (A3257/B1544).
 Login only resumes on scene staging or route tiles. Elsewhere the player returns to the dog or shelter independently.

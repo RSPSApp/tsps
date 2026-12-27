@@ -485,7 +485,8 @@ function track(player, World) {
   const animate = player.performAnimation?.bind(player);
   if (animate) {
     player.performAnimation = (animation) => {
-      if (animation) state.animatedAt = tick();
+      // The block a hit plays is not something the player is doing.
+      if (animation && animation.getId?.() !== player.getBlockAnim?.()) state.animatedAt = tick();
       return animate(animation);
     };
   }

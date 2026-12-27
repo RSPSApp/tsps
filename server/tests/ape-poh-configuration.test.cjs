@@ -169,7 +169,8 @@ function assertContext(f) {
 // destination menu (187), where a pick directs the portal at once (ticks 397-410).
 const MENU_LABELS = { 'ape atoll teleport': 'Marim', 'varrock teleport': 'Varrock', 'kourend castle teleport': 'Kourend Castle',
   'senntisten teleport': 'Senntisten', 'moonclan teleport': 'Lunar Isle', 'salve graveyard teleport': 'Salve Graveyard',
-  'barrows teleport': 'Barrows', 'ardougne teleport': 'Ardougne', 'watchtower teleport': 'Yanille' };
+  'barrows teleport': 'Barrows', 'ardougne teleport': 'Ardougne', 'watchtower teleport': 'Yanille',
+  'arceuus library teleport': 'Arceuus Library' };
 async function chamberMenu(f) {
   objectAction(f, 'direct-portal');
   assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, 'the rune notice is a message box');

@@ -457,6 +457,13 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
   can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
   plant with neither); other furniture still asks for both.
+- **Hedging:** each formal-garden hedge draws three locs, end, corner and middle. The corner
+  hotspot `15372` draws the corner loc, the middle hotspot `15371` draws the middle loc, and the
+  end hotspot `15370` draws the end loc. The piece keeps the hotspot's rotation when the room
+  turns. A built fence stays on the same tile, as a wall shape beside the hedge. Live tall box
+  hedges match that layout and those rotations (rsprox 231/412 and 230/2857). The other six hedge
+  types use the same layout in rsprox 230/2855. A formal garden turned by 90 or 180 degrees keeps
+  each hedge's template face (rsprox 229/2568).
 - **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
   the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
   from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:

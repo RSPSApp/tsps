@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Swan Song",
+  "note": "2026-12-27, branch fix/swan-song-queen-fight: the Sea Troll Queen is fought in the final cutscene's copy of the colony with the Wise Old Man on the ground, as an RSProx recording of the whole quest has it (revision 243, ticks 4798-4949): an attack every 4 ticks from where she is, a blow or a wave beside her and a wave out of her reach, her death on the tick of the last hit and the real map 4 ticks later. From the Wiki: hits of up to 16 and 37, and a drain of over 20 prayer points out of her reach with an overhead prayer on. Ours: the even choice, the drain's look and its 21 points, and that leaving ends the fight until Herman starts it again. She waited on the real map before, with ordinary blows only. Tested against the recording's values; not watched in a client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Combat.SwanSong.js",
+    "server/plugins/quests/quests/Scenes.SwanSong.js",
+    "server/tests/swan-song-cutscenes.test.cjs"
+  ]
+}

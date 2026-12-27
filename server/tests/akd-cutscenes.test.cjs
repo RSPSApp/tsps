@@ -221,9 +221,13 @@ test("Councillor Andrews at stage 24: an ordinary talk, with no scene (the meeti
 });
 
 // 9405d683: the stage is 22 as the meeting with Councillor Andrews starts (tick 4181) and 24 only as it ends (4298).
+// At 22 Fullore is the castle's (11117; the cache shows the one south of the castle only from 24), and the journal sends the
+// player to her there.
 test("the meeting with Councillor Andrews: a logout part-way keeps stage 22, and talking to Fullore plays it again to 24", async (t) => {
-  const cut = actor(t, 22, OUTSIDE);
-  await h.talk(cut, h.spawn(cut, FULLORE_OUTSIDE, [1608, 3655, 0]));
+  const cut = actor(t, 22, CASTLE);
+  const journal = (f) => h.quest().buildJournal(f.player, h.quest()).join(" ").replace(/<[^>]*>/g, "");
+  assert.match(journal(cut), /I should speak to Commander Fullore in Kourend Castle\./);
+  await h.talk(cut, h.spawn(cut, FULLORE_CASTLE, [1612, 3669, 0]));
   for (let i = 0; i < 20 && !/^Here he is, the hero of the hour\./.test(h.shown(cut)?.text ?? ""); i++) h.tick(cut);
   assert.match(h.shown(cut)?.text ?? "", /^Here he is, the hero of the hour\./, "the meeting plays");
   assert.equal(h.stage(cut), 22, "not before its end");
@@ -231,8 +235,8 @@ test("the meeting with Councillor Andrews: a logout part-way keeps stage 22, and
   h.tick(cut);
   assert.equal(h.stage(cut), 22, "a logout part-way does not count it as seen");
 
-  const again = actor(t, 22, OUTSIDE);
-  await h.talk(again, h.spawn(again, FULLORE_OUTSIDE, [1608, 3655, 0]));
+  const again = actor(t, 22, CASTLE);
+  await h.talk(again, h.spawn(again, FULLORE_CASTLE, [1612, 3669, 0]));
   for (let i = 0; i < 20 && !h.shown(again)?.text?.startsWith("Here he is"); i++) h.tick(again);
   await continueUntil(again, () => h.shown(again)?.text === "*whispers* Meet me just south of the castle.", 120);
   assert.equal(h.stage(again), 22, "still 22 on the last line");
@@ -241,4 +245,5 @@ test("the meeting with Councillor Andrews: a logout part-way keeps stage 22, and
   assert.equal(h.stage(again), 24, "24 as the meeting ends");
   assert.deepEqual(at(again), [1615, 3669, 0], "left beside Andrews' spot (tick 4300)");
   released(again);
+  assert.match(journal(again), /I should find Commander Fullore outside Kourend Castle\./, "at 24 she waits outside");
 });

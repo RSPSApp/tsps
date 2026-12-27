@@ -1241,8 +1241,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
         returnToFullore(player, false);
         return true;
       }
-      // Ours: a meeting with Councillor Andrews cut short plays again from talking to her (the journal sends the
-      // player to her outside the castle).
+      // Ours: a meeting with Councillor Andrews cut short plays again from talking to her: at 22 she is the castle's
+      // Fullore (11117), where the journal sends the player.
       if (stage === STAGE_JUDGE_KILLED && !Scenes.get(player)) {
         event.handled = true;
         beginAndrews(player);
@@ -3510,12 +3510,23 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should speak to <col=800000>Martin Holt</col> at Kourend Castle.",
       ];
     }
-    if (stage >= STAGE_JUDGE_KILLED) {
+    if (stage >= STAGE_JUDGE_DEAD) {
       return [
         "<str>Hughes summoned the Judge of Yama, who killed her, and I</str>",
         "<str>defeated it on the Port Piscarilius docks.</str>",
         "",
         "I should find <col=800000>Commander Fullore</col> outside",
+        "<col=800000>Kourend Castle</col>.",
+      ];
+    }
+    // Ours: at 22 (the Judge dead, the meeting with Councillor Andrews not yet seen) Fullore is in the castle (the cache
+    // shows 11117 at 20-22 and the one south of the castle, 11120, only from 24).
+    if (stage >= STAGE_JUDGE_KILLED) {
+      return [
+        "<str>Hughes summoned the Judge of Yama, who killed her, and I</str>",
+        "<str>defeated it on the Port Piscarilius docks.</str>",
+        "",
+        "I should speak to <col=800000>Commander Fullore</col> in",
         "<col=800000>Kourend Castle</col>.",
       ];
     }

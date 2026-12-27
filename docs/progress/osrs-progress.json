@@ -41588,48 +41588,34 @@
             "searchHints": [
               "text:Shadow of the Storm"
             ],
-            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
+            "verifiedCommit": "1136d12326012ad44e889d4e76945af0934c5495",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Shadow of the Storm core flows, refusal/failure states, and logout/recovery edge cases."
+                "Press Escape, walk, use a teleport, die and log out during the escort, after the first ritual and during the summoning.",
+                "Fight Agrith-Naar from range and with another weapon, let recoil or poison take his last hitpoint, die to him and come back; note when he starts to walk, before and after a Telekinetic Grab, and whether he casts at 3 tiles.",
+                "Recruit Father Badden and Father Reen with no talk open afterwards, to time their arrivals, which no public recording settles.",
+                "Lose Silverlight, the Demonic tome, the sigil and the mould (dropped, banked, in a grave) and ask for each again, also with a full pack.",
+                "Talk to Father Reen without The Golem or Demon Slayer done.",
+                "Stand still in Uzer during the sandstorm for a few minutes, and note the 1-damage hits.",
+                "Open the quest journal at every stage and after completion.",
+                "Play it as a female character, for the chat heads of the lines that say \"her\" and \"she\".",
+                "Talk to the rug merchants at stages 90, 100 and 110."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
                 "audit": {
-                  "ref": "https://github.com/RSPSApp/tsps/pull/10230",
-                  "date": "2026-12-24"
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
                 },
                 "rsprox": [
                   {
@@ -41640,9 +41626,9 @@
                     "worldActivity": "normal world 509",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "\"Evil Dave escorts you into the demonic throne room.\" opens without a continue line (t2726) and nothing opens or closes in the chat until \"Master! This person wants to join us!\" takes its place (t2764)."
+                      "Varbit 1372's stages from Father Reen's start (t2442) to the second chant, with the helpers' varbits 1379-1382 and the player's own incantation in 1373-1377."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2715&to=2770"
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2394&to=4563"
                   },
                   {
                     "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
@@ -41652,27 +41638,214 @@
                     "worldActivity": "normal world 312",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The same box from t13132 to t13169."
+                      "The same stages and varbits from Badden's talk to completion (t14484)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=13125&to=13175"
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=12900&to=14484"
+                  },
+                  {
+                    "id": "rsprox.com:e188f12e1a404689a9a9a723708f8d32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Stage 124 as Agrith-Naar starts to fall (t295) and completion (t314)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=294&to=314"
+                  },
+                  {
+                    "id": "rsprox.com:7540d1398ade4e04aee69237b00be6fd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Father Reen's start in Al Kharid (t27455-27509) and Father Badden's first talk (t27579-27611)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7540d1398ade4e04aee69237b00be6fd/?from=27455&to=27611"
                   }
                 ],
                 "uncovered": [
-                  "Only the message box of the escort into the throne room was compared. The rest of the quest's talks, items, incantation and the fight with Agrith-Naar were not compared with a recording here.",
-                  "What a continue click does during the escort, and what happens to the box when the player is taken out of the room: no public recording.",
-                  "Live fades back in three or four ticks after the box and ours after two, so our escort is 36 ticks long."
-                ]
+                  "The refusal without The Golem and Demon Slayer, and a logout at any stage: no public recording.",
+                  "Client script 4871 at the start and at completion is shared by all quests and not sent.",
+                  "At stage 124 a player who has lost Darklight cannot finish: no public recording."
+                ],
+                "notes": "The stages and helper varbits take the recorded values on the recorded lines."
+              },
+              {
+                "id": "implement-dialogue-branches",
+                "name": "Implement dialogue branches",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest from Father Reen's start (t2394) to the second chant, with words, speaker, chat head and chat animation; Badden's \"Alright!\" (t4331) and the player's one line about the demon and the sword (t3277)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2394&to=4563"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same for the whole quest from Badden on; the empty row after Matthew's \"*gulp*\" (t14256). Together the two hold 139 different lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=12900&to=14484"
+                  },
+                  {
+                    "id": "3168",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-22",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clay golem in Uzer after the quest (varbit 1372 at 125): its regret with chat animation 611 (t1344) and the player's answer with 568 (t1346)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3168"
+                  }
+                ],
+                "uncovered": [
+                  "Lines none of these recordings holds follow the Wiki or main's own capture, which is not public, and keep the default chat animation: among them the lines that say \"her\" or \"she\" to a female character, the incantation in any other order, and a recorded line said in a talk with another NPC.",
+                  "What ends a talk, menu or box whose player is moved, teleports, is in a forced move, dies or gets another chat or a window over it is our choice.",
+                  "Father Reen, the kiln and Matthew also count a sword or tome in the grave, at Death's Office or in item retrieval, and the tome on the ground: our choice.",
+                  "Varbit 12393 (busy) spans parts of the recorded talks and is not sent.",
+                  "The rug merchants' storm lines at stages 90, 100 and 110 are on the Wiki only: searches of rsprox.com for those words found none, and they talk as usual.",
+                  "A Silverlight on the ground counts as lost, as before.",
+                  "Dyeing takes the ink or mushroom and the clothing from the slots they were used from: our choice where several are carried."
+                ],
+                "notes": "Every chatbox of the quest belongs to its player and is over when they are gone (server/plugins/quests/shadowofthestorm/Talk.ShadowOfTheStorm.js). The recorded chat animations are data in server/plugins/quests/data/shadow-of-the-storm-chatheads.json, by the NPC talked to, the speaker and the whole line."
+              },
+              {
+                "id": "implement-objectives-and-world-interactions",
+                "name": "Implement objectives and world interactions",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The escort: its box from t2726 to t2764, and Dave walking off south at t2776, gone at t2786.",
+                      "Denath calls the ritual by himself after Matthew's \"Thank goodness!\", as the player's open line closes (t3286-3298).",
+                      "The first ritual's end: Matthew, Jennifer and Patrick step in, Dave runs on his line, Eric and Tanya on Matthew's, each gone 10 ticks later (t4186-4222).",
+                      "Arrivals wait for an open talk: Badden asked at t4338 arrives as Reen's closes (t4376), Reen as the golem's does (t4418). The golem arrives 20 ticks after it is asked (t4465-4485)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2715&to=4468"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes: the escort (t13132-13191), the call (t13747-13758), the first ritual's end (t13845-13881), the arrivals (Badden t14064-14098, Reen t14098-14151, the golem t14193-14213).",
+                      "The second ritual, the summoning, and Matthew's death with sounds 156 and 398 (t14312).",
+                      "Agrith-Naar's fall: Darklight, song 379 and the first box at t14467, the second box a tick later, gone at t14472."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=13125&to=14472"
+                  },
+                  {
+                    "id": "rsprox.com:e188f12e1a404689a9a9a723708f8d32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Another weapon takes his last hitpoint: \"You can't kill Agrith-Naar except with Silverlight.\" a tick later, and he fights on (t267-268). He is given back 9 hitpoints: the boss bar has him at 0 at t267 and at 10 at t280 before any new hit, a blow of 11 ends him at t294, and he regains one every 20 ticks (t274 and t294 here). The Wiki says 12.",
+                      "Silverlight takes it: he falls at t295 and is gone at t300.",
+                      "He stands still from t13 to t22 with the player 5 to 15 tiles off. A pull cast at t14 from 15 tiles puts the player at 2720,4899, a tile east of his south-west one, at t23, and he goes after them: south-west on that tick, towards the tile they were taken from, then east (t24), south-east (t27), south (t28) and south-west (t30), with a cast at 4 tiles (t26). He strikes as the player steps beside him (t31-32) and neither walks nor casts while they stand on a corner (from t33; they step in again from t152). Fire Blast cast at t18 from 13 tiles hits at t26."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=13&to=300"
+                  }
+                ],
+                "uncovered": [
+                  "Clicks held in the escort, the first ritual's end and the summoning, and what a death, a move, a shove, a logout, another chat, a window or another feature's fade there leaves: our choice, no public recording. So are the waits of Denath's call, an arrival, Tanya's death and the Darklight boxes for a chat or window to close.",
+                  "The last hitpoint taken by recoil, poison or another player's blow (judged by the summoner's sword and place), and a player who dies with him: our choice. The message from too far away follows main's own capture and the Wiki; that he is given back 9 there too, as without Silverlight, is inferred from e188f12e.",
+                  "Not settled: Father Badden and Father Reen arrive after 32 and 22 ticks, one sample each in main's own capture. In both public recordings an open talk hides their own time, and 20, as for the golem, would fit as well.",
+                  "Not settled: whether the pull or the distance starts Agrith-Naar walking, a cast at 3 tiles, and later pulls. Without a pull he stands where he was summoned (e188f12e t13-22 and the Wiki); db1de8c7 has no pull and the player beside him throughout.",
+                  "Inferences of the fight: what he casts takes effect a tick for every 20 cycles of its projectile, rounded down (samples: the grab at 196 cycles after 9 ticks, Fire Blast at 176 after 8, both e188f12e, and nine at 56 after 2, db1de8c7); he casts at 32 tiles (the longest recorded is 15); after a pull he walks up without a cast within 2 tiles (one at 4, none at 2, nothing at 3); a grab answers every attack out of melee against Protect from Magic (the Wiki; one recorded, that player's prayers unknown).",
+                  "Whether he hits is main's roll from levels and equipment. Recorded: 10 of 25 Fire Blasts and 6 of 15 blows, for 1 to 10, the Wiki's most. The Wiki's 12 hitpoints given back are not followed: one recording, e188f12e t267-294, has 9.",
+                  "After a pull the server ends his fight for that tick and he turns on the player again a tick later; under him he tries one straight side at random a tick, and red X holds him there: main's rules, not recorded for him.",
+                  "His health bar stands at 0 at the unarmed last blow (e188f12e t267); ours may show 9 at once and was not checked in a client.",
+                  "Hits of 1 in Uzer during the sandstorm (6fda120d t4387, t4419, t4424, t4435) are not explained and not sent. One of them closes an open box.",
+                  "Falling rocks in the temple, a hit of 1 a tick after spotanim 271: after a climb down (6fda120d t4471 and db1de8c7 t14229, the rocks 2 and 13 ticks after it lands) and on a player who stayed below after the first climb was stopped (db1de8c7 t13997, t14002, t14032). Here they fall once after a climb down, 3 to 18 ticks after the click, and not on one who stays below.",
+                  "He regains a hitpoint every 20 ticks (e188f12e t194, t214, t234, t254, t274, t294, worked out from his boss bar and the hits on him; db1de8c7 has the same interval). Here he has the server's default of 100, as on main: the shared list of measured rates does not have him.",
+                  "Varbit 12393 (busy) and client script 5931 around the scenes (6fda120d t2776, db1de8c7 t13181) are not sent. The Fire Blast on Matthew sounds 155 for the player alone (db1de8c7 t14311); ours is an area sound. Live fades back in three or four ticks after the escort's box and ours after two.",
+                  "Matthew's bones are public with 299 ticks to go in the recordings; here they lie for the player alone first."
+                ],
+                "notes": "The escort, the first ritual, its end, the recruiting, the second ritual, the summoning and the kill follow the recordings' lines; what differs is listed."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e188f12e1a404689a9a9a723708f8d32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The two Darklight boxes, the skill menu, 10,000 XP in the chosen skill and the scroll (t314)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=295&to=324"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with completion at t14484: 1 Quest Point, 10,000 XP, Darklight, sigil 6748 at zoom 400 on 78,128, and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=14467&to=14487"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal at any stage and after completion: no public recording opens it.",
+                  "At completion live sends varp 456 to -50 and back to 0, and client scripts 5931 [4499, 0] and 4871 (e188f12e t314). They are not sent here."
+                ],
+                "notes": "The boxes, the menu, the reward and the scroll are as recorded."
               }
             ]
           }

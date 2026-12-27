@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: in the escort Evil Dave walks off south as Denath asks \"So you wish to join us?\" and is gone 10 ticks later, whichever line is up (rsprox.com 6fda120df59944eb819955286a075c63 t2776-2786, db1de8c79abf40dcbc4a6e81251646b3 t13181-13191). He used to stand there and vanish at a later line."
+}

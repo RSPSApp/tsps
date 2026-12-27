@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: after the first ritual Matthew, Jennifer and Patrick step in as they speak, Dave runs on \"I'm getting out of here!\" and Eric and Tanya on \"No, don't leave!\", each gone 10 ticks after setting off (rsprox.com 6fda120df59944eb819955286a075c63 t4186-4222, db1de8c79abf40dcbc4a6e81251646b3 t13845-13881). Dave, Eric and Tanya used to vanish with the last word of the chant. Matthew's death has its two sounds, 156 and 398 (db1de8c7 t14312)."
+}

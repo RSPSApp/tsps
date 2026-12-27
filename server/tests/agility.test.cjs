@@ -945,16 +945,15 @@ test("the Corsair Cove Resource Area rocks are climbed as recorded, both ways (r
   const WEST = 3; // ForceMovement direction 3 is exactmove angle 512
   const TOP = [2485, 2898, 0];
   const BOTTOM = [2489, 2898, 0];
-  for (const [gameval, id, at, option, from, to, message] of [
-    ["ds2_corsair_shortcut_bottom", 31758, [2488, 2898, 0], "Climb-up", BOTTOM, TOP, "You climb up the rocks."],
-    ["ds2_corsair_shortcut_top", 31759, [2486, 2898, 0], "Climb-down", TOP, BOTTOM, "You climb down the rocks."],
+  // `far`: a tile on the rock's own side that is nearer the other end, across the cliff.
+  for (const [gameval, id, at, option, from, to, message, far] of [
+    ["ds2_corsair_shortcut_bottom", 31758, [2488, 2898, 0], "Climb-up", BOTTOM, TOP, "You climb up the rocks.", [2486, 2909, 0]],
+    ["ds2_corsair_shortcut_top", 31759, [2486, 2898, 0], "Climb-down", TOP, BOTTOM, "You climb down the rocks.", [2487, 2884, 0]],
   ]) {
     const object = MapObjects.get(id, new Location(...at), null);
     assert.equal(object?.getDefinition().getActions()[0], option, `${gameval} is on the map at ${at}`);
     for (const tile of [from, to]) assert.equal(RegionManager.blocked(new Location(...tile), null), false, `${tile} is open floor`);
     const player = createPlayer(...from, 30);
-    const route = { player, object, objectId: id, clickType: 1, destination: null };
-    hooks.route.forEach(handler => handler(route));
     const log = [];
     const startTick = ticksPlayed;
     const stamp = (...entry) => log.push([ticksPlayed - startTick, ...entry]);
@@ -989,7 +988,11 @@ test("the Corsair Cove Resource Area rocks are climbed as recorded, both ways (r
     assert.equal(player.state.xp, 2, "2 Agility XP each way");
     assert.equal(player.state.renders, undefined, "no climbing walk");
     assert.equal(player.state.blocked, false, "landing releases movement");
-    assert.deepEqual(route.destination, { x: from[0], y: from[1], z: 0 }, "the player walks to the near end");
+    for (const start of [from, far, to]) {
+      const route = { player: createPlayer(...start, 30), object, objectId: id, clickType: 1, destination: null };
+      hooks.route.forEach(handler => handler(route));
+      assert.deepEqual(route.destination, { x: from[0], y: from[1], z: 0 }, `from ${start} the rock is climbed from its own side`);
+    }
     const low = createPlayer(...from, 29);
     operate(low, id, at);
     assert.deepEqual(tileOf(low), from, "29 Agility is not enough");

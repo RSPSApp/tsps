@@ -52,7 +52,7 @@
     {"name": "Catherby: Rock grapple", "level": 32, "x": 2865, "y": 3429, "z": 0, "shortcut": "Rocks (Catherby)"},
     {"name": "Catherby: Water obelisk grapple", "level": 36, "x": 2841, "y": 3433, "z": 0, "shortcut": "Crossbow Tree", "note": "the Catherby shore under the crossbow tree, where the grapple starts; the Wiki's pin is on the obelisk's island"},
     {"name": "Corsair cove: Rocks", "level": 10, "x": 2546, "y": 2871, "z": 0, "shortcut": "Rocks (Corsair Cove)"},
-    {"name": "Corsair cove: Resource area rocks", "level": 30, "x": 2485, "y": 2898, "z": 0, "shortcut": "Rocks (Corsair Cove Resource Area)", "note": "the nearest open floor to the Wiki's pin (2486,2898)"},
+    {"name": "Corsair cove: Resource area rocks", "level": 30, "x": 2485, "y": 2898, "z": 0, "shortcut": "Rocks (Corsair Cove Resource Area, up)", "note": "the nearest open floor to the Wiki's pin (2486,2898)"},
     {"name": "Corsair cove: Cave pillar jump", "level": 15, "x": 1981, "y": 8999, "z": 1, "shortcut": "Pillar (Corsair Cove Dungeon)"},
     {"name": "Gnome Stronghold: Rock climb", "level": 37, "x": 2486, "y": 3515, "z": 0, "shortcut": "Rocks (Tree Gnome Stronghold, up)"},
     {"name": "Eagles peak: Rocks", "level": 25, "x": 2322, "y": 3502, "z": 0, "shortcut": "Rocks (Eagles' Peak)"},

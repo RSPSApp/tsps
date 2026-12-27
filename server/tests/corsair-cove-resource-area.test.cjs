@@ -125,7 +125,7 @@ test('with permission the walk goes through, as rsprox 795 ticks 85-88 do', (t) 
   assert.equal(p.chats.length, 0);
 });
 
-test('a player inside without permission (up the Agility rocks) can still walk out south', (t) => {
+test('a player inside without permission can still walk out south', (t) => {
   const p = realPlayer(t, 2482, 2883);
   walk(p, 2481, 2874);
   assert.deepEqual(tile(p), [2481, 2874]);

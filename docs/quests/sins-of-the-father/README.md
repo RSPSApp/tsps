@@ -202,7 +202,7 @@ The door from the laboratories to the tunnels south of them (`myq3_lab_door_lock
   (38098/38099) on the tiles north of them, with `door_open` (62), and the player steps across that same tick. Two
   ticks later the door is back, without a sound. The clicked side always gets the `_l_open` leaf and the other one
   `_r_open`. Across to the north the player turns back to face the door on the next tick; to the south they don't turn
-  (one northward crossing is recorded, 395 tick 23403). Recordings, all normal worlds with quest varbit 138: local 1002418 (revision 241) ticks 4008-4016 and
+  (one northward crossing is recorded, 395 tick 23403). Recordings, all normal worlds with quest varbit 138: rsprox 241/900105 (revision 241) ticks 4008-4016 and
   14947-14950; rsprox.net 395 (231) ticks 23338-23346, 23400-23404 (from the south) and 23423-23426; 1636 (226) ticks
   4990-4996.
 - **Damaged:** "The door is damaged and can't be opened." in a messagebox, the tick after the player reaches it:

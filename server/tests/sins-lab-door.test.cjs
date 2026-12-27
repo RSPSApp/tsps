@@ -3,7 +3,7 @@
 // The Meiyerditch Laboratories' double door (myq3_lab_door_locked_l/_r at 3629-3630,9680), through the real plugins,
 // cache, map, packets and World turns.
 //
-// Opening (local 1002418 ticks 4008-4016 and 14947-14950, rsprox.net 395 ticks 23338-23426, 1636 ticks 4990-4996): the tick
+// Opening (rsprox 241/900105 ticks 4008-4016 and 14947-14950, rsprox.net 395 ticks 23338-23426, 1636 ticks 4990-4996): the tick
 // after the player reaches it inviswall stands in both doorway tiles and the open leaves on the tiles north, with sound
 // 62, and the player steps across that same tick; two ticks later the door is back. The clicked side gets _l_open.
 // Across to the north the player turns back to the door a tick later (395 tick 23403); to the south they don't turn.

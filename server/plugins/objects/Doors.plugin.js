@@ -1227,7 +1227,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 67,
     }),
     // The Meiyerditch Laboratories' double door (myq3_lab_door_locked_l/_r 17911/17912), the user's rev 241 recording
-    // local 1002418 ticks 4008-4016 and 14947-14950, rsprox.net 395 (rev 231) ticks 23338-23346 (out), 23400-23404 (in)
+    // rsprox 241/900105 ticks 4008-4016 and 14947-14950, rsprox.net 395 (rev 231) ticks 23338-23346 (out), 23400-23404 (in)
     // and 23423-23426, 1636 (rev 226) ticks 4990-4996: the tick after the player reaches it, Open puts inviswall on both
     // doorway tiles and the open leaves on the tiles north, door_open (62), the player steps across in the same tick and
     // the door is back two ticks later. The clicked leaf's side always gets the _l_open leaf, the other one _r_open.

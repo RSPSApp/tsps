@@ -87,6 +87,12 @@ const DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS = [new Boundary(2688, 2751, 5184, 5247, 
 // The genie's cavern under the crevice west of Nardah (Wiki, Light source: "The genie's cavern west of Nardah"): the whole
 // cave, from the rope's foot at 3374,9305 to the genie at 3371,9320.
 const GENIE_CAVERN_BOUNDS = [new Boundary(3360, 3383, 9296, 9327, 0)];
+// The Lost Tribe tunnel maze and the Dorgeshuun mine under Lumbridge: rsprox.com 30e858e7 (rev 243) sets darkness_level 2
+// with a lit candle on entering the tunnel (tick 2995) and keeps it through the mine (3504-3706); rsprox.net rec 3182
+// (rev 232) sets 3 there without a light (tick 1178) and the insect warning (1193). Ours: the rectangle is Quest Helper's
+// tunnel and mine zones; the castle cellar (x <= 3219) and the swamp caves (y <= 9600) stay outside it. No fire: rec 3182's
+// player had built the Lumbridge swamp fire (my2arm_fire_lumb 1) and still got level 3 in the tunnel.
+const LOST_TRIBE_TUNNEL_BOUNDS = [new Boundary(3221, 3327, 9601, 9663, 0)];
 // Sophanem Dungeon (Wiki, Light sources: "Light source required"; Sophanem: it "requires a light source to traverse"),
 // as rsprox 3015 and 3016 (rev 231) keep darkness_level set in it: the maze, map square (33,68) plane 2 (the bank's
 // ladder lands at 2166,4409); the giant scarab's cavern, (35,67) plane 0; and the level the scarab traps drop to,
@@ -137,6 +143,7 @@ const DARK_AREAS = [
   { name: "Mos Le'Harmless Cave", bounds: MOS_LE_HARMLESS_CAVE_BOUNDS, fireVarbit: "my2arm_fire_horrors" },
   { name: "Dorgesh-Kaan South Dungeon", bounds: DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS },
   { name: "Genie's cavern", bounds: GENIE_CAVERN_BOUNDS },
+  { name: "Lost Tribe tunnel", bounds: LOST_TRIBE_TUNNEL_BOUNDS },
   { name: "Sophanem Dungeon", bounds: SOPHANEM_DUNGEON_BOUNDS },
 ];
 
@@ -382,7 +389,7 @@ function createDarkArea(api, dark) {
 
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah and the Sophanem Dungeon dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah, the Sophanem Dungeon and the Lost Tribe tunnel and mine dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
   darkAreaAt,
   canSee,

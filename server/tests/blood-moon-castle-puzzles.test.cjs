@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/blood-moon-castle-puzzles.test.cjs
 //
 // The Blood Moon Rises: the lab refiner and basin, the chapel basins, and the clicks live answers with a recorded line
-// (rsprox 4288 lines 63143, 156466-159170, 165822, 168266, 180372-180420; other-submissions/Blood_moon_rises_p1.txt
-// lines 40712-40843, 81738-82070). Real quest plugins, player, cache and map; no client ran.
+// (rsprox 4288 ticks 4683, 14029-14270, 14760, 14901, 15701-15704; other-submissions/Blood_moon_rises_p1.txt
+// ticks 2447-2464, 5720-5744, 6085-6129; rsprox 226/1636 ticks 5137-5147). Real quest plugins, player, cache and map; no client ran.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -77,16 +77,20 @@ test("the refiner's Inspect reads its two slots", async (t) => {
     "The equipment here looks to be for refining chemicals. There are two slots that you can presumably put things into.");
 });
 
-test("each chapel basin fills its own varbit; a potion on another basin is not taken", async (t) => {
-  const f = castleActor(t, [2383, 7390, 0], [BLOOD_POTION, SMOKE, ICE, SHADOW]);
+test("each chapel basin fills its own varbit; a potion on another or a filled basin is not taken", async (t) => {
+  const f = castleActor(t, [2383, 7390, 0], [BLOOD_POTION, BLOOD_POTION, SMOKE, ICE, SHADOW]);
   assert.equal(await use(f, BLOOD_POTION, 61702, [2380, 7384]), undefined, "no made-up refusal");
-  assert.equal(f.player.getInventory().getAmount(BLOOD_POTION), 1, "the potion stays in the bag");
+  assert.equal(f.player.getInventory().getAmount(BLOOD_POTION), 2, "the potion stays in the bag");
   assert.equal(await use(f, BLOOD_POTION, 61704, [2380, 7389]), "You pour the potion into the basin and hear a click as you do so.");
   await use(f, SMOKE, 61702, [2380, 7384]);
   await use(f, ICE, 61705, [2387, 7384]);
   assert.equal(await use(f, SHADOW, 61703, [2387, 7389]),
     "You pour the potion into the basin and hear a click come from the nearby altar as you do so.");
   assert.deepEqual([15529, 15527, 15530, 15528].map((id) => varbits(f, id)), [[1], [1], [1], [1]]);
+  const before = f.messages.length;
+  assert.equal(await use(f, BLOOD_POTION, 61704, [2380, 7389]), undefined);
+  assert.equal(f.player.getInventory().getAmount(BLOOD_POTION), 1, "a filled basin takes no second potion");
+  assert.ok(f.messages.slice(before).some((m) => m.text === "Nothing interesting happens."), "the engine's default answer");
 });
 
 test("Ranis's cracked wall reads its crack while unbroken", async (t) => {
@@ -123,8 +127,15 @@ test("the Sangvesti door, bookshelf and chapel altar answer with the recorded li
   assert.ok(altar.animations.some((a) => a.id === 645));
 });
 
+const wallActor = (t, pickaxe, mining) => {
+  const f = h.actor(t, { at: [3536, 9768, 0], items: [pickaxe] });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.MINING, mining);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.MINING, mining, false);
+  return f;
+};
+
 test("a pickaxe clears the strange wall's rubble for good; the cave then needs 93 Agility", async (t) => {
-  const f = h.actor(t, { at: [3536, 9768, 0], items: [h.core.ItemIdentifiers.BRONZE_PICKAXE] });
+  const f = wallActor(t, h.core.ItemIdentifiers.BRONZE_PICKAXE, 86); // p1's Mining
   await h.clickObject(f, 43840, [3535, 9768]);
   assert.equal(h.shown(f).text, "A strange wall which appears to have rubble blocking it, perhaps it can be cleared away?");
   await h.continueLine(f);
@@ -139,4 +150,24 @@ test("a pickaxe clears the strange wall's rubble for good; the cave then needs 9
   await h.continueLine(f);
   await h.clickObject(f, 43840, [3535, 9768]);
   assert.equal(h.shown(f).text, "You need an Agility level of 93 to do that.");
+});
+
+test("the strange wall needs 78 Mining to swing at it (the Wiki)", async (t) => {
+  const f = wallActor(t, h.core.ItemIdentifiers.RUNE_PICKAXE, 77);
+  await h.clickObject(f, 43840, [3535, 9768]);
+  assert.equal(h.shown(f).text, "A strange wall which appears to have rubble blocking it, perhaps it can be cleared away?");
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null, "no question below 78 Mining");
+  h.ticks(f, 10);
+  assert.deepEqual(varbits(f, 13719), []);
+  assert.ok(!f.messages.some((m) => m.text === "You swing your pick at the wall."));
+});
+
+test("the infernal pickaxe swings at the strange wall with its wall animation", async (t) => {
+  const f = wallActor(t, h.core.ItemIdentifiers.INFERNAL_PICKAXE, 99);
+  await h.clickObject(f, 43840, [3535, 9768]);
+  await h.continueLine(f);
+  await h.choose(f, "Yes");
+  // rsprox_transcripts/226/1636.txt tick 5140 (members world): human_mining_infernal_pickaxe_wall.
+  assert.ok(f.animations.some((a) => a.id === 4481), JSON.stringify(f.animations));
 });

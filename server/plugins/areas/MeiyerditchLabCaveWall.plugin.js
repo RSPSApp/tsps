@@ -3,7 +3,8 @@
  * 3535,9768): rubble a pickaxe clears to reveal a cave, kept per player in myq5_lab_sc_unlocked (13719), whose
  * multiloc turns the Strange Wall (Inspect) into a Cave (Enter).
  *
- * Recorded (other-submissions/Blood_moon_rises_p1.txt ticks 2447-2464, a bronze pickaxe):
+ * Recorded (other-submissions/Blood_moon_rises_p1.txt, rev 241 members world, ticks 2447-2464: a bronze pickaxe,
+ * Mining 86, Agility 77; rsprox_transcripts/226/1636.txt ticks 5137-5147, members world: an infernal pickaxe, Mining 99):
  * - Inspect: the box "A strange wall which appears to have rubble blocking it, perhaps it can be cleared away?", then on
  *   Continue "Would you like to swing your pick at this wall?" Yes/No.
  * - Yes: "You swing your pick at the wall." in chat with the pickaxe's wall-mining animation; seven ticks later 13719 = 1,
@@ -12,8 +13,10 @@
  *   Laboratories advanced shortcut).
  * The later recordings of that account log in with 13719 = 1 (p2-p5), so it stays.
  *
- * Ours: without a pickaxe the wall's box shows and no question follows; walking off before the seventh tick leaves the
- * rubble. The cave's way through at 93 Agility is not recorded and is left to other handlers.
+ * The Wiki (Meiyerditch Laboratories) asks for 78 Mining with the pickaxe the first time; both recordings are above it.
+ *
+ * Ours: without a pickaxe, or below 78 Mining, the wall's box shows and no question follows (no refusal is recorded);
+ * walking off before the seventh tick leaves the rubble. The cave's way through at 93 Agility is not recorded and is left to other handlers.
  */
 const { wallAnimation } = require("./motherlode/Veins.MotherlodeMine");
 
@@ -23,6 +26,7 @@ const WALL_IDS = new Set([43840, 43760, 43761]); // the parent, Strange Wall (bl
 const WALL_TILE = Object.freeze({ x: 3535, y: 9768, z: 0 });
 const REVEAL_TICKS = 7;
 const AGILITY_LEVEL = 93;
+const MINING_LEVEL = 78;
 const TEXT = Object.freeze({
   inspect: "A strange wall which appears to have rubble blocking it, perhaps it can be cleared away?",
   question: "Would you like to swing your pick at this wall?",
@@ -55,9 +59,11 @@ function after(ticks, action) {
   })());
 }
 
+const canSwing = (player) => player.getSkillManager().getCurrentLevel(core.Skill.MINING) >= MINING_LEVEL;
+
 function swing(player) {
   const pickaxe = bestPickaxe(player);
-  if (!pickaxe || unlocked(player)) return;
+  if (!pickaxe || !canSwing(player) || unlocked(player)) return;
   const start = player.getLocation().clone();
   player.performAnimation(wallAnimation(pickaxe));
   player.sendMessage(TEXT.swing);
@@ -82,7 +88,7 @@ function wall(event) {
   }
   event.handled = true;
   box(player, TEXT.inspect, () => {
-    if (!bestPickaxe(player)) return;
+    if (!bestPickaxe(player) || !canSwing(player)) return;
     api.sendMultiChatboxPrompt(player, TEXT.question, "Yes", () => swing(player), "No", () => {});
   });
 }
@@ -93,9 +99,9 @@ function login({ player }) {
 
 module.exports = {
   name: "MeiyerditchLabCaveWall",
-  description: "The rubble-blocked strange wall beneath the Meiyerditch Laboratories: a pickaxe reveals the cave for good, which needs 93 Agility.",
+  description: "The rubble-blocked strange wall beneath the Meiyerditch Laboratories: a pickaxe and 78 Mining reveal the cave for good, which needs 93 Agility.",
   members: true,
-  _test: { UNLOCKED_ATTRIBUTE, UNLOCKED_VARBIT, WALL_TILE, REVEAL_TICKS, TEXT },
+  _test: { UNLOCKED_ATTRIBUTE, UNLOCKED_VARBIT, WALL_TILE, REVEAL_TICKS, MINING_LEVEL, TEXT },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

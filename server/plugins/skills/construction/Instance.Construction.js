@@ -84,7 +84,7 @@ class PlayerHouseInstance extends PrivateArea {
   pluginName = "Construction";
   owner = null;
   buildingMode = false;
-  /** Lit chapel lamps: furniture to the cycle it goes out at (Infinity for torches and candlesticks). */
+  /** Lit chapel lamps: furniture to the cycle it goes out at. */
   litBurners = new Map();
   static templateObjects = new Map();
   roomDoors = [];
@@ -526,7 +526,10 @@ class PlayerHouseInstance extends PrivateArea {
   /** Replays the current saved layout after a room edit. */
   rebuild(player, buildingMode) {
     this.buildingMode = buildingMode;
-    if (buildingMode) require("./Fireplaces.Construction").extinguishForBuildingMode(this);
+    if (buildingMode) {
+      require("./Fireplaces.Construction").extinguishForBuildingMode(this);
+      require("./Altars.Construction").extinguishTorches(this);
+    }
     Trophies.refreshDisplays(this);
     // Remove old solid doors before the new scene installs its construction hotspots.
     if (buildingMode) this.refreshDoors();

@@ -9,8 +9,10 @@
  *   kill, the quest's scenes) closes it on the tick it opens; it opens again once the overlay has
  *   gone, if the player is still in Neypotzli (live: that tick or the next, 1-4 ticks after the move).
  * - Leaving Neypotzli any other way (a teleport, a death) closes it on the tick of the move.
- * - A login in Neypotzli opens it (rec 228/02287 tick 9, as the game screen comes up). Ours: a tick
- *   after the login.
+ * - A login in Neypotzli opens it (rec 228/02287 tick 6, line 3079, as the game screen comes up). Ours: a
+ *   tick after the login.
+ * - Teumo's basement under Cam Torum lies inside the caverns' bounds but has no HUD (rec 232/03128: stage
+ *   36, into the basement at tick 1403 without it), so the HUD's area leaves it out (data `neypotzli.notHud`).
  */
 const Camps = require("./Camps.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
@@ -31,6 +33,13 @@ function allowed(player) {
   return during.open === true;
 }
 
+/** Neypotzli, less the rooms inside its bounds that show no HUD. */
+function inHudArea(location) {
+  if (!Camps.inNeypotzli(location)) return false;
+  return !Common.data.neypotzli.notHud.some(({ x, y, z }) =>
+    location.getZ() === z && location.getX() >= x[0] && location.getX() <= x[1] && location.getY() >= y[0] && location.getY() <= y[1]);
+}
+
 /** Opens or closes the HUD for where the player stands; true while an overlay holds it back. */
 function settle(player, location = player.getLocation()) {
   if (!player.isRegistered()) return false;
@@ -38,7 +47,7 @@ function settle(player, location = player.getLocation()) {
     Common.closeHud(player);
     return false;
   }
-  if (!Camps.inNeypotzli(location) || !allowed(player)) {
+  if (!inHudArea(location) || !allowed(player)) {
     Common.closeHud(player);
     return false;
   }

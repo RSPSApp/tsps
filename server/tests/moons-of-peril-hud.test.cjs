@@ -4,8 +4,9 @@
 // Real Player, PlayerSession and ClientConnection, the real plugins and map, NPC/object/item packets;
 // each tick runs in World.process order. No client ran.
 // - The HUD opens at the glyph line (stage 28, tick 2256), closes for a tunnel's fade, and opens
-//   again on arrival (ticks 2408-2412); it stays shut before 28, outside Neypotzli, after leaving,
-//   and across a login it opens in Neypotzli (rec 228/02287 tick 9).
+//   again on arrival (ticks 2408-2412); it stays shut before 28, outside Neypotzli, in Teumo's basement
+//   (rec 232/03128 tick 1403), after leaving, and across a login it opens in Neypotzli (rec 228/02287
+//   tick 6, line 3079).
 // - At that line Eyatlalli casts (10997) and her glyph (13407) rises on the player's tile, sinks
 //   eight ticks on and is gone the tick after (ticks 2256-2265); the "remind me" option draws it too
 //   (the Wiki: she creates a glyph where the player stands; no recording asks).
@@ -41,7 +42,7 @@ before(async () => {
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
-  for (const [x, y] of [[1445, 9636], [1441, 9637], [1513, 9596], [1526, 9672], [1390, 9630]]) core.RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [[1445, 9636], [1441, 9637], [1513, 9596], [1526, 9672], [1390, 9630], [1467, 9573]]) core.RegionManager.loadMapFiles(x, y);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -209,7 +210,7 @@ test("a tunnel closes the HUD for its fade and opens it on arrival (rec 1693 tic
   assert.equal(hudOpen(f), false, "leaving Neypotzli closes it (rec 1693 tick 3633)");
 });
 
-test("a login in Neypotzli opens the HUD; before 28 it stays shut (rec 228/02287 tick 9)", async (t) => {
+test("a login in Neypotzli opens the HUD; before 28 it stays shut (rec 228/02287 tick 6, line 3079)", async (t) => {
   const done = actor(t, [1390, 9709, 0]);
   quest().setStage(done.player, 36);
   PM.emitPlayerLogin({ player: done.player, username: done.player.getUsername() });
@@ -220,6 +221,20 @@ test("a login in Neypotzli opens the HUD; before 28 it stays shut (rec 228/02287
   PM.emitPlayerLogin({ player: early.player, username: early.player.getUsername() });
   ticks(early, 3);
   assert.equal(hudOpen(early), false, "closed before the glyph line");
+});
+
+test("Teumo's basement under Cam Torum, inside the caverns' bounds, shows no HUD (rec 232/03128 tick 1403)", async (t) => {
+  const walker = actor(t, [1466, 9572, 1]);
+  quest().setStage(walker.player, 36);
+  ticks(walker, 1);
+  walker.player.moveTo(new core.Location(1467, 9573, 0));
+  ticks(walker, 3);
+  assert.equal(hudOpen(walker), false, "down Teumo's stairs: no HUD (3128 has none from tick 1403 to 1672)");
+  const login = actor(t, [1468, 9572, 0]);
+  quest().setStage(login.player, 36);
+  PM.emitPlayerLogin({ player: login.player, username: login.player.getUsername() });
+  ticks(login, 3);
+  assert.equal(hudOpen(login), false, "nor on a login there");
 });
 
 test("the knife cuts the tail off the lizard as it cuts the scales (rec 1693 ticks 2095, 2180)", async (t) => {

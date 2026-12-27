@@ -54,6 +54,10 @@
       { "x": [1408, 1471], "y": [9600, 9663], "z": 1 }
     ],
     "$bounds": "The caverns (plane 0) and the antechamber (plane 1); Cam Torum is outside them",
+    "notHud": [
+      { "x": [1462, 1473], "y": [9563, 9575], "z": 0 }
+    ],
+    "$notHud": "Inside the caverns' bounds but no HUD: Teumo's basement under Cam Torum (its walls in the cache run x 1462-1473, y 9563-9575; stairs up at 1468,9573). Rec 3128 (rev 232, world 367) is at stage 36 from tick 0 and enters the basement at tick 1403 without the HUD; its first HUD open is at 1672 in Neypotzli",
     "fizzle": "The resources from Neypotzli fizzle to dust as they are severed from its magic.",
     "resources": ["RAW_BREAM", "COOKED_BREAM", "RAW_MOSS_LIZARD", "COOKED_MOSS_LIZARD", "MOONLIGHT_GRUB", "MOONLIGHT_GRUB_PASTE", "SULPHUROUS_ESSENCE"],
     "potions": ["MOONLIGHT_POTION_4_", "MOONLIGHT_POTION_3_", "MOONLIGHT_POTION_2_", "MOONLIGHT_POTION_1_"],

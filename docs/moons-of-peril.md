@@ -674,7 +674,9 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
 Closed (recs 1693, 2278, 2282, 2287): the Neypotzli HUD (869) is open all over Neypotzli from the
 glyph line (28) on, quest done included; a fade or the portal overlay closes it, it opens again
 once the overlay has gone (that tick or the next, 1-4 ticks after the move), and leaving Neypotzli
-closes it. At the glyph line Eyatlalli casts (10997) and a glyph (`pmoon_boss_overlay_new`, 13407)
+closes it. Teumo's basement under Cam Torum lies inside the caverns' bounds but has no HUD (rec 3128,
+rev 232: stage 36, into the basement at tick 1403 without it; the HUD's area is `neypotzli.notHud`).
+A login in Neypotzli opens it (rec 2287 tick 6). At the glyph line Eyatlalli casts (10997) and a glyph (`pmoon_boss_overlay_new`, 13407)
 rises on the player's tile facing south, sinks eight ticks on (10983) and is gone the tick after
 (rise 10981). Ours: asking "Could you remind me what your glyphs look like?" draws the same glyph,
 and the HUD is settled a tick after login.

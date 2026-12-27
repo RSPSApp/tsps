@@ -69,9 +69,18 @@ More from the same recordings:
 
 No capture holds a permission edit, ban, kick, mute, rename or title edit. Those follow the cache's
 scripts and the Wiki: `ACTIVECLANCHANNEL_KICKUSER` and friends now send `CLAN_CHANNEL_ACTION`, and
-Rank Titles has the client pass varps 3023-3027 (`clan_editing_0-4`, which mirror settings 1-5) to
-the server as the screen's scripts change them. All their refusals and prompts are ours. Ranks 96-104
-and 124 keep their default titles: their settings have no `clan_editing` varp in the dump.
+Rank Titles has the client pass varps 3023-3027 (`clan_editing_0-4`, which mirror settings 1-5) and
+733, 736 and 737 (settings 102-104, ranks 96-124) to the server as the screen's scripts change them.
+Script 4311, which `clans_ranktitles` (695) runs on load, offers a drag and the Save button only
+while varbit 12200 (`clan_editing_permitted`) is 1; otherwise Save is the grey `---`. Opening Rank
+Titles sets that varbit from the Edit rank titles permission (setting 16, Administrator by default:
+[Clan Settings](https://oldschool.runescape.wiki/w/Clan_Settings)). A member below that rank still
+opens the screen, read-only, as Hall settings does. The Wiki and the
+[2021 clans guide](https://oldschool.runescape.wiki/w/Update:A_Guide_to_the_Clans_System) say titles
+are dragged onto a rank, swapped between ranks, and kept with Save; Guest, Administrator, Deputy
+Owner and Owner cannot be renamed. All refusal lines are ours: no capture has them. The default
+title pack of a new clan is not in the archive or on the Wiki, so it is not guessed here. Rank 0
+stays Recruit (enum 3797 index 24), which script 4302 reads from setting 1 bits 0-9.
 
 ## How tsps carries it
 
@@ -163,6 +172,8 @@ Built:
 - Hall settings (692): lock and player cap, enforced at the portal; the theme is saved. The Home World
   toggle saves nothing, since tsps has one world.
 - Rank Titles for every rank: ranks 96-124 use varps 733, 736 and 737, shared with a quest's names.
+  Opening the screen sets varbit 12200 from Edit rank titles, so the cache's script lets an
+  authorised member drag a title and press Save.
 
 These screens have no recording anywhere in the archive, so all of it is from the cache's scripts.
 

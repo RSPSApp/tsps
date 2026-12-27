@@ -1198,6 +1198,7 @@ test('titles open from the settings, take the client\'s edits, and save', () => 
   const { owner, clan } = clanOfThree();
   clickGroup(owner, 690, 24);
   assert.equal(owner.mounted.at(-1), 695);
+  assert.equal(owner.varbits.get(12200), 1, 'script 4311 drags and saves only while clan_editing_permitted is 1');
   assert.equal(owner.configs.get(3023), 24, 'Recruit as rank 0');
   const edit = { player: owner, varpId: 3023, value: 25, handled: false };
   hooks.custom.get('player:varp-transmit')(edit);
@@ -1208,6 +1209,28 @@ test('titles open from the settings, take the client\'s edits, and save', () => 
   const other = { player: owner, varpId: 3023, value: 30, handled: false };
   hooks.custom.get('player:varp-transmit')(other);
   assert.equal(other.handled, false, 'no longer editing');
+});
+
+test('a member below Edit rank titles opens Rank Titles read-only', () => {
+  const { member, clan } = clanOfThree();
+  clickGroup(member, 690, 24);
+  assert.equal(member.mounted.at(-1), 695);
+  assert.equal(member.varbits.get(12200), 0);
+  const before = CoreClans().titleSetting(clan, 1);
+  hooks.custom.get('player:varp-transmit')({ player: member, varpId: 3023, value: 25, handled: false });
+  clickGroup(member, 695, 14);
+  assert.match(member.messages.at(-1), /high enough rank to edit the rank titles/);
+  assert.equal(CoreClans().titleSetting(clan, 1), before);
+});
+
+test('opening Rank Titles writes clan_editing_permitted even when it was left set', () => {
+  const { owner, member } = clanOfThree();
+  member.varbits.set(12200, 1);
+  clickGroup(member, 690, 24);
+  assert.equal(member.varbits.get(12200), 0, 'a member below Edit rank titles');
+  owner.varbits.set(12200, 0);
+  clickGroup(owner, 690, 24);
+  assert.equal(owner.varbits.get(12200), 1);
 });
 
 test('titles Cancel (695:13, rev 241 clans_ranktitles:cancel) throws the edits away', () => {

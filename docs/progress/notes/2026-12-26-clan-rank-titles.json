@@ -1,0 +1,9 @@
+{
+  "item": "Social & multiplayer/Clan system",
+  "note": "2026-12-26, branch cursor/clan-rank-titles-ace1: Rank Titles (interface 695) sets varbit 12200 clan_editing_permitted from the Edit rank titles permission before the screen opens. Cache script 4311 offers a title drag and Save only while that varbit is 1; a member below the permission opens the screen read-only. No public RSProx recording opens interface 695 or edits a title. The drag, swap and Save behaviour is the Wiki's Clan Settings page and the 2021 clans guide. The default title pack of a new clan is not recorded and is not guessed. Tests: clans.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/clans/Management.Clans.js",
+    "server/tests/clans.test.cjs",
+    "server/docs/clans.md"
+  ]
+}

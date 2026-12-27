@@ -1,7 +1,8 @@
 /**
  * The screens behind clan Settings: Members (693), Permissions (706), Bans (689) and Rank Titles
- * (695), and what they change. rsprox 2778, 2896 and 3086 show opening them and setting a rank; the
- * other edits have no capture, so they follow the cache's scripts and the Wiki (docs/clans.md).
+ * (695), and what they change. rsprox 2778, 2896 and 3086 show opening Members and setting a rank.
+ * No capture opens Rank Titles; dragging needs varbit 12200, which script 4311 reads, and the Wiki
+ * describes the drag, the swap and Save (docs/clans.md).
  */
 
 const Core = require("./Core.Clans");
@@ -49,6 +50,8 @@ const MAX_BANS = 100; // Wiki: Clan Settings
 const TITLES_GROUP = 695;
 const TITLES_CANCEL = 13;
 const TITLES_SAVE = 14;
+/** clan_editing_permitted. Script 4311 offers a drag and Save only while this is 1. */
+const EDITING_PERMITTED_VARBIT = 12200;
 /** clan_editing_0-4 mirror settings 1-5, bit for bit, while the screen edits them (scripts 4305, 4302). */
 const TITLE_VARPS = [
   [3023, 1],
@@ -337,9 +340,16 @@ function clickBans(player, clan, event) {
 
 const titleEdits = new WeakMap();
 
+function canEditTitles(player, clan) {
+  const own = memberFor(clan, player);
+  return !!own && own.rank >= Core.permissionRank(clan, Core.SETTING_TITLES);
+}
+
 function openTitles(player, clan) {
   const sender = player.getPacketSender();
   const edits = new Map();
+  // Script 4311 reads this on load: 1 lets titles be dragged and turns Save on, 0 leaves the screen read-only.
+  sender.sendVarbit(EDITING_PERMITTED_VARBIT, canEditTitles(player, clan) ? 1 : 0);
   for (const [varp, setting] of TITLE_VARPS) {
     const value = Core.titleSetting(clan, setting);
     edits.set(varp, value);

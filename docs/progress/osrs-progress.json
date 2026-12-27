@@ -62347,64 +62347,278 @@
             "searchHints": [
               "text:Legends' Quest"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e883378eaa995e90d3f2e34b7d29c86aba99116b",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Legends' Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to the guards without the requirements, and answer \"No.\" at the start.",
+                "At stages 7 and 8, ask Gujuo about pure water both before and after Ungadulu has said \"Vacu\", and note his menus and the line on which the vessel's stage comes.",
+                "Ask Echned for a replacement while a dagger is stored outside the backpack.",
+                "Leave Radimus after the fourth training claim before his last line, and talk to him again.",
+                "Press Escape, walk, click the run orb and teleport during a line, a menu and an item box of the quest, and open the bank over one.",
+                "Lose the notes, the bullroarer, the binding book, the crystals, the totem and the gilded totem, and ask for each again.",
+                "Fail to map, to crawl through the crevice, to bless the bowl and to plant a seed."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:827919fbaf5a48eebdce9056b9ef46e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 139 to 4 (t845), 5 (t961), 6 (t1140), 7 (t1193), 8 (t1385), 11 (t4903), 12 (t5014), 13 (t5491), 14 (t5514) and 15 (t5594)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/?from=840&to=5600"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 139 to 10 (t3752), 16 (t6294), 17 (t6854), 18 (t6904) and 19 (t6936)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=3750&to=6940"
+                  },
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 139 to 20 (t1041), 22 (t1710), 25 (t1727), 30 (t2147), 32 (t2186), 35 (t2737), 40 (t2762), 45 (t2786), 50 (t2908), 55 to 70 (t2960-2995) and 75 (t3004)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1040&to=3005"
+                  },
+                  {
+                    "id": "rsprox.com:fee5a648763d4daea789d7ce11f51742",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 302",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Stage 1 at t461, 5 at t1689, 6 at t1756, 7 at t1855 and 8 at t1983. Gujuo offers Sorry for bothering you at t1935."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fee5a648763d4daea789d7ce11f51742/?from=460&to=1983"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "827919fb / fee5a648 ask where the pool is at t1346/1951, hear ‘But be careful! The water contains special properties which will only be retained if it's stored in a blessed vessel made from the metal of the sun.’ at t1355/1958 and reach 8 on Continue after ‘Here, this is what the vessel should look like... I hope that helps.’ at t1385/1983. Main and this branch instead advance on ‘The water contains special properties, but they will only be retained if it's stored in a blessed vessel made from the metal of the sun. It's no easy task, but I'm sure an adventurer like you could manage it.’ The route discriminator is unknown.",
+                  "No public recording found has the requirements' refusal or \"No.\"."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "Varp 139 uses the recorded stage values. The stage 8 trigger differs."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:827919fbaf5a48eebdce9056b9ef46e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Gujuo farewells t961, 5250 and 5664, menus t1333 and 3691, germination t5210-5236 and dried pool t5572-5576."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/?from=961&to=5664"
+                  },
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Radimus between two training claims: \"Hello again! Would you like to continue with your training?\" and the Yes/No (t8632-8637, t8656-8660, t8679-8683); talked to with his last line up, the quest ends (t8700).",
+                      "Attack on Viyeldi changes weapon 746 to 747 at t6852, with messages through t6866. Glowing dagger in pack slot 2 at t7148, Echned t7181/7193, Continue t7198 and removal t7199."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=6852&to=8700"
+                  },
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Echned Zekin takes the glowing dagger from the hand as his last line is continued; \"A terrible fear comes over you...\" opens Nezikchened's lines (t1342-1356).",
+                      "Viyeldi Attack t1174-1188, equipped slot 3 clears at Echned t1356, Gujuo herb farewell t2796."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1174&to=2796"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Blessing, stage 8 menu t3719 and dried pool t4931-4935."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=3690&to=4935"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A jungle forester copies the map and hands over the bullroarer."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=20515&to=20555"
+                  },
+                  {
+                    "id": "rsprox.com:fee5a648763d4daea789d7ce11f51742",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 302",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Stage 1 at t461, 5 at t1689, 6 at t1756, 7 at t1855 and 8 at t1983. Gujuo offers Sorry for bothering you at t1935."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fee5a648763d4daea789d7ce11f51742/?from=460&to=1983"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Stage 7 in 827919fb t1333 and fee5a648 t1935, and stage 8 in 827919fb t3691 and 189a3dd8 t3719 show ‘Sorry for bothering you.’ Main and this branch offer ‘Ungadulu called me a 'Vacu'’ instead. Even ‘Hurry, Vacu’ at t1231/1892 precedes the alternate menu. The trigger is unknown, so the existing route stays.",
+                  "Interruption handling and repeating the final line on a fresh stage 70 talk are local choices. The older private capture is unavailable publicly and supplies no public verification.",
+                  "The recorded busy interval is not reproduced. Attack from a distance walks up to Viyeldi first, which is ours: both recorded clicks come from the tile beside him."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "Eleven lines absent from the private table and the sixth farewell have public chat heads. Gujuo’s seed explanation and Echned’s hand-in lines match the cited dialogue. Attack changes the equipped dagger in place at t1174/6852 with messages at +2/+11/+14 and removal at +14. Echned takes the offered dagger on Continue when worn (t1356) or a tick later from the pack (t7198-7199). Radimus accepts Talk-to with his final line open at t8700."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The end of the fight at the spring, the pool under the boulder and the source water."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1700&to=1730"
+                  },
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The three heroes at the totem on the dark path."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=8075&to=8110"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crystal fused, lit and placed, the barrier and Echned's coming."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=6840&to=6940"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The heroes at the totem on the dark path keep the Wiki's words and the server's own gaps: live has other words, and Nezikchened leaves while a hero fights and returns after (e3c9417b t2186-2550).",
+                  "Quest items used elsewhere (the bowls, seeds, crystals and the totem) are still taken by kind, not from the slot they were offered from.",
+                  "Recovery remains incomplete across inventory, equipment, bank, ground, grave and Death's Office for notes, bullroarer, seeds, binding book, crystals and totems. The forester checks the pack for a bullroarer and Gujuo checks carried and banked totems. Echned checks all six stores for a dark dagger."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in, four claims, and the scroll with its reward lines, jingle 153 for 9,955 ms and the rating at 85 (t8700)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=8545&to=8702"
+                  },
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in's stage (t2908), the claims and the completion (t3004)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=2905&to=3005"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's stages that no recording found opens are ours.",
+                  "Live also clears disease (varp 456) and runs scripts 5931 and 4871 with the scroll; those are not sent."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "Radimus takes the offered pair. Each of four claims gives 30,000 experience. Completion requires the active final line, by Continue (e3c9417b t3004) or Talk-to (fa746e61 t8700)."
               }
             ]
           }

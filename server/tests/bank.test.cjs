@@ -1488,6 +1488,7 @@ test("price checking quantities and closing returns every item", () => {
   player.getStatus = () => status;
   player.setStatus = (value) => { status = value; };
   player.getMovementQueue = () => ({ reset() {} });
+  player.getHitpoints = () => 99;
   player.busy = () => false;
   const snapshots = [];
   const scripts = [];

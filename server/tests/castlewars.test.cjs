@@ -825,6 +825,7 @@ function checkerPlayer(t) {
 
 function checkAll(p) {
   const button = (buttonId) => PluginManager.emitInterfaceActionClick({ player: p, buttonId, action: 1, handled: false });
+  p.setNeedsPlacement(false); // never ticked since it was placed: that holds the click for one tick
   button((387 << 16) | 3);
   assert.equal(p.getInterfaceId(), 464);
   button((464 << 16) | 10);

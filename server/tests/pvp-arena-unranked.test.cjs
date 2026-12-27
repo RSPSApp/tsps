@@ -651,6 +651,7 @@ test('the winner cannot carry the duel load-out through the Gateway in Guide pri
   const button = (buttonId) => PluginManager.emitInterfaceActionClick({ player: b, buttonId, action: 1, handled: false });
   const occupied = () => b.getInventory().getValidItems().length;
   const before = occupied();
+  b.setNeedsPlacement(false); // the arena just placed it, and no tick has passed
   button((387 << 16) | 3);
   assert.equal(b.getInterfaceId(), 464);
   button((464 << 16) | 10);

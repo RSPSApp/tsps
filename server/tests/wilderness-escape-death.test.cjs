@@ -875,6 +875,7 @@ async function screen(f, toggles = []) {
     if (risk) sent.risk = Number(risk[1].replace(/,/g, ""));
     return sendString.apply(this, arguments);
   };
+  player.setNeedsPlacement(false); // never ticked since it was placed: that holds the click for one tick
   const [groupId, childId] = [387, 5];
   await connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
   connection.processTurnPackets();

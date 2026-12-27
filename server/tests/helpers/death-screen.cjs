@@ -2,6 +2,8 @@
 const OPEN = (387 << 16) | 5;
 
 module.exports = function openDeathScreen(PM, player) {
+  // A player the test never ticked is still "just placed", which holds the click for that one tick (WornItemsDelay.js).
+  player.setNeedsPlacement?.(false);
   const own = Object.getOwnPropertyDescriptor(player, "getPacketSender");
   const real = player.getPacketSender();
   let args = null;

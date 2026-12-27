@@ -1,4 +1,4 @@
-const { inDelayedAction } = require("./EquipmentStats.plugin");
+const { inDelayedAction } = require("./WornItemsDelay");
 let PrayerHandler;
 let core;
 let pluginApi;

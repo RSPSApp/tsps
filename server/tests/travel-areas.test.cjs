@@ -89,6 +89,51 @@ test("whoever stands on the blocked tile a hole is on goes down it from there, a
   assert.equal(go(on, { usable: () => false }), null);
 });
 
+// Review #10803: a player steps off a blocked tile a transport lands on, though nobody walks onto it. Each room below has no other way in.
+const OUT = { x: 3205, y: 3300, z: 0 };
+const landingOn = (L, floor, { rows = [], ...rest } = {}) => {
+  const ground = new Set(floor.map(([x, y]) => x + "," + y));
+  const up = { type: "transports", from: [3210, 3300, 0], to: [L[0], L[1], 1], menu: "Climb-up Stairs", id: 1 };
+  return createAreas({ getFlag: (x, y, z) => (z === 0 || ground.has(x + "," + y) ? 0 : BLOCK_WALK), transports: [up, ...rows], doorAt: noDoor, ...rest });
+};
+const ends = (areas, from, goal, options = {}) => { const search = areas.route(from, goal, { goalReach: 0, maxNodes: 3000, ...options }); for (;;) { const next = search.next(); if (next.done) return next.value?.hops?.map((hop) => [hop.to.x, hop.to.y, hop.to.z]) ?? null; } };
+
+test("stairs that land on a blocked tile lead to the room beside it", () => {
+  const areas = landingOn([3215, 3215], [[3216, 3215], [3217, 3215], [3218, 3215]]);
+  assert.deepEqual(ends(areas, OUT, { x: 3218, y: 3215, z: 1 })?.slice(-2), [[3215, 3215, 1], [3218, 3215, 1]]);
+  assert.equal(ends(areas, { x: 3218, y: 3215, z: 1 }, OUT), null, "nobody walks onto it, back to the stairs");
+});
+
+test("stairs that land on a blocked tile at an area's border lead to the room across it", () => {
+  const areas = landingOn([3231, 3215], [[3232, 3215], [3233, 3215], [3234, 3215]]);
+  assert.deepEqual(ends(areas, OUT, { x: 3234, y: 3215, z: 1 })?.slice(-2), [[3232, 3215, 1], [3234, 3215, 1]]);
+  const corner = landingOn([3231, 3231], [[3232, 3231], [3231, 3232], [3232, 3232], [3233, 3232], [3232, 3233], [3233, 3233]]);
+  assert.deepEqual(ends(corner, OUT, { x: 3233, y: 3233, z: 1 })?.at(-1), [3233, 3233, 1]);
+});
+
+test("a transport that starts on the blocked tile another lands on is taken from there", () => {
+  const on = { type: "transports", from: [3215, 3215, 1], to: [3405, 3210, 0], menu: "Cross Bridge", id: 2 };
+  assert.deepEqual(ends(landingOn([3215, 3215], [], { rows: [on], approaches: () => [] }), { x: 3215, y: 3215, z: 1 }, { x: 3405, y: 3210, z: 0 }), [[3405, 3210, 0]]);
+  const walled = { getFlag: (x, y, z) => (z === 0 && Math.max(Math.abs(x - 3405), Math.abs(y - 3210)) !== 3 ? 0 : BLOCK_WALK) };
+  const areas = landingOn([3215, 3215], [], { rows: [on], approaches: () => [], ...walled });
+  assert.deepEqual(ends(areas, OUT, { x: 3406, y: 3210, z: 0 })?.slice(-3), [[3215, 3215, 1], [3405, 3210, 0], [3406, 3210, 0]]);
+});
+
+test("whoever stands on a blocked tile steps off it, within the area and over its border", () => {
+  const goal = { x: 3234, y: 3215, z: 1 }, floor = [[3232, 3215], [3233, 3215], [3234, 3215]];
+  const areas = landingOn([3300, 3300], floor);
+  assert.deepEqual(ends(areas, { x: 3231, y: 3215, z: 1 }, goal), [[3234, 3215, 1]]);
+  assert.deepEqual(ends(areas, { x: 3235, y: 3215, z: 1 }, goal), [[3234, 3215, 1]]);
+  const on = { type: "transports", from: [3234, 3215, 1], to: [3405, 3210, 0], menu: "Climb-down Ladder", id: 2 };
+  assert.deepEqual(ends(landingOn([3300, 3300], floor, { rows: [on] }), { x: 3231, y: 3215, z: 1 }, { x: 3405, y: 3210, z: 0 }, { known: new Set() }), [[3234, 3215, 1], [3405, 3210, 0]]);
+});
+
+test("a trapdoor at an area's border is worked from the tile across it", () => {
+  const trapdoor = { type: "transports", from: [3231, 3215, 1], to: [3405, 3210, 0], menu: "Open Trapdoor", id: 2 };
+  const areas = landingOn([3300, 3300], [[3232, 3215], [3233, 3215]], { rows: [trapdoor] });
+  assert.deepEqual(ends(areas, { x: 3233, y: 3215, z: 1 }, { x: 3405, y: 3210, z: 0 }), [[3232, 3215, 1], [3405, 3210, 0]]);
+});
+
 test("a map that comes in pieces is asked for before it is read: the same route as over the whole map, and no tile read early", () => {
   const wall = (x, y) => (x === 3300 && y !== 3215 ? BLOCK_WALK : 0);
   const have = new Set(), square = (x, y) => (x >> 6) + ":" + (y >> 6);

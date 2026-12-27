@@ -48,13 +48,16 @@ class ActionsActionsGettingAbout {
    */
   async planRoute(x, y, z, options = {}) {
     const Travel = require("../navigation/Travel.PlayerSdk");
-    // Planned on a worker thread, a route more than one area long over the travel areas.
+    // Planned on a worker thread, a route more than one area long over the travel areas. So is one near by for which its search over the
+    // tiles found nothing: that proves nothing, and the map of areas tells whether there is a way.
     const workerPlan = this.sdk[Travel.WORKER_PLAN];
     const far = require("../navigation/TravelAreas.PlayerSdk").farApart(this.sdk.client.read.getPlayer(), { x, y });
     if (typeof workerPlan === "function" && options.coarse !== false) {
       try {
-        const offloaded = await workerPlan.call(this.sdk, x, y, z, { ...options, far });
-        if (offloaded) return offloaded;
+        for (const overAreas of far ? [true] : [false, true]) {
+          const offloaded = await workerPlan.call(this.sdk, x, y, z, { ...options, far: overAreas });
+          if (offloaded) return offloaded;
+        }
       } catch { /* the main thread's sliced search below */ }
     }
     const generator = this.sdk[Travel.PLANNING];

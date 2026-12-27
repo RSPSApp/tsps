@@ -60,6 +60,39 @@ test("planTravel proves a banker's tile and Tutorial Island closed off", async (
   assert.equal(queries.planTravel(3267, 3166, 0, { reach: 2 }).result, "planned");
 });
 
+// Review #10803: each of these has a transport that lands on a blocked tile, or starts on one; "no way" was the map of areas' answer.
+test("a way over a blocked landing is found, and where it asks for more than the player has, that is named", async (t) => {
+  const { scenario } = require("./helpers/scenario.cjs");
+  const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
+  const LUMBRIDGE = [3222, 3218, 0];
+  for (const [at, goal, results] of [
+    [[3598, 3277, 0], [3600, 3282, 1], ["planned"]], // Slepe, at the foot of the stairs
+    [[2560, 2850, 0], [2594, 2853, 1], ["planned"]], // Corsair Cove, to the ship's deck
+    [[2932, 2938, 0], LUMBRIDGE, ["planned", "needs-requirements"]], // the Kharazi Jungle
+    [[3605, 3161, 1], LUMBRIDGE, ["planned", "needs-requirements"]], // a rock on the way to Meiyerditch
+  ]) {
+    const bot = await scenario(t, { at });
+    const answer = Travel.drive(bot.sdk[Travel.PLANNING](...goal, { reach: 1, slice: 2000 }));
+    assert.ok(results.includes(answer.result), `${at} to ${goal}: ${JSON.stringify(answer).slice(0, 200)}`);
+  }
+});
+
+test("a \"no way\" is given again only to a player whose ground it holds on", async (t) => {
+  const { scenario } = require("./helpers/scenario.cjs");
+  const at = [3270, 3166, 0], goal = [3267, 3166, 0]; // Al Kharid's bank, over the counter
+  const one = await scenario(t, { at }), other = await scenario(t, { at });
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects"), { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { core } = one.sdk, ask = (bot) => bot.sdk.client.queries.planTravel(...goal, { exact: true }).result;
+  const counter = [3268, 3269].flatMap((x) => (MapObjects.mapObjects.get(MapObjects.getHash(x, 3166, 0)) ?? []).filter((object) => object.getType() >= 9 && object.getType() <= 11));
+  assert.ok(counter.length, "the counter is there");
+  assert.equal(ask(one), "no-route");
+  assert.equal(ask(other), "no-route");
+  for (const object of counter) assert.ok(ObjectManager.hideMapObjectFor(one.player, object.getId(), new core.Location(object.getLocation().getX(), 3166, 0)));
+  await one.ticks(2);
+  assert.equal(ask(one), "planned", "gone for this player only, who asked while it was there");
+  assert.equal(ask(other), "no-route");
+});
+
 test("a spot at sea is proven out of reach by the map of areas, and the next player is answered from what the first one's search covered", async (t) => {
   const { scenario } = require("./helpers/scenario.cjs");
   const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");

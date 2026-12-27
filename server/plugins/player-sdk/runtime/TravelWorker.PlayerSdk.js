@@ -7,13 +7,16 @@
 // and carries on when they come.
 const { parentPort } = require("node:worker_threads");
 const path = require("node:path");
-const { searchTravel, toLegs, indexTransports, key, BLOCKED } = require("../../agent/mcp/TravelRoutes.AgentMcp");
+const { searchTravel, goalSealed, toLegs, indexTransports, key, BLOCKED } = require("../../agent/mcp/TravelRoutes.AgentMcp");
 const Areas = require("../client/navigation/TravelAreas.PlayerSdk");
 
 const DATA_FILE = path.join(__dirname, "..", "..", "agent", "data", "transports.json");
 const transportIndex = indexTransports(require(DATA_FILE));
 const transportKey = (t) => `${t.type}:${t.from.join(",")}>${t.to.join(",")}:${t.menu}`;
 const transportsAt = (x, y, z) => transportIndex.get(key(x, y, z)) ?? [];
+const arrivals = new Map();
+for (const row of [...transportIndex.values()].flat()) { const k = key(...row.to); arrivals.has(k) ? arrivals.get(k).push(row) : arrivals.set(k, [row]); }
+const arrivalsAt = (x, y, z) => arrivals.get(key(x, y, z)) ?? [];
 const squareOf = (x, y) => ((x >> 6) << 8) | (y >> 6);
 const tileOf = (x, y, z) => (z << 12) | ((x & 63) << 6) | (y & 63);
 const usableBut = (avoid) => { const failed = new Set(avoid ?? []); return (transport) => !failed.has(transportKey(transport)) && !failed.has(transport.type); };
@@ -45,7 +48,7 @@ const squareAt = (x, y) => {
   if (x < 0 || y < 0 || x >= 256 * 64 || y >= 256 * 64) return null;
   const square = squares.get(squareOf(x, y));
   // Never read as a wall: a "no way" for want of a piece of the map would be believed.
-  if (square === undefined) throw new Error(`map square ${squareOf(x, y)} read before it came`);
+  if (square === undefined) throw Object.assign(new Error(`map square ${squareOf(x, y)} read before it came`), { square: squareOf(x, y) });
   return square;
 };
 /** The squares under an area and the tile around it that it has not been given (TravelAreas' `missing`). */
@@ -68,9 +71,25 @@ const approaches = (row) => {
 };
 let areas = null;
 
+// A goal's own side is looked at over at most this many tiles: a counter's, a cell's or a small island's.
+const CLOSED_IN_TILES = 4000;
+/** Whether the goal is closed in on its own side (goalSealed), asking for the map squares that side needs as it meets them. */
+function* closedIn({ from, to, goalReach, usable }) {
+  for (;;) {
+    try {
+      return run(goalSealed({ from, to, goalReach, usable, getFlag: staticFlag, transportsAt, arrivalsAt, doorAt: coarseDoorAt, maxTiles: CLOSED_IN_TILES }));
+    } catch (error) {
+      if (error?.square === undefined) throw error;
+      yield { missing: [error.square] };
+    }
+  }
+}
+
 function* planFar({ from, to, goalReach, avoid }) {
   areas ??= Areas.createAreas({ getFlag: staticFlag, transports: [...transportIndex.values()].flat(), doorAt: coarseDoorAt, approaches, missing });
   const usable = usableBut(avoid);
+  // Nobody gets there: known from a few map squares by the goal, where the search from the start would ask for all of them.
+  if (yield* closedIn({ from, to, goalReach, usable })) return { status: "none" };
   let none = false;
   const detail = function* (hop, { box, goalReach: reach }) {
     const found = yield* searchTravel({ from: hop.from, to: hop.to, getFlag: staticFlag, transportsAt, doorAt: walkDoorAt, usable, goalReach: reach, box });
@@ -99,6 +118,7 @@ parentPort.on("message", (msg) => {
   for (const { id, data } of msg.squares ?? []) {
     squares.set(id, data && { clips: new Uint32Array(data.clips), doors: new Map(data.doors), approaches: new Map(data.approaches) });
   }
+  if (msg.type === "forget") waiting.delete(msg.id);
   let answer;
   try {
     if (msg.type === "plan") answer = planNear(msg);

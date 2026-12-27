@@ -119,17 +119,27 @@ const spots = (a, b) => {
 function createAreas({ getFlag, transports = [], doorAt = () => null, approaches = null, missing = null }) {
   const built = new Map();
   // Transports by the area they start in and the area they land in.
-  const starting = new Map(), landing = new Map(), byOrigin = new Map();
+  const starting = new Map(), landing = new Map(), byOrigin = new Map(), landed = new Set();
   for (const row of transports) {
     const [fx, fy, fz] = row.from, [tx, ty, tz] = row.to;
     const push = (map, k) => { if (!map.has(k)) map.set(k, []); map.get(k).push(row); };
     push(starting, areaKey(fx, fy, fz));
     push(landing, areaKey(tx, ty, tz));
     push(byOrigin, key(fx, fy, fz));
+    landed.add(key(tx, ty, tz));
   }
   const transportsAt = (x, y, z) => byOrigin.get(key(x, y, z)) ?? [];
   const walk = (x, y, z) => stepsFrom(x, y, z, { getFlag, transportsAt, doorAt, transports: false });
   const stepTo = (a, b) => walk(a.x, a.y, a.z).find((s) => s.x === b.x && s.y === b.y && s.z === b.z) ?? null;
+
+  // A blocked tile with no door: nobody walks onto it, but whoever a transport puts there, or who stands there, steps off it.
+  const offOnly = (x, y, z) => (getFlag(x, y, z) & BLOCKED) !== 0 && doorAt(x, y, z) === null;
+  /** The rows of `map` (by area) whose `end` ("from" or "to") is in the box or one tile round it. */
+  const rowsNear = (map, end, { z, minX, minY, maxX, maxY }) => {
+    const areasBy = new Set([minX - 1, minX, maxX + 1].flatMap((x) => [minY - 1, minY, maxY + 1].map((y) => areaKey(x, y, z))));
+    return [...areasBy].flatMap((k) => map.get(k) ?? [])
+      .filter((row) => row[end][0] >= minX - 1 && row[end][0] <= maxX + 1 && row[end][1] >= minY - 1 && row[end][1] <= maxY + 1);
+  };
 
   /**
    * Walking costs from (x, y, z) to every tile of `box` it reaches inside it (Dijkstra over stepsFrom, no transports). `stepsIn`
@@ -198,19 +208,33 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
         if (step) edges.get(ok).push({ to: key(other.x, other.y, z), cost: step.cost, ...(step.via ? { via: step.via } : {}) });
       }
     }
-    for (const row of starting.get(k) ?? []) {
+    for (const row of rowsNear(starting, "from", box)) {
       const [fx, fy, fz] = row.from, [tx, ty, tz] = row.to;
+      const own = inBox(box, fx, fy), shut = (getFlag(fx, fy, fz) & BLOCKED) !== 0;
+      if (!own && !shut) continue;
       const step = stepsFrom(fx, fy, fz, { getFlag, transportsAt: () => [row], doorAt: () => null }).find((s) => s.via === row);
       if (!step) continue;
       // A row whose origin is the blocked loc itself (a manhole, a trapdoor): taken from the tiles beside it it can be worked from
       // (`approaches(row)`: `[{ x, y, via }]`, the row as worked from there; by default any standable tile beside it).
-      const origins = getFlag(fx, fy, fz) & BLOCKED
+      const origins = shut
         ? (approaches ? approaches(row) : [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dy]) => ({ x: fx + dx, y: fy + dy, via: row })).filter((o) => !(getFlag(o.x, o.y, fz) & BLOCKED)))
           .filter((o) => inBox(box, o.x, o.y))
         : [{ x: fx, y: fy, via: row }];
+      // From the blocked tile itself too, for whom another transport puts there or a door on it lets in.
+      if (shut && own && (landed.has(key(fx, fy, fz)) || doorAt(fx, fy, fz) !== null)) origins.push({ x: fx, y: fy, via: row });
       for (const o of origins) edges.get(addNode(o.x, o.y, fz)).push({ to: key(tx, ty, tz), cost: step.cost, via: o.via });
     }
     for (const row of landing.get(k) ?? []) addNode(...row.to);
+    // A step off a blocked landing over the border is no crossing (nobody comes back that way): an edge of its own, to a node on the other side.
+    for (const l of new Set(rowsNear(landing, "to", box).map((row) => key(...row.to)))) {
+      const { x, y } = unkey(l);
+      if (!offOnly(x, y, z)) continue;
+      const own = inBox(box, x, y);
+      for (const s of walk(x, y, z)) {
+        if (own && !inBox(box, s.x, s.y)) edges.get(l).push({ to: key(s.x, s.y, z), cost: s.cost, ...(s.via ? { via: s.via } : {}) });
+        else if (!own && inBox(box, s.x, s.y)) addNode(s.x, s.y, z);
+      }
+    }
     // Inside the area: each node to every other it reaches by walking.
     const inside = new Map();
     const stepsIn = (x, y, sz) => {
@@ -219,14 +243,16 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
       if (!out) { out = walk(x, y, sz).filter((s) => inBox(box, s.x, s.y)); inside.set(tk, out); }
       return out;
     };
+    const offs = new Map(); // the blocked landings, each with its walk to every tile it reaches: a flood back from a goal finds none of them
     for (const [nk, n] of nodes) {
       const reached = floodIn(n, box, stepsIn);
+      if (offOnly(n.x, n.y, n.z)) offs.set(nk, reached);
       for (const other of nodes.keys()) {
         if (other === nk || !reached.has(other)) continue;
         edges.get(nk).push({ to: other, cost: reached.get(other) });
       }
     }
-    return { key: k, box, nodes, edges };
+    return { key: k, box, nodes, edges, offs };
   }
 
   const area = (k) => {
@@ -266,7 +292,16 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
     // On a transport's own blocked tile (a hole stood in): taken from there, though its node is the tiles beside it.
     const underfoot = getFlag(from.x, from.y, from.z) & BLOCKED
       ? stepsFrom(from.x, from.y, from.z, { getFlag, transportsAt, doorAt: () => null, usable }).filter((s) => s.via && !cut(fromKey, key(s.x, s.y, s.z))) : [];
-    if (known && !blocked.size && !underfoot.length && ownNodes.length && ownNodes.every((k) => known.has(k))) return null;
+    // Off a blocked tile over the area's border: the walk goes on there.
+    const across = [];
+    if (offOnly(from.x, from.y, from.z)) {
+      for (const s of walk(from.x, from.y, from.z)) {
+        if (inBox(startArea.box, s.x, s.y)) continue;
+        const beyond = yield* areaOf(areaKey(s.x, s.y, s.z));
+        across.push({ area: beyond, cost: new Map([...floodIn(s, beyond.box)].map(([k, c]) => [k, c + s.cost])) });
+      }
+    }
+    if (known && !blocked.size && !underfoot.length && !across.length && ownNodes.length && ownNodes.every((k) => known.has(k))) return null;
     // Where it may end: the tiles within reach of the goal someone can stand on (in whichever area: a goal by a border is reached from
     // either side), and each node's walk, inside the end's area, to the nearest.
     const toEnd = new Map();
@@ -286,6 +321,10 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
           if (cut(k, key(end.x, end.y, end.z))) continue;
           if (c < (toEnd.get(k)?.cost ?? Infinity)) toEnd.set(k, { cost: c, end });
         }
+        // And from the blocked tiles that lead here: landings, and the start.
+        const off = [...endArea.offs].map(([k, reached]) => [k, reached.get(endKey)]);
+        if (offOnly(from.x, from.y, from.z)) off.push([fromKey, endArea === startArea ? startCost.get(endKey) : undefined], ...across.filter((a) => a.area === endArea).map((a) => [fromKey, a.cost.get(endKey)]));
+        for (const [k, c] of off) if (c !== undefined && !cut(k, endKey) && c < (toEnd.get(k)?.cost ?? Infinity)) toEnd.set(k, { cost: c, end });
       }
     }
     // No tile within reach someone can stand on and walk to from any node: no way, known without searching the map.
@@ -301,6 +340,13 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
       if (!startCost.has(k) || cut(fromKey, k)) continue;
       g.set(k, startCost.get(k));
       heap.push(startCost.get(k) + h(k), k);
+    }
+    for (const { area: beyond, cost } of across) {
+      for (const [k, c] of cost) {
+        if (!beyond.nodes.has(k) || cut(fromKey, k) || c >= (g.get(k) ?? Infinity)) continue;
+        g.set(k, c);
+        heap.push(c + h(k), k);
+      }
     }
     for (const s of underfoot) {
       const k = key(s.x, s.y, s.z);

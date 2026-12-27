@@ -28,6 +28,10 @@ const NOWHERE_MS = 60 * 1000;
 // this the single search answers (bounded) instead. Spread over ticks (actions.planRoute, walkTo) the coarse search uses the whole map
 // (review #9192: the first goal out of reach built most of it, 10 s in one tick).
 const SYNC_NEW_AREAS = 400;
+// How much of a worker's map square, and of the rows a player lacks something for, is worked out before the time is looked at again.
+const SQUARE_COLUMNS = 8;
+const LACKING_ROWS = 1000;
+const LACKING_GROUPS = 20;
 // What NPC boats offer before a quest renames the option (Travel -> "Port Sarim").
 const TRAVEL_OPTIONS = ["travel", "pay-fare", "take-boat", "board", "sail"];
 const WAY_THROUGH = /^(?:use|enter|exit|climb|walk|jump|dive)\b/i;
@@ -224,9 +228,12 @@ function createTravel(core) {
   // One map square of that static map for a worker thread (TravelWorker.PlayerSdk.js), or null off the map: its collision, its doors by
   // tile (`option`: how it is opened, where every player sees the same door) and where its Open-first rows are worked from.
   let squareFlags = null, rowsBySquare = null;
-  const staticSquare = (id) => {
+  // A generator, returning the square: reading one takes 20 ms or so, and up to ten times that where the map's files load with it, so its
+  // caller spreads it over ticks (it yields every SQUARE_COLUMNS columns).
+  const staticSquare = function* (id) {
     const baseX = (id >> 8) << 6, baseY = (id & 255) << 6;
     if (RegionManager.getRegion(baseX, baseY) === undefined) return null;
+    yield;
     squareFlags ??= coarseFlags();
     if (!rowsBySquare) {
       rowsBySquare = new Map();
@@ -235,6 +242,7 @@ function createTravel(core) {
     const clips = new Uint32Array(new SharedArrayBuffer(4 * 4 * 64 * 64));
     const doors = [];
     for (let z = 0; z < 4; z++) for (let dx = 0; dx < 64; dx++) for (let dy = 0; dy < 64; dy++) {
+      if (dy === 0 && dx % SQUARE_COLUMNS === 0) yield;
       const x = baseX + dx, y = baseY + dy, at = (z << 12) | (dx << 6) | dy;
       clips[at] = squareFlags(x, y, z);
       if (!MapObjects.mapObjects.get(MapObjects.getHash(x, y, z))?.length && !World.getRemovedObjects().onTile(x, y, z).length) continue;
@@ -282,13 +290,27 @@ function createTravel(core) {
       || stepsFrom(leg.tiles[i - 1].x, leg.tiles[i - 1].y, to.z, { getFlag, transportsAt: () => [], transports: false }).some((s) => s.x === to.x && s.y === to.y)));
   };
 
-  // The keys of every transport this player lacks something for: the rows of one kind of trip share their requirements, looked at once.
-  const lacking = (p, itemGroups = itemGroupsOf()) => {
-    const met = new Map(), out = [];
-    for (const row of [...transports().values()].flat()) {
-      const { type, from, to, menu, id, ticks, info, object, ...needs } = row, k = JSON.stringify(needs);
-      if (!met.has(k)) met.set(k, unmet(p, row, itemGroups).length === 0);
-      if (!met.get(k)) out.push(transportKey(row));
+  // The keys of every transport this player lacks something for, as a generator (it yields as it goes): the rows of one kind of trip
+  // share their requirements, so those are looked at once, and which rows share them is worked out once for everybody.
+  let alike = null, alikeVersion = -1;
+  const lacking = function* (p, itemGroups = itemGroupsOf()) {
+    const index = transports();
+    if (alikeVersion !== transportsVersion) {
+      const version = transportsVersion, groups = new Map();
+      let n = 0;
+      for (const rows of index.values()) for (const row of rows) {
+        const { type, from, to, menu, id, ticks, info, object, ...needs } = row, k = JSON.stringify(needs);
+        if (!groups.has(k)) groups.set(k, { row, keys: [] });
+        groups.get(k).keys.push(transportKey(row));
+        if (++n % LACKING_ROWS === 0) yield;
+      }
+      [alike, alikeVersion] = [[...groups.values()], version];
+    }
+    const out = [];
+    let n = 0;
+    for (const { row, keys } of alike) {
+      if (unmet(p, row, itemGroups).length) out.push(...keys);
+      if (++n % LACKING_GROUPS === 0) yield;
     }
     return out;
   };
@@ -355,8 +377,10 @@ function createTravel(core) {
   // Whether the coarse map's "no way" is this player's too: its client has nothing more open than the map but doors, which the coarse
   // map takes as ways through already. (An instance has its own ground, not the map's.) Not for a start or goal (`ends`) in open air, which
   // the coarse map leaves out.
-  const sameGround = (p, ends, getFlag = flagsOf(p)) => !inInstance(p) && !ends.some(({ x, y, z }) => airAt(x, y, z)) && getFlag.opened().every(({ x, y, z }) =>
-    [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => coarseDoorAt(x + dx, y + dy, z) !== null));
+  const sameGround = (p, ends, ground = groundOf(p)) => ground === "" && !ends.some(({ x, y, z }) => airAt(x, y, z));
+  // What its client has more open than the map but doors, as text ("": nothing): an answer worked out for one ground is not given for another.
+  const groundOf = (p, getFlag = flagsOf(p)) => (inInstance(p) ? "instance" : getFlag.opened().filter(({ x, y, z }) =>
+    ![[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => coarseDoorAt(x + dx, y + dy, z) !== null)).map(({ x, y, z }) => `${x},${y},${z}`).sort().join(";"));
   // A coarse "no way" for a goal (of everyone's when requirements are left out, else of this player's), with the nodes it covered: asked again from any tile whose nodes it covered (the bot walked
   // on meanwhile), it is answered at once, and so is the full search after it (`full`, its answer then, null or limited). For a while
   // only: the player's requirements and the world change.
@@ -376,7 +400,8 @@ function createTravel(core) {
     return route;
   };
 
-  function* planning(p, goal, { exact, failed, ignoreRequirements, from, maxExpansions, slice, reach: goalReach = null, coarse: overAreas = true }) {
+  // `proof` ({}): `proof.map` is set when a null is the static map's own "no way", so everybody's whose ground is the map's (sameGround).
+  function* planning(p, goal, { exact, failed, ignoreRequirements, from, maxExpansions, slice, reach: goalReach = null, coarse: overAreas = true, proof = {} }) {
     const ctx = context(p, { failed, ignoreRequirements, from });
     const { getFlag, at, usable, start, doors } = ctx;
     const endReach = exact ? 0 : goalReach ?? undefined;
@@ -399,7 +424,7 @@ function createTravel(core) {
           asked = true;
           if (yield* goalSealed({ from: start, to: goal, getFlag, transportsAt: at, arrivalsAt, doorAt: doors, usable, ...(endReach === undefined ? {} : { goalReach: endReach }), ...(slice ? { slice } : {}) })) return null;
           if (unasked && overAreas && maxExpansions == null && !inInstance(p)
-            && (yield* coarseRoute(k)(start, goal, { goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...areasMost })) === null && sameGround(p, [start, goal], getFlag)) return null;
+            && (yield* coarseRoute(k)(start, goal, { goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...areasMost })) === null && sameGround(p, [start, goal], groundOf(p, getFlag))) { proof.map = true; return null; }
         }
         yield next.value;
       }
@@ -412,8 +437,9 @@ function createTravel(core) {
     // The full search after a coarse "no way": its answer is kept with it, and given again when the coarse map answered "no way" at once
     // from what that search covered.
     const full = function* (none) {
-      if (none && sameGround(p, [start, goal], getFlag)) return null;
-      const entry = nowhere.get(k), who = p?.getUsername?.() ?? "";
+      const ground = groundOf(p, getFlag);
+      if (none && sameGround(p, [start, goal], ground)) { proof.map = true; return null; }
+      const entry = nowhere.get(k), who = `${p?.getUsername?.() ?? ""}|${ground}`;
       if (note.known && entry && entry.until > Date.now() && entry.full?.has(who)) return entry.full.get(who);
       const route = yield* fullSearch(false);
       if (entry && entry.until > Date.now() && (route === null || route?.limited)) (entry.full ??= new Map()).set(who, route);
@@ -530,7 +556,7 @@ function createTravel(core) {
     : kind === "tile" ? Messages.walk(thing.x, thing.y)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
-  return { plan, planning, hopsFor, hopLegs, resolveClick, clickPacket, unmet, family, descent, opens, nearby, coarse, staticSquare, inInstance, sameGround, lacking, stillOpen };
+  return { plan, planning, hopsFor, hopLegs, resolveClick, clickPacket, unmet, family, descent, opens, nearby, coarse, staticSquare, inInstance, sameGround, groundOf, lacking, stillOpen };
 }
 
 /** The teleports a player casts from anywhere (the spells and home teleports transports.json imports): `{ type, to, name, ticks, wilderness, skills, items, quests, varbits, varps }`. */

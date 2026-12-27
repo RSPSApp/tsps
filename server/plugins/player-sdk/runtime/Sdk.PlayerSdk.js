@@ -25,17 +25,26 @@ const travelFor = (core) => {
 
 // A way there that fails searches the whole reachable map (about a second on the game thread; "no-route" twice), and
 // bots that can't get somewhere ask again and again. So a failure is remembered a while: a "no-route" (even past
-// requirements) for everyone at that start tile, a "needs-requirements" for that player.
+// requirements) for everyone at that start tile, a "needs-requirements" for that player. Everyone's is the static map's own answer, and is
+// given to a player only while its ground is the map's (Travel.sameGround); a player's own (`ground`) only while its ground is still the same.
 // ponytail: a fixed 5 minutes; a way opened meanwhile (a door, a level, an item) waits that long to be seen.
 const NO_ROUTE_MS = 5 * 60 * 1000;
 const noRoutes = new Map();
 // A search the planner's own bound stopped proved nothing: kept a minute, for the bot that asked alone (a long search is not run again on
 // every step, and the bots beside it still search for themselves).
 const SEARCH_LIMIT_MS = 60 * 1000;
-const remember = (key, result, ms = NO_ROUTE_MS) => {
+const remember = (key, result, { ms = NO_ROUTE_MS, ground = "" } = {}) => {
   if (noRoutes.size > 5000) noRoutes.clear();
-  noRoutes.set(key, { until: Date.now() + ms, result });
+  noRoutes.set(key, { until: Date.now() + ms, result, ground });
   return result;
+};
+/** The answer remembered for this walk (`memo`, between `ends`), everyone's or this player's own, if it holds on the ground it has now; else null. */
+const recall = (travel, p, memo, ends) => {
+  const [all, own] = [memo, memo + "," + p.getUsername()].map((k) => noRoutes.get(k)).map((hit) => (hit && hit.until > Date.now() ? hit : null));
+  if (!all && !own) return null;
+  const ground = travel.groundOf(p);
+  if (all && travel.sameGround(p, ends, ground)) return all.result;
+  return own && own.ground === ground ? own.result : null;
 };
 
 // The player SDK's low layer, shaped like rs-sdk's PlayerSDK: state reads limited to what this
@@ -47,6 +56,9 @@ const DEFAULT_RADIUS = 15;
 const MAX_SCAN_RADIUS = 64;
 const DEFAULT_WAIT_TICKS = 50;
 const MAX_WAIT_TICKS = 6000;
+// Tiles a worker looks at for a goal near by before the map of areas is asked: a way there is found in a few thousand, and looking for one that is
+// not there would take the whole map, seconds for each question.
+const NEAR_TILES = 10_000;
 
 const cacheDefinitions = () => require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions").CacheDefinitions;
 
@@ -174,7 +186,7 @@ class PlayerSDK {
     // it at once (review #9192: the same walkTo to a goal with no way searched for 8 s each time).
     const here = this._here();
     const memo = [here.x, here.y, here.z, x, y, z ?? here.z, exact, [...avoid].sort(), false, goalReach ?? ""].join(",");
-    for (const k of [memo, memo + "," + this.player().getUsername()]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return null; }
+    if (recall(travelFor(this.core), this.player(), memo, [here, { x, y, z: z ?? here.z }])) return null;
     return yield* travelFor(this.core).hopsFor(this.player(), { x, y, z: z ?? this._here().z }, { exact, failed: new Set(avoid), reach: goalReach, slice });
   }
 
@@ -197,13 +209,16 @@ class PlayerSDK {
     const goal = { x, y, z: z ?? here.z };
     const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
     const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
-    for (const k of [memo, memo + "," + p.getUsername()]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
+    const travel = travelFor(this.core), known = recall(travel, p, memo, [here, goal]);
+    if (known) return known;
+    // What the game thread does for a worker (map squares, what this player lacks) comes out of the tick's planning time as any search.
+    const within = (search) => require("./PlayerActions.PlayerSdk").withinShare(this, search);
     if (far) {
       // Past requirements first; when that takes a transport this player lacks something for, again without all of those.
-      const travel = travelFor(this.core), without = [...avoid], itemGroups = Travel.itemGroupsOf();
+      const without = [...avoid], itemGroups = Travel.itemGroupsOf();
       let needs = null;
       for (let round = 0; round < 2; round++) {
-        const found = await require("./TravelWorkerPool.PlayerSdk").planFar(travel, { from: here, to: goal, goalReach: goalReach ?? 1, avoid: without });
+        const found = await require("./TravelWorkerPool.PlayerSdk").planFar(travel, { from: here, to: goal, goalReach: goalReach ?? 1, avoid: without }, within);
         if (found?.status === "none" && travel.sameGround(p, [here, goal])) return needs ? remember(memo + "," + p.getUsername(), { result: "needs-requirements", needs }) : remember(memo, { result: "no-route" });
         if (found?.status !== "planned") return null;
         const legs = found.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg));
@@ -211,13 +226,12 @@ class PlayerSDK {
           .map((leg) => ({ ...Travel.describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroups) })).filter((need) => need.unmet.length);
         if (!short.length) return travel.stillOpen(p, legs) ? { result: "planned", legs, cost: found.cost } : null;
         needs = short;
-        without.push(...travel.lacking(p, itemGroups));
+        without.push(...await within(travel.lacking(p, itemGroups)));
       }
       return null;
     }
-    const route = await require("./TravelWorkerPool.PlayerSdk").planUnrestricted(this.core.RegionManager, { from: here, to: goal, goalReach, maxExpansions, avoid: [...avoid] });
+    const route = await require("./TravelWorkerPool.PlayerSdk").planUnrestricted(this.core.RegionManager, { from: here, to: goal, goalReach, maxExpansions: maxExpansions ?? NEAR_TILES, avoid: [...avoid] }, within);
     if (!route || route.status !== "planned") return null;
-    const travel = travelFor(this.core);
     if (route.legs.some((leg) => leg.kind === "transport" && leg.transport.type !== "map-door" && travel.unmet(p, leg.transport, Travel.itemGroupsOf()).length > 0)) return null;
     if (!travel.stillOpen(p, route.legs)) return null;
     return { result: "planned", legs: route.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg)), cost: route.cost };
@@ -232,13 +246,15 @@ class PlayerSDK {
     const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
     const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
     const mine = memo + "," + p.getUsername();
-    for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
+    const known = recall(travel, p, memo, [here, goal]);
+    if (known) return known;
+    const ground = travel.groundOf(p), proof = {};
     const failed = new Set(avoid);
     let limited = false;
     // One search: null when there is none. A bound stopping it (the caller's maxExpansions or the planner's own) is noted: unknown, so
     // not remembered for others (live 2026-12-21: a long route stopped by the default bound was remembered for every bot on that tile, and 7 bots
     // at one Rimmington tile failed every walk to Doric for minutes while the same route planned under a fresh key).
-    const search = function* (options) { options = { ...options, reach: goalReach, coarse }; const route = travel.planning ? yield* travel.planning(p, goal, { ...options, maxExpansions, slice }) : travel.plan(p, goal, options); if (route?.limited) { limited = maxExpansions != null ? "caller" : "planner"; return null; } return route; };
+    const search = function* (options) { options = { ...options, reach: goalReach, coarse, ...(options.ignoreRequirements ? { proof } : {}) }; const route = travel.planning ? yield* travel.planning(p, goal, { ...options, maxExpansions, slice }) : travel.plan(p, goal, options); if (route?.limited) { limited = maxExpansions != null ? "caller" : "planner"; return null; } return route; };
     const viaTeleport = (options) => (teleports ? this._viaTeleport(p, search, goal, options) : null);
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
     const walked = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
@@ -246,12 +262,12 @@ class PlayerSDK {
     const planned = function* (route) { return (yield* (viaTeleport({ exact, failed, walking: route && walked(route) }) ?? none())) ?? walked(route); };
     const none = function* () { return null; };
     const bounded = { result: "no-route", reason: "search-limit" };
-    const miss = (result, key) => (limited === "caller" ? bounded : limited ? remember(mine, bounded, SEARCH_LIMIT_MS) : remember(key, result));
+    const miss = (result, key) => (limited === "caller" ? bounded : limited ? remember(mine, bounded, { ms: SEARCH_LIMIT_MS, ground }) : remember(key, result, { ground }));
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
     const unrestricted = yield* search({ exact, failed, ignoreRequirements: true });
     // With teleports the answer depends on this player (its runes, levels, quests, book): remembered for it alone.
-    if (!unrestricted) return (yield* (viaTeleport({ exact, failed }) ?? none())) || miss({ result: "no-route" }, teleports ? mine : memo);
+    if (!unrestricted) return (yield* (viaTeleport({ exact, failed }) ?? none())) || miss({ result: "no-route" }, teleports || !proof.map ? mine : memo);
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
@@ -260,7 +276,7 @@ class PlayerSDK {
     if (route) return yield* planned(route);
     // A way is known past requirements, so what this player lacks is known too, whether or not this second search reached its bound
     // (review #9192: Karamja, the Crafting Guild and Neitiznot answered "search-limit" and walkTo "cant_reach", not what to get).
-    return (yield* (viaTeleport({ exact, failed }) ?? none())) || remember(mine, { result: "needs-requirements", needs });
+    return (yield* (viaTeleport({ exact, failed }) ?? none())) || remember(mine, { result: "needs-requirements", needs }, { ground });
   }
 
   /**

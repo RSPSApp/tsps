@@ -111,6 +111,18 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
     state.line = state.line.filter((t) => t !== turn);
   }
 }
+/** A small piece of planning work (a generator) run within the bots' shared planning time but outside the line; null once `cancelled`. */
+async function withinShare(sdk, search, { cancelled = () => false, state = planning, msPerTick = PLAN_MS_PER_TICK } = {}) {
+  for (;;) {
+    while (!cancelled() && state.tick === sdk.client.read.tick() && state.ms >= msPerTick) await sdk.client.actions.waitForTicks(1);
+    if (cancelled()) return null;
+    if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
+    const started = Date.now();
+    const next = search.next();
+    state.ms += Date.now() - started;
+    if (next.done) return next.value;
+  }
+}
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
 // A lock is picked by chance, a try every few ticks from one click; a low level can need many.
@@ -377,7 +389,7 @@ class PlayerActions {
    * search (small, inside its box) outside its line, a long one (`line`) in it. `{ done, value, error, cancel() }`.
    */
   _background(search, { line = false } = {}) {
-    const sdk = this.sdk, state = planning;
+    const sdk = this.sdk;
     const job = { done: false, value: null, error: null, cancelled: false, cancel() { this.cancelled = true; } };
     if (line) {
       // A search that may be long (the coarse route, which builds areas): it takes its turn in planRoute's line, as any long search.
@@ -385,19 +397,7 @@ class PlayerActions {
       runPlanning(sdk, guarded).then((value) => { job.value = value; }, (error) => { job.error = error; }).finally(() => { job.done = true; });
       return job;
     }
-    (async () => {
-      try {
-        for (;;) {
-          while (!job.cancelled && state.tick === sdk.client.read.tick() && state.ms >= PLAN_MS_PER_TICK) await sdk.client.actions.waitForTicks(1);
-          if (job.cancelled) return;
-          if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
-          const started = Date.now();
-          const next = search.next();
-          state.ms += Date.now() - started;
-          if (next.done) { job.value = next.value; return; }
-        }
-      } catch (error) { job.error = error; } finally { job.done = true; }
-    })();
+    withinShare(sdk, search, { cancelled: () => job.cancelled }).then((value) => { job.value = value; }, (error) => { job.error = error; }).finally(() => { job.done = true; });
     return job;
   }
 
@@ -954,7 +954,7 @@ class PlayerActions {
   // ---------------------------------------------------------------------------------------
 }
 
-module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };
+module.exports = { PlayerActions, runPlanning, withinShare, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
 Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DISPLAY_NAME, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BACK_CHILD, GE_BUY_SLOT, GE_COLLECTION_CHILD, GE_COLLECTION_FIRST_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, aimAlong, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });

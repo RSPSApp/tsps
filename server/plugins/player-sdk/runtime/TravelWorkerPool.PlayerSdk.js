@@ -25,8 +25,12 @@ function makeSlot() {
   const worker = new Worker(WORKER_SCRIPT);
   const slot = { worker, synced: new Set(), busy: 0, pending: new Map(), dead: false };
   worker.on("message", (msg) => {
-    if (msg?.missing) { supply(slot, msg.id, msg.missing).catch((error) => { stats.error = String(error?.message ?? error); }); return; }
     const req = slot.pending.get(msg?.id);
+    if (msg?.missing) {
+      req?.pause();
+      supply(slot, msg.id, msg.missing, req?.within ?? null).then(() => req?.goOn(), (error) => { stats.error = String(error?.message ?? error); req?.drop(); worker.postMessage({ type: "forget", id: msg.id }); });
+      return;
+    }
     if (!req) return;
     slot.pending.delete(msg.id);
     slot.busy = Math.max(0, slot.busy - 1);
@@ -59,24 +63,33 @@ function getPool() {
   return pool;
 }
 
-function collectNewRegions(RegionManager, synced) {
-  const out = [];
-  const regions = RegionManager?.regions;
-  if (!regions || typeof regions.entries !== "function") return out;
-  for (const [id, region] of regions.entries()) {
-    if (synced.has(id)) continue;
-    if (!region || !region.isLoaded?.()) continue;
-    synced.add(id);
-    out.push({ id, clips: region.clips ? region.clips.slice() : null });
-  }
-  return out;
+// Loaded squares copied to a worker before the time is looked at again (each 64 KB).
+const REGIONS_AT_ONCE = 16;
+const newRegions = (RegionManager, slot) => (typeof RegionManager?.regions?.entries !== "function" ? []
+  : [...RegionManager.regions.entries()].filter(([id, region]) => !slot.synced.has(id) && region?.isLoaded?.()));
+
+/** The squares loaded since the worker was last given them, a few at a time within the tick's planning time; whoever asks meanwhile waits for them too. */
+async function giveRegions(slot, RegionManager, within) {
+  while (slot.giving) await slot.giving;
+  const fresh = newRegions(RegionManager, slot);
+  if (!fresh.length) return;
+  const give = function* () {
+    for (let i = 0; i < fresh.length; i += REGIONS_AT_ONCE) {
+      const regions = fresh.slice(i, i + REGIONS_AT_ONCE).map(([id, region]) => ({ id, clips: region.clips ? region.clips.slice() : null }));
+      slot.worker.postMessage({ type: "regions", regions }, regions.filter((r) => r.clips).map((r) => r.clips.buffer));
+      for (const { id } of regions) slot.synced.add(id);
+      yield;
+    }
+  };
+  slot.giving = within(give()).catch((error) => { stats.error = String(error?.message ?? error); }).finally(() => { slot.giving = null; });
+  await slot.giving;
 }
 
-// How long a route may take on a worker before the caller plans it on the game thread.
+// How long a route may take on a worker before the caller plans it on the game thread, not counting the time it waits for map squares.
 const ANSWER_MS = 8000;
 
-/** One question to a worker: its answer, or null after `ms` or when it died. */
-function ask(slot, message, ms, transfers = []) {
+/** One question to a worker: its answer, or null after `ms` or when it died. `within` runs what the game thread does for it. */
+function ask(slot, message, ms, within = null) {
   const id = nextReqId++;
   slot.busy += 1;
   return new Promise((resolve) => {
@@ -85,9 +98,11 @@ function ask(slot, message, ms, transfers = []) {
       if (slot.pending.delete(id)) slot.busy = Math.max(0, slot.busy - 1);
       resolve(null);
     };
-    const timer = setTimeout(drop, ms);
-    slot.pending.set(id, { resolve: (answer) => { clearTimeout(timer); resolve(answer ?? null); } });
-    try { slot.worker.postMessage({ ...message, id }, transfers); } catch { drop(); }
+    let timer = setTimeout(drop, ms);
+    const pause = () => clearTimeout(timer);
+    const goOn = () => { clearTimeout(timer); if (slot.pending.has(id)) timer = setTimeout(drop, ms); };
+    slot.pending.set(id, { within, drop, pause, goOn, resolve: (answer) => { clearTimeout(timer); resolve(answer ?? null); } });
+    try { slot.worker.postMessage({ ...message, id }); } catch { drop(); }
   });
 }
 
@@ -98,13 +113,13 @@ const leastBusy = (slots) => slots.reduce((best, slot) => (slot.busy < best.busy
  * Returns `{ status: "planned", legs, cost }` on hit, or `null` if the caller should fall back
  * to the main-thread sliced planner (unloaded region, dynamic door needed, disabled, or error).
  */
-async function planUnrestricted(RegionManager, { from, to, goalReach, maxExpansions, avoid }) {
+async function planUnrestricted(RegionManager, { from, to, goalReach, maxExpansions, avoid }, within) {
   const slots = getPool();
   if (!slots?.length) return null;
   const slot = leastBusy(slots);
-  const regions = collectNewRegions(RegionManager, slot.synced);
-  const answer = await ask(slot, { type: "plan", from, to, goalReach, maxExpansions, avoid, ...(regions.length ? { regions } : {}) }, ANSWER_MS,
-    regions.filter((r) => r.clips).map((r) => r.clips.buffer));
+  await giveRegions(slot, RegionManager, within);
+  if (slot.dead) return null;
+  const answer = await ask(slot, { type: "plan", from, to, goalReach, maxExpansions, avoid }, ANSWER_MS);
   return answer?.status === "planned" ? answer : null;
 }
 
@@ -115,27 +130,38 @@ const ended = (answer) => { const how = answer?.status ?? "timeout"; stats.far[h
 // The static map's squares as the workers have them (Travel.staticSquare), made once and shared by all of them.
 const squares = new Map();
 
-/** The squares a worker's search waits for, made one per turn of the event loop so that no tick waits for the lot; it keeps them. */
-async function supply(slot, id, wanted) {
-  const fresh = [];
-  for (const square of wanted) {
-    if (!squares.has(square)) { squares.set(square, slot.travel.staticSquare(square)); await new Promise(setImmediate); }
-    fresh.push({ id: square, data: squares.get(square) });
+const making = new Map(); // those being made now: id -> a promise that settles when it is done or was given up
+
+/** One square, made within the tick's planning time of whoever asked first; when that one stops, the next goes on with it. */
+async function squareFor(travel, id, within) {
+  while (!squares.has(id)) {
+    if (making.has(id)) { await making.get(id); continue; }
+    const made = within(travel.staticSquare(id)).then((data) => { squares.set(id, data); });
+    making.set(id, made.catch(() => {}).finally(() => making.delete(id)));
+    await made;
   }
+  return squares.get(id);
+}
+
+/** The squares a worker's search waits for; it keeps them. */
+async function supply(slot, id, wanted, within) {
+  if (!within) throw new Error("nobody waits for this route any more");
+  const fresh = [];
+  for (const square of wanted) fresh.push({ id: square, data: await squareFor(slot.travel, square, within) });
   if (!slot.dead) slot.worker.postMessage({ type: "squares", id, squares: fresh });
 }
 
 /**
  * A long route on a worker, past requirements (`avoid`: transport keys and kinds not to take): `{ status: "planned", legs, cost }`,
- * `{ status: "none" }` (the whole static map has no way), or null when the caller should plan it. A search cut short here still gets the
- * squares it asks for, so the next one has them.
+ * `{ status: "none" }` (the whole static map has no way), or null when the caller should plan it. `within(generator)` runs what the game
+ * thread does for the worker within the tick's planning time (PlayerActions' withinShare).
  */
-async function planFar(travel, { from, to, goalReach, avoid }) {
+async function planFar(travel, { from, to, goalReach, avoid }, within) {
   const slots = getPool();
   if (!slots?.length) return null;
   const slot = leastBusy(slots);
   slot.travel = travel;
-  const answer = ended(await ask(slot, { type: "far", from, to, goalReach, avoid }, ANSWER_MS));
+  const answer = ended(await ask(slot, { type: "far", from, to, goalReach, avoid }, ANSWER_MS, within));
   return answer?.status === "planned" || answer?.status === "none" ? answer : null;
 }
 

@@ -178,7 +178,7 @@ test("z must be a floor", async () => {
 });
 
 test("route plans share a time budget each tick: a slow plan makes the next bot's walk wait a tick", async () => {
-  // Each plan outlasts the bots' shared planning time for one tick (PLAN_MS_PER_TICK, 250 ms since #8796).
+  // Each plan outlasts the bots' shared planning time for one tick (PLAN_MS_PER_TICK).
   const slow = (w) => { const plan = w.sdk.planTravel; w.sdk.planTravel = (...args) => { const end = Date.now() + PLAN_MS_PER_TICK + 20; while (Date.now() < end); return plan(...args); }; return w; };
   const a = slow(world()), b = slow(world());
   let shared = 50; // both bots see one game tick

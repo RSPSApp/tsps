@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-27, branch parity/quests-sote-plant-seed: planting the cadantine seed in Lletya plays the recorded dibbing, sound, three-tick hold, message and chathead animations (rsprox 236/911323 ticks 4405-4420), and needs no dibber after Otto's planting lesson (Wiki). Verified by server/tests/song-of-the-elves-herb-patch.test.cjs and in game over the agent MCP, with a client clip. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/songoftheelves/HerbPatch.SongOfTheElves.js",
+    "server/tests/song-of-the-elves-herb-patch.test.cjs"
+  ]
+}

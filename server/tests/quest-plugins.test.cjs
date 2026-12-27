@@ -197,7 +197,8 @@ test('Quests.plugin registers every quest and enforces equipment requirements wh
   assert.doesNotThrow(() => plugin.register(api));
   const messages = [];
   const event = {
-    player: { getAttribute: () => undefined, sendMessage: message => messages.push(message) },
+    player: { getAttribute: () => undefined, getLocation: () => new api.core.Location(3222, 3218, 0),
+      sendMessage: message => messages.push(message) },
     item: { getId: () => api.core.ItemIdentifiers.RUNE_PLATEBODY },
     allow: null,
   };
@@ -6571,7 +6572,8 @@ test('Blood Moon northern-door transcript starts the private Lowerniel encounter
   assert.equal(deathAttempt.preventDeath, true, 'the northern-door duel uses the captured safe retry');
   assert.equal(player.hitpoints, 99, 'a failed attempt restores hitpoints');
   assert.equal(player.prayer, 99, 'a failed attempt restores Prayer');
-  assert.deepEqual(player.destination, [2509, 7382, 0], 'the retry returns where the recorded death teleport lands');
+  const [wokeX, wokeY, wokeZ] = player.destination;
+  assert.ok(wokeZ === 0 && Math.abs(wokeX - 2507) <= 2 && Math.abs(wokeY - 7383) <= 2, 'the retry returns within two tiles of the arrival');
   assert.equal(player.getArea(), null, 'the private duel ends cleanly before retry');
   action({ player, stepId: 't7FMNM' });
   assert.equal(player.getArea(), bossArea, 'the player can re-enter after a safe failure');

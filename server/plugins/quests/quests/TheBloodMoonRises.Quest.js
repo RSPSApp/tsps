@@ -22,6 +22,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     COMBINATION_DATASET_SYMBOLIC } = require("../QuestPuzzleLocks");
   const { createQuestScenes } = require("../QuestScenes");
 const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
   const createLowerniel = require("../bmr/Lowerniel.TheBloodMoonRises");
   const createLowernielEarly = require("../bmr/LowernielEarly.TheBloodMoonRises");
@@ -497,7 +498,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // Cache loc 61215 becomes Enterable child 61217 at native stage 166–171.
   const FINAL_PORTAL = Object.freeze({ id: 61215, visibleId: 61217, x: 3703, y: 3185, z: 0 });
   const FINAL_CASTLE_ARRIVAL = Object.freeze({ x: 2507, y: 7383, z: 0 });
-  const FINAL_DRAKAN_DEATH_RESPAWN = Object.freeze({ x: 2509, y: 7382, z: 0 }); // rsprox p6 death teleport
+  const FINAL_DRAKAN_DEATH_SPREAD = 2;
   const FINAL_GRAVEYARD_AFTER_FIGHT = Object.freeze({ x: 3731, y: 3220, z: 0 });
   const FINAL_EFARITAY_TILE = Object.freeze({ x: 3706, y: 3211, z: 0 });
   // The stage-164 graveyard Efaritay is the captured 3700,3185 actor; the
@@ -1542,6 +1543,18 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
   }
 
+  /**
+   * A death wakes the player on any tile within two of the arrival one: (2509,7382), (2505,7384), (2509,7383),
+   * (2507,7385) and (2506,7381) (rsprox 239/4272 t1018, 239/4288 t31464, t32333, t33629 and t34838).
+   */
+  function finalDrakanDeathTile() {
+    const { x, y, z } = FINAL_CASTLE_ARRIVAL;
+    const arrival = new Location(x, y, z);
+    const tiles = reachableTiles(api.core, arrival,
+      (tx, ty) => Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= FINAL_DRAKAN_DEATH_SPREAD);
+    return tiles.length > 0 ? tiles[Math.floor(Math.random() * tiles.length)] : arrival;
+  }
+
   function handleFinalDrakanBeforeDeath(event) {
     const player = event?.player;
     const area = player?.getAttribute(DRAKAN_AREA_ATTRIBUTE);
@@ -1559,7 +1572,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     drakanEncounters.delete(area);
     player.setAttribute(DRAKAN_AREA_ATTRIBUTE, null);
     setFinalNativeStage(player, 170);
-    player.moveTo(new Location(FINAL_DRAKAN_DEATH_RESPAWN.x, FINAL_DRAKAN_DEATH_RESPAWN.y, FINAL_DRAKAN_DEATH_RESPAWN.z));
+    player.moveTo(finalDrakanDeathTile());
     player.sendMessage("Oh dear, you are dead!");
   }
 

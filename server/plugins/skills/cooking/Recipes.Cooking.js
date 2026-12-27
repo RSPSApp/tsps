@@ -25,7 +25,7 @@ const MAKE_MENU_MODE = 0;
  */
 const DOUGH_TIMING = [1, 1, 2];
 const NO_SPACE_FOR_DOUGH_MESSAGE = "You don't have enough inventory space to make any dough.";
-/** A potato on an empty bowl (rsprox_transcripts/239/4288.txt tick 21751): the bowl wants water first. */
+/** A potato on an empty bowl (rsprox_transcripts/239/4288.txt tick 21756): the bowl wants water first. */
 const STEW_NEEDS_WATER_MESSAGE = "I need some water before I can start making stew.";
 /** Half made bowls. The cache gameval of the chocolate one is shared, so these stay numeric. */
 const BOWL_HALVES = [9559, 9561, 9558, 9563];

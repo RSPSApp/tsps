@@ -8825,7 +8825,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   /**
-   * The stew's wrong orders (rsprox_transcripts/239/4288.txt ticks 21756-21851). Filling the bowl, the potato, the
+   * The stew's wrong orders (rsprox_transcripts/239/4288.txt ticks 21758-21851). Filling the bowl, the potato, the
    * meat and cooking are Cooking's own (plugins/world/WaterSources, plugins/skills/cooking), with Cooking's lines.
    */
   function prepStewRefusal(pair) {

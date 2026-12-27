@@ -169,6 +169,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "./DrawRange";
 import { InteractType } from "./InteractType";
 import { profiler } from "./PerformanceProfiler";
 import { PlayerChatheadFactory } from "./PlayerChatheadFactory";
+import { visibleMapArea } from "./MapAreas";
 import { resolveFogRange } from "./RenderDistancePolicy";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
@@ -880,6 +881,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
             this.getWorldEntityTransformForMap(map);
         this.sceneRaycaster.deckToWorldProvider = (entityIndex, fineX, fineY) =>
             this.projectDeckToWorld(entityIndex, fineX, fineY);
+        this.sceneRaycaster.mapAreaProvider = () => visibleMapArea(this);
         this.sceneRaycaster.fogShapeProvider = () => ({
             fogEnd: this.frameFogEnd, fogHeight: this.frameFogHeight, fogBaseHeight: this.frameFogBaseHeight,
         });

@@ -37,6 +37,7 @@ import { SdMapLoaderInput, snapshotMapInput } from "../loader/SdMapLoaderInput";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { RoofCutaway } from "../RoofCutaway";
+import { visibleMapArea } from "../MapAreas";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
 import { mapUploadBudget, type MapUploadBudget } from "../MapGeometryUpload";
 import { isMapProfileEnabled } from "../render/mapLoadProfile";
@@ -1243,6 +1244,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // and scenery stops at the draw distance instead (as draw2.ts does on WebGL).
             distance: resolveTerrainCutoff(renderDistance, world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
+            area: visibleMapArea(this),
             roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
                 environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings?.()),

@@ -8980,7 +8980,7 @@
       [[2837,10128,0],[2837,10143,0],"Travel Dwarven Ferryman",4896,null,"COINS=2",null,null,null,5],
       [[2855,10145,0],[2863,10133,0],"Travel Dwarven Ferryman",4897,null,"COINS=2",null,null,null,5],
       [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,"COINS=50",null,"2098<200",null,10,"Piscatoris"],
-      [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,null,null,"2098=200",null,10,"Piscatoris"],
+      [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,null,null,"2098>199",null,10,"Piscatoris"],
       [[2357,3641,0],[2368,3486,0],"Travel Kathy Corkat",4299,null,null,null,null,null,10,"Gnome Stronghold"],
       [[1773,2961,0],[1877,2975,0],"Travel Rowboat",58635,null,null,null,"18351=1",null,5],
       [[1877,2975,0],[1773,2961,0],"Travel Rowboat",58634,null,null,null,"18351=1",null,5],

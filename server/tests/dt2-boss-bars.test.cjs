@@ -164,6 +164,7 @@ async function followed(f, boss, id, maximum, heals) {
 
 test("the Duke's bar follows the player's hits, and goes 8 ticks after his death animation", async (t) => {
   const f = await awake(t), boss = duke(f);
+  assert.equal(boss.getHitpoints(), 360, "he wakes with all of them");
   await followed(f, boss, AWAKE, 360, false); // rsprox 1703 [10935]: 360 of 360
   // rsprox 1703 [11231] his death animation, [11235] the kill count, [11239] the bar cleared.
   until(f, () => boss.getId() !== AWAKE, 3, "his death animation");

@@ -182,6 +182,10 @@ function player() {
     sendVarbit(id, value) { varbits.set(id, value); return packet; },
     getVarp(id) { return configs.get(id); },
     getChatboxGroupId() { return -1; },
+    withChatboxOwner(owner, present) { present(); return packet; },
+    hasInputPrompt: () => false,
+    getOpenSubInterfaces: () => [],
+    getInterruptibleInterfaceOpens: () => 0,
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });

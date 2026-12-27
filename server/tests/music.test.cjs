@@ -1774,8 +1774,8 @@ test('Leagues VI Yama lair entry unlocks and plays Sign Here through the registe
       try {
         flushMusic(0);
         assert.deepEqual(songs, [280], 'Area mode plays Sign Here on first entry');
-        const { encodePlaySong } = require('../dist/net/protocol/ClientProtocol');
-        assert.deepEqual(packets[0], encodePlaySong(280), 'the actual native song packet was accepted by the recording transport');
+        const { encodePlaySong, SONG_NO_FADES } = require('../dist/net/protocol/ClientProtocol');
+        assert.deepEqual(packets[0], encodePlaySong(280, SONG_NO_FADES), 'the actual native song packet was accepted by the recording transport');
         assert.ok(player.attrs.get(Progress.UNLOCKED_TRACKS_ATTRIBUTE).includes(280), 'entry stored the unlock attribute');
         const slot = catalog.slotByTrackId[280];
         assert.ok(player.configs.some(([varp, value]) => varp === slot.varp && (value & (1 << slot.bit)) !== 0), 'native unlock bit was sent');
@@ -1806,4 +1806,46 @@ test('Leagues VI Yama lair entry unlocks and plays Sign Here through the registe
     AreaManager.areas = previous;
     AreaManager.get(arrival); // Leave the search index in sync with the restored registry too.
   }
+});
+
+test('area music fades as recorded: none after silence, a short fade out into a silent area, the usual one between songs', async t => {
+  await setup();
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const core = PluginManager.getCoreApi();
+  core.RegionManager.init();
+  const session = new PlayerSession({ isOpen: () => true, send: () => true });
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setUsername('musicfades');
+  assert.equal(core.World.getPlayers().add(player), true);
+  t.after(() => core.World.getPlayers().remove(player));
+  player.setLocation(new Location(3222, 3218, 0));
+  player.setNeedsPlacement(false);
+  let areaTrack = null;
+  const area = { getName: () => 'MusicFades', getMusicTrack: () => areaTrack, leave() {} };
+  t.mock.method(player, 'getArea', () => area);
+  t.mock.method(Math, 'random', () => 0);
+  const songs = async tick => {
+    session.flush(tick);
+    const frames = [...session.pendingPackets];
+    await Promise.resolve();
+    return frames.filter(frame => frame[0] === 133)
+      .map(frame => [10, 8, 6, 4, 2].map(back => frame.readUInt16BE(frame.length - back)));
+  };
+  const [LUMBRIDGE] = core.Music.tracksAt(3222, 3218, 0), SILENCE = 147, FIGHT = 663, OTHER = 742, BOSS = 750;
+  assert.deepEqual(await songs(10), [[LUMBRIDGE, 0, 0, 0, 0]], 'the first song of a session');
+  areaTrack = OTHER;
+  assert.deepEqual(await songs(11), [[OTHER, 0, 60, 60, 0]], 'from one song to another');
+  areaTrack = SILENCE;
+  assert.deepEqual(await songs(12), [[SILENCE, 0, 50, 0, 0]], "a boss area that is silent before its fight");
+  areaTrack = FIGHT;
+  assert.deepEqual(await songs(13), [[FIGHT, 0, 0, 0, 0]], 'the fight, out of that silence');
+  player.getPacketSender().sendSong(BOSS);
+  await Promise.resolve();
+  areaTrack = OTHER;
+  assert.deepEqual(await songs(14), [[OTHER, 0, 60, 60, 0]], "after a plugin's own song");
+  player.getPacketSender().sendSong(SILENCE);
+  await Promise.resolve();
+  areaTrack = FIGHT;
+  assert.deepEqual(await songs(15), [[FIGHT, 0, 0, 0, 0]], "after a plugin's silence");
 });

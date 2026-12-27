@@ -1,0 +1,8 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-27, branch fix/music-fades-silence: Area songs fade as recorded: none after silence or as the first song of a session, 0/50/0/0 into an area whose own music is silence, and 0/60/60/0 between songs as before (rsprox 227/00553, 227/00555, 227/00563, 228/02189, 234/03284, 226/01694, 226/01703, 227/00100). Verified by server/tests/music.test.cjs. Limits: not listened to in a client. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/PlayerSession.ts",
+    "server/tests/music.test.cjs"
+  ]
+}

@@ -54,6 +54,8 @@ import type { PrivateArea } from "../game/model/areas/impl/PrivateArea";
 
 /** A finished area track fades out into silence. */
 const MUSIC_END_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 20, fadeInDelay: 0, fadeInSpeed: 0 };
+/** An area whose own music is silence fades the last track out (rsprox 227/00563, 228/02189, 234/03284). */
+const SILENT_AREA_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
 const NO_TRACKS: readonly number[] = [];
 
 const mapSquare = (tile: Location): number => ((tile.getX() >> 6) << 8) | (tile.getY() >> 6);
@@ -185,6 +187,8 @@ export class PlayerSession {
   /** The music area the player was last in, as its track list; undefined before the first flush. */
   private lastMusicArea?: readonly number[];
   private lastMusicTrack = -1;
+  /** The last song sent to the client, from the area or a plugin; silence before the first. */
+  private lastSongSent: number = Music.SILENCE_TRACK;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
   /** The tick the playing area track ends on, or -1. */
@@ -225,7 +229,9 @@ export class PlayerSession {
 
   /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
-    if (this.silencedSquare >= 0) fades = SONG_NO_FADES;
+    // Live fades a song in only over another one: after silence, or as the first song, it starts at once.
+    if (track === Music.SILENCE_TRACK) fades ??= SILENT_AREA_FADES;
+    else if (this.lastSongSent === Music.SILENCE_TRACK) fades = SONG_NO_FADES;
     this.silencedSquare = -1;
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
@@ -266,6 +272,7 @@ export class PlayerSession {
    * next area change; the area track sent again from its start (the volume restart) runs anew.
    */
   public noteSongSent(track: number): void {
+    this.lastSongSent = track;
     if (this.startingAreaTrack) return;
     this.silencedSquare = -1;
     this.musicNextTrackAt = -1;
@@ -678,6 +685,7 @@ export class PlayerSession {
         this.musicEndedTrack = this.lastMusicTrack;
         this.lastMusicTrack = -1;
         this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, MUSIC_END_FADES));
+        this.lastSongSent = Music.SILENCE_TRACK;
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }
     });

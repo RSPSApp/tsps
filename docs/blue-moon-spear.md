@@ -10,8 +10,10 @@ No live capture of the special attack is indexed, so the numbers below are Wiki 
   (75 ticks); the accuracy bonus has no cap.
 - An unbound target gets neither bonus, and a swing that finds nothing to remove clears nothing.
 - Yama counts as bound for good in his final phase: the special is a certain hit with the whole 112.5%. His
-  fight answers `combat:bound-for-good` (`Fight.Yama.js`). Verzik needs nothing: since 29 October 2025 her hold
-  in phase 2 does not count. Test: `server/tests/blue-moon-spear-yama.test.cjs`.
+  fight answers `combat:bound-for-good` (`Fight.Yama.js`). The special also frees him from the centre, hit or miss, and he
+  chases the player (Wiki: Yama/Strategies; `docs/yama.md`, Phase 3); he still counts as bound for the next one. Verzik
+  needs nothing: since 3 December 2025 the special only frees NPCs that are really frozen or bound, which her hold in
+  phase 2 is not. Test: `server/tests/blue-moon-spear-yama.test.cjs`.
 - Without the armour the special says so and switches off, at no cost. The line is ours.
 
 Implementation: `server/plugins/combat/specials/BlueMoonSpear.SpecialAttack.js` reads the target's

@@ -2,7 +2,7 @@
 // armour. The swing removes every binding effect on the target (the Wiki does not tie it to the hit). Each tick of binding it
 // removes adds 1.5% accuracy and 1.5% damage; the damage bonus stops at 112.5%, the accuracy bonus has no cap.
 // A target that is bound for good (the Wiki: Yama in his final phase) is hit for certain, with the whole damage bonus:
-// its fight answers "combat:bound-for-good" { target, bound }.
+// its fight answers "combat:bound-for-good" { target, bound, release }, `release` being what takes that hold off.
 module.exports = function registerBlueMoonSpearSpecialAttack(api) {
   const { Animation, CombatSpecial, Equipment, Graphic, ItemIdentifiers, MeleeCombatMethod, TimerKey } = api.core;
 
@@ -68,10 +68,11 @@ module.exports = function registerBlueMoonSpearSpecialAttack(api) {
     start(character, target) {
       // Only a binding the target really has counts; the swing clears it, hit or miss.
       const timers = target.getTimers();
-      const forGood = { target, bound: false };
+      const forGood = { target, bound: false, release: null };
       api.emitCustomEvent("combat:bound-for-good", forGood);
       removed.set(character, forGood.bound ? Infinity : timers.left(TimerKey.FREEZE));
       timers.cancel(TimerKey.FREEZE);
+      forGood.release?.();
       CombatSpecial.drain(character, DRAIN);
       super.start(character, target);
       character.performAnimation(SPECIAL_ANIMATION);

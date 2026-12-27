@@ -228,6 +228,60 @@ test("Aim and Fire opens the scope; the arrows move the aim a tile, and a hit on
   assert.ok(f.messages.includes(RED_DYED), "the transcript's line");
 });
 
+/** Every projectile sent, and every graphic the sheep shows, while `f` shoots. */
+function watchShot(t, sheep) {
+  const sent = [], graphics = [];
+  const send = core.Projectile.prototype.sendProjectile;
+  t.mock.method(core.Projectile.prototype, "sendProjectile", function () {
+    sent.push(this);
+    return send.call(this);
+  });
+  const perform = sheep.performGraphic.bind(sheep);
+  t.mock.method(sheep, "performGraphic", (graphic) => {
+    graphics.push({ id: graphic.getId(), delay: graphic.delay, height: graphic.height });
+    return perform(graphic);
+  });
+  return { sent, graphics };
+}
+
+test("the shot is judged as it leaves: a sheep that steps off the aimed tile after FIRE! is still hit (rsprox 243/921028 tick 18446)", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const sheep = spawn(t, WORLD_RED_SHEEP, 2, 0);
+  const seen = watchShot(t, sheep);
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await wield(f);
+  await press(f, "combat_interface:0");
+  await press(f, "mourning_gun:right");
+  await press(f, "mourning_gun:right");
+  await press(f, "mourning_gun:fire");
+  sheep.moveTo(new core.Location(HOME[0] + 2, HOME[1] + 1, 0));
+  await ticks(f);
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 1, "the red flock is re-dyed all the same");
+  assert.equal(seen.sent.length, 1, "one projectile");
+  const [shot] = seen.sent;
+  assert.equal(shot.lockon, sheep, "locked on to the sheep");
+  // Recorded: start 11, end 11 + 5 a tile (21 at 2 tiles), angle 2, progress 60, heights 40 to 30.
+  assert.deepEqual([shot.delay, shot.speed, shot.angle, shot.progress, shot.startHeight, shot.endHeight], [11, 21, 2, 60, 40, 30]);
+  assert.deepEqual(seen.graphics.map(({ delay, height }) => [delay, height]), [[21, 50]], "the impact on the sheep at launch, at height 50, delayed to the landing");
+});
+
+test("a sheep that steps on to the aimed tile after FIRE! is not hit", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const sheep = spawn(t, WORLD_RED_SHEEP, 2, 1);
+  f.inv.adds(I.RED_TOAD, 1);
+  await loadToad(f, I.RED_TOAD);
+  await wield(f);
+  await press(f, "combat_interface:0");
+  await press(f, "mourning_gun:right");
+  await press(f, "mourning_gun:right");
+  await press(f, "mourning_gun:fire");
+  sheep.moveTo(new core.Location(HOME[0] + 2, HOME[1], 0));
+  await ticks(f);
+  assert.equal(ammo(f), 0, "control: the toad is fired");
+  assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "the tile was bare as it left");
+});
+
 test("a miss, or a toad of the wrong colour, uses the toad up and dyes nothing", async (t) => {
   const f = actor(t, STAGE_FIXED_DEVICE);
   spawn(t, WORLD_RED_SHEEP, 1, 0);

@@ -122,6 +122,7 @@ function makeHarness({ completed = ['roving_elves', 'big_chompy_bird_hunting', '
     getUsername: () => 'qh728-q078',
     getIndex: () => 1,
     getPrivateArea: () => null,
+    getSize: () => 1,
     isRegistered: () => true,
     isPlayer: () => true,
     isPlayerBot: () => false,
@@ -377,8 +378,8 @@ test('mandatory handler route reaches completion and transmits varp 517 as the n
     const at = h.player.getLocation();
     const sheepAt = new core.Location(at.getX() + 1, at.getY(), at.getZ());
     h.localNpcs.splice(0, h.localNpcs.length, {
-      getLocation: () => sheepAt, getSize: () => 1, isRegistered: () => true,
-      canBeObservedBy: () => true, getContentId: () => npcId,
+      getLocation: () => sheepAt, getSize: () => 1, isRegistered: () => true, getIndex: () => 1, isPlayer: () => false,
+      canBeObservedBy: () => true, getContentId: () => npcId, performGraphic: () => {},
     });
     h.take(I.FIXED_DEVICE);
     h.wear(core.Equipment.WEAPON_SLOT, I.FIXED_DEVICE);

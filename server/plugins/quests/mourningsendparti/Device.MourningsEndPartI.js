@@ -14,13 +14,19 @@
  *    the toad model mourning_toad_init draws from varbit 804 mourning_gun_ammo; mourning_gun_side (150), one
  *    text component; combat_interface:0, the first style button (Aim and Fire); seq human_toadcannon_fire;
  *    spotanims toad_cannon_travel_<colour> and toad_cannon_impact_<colour>. The scope has no power control.
+ *  - Recordings of the shot (normal worlds): rsprox_transcripts/243/921028.txt tick 18446, 242/920082 tick 3328,
+ *    243/920834, 243/923116 and 243/923775 lock the projectile on to the sheep it hits, and send that sheep
+ *    toad_cannon_impact_<colour> at height 50 in the same tick, delayed to the landing. The projectile starts at
+ *    cycle 11 and lands at 11 + 5 a tile (21 at 2 tiles, 41 at 6), angle 2, progress 60, heights 40 to 30. A shot
+ *    at a bare tile has its impact sent at launch too, delayed to the landing (36 in 243/923056 tick 1108). So the
+ *    hit is decided at launch, on the sheep standing on the aimed tile.
  *
  * Ours (no recording shows the screen): the aim starts on the player's tile and each arrow moves it one tile
  * (up north, right east), at most AIM_RANGE tiles from the player; the camera stands south of the aimed tile and
  * looks at it; the side text goes in mourning_gun_side, mounted in the side panel as other *_side groups are;
- * the screen opens only for a loaded, wielded device and closes when it fires; the shot lands, and is judged,
- * when its projectile arrives; a toad on the wrong colour of sheep dyes nothing; Empty puts the toad back in
- * the pack and needs a free slot for it.
+ * the screen opens only for a loaded, wielded device and closes when it fires; the flock is dyed when the shot
+ * lands (no recording shows when the dye shows); a toad on the wrong colour of sheep dyes nothing; Empty puts the
+ * toad back in the pack and needs a free slot for it.
  */
 
 const SCOPE = "mourning_gun";
@@ -32,7 +38,7 @@ const FIRE_SEQ = "human_toadcannon_fire";
 const AIM_STEPS = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] };
 const AIM_RANGE = 10;
 const CAMERA = { back: 3, height: 800, lookHeight: 100, motion: { rate: 232, rate2: 100 } };
-const SHOT = { delay: 30, perTile: 5, startHeight: 40, endHeight: 0 };
+const SHOT = { delay: 11, perTile: 5, startHeight: 40, endHeight: 30, angle: 2, progress: 60, impactHeight: 50 };
 const NO_ROOM_MESSAGE = "You don't have enough inventory space.";
 
 /**
@@ -102,8 +108,8 @@ function createDevice(api, ctx) {
     point(player, aim);
   }
 
-  /** The first sheep standing on the tile, by the colour of its flock: only NPCs in the player's view (AIM_RANGE is inside it). */
-  function flockOn(player, tile) {
+  /** The first flock sheep standing on the tile, with its flock's colour: only NPCs in the player's view (AIM_RANGE is inside it). */
+  function sheepOn(player, tile) {
     for (const npc of player.getLocalNpcs()) {
       if (!npc?.isRegistered?.() || !npc.canBeObservedBy(player)) continue;
       const at = npc.getLocation();
@@ -111,11 +117,12 @@ function createDevice(api, ctx) {
       if (at.getZ() !== tile.getZ() || tile.getX() < at.getX() || tile.getX() >= at.getX() + size
         || tile.getY() < at.getY() || tile.getY() >= at.getY() + size) continue;
       const colour = ctx.flockColour(npc.getContentId(player));
-      if (colour) return colour;
+      if (colour) return { npc, colour };
     }
-    return undefined;
+    return null;
   }
 
+  /** The shot is judged as it leaves: on a sheep, the projectile locks on to it and its impact is sent now, delayed. */
   function fire(player, aim) {
     const colour = ctx.loadedColour(player);
     player.getPacketSender().sendInterfaceRemoval();
@@ -124,12 +131,18 @@ function createDevice(api, ctx) {
     ctx.unload(player);
     const from = player.getLocation();
     const target = new Location(aim.x, aim.y, aim.z);
+    const sheep = sheepOn(player, target);
     player.setPositionToFace(target);
     player.performAnimation(new Animation(fireSeq));
-    const end = Projectile.arrivalCycles(from, target, SHOT.delay, SHOT.perTile);
-    new Projectile(from, target, null, travel.get(colour), SHOT.delay, end, SHOT.startHeight, SHOT.endHeight,
-      player.getPrivateArea()).sendProjectile();
-    const shot = { target, colour, impact: impact.get(colour) };
+    const end = Projectile.arrivalCycles(from, sheep?.npc ?? target, SHOT.delay, SHOT.perTile);
+    const projectile = sheep
+      ? Projectile.createProjectile(player, sheep.npc, travel.get(colour), SHOT.delay, end, SHOT.startHeight, SHOT.endHeight)
+      : new Projectile(from, target, null, travel.get(colour), SHOT.delay, end, SHOT.startHeight, SHOT.endHeight,
+        player.getPrivateArea());
+    projectile.withAngle(SHOT.angle).withProgress(SHOT.progress).sendProjectile();
+    if (sheep) sheep.npc.performGraphic(Graphic.delayed(impact.get(colour), end, SHOT.impactHeight));
+    else player.getPacketSender().sendGlobalGraphic(Graphic.delayed(impact.get(colour), end), target);
+    const shot = { hit: sheep?.colour === colour, colour };
     shots.set(player, shot);
     TaskManager.submit(new CountdownTask(player, Projectile.ticksToLand(end), () => land(player, shot)));
   }
@@ -138,8 +151,7 @@ function createDevice(api, ctx) {
     if (shots.get(player) !== shot) return;
     shots.delete(player);
     if (!player.isRegistered() || player.getHitpoints() <= 0) return;
-    player.getPacketSender().sendGlobalGraphic(new Graphic(shot.impact), shot.target);
-    if (flockOn(player, shot.target) === shot.colour) ctx.dyeFlock(player, shot.colour);
+    if (shot.hit) ctx.dyeFlock(player, shot.colour);
   }
 
   /** "player:widget-action": the combat tab's Aim and Fire, and the scope's own buttons. */

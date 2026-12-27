@@ -35,7 +35,11 @@ square it's on"; the quest page: Aim and Fire in the Combat Options, hit a sheep
 up). No recording shows the screen, so its step, reach and camera are ours, named in
 `server/plugins/quests/mourningsendparti/Device.MourningsEndPartI.js`; mourning_gun_side (150) carries the
 transcript's aiming line. The old "use the loaded device directly on a sheep" line is gone, and the device used on
-a sheep does nothing now.
+a sheep does nothing now. The shot itself is recorded (normal worlds: 243/921028 tick 18446, 242/920082 tick 3328,
+243/920834, 243/923116, 243/923775): it is judged as it leaves, on the sheep on the aimed tile; the projectile locks
+on to that sheep (start 11, landing 11 + 5 a tile, angle 2, progress 60, heights 40 to 30) and its impact is sent at
+launch at height 50, delayed to the landing; a shot at a bare tile sends its impact the same way (243/923056 tick
+1108). When the dye shows is not recorded: the flock is dyed as the shot lands.
 
 The fixed device's ammo follows the Wiki's Fixed device page, with these lines of our own wording, none seen in a capture:
 
@@ -46,9 +50,10 @@ The fixed device's ammo follows the Wiki's Fixed device page, with these lines o
 - "The device can only be wielded when filled with ammo." An empty device is refused: "The device can only be wielded when it holds a toad." This applies only at the fixed-device stage (7), where our plugin can load it; at stage 8 and later it isn't enforced.
 - Empty gives the loaded toad back to the pack (ours: the Wiki names the option, not what it does), and needs a free slot.
 
-The Arandar mourner's vial is scripted in `../mourningsendparti/Mourner.MourningsEndPartI.js`: a player's first hit
-that leaves it alive drains their combat stats to 20 with the Wiki's message, once a fight. Its timing and the
-choice of skills are ours; the Wiki's "cannot be instantly restored with a potion" is not modelled.
+The Arandar mourner's vial is scripted in `server/plugins/quests/mourningsendparti/Mourner.MourningsEndPartI.js`: a
+player's first hit that leaves it alive drains their combat stats to 20 with the Wiki's message, once a fight. Its
+timing and the choice of skills are ours; the Wiki's "cannot be instantly restored with a potion" is not modelled.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) deferred (q078); PRs: [#1145](https://github.com/RSPSApp/tsps/pull/1145).

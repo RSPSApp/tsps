@@ -318,10 +318,18 @@ module.exports = function registerFrozenDoorQuest(api) {
     playAshuelot(player, null, DATA["ashuelot-blocked"]);
   }
 
-  /** The barrier to her chamber: closed until Ashuelot has been spoken to in the safe room (rsprox 234/806 t49). */
+  /**
+   * The barrier to her chamber: closed until Ashuelot has been spoken to in the safe room (rsprox 234/806 t49).
+   * At story 0 she is not in that room, so nobody is told to talk to her there: a completion granted without her
+   * talks (a League pack, `::quest`) first brings her inside, and anyone else passes (they got in another way).
+   */
   function barrier(request) {
     const { player } = request;
     if (!player || story(player) >= STORY_BANKING) return;
+    if (story(player) === STORY_OUTER) {
+      if (!quest.isComplete(player)) return;
+      setStory(player, STORY_DEPARTED);
+    }
     request.blocked = true;
     playAshuelot(player, null, DATA["barrier-blocked"]);
   }

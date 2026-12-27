@@ -80,7 +80,8 @@
   ],
   "barrier-blocked": [
     {
-      "player": "I should probably talk to Ashuelot first."
+      "player": "I should probably talk to Ashuelot first.",
+      "expression": 575
     },
     {
       "type": "end"

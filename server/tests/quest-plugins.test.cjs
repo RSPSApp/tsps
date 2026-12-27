@@ -13032,7 +13032,8 @@ test('Picking up Surok’s lit explosive detonates it instead of giving the item
  assert.equal(damage.length,1);assert(damage[0].getDamage()>=45&&damage[0].getDamage()<=55);
 });
 
-// rsprox_transcripts/226/1698.txt ticks 5450-6300: no game message at the start, on a bind or Surok's fall; the warriors' shouts.
+// rsprox_transcripts/226/1698.txt ticks 5450-6300: no game message at the start, on a bind or Surok's fall; the warriors
+// shout two ticks after they appear (spawned 5838 and 5978, shouts 5840 and 5980), the Strong Warrior again when weakened (5986).
 test('While Guthix Sleeps: Surok fight sends the recorded shouts and explosion message, and no made-up hints', () => {
  const {api,handlers}=mockApi(),L=api.core.Location,said=[],messages=[];
  api.core={...api.core,PrivateArea:class{enter(){}},CombatSpells:{...api.core.CombatSpells,FIRE_SURGE:{castAnimation:()=>null,castProjectile:()=>null}}};
@@ -13048,15 +13049,24 @@ test('While Guthix Sleeps: Surok fight sends the recorded shouts and explosion m
  assert.equal(room.started,true);
  const warrior=(roll)=>{const real=Math.random;Math.random=()=>roll;try{room.specials=0;room.attacks=0;room.specialAt=1;room.nextAttack=0;room.process(player);}finally{Math.random=real;}
   return [...room.enemies].find(n=>n!==room.boss&&f.targets.has(n));};
- const strong=warrior(0.99);
- assert.deepEqual(said.filter(([id])=>id===13484),[[13484,'My strength is yours, master!']]);
+ const strong=warrior(0.99),strongSaid=()=>said.filter(([id])=>id===13484);
+ assert.deepEqual(strongSaid(),[],'not on the spawn tick');
+ room.process(player);
+ assert.deepEqual(strongSaid(),[],'nor one tick later');
+ room.process(player);
+ assert.deepEqual(strongSaid(),[[13484,'My strength is yours, master!']],'two ticks after the spawn');
  f.spellEffects({attacker:player,target:strong,spell:api.core.CombatSpells.WEAKEN,allowed:true});
- assert.deepEqual(said.filter(([id])=>id===13484).at(-1),[13484,'My strength... It leaves me!']);
+ f.spellEffects({attacker:player,target:strong,spell:api.core.CombatSpells.ENFEEBLE,allowed:true});
+ assert.deepEqual(strongSaid(),[[13484,'My strength is yours, master!'],[13484,'My strength... It leaves me!']],'once, not again on a weak warrior');
  room.enemies.delete(strong);f.targets.delete(strong);
- const agile=warrior(0);
- assert.deepEqual(said.filter(([id])=>id===13483),[[13483,'My nimbleness is yours, master!']]);
+ const agileSaid=()=>said.filter(([id])=>id===13483);
+ const gone=warrior(0);room.enemies.delete(gone);f.targets.delete(gone);
+ room.process(player);room.process(player);
+ assert.deepEqual(agileSaid(),[],'a warrior gone before its shout says nothing');
+ const agile=warrior(0);room.process(player);room.process(player);
+ assert.deepEqual(agileSaid(),[[13483,'My nimbleness is yours, master!']]);
  f.spellEffects({attacker:player,target:agile,spell:api.core.CombatSpells.BIND,allowed:true});
- assert.equal(said.filter(([id])=>id===13483).length,1,'the bound warrior says nothing more');
+ assert.equal(agileSaid().length,1,'the bound warrior says nothing more');
  room.explosive={expires:room.ticks+1,grabbed:false,ground:null};room.process(player);
  assert.deepEqual(messages,['The explosion rattles every corner of the room!']);
  for(const h of handlers.npcDeath)h({npc:room.boss});

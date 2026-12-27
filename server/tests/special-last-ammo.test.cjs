@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/special-last-ammo.test.cjs
 // A shooting special is paid like an ordinary shot: on its firing tick, but after its hits are rolled. The last two
 // dragon knives, or the last bolt, arrow or javelin, roll as they do from a full stack, keep their poison, and fall
-// under the target when the hit lands. A shot from Dizana's quiver is paid the same way.
+// under the target when the hit lands. A shot from Dizana's quiver is paid the same way, and so is the Eye of Ayak's
+// special, from its charges.
 // Every plugin loaded, two players who logged in, their clicks as client messages, real World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -290,4 +291,51 @@ test("the last arrow from the quiver spends its charge roll too, on the firing t
     const left = [shot.quiver, ...shot.player.getInventory().getItems()].find((item) => item.getId() === I.DIZANAS_QUIVER).getMetaValue("dizanas-quiver:charges");
     assert.deepEqual([shot.fired.charges, left], [99, 99]);
   }
+});
+
+/** The Eye of Ayak's Soul Rend at a monster, from a staff with this many charges. */
+function soulRend(t, charges) {
+  const [x, y] = [WILDERNESS[0], WILDERNESS[1] + 8 * (next / 2)];
+  const { player, connection } = enter(t, [x, y]);
+  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevels(core.Skill.MAGIC, 99, false);
+  const npc = core.NPC.create(core.NpcIdentifiers.HILL_GIANT, new core.Location(x + 4, y, 0));
+  npc.setHitpoints(500);
+  World.getNpcs().add(npc);
+  t.after(() => World.getNpcs().remove(npc));
+  const staff = new core.Item(I.EYE_OF_AYAK, 1);
+  staff.setMetaValue("eye-of-ayak-charges", charges);
+  player.getInventory().setItem(0, staff);
+  connection.dispatch([{ type: "inventory_action", slot: 0, itemId: I.EYE_OF_AYAK, widgetId: core.Inventory.INTERFACE_ID, option: "Wield" }]);
+  World.process();
+  player.setSpecialPercentage(100);
+
+  queued.length = 0;
+  const attacks = [], maxima = [];
+  PM.createApi(`SoulRendRolls${next}`).onCustomEvent("combat:accuracy-rolled", (roll) => { if (roll.attacker === player) attacks.push(roll.attack); });
+  const bounds = core.DamageFormulas.sourceHitBounds;
+  t.mock.method(core.DamageFormulas, "sourceHitBounds", function (...args) {
+    const result = bounds.apply(this, args);
+    if (args[0] === player) maxima.push(result.maximum);
+    return result;
+  });
+  t.mock.method(Math, "random", () => 0.5);
+  connection.dispatch([
+    { type: "widget_action", widgetId: specialOrb, groupId: specialOrb >>> 16, childId: specialOrb & 0xffff, buttonNum: 1 },
+    { type: "npc_option", index: npc.getIndex(), clickType: 2 },
+  ]);
+  for (let tick = 0; tick < 5 && queued.length === 0; tick++) World.process();
+  t.mock.restoreAll();
+  const hits = queued.filter((hit) => hit.getAttacker() === player), weapon = player.getEquipment().get(core.Equipment.WEAPON_SLOT);
+  return {
+    roll: { attacks, maxima, special: hits.map((hit) => hit.isSpecialAttack()), damage: hits.map((hit) => hit.getTotalDamage()), energy: player.getSpecialPercentage() },
+    left: [weapon.getId(), Number(weapon.getMetaValue("eye-of-ayak-charges")) || 0],
+  };
+}
+
+test("the Eye of Ayak's special from its last charge rolls as from a full staff", (t) => {
+  const full = soulRend(t, 100), last = soulRend(t, 1);
+  assert.deepEqual([full.roll.special, full.roll.energy], [[true], 50]);
+  assert.ok(full.roll.attacks.length > 0 && full.roll.maxima.length > 0);
+  assert.deepEqual(last.roll, full.roll);
+  assert.deepEqual([full.left, last.left], [[I.EYE_OF_AYAK, 99], [I.EYE_OF_AYAK_UNCHARGED_, 0]], "one charge each, on the firing tick");
 });

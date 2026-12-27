@@ -267,7 +267,9 @@ function killed(session) {
   const team = session.arenaPlayers();
   const fighters = team.filter((player) => total(damageOf(fight, player)) > 0);
   if (fighters.length === 0) return;
-  const mvp = fighters.reduce((best, player) => (total(damageOf(fight, player)) > total(damageOf(fight, best)) ? player : best));
+  // The top damager among those who qualify for loot: one who does not gets none, so the kill's sigil roll would be lost.
+  const paid = fighters.filter((player) => qualifies(damageOf(fight, player), team.length));
+  const mvp = paid.length === 0 ? null : paid.reduce((best, player) => (total(damageOf(fight, player)) > total(damageOf(fight, best)) ? player : best));
   const lootTile = [Shared.randomBetween(Shared.LOOT_TILES.minX, Shared.LOOT_TILES.maxX), Shared.randomBetween(Shared.LOOT_TILES.minY, Shared.LOOT_TILES.maxY)];
   const location = session.tile(lootTile);
   world.kills += 1;

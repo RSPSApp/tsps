@@ -113,6 +113,53 @@ test("The Hueycoatl: one roll a kill, the MVP's", (t) => {
   assertOne(mvp, [helper], "the Hueycoatl");
 });
 
+test("The Hueycoatl: a top damager who does not qualify for loot leaves the roll to the one who does, or to no one", (t) => {
+  const Kills = require("../plugins/bosses/hueycoatl/Kills.Hueycoatl");
+  const { NPC } = require("../plugins/bosses/hueycoatl/Shared.Hueycoatl");
+  const tile = new core.Location(1520, 3290, 0);
+  const kill = (damages) => {
+    const fight = { head: monster(NPC.HEAD, [1520, 3290, 0]), spawnedAt: 0, joinedAt: new Map(), damage: new Map(damages) };
+    Kills.killed({ fight, area: null, arenaPlayers: () => damages.map(([player]) => player), tile: () => tile.clone(), graphic() {} });
+  };
+  const [paid, unpaid] = [actor(t), actor(t)];
+  // Head and tail only: the most damage, but under 25 on the body, so no loot for a team of five or fewer.
+  kill([[paid, { body: 400, head: 400, tail: 0 }], [unpaid, { body: 5, head: 2000, tail: 100 }]]);
+  assertOne(paid, [unpaid], "the Hueycoatl");
+  news.length = 0;
+  const alone = actor(t);
+  kill([[alone, { body: 5, head: 2000, tail: 100 }]]);
+  assert.equal(sigilsOf(alone), 0, "no loot, no roll");
+  assert.equal(news.length, 0, "and no news");
+});
+
+test("Zalcano's golem: one roll for the player who hurt it most, by its own hitpoints", (t) => {
+  const { npcs } = require("../plugins/bosses/zalcano/Common.Zalcano").ids;
+  const [top, other] = [actor(t), actor(t)];
+  const golem = monster(npcs.golem);
+  golem.__zalFight = { golems: [], golemKiller: () => top };
+  die(golem, top, [top, other]);
+  assertOne(top, [other], "the golem");
+  const small = { npc: golem, npcId: npcs.golem };
+  const roll = (chance) => {
+    let first = true;
+    Math.random = () => { const value = first ? chance : 0; first = false; return value; };
+    const request = { player: top, drops: [], ...small };
+    PM.emitCustomEvent("sigils:kill-drops", request);
+    return request.drops.length;
+  };
+  assert.deepEqual([roll(0.00013), roll(0.00015)], [1, 0], "14 hitpoints: 1 in 7,143, not Zalcano's 1 in 100");
+});
+
+test("the Revenant maledictus: one roll a kill, the top damager's", (t) => {
+  const Maledictus = require("../plugins/npcs/revenants/Maledictus.Revenants");
+  const [top, other] = [actor(t), actor(t)];
+  const boss = monster(Maledictus.ID);
+  boss.getCombat().getRecentDamagerEntries = () => [{ player: top, damage: 50 }, { player: other, damage: 10 }];
+  PM.emitNpcBeforeDeath({ npc: boss, killer: top });
+  die(boss, top, [top, other]);
+  assertOne(top, [other], "the Revenant maledictus");
+});
+
 test("the Maggot King: one roll with the harvest of his corpse, either way of taking it", (t) => {
   const Rewards = require("../plugins/bosses/maggotking/Rewards.MaggotKing");
   for (const take of ["openStomach", "takeEggs"]) {

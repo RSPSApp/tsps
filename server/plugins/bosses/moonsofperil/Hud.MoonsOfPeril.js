@@ -8,7 +8,8 @@
  * - A fade or the portal overlay on the atmosphere layer (a tunnel, a statue, the exit stairs, a
  *   kill, the quest's scenes) closes it on the tick it opens; it opens again once the overlay has
  *   gone, if the player is still in Neypotzli (live: that tick or the next, 1-4 ticks after the move).
- * - Leaving Neypotzli any other way (a teleport, a death) closes it on the tick of the move.
+ * - Leaving Neypotzli any other way (a teleport, a death, a walk out of the caverns' HUD area) closes it on the tick of
+ *   the move; walking or teleporting into the area opens it on that tick.
  * - A login in Neypotzli opens it (rec 228/02287 tick 6, line 3079, as the game screen comes up). Ours: a
  *   tick after the login.
  * - Teumo's basement under Cam Torum lies inside the caverns' bounds but has no HUD (rec 232/03128: stage
@@ -80,8 +81,9 @@ function onInterfaceOpened({ player, targetUid }) {
   refresh(player);
 }
 
-function onMapSquare({ player, location }) {
-  if (player) refresh(player, location);
+/** A step or teleport that crosses the HUD's area edge, wherever that runs (the basement's box spans two regions). */
+function onMove({ player, previous, location }) {
+  if (player && inHudArea(previous) !== inHudArea(location)) refresh(player, location);
 }
 
 function onLogin({ player }) {
@@ -99,7 +101,7 @@ function onFightEnded({ player }) {
 }
 function attachHud(api) {
   api.onCustomEvent("interface:opened", onInterfaceOpened);
-  api.onPlayerMapSquareChange(onMapSquare);
+  api.onPlayerLocationChange(onMove);
   api.onPlayerLogin(onLogin);
   api.onCustomEvent("quest:stage-changed", onStageChanged);
   api.onCustomEvent("moons-of-peril:fight-ended", onFightEnded);

@@ -169,7 +169,7 @@ test("the HUD stays shut in Neypotzli before the glyph line, and opens at it (re
   assert.deepEqual(casts, [10997], "Eyatlalli casts (tick 2256)");
   assert.equal(hudOpen(f), true, "the HUD opens with the line (tick 2256)");
   ticks(f, 3);
-  assert.equal(ownNpcs(f, GLYPH_NPC_ID)[0], glyph, "the glyph is still up");
+  assert.ok(ownNpcs(f, GLYPH_NPC_ID)[0] === glyph, "the glyph is still up");
   ticks(f, 7);
   assert.equal(ownNpcs(f, GLYPH_NPC_ID).length, 0, "and gone after it sinks (ticks 2264-2265)");
   assert.equal(hudOpen(f), true, "the HUD stays while the player is in Neypotzli");
@@ -244,6 +244,24 @@ test("Teumo's basement under Cam Torum, inside the caverns' bounds, shows no HUD
   PM.emitPlayerLogin({ player: east.player, username: east.player.getUsername() });
   ticks(east, 3);
   assert.equal(hudOpen(east), false, "nor on a login there");
+});
+
+test("walking across the HUD area's edge outside a region crossing opens and shuts the HUD (the basement's box spans x 1471/1472)", async (t) => {
+  const f = actor(t, [1470, 9562, 0]);
+  quest().setStage(f.player, 36);
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  ticks(f, 3);
+  assert.equal(hudOpen(f), false, "no HUD in the basement");
+  // Into the next region (x 1472 on) while still in the box, then out of the box without another region crossing.
+  f.player.moveTo(new core.Location(1472, 9561, 0));
+  ticks(f, 3);
+  assert.equal(hudOpen(f), false, "still in the box");
+  f.player.moveTo(new core.Location(1485, 9554, 0));
+  ticks(f, 3);
+  assert.equal(hudOpen(f), true, "out of the box east of the basement, in the same region: open");
+  f.player.moveTo(new core.Location(1478, 9560, 0));
+  ticks(f, 3);
+  assert.equal(hudOpen(f), false, "back into the box, still the same region: shut");
 });
 
 test("the knife cuts the tail off the lizard as it cuts the scales (rec 1693 ticks 2095, 2180)", async (t) => {

@@ -1316,11 +1316,8 @@ does not open onto the unbuilt filler. After a house rebuild, a servant left out
 room, or on a blocked tile after a room is removed, is placed on a load tile again. Guiding
 a guest, carrying goods and a call keep the servant where that work puts them. A walk guide
 stops the wander until the guest arrives or leaves the servant. Guests stay when the host
-walks out, and the servant stays with them. When the owner leaves, goods the servant holds
-go to the bank, any errand or unfinished meal is cleared, and a walk guide ends. A guest
-can still ask to be shown out while the owner is away; taking them to the owner is refused.
-The owner's house drinks stay if they then visit another house. No recording shows a servant
-using the stairs while watched, so wandering stays on one floor.
+walks out, and the servant stays with them. No recording shows a servant using the stairs
+while watched, so wandering stays on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,
@@ -1385,9 +1382,7 @@ own way." or "Can you show me out?". Lead on is answered with "May the great pow
 upon you, honoured guest!", then the guest is moved to the owner and offered "Thank you" or
 "Can you show me out?". Finding their own way is answered with "May the dark gods speed you
 on your noble quest!". Show me out is answered with "I shall use my demonic powers to
-transport thee to the edge of this realm.", then the guest leaves. Lead on lands the guest
-beside the owner, not on a combat ring or balance beam. A cage or the trapdoor that still
-holds the guest refuses both Lead on and show me out. If the host has left,
+transport thee to the edge of this realm.", then the guest leaves. If the host has left,
 Lead on is answered with "It seems that your host has left the house" and that the host is
 away from home. These lines are the dialogue samples on
 [chisel.weirdgloop.org](https://chisel.weirdgloop.org/dialogue/content/21876) (greeting and
@@ -1400,9 +1395,7 @@ Butler transports the guest to the host. No public rsprox recording of the Demon
 (NPC 229 or 7331) contains this guest conversation, so the move itself is not a packet
 capture. Chatheads on these guest lines are ours. A greeting that names "stairs" is in the
 samples and is not sent: the room lookup names the built room. Other servants still walk a
-guest with "Take me to the owner" and "Show me the way out". After the owner has left, those
-servants say the owner is away (ours: no recording of that line) and can still show the guest
-out.
+guest with "Take me to the owner" and "Show me the way out".
 
 Not covered by either source: the Maid's and Cook's in-house greeting and "You rang", the
 wage demand of Rick, the Maid and the Cook, a full-inventory line other than the Demon

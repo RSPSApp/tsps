@@ -1,11 +1,9 @@
 {
   "item": "Skills/Construction",
-  "note": "2026-12-26, branch cursor/poh-servant-load-wander-ace1: house entry places the hired servant on a random open tile of a built room that has a step to a neighbour, including the basement and the upper floor. The pick chooses a room and then a tile of that room. Call Servant still brings the servant to the player, including when the owner is seated. Wander radius is the house width. Wander destinations and wander steps stay on built rooms of the current floor. After a house rebuild, a servant left outside a built room or on a blocked tile, including after that room is removed, is placed on a load tile again. Guiding a guest, carrying goods and a call are not moved by that recovery. A walk guide pauses the wander until the guest arrives, stops following, or the owner leaves. Guests stay when the host walks out, and the servant stays with them; goods the servant holds then go to the bank. A guest can still be shown out after the owner has left. The Demon butler leads a guest to the owner or shows them out, lands them outside a combat ring, and refuses both while a cage or the trapdoor holds them. Live captures: rsprox 702, 2296 and 2930. Stair use was not seen in a recording. Tests: poh-servant-load, poh-servants-dialogue. Task statuses unchanged.",
+  "note": "2026-12-26, branch cursor/poh-servant-load-wander-ace1: house entry places the hired servant on a random open tile of a built room that has a step to a neighbour, including the basement and the upper floor. The pick chooses a room and then a tile of that room. Call Servant still brings the servant to the player, including when the owner is seated. Wander radius is the house width. Wander destinations and wander steps stay on built rooms of the current floor. After a house rebuild, a servant left outside a built room or on a blocked tile, including after that room is removed, is placed on a load tile again. Guiding a guest, carrying goods and a call are not moved by that recovery. Live captures: rsprox 702, 2296 and 2930. Stair use was not seen in a recording. Tests: poh-servant-load, poh-servants-dialogue. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/construction/Servants.Construction.js",
     "server/plugins/skills/construction/Instance.Construction.js",
-    "server/plugins/skills/construction/CombatRings.Construction.js",
-    "server/plugins/skills/construction/ThroneRoom.Construction.js",
     "server/tests/poh-servant-load.test.cjs",
     "docs/construction.md"
   ]

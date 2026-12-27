@@ -44,8 +44,9 @@ Newest first. One line each, linked to its issue or PR when there is one.
   While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
 - **open** The Wiki's Stone bowl page says teleporting or leaving the area with the bowl deletes it. No public
   recording shows it, so it is not built: the player keeps the bowl.
-- **open** Live sends `busy` (varbit 12393) during Juna's talks, from the creature's approach to the landing and during
-  the mining. Ours holds the player on the way across without it; one who walks off in the approach is left alone.
+- **fixed** The player is held, and `busy` (varbit 12393) sent, from the creature's approach to the tick after the landing
+  (242/911949 t19493-19528, 242/912056 t5775-5811); only a death or a teleport breaks the approach off.
+- **open** Live also sends `busy` during Juna's talks and during the mining. Ours does not.
 
 ## Live captures
 

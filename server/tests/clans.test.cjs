@@ -3032,3 +3032,29 @@ test('a clan event names its organiser by display name', () => {
   clickGroup(owner, 690, 19);
   assert.equal(owner.scripts.some((script) => script.some((value) => String(value).endsWith('|New Name'))), true);
 });
+
+test('an account with no display name is shown as the game shows it, whatever login text a clan saved for it', () => {
+  const { owner, other, clan } = clanOfThree();
+  clan.members[1].name = 'MIXED_case';
+  clan.banned = ['Bob_Smith', 'bob_smith_two'];
+  clan.applicants = [{ account: 'bob smith', name: 'Bob_Smith', stats: 'Bob_Smith|3|32' }];
+  clan.events = [{ world: 1, type: 0, activity: 0, subtype: 0, date: 9000, duration: 1, time: 720, rank: -1, creator: 'Bob_Smith' }];
+  rename('other', 'Away Name', other);
+  const settings = sent(owner, CLAN_SETTINGS_FULL).at(-1);
+  assert.deepEqual(['MIXED case', 'Bob Smith', 'bob smith two'].map((name) => has(settings, name)), [true, true, true]);
+  assert.deepEqual(['MIXED_case', 'Bob_Smith', 'bob_smith_two'].map((name) => has(settings, name)), [false, false, false]);
+  clickGroup(owner, 690, 19);
+  assert.equal(owner.scripts.some((script) => script.some((value) => String(value).endsWith('|Bob Smith'))), true, 'the organiser');
+  clickGroup(owner, 690, 21);
+  runTicks(1);
+  assert.deepEqual(owner.scripts.filter((script) => script[0] === 4376).slice(-20, -19), [[4376, 0, 'Bob Smith']]);
+  pause(owner, 699, 11, 0);
+  assert.deepEqual(owner.scripts.at(-1), [4375, 'Bob Smith|3|32']);
+  owner.syntaxAction = null;
+  clickGroup(owner, 690, 25);
+  clickGroup(owner, 689, 14);
+  owner.syntaxAction.execute('Bob Smith');
+  assert.deepEqual(clan.banned, ['Bob_Smith', 'bob_smith_two'], 'a typed name still finds the saved login: no second row');
+  pause(owner, 699, 1, 3);
+  assert.equal(owner.messages.at(-1), 'Bob Smith is banned from Blur, so their application has been withdrawn.');
+});

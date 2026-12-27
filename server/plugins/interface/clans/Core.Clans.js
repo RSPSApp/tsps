@@ -104,10 +104,11 @@ function accountOf(player) {
 
 /**
  * The name others see for a member, applicant or ban. What is saved is the account and its login
- * name, so a rename needs nothing rewritten; `spelling` is shown for an account with no display name.
+ * name, so a rename needs nothing rewritten. An account with no display name is shown as the game
+ * shows it everywhere: its `spelling` with each run of spaces and underscores as one space.
  */
 function shownName(account, spelling) {
-  return core.DisplayNames.entryOf(account)?.name ?? spelling;
+  return core.DisplayNames.entryOf(account)?.name ?? core.Misc.formatDisplayName(String(spelling ?? ""));
 }
 
 /** The name saved with an account: its login name, or what a bot shows, which DisplayNames does not hold. */

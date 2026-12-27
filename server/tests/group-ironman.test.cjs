@@ -268,6 +268,22 @@ test("a Hardcore group is told of a life lost to a member who left while away by
   told("carl", 1, "life");
 });
 
+test("a Hardcore group is told of a life lost to a leaver without a display name as the group names them", () => {
+  const alice = account("alice", "group-hardcore");
+  const bob = account("Bob_Smith", "group-hardcore");
+  const mixed = account("MIXED_case", "group-hardcore");
+  formed(alice, bob, mixed);
+  for (const leaver of [bob, mixed]) {
+    group(leaver, "leave");
+    online = online.filter((player) => player !== leaver);
+    for (const handler of hooks.get("onPlayerLogout")) handler({ player: leaver });
+  }
+  GroupLeaving.settle(Date.now() + GroupLeaving.LEAVING_MS + 1000);
+  const told = (name, lives, livesWord) => assert.ok(alice.log.messages.includes(message("lifeLostLeaving", { name, lives, livesWord })), name);
+  told("Bob Smith", 2, "lives");
+  told("MIXED case", 1, "life");
+  assert.ok(alice.log.messages.includes("MIXED case has left the group."), "the group's own line names them the same");
+});
 // --- Leaving -----------------------------------------------------------------------------------
 
 test("a leaver chooses: Ranked deletes their tradeables and leads a new group, Unranked keeps items, Regular stops being an Ironman", () => {

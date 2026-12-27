@@ -282,3 +282,41 @@ test("Aggie's fine for an insult is gone as she first answers, in her own talk a
     }
   }
 });
+
+/** Hameln with the player beside him, Sins of the Father at `stage` ("complete" for after it). */
+function hameln(t, stage) {
+  const f = fixture(t);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Sins of the Father");
+  if (stage === "complete") quest.setStage(f.player, quest.completeStage ?? 138);
+  else if (stage) quest.setStage(f.player, stage);
+  f.player.setLocation(new core.Location(3736, 3315));
+  return { ...f, talk: (picks) => talk(f, 9505, new core.Location(3736, 3316)).then(async (first) => [...first, ...(await converse(f, picks))]) };
+}
+
+test("Hameln hands over the Buried Alive scroll once, and points to it after that", async (t) => {
+  const { BURIED_ALIVE } = core.ItemIdentifiers;
+  const f = hameln(t, 0), inventory = f.player.getInventory();
+  let lines = await f.talk([/What're you doing down here/, /What're you doing down here/]);
+  assert.equal(inventory.getAmount(BURIED_ALIVE), 1, JSON.stringify(lines));
+  assert.ok(lines.some((line) => /hands you an old piece of parchment/.test(line)), JSON.stringify(lines));
+  assert.ok(lines.some((line) => /in that parchment that I gave you/.test(line)), JSON.stringify(lines));
+
+  const full = hameln(t, 0);
+  for (let slot = 0; slot < 28; slot++) full.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+  lines = await full.talk([/What're you doing down here/]);
+  assert.equal(full.player.getInventory().getAmount(BURIED_ALIVE), 0);
+  assert.ok(!lines.some((line) => /give it a read/.test(line)), JSON.stringify(lines));
+});
+
+test("Hameln's later talks are the ones for after the quest starts and after it ends", async (t) => {
+  const { BURIED_ALIVE } = core.ItemIdentifiers;
+  const during = hameln(t, 40);
+  let lines = await during.talk([/like locals/, /sanctuary/]);
+  assert.ok(lines.some((line) => /latest victim of the Sleeper Plague/.test(line)), JSON.stringify(lines));
+  assert.equal(during.player.getInventory().getAmount(BURIED_ALIVE), 1, JSON.stringify(lines));
+
+  const later = hameln(t, "complete");
+  lines = await later.talk([/like locals/, /sanctuary/]);
+  assert.ok(lines.some((line) => /parchment I gave you earlier/.test(line)), JSON.stringify(lines));
+  assert.equal(later.player.getInventory().getAmount(BURIED_ALIVE), 0);
+});

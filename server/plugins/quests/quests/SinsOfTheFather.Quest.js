@@ -1831,6 +1831,10 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   function selectVariant(event) {
     const { player, npcId } = event;
     if (!player || !npcId) return null;
+    if (HAMELN_IDS.has(npcId) && !hamelnChoice(player) && quest.getStage(player) !== STAGE.UNSTARTED) {
+      // His own page has a talk for after the quest's lines with him and one for after the quest.
+      return `standard-dialogue-after-${quest.isComplete(player) ? "completing" : "starting"}-sins-of-the-father`;
+    }
     if (quest.isComplete(player)) {
       // Post-Sins Ivan keeps the canonical transcript with the medallion reclaim
       // option. Blood Moon owns Ivan while it is in progress (and after it is

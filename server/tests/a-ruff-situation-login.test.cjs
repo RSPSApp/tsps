@@ -1,0 +1,90 @@
+// Run after `yarn build`: node --test tests/a-ruff-situation-login.test.cjs
+//
+// Saves of the quest: old ones, one made in a scene or on a walk (taken up again once the game is on screen, not before), and lost puppies.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const X = require("./helpers/a-ruff-situation.cjs");
+const { h, each, actor, own, owned, spot, tick, until, says, pack, varbit, click, logout, free, text } = X;
+const VERSION = "a-ruff-situation:stage-version";
+let I, core;
+
+before(async () => { ({ I, core } = await X.setup()); });
+after(h.teardown);
+test("an old completed save is complete, and not rewarded again", (t) => {
+  const f = actor(t), crafting = () => f.player.getSkillManager().getExperience(core.Skill.CRAFTING), before_ = crafting();
+  for (const [key, value] of Object.entries({ "quest.a_ruff_situation.stage": 10, [VERSION]: 0, "quest.points": 9 })) f.player.setAttribute(key, value);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  assert.deepEqual([h.stage(f), f.player.getAttribute("quest.points"), crafting()], [120, 9, before_]);
+});
+
+test("a save made between the trade and the goblins leaving finds them gone and the puppy there", async (t) => {
+  const f = actor(t, { stage: 66, at: X.GOBLINS });
+  assert.equal(h.stage(f), 70);
+  assert.ok(!own(f, 16523));
+  assert.ok(own(f, 16516));
+});
+
+test("a puppy let go of runs to the den, and is fetched there: not with a full pack", async (t) => {
+  const f = actor(t, { stage: 55, at: X.DEN, items: [I.STRAY_PUPPY] });
+  await X.send(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 7, opId: 7, option: "Release", slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.STRAY_PUPPY), itemId: I.STRAY_PUPPY });
+  tick(f);
+  await X.send(f, { type: "dialogue_continue", widgetId: 584 << 16, childIndex: 1 }); // the client's own question first: Yes
+  tick(f, 2);
+  assert.deepEqual([pack(f, I.STRAY_PUPPY), varbit(f, 15894)], [0, 1]);
+  f.player.getInventory().adds(I.BRONZE_DAGGER, f.player.getInventory().getFreeSlots());
+  await click(f, 16515, 1, 6);
+  assert.equal(pack(f, I.STRAY_PUPPY), 0);
+  assert.equal(f.messages.at(-1).text, "You don't have enough inventory space to pick up the stray puppy.");
+  f.player.getInventory().deleteNumber(I.BRONZE_DAGGER, 1);
+  await click(f, 16515, 1, 6);
+  assert.deepEqual([pack(f, I.STRAY_PUPPY), varbit(f, 15894), text(f)], [1, 0, null]);
+});
+
+/** Every stage as main saves it, and the eleven of the version before, with what each must be on a new login. */
+const OLD = [0, 10, 15, 25, 35, 55, 60, 75, 90, 105, 120];
+const STAGES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 66, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120];
+const KEYS = { stage: "quest.a_ruff_situation.stage", waiting: "quest.a_ruff_situation.dog-waiting", inspected: "quest.a_ruff_situation.inspected",
+  hunt: "quest.a_ruff_situation.third-hunt", killed: "quest.a_ruff_situation.outlaws-killed" };
+
+test("a save of either version loads at its stage, is written with nothing new, and loads the same again", async () => {
+  for (const [stage, version, want] of [...STAGES.map((it) => [it, 1, it === 115 ? 105 : it === 66 ? 70 : it]), ...OLD.map((want_, it) => [it, 0, want_])]) {
+    for (const items of [[], [I.STRAY_PUPPY], X.PUPPIES()]) await each(async (t) => {
+      const what = `version ${version} stage ${stage} with ${items.length}`;
+      const first = actor(t, { stage: 0, items });
+      const f = X.relog(t, first, { [VERSION]: version, [KEYS.stage]: stage });
+      assert.equal(h.stage(f), want, what);
+      const g = X.relog(t, f);
+      assert.equal(h.stage(g), want, `${what}, again`);
+      // A scene cut off at its handover gives back what it had taken; nothing else changes the pack.
+      const back = stage === 115 && version === 1 ? 3 : items.length;
+      assert.equal(X.PUPPIES().reduce((sum, id) => sum + pack(g, id), 0), back, what);
+      assert.equal(Number(g.player.getAttribute("quest.points")) || 0, 0, what);
+      const names = Object.keys(g.written.attributes).filter((key) => /ruff/.test(key));
+      assert.deepEqual(names.filter((key) => ![VERSION, ...Object.values(KEYS), "quest.a_ruff_situation.talia-offered", "quest.a_ruff_situation.goblins-left"].includes(key)), [], what);
+    });
+  }
+});
+
+test("a save with a dismissed dog, half the den seen, one outlaw beaten or the unused hunt flag loads with it", async (t) => {
+  const load = (stage, last, at = X.DEN) => X.relog(t, actor(t, { at }), { [VERSION]: 1, [KEYS.stage]: stage, ...last });
+  const waiting = load(60, { [KEYS.waiting]: true });
+  assert.deepEqual([Boolean(own(waiting, 16505)), spot(own(waiting, 16504)), varbit(waiting, 15897)], [false, [3197, 3414], 1]);
+  const den = load(25, { [KEYS.inspected]: 5 });
+  assert.deepEqual([15890, 15891, 15893].map((id) => varbit(den, id)), [1, 1, 0]);
+  const camp = load(90, { [KEYS.killed]: 1 }, X.CAMP);
+  tick(camp, 1);
+  assert.deepEqual([16527, 16528].map((id) => Boolean(own(camp, id))), [false, true]);
+  const hunt = load(75, { [KEYS.hunt]: true });
+  assert.equal(X.relog(t, hunt).player.getAttribute(KEYS.hunt), true);
+});
+
+test("the two abandoned review flags survive JSON without changing the quest", (t) => {
+  const flags = { "quest.a_ruff_situation.talia-intro": true, "quest.a_ruff_situation.collect-first": true };
+  const f = actor(t);
+  const loaded = X.relog(t, f, {}, flags);
+  const again = X.relog(t, loaded);
+  for (const [key, value] of Object.entries(flags)) assert.equal(again.written.attributes[key], value);
+  assert.equal(h.stage(again), 0);
+  assert.equal(varbit(again, 15911), 0);
+});

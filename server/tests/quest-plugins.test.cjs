@@ -22305,12 +22305,12 @@ test('Song of the Elves preparation earns its seed, elders and herb before the p
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);const quest=runtime.getRegisteredQuests().at(-1),I=api.core.ItemIdentifiers;
   const attrs=new Map([['quest.song_of_the_elves.stage',120]]),items=new Map([[I.CADANTINE_SEED,1],[I.SEED_DIBBER,1]]),bits=new Map();let at=new api.core.Location(2353,3172,0);
   const player={getUsername:()=> 'PreparationTest',getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getLocation:()=>at,moveTo:l=>at=l,sendMessage(){},getInventory:()=>({getAmount:i=>items.get(i)||0,getFreeSlots:()=>10,adds:(i,n)=>items.set(i,(items.get(i)||0)+n),deleteNumber:(i,n)=>items.set(i,(items.get(i)||0)-n)}),getPacketSender:()=>new Proxy({sendVarbit:(i,v)=>bits.set(i,v)},{get:(o,k)=>o[k]??(()=>{})})};freeToAct(player);
-  const action=handlers.custom.get('npc-dialogue:action').find(h=>h.name==='onAction'),plant=handlers.itemOnObject.find(h=>h.name==='plantPreparationSeed');
-  const seed={player,itemId:I.CADANTINE_SEED,location:{x:2321,y:3151,z:0}};plant(seed);assert.equal(items.get(I.CADANTINE_SEED),1,'Elena prepares the patch before consumption');
+  const action=handlers.custom.get('npc-dialogue:action').find(h=>h.name==='onAction');
   const elenaSpawn=require('../data/definitions/npc-spawns.json').find(n=>n.id===3206 && n.x===2324 && n.y===3152);assert.equal(elenaSpawn?.wanderRadius,0,'the canonical pond NPC does not wander onto the outside wall');
   action({player,stepId:'iNVHlg'});assert.equal(bits.get(9016),74);
   const line=handlers.custom.get('npc-dialogue:line').find(h=>h.name==='finishPreparationLine');const last={player,npcId:api.core.NpcIdentifiers.ELENA_3,text:"Indeed. When you're ready, go ahead and plant the seed."};line(last);assert.equal(bits.get(9016),74);last.after();assert.equal(bits.get(9016),76);
-  plant(seed);assert.equal(items.get(I.CADANTINE_SEED),0);assert.equal(items.get(I.SEED_DIBBER),1);assert.equal(bits.get(9016),78);assert.equal(requests.at(-1)[4],'preparing-to-enter-prifddinas-talking-to-elena-planting-the-cadantine-seed');
+  // Planted: song-of-the-elves-herb-patch.test.cjs plays it.
+  items.set(I.CADANTINE_SEED,0);attrs.set('song-of-the-elves:preparation-progress',78);
   const brief={player,text:'PreparationTest, myself and Baxtorian will continue to work on deciphering these clues. While we do, it would be of great help if you could find Lord Amlodd and Lady Trahaearn for us.'};line(brief);brief.after();assert.equal(bits.get(9016),80);
   action({player,stepId:'rlWDAM'});assert.equal(items.get(I.CRYSTAL_SEED_3),1);action({player,stepId:'eS601c'});assert.equal(items.get(I.CRYSTAL_SEED_3),0);assert.equal(items.get(I.CRYSTAL_SEED_5),1,'the Rub-enabled cache item is earned from Eluned');
   action({player,stepId:'ZYvQiu'});assert.equal(quest.getStage(player),120,'harvesting cannot jump to the dwarf-camp chapter');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE)||0,0,'both elders must return before harvesting');

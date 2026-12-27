@@ -31,6 +31,15 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   ticks 1587-1600). Only the clear liquid is recorded: a wrong chemical in the first box is ours.
   The eight lines around the boxes have the recorded chathead animations. A Night at the Theatre's
   "Sulphuric acid" (25966) is no longer accepted for the clear liquid (23794), this quest's own acid.
+- **fixed** (2026-12-27) Planting the cadantine seed for Elena (`sote_herb_patch`, 2321,3151). The seed
+  leaves the pack with the dibbing animation (2291) and its sound (2432), and three ticks later come "You
+  plant the cadantine seed in the farming patch." (a filterable message), varbit 9016 = 78 and the talk,
+  with the player held until then (rsprox 236/911323, world 514, ticks 4405-4420). Ours did it all at
+  once, with no animation, sound or message. `busy` (12393) is on from the tick after the seed until the
+  talk closes, and the talk's three lines have the recorded chathead animations.
+  A player who finished Otto's planting lesson needs no seed dibber, and is still shown using one (Wiki,
+  Song of the Elves, Trivia); ours asked for one. The refusals without a dibber and before Elena has
+  prepared the patch are ours.
 
 ## Runs
 

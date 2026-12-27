@@ -961,7 +961,9 @@ module.exports = function registerSongOfTheElves(api) {
       if (inventory.getAmount(chemical) === 0) inventory.adds(chemical, 1);
       player.setAttribute(CHEMICAL_CHOICE, 0);
       event.box = { items: [chemical] }; // rsprox recording 1001293, tick 1511; the box for a swapped chemical is ours
-      if (chemical === ItemIdentifiers.CLEAR_LIQUID && currentChapter(player) === 2) {
+      // Only forward: at 26 Elena has hers already, and another from the cabinet doesn't undo that.
+      if (chemical === ItemIdentifiers.CLEAR_LIQUID && currentChapter(player) === 2
+        && (Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) || 0) < 24) {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 24);
         player.getPacketSender().sendVarbit(9016, 24);
       }

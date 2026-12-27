@@ -10,6 +10,7 @@ const Moons = require("./boss-fighter/Moons.BotScripts");
 const Colosseum = require("./boss-fighter/Colosseum.BotScripts");
 const Coven = require("./boss-fighter/Coven.BotScripts");
 const Delve = require("./boss-fighter/Delve.BotScripts");
+const Dream = require("./boss-fighter/Dream.BotScripts");
 const Brew = require("./boss-fighter/Brew.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
@@ -75,6 +76,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/leviathan.json"),
   require("./boss-fighter/data/the-whisperer.json"),
   require("./boss-fighter/data/nex.json"),
+  require("./boss-fighter/data/the-nightmare.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -107,6 +109,10 @@ const GATHER_TICKS = 500;
 const GATHER_TILES = 8;
 /** So many such waits before it gives the team up. */
 const GATHER_WAITS = 3;
+/** Whoever it saw by the way in so lately is still about, or has gone in. */
+const SEEN_TICKS = 40;
+/** A lair no farther than this from its way in is one whose players it can see from there. */
+const LAIR_SEEN_TILES = 100;
 /** How long it waits for a fight that others are at. */
 const BUSY_TICKS = 2000;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
@@ -141,6 +147,7 @@ const justDied = (state, tick) => Number.isInteger(state.lastDeath) && tick - st
 function lookAfter(ctx) {
   const { sdk, params } = ctx;
   const me = sdk.client.read.getPlayer();
+  if (params.party > 1 && near(me, bossOf(ctx).entrance.tile, GATHER_TILES * 2)) mates(ctx);
   if (me.hitpoints <= 0) noteDeath(ctx);
   else if (!Supplies.curePoison(sdk) && me.hitpoints <= me.maxHitpoints * skillOf(params).eatAtRatio) Supplies.eat(sdk);
 }
@@ -308,10 +315,17 @@ function teamHere({ sdk, params, state }) {
   const team = params.briefing?.team;
   const inside = (at) => (boss.lairs ?? [boss.lair]).some((lair) => at.x >= lair.minX && at.x <= lair.maxX && at.y >= lair.minY && at.y <= lair.maxY && at.z === lair.z);
   const me = read.getPlayer();
-  return read.getNearbyPlayers().filter((other) => {
+  const present = read.getNearbyPlayers().filter((other) => {
     if (team && !team.includes(other.name.toLowerCase())) return false;
     return inside(other) ? !!team : near(me, other, GATHER_TILES);
-  }).length;
+  });
+  const lair = boss.lair ?? boss.lairs[0];
+  if (near(me, { x: lair.minX, y: lair.minY }, LAIR_SEEN_TILES)) return present.length;
+  // A lair out of sight of its way in: who stood here a moment ago has gone in ahead.
+  const tick = read.tick();
+  state.seen ??= new Map();
+  for (const { index } of present) state.seen.set(index, tick);
+  return [...state.seen.values()].filter((at) => tick - at <= SEEN_TICKS).length;
 }
 
 /**
@@ -499,6 +513,7 @@ const bossFighter = {
         else if (boss.delve) Delve.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.coven) Coven.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.dream) Dream.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (Brew.sleeperOf(ctx.sdk, boss)) Brew.turn(ctx, boss, skillOf(ctx.params), Fight);
         else {

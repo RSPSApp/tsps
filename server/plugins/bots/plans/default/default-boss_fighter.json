@@ -11646,7 +11646,8 @@
                 ]
               ],
               "attributes": {
-                "prayer:rigour-unlocked": true
+                "prayer:rigour-unlocked": true,
+                "the-final-dawn:lift-activated": 1
               },
               "quests": {
                 "all": "complete"
@@ -11769,6 +11770,9 @@
               "spellbook": "arceuus",
               "varbits": {
                 "16694": 1
+              },
+              "attributes": {
+                "the-final-dawn:lift-activated": 1
               }
             }
           },
@@ -11879,6 +11883,9 @@
               "spellbook": "arceuus",
               "varbits": {
                 "16694": 1
+              },
+              "attributes": {
+                "the-final-dawn:lift-activated": 1
               }
             }
           },
@@ -12235,6 +12242,278 @@
                 "godwars:rope-3967": true,
                 "godwars:rope-3968": true,
                 "frozen-door:story": 2
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "the-nightmare",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "magic": 99,
+                "agility": 80
+              },
+              "equipment": [
+                "Inquisitor's mace",
+                "Avernic defender",
+                "Inquisitor's great helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Inquisitor's hauberk",
+                "Inquisitor's plateskirt",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Trident of the seas (full)",
+                "Occult necklace",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Sanfew serum(4)",
+                "Sanfew serum(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Sanfew serum(4)",
+                  100
+                ],
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Anglerfish",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "nightmare:shura-intro": true,
+                "darkmeyer-wall:ropes": 3
+              },
+              "varbits": {
+                "nightmare_intro": 1,
+                "darkm_shortcut_inner": 1,
+                "darkm_shortcut_outer": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "the-nightmare",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "defence": 90,
+                "hitpoints": 92,
+                "prayer": 77,
+                "magic": 85,
+                "agility": 75
+              },
+              "equipment": [
+                "Zamorakian hasta",
+                "Dragon defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Trident of the seas (full)",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Sanfew serum(4)",
+                "Sanfew serum(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Sanfew serum(4)",
+                  100
+                ],
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Shark",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "nightmare:shura-intro": true,
+                "darkmeyer-wall:ropes": 3
+              },
+              "varbits": {
+                "nightmare_intro": 1,
+                "darkm_shortcut_inner": 1,
+                "darkm_shortcut_outer": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "the-nightmare",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "defence": 80,
+                "hitpoints": 85,
+                "prayer": 70,
+                "magic": 78,
+                "agility": 70
+              },
+              "equipment": [
+                "Zamorakian hasta",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Fire cape",
+                "Fighter torso",
+                "Dragon platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Trident of the seas (full)",
+                "Super combat potion(4)",
+                "Sanfew serum(4)",
+                "Sanfew serum(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Sanfew serum(4)",
+                  100
+                ],
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Shark",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "nightmare:shura-intro": true,
+                "darkmeyer-wall:ropes": 3
+              },
+              "varbits": {
+                "nightmare_intro": 1,
+                "darkm_shortcut_inner": 1,
+                "darkm_shortcut_outer": 1
               }
             }
           }

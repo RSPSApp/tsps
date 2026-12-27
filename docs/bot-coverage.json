@@ -252,8 +252,20 @@
       "covers": [
         "Bosses/Doom of Mokhaiotl"
       ],
-      "status": "doing",
-      "notes": "Expert clears all eight delves in 10 of 10 seeds, average four delves 10 of 10, learner one delve 9 of 10 (tests boss-fighter-delve and boss-fighter-bosses). Needs fix/gliding-npc-takes-hits. A live run is to do."
+      "status": "done",
+      "notes": "Seeded fights won: expert 10 of 10, average 10 of 10, learner 9 of 10.",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-delve.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "One expert bot walked from Tal Teklan down the lift and cleared all eight delves on its first try, in about 25 minutes"
+      }
     },
     {
       "id": "elvarg",
@@ -507,7 +519,20 @@
       "covers": [
         "Bosses/Nex"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/nex-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-coven.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "The plan nex-team (8 bots) walked from Falador to the Ancient Prison and killed Nex on their first try; nobody died, and all restocked at the bank there and went back in"
+      },
+      "notes": "Needs a team: 8 by default (6 to 10). Expert kit only: an average team wipes in the ice phase."
     },
     {
       "id": "the-nightmare",

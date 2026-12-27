@@ -1,0 +1,18 @@
+{
+  "id": "the-nightmare",
+  "name": "The Nightmare",
+  "npc": "The Nightmare",
+  "safeHitpoints": 55,
+  "alwaysLoot": [
+    "Inquisitor's great helm",
+    "Inquisitor's hauberk",
+    "Inquisitor's plateskirt",
+    "Inquisitor's mace",
+    "Nightmare staff",
+    "Volatile orb",
+    "Harmonised orb",
+    "Eldritch orb",
+    "Little nightmare",
+    "Jar of dreams"
+  ]
+}

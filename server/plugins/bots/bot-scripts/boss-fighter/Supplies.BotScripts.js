@@ -16,6 +16,8 @@ const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"
 /** What a brew takes off its own attacks, these give back. */
 const REVIVES = Object.freeze(["Super restore", "Sanfew serum"]);
 const BREWS = Object.freeze(["Saradomin brew"]);
+/** What weakens a parasite (The Nightmare's) before it bursts out. */
+const PARASITE_CURES = Object.freeze(["Relicym's balm", "Sanfew serum"]);
 /** Levels under its own from which it drinks for them. */
 const DRAINED_LEVELS = 8;
 const ENERGY = Object.freeze(["Stamina potion", "Super energy potion", "Energy potion"]);
@@ -81,6 +83,7 @@ function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
 
 /** Drinks a dose of what heals like food does and beside it, for some of its other levels; true when it clicked. */
 const brew = (sdk) => drink(sdk, BREWS);
+const weakenParasite = (sdk) => drink(sdk, PARASITE_CURES);
 const brewsLeft = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id))).length;
 const brewDoses = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id)))
   .reduce((doses, { id }) => doses + Number(sdk.data.db.item(id)?.name.match(/\((\d)\)$/)?.[1] ?? 0), 0);
@@ -315,4 +318,4 @@ async function restock(sdk, list, ammo = []) {
   return short;
 }
 
-module.exports = { sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName, brewsLeft, brewDoses, boosted };
+module.exports = { sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName, brewsLeft, brewDoses, boosted, weakenParasite };

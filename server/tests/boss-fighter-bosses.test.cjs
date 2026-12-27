@@ -43,6 +43,12 @@ function freshPrison() {
   Object.assign(chamber, { fight: null, spawnAt: null });
 }
 
+/** The dream is shared: a fight left half done would keep the next team out. */
+function freshDream() {
+  const { World } = require("../plugins/bosses/nightmare/Common.Nightmare").core;
+  for (const player of World.getPlayers()) if (player) require("../plugins/bosses/nightmare/Dream.Nightmare").dreamOf(player)?.end();
+}
+
 const FIGHTS = {
   // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
   "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
@@ -60,6 +66,8 @@ const FIGHTS = {
   "the-whisperer": { at: [2656, 6386], maxTicks: 1500 },
   // From her safe room, through the barrier and all five phases.
   nex: { at: [2906, 5203], maxTicks: 1500, team: 8, world: freshPrison },
+  // From beside her sleeping body: three shields, twelve totems and three waves of sleepwalkers.
+  "the-nightmare": { at: [3808, 9757, 1], boss: 9460, maxTicks: 2000, team: 5, world: freshDream },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
@@ -227,6 +235,11 @@ for (const [id, name] of [["general-graardor", "General Graardor"], ["kree-arra"
 
 test("a whole trip: a team from Falador by Trollheim and through the Ancient Prison to Nex, back in by a key each to the bank at her door", async (t) => {
   const food = await twoTrips(t, "nex", { at: [2946, 3368], minFood: 4, maxTicks: 4000, passes: [[2904, 5205]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: a team from Darkmeyer over its wall and under Slepe to The Nightmare, and back", async (t) => {
+  const food = await twoTrips(t, "the-nightmare", { at: [3604, 3366], minFood: 16, maxTicks: 5000, passes: [[3808, 9757, 1]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

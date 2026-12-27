@@ -117,6 +117,10 @@ class QueriesDataSkilling {
    * line that starts it with the style of its spell, the mages she `calls` (each by name, NPC id and tile), the scenery that `erupts` under a
    * player, the `siphon` during which a hit heals her and the `helper` that comes with it, how far players `spread`, and her ice `prison`
    * (its scenery and how to break it, how long it `lasts`, the most it hits for and its phase).
+   * `dream`: a boss whose shield is beaten down phase by phase (The Nightmare): her `forms`, the `weak` ones that only the `totems` can hurt (where they stand, their
+   * NPC ids `ready` and `charged`) and the one that gathers a `blast` from the `walkers` that reach her; the style of each of her `blows` by its animation, the `rifts` that open under a graphic, the `husks`
+   * that hold a player by the style each uses, the `flowers`' cross and which are `safe`, the lines of her `curse` and which prayer then `answers` which style, the `parasite`'s lines, the `spores`, and the
+   * `surge` down one of her `lanes` so many ticks after she `appears` there.
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

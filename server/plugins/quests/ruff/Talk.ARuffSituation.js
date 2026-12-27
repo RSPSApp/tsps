@@ -50,7 +50,13 @@ module.exports = function createTalks(api, page) {
     };
   }
 
-  const replaced = (sender) => sender.getSubInterfaceAt(CHAT_MODAL)?.groupId === CREATION_MENU;
+  // sendChatboxInterface updates the logical owner. A raw mount on the same child does not,
+  // even when it has the same group. Remember its lifetime until the sender replaces it.
+  const foreign = new WeakMap();
+  function replaced(sender) {
+    const mount = sender.getSubInterfaceAt(CHAT_MODAL);
+    return !!mount && (mount === foreign.get(sender) || mount.groupId === CREATION_MENU);
+  }
 
   /** A make menu closes without an event, so this is asked wherever a free chatbox is. */
   function flush(player) {
@@ -64,7 +70,7 @@ module.exports = function createTalks(api, page) {
   function covered(player) {
     flush(player);
     const sender = player.getPacketSender();
-    return player.getInterfaceId() > 0 || sender.hasInputPrompt() || player.getCreationMenu() != null
+    return replaced(sender) || player.getInterfaceId() > 0 || sender.hasInputPrompt() || player.getCreationMenu() != null
       || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type));
   }
 
@@ -180,7 +186,11 @@ module.exports = function createTalks(api, page) {
     })());
   }
 
-  function windowOpened({ player }) {
+  function windowOpened({ player, targetUid }) {
+    if (targetUid === CHAT_MODAL) {
+      const sender = player.getPacketSender();
+      foreign.set(sender, sender.getSubInterfaceAt(CHAT_MODAL));
+    }
     const talk = active.get(player);
     if (talk?.owner && over(player, talk)) end(player, talk);
   }

@@ -75,12 +75,16 @@ test("a save made between the trade and the goblins leaving finds them gone and 
   assert.ok(own(f, 16516));
 });
 
-test("a puppy let go of runs to the den, and is fetched there: not with a full pack", async (t) => {
-  const f = actor(t, { stage: 55, at: X.DEN, items: [I.STRAY_PUPPY] });
+async function releaseFirst(f) {
   await X.send(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 7, opId: 7, option: "Release", slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.STRAY_PUPPY), itemId: I.STRAY_PUPPY });
   tick(f);
   await X.send(f, { type: "dialogue_continue", widgetId: 584 << 16, childIndex: 1 }); // the client's own question first: Yes
   tick(f, 2);
+}
+
+test("a puppy let go of runs to the den, and is fetched there: not with a full pack", async (t) => {
+  const f = actor(t, { stage: 55, at: X.DEN, items: [I.STRAY_PUPPY] });
+  await releaseFirst(f);
   assert.deepEqual([pack(f, I.STRAY_PUPPY), varbit(f, 15894)], [0, 1]);
   f.player.getInventory().adds(I.BRONZE_DAGGER, f.player.getInventory().getFreeSlots());
   await click(f, 16515, 1, 6);
@@ -171,8 +175,23 @@ for (const [when, at, delayed] of [
   assert.deepEqual(X.PUPPIES().map((id) => pack(loaded, id)), [1, 1, 1]);
 });
 
+test("a login in the shelter's scene resumes it, and at its last word brings the puppies back for another handover", async (t) => {
+  const f = actor(t, { stage: 110, at: X.SHELTER, items: X.PUPPIES() });
+  await play(f);
+  await settle(f);
+  await until(f, (it) => h.stage(it) === 120);
+  await each(async (t2) => {
+    const g = actor(t2, { stage: 115, at: X.SHELTER });
+    assert.equal(h.stage(g), 105);
+    assert.deepEqual(X.PUPPIES().map((id) => pack(g, id)), [1, 1, 1]);
+    await click(g, 16486, 1, 0);
+    tick(g, 1);
+    await until(g, says("Talia, Chase! I have returned."));
+  });
+});
+
 test("a scene that a login takes up waits for another chat or a window to go", async () => {
-  const scenes = [[40, []], [85, []], [95, []]];
+  const scenes = [[40, []], [85, []], [95, []], [110, X.PUPPIES()]];
   const over = [...Object.entries(X.CHATS).map(([key, [open, group]]) => [key, open, (f) => f.player.getPacketSender().getChatboxGroupId() === group]),
     ...Object.entries(X.WINDOWS).map(([key, [open, still]]) => [key, open, still])];
   for (const [stage, items] of scenes) for (const [kind, show, up] of over) await each(async (t) => {
@@ -223,11 +242,20 @@ test("the two abandoned review flags survive JSON without changing the quest", (
   assert.equal(varbit(again, 15911), 0);
 });
 
-for (const stage of [40, 85, 95]) {
+for (const stage of [40, 85, 95, 110]) {
   test(`stage ${stage}: Play leaves a relocated save alone and a deferred scene cannot follow a move`, async () => {
     for (const away of [true, false]) await each(async (t) => {
-      const from = actor(t, { at: away ? X.LUMBRIDGE : recoveryTile(stage), items: stage === 110 ? X.PUPPIES() : [] });
-      const f = X.relog(t, from, { [VERSION]: 1, [KEYS.stage]: stage });
+      const from = stage === 110 ? actor(t, { stage: 105, at: X.RESCUE, items: X.PUPPIES() })
+        : actor(t, { at: away ? X.LUMBRIDGE : recoveryTile(stage) });
+      if (stage === 110) {
+        await click(from, 16504);
+        await until(from, says("You seem enthusiastic enough."));
+        await X.goOn(from);
+        assert.equal(h.stage(from), 110);
+        logout(from);
+      }
+      const f = X.relog(t, from, stage === 110 ? {} : { [VERSION]: 1, [KEYS.stage]: stage });
+      if (stage === 110) f.player.moveTo(new core.Location(...(away ? X.LUMBRIDGE : X.SHELTER)));
       if (!away) f.player.getBank(0).open();
       await play(f);
       await settle(f);
@@ -240,6 +268,21 @@ for (const stage of [40, 85, 95]) {
       assert.equal(h.stage(f), stage);
       assert.equal(f.log.filter(([, kind]) => kind === "fade").length, 0);
       free(f, "relocated");
+      if (stage !== 110) return;
+      await releaseFirst(f);
+      assert.equal(pack(f, I.STRAY_PUPPY), 0);
+      logout(f);
+      const loaded = X.relog(t, f);
+      await play(loaded);
+      await settle(loaded);
+      assert.equal(varbit(loaded, 15894), 1);
+      X.go(loaded, X.DEN);
+      await click(loaded, own(loaded, 16515), 1, 6);
+      assert.deepEqual([pack(loaded, I.STRAY_PUPPY), varbit(loaded, 15894)], [1, 0]);
+      X.go(loaded, X.SHELTER);
+      await click(loaded, 16486);
+      await until(loaded, (it) => h.stage(it) === 120);
+      assert.equal(loaded.player.getAttribute("quest.points"), 1);
     });
   });
 }

@@ -71,6 +71,7 @@ cache's NPCs 16491 and 16492 turn on the quest's varbit.
 | The first puppy | 2 | 2 | 3 | 5 | 6 | A t2521, B t860 |
 | The outlaws | 2 | 3 | 3 | 5 | 6 | A t3104, B t1423 |
 | The third puppy | 2 | 2 | 2 | 2 | 3 | A t3238, B t1525 |
+| The shelter | 2 | 2 | 3 | 5 | 7 | A t3303, B t1591 |
 
 Busy begins at dark and ends as the player is let go. A death, teleport, forced move, another chat or a window ends the scene and lets go of the player (ours: no public
 recording leaves one); the dog at its place starts it again. "Bark bark." and "Woof woof!" in the first scene are the only two boxes of the recordings without "Click here to continue"
@@ -85,23 +86,24 @@ From the third puppy the player is put at 3136,3475 (A t3257, B t1544) and takes
 | --- | --- | --- | --- |
 | the first puppy | A t2585, B t922 | A t2587, B t924 | A t2587, B t925 |
 | the third puppy | A t3257, B t1544 | A t3259, B t1546 | A t3259, B t1547 |
+| the last word | A t3475, B t1759 | A t3477, B t1761 | A t3477, B t1762 |
 
 So a puppy's next line is six ticks after it is in the pack in A and seven in B. Both clients report their map at +2. The reason for the extra tick in B is unknown. The server keeps a fixed +2 fallback and reads no map completion event.
 
 **Scene transitions still missing.** At A2523/B862 the server omits five zero-valued camera-shake channels, the player headbar removal and the player sequence reset. The headbar removal and sequence reset also differ on return at A2585/B922.
 At A3107/3240 and B1426/1527 the server omits five zero-valued camera-shake channels, player headbar removals and sequence resets. The headbar removal and sequence reset also differ on return at A3257/B1544.
-Part 3 starts at the combat handoff (A3164–3165/B1483–1484). Live brings back dog 16530 and puppy 16533. The dog steps north, growls, plays sequence 4776 and synth 12127 and engages outlaw 16528. Here the private cast disappears, dog 16504 returns to camp and only the two fighters spawn at the encounter. Combat, the final hand-in and the shelter remain separate.
+On an uninterrupted run after Chase's last line the client has the quest done at once, and the reward and scroll come two ticks after the light: six ticks after the
+line in A (t3473 to t3479), seven in B (t1757 to t1764). Live takes the quest off the list of recent quests in progress with that
+first varbit (A t3473, B t1757); here `Recent.QuestRuntime` sees the saved stage, which changes with the reward.
 
-**Limits of this part.** Combat, the shelter's scene with the hand-in, and the public shelter are not as recorded yet. In the shelter's scene another
-chat or a window opened by the server can still hold the player until a relog.
-A player who leaves the talk after the third rescue is at stage 105: the dog tells it again when she is clicked, and Talia starts the shelter's scene.
+**Limits of this part.** Combat credit and the public shelter are still main's.
 The uninterrupted route test credits both kills directly.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
 The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
 The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
 
-The player faces west on entry (A3106/B1425), north at combat (A3164/B1483) and west on rescue return (A3257/B1544).
-A login takes up the first, outlaws' and rescue scenes only on their staging or route tiles. Elsewhere the player goes back to the dog.
+The first scene and shelter each face west on entry and return (A2523/2585/3305/3475 and B862/922/1593/1759). The player faces west on outlaw entry (A3106/B1425), north at combat (A3164/B1483) and west on rescue return (A3257/B1544).
+Login only resumes on scene staging or route tiles. Elsewhere the player returns to the dog or shelter independently.
 
 **Ours, with no public recording:**
 
@@ -115,10 +117,10 @@ A login takes up the first, outlaws' and rescue scenes only on their staging or 
   A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
 - How often she barks for a player who stays away: every 12 ticks.
 - A full pack: the puppy stays, and the scene plays again.
-- A save at exactly stage 100, which normal play does not write (100 and 105 are set together): the dog takes it on to 105 when she is clicked.
-- A pet picked up while the dog follows: varps 447 and 448 stay at -1 until the next stage change names her again, as before this change. She can still be clicked.
+- A last scene cut short after the last line: the reward at once, and the scroll when nothing else is open.
 
 **Not sent:** clientscripts 5931 and 4871.
+Nor 917, which comes with the scroll (A t3479, B t1764).
 The scenes play on the real map's tiles, in an area of the player's own, where live plays them in a copy of the map.
 
 ## Runs

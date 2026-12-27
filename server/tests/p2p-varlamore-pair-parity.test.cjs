@@ -236,19 +236,6 @@ test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three in
   assert.equal(p.varbits.get(15890),1); h.continueUntil(p,()=>p.text === "What's wrong? Have you caught their scent?"); assert.equal(h.quest.getStage(p),35);
 });
 
-test('Ruff shelter keeps its cameras and rewards once on the final reply', async () => {
-  const h = harness('ARuffSituation'), p = player(); for (const id of [I.STRAY_PUPPY,I.STRAY_PUPPY_2,I.STRAY_PUPPY_3]) p.items.set(id,1);
-  await ruff(p,h,105); h.namedNpcs.get('Talia')['Talk-to']({player:p,npcId:16486}); assert.equal(h.quest.getStage(p),110); h.tick(7);
-  assert.equal(h.quest.getStage(p),115); assert.equal(p.text,'Talia, Chase! I have returned.');
-  h.continueUntil(p,()=>p.text==='But we managed to save them all!'); p.manager.advance(); assert.equal(p.items.get(I.STRAY_PUPPY),0); assert.equal(h.quest.isComplete(p),false); h.tick(7);
-  h.continueUntil(p,()=>p.text==='Wonderful, you will all be happy and safe here!'); p.manager.advance();
-  assert.ok(p.log.some(row=>row[0]==='sendCameraMoveTo'&&row[1]===3034&&row[2]===3450));
-  h.continueUntil(p,()=>p.text==="What's the matter, girl?"); p.manager.advance(); h.tick(4);
-  h.continueUntil(p,()=>p.text.startsWith('What kind of shelter would we be')); p.manager.advance(); assert.equal(h.quest.isComplete(p),false); h.tick(4);
-  h.continueUntil(p,()=>p.text==='Business is business.'); assert.equal(h.quest.isComplete(p),false); p.manager.advance(); assert.equal(h.quest.getStage(p),120);
-  assert.deepEqual(p.xp,[[core.Skill.CRAFTING.getIndex(),1000]]); assert.equal(p.attrs.get('quest.points'),1); h.tick(2); assert.equal(p.blocked,false);
-});
-
 test('Ruff goblin bargain retains needle/thread, grants real second puppy after fade and an 827 pickup on its Continue', async () => {
   const h=harness('ARuffSituation'), p=player(); p.moveTo(new core.Location(3131,3436,0)); p.items.set(I.STRAY_PUPPY,1); await ruff(p,h,60);
   for(const id of [I.GRAIN,I.FUR,I.NEEDLE,I.THREAD])p.items.set(id,1);

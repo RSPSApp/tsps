@@ -319,6 +319,7 @@ module.exports = function registerDesertTreasureII(api) {
   const CLIMB_ROPE_ANIM = 828;
   const PUZZLE_CELLS_COMPONENT = 35, PUZZLE_SQUARES_COMPONENT = 32, PUZZLE_BUTTON_COMPONENT = 4;
   const PUZZLE_START = [0, 1, 2, 3, 4, 5, 6, 7];
+  const OP1 = 1 << 1, DRAG_DEPTH_2 = 2 << 17, DRAG_TARGET = 1 << 20; // IF_SETEVENTS
   const STONE_PLAQUE_GROUP = 748, STONE_PLAQUE_MODEL = 48280;
   const GOLEM_FOUND = "desert-treasure-ii:golem-found";
   // Golem records: stoneplaque lines ms1..ms11 (components 3..13) and the search varbit.
@@ -5130,7 +5131,13 @@ module.exports = function registerDesertTreasureII(api) {
     syncCellPositions(p, positions);
     p.setAttribute(CELLS_INSERTED, true);
     p.setAttribute(PUZZLE_OPEN, true);
-    p.getPacketSender().sendInterface(PUZZLE_GROUP);
+    // rsprox 1703 [1302]: the squares take a drop, the cells drag two layers up and the button takes a click. The client drops a
+    // cell only on a square that has the first.
+    const sender = p.getPacketSender(), component = (child) => (PUZZLE_GROUP << 16) | child;
+    sender.sendInterface(PUZZLE_GROUP);
+    sender.sendInterfaceFlagsRange(component(PUZZLE_SQUARES_COMPONENT), 0, 63, DRAG_TARGET);
+    sender.sendInterfaceFlagsRange(component(PUZZLE_CELLS_COMPONENT), 0, 7, DRAG_DEPTH_2);
+    sender.sendInterfaceFlagsRange(component(PUZZLE_BUTTON_COMPONENT), -1, -1, OP1);
   }
   function wrongGolemSolution(p) {
     p.getPacketSender().sendInterfaceRemoval();
@@ -5237,7 +5244,8 @@ module.exports = function registerDesertTreasureII(api) {
   function itemStatement(p, itemId, text, then) {
     const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text));
-    if (then) chain.add(new ActionDialogue(1, { execute() { p.getDialogueManager().reset(); then(); } }));
+    // The box closes as the next window opens (rsprox 1703 [1302]); left up, it stayed under the golem's grid.
+    if (then) chain.add(new ActionDialogue(1, { execute() { p.getDialogueManager().reset(); p.getPacketSender().sendInterfaceRemoval(); then(); } }));
     p.getDialogueManager().startDialogues(chain);
   }
   function imbueCells(p) {
@@ -5268,7 +5276,8 @@ module.exports = function registerDesertTreasureII(api) {
     const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder();
     lines.forEach((line, i) => chain.add(new NpcDialogue(i, N.GOLEM_3, line)));
-    if (then) chain.add(new ActionDialogue(lines.length, { execute() { p.getDialogueManager().reset(); then(); } }));
+    // As in itemStatement: the box closes as a record or the search prompt opens (rsprox 1703 [1349], [1355]).
+    if (then) chain.add(new ActionDialogue(lines.length, { execute() { p.getDialogueManager().reset(); p.getPacketSender().sendInterfaceRemoval(); then(); } }));
     p.getDialogueManager().startDialogues(chain);
   }
   function openGolemRecord(p, key) {

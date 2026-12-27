@@ -6971,8 +6971,16 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.equal(counts.get(I.CHARGED_CELL), 0, 'inspecting the golem with eight charged cells inserts them (rsprox 1703)');
     assert.equal(attrs.get('desert-treasure-ii:cells-inserted'), true);
     assert.match(lastStatement(), /You place eight cells into the grid/);
+    packetCalls.length = 0;
     runLastAction();
+    assert.deepEqual(packetCalls.map(([name]) => name).filter((name) => /^sendInterface(Removal)?$/.test(name)), ['sendInterfaceRemoval', 'sendInterface'],
+      'the message closes as the grid opens (rsprox 1703 [1302])');
     assert.ok(packetCalls.some(([name, id]) => name === 'sendInterface' && id === 838));
+    assert.deepEqual(packetCalls.slice(packetCalls.findIndex(([name]) => name === 'sendInterface')).filter(([name]) => name === 'sendInterfaceFlagsRange'), [
+      ['sendInterfaceFlagsRange', (838 << 16) | 32, 0, 63, 1 << 20],
+      ['sendInterfaceFlagsRange', (838 << 16) | 35, 0, 7, 2 << 17],
+      ['sendInterfaceFlagsRange', (838 << 16) | 4, -1, -1, 2],
+    ], 'rsprox 1703 [1302]: the squares take a drop, which the client needs to place a cell');
     assert.deepEqual(attrs.get('desert-treasure-ii:cell-positions'), [0, 1, 2, 3, 4, 5, 6, 7], 'live starts the cells on squares 0-7');
     const solution = [16, 10, 27, 33, 52, 5, 62, 47];
     const cellsWidget = (838 << 16) | 35, squaresWidget = (838 << 16) | 32;
@@ -7039,8 +7047,10 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
       runLastAction();
       player.syntaxAction.execute(term);
       assert.deepEqual(lastLines(), ['Checking...', 'Data found. Outputting now.']);
+      packetCalls.length = 0;
       runLastAction();
-      assert.ok(packetCalls.some(([name, id]) => name === 'sendInterface' && id === 748), 'the record opens the stoneplaque');
+      assert.deepEqual(packetCalls.filter(([name]) => /^sendInterface(Removal)?$/.test(name)), [['sendInterfaceRemoval'], ['sendInterface', 748]],
+        'the record opens the stoneplaque and closes the golem\'s box (rsprox 1703 [1349])');
       closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
       assert.equal(searches.at(-1), `familiar-faces-powering-up-the-golem-machine-${variantKey}`);
       const asked = attrs.get('desert-treasure-ii:searched-names') ?? 0;

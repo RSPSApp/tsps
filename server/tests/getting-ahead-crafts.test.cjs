@@ -26,7 +26,13 @@ const slot = (f, id) => f.player.getInventory().getItems().findIndex((item) => i
 const told = (f) => f.messages.filter(({ text }) => !text.includes("music track")).at(-1)?.text;
 
 async function use(f, a, b) {
-  await h.dispatch(f, { type: "inventory_use_on", itemId: a, slot: slot(f, a), target: { kind: "inventory", itemId: b, slot: slot(f, b) } });
+  await useSlots(f, slot(f, a), slot(f, b));
+}
+
+async function useSlots(f, slot, other) {
+  const id = (at) => f.player.getInventory().get(at).getId();
+  await h.dispatch(f, { type: "inventory_use_on", itemId: id(slot), slot,
+    target: { kind: "inventory", itemId: id(other), slot: other } });
   h.tick(f);
 }
 
@@ -102,4 +108,45 @@ test("the hammer sounds at the start and with every second nail, but not with th
   await h.choose(f, "Yes.");
   while (h.stage(f) === 30 && f.tick < 100) h.tick(f);
   assert.deepEqual([h.stage(f), count(f, I.IRON_NAILS), sounds()], [32, 0, 3]);
+});
+
+test("sculpting replaces the clicked clay and keeps the knife and spare clay", async (t) => {
+  const f = actor(t, 18, [I.SOFT_CLAY, I.KNIFE, I.SOFT_CLAY]);
+  await useSlots(f, 1, 2);
+  await h.choose(f, "Yes.");
+  assert.deepEqual([h.stage(f), slot(f, I.SOFT_CLAY), slot(f, I.KNIFE), slot(f, I.CLAY_HEAD)], [20, 0, 1, 2]);
+});
+
+for (const reversed of [false, true]) {
+  test(`sewing uses the chosen wolf fur and leaves the bear fur (reversed=${reversed})`, async (t) => {
+    const f = actor(t, 22, [I.BEAR_FUR, I.GREY_WOLF_FUR, I.CLAY_HEAD, I.NEEDLE, I.THREAD]);
+    await useSlots(f, ...(reversed ? [1, 2] : [2, 1]));
+    await h.choose(f, "Yes.");
+    assert.deepEqual([h.stage(f), slot(f, I.BEAR_FUR), slot(f, I.GREY_WOLF_FUR), slot(f, I.FUR_HEAD)], [24, 0, -1, 2]);
+  });
+}
+
+test("dyeing keeps the head in its slot even when dye comes first", async (t) => {
+  const f = actor(t, 26, [I.RED_DYE, I.RED_DYE, I.FUR_HEAD]);
+  await useSlots(f, 1, 2);
+  await h.choose(f, "Yes.");
+  assert.deepEqual([h.stage(f), slot(f, I.RED_DYE), slot(f, I.BLOODY_HEAD), count(f, I.RED_DYE)], [28, 0, 2, 1]);
+});
+
+test("losing the selected fur before Yes does not substitute another fur", async (t) => {
+  const f = actor(t, 22, [I.BEAR_FUR, I.GREY_WOLF_FUR, I.CLAY_HEAD, I.COSTUME_NEEDLE]);
+  await useSlots(f, 1, 2);
+  f.player.getInventory().deleteAtSlot(1, 1);
+  await h.choose(f, "Yes.");
+  assert.deepEqual([h.stage(f), slot(f, I.BEAR_FUR), slot(f, I.CLAY_HEAD), count(f, I.FUR_HEAD)], [22, 0, 2, 0]);
+});
+
+test("dye slot 10 clears and the bloody head stays in slot 17 (c65e44a1 tick 5335)", async (t) => {
+  const f = actor(t, 26, []);
+  const inventory = f.player.getInventory();
+  inventory.setItem(10, new core.Item(I.RED_DYE, 1));
+  inventory.setItem(17, new core.Item(I.FUR_HEAD, 1));
+  await useSlots(f, 10, 17);
+  await h.choose(f, "Yes.");
+  assert.deepEqual([slot(f, I.RED_DYE), slot(f, I.FUR_HEAD), slot(f, I.BLOODY_HEAD)], [-1, -1, 17]);
 });

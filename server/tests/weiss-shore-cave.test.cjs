@@ -140,6 +140,14 @@ test("a relog inside the town keeps the trolls throwing; a login above Weiss doe
   h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
   h.ticks(g, 20);
   assert.ok(!g.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), "nothing is thrown outside the fence");
+  // West of the fence line (squeezeThroughFence counts x 2865 and below as outside), on the approach the player
+  // squeezes in from: no throw either.
+  for (const at of [[2860, 3938, 0], [2864, 3938, 0]]) {
+    const w = h.actor(t, { stage: 50, at, done: [] });
+    h.PM.emitPlayerLogin({ player: w.player, username: w.player.getUsername() });
+    h.ticks(w, 40);
+    assert.ok(!w.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 1615), `nothing is thrown at ${at}, west of the fence`);
+  }
 });
 
 // Wiki (the quest page): "failing the rockslides can deal up to 15 damage" - the rope's fall, the long one, can deal the full 15.

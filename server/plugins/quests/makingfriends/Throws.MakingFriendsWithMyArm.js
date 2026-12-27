@@ -66,8 +66,9 @@ module.exports = function createMakingFriendsThrows(api, ctx) {
   const inSurface = (at) => at.getZ() === 0
     && at.getX() >= 2840 && at.getX() <= 2900 && at.getY() >= 3915 && at.getY() <= 3965;
   // The town inside the fence (33219 at 2890,3948): the surface box without the coast and the ledge above Weiss to its
-  // north (Ours: the fence's line).
-  const insideFence = (at) => inSurface(at) && at.getY() < 3947;
+  // north (Ours: the fence's line), and east of the fence's gap (squeezeThroughFence counts x 2865 and below as
+  // outside: the approach the player squeezes in from).
+  const insideFence = (at) => inSurface(at) && at.getY() < 3947 && at.getX() >= 2866;
   const inCave = (at) => at.getZ() === 0
     && at.getX() >= 2690 && at.getX() <= 2760 && at.getY() >= 5760 && at.getY() <= 5840;
   // Between the western and eastern shore crossings (main file CAVE_CROSSINGS).
@@ -87,8 +88,9 @@ module.exports = function createMakingFriendsThrows(api, ctx) {
 
   const inPlay = (player) => {
     const stage = stageOf(player);
+    if (stage < STAGE_SNEAK || stage >= STAGE_MINED) return false;
     const at = player.getLocation();
-    return stage >= STAGE_SNEAK && stage < STAGE_MINED && ((sneaking.has(player) && inSurface(at)) || inCave(at));
+    return (sneaking.has(player) && inSurface(at)) || inCave(at);
   };
 
   // --- The stepping stones ---------------------------------------------------

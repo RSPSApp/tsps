@@ -8,6 +8,7 @@
  *   anothersliceofham/Railway   Sigmund, the rescue and the train line's opening
  *   anothersliceofham/Zanik     Zanik as a follower, and Oldak's spheres to the Goblin Village
  *   anothersliceofham/Journal   the quest journal
+ *   anothersliceofham/Heads     whose head speaks, and how, where the shared table cannot tell
  *   anothersliceofham/Talk      its talks, over once their player is taken out of them
  *   anothersliceofham/Stage     what those share: the instance, the camera, the actors, hiding behind crates
  *
@@ -26,6 +27,7 @@
  */
 const createSliceStage = require("../anothersliceofham/Stage.AnotherSliceOfHAM");
 const createSliceRailway = require("../anothersliceofham/Railway.AnotherSliceOfHAM");
+const createSliceHeads = require("../anothersliceofham/Heads.AnotherSliceOfHAM");
 const createSliceTalks = require("../anothersliceofham/Talk.AnotherSliceOfHAM");
 const createSliceTunnel = require("../anothersliceofham/Tunnel.AnotherSliceOfHAM");
 const createSliceVillage = require("../anothersliceofham/Village.AnotherSliceOfHAM");
@@ -424,6 +426,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   // ==========================================================================
 
   const talks = createSliceTalks(api);
+  const heads = createSliceHeads(api);
   const scenes = createSliceStage(api, talks);
   const zanik = createSliceZanik(api, scenes, { stage: stageOf, STAGE, talks });
   const village = createSliceVillage(api, scenes, {
@@ -742,6 +745,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   function handleLine(event) {
     const { player, npcId } = event;
     if (event.playing?.page !== talks.PAGE) return;
+    if (!scenes.stateOf(player)) heads.setSpeaker(event);
+    heads.setAnimation(event, SERGEANT_NAMES.has(npcId));
     const line = String(event.text ?? "");
     if (line.startsWith(START_LINE)) {
       event.before = () => startQuest(player);
@@ -761,8 +766,6 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       return;
     }
     if (npcId === GOBLIN_SCRIBE_NPC_ID) {
-      // The transcript was written down by a woman; live says "he" to a man.
-      if (player.getAppearance?.()?.isMale?.()) event.text = line.replace("Look what she dug up!", "Look what he dug up!");
       if (line.startsWith("I'd rather not travel")) {
         event.after = () => { if (stageOf(player) === STAGE.ARTEFACTS) setStage(player, STAGE.SCRIBE); };
       }
@@ -772,8 +775,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     if (!SERGEANT_NAMES.has(npcId) || scenes.stateOf(player)) return;
     // "Sergeant Mossfists/Slimetoes": whichever of them is talked to.
     if (String(event.step?.speaker ?? "").includes("/")) {
-      event.speakerId = npcId;
       event.speakerName = SERGEANT_NAMES.get(npcId);
+      event.speakerId = heads.SPEAKERS[event.speakerName];
     }
     if (line === DISTRACT_LINE) event.before = () => { if (stageOf(player) === STAGE.KIDNAPPED) setStage(player, STAGE.TUNNEL); };
   }

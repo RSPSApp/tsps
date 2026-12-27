@@ -281,3 +281,53 @@ test("a player who walks off during Zanik's lines falls there and then with a cr
   go(gone, 3);
   assert.deepEqual(gone.acts.filter(([, who]) => who === "player"), [], "not somewhere else");
 });
+
+/** Every chat head sent: [head NPC (0: the player), animation, words]. */
+function watchHeads(f) {
+  f.heads = [];
+  const sender = f.player.getPacketSender();
+  const wrap = (name, note) => {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { note(...args); return original(...args); };
+  };
+  let id = 0;
+  wrap("sendNpcHeadOnInterface", (npcId, widget) => { if (widget >>> 16 === 231) id = npcId; });
+  wrap("sendInterfaceAnimation", (widget, animation) => {
+    if (![217, 231].includes(widget >>> 16)) return;
+    f.heads.push([widget >>> 16 === 217 ? 0 : id, animation]);
+  });
+}
+const DIG_ZANIK = 6284, ALVIJAR = 6282, SLIMETOES_HEAD = 6279, MOSSFISTS_HEAD = 6278;
+/** The recorded heads of the lines each talk ends on, in their order. Those with the player's name are for one of nine letters. */
+const HEADS = {
+  "Ur-tag's start": [[ALVIJAR, 590], [UR_TAG, 591], [0, 554], [UR_TAG, 589], [ALVIJAR, 570], [ALVIJAR, 615], [UR_TAG, 590], [UR_TAG, 555],
+    [0, 567], [UR_TAG, 569], [0, 567], [UR_TAG, 568], [ALVIJAR, 568]], // f46 t400-427, 70d t483-502; the first six: the private recording
+  "Tegdak's tools": [[TEGDAK, 589], [0, 589], [TEGDAK, 567], [TEGDAK, 591], [TEGDAK, 589], [0, 588], [TEGDAK, 588]], // 70d t604-626, f46 t551-576
+  "Tegdak and the last two finds": [[TEGDAK, 567], [DIG_ZANIK, 554], [TEGDAK, 576], [DIG_ZANIK, 567], [DIG_ZANIK, 590], [TEGDAK, 591], [TEGDAK, 568],
+    [0, 588], [DIG_ZANIK, 554], [TEGDAK, 576], [0, 588], [TEGDAK, 554], [0, 588], [TEGDAK, 589], [TEGDAK, 591], [TEGDAK, 590], [FOLLOWER, 568]], // 70d t944-998, f46 t881-942
+  "the scribe": [[SCRIBE, 588], [FOLLOWER, 568], [SCRIBE, 588], [0, 588], [FOLLOWER, 567], [SCRIBE, 606], [FOLLOWER, 589], [SCRIBE, 588], [SCRIBE, 589],
+    [FOLLOWER, 610], [SCRIBE, 590], [0, 588], [SCRIBE, 589], [FOLLOWER, 567], [FOLLOWER, 594]], // 70d t1116-1166, f46 t1076-1132
+  Oldak: [[OLDAK, 568], [FOLLOWER, 590], [OLDAK, 591], [0, 590], [OLDAK, 589], [OLDAK, 589], [FOLLOWER, 567]], // 70d t1209-1237, f46 t1177-1208
+  "the sergeants": [[SLIMETOES_HEAD, 554], [0, 588], [MOSSFISTS_HEAD, 588], [SLIMETOES_HEAD, 589], [MOSSFISTS_HEAD, 588], [SLIMETOES_HEAD, 589], [MOSSFISTS_HEAD, 589]], // f46 t1755-1777
+};
+
+for (const [name, expected] of Object.entries(HEADS)) {
+  test(`${name}: every line's head and its animation, as recorded`, async (t) => {
+    const talk = TALKS[name], f = actor(t, talk);
+    watchHeads(f);
+    await talkTo(f, talk.npc, talk.by);
+    await read(f, talk, expected.length + (talk.picks?.length ?? 0) + (name === "the scribe" || name === "Oldak" ? 1 : 0));
+    assert.deepEqual(f.heads.slice(0, expected.length), expected);
+  });
+}
+
+test("a name can take a line to one row more, and its head goes along (f46 t405, t1076)", async (t) => {
+  for (const [name, at, called, head] of [["Ur-tag's start", 7, "Al", 554], ["the scribe", 0, "WWWWWWWWWWWW", 589]]) {
+    const talk = TALKS[name], f = actor(t, talk);
+    f.player.getDisplayName = () => called;
+    watchHeads(f);
+    await talkTo(f, talk.npc, talk.by);
+    await read(f, talk, at + 2);
+    assert.equal(f.heads[at][1], head);
+  }
+});

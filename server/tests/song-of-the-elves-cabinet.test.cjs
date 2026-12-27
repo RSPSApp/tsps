@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/song-of-the-elves-cabinet.test.cjs
 // Elena's cabinet in East Ardougne (sote_chemical_cabinet, 2590,3337). Searched on an account that had not started Biohazard, it
-// answers with a game message on the tick of the search (rsprox recording 1002577, revision 242, tick 398); while Elena is to be
-// freed it offers her chemicals (recording 1001293, ticks 1503-1511).
+// answers with a game message on the tick of the search (rsprox 242/900272, a normal world, tick 398); while Elena is to be
+// freed it offers her chemicals (rsprox 236/911323, ticks 1503-1511).
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

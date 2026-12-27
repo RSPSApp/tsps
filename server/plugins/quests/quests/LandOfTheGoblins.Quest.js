@@ -581,7 +581,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** The Goblin Cave's map square: with the temple, where the goblin form holds (Wiki: Goblin potion). */
   const GOBLIN_CAVE_ZONE = { minX: 2560, maxX: 2623, minY: 9792, maxY: 9855, levels: [0] };
   const MINE_ZONE = { minX: 3300, maxX: 3340, minY: 9590, maxY: 9640, levels: [0] };
-  const CITY_ZONE = { minX: 2670, maxX: 2780, minY: 5270, maxY: 5440, levels: [0] };
+  /**
+   * Dorgesh-Kaan. Its south end is y 5251: the ground floor's south hall runs y 5258-5279 with rooms at y 5260-5265,
+   * and the first floor is one walk from y 5372 down to y 5251 (map); the cave walls below start at y 5244.
+   */
+  const CITY_ZONE = { minX: 2670, maxX: 2780, minY: 5250, maxY: 5440, levels: [0] };
   /** Ours: the Dorgeshuun mines around Grubfoot and the city door (rsprox 1694 ticks 314-354), every plane. */
   const DORGESHUUN_MINES_ZONE = { minX: 3264, maxX: 3340, minY: 9584, maxY: 9663 };
   /** Ours: Oldak's lab, behind its door at 2709,5362 (rsprox 1694 ticks 412-424). */
@@ -1552,9 +1556,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (!underground(player)) revertGoblinForm(player);
   }
 
-  /** The Makeover Mage's "a strenuous activity like fighting" (Transcript); Wiki (Goblin potion): "if the player attacks something". */
-  function revertOnAttack({ player }) {
-    revertGoblinForm(player);
+  /**
+   * The Makeover Mage's "a strenuous activity like fighting" (Transcript); Wiki (Goblin potion): "if the player attacks
+   * something". Any attack the player starts on an NPC: the Attack option, a combat spell cast on it, an autocast.
+   */
+  function revertOnAttack({ attacker, target }) {
+    if (attacker?.isPlayer?.() && target?.isNpc?.()) revertGoblinForm(attacker.getAsPlayer());
   }
 
   // Oldak's trips to the Goblin Cave. The free one is captured (rsprox 1694, revision 226, ticks
@@ -3194,7 +3201,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:menu", fillGoblinNameOptions);
-  api.onNpcAttackOption(revertOnAttack);
+  api.onNpcAttackOption(({ player }) => revertGoblinForm(player));
+  api.onCustomEvent("combat:attack-started", revertOnAttack);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onItemOnItem(handleItemOnItem);

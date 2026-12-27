@@ -151,11 +151,20 @@ test("Grubfoot's city line on talk in Dorgesh-Kaan, and his turning back when le
   f.player.getDialogueManager().reset();
   f.player.closeInterruptibleInterfaces();
 
-  // A step out of Dorgesh-Kaan's south edge with him a step behind: he says it, then goes back.
-  f.player.setLocation(new core.Location(2747, 5270, 0));
-  follower.moveTo(new core.Location(2747, 5271, 0));
+  // In the city's south end on the first floor (it runs down to y 5251) he keeps following.
+  for (const y of [5274, 5266, 5252]) {
+    f.player.setLocation(new core.Location(2703, y, 1));
+    h.ticks(f, 2);
+    assert.ok(f.player.getAttribute("quest.land_of_the_goblins.bits") & FOLLOWING_BIT, `still following at 2703,${y},1`);
+  }
+  assert.ok(!f.said.some((line) => line.text === ASTRAY), "no word inside the city");
+
+  // A step out of Dorgesh-Kaan's south end (y 5250 the last row; the cave walls below start at y 5244) with him a
+  // step behind: he says it, then goes back.
+  f.player.setLocation(new core.Location(2747, 5250, 0));
+  follower.moveTo(new core.Location(2747, 5251, 0));
   h.tick(f);
-  f.player.setLocation(new core.Location(2747, 5269, 0));
+  f.player.setLocation(new core.Location(2747, 5249, 0));
   for (let i = 0; i < 8 && (f.player.getAttribute("quest.land_of_the_goblins.bits") & FOLLOWING_BIT); i++) h.tick(f);
   assert.equal(f.player.getAttribute("quest.land_of_the_goblins.bits") & FOLLOWING_BIT, 0, "he stops following");
   assert.ok(f.said.some((line) => line.text === ASTRAY), JSON.stringify(f.said.slice(-4)));
@@ -252,4 +261,25 @@ test("attacking something ends the goblin form (Wiki: Goblin potion)", async (t)
   await h.dispatch(f, { type: "npc_option", index: goblin.getIndex(), clickType });
   h.tick(f);
   assert.equal(f.player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT), 0, "human again on attacking");
+});
+
+test("a combat spell cast on a monster ends the goblin form too (Wiki: Goblin potion)", async (t) => {
+  const f = actor(t, { stage: GOBLIN_STAGE, at: [2617, 9797, 0], bits: GOBLIN_FORM_BIT });
+  login(f);
+  assert.equal(f.player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT), 1, "a goblin in the cave");
+  const goblin = h.spawn(f, GOBLIN, [2619, 9797, 0]);
+  const { Item, ItemIdentifiers } = core;
+  f.player.getInventory().add(new Item(ItemIdentifiers.AIR_RUNE, 10));
+  f.player.getInventory().add(new Item(ItemIdentifiers.MIND_RUNE, 10));
+  h.ticks(f, 2);
+  const spell = core.CacheDefinitions.getSpellByName("Wind Strike");
+  await h.dispatch(f, { type: "spell_on_npc", targetIndex: goblin.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId });
+  // The harness's tick leaves combat alone (as cox-douse-sounds does, it is run here).
+  for (let i = 0; i < 3; i++) {
+    h.tick(f);
+    f.player.getCombat().preMovementProcess();
+    f.player.getCombat().postMovementProcess();
+  }
+  assert.ok(f.player.getInventory().getAmount(ItemIdentifiers.MIND_RUNE) < 10, "the spell was cast");
+  assert.equal(f.player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT), 0, "human again on casting at it");
 });

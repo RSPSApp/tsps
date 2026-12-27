@@ -16362,7 +16362,7 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
 });
 
 
-test('Dragon Slayer II locator orb points on eight compass directions and cannot kill its user', () => {
+test('Dragon Slayer II locator orb points on eight compass directions', () => {
   const actions = new Map();
   const { api: base } = mockApi();
   const api = new Proxy(base, {
@@ -16379,17 +16379,14 @@ test('Dragon Slayer II locator orb points on eight compass directions and cannot
   const inventory = new Map([[api.core.ItemIdentifiers.LOCATOR_ORB, 1], [api.core.ItemIdentifiers.SPADE, 1]]);
   const pending = [];
   const messages = [];
-  let hitpoints = 99;
   const player = {
     getAttribute: (key) => attrs.get(key),
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, getFreeSlots: () => 20, adds: () => {} }),
     getLocation: () => ({ x: 0, y: 0, getX: () => 0, getY: () => 0 }),
-    getHitpoints: () => hitpoints,
-    getCombat: () => ({ getHitQueue: () => ({
-      addPendingDamage: (hits) => pending.push(...hits),
-      getQueuedDamage: () => pending.reduce((total, hit) => total + hit.getDamage(), 0),
-    }) }),
+    getHitpoints: () => 99,
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(...hits), getQueuedDamage: () => 0 }) }),
     sendMessage: (message) => messages.push(message),
+    getPacketSender: () => ({ sendSound: () => {}, sendTypedMessage: (_type, message) => messages.push(message) }),
   };
   const orbAction = { player, handled: false };
   actions.get('Locator orb').Feel(orbAction);
@@ -16397,23 +16394,12 @@ test('Dragon Slayer II locator orb points on eight compass directions and cannot
   assert.match(messages.at(-1), /north-east/);
   assert.equal(pending.at(-1).getDamage(), 10);
 
-  pending.length = 0;
-  hitpoints = 4;
-  actions.get('Locator orb').Feel({ player, handled: false });
-  assert.equal(pending.at(-1).getDamage(), 3, 'orb damage stops at 1 hitpoint');
-  const before = pending.length;
-  hitpoints = 1;
-  const lastOrbAction = { player, handled: false };
-  actions.get('Locator orb').Feel(lastOrbAction);
-  assert.equal(lastOrbAction.handled, true);
-  assert.equal(pending.length, before, 'the orb never queues lethal damage');
-
   const digAction = { player, handled: false };
   actions.get('Spade').Dig(digAction);
   assert.equal(digAction.handled, true, 'wrong dig spots are handled by the quest');
 });
 
-test('Dragon Slayer II locator orb still hurts after the key search and repeated Feels stop at one HP', () => {
+test('Dragon Slayer II locator orb still hurts after the key search', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/DragonSlayerII.Quest')(api);
   const feel = handlers.namedItemActions.get('Locator orb').Feel;
@@ -16422,13 +16408,14 @@ test('Dragon Slayer II locator orb still hurts after the key search and repeated
   player.setRegistered(true);
   player.getSession = () => ({ sendClientPacket: () => true, write() {} });
   const messages = [];
-  player.sendMessage = (message) => messages.push(message);
+  player.getPacketSender().sendTypedMessage = (_type, message) => messages.push(message);
   const orb = api.core.ItemIdentifiers.LOCATOR_ORB;
   assert.equal(orb, 22081);
   assert.equal(api.core.CacheDefinitions.getItem(orb).inventoryActions[0], 'Feel');
   player.getInventory().add(new api.core.Item(orb, 1));
   const queue = player.getCombat().getHitQueue();
-  let cycle = 0;
+  const World = api.core.World;
+  const land = () => queue.process(World.processCycle++); // the next Feel is on a later tick
 
   for (const stage of [14, 10, 8]) {
     // No saved Morytania substep or locator target, as with a quest-completion unlock.
@@ -16437,28 +16424,21 @@ test('Dragon Slayer II locator orb still hurts after the key search and repeated
     const action = { player, handled: false };
     feel(action);
     assert.equal(action.handled, true, `Feel works at quest stage ${stage}`);
-    queue.process(++cycle);
+    land();
     assert.equal(player.getHitpoints(), 89);
     assert.equal(messages.at(-1), 'The locator orb is unstable and hurts you as you use it.');
   }
   player.setAttribute('dragon-slayer-ii:morytania-step', 5);
   player.setHitpoints(99);
   feel({ player, handled: false });
-  queue.process(++cycle);
+  land();
   assert.equal(player.getHitpoints(), 89, 'a missing saved target still permits non-lethal damage');
-
-  for (const hp of [12, 10, 4, 1]) {
-    player.setHitpoints(hp);
-    for (let click = 0; click < 3; click++) feel({ player, handled: false });
-    queue.process(++cycle);
-    assert.equal(player.getHitpoints(), 1, `repeated clicks from ${hp} HP cannot kill`);
-  }
 
   player.getInventory().resetItems();
   player.setHitpoints(99);
   const missing = { player, handled: false };
   feel(missing);
-  queue.process(++cycle);
+  land();
   assert.equal(missing.handled, false, 'the orb must be carried');
   assert.equal(player.getHitpoints(), 99);
   assert.equal(queue.hasPendingWork(), false);

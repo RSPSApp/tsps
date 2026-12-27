@@ -112,13 +112,13 @@ test("a private copy on the same tiles is the same place: While Guthix Sleeps' t
 
 test("the PvP Arena's room goes on to its northern gate, also when that is open", async (t) => {
   const { Location, RegionManager } = h.core;
-  for (const [gate, x] of [[44920, 3382], [44921, 3383]]) {
-    const f = planter(t, [x, 3272, 0]);
-    await h.clickObject(f, gate, [x, 3273]);
-    f.player.setLocation(new Location(x, 3273, 0));
-    assert.equal(RegionManager.canMovestart(new Location(x, 3273, 0), new Location(x, 3274, 0), 1, 1, null), true, "open");
-    assert.deepEqual(await plant(f), refused(USUAL), String(x));
-  }
+  const open = () => RegionManager.canMovestart(new Location(3382, 3273, 0), new Location(3382, 3274, 0), 1, 1, null);
+  const f = planter(t, [3382, 3272, 0]);
+  await h.clickObject(f, 44920, [3382, 3273]);
+  assert.equal(open(), true);
+  for (const x of [3382, 3383]) assert.deepEqual(await plant(planter(t, [x, 3273, 0])), refused(USUAL), String(x));
+  for (let i = 0; i < 600 && open(); i++) h.tick(f); // It shuts by itself.
+  assert.equal(open(), false);
 });
 
 test("Death's Office", async (t) => {

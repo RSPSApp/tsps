@@ -62,14 +62,14 @@ prevention area actually includes this chunk north of taverley"
 ([revision 14250429](https://oldschool.runescape.wiki/w/Fire?oldid=14250429)).
 
 The room at the PvP Arena ends at its walls, which is ours: in the same recording a seed grows outside, on tick 45, on
-3383,3265. The two tiles in front of its northern gate belong to it. The Elemental Workshop's outline is its map square.
-The other places have the outline that the server already had for them, so that Pest Control's landers and the Void
-Knights' Outpost are not part of it.
+3383,3265. The two tiles in front of its northern gate belong to it, whether that is open or shut. The Elemental
+Workshop's outline is its map square. The other places have the outline that the server already had for them, so that
+Pest Control's landers and the Void Knights' Outpost are not part of it.
 
 The Fire page says that several minigames allow neither fires nor mithril seeds and names the Duel Arena (today's PvP
 Arena) and Pest Control. For the Duel Arena recording 1604 says otherwise: a seed grows in a duel on tick 191, and by the
 arena on tick 45. Only in the room with the bank chests is one refused. Pest Control has nothing but that sentence.
 
 Not done: Ignisia, at Wintertodt's camp, objects to seeds planted near her: "I get hayfever. Please take those flowers
-away." ([transcript](https://oldschool.runescape.wiki/w/Transcript:Ignisia?oldid=14747653)). Here they grow without a word from
-her. The Wiki doesn't say how near, or whether the flowers still grow.
+away." ([transcript](https://oldschool.runescape.wiki/w/Transcript:Ignisia?oldid=14747653)). Here they grow without a
+word from her. The Wiki doesn't say how near, or whether the flowers still grow.

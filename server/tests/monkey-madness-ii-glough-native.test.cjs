@@ -1103,6 +1103,25 @@ test('a player half way through goes on: the copy is rebuilt with only what is l
   assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
 });
 
+test('after the fight with Glough the entrance leads to the public cavern and its demonic gorillas, not to a copy', async t => {
+  for (const stage of [165, 195]) {
+    const f = actor(t);
+    quest.setStage(f.p, stage);
+    core.RegionManager.loadMapFiles(2026, 5612, 0);
+    f.p.moveTo(new core.Location(2025, 5612, 0)); settle(f);
+    await input(f, { type: 'object_option', id: 28686, x: 2026, y: 5612, clickType: 1, action: 'Enter' });
+    until(() => f.p.getLocation().getY() > 5640, 40, `stage ${stage}: inside the cavern`);
+    tick(12);
+    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2128, 5647, 0]);
+    assert.equal(f.p.getPrivateArea() === null, true, `stage ${stage}: no copy of the cave`);
+    assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0, 'and none of the quest\'s own gorillas');
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(quest.getStage(f.p), stage);
+  }
+  const spawns = require('../data/definitions/npc-spawns.json');
+  assert.ok(spawns.some(({ id, x, y }) => id >= 7144 && id <= 7149 && x >= 2050 && x <= 2167 && y >= 5640 && y <= 5695), 'the public cavern has demonic gorillas');
+});
+
 test('back at the cave a half-way player who left is put into a fresh copy with the same kills', async t => {
   const f = actor(t);
   f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 2); f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 1);

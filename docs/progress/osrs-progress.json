@@ -11982,6 +11982,7 @@
             "server/tests/quest-lamp-replacements.test.cjs"
           ],
           "devNotes": [
+            "Mixing poison and fish food consumes the selected pair. The fountain takes the selected box. Normal world rev 242 https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=11795&to=11809#t11803 shows poison 6 and food 7 becoming poisoned food in 6. https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=11908&to=11922#t11914 shows slot 6 clearing at 11916. Earlier spares and the plain pour tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/2576473a863e4e7bbdff61089e510c96/?from=1021&to=1025#t1023 shows completion model 314 at zoom 400 and (78,128), jingle 153 lasting 9955 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Fully implemented in ErnestTheChicken.plugin.js: registerQuest key ernest_the_chicken, varp 32, lever attribute synced to varp 33, item-on-item fish-food poison.",
             "Known gaps: Oddenstein pre-quest lacks a busy line; Ernest 3563 has no chicken transcript; the finishing-up conversation's non-clicked-speaker lines are consumed; lever/door visuals are attribute-only.",

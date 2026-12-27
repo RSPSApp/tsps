@@ -357,6 +357,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   const TUNNEL = { x1: 1856, y1: 4928, x2: 1919, y2: 4991 }; // the chasms' map square
   // The archive (plane 2): its bookcases, crates and exits as the map places them, 1897,4958 to 1914,4972.
   const ARCHIVE = { x1: 1896, y1: 4956, x2: 1915, y2: 4974 };
+  // The listening room (plane 2): its walls, soil and the 8884 hole as the map places them, 1864,4976 to 1889,4991.
+  const LISTENING = { x1: 1856, y1: 4976, x2: 1895, y2: 4991 };
 
   // The rowdy dwarf's random request: the Wiki's list (Forgettable Tale..., revid 15413443), its
   // "Toy horsey" read as the brown one the Keldagrim tasks list names, without the Ugthanki dung, which
@@ -528,7 +530,9 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
    * The save's one number: 1/2 Room 1's stones found/set, 3 past Room 1, 4-6 the last chasm's box searched, stones
    * found, set, 7 at the last conversation. Stones set then were used up, so their chasm keeps its recorded exit set.
    * Past Room 1 the old code crawled the listening room's hole straight into the archive with no state of its own, so
-   * a player found there (or with anything in it searched) is in the archive.
+   * a player found there (or with anything in it searched) is in the archive. One with archive progress who stands in
+   * the listening room (the old southern cart left every such player there) goes on to the archive's landing, as the
+   * listening room's hole now leads to Room 3 instead; the archive's search bits are kept.
    */
   function migrateTunnel(player) {
     const legacy = numberAttribute(player, LEGACY_PUZZLE_ATTRIBUTE);
@@ -537,8 +541,10 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (legacy >= 7) room = ROOM_DONE;
     else if (legacy >= 4) room = ROOM_CHASM_5;
     else if (legacy === 3 || stage >= STAGE_EAVESDROPPED) {
-      const inArchive = within(player.getLocation(), ARCHIVE, 2);
+      const at = player.getLocation();
+      const inArchive = within(at, ARCHIVE, 2);
       room = inArchive || library(player) !== 0 || stage >= STAGE_LIBRARY_SEARCHED ? ROOM_LIBRARY : ROOM_LISTENING;
+      if (room === ROOM_LIBRARY && within(at, LISTENING, 2)) player.moveTo(LIBRARY_TILE);
     }
     setTunnelRoom(player, room);
     player.setAttribute(BOXES_ATTRIBUTE, [1, 2, 5, 6].includes(legacy) ? BOX_START : 0);

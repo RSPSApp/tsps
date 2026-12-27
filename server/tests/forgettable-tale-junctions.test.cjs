@@ -294,6 +294,21 @@ test("a save from before the puzzle, past Room 1 and standing in the archive, is
   assert.equal(listening.player.getAttribute(ROOM), 2, "one in the listening room keeps its hole");
 });
 
+// The old southern cart left every legacy puzzle-3 player at 1888,4982 in the listening room, archive progress or not.
+test("a save with archive progress in the listening room goes on to the archive, its searches kept; one elsewhere stays", async (t) => {
+  for (const [stage, library] of [[EAVESDROPPED, 1], [LIBRARY_SEARCHED, 15]]) {
+    const f = h.actor(t, { at: [1888, 4982, 2], stage, done: ["giant_dwarf"], attributes: { "quest.forgettable_tale.puzzle": 3, [LIBRARY]: library } });
+    login(f);
+    assert.equal(f.player.getAttribute(ROOM), 4, `the archive (library ${library})`);
+    assert.deepEqual(xyz(f), [1899, 4965, 2], `on the archive's landing (library ${library})`);
+    assert.equal(f.player.getAttribute(LIBRARY), library, "the archive's searches are kept");
+  }
+  const elsewhere = h.actor(t, { at: [2924, 10165, 0], stage: EAVESDROPPED, done: ["giant_dwarf"], attributes: { "quest.forgettable_tale.puzzle": 3, [LIBRARY]: 1 } });
+  login(elsewhere);
+  assert.equal(elsewhere.player.getAttribute(ROOM), 4, "the archive");
+  assert.deepEqual(xyz(elsewhere), [2924, 10165, 0], "one who logged out in Keldagrim is not moved");
+});
+
 test("a login resends the boxes searched, and a death takes the platform's locs away", async (t) => {
   const f = tunnelPlayer(t);
   searchBox(f);

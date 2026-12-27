@@ -31,10 +31,15 @@
  * white beam into the black door). A light door opens when the beam that reaches it has the complementary colour
  * (Wiki, Light door: red/cyan, green/magenta, blue/yellow, white/black).
  *
+ * Recorded (as above): Rotate goes up through the pictures, 1 to 6 and round, leaving out the ones a pillar does not
+ * offer (2_6 1-2-3-4, ticks 1153-3433; 2_15 3-4-5-6-1, ticks 1186-1194), and a few pillars leave out pictures their
+ * passages would allow (3_3 no 2, tick 1775; 3_1 no 4 or 5, 1870 and 2181; 3_13 no 3 or 4, 2233; 3_16 no 3, 3546; 3_8
+ * no 4 or 6, 4222 and 4225; 1_1 no 2, 1992 and 2044; 3_12 only 4, 4104). A fractured crystal fits 1_6, 1_10, 1_11, 1_14
+ * and 3_11 (1_10 at tick 3931) and not 1_3 (3884), 1_7 or 1_12.
+ *
  * Ours: what a fractured crystal does with a beam that enters it between floors (it lets it straight through, as in
- * Song of the Elves' library), which pillars a fractured crystal fits (those with a passage on at least three level
- * sides: the ones the guides use), and the colour a beam keeps when two colours meet at a crossing (the stronger
- * axis's).
+ * Song of the Elves' library), that the pillars no recording tries refuse a fractured crystal, and the colour a beam
+ * keeps when two colours meet at a crossing (the stronger axis's).
  * No beam reaches the south door of the magenta chest room (2_4_south): no beam loc in the cache runs to it, and the
  * recording keeps it shut while the room's west door opens.
  */
@@ -51,7 +56,11 @@ const MIRRORS = {
   3: [["south", "down"], ["north", "up"]], 4: [["west", "down"], ["east", "up"]],
   5: [["south", "up"], ["north", "down"]], 6: [["west", "up"], ["east", "down"]],
 };
-const ROTATION = [2, 1, 3, 4, 5, 6];
+const ROTATION = [1, 2, 3, 4, 5, 6];
+/** Pictures a pillar's passages would allow but the recording never offers there (see the header). */
+const NOT_OFFERED = { "3_3": [2], "3_1": [4, 5], "3_13": [3, 4], "3_16": [3], "3_8": [4, 6], "1_1": [2], "3_12": [6] };
+/** The pillars a fractured crystal fits (see the header). */
+const FRACTURED_FITS = new Set(["1_6", "1_10", "1_11", "1_14", "3_11"]);
 
 /** Where light enters the temple: 2_9, from the crystal dispenser below it. */
 const SOURCE = { pillar: "2_9", heading: "up", colour: COLOURS.white };
@@ -242,7 +251,8 @@ module.exports = function createLightBeams(varbitNames) {
   function facings(pillar) {
     const sides = sidesOf(pillar);
     const open = (side) => side in sides || (pillar === SOURCE.pillar && side === OPPOSITE[SOURCE.heading]);
-    const offered = ROTATION.filter((facing) => MIRRORS[facing].some((pair) => pair.every(open)));
+    const offered = ROTATION.filter((facing) => MIRRORS[facing].some((pair) => pair.every(open))
+      && !NOT_OFFERED[pillar]?.includes(facing));
     return offered.length ? offered : [1];
   }
 
@@ -335,12 +345,12 @@ module.exports = function createLightBeams(varbitNames) {
     return { beams: lit, doors, solved };
   }
 
-  /** How many level sides a pillar has open: a fractured crystal fits where there are at least three. */
-  const levelSides = (pillar) => LEVEL.filter((side) => side in sidesOf(pillar)).length;
+  /** Whether a fractured crystal fits this pillar. */
+  const fitsFractured = (pillar) => FRACTURED_FITS.has(pillar);
 
   return {
     COLOURS, NAME_OF, MIRRORS, FUSED, PREPLACED, TILES,
-    trace, facings, placeable, pillarAt, levelSides,
+    trace, facings, placeable, pillarAt, fitsFractured,
     pillars: () => [...passages.keys()],
     varbits: [...allVarbits].filter((id) => id !== undefined),
     doorVarbit: Object.fromEntries(DOORS.map(([short]) => [short, doorId(short)])),

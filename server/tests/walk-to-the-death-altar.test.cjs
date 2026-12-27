@@ -96,7 +96,8 @@ test("a click on the altar's light door lands on the tile beyond it, whichever o
       const { result, why } = await bot.run(async (sdk) => {
         const { read, write, actions } = sdk.client, start = read.getPlayer();
         write.interactLoc(1865, start.y, 9788, "Pass-through");
-        for (let i = 0; i < 10 && read.getPlayer().x === start.x; i++) await actions.waitForTicks(1);
+        // The player walks the two tiles, the door's (1865) first (rsprox 243/960001 ticks 1548, 4273).
+        for (let i = 0; i < 10 && [start.x, 1865].includes(read.getPlayer().x); i++) await actions.waitForTicks(1);
         const { x, y } = read.getPlayer();
         return [x, y];
       }, { maxTicks: 20 });

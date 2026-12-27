@@ -235,6 +235,15 @@ test("Teumo's basement under Cam Torum, inside the caverns' bounds, shows no HUD
   PM.emitPlayerLogin({ player: login.player, username: login.player.getUsername() });
   ticks(login, 3);
   assert.equal(hudOpen(login), false, "nor on a login there");
+  // 3128 ticks 1582-1594: from 1482,9556 west along the cave to the basement, with no HUD and no overlay at 1587-1595.
+  walker.player.moveTo(new core.Location(1478, 9560, 0));
+  ticks(walker, 3);
+  assert.equal(hudOpen(walker), false, "the cave east of the basement: no HUD (3128 ticks 1587-1595)");
+  const east = actor(t, [1478, 9560, 0]);
+  quest().setStage(east.player, 36);
+  PM.emitPlayerLogin({ player: east.player, username: east.player.getUsername() });
+  ticks(east, 3);
+  assert.equal(hudOpen(east), false, "nor on a login there");
 });
 
 test("the knife cuts the tail off the lizard as it cuts the scales (rec 1693 ticks 2095, 2180)", async (t) => {

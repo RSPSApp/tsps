@@ -144,7 +144,7 @@ const SCENES = [
     items: ["HOLY_SYMBOL_3"], start: ceremony },
   { name: "Icthlarin's Little Helper, the last flashback", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 24, done: 25, held: 6, quests: ["gertrudes_cat"],
     items: ["HOLY_SYMBOL_3"], start: ceremony },
-  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 10, quests: ["the_heart_of_darkness"],
+  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 4, quests: ["the_heart_of_darkness"],
     items: ["EMPTY_SACK", "MAKESHIFT_BLACKJACK"], start: safehouse },
   { name: "The Final Dawn, Janus' interrogation", key: "the_final_dawn", at: [1644, 3092, 0], stage: 24, done: 25, held: 8, quests: ["the_heart_of_darkness"],
     start: (f) => h.clickObject(f, 56512, [1643, 3092]) },

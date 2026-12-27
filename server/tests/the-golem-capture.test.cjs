@@ -82,9 +82,9 @@ async function play(f, start, picks = []) {
 
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 
-async function useOnNpc(f, npc, itemId) {
+async function useOnNpc(f, npc, itemId, slot = slotOf(f, itemId)) {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
-  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: slotOf(f, itemId), widgetId: 149 << 16 }]);
+  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: 149 << 16 }]);
   for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
 }
 
@@ -171,6 +171,20 @@ test("soft clay before the start: 'Maybe you should ask the golem first!' (Wiki)
   await useOnNpc(f, golem, I.SOFT_CLAY);
   assert.deepEqual(texts(f), ["Maybe you should ask the golem first!"]);
   assert.equal(count(f, I.SOFT_CLAY), 1);
+});
+
+test("four repairs consume the selected clay in slots 3–6 and leave a spare in slot 0", async (t) => {
+  const f = actor(t, { stage: S.REPAIR, items: [[I.SOFT_CLAY], [I.LOGS, 2], [I.SOFT_CLAY, 4]] });
+  const golem = h.spawn(f, GOLEM, GOLEM_TILE);
+  for (let slot = 3; slot <= 6; slot++) {
+    await play(f, () => useOnNpc(f, golem, I.SOFT_CLAY, slot));
+    const inv = f.player.getInventory();
+    assert.equal(inv.get(slot).getId(), -1);
+    assert.equal(inv.get(0).getId(), I.SOFT_CLAY);
+    assert.equal(count(f, I.SOFT_CLAY), 7 - slot);
+    assert.equal(varbit(f, V.CLAY), slot - 2);
+    assert.equal(stage(f), slot === 6 ? S.PORTAL : S.REPAIR);
+  }
 });
 
 test("t36-74: four soft clays, each an animation, the repair sound and an item box; the last moves to stage 2", async (t) => {

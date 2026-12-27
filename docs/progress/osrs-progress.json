@@ -32277,6 +32277,7 @@
             "server/tests/the-golem-exits.test.cjs"
           ],
           "devNotes": [
+            "Each of the four repairs consumes the selected soft clay. Normal worlds show slots 3–6 clearing at ticks 699, 709, 719 and 732 (https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=690&to=741#t698) and slots 5–8 at ticks 16840, 16849, 16858 and 16867 (https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16831&to=16882#t16839). Earlier spare tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=1564&to=1565#t1564 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/TheGolem.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the golem NPC never transforms as clay is applied; the four alcoves are not led by their own varbit, so \"Turn\" advances the first statuette that is not yet at the target pattern rather than the one clicked; the demon is the skeleton in its lair (no fight); item sources (letter, strange implement, museum key acquisition message) are not spawned, only the interactions are wired; the letter is read as chat messages because there is no scroll API.",

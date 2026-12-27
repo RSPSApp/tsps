@@ -61,3 +61,15 @@ test("one uninterrupted route with credited kills reaches the scroll without a g
   X.tick(f, 2); // Main releases the shelter two ticks after awarding the point.
   X.free(f, "quest complete");
 });
+
+test("making another dog after the gift preserves the trade stage", async (t) => {
+  const f = actor(t, { stage: 65, at: X.GOBLINS, items: [I.STUFFED_DOG, I.GRAIN, I.BEAR_FUR, I.NEEDLE, I.THREAD] });
+  await click(f, 16523);
+  await until(f, stage(66));
+  await X.CLICKS.Escape(f);
+  X.tick(f, 2);
+  await combine(f, I.GRAIN, I.BEAR_FUR);
+  await X.choose(f, "Yes.");
+  assert.equal(X.pack(f, I.STUFFED_DOG), 1);
+  assert.equal(h.stage(f), 66);
+});

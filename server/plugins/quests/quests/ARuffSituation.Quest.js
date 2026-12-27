@@ -1228,7 +1228,7 @@ module.exports = function registerARuffSituationQuest(api) {
     } else talk.ask(player, STRAY_DOG_NPC_ID, "Craft a stuffed dog?", [["Yes.", make], ["No.", () => {}]]);
   }
 
-  const canCraft = (player) => quest.getStage(player) >= STAGE_STUFFED_DOG && quest.getStage(player) < STAGE_TRADE;
+  const canCraft = (player) => quest.getStage(player) >= STAGE_STUFFED_DOG && quest.getStage(player) <= STAGE_TRADE;
 
   /** Whether the item clicked is still where it was. */
   const inPlace = (player, { id, slot, item }) => item?.getId() === id && player.getInventory().getItems()[slot] === item;

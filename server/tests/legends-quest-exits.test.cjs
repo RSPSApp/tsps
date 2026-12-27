@@ -365,6 +365,43 @@ test("Viyeldi Attack changes only the equipped dagger and stops its messages on 
   }
 });
 
+test("Radimus Talk-to completes only on his open last line and preserves a window opened after dispatch", async (t) => {
+  for (const openLine of [false, true]) for (const [name, [open, up]] of Object.entries(WINDOWS)) {
+    const f = actor(t, HALL);
+    if (openLine) await reopen(f, OURS["the last line"]);
+    else {
+      h.quest().setStage(f.player, STAGE.TRAINED_4);
+      f.player.setAttribute("quest.legends_quest.schema", 1);
+      f.npc[NPC.RADIMUS_GUILD] = h.spawn(f, NPC.RADIMUS_GUILD, HALL);
+    }
+    const click = () => send(f, { type: "npc_option", index: f.npc[NPC.RADIMUS_GUILD].getIndex(), clickType: 1 });
+    await click();
+    f.first = () => open(f);
+    go(f, 6);
+    assert.deepEqual([h.stage(f), up(f)], [STAGE.TRAINED_4, true], name);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    await click();
+    go(f, 3);
+    assert.equal(h.stage(f), STAGE.TRAINED_4);
+    assert.match(box(f), /^Right, that's all the training/);
+    await click();
+    go(f, 2);
+    assert.equal(h.stage(f), STAGE.COMPLETE);
+    assert.equal(f.calls.filter((c) => c.name === "sendString" && c.args[0] === "You have completed the Legends' Quest!").length, 1);
+  }
+});
+
+test("a displaced player's Talk-to on the last line gives no completion", async (t) => {
+  for (const leave of Object.values(LEFT)) {
+    const f = actor(t, HALL);
+    await reopen(f, OURS["the last line"]);
+    await send(f, { type: "npc_option", index: f.npc[NPC.RADIMUS_GUILD].getIndex(), clickType: 1 });
+    f.first = () => leave(f);
+    go(f, 6);
+    assert.equal(h.stage(f), STAGE.TRAINED_4);
+  }
+});
+
 const LATER = {
   "the pole": { at: [2851, 2917, 0], stage: STAGE.DEMON_FINAL, items: [ITEM.YOMMI_TOTEM], open: async (f) => {
     await send(f, { type: "item_on_object", objectId: LOC.TOTEM_POLE, x: 2852, y: 2917, itemId: ITEM.YOMMI_TOTEM,

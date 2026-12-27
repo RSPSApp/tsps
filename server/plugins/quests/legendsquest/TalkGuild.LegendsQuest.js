@@ -528,9 +528,31 @@ function register(api, common) {
   }
 
   /** t8400-8401: his last line; continuing it completes the quest. */
+  const lastLine = new WeakMap();
   function finishTraining(player, convo) {
     const text = training().done;
     common.chain(player, [radimusLine({ spawn: NPC.RADIMUS }, text, LINES[`${RADIMUS_NAME}|${text}`])], () => complete(player));
+    lastLine.set(player, player.getDialogueManager().getCurrent());
+  }
+
+  // fa746e61 t8699-8700: Talk-to instead of Continue, with the last line still up.
+  // Check before the network handler dismisses a window opened after the click was queued.
+  function finalClick(input) {
+    const { player, packet } = input;
+    if (input.handled || packet?.type !== "npc_option" || packet.clickType !== 1) return;
+    const npc = api.core.World.getNpcs().get(packet.index);
+    if (npc?.getId() !== NPC.RADIMUS_GUILD || stage(player) !== STAGE.TRAINED_4) return;
+    const line = lastLine.get(player), sender = player.getPacketSender();
+    if (common.talks.covered(player) || common.talks.gone(player)) {
+      input.handled = true;
+      return;
+    }
+    if (sender.getChatboxGroupId() < 0) return; // A fresh talk repeats the final line.
+    input.handled = true;
+    if (!line || player.getDialogueManager().getCurrent() !== line) return;
+    const valid = common.talks.ownsBox(player) && near(player, npc);
+    common.talks.stop(player);
+    if (valid) complete(player);
   }
 
   function near(player, npc) {
@@ -875,6 +897,7 @@ function register(api, common) {
   common.units.talk = { ...(common.units.talk ?? {}), ...published };
 
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("player:input", finalClick);
   api.onNpcInteraction(npcInteraction);
   api.onItemOnNpc(itemOnNpc);
   api.onObjectInteraction(clickObject);

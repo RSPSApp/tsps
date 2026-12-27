@@ -88,6 +88,8 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   again! Would you like to continue with your training?" and asks Yes or No
   ([rsprox.com fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t8632-8637, t8656-8660 and t8679-8683, one
   recording).
+- **fixed** (2026-12-27) Radimus, talked to with the four claims made, said his last line again. The quest ends on that click, as
+  it did with the line still up (fa746e61 t8699-8700, one recording). After an interruption he repeats the line.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

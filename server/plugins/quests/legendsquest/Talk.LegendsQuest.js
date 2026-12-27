@@ -239,5 +239,11 @@ module.exports = function createTalks(api) {
     api.onCustomEvent("npc-dialogue:choice", checkPick);
   }
 
-  return { play, show, menu, stop, after, during, gone, register };
+  function ownsBox(player) {
+    const talk = talks.get(player), sender = player.getPacketSender();
+    return !!talk?.owner && !over(player, talk) && mounted(sender)
+      && sender.getChatboxOwner() === talk.owner && player.getDialogueManager().getOwner() === talk.owner;
+  }
+
+  return { play, show, menu, stop, after, during, gone, covered, ownsBox, register };
 };

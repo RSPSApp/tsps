@@ -231,7 +231,8 @@ test("the temple's remains and the balance statue give the recorded boxes", asyn
   assert.equal(said(f), "This statue appears to depict balance. An empty bowl sits upon the statue.");
 });
 
-// rsprox 226/01698 tick 3970 (the tile), 4128 (the inner base door: wgs 490 -> 500) and 4524 (the key rack: 500 -> 510).
+// rsprox 226/01698 tick 3974 (the tile's box; clicked at 3970), 4128 (the inner base door: wgs 490 -> 500) and 4524 (the key
+// rack: 500 -> 510). The journal stays on the Wiki's catacombs paragraph (section 40) at 500 and 510.
 test("the orb tile, the inner base door and the key rack give the recorded boxes and stages", async (t) => {
   const tile = h.actor(t, { stage: 400, at: [1869, 4237, 0], done: [] });
   await h.clickObject(tile, 54076, [1870, 4237]);
@@ -246,12 +247,16 @@ test("the orb tile, the inner base door and the key rack give the recorded boxes
   await h.clickObject(f, 53365, [4104, 4799]);
   assert.deepEqual(position(f), [4113, 4842, 1]);
   assert.equal(varbit(f, 9653), 500, "past the inner base door");
+  const catacombs = /found some Catacombs beneath the Fortress\. I should explore them and see what I can find\.$/;
+  const journal = () => h.quest().buildJournal(f.player).filter((line) => !line.startsWith("<str>")).join(" ");
+  assert.match(journal(), catacombs, "the journal at 500");
   f.player.moveTo(new h.core.Location(4123, 4855, 1));
   h.ticks(f, 2);
   await h.clickObject(f, 54078, [4123, 4856]);
   assert.deepEqual([h.shown(f)?.who, said(f)], ["ItemStatementDialogue", "You search the key rack and find a key."]);
   assert.equal(carried(f, 29534), 1);
   assert.deepEqual([varbit(f, 9653), varbit(f, 10804)], [510, 1]);
+  assert.match(journal(), catacombs, "the journal at 510");
 });
 
 test("the journal tells the Wiki's paragraphs for the state", (t) => {

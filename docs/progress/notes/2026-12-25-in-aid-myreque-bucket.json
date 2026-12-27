@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: A bucket of rubble used on the rubble pile empties that one bucket in its slot with \"You empty the bucket of rubble.\" (rsprox.com f46dc501 t3628-3669, each of the player's buckets in turn). It emptied all of them with the Search menu's line, which stays for that menu's Yes."
-}

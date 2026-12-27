@@ -621,8 +621,8 @@ items.
   no words of its own.
 - An elite kill step's drop says "<col=ff0000>You spot a new clue falling to the floor.</col>".
 
-**The rewarded 1/50 master clue** obeys clue capacity (`treasure-trails:can-receive`). After X Marks
-the Spot it becomes a scroll box (`treasure-trails:clue-item`).
+**The rewarded 1/50 master clue** obeys clue capacity (`treasure-trails:can-receive`); past it the tier's
+clue scroll warning says so. After X Marks the Spot it becomes a scroll box (`treasure-trails:clue-item`).
 
 **The table:** `clue-caskets.json` is imported unedited from the `osrsreboxed-db` exporter
 (`scripts/drops/clue_caskets.py`, RSPSApp/osrsreboxed-db#13 at `efbf4bbe`, SHA-256

@@ -12,7 +12,7 @@ const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0
 const key = (t) => `${t.menu}`;
 
 /** A stand-in SDK: the player walks freely on its side of the wall; clicking the wall crosses it. */
-function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, warned = false, wildBehind = 0, way = WALL } = {}) {
+function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, warned = false, wildBehind = 0, way = WALL, round = null } = {}) {
   const me = { ...at };
   let tick = 0;
   const clicks = [];
@@ -57,7 +57,12 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, war
       if (needs) return { result: "needs-requirements", needs };
       const line = (a, b) => Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => ({ x: a + Math.sign(b - a) * i, y: 0, z: 0 }));
       if (side(x) === side(me.x)) return { result: "planned", legs: [{ kind: "walk", tiles: line(me.x, x) }] };
-      if (avoid.includes(key(WALL)) || avoid.includes(way.type)) return { result: "no-route" };
+      if (avoid.includes(key(WALL)) || avoid.includes(way.type)) {
+        // `round`: a way round the wall, a long walk west to a boat that lands behind it.
+        return round && !avoid.includes(key(round))
+          ? { result: "planned", legs: [{ kind: "walk", tiles: line(me.x, -200) }, { kind: "transport", transport: round, arrive: { x: 6, y: 0, z: 0 }, key: key(round) }, { kind: "walk", tiles: line(6, x) }] }
+          : { result: "no-route" };
+      }
       return { result: "planned", legs: [
         { kind: "walk", tiles: line(me.x, 4) },
         { kind: "transport", transport: way, arrive: { x: 6, y: 0, z: 0 }, key: key(WALL) },
@@ -66,7 +71,8 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, war
     },
     clickTransport(transport) {
       clicks.push(transport.menu);
-      if (warned) warning = { warning: 8, question: true };
+      if (transport === round) me.x = 6;
+      else if (warned) warning = { warning: 8, question: true };
       else if (crossWorks && me.x === 4) me.x = 6;
       return { kind: "object", name: "Crumbling wall", id: 1, x: 5, y: 0, option: "Climb-over" };
     },
@@ -105,6 +111,30 @@ test("a transport that does nothing is routed around, and with no other way the 
   assert.equal(result.reason, "cant_reach");
   assert.ok(clicks.filter((c) => c === WALL.menu).length <= 2, "not clicked over and over");
   assert.ok(result.legs.some((leg) => leg.failed), "the failed transport is in the legs");
+});
+
+test("a crossing that did nothing on two walks is left alone on the next ones while there is another way", async () => {
+  const boat = { type: "ships", menu: "Board Boat", from: [-200, 0, 0], to: [6, 0, 0], ticks: 1 };
+  const { sdk, me, clicks } = world({ crossWorks: false, round: boat });
+  const walk = async () => {
+    Object.assign(me, { x: 0 });
+    clicks.length = 0;
+    const result = await new PlayerActions(sdk).walkTo(8, 0, 0, { timeoutTicks: 400 });
+    assert.equal(result.success, true, result.message);
+    assert.ok(clicks.includes(boat.menu), "goes round by the boat");
+    return clicks.includes(WALL.menu);
+  };
+  assert.equal(await walk(), true);
+  assert.equal(await walk(), true, "one failure may be bad luck");
+  assert.equal(await walk(), false, "the third walk goes straight for the boat");
+});
+
+test("a crossing that did nothing twice is tried again when it is the only way", async () => {
+  const { sdk, clicks } = world({ crossWorks: false });
+  for (let i = 0; i < 2; i++) await new PlayerActions(sdk).walkTo(8, 0, 0, { timeoutTicks: 60 });
+  const tried = clicks.filter((c) => c === WALL.menu).length;
+  await new PlayerActions(sdk).walkTo(8, 0, 0, { timeoutTicks: 60 });
+  assert.ok(clicks.filter((c) => c === WALL.menu).length > tried);
 });
 
 test("a way only past unmet requirements is refused, naming them", async () => {

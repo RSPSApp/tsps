@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-25, branch review/the-feud-r3: the Tough Guy and the Bandit Champion appear one or two tiles from the player (rsprox.com 32902c15, t32757 and t33022; 286705da, t1216 and t1420; fbaa54ea, t3153 and t3367). That it is any such tile at random is ours.",
-  "implementedIn": [
-    "server/tests/the-feud-recordings.test.cjs"
-  ]
-}

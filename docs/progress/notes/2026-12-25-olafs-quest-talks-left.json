@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: a talk, a text box, a puzzle or a hand-over ends with nothing given when its player is taken away or another box, menu, prompt or window comes over it. The replacement stays open. A creation menu opens once. Covered wall levers stop and the gate keeps the key in the pack. Olaf asks after both presents in one talk, and Ingrid and Volf without their carving are as before the quest. Ours: no public recording shows either end. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/olafsquest/Chat.OlafsQuest.js"
-  ]
-}

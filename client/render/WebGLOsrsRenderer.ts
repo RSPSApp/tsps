@@ -1520,7 +1520,17 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.widgetsOverlay?.invalidateDefinitionCaches();
     }
 
+    protected override earlySquareInput(mapX: number, mapY: number, level: number): SdMapLoaderInput {
+        this.applyGamemodeWorldLocs();
+        return { ...render.squareInput(this, mapX, mapY), farOnly: false, loadNpcs: this.loadNpcs, minimapLevel: level };
+    }
+
+    protected override getMapDataLoader(): SdMapDataLoader {
+        return this.dataLoader;
+    }
+
     private cancelMapGeometryLoads(): void {
+        this.earlyScene.clear();
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();
         // A build started under the previous geometry settings must not reach the new grid.

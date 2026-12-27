@@ -96,6 +96,11 @@ function climbPacket(rope) {
   return { type: "object_option", id: rope.getId(), x: at.getX(), y: at.getY(), action: "Climb-over" };
 }
 
+/** The angle PlayerSession writes: direction indices 0-3 become 1024, 1536, 0, 512. */
+function sentAngle(move) {
+  return [1024, 1536, 0, 512][move.getDirection()] ?? move.getDirection();
+}
+
 function wear(player, id) {
   player.getInventory().add(new core.Item(id, 1), false);
   EquipPacketListener.equip(player, id, player.getInventory().getSlotForItemId(id), Inventory.INTERFACE_ID);
@@ -186,7 +191,7 @@ test("a north or south Climb-over faces the ring, then jumps with the captured a
   for (let i = 0; i < 8 && !f.p.getForceMovement(); i++) turn(f);
   const enter = f.p.getForceMovement();
   assert.ok(enter, "south entry exactmove");
-  assert.equal(enter.getDirection(), 0, "south exactmove angle 0 (rsprox.net 2772 tick 1253)");
+  assert.equal(sentAngle(enter), 0, "south exactmove angle 0 (rsprox.net 2772 tick 1253)");
   waitUntilClear(f);
   f.p.setPositionToFace(new core.Location(f.p.getLocation().getX() + 1, f.p.getLocation().getY(), POSITION.plane));
   await f.conn.dispatch([climbPacket(rope)]);
@@ -194,8 +199,43 @@ test("a north or south Climb-over faces the ring, then jumps with the captured a
   assert.equal(f.p.getForceMovement() ?? null, null, "the exit waits until the player faces the ring");
   assert.equal(f.p.getFacingAngle() & 2047, 1024, "faces north out of the ring (rsprox.net 2772 tick 1243)");
   for (let i = 0; i < 8 && !f.p.getForceMovement(); i++) turn(f);
-  assert.equal(f.p.getForceMovement()?.getDirection(), 1024, "north exactmove angle 1024 (rsprox.net 2772 tick 1244)");
+  assert.equal(sentAngle(f.p.getForceMovement()), 1024, "north exactmove angle 1024 (rsprox.net 2772 tick 1244)");
   assert.equal(f.p.getLocation().getY(), ropeAt.getY(), "exit lands on the north rope");
+});
+
+test("a combat ring climb in from the north and out to the south sends the captured angles", async t => {
+  const f = owner(t, { COMBAT_RING: "COMBAT_RING" });
+  const mats = new Set(f.house.furnitureObjects
+    .filter(object => [13138, 13139, 13140].includes(object.getId()))
+    .map(object => `${object.getLocation().getX()},${object.getLocation().getY()}`));
+  const ropeOn = (north) => f.house.furnitureObjects.find(object => {
+    if (object.getId() !== 13137 || object.getType() !== 0) return false;
+    const at = object.getLocation();
+    return north
+      ? mats.has(`${at.getX()},${at.getY() - 1}`) && !mats.has(`${at.getX()},${at.getY() + 1}`)
+      : mats.has(`${at.getX()},${at.getY() + 1}`) && !mats.has(`${at.getX()},${at.getY() - 1}`);
+  });
+  const north = ropeOn(true), south = ropeOn(false);
+  assert.ok(north, "a north combat-ring rope");
+  assert.ok(south, "a south combat-ring rope");
+
+  const northAt = north.getLocation();
+  f.p.moveTo(new core.Location(northAt.getX(), northAt.getY() + 1, POSITION.plane));
+  f.p.setNeedsPlacement(false);
+  await f.conn.dispatch([climbPacket(north)]);
+  for (let i = 0; i < 8 && !f.p.getForceMovement(); i++) turn(f);
+  assert.ok(f.p.getForceMovement(), "north entry exactmove");
+  assert.equal(f.p.getLocation().getY(), northAt.getY() - 1, "lands on the mat south of the north rope");
+  assert.equal(sentAngle(f.p.getForceMovement()), 0, "entering from the north sends south angle 0");
+  waitUntilClear(f);
+
+  f.p.moveTo(new core.Location(south.getLocation().getX(), south.getLocation().getY() + 1, POSITION.plane));
+  f.p.setNeedsPlacement(false);
+  await f.conn.dispatch([climbPacket(south)]);
+  for (let i = 0; i < 8 && !f.p.getForceMovement(); i++) turn(f);
+  assert.ok(f.p.getForceMovement(), "south exit exactmove");
+  assert.equal(f.p.getLocation().getY(), south.getLocation().getY(), "exit lands on the south rope");
+  assert.equal(sentAngle(f.p.getForceMovement()), 0, "exiting to the south sends south angle 0");
 });
 
 test("inside a boxing ring only boxing gloves may be worn", async t => {

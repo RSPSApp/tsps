@@ -243,7 +243,6 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     [STAGE.HOLES_POISONED, "Can I help? I feel somewhat responsible...", move(STAGE.HOLES_POISONED, STAGE.POX_POISONED)],
     [STAGE.POX_POISONED, "Great! How can I help?", mark(65)],
     [STAGE.POX_POISONED, "I need a Bucket of Milk", move(STAGE.POX_POISONED, STAGE.HAS_ANTIPOISON)],
-    [STAGE.HAS_ANTIPOISON, "Yes, I've got it right here.", mark(75)],
     [STAGE.HAS_ANTIPOISON, "I hope not, because someone's got to get rid of it", move(STAGE.HAS_ANTIPOISON, STAGE.JACK_TOLD)],
     [STAGE.KING_RAT_KILLED, "Just you look after it.", move(STAGE.KING_RAT_KILLED, STAGE.JACK_TOLD_2)],
     [STAGE.JACK_TOLD_2, "Just take a simple pot", move(STAGE.JACK_TOLD_2, STAGE.JOE_TASK)],
@@ -357,7 +356,19 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     kbru9o: (player, event) => animate(event.npc, CacheDefinitions.getSeqId(CAST_SEQ)),
     YtwZ2O: mixPoison, DenKMw: mixPoison,
     MJKZu1: mixCure,
-    RCYv7q: (player) => { player.getInventory().deleteNumber(I.CAT_ANTIPOISON, 1); },
+    RCYv7q: (player, event) => {
+      // The vial and progress 75 change together at the handover box (1003249, tick 3865).
+      if (handedOver(player)) {
+        event.steps = [talk.run(() => {})];
+        return;
+      }
+      if (state.stage(player) !== STAGE.HAS_ANTIPOISON || !held(player, I.CAT_ANTIPOISON)) {
+        event.end = true;
+        return;
+      }
+      player.getInventory().deleteNumber(I.CAT_ANTIPOISON, 1);
+      state.mark(player, 75);
+    },
   };
 
   function mixPoison(player) {
@@ -398,7 +409,6 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
       return;
     }
     if (event.kind !== "message") return;
-    if (stepId === "RCYv7q" && !held(player, I.CAT_ANTIPOISON)) { event.steps = [talk.run(() => {})]; return; }
     event.box = { statement: true };
     if (/^You are handed the rat pits manual/.test(text ?? "")) return handManual(event);
     if (HANDED[stepId]) HANDED[stepId](player, event);

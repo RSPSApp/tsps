@@ -103,13 +103,13 @@ const saved = () => new Promise((resolve) => setImmediate(resolve));
 const press = (client) => client.connection.dispatch([{ type: "logout" }]);
 
 /** Every item of the load a player carries, has in a grave or Vorkath's service, or owns on the floor. */
-function owned(player) {
+function owned(player, { floor = true } = {}) {
   const total = {};
   const add = (id, amount) => { if (LOAD[id]) total[id] = (total[id] ?? 0) + amount; };
   for (const item of [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()]) add(item.getId(), item.getAmount());
   for (const item of player.getAttribute("gravestones:grave")?.items ?? []) add(item.id, item.amount);
   for (const item of player.getAttribute("vorkath:retrieval")?.items ?? []) add(item.id, item.amount);
-  for (const item of World.getItems()) {
+  for (const item of floor ? World.getItems() : []) {
     if (item.getOwner() === player.getUsername() && !item.isPendingRemoval()) add(item.getItem().getId(), item.getItem().getAmount());
   }
   return total;
@@ -942,20 +942,23 @@ test("the Royal Titans with a partner: a death ending as one leaves keeps the fi
 });
 
 // Last: the server is shut down after it.
-test("a shutdown saves a dying player's items as they are", async (t) => {
+test("a shutdown finishes a death: a player's kill leaves the items with the victim, any other as at its end", async (t) => {
   const clients = [];
   for (let passed = DEATH_TICKS; passed >= 0; passed--) {
     for (const [, place, options] of DEATHS) {
       const client = enter(place, options);
       const killer = options.killed ? enter(place) : null;
       killer?.player.getInventory().resetItems();
-      if (killer) client.player.getCombat().addDamage(killer.player, 99);
       clients.push({ client, killer, passed });
     }
   }
   // Their deaths start one tick apart, so the shutdown finds one at every tick of it.
   for (let passed = DEATH_TICKS; passed >= 0; passed--) {
-    for (const entry of clients) if (entry.passed === passed) entry.client.player.setHitpoints(0);
+    for (const { client, killer, passed: at } of clients) {
+      if (at !== passed) continue;
+      if (killer) client.player.getCombat().addDamage(killer.player, 99); // now: a kill long after the last fight is no PvP death
+      client.player.setHitpoints(0);
+    }
     if (passed > 0) World.process();
   }
   const exit = t.mock.method(process, "exit", () => {});
@@ -966,7 +969,10 @@ test("a shutdown saves a dying player's items as they are", async (t) => {
     GameConstants.PLAYER_PERSISTENCE.load(client.name).applyToPlayer(player);
     const carried = {};
     for (const item of player.getInventory().getValidItems()) carried[item.getId()] = (carried[item.getId()] ?? 0) + item.getAmount();
-    if (passed < DEATH_TICKS) assert.deepEqual(carried, LOAD, `${passed} ticks into the death: still carried`);
+    if (passed < DEATH_TICKS) {
+      assert.deepEqual(owned(player, { floor: false }), LOAD, `${passed} ticks into the death: each item once, none on the floor`);
+      if (killer) assert.deepEqual(carried, LOAD, "after a player's kill the victim still carries them");
+    }
     else assert.deepEqual(carried, {}, "a finished death stays finished");
     if (killer) assert.equal(stored(killer).getInventory().getValidItems().length, 0, `${passed} ticks into the death: nothing is held twice`);
   }

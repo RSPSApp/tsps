@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Mastering Mixology",
+  "note": "2026-12-26, branch fix/mixology-refiner-double-herb: a click on the refiner on the tick its next herb is due no longer refines two herbs on that tick. The rhythm of repeated clicks is otherwise as recorded (rsprox.net 821, 4179, 4187). Verified by server/tests/mixology-refiner.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/mixology/Refiner.Mixology.js",
+    "server/tests/mixology-refiner.test.cjs"
+  ]
+}

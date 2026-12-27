@@ -45,7 +45,8 @@
  * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
  *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
  *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
- *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
+ *   their own, and the heavy door has no option for that player until they are dead; the creatures living in the sewer are ordinary spawns (npc-spawns.json), and its tar and gas jets are
+ *   the dungeon's own (plugins/areas/PoisonWasteDungeon.plugin.js), for everyone.
  * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
  *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
@@ -61,6 +62,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
+    MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
@@ -189,6 +191,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // The map's multiloc 49909 (1521,4319,1 and 1393,4383,1), by VARBIT_POG_STAGE: Peek up to 46, Open from 47.
   const HEAVY_DOOR_PEEK_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_10; // 49600
   const HEAVY_DOOR_OPEN_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_9; // 49599
+  // The form without options (pog_hatch_open_door_noop) that live puts there for the terrorbird fight.
+  const HEAVY_DOOR_FIGHT_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_11; // 49601
+  const HEAVY_DOOR_TILE = new Location(1521, 4319, 1);
   const HAZELMERE_HOUSE_TILE = new Location(2678, 3086, 1);
   const SEWER_ENTRANCE_OBJECT_ID = ObjectIdentifiers.SEWER_ENTRANCE; // 49868
   const SEWER_LADDER_UP_OBJECT_ID = 49700; // pog_sewer_pipe_side_ladder
@@ -344,6 +349,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const monolithsByPlayer = new Map();
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
+  const fightDoorByPlayer = new Map();
   const Scenes = createQuestScenes(api);
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
@@ -1596,6 +1602,26 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return BIRD_BITS.reduce((count, bit) => count + (hasBit(player, bit) ? 1 : 0), 0);
   }
 
+  /**
+   * During the fight (stage 44) the player alone sees the heavy door without options, as in live's copy of the chamber
+   * (rsprox 1694 t4075, 970523 t6003). The map's own door is back once the three are dead: it starts the final scene here.
+   */
+  function showFightDoor(player) {
+    if (quest.getStage(player) !== STAGE_WARPED_DEPTHS || fightDoorByPlayer.has(player)) return;
+    const door = new GameObject(HEAVY_DOOR_FIGHT_OBJECT_ID, HEAVY_DOOR_TILE.clone(), 0, 0, null).setOwner(player);
+    fightDoorByPlayer.set(player, door);
+    ObjectManager.register(door, true);
+  }
+
+  function removeFightDoor(player, { quiet = false } = {}) {
+    const door = fightDoorByPlayer.get(player);
+    if (!door) return;
+    fightDoorByPlayer.delete(player);
+    ObjectManager.deregister(door, true);
+    const own = quiet ? null : MapObjects.getType(HEAVY_DOOR_TILE.clone(), 0, null);
+    if (own) player.getPacketSender().sendObject(own);
+  }
+
   function handleHeavyDoor(event) {
     const { player } = event;
     // A map multiloc is clicked by its own id and shows the child its varbit picks.
@@ -1683,6 +1709,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (count >= TERRORBIRD_TILES.length) {
       const stage = quest.getStage(owner);
       if (stage >= STAGE_TREE_CHIMED && stage < STAGE_COMPLETE) quest.setStage(owner, STAGE_BIRDS_DEAD);
+      removeFightDoor(owner);
       owner.sendMessage("The last terrorbird falls. The heavy door to the east is unguarded.");
     }
   }
@@ -1706,6 +1733,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         api.removeNpc(entry.npc);
       }
     }
+    removeFightDoor(player, { quiet: true });
     const birds = birdsByPlayer.get(player);
     if (birds) {
       birdsByPlayer.delete(player);
@@ -1726,6 +1754,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_SEWER) quest.setStage(player, STAGE_WARPED_DEPTHS);
     if (stage < STAGE_BIRDS_DEAD) ensureBirds(player);
+    showFightDoor(player);
   }
 
   /** Old 1..12 stages -> captured even stages; idempotent by version. */
@@ -1775,6 +1804,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (stage >= STAGE_GOLRIE_TOLD && stage < STAGE_MACHINE_ACTIVATED && stage >= STAGE_STOREROOM) ensureMonoliths(player);
     if (stage >= STAGE_TREE_CHIMED && stage < STAGE_BIRDS_DEAD) ensureBirds(player);
+    showFightDoor(player);
   }
 
   function handleLogout({ player }) {

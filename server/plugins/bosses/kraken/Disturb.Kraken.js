@@ -38,8 +38,10 @@ const THROW_PROJECTILE_PROGRESS = 32;
 const TENTACLE_RISE_AFTER_IMPACT = 2;
 const BOSS_RISE_AFTER_TENTACLES = 2;
 const RISE_ATTACK_DELAY = 1;
-/** Estimate (no capture yet): disturbing the boss early does nothing. */
-const BOSS_DISTURB_TOO_EARLY = "Nothing happens.";
+/** 110 of 110 recorded throws, on the tick of the throw animation (RSProx 237/1150, 237/1151, Leagues VI). */
+const THROW_MESSAGE = "You throw the fishing explosive into the whirlpool...";
+/** The boss's whirlpool disturbed with all four tentacles still down: 10 of 10 lines in the same two recordings. */
+const BOSS_DISTURB_TOO_EARLY = "There was no response.";
 
 function sameArea(player, npc) {
   return player?.getPrivateArea?.() === npc?.getPrivateArea?.();
@@ -186,6 +188,7 @@ function explosive(event) {
   const wake = { player, startingArea, tentaclesUp: false };
   pendingWakes.set(target, wake);
   inventory.deleteAtSlot(slot, 1);
+  player.sendMessage(THROW_MESSAGE);
   const endCycles = Projectile.arrivalCycles(player, target, THROW_END_BASE_CYCLES, THROW_CYCLES_PER_TILE);
   player.performAnimation(new Animation(THROW_ANIM));
   player.performGraphic(Graphic.atHeight(THROW_SPOTANIM, THROW_SPOTANIM_HEIGHT));

@@ -72142,20 +72142,19 @@
       ],
       "draynor-village-a-paint-job-acquiring-pastel-flowers-and-gregg-s-iou-from-gregg-reading-gregg-s-iou": [
         {
-          "type": "unavailable",
-          "id": "J1LSdB"
+          "type": "message",
+          "text": "I promise to pay the bearer on demand the sum of five (5) gold coins.",
+          "id": "filRTl"
         },
         {
-          "type": "unavailable",
-          "id": "E9f0KS"
+          "type": "message",
+          "text": "Signed,\nGregg The Rabbit",
+          "id": "LY46YH"
         },
         {
-          "type": "unavailable",
-          "id": "WSpBIm"
-        },
-        {
-          "type": "unavailable",
-          "id": "GcW-qC"
+          "type": "message",
+          "text": "P.S. Happy Easter :D",
+          "id": "pmmFoV"
         }
       ],
       "draynor-village-a-paint-job-acquiring-pastel-flowers-and-gregg-s-iou-from-gregg-using-gregg-s-iou-on-gregg": [
@@ -981420,120 +981419,119 @@
     "variants": {
       "unsectioned": [
         {
-          "type": "unavailable",
-          "id": "HMCGqb"
+          "type": "message",
+          "text": "...My ritual was a success! I have managed to subdue a lesser demon. I can channel its magic to master the forces of life and death - as long as its chains hold...",
+          "id": "BpwC3a"
         },
         {
-          "type": "unavailable",
-          "id": "60cIpK"
+          "type": "message",
+          "text": "...On my fortieth attempt, the process was partially successful. The rat's flesh continues to decay, but it regains the faculty for movement that it had in life. It is too early to say how many of its mental faculties have survived...",
+          "id": "KpYJkV"
         },
         {
-          "type": "unavailable",
-          "id": "P394PQ"
+          "type": "message",
+          "text": "...Close study of the undead rat's behaviour reveal that no behavioural patterns acquired in life survive the process, even if the brain is perfectly preserved. I will have to find a way to conjure the deceased spirit separately...",
+          "id": "3PXIRl"
         },
         {
-          "type": "unavailable",
-          "id": "RtzdRZ"
+          "type": "message",
+          "text": "...I have searched through the ruins of the refugee camp and found many personal items. I can use these to conjure the spirits of my deceased countrymen...",
+          "id": "uwLkoy"
         },
         {
-          "type": "unavailable",
-          "id": "Utymvn"
+          "type": "message",
+          "text": "...I used the portrait of my wife in the ritual, and I am sure the smoke formed fleetingly into the shape of her face. I could barely contain my tears to see her once again. She seemed in such pain...",
+          "id": "9uxgFZ"
         },
         {
-          "type": "unavailable",
-          "id": "bXxzFZ"
+          "type": "message",
+          "text": "...I have nearly perfected the formula: I can now conjure ghosts that persist for several hours. I am sure I can soon make them permanent...",
+          "id": "EiLIiE"
         },
         {
-          "type": "unavailable",
-          "id": "tbcYeO"
+          "type": "message",
+          "text": "...the ghosts have a recognisable form, but they are still non-corporeal. They seem to be in great distress, but they do not respond to anything I say....",
+          "id": "sUxZ12"
         },
         {
-          "type": "unavailable",
-          "id": "B7e1UN"
+          "type": "message",
+          "text": "...The ghosts are still screaming. They seem to be in pain, and want to be returned to true death. But when I have perfected my techniques they will thank me...",
+          "id": "CgdprV"
         },
         {
-          "type": "unavailable",
-          "id": "Gt-cnH"
+          "type": "message",
+          "text": "...Cried again today. Great weight in heart. I am causing so much pain to the souls I capture from the dead-world. But demon says they will thank me in the end...",
+          "id": "dAi-OF"
         },
         {
-          "type": "unavailable",
-          "id": "d0dI_e"
+          "type": "message",
+          "text": "...Had dream last night of great cabbage. Cabbage of Jas. Used by gods to create all life and magic. All runes have part of its power. So with runes I can control power above magic...",
+          "id": "WatPqB"
         },
         {
-          "type": "unavailable",
-          "id": "b5EvGE"
+          "type": "message",
+          "text": "...I searched the ruins of the camp again and have assembled a number of complete skeletons. As the flesh is all gone it will be more difficult to animate them than the rats...",
+          "id": "1NlzvP"
         },
         {
-          "type": "unavailable",
-          "id": "Th_1fZ"
+          "type": "message",
+          "text": "...I have managed to create a magical binding that can bond bones to another and create a completely, magically animated skeleton. Animating a creature with no internal anatomy proves difficult, however...",
+          "id": "AlgBjU"
         },
         {
-          "type": "unavailable",
-          "id": "zDeLnn"
+          "type": "message",
+          "text": "...have been able to bind the bones together. Demon says it will soon be time. Life force can be transferred...",
+          "id": "EyYccl"
         },
         {
-          "type": "unavailable",
-          "id": "KC9GTf"
+          "type": "message",
+          "text": "...I have succeeded in animating several of the skeletons, but without complete anatomies they cannot hold the spirits of my dead countrymen. Most will serve as guards, but I have selected two on which I will attempt to grow flesh...",
+          "id": "Ng_O23"
         },
         {
-          "type": "unavailable",
-          "id": "WesvY8"
+          "type": "message",
+          "text": "...Note to self: must stop thinking about cabbages...",
+          "id": "_sBtZw"
         },
         {
-          "type": "unavailable",
-          "id": "T3_Wmh"
+          "type": "message",
+          "text": "...My attempts at re-creating my dead countrymen's flesh were a partial success, but the flesh decays as soon as it appears. The creature is still not complete enough to house a spirit...",
+          "id": "cwcx4S"
         },
         {
-          "type": "unavailable",
-          "id": "eDfdNg"
+          "type": "message",
+          "text": "...Have made flesh grow on bones like cabbage from seed. All power come from cabbage. Zombies not useful...",
+          "id": "4I8TFW"
         },
         {
-          "type": "unavailable",
-          "id": "Ec5vaP"
+          "type": "message",
+          "text": "...With power custard have mastered life force. Souls of dead kinsmen scream and twist, but I can contain them into bodies, All hail Zamor Za Zaro Z ZZZ",
+          "id": "3ntTFe"
         },
         {
-          "type": "unavailable",
-          "id": "FbHXi1"
+          "type": "message",
+          "text": "...Cabbage cabbage cabcab cabbabbabbage egabac CABBAGE cbaaeg CCCC...",
+          "id": "RpyjWk"
         },
         {
-          "type": "unavailable",
-          "id": "bWFmA8"
+          "type": "message",
+          "text": "...hate dragons hate dragons hate dragons...",
+          "id": "cE9ZmJ"
         },
         {
-          "type": "unavailable",
-          "id": "Fu3Ep8"
+          "type": "message",
+          "text": "ELVARG!",
+          "id": "O_WAys"
         },
         {
-          "type": "unavailable",
-          "id": "zfMvd2"
+          "type": "message",
+          "text": "O cabbage, thou art sick!\nThe fire-breathing worm,\nThat flies in the night\nIn the howling storm",
+          "id": "74Pon6"
         },
         {
-          "type": "unavailable",
-          "id": "hGg7be"
-        },
-        {
-          "type": "unavailable",
-          "id": "_xDI3S"
-        },
-        {
-          "type": "unavailable",
-          "id": "r9yPmW"
-        },
-        {
-          "type": "unavailable",
-          "id": "SPk3ff"
-        },
-        {
-          "type": "unavailable",
-          "id": "g2qPqt"
-        },
-        {
-          "type": "unavailable",
-          "id": "DkChD5"
-        },
-        {
-          "type": "unavailable",
-          "id": "0odUQf"
+          "type": "message",
+          "text": "Has found out thy bed\nOf leafy joy\nAnd his dark secret love\nDoes thy life destroy.",
+          "id": "wK9Yi7"
         }
       ]
     },
@@ -1061168,32 +1061166,9 @@
       ],
       "obituaries": [
         {
-          "type": "unavailable",
-          "id": "4EXs_i"
-        },
-        {
-          "type": "unavailable",
-          "id": "yrNIKC"
-        },
-        {
-          "type": "unavailable",
-          "id": "eztpKC"
-        },
-        {
-          "type": "unavailable",
-          "id": "rYGtHm"
-        },
-        {
-          "type": "unavailable",
-          "id": "pGQMcO"
-        },
-        {
-          "type": "unavailable",
-          "id": "4QZBlC"
-        },
-        {
-          "type": "unavailable",
-          "id": "vOowiZ"
+          "type": "message",
+          "text": "Goblin-Died\nGiant Rat-Died\nUnicorn-Died\nVarrock Guard-Died\nVarrock Guard-Died\nVarrock Guard-Died\nBear-Died.",
+          "id": "GmJ9bV"
         }
       ],
       "classifieds": [
@@ -1751760,576 +1751735,138 @@
       ],
       "commorb-files-playback-dossier-of-solus-dellagar": [
         {
-          "type": "unavailable",
-          "id": "C_XJ81"
+          "type": "message",
+          "text": "CLASSIFIED",
+          "id": "ummVOq"
         },
         {
-          "type": "unavailable",
-          "id": "x2M-YJ"
+          "type": "message",
+          "text": "Solus Dellagar",
+          "id": "lmd0TK"
         },
         {
-          "type": "unavailable",
-          "id": "tvgD0B"
+          "type": "message",
+          "text": "Age:\nUnknown.\nPlace of Birth:\nUnknown.\nKnown aliases:\nSolus Darkheart\nThe Murder-mage\n'Mad Solus'\nStealthy Pete\nKnown affiliates:\nSolus Dellagar has shown time and time again that he\nconsiders others to be mere pawns in his schemes, and will\ndiscard them at the first viable opportunity.\nDespite having been associated with many criminal and\nundesirable elements known to us, these will not be listed\nas affiliates, because as a general rule, if you have\nworked with Solus once you are unlikely to ever do so\nagain.\nThe only loyalty he has ever managed to inspire in others\nis through threat of force, and he is indeed powerful, but\nthe general hatred of him amongst those he has\nencountered means that an experienced field operative\nwill find opportunities to turn associates against him.\nKnown History:\nSolus' exact history is still unknown to us, but we suspect\nhe originated in or close to the city of Ardougne.",
+          "id": "LtFHq9"
         },
         {
-          "type": "unavailable",
-          "id": "XYVr8d"
+          "type": "message",
+          "text": "He was first brought to our attention as a possible threat\nin the infamous zombie attack of Varrock masterminded\nby the Mahjarrat Lucien, but did not serve a particularly\nkey role.",
+          "id": "SLFEAl"
         },
         {
-          "type": "unavailable",
-          "id": "nFr7Yd"
+          "type": "message",
+          "text": "Reports of his whereabouts after that are somewhat\nsketchy, but he seems to have trained a quite formidable\nmagical aptitude in the decades immediately following.",
+          "id": "jAPkru"
         },
         {
-          "type": "unavailable",
-          "id": "KEWVck"
+          "type": "message",
+          "text": "Although he has kept a low profile from conventional\nauthorities, he has made quite a name for himself\namongst various underworld circles, especially amongst\nZamorakians, where his particularly brutal method have\nbeen cause from some concern.",
+          "id": "yR6BVh"
         },
         {
-          "type": "unavailable",
-          "id": "sfDyLk"
+          "type": "message",
+          "text": "He earned the nickname 'Murder-mage' and 'Mad Solus' in\nthe incident at Edgeville where he was eventually\napprehended by one of our field teams, but not after the\nwilful slaughter of over 800 civilians, as well as an equal\nnumber of White and Black Knights - we are still unsure as\nto why Lord Daquarius allowed his men to be involved in\nthis affair , because it was distinctly against his usual\nmethods, and this is the only report on file of him making\nan action under someone else's direct command.",
+          "id": "IcHolN"
         },
         {
-          "type": "unavailable",
-          "id": "E_E8ik"
+          "type": "message",
+          "text": "Solus' reputation as an evil, bloodthirsty, greedy and\ndangerous individual is well deserved, and field\noperatives should avoid direct confrontation at all costs.",
+          "id": "E5l6dF"
         },
         {
-          "type": "unavailable",
-          "id": "z2ZzW5"
+          "type": "message",
+          "text": "Standard observation rules apply, and if you find\nyourself in a position where confrontation seems likely,\nthen guidelines suggest you immediately contact your\nhandler who will provide you ample backup - your chances\nof surviving a one on one assault are slim to none.",
+          "id": "jCKg7K"
         },
         {
-          "type": "unavailable",
-          "id": "HuMIi7"
-        },
-        {
-          "type": "unavailable",
-          "id": "FW0VgQ"
-        },
-        {
-          "type": "unavailable",
-          "id": "2vYNg_"
-        },
-        {
-          "type": "unavailable",
-          "id": "zrjhaA"
-        },
-        {
-          "type": "unavailable",
-          "id": "lvM8JU"
-        },
-        {
-          "type": "unavailable",
-          "id": "Abs2C7"
-        },
-        {
-          "type": "unavailable",
-          "id": "tDcPUC"
-        },
-        {
-          "type": "unavailable",
-          "id": "DbFFHk"
-        },
-        {
-          "type": "unavailable",
-          "id": "D8xF3u"
-        },
-        {
-          "type": "unavailable",
-          "id": "hLS8Mq"
-        },
-        {
-          "type": "unavailable",
-          "id": "fXtOao"
-        },
-        {
-          "type": "unavailable",
-          "id": "UI2jDH"
-        },
-        {
-          "type": "unavailable",
-          "id": "hdaY-o"
-        },
-        {
-          "type": "unavailable",
-          "id": "_mfHaU"
-        },
-        {
-          "type": "unavailable",
-          "id": "NTZFO1"
-        },
-        {
-          "type": "unavailable",
-          "id": "aEFBYd"
-        },
-        {
-          "type": "unavailable",
-          "id": "tHMHrF"
-        },
-        {
-          "type": "unavailable",
-          "id": "uEMxMa"
-        },
-        {
-          "type": "unavailable",
-          "id": "SftdXt"
-        },
-        {
-          "type": "unavailable",
-          "id": "RradGI"
-        },
-        {
-          "type": "unavailable",
-          "id": "TauOAU"
-        },
-        {
-          "type": "unavailable",
-          "id": "_uUdjn"
-        },
-        {
-          "type": "unavailable",
-          "id": "H3yCA_"
-        },
-        {
-          "type": "unavailable",
-          "id": "r7VLfx"
-        },
-        {
-          "type": "unavailable",
-          "id": "O-wBx7"
-        },
-        {
-          "type": "unavailable",
-          "id": "iK_d9M"
-        },
-        {
-          "type": "unavailable",
-          "id": "hcM8Qk"
-        },
-        {
-          "type": "unavailable",
-          "id": "UosZJY"
-        },
-        {
-          "type": "unavailable",
-          "id": "6xJeCH"
-        },
-        {
-          "type": "unavailable",
-          "id": "JH3YeO"
-        },
-        {
-          "type": "unavailable",
-          "id": "EoTZAg"
-        },
-        {
-          "type": "unavailable",
-          "id": "oEv4sQ"
-        },
-        {
-          "type": "unavailable",
-          "id": "oMdAog"
-        },
-        {
-          "type": "unavailable",
-          "id": "0rZzt1"
-        },
-        {
-          "type": "unavailable",
-          "id": "c7Rrko"
-        },
-        {
-          "type": "unavailable",
-          "id": "EoKxYG"
-        },
-        {
-          "type": "unavailable",
-          "id": "O4uK2c"
-        },
-        {
-          "type": "unavailable",
-          "id": "obFyKE"
-        },
-        {
-          "type": "unavailable",
-          "id": "RXXkFc"
-        },
-        {
-          "type": "unavailable",
-          "id": "w7-wTz"
-        },
-        {
-          "type": "unavailable",
-          "id": "aCHoP8"
-        },
-        {
-          "type": "unavailable",
-          "id": "9ser2O"
-        },
-        {
-          "type": "unavailable",
-          "id": "-b2kA7"
-        },
-        {
-          "type": "unavailable",
-          "id": "_WIEca"
-        },
-        {
-          "type": "unavailable",
-          "id": "ds9SdS"
-        },
-        {
-          "type": "unavailable",
-          "id": "LUL-tt"
-        },
-        {
-          "type": "unavailable",
-          "id": "AbVRwv"
-        },
-        {
-          "type": "unavailable",
-          "id": "ZLIYdO"
-        },
-        {
-          "type": "unavailable",
-          "id": "P6nPTv"
+          "type": "message",
+          "text": "End of Report.",
+          "id": "t7teXO"
         }
       ],
       "commorb-files-playback-dossier-of-lord-daquarius": [
         {
-          "type": "unavailable",
-          "id": "DyotJo"
+          "type": "message",
+          "text": "CLASSIFIED",
+          "id": "XDAqEi"
         },
         {
-          "type": "unavailable",
-          "id": "Wdx-cH"
+          "type": "message",
+          "text": "Lord Daquarius",
+          "id": "l5UY99"
         },
         {
-          "type": "unavailable",
-          "id": "KDZ40N"
+          "type": "message",
+          "text": "Age:\n34.\nPlace of Birth:\nFalador.\nKnown aliases:\nLord of the Kinshra\nDaquarius Rennard\nKnown affiliates:\nLeader of the Kinshra, commonly known as the Black\nKnights.\nHas occasional ties to various other Zamorakian agencies.\nHas been linked with the Witch Lensig and her familiar\nGreebo most recently.\nHas a number of jail guard in his employ deep in the\nTaverley dungeon, where enemies of the Kinshra are often\nimprisoned.\nKnown History:\nThe charismatic Lord Daquarius was the youngest Black\nKnight to ever take lead of the Kinshra, being unanimously\nvoted into leadership after the death of Lord Shadwell in\nthe infamous incident at Edgeville.",
+          "id": "davjF0"
         },
         {
-          "type": "unavailable",
-          "id": "SmuYKy"
+          "type": "message",
+          "text": "As leader of the Kinshra, he has been a high priority\nthreat to the White Knights, and his activities with the\nBlack Knights have been a constant thorn in both the side\nof the White Knights and of the Temple Knights.",
+          "id": "3yClBt"
         },
         {
-          "type": "unavailable",
-          "id": "XgpTW_"
+          "type": "message",
+          "text": "However, while the White Knights still actively seek his\ncapture and execution for crimes against the state,\nthe Temple Knights have taken a more reactive position of\nobservation.",
+          "id": "qEX6Iz"
         },
         {
-          "type": "unavailable",
-          "id": "g72gjV"
+          "type": "message",
+          "text": "Those of us who survived the Edgeville incident and recall\nwhat the Black Knights activities under Lord Shadwell were\nlike, can see that Lord Daquarius is better to keep around\nthan risk another fanatical extremist taking his place.",
+          "id": "Itb2lL"
         },
         {
-          "type": "unavailable",
-          "id": "mmOWQu"
+          "type": "message",
+          "text": "For all of his misguided belief in Zamorak, Daquarius is an\nundeniably noble man; we have numerous reports of him\nrisking personal injury so that he may save a fellow\nKinshra from harm or death.",
+          "id": "jlyyLU"
         },
         {
-          "type": "unavailable",
-          "id": "wsmjqF"
+          "type": "message",
+          "text": "His belief in his men as more than simply subjects to be\nused in war against the White Knights makes him a\npredictable and easily manipulated enemy that is worth\nkeeping in place, and also accounts for the high regard\nin which he is held by the rest of the Kinshra.",
+          "id": "uGFVi-"
         },
         {
-          "type": "unavailable",
-          "id": "oeIV1C"
-        },
-        {
-          "type": "unavailable",
-          "id": "9CBW9s"
-        },
-        {
-          "type": "unavailable",
-          "id": "4JsekM"
-        },
-        {
-          "type": "unavailable",
-          "id": "87bJ4r"
-        },
-        {
-          "type": "unavailable",
-          "id": "0vWy_p"
-        },
-        {
-          "type": "unavailable",
-          "id": "RYaDzd"
-        },
-        {
-          "type": "unavailable",
-          "id": "1Yf4cL"
-        },
-        {
-          "type": "unavailable",
-          "id": "3BJD0v"
-        },
-        {
-          "type": "unavailable",
-          "id": "Elf_VE"
-        },
-        {
-          "type": "unavailable",
-          "id": "73N5-H"
-        },
-        {
-          "type": "unavailable",
-          "id": "ueiTny"
-        },
-        {
-          "type": "unavailable",
-          "id": "yWglVk"
-        },
-        {
-          "type": "unavailable",
-          "id": "0HmEMT"
-        },
-        {
-          "type": "unavailable",
-          "id": "8jD42Z"
-        },
-        {
-          "type": "unavailable",
-          "id": "8n2iDu"
-        },
-        {
-          "type": "unavailable",
-          "id": "zdCFEl"
-        },
-        {
-          "type": "unavailable",
-          "id": "-4IGlU"
-        },
-        {
-          "type": "unavailable",
-          "id": "1c47-1"
-        },
-        {
-          "type": "unavailable",
-          "id": "m0SRLf"
-        },
-        {
-          "type": "unavailable",
-          "id": "6bfVAe"
-        },
-        {
-          "type": "unavailable",
-          "id": "_0Wbon"
-        },
-        {
-          "type": "unavailable",
-          "id": "dAIeJK"
-        },
-        {
-          "type": "unavailable",
-          "id": "WQdutE"
-        },
-        {
-          "type": "unavailable",
-          "id": "Fkp5Ux"
-        },
-        {
-          "type": "unavailable",
-          "id": "bm_Pyc"
-        },
-        {
-          "type": "unavailable",
-          "id": "uSFQIm"
-        },
-        {
-          "type": "unavailable",
-          "id": "t2NVX7"
-        },
-        {
-          "type": "unavailable",
-          "id": "whRi7v"
-        },
-        {
-          "type": "unavailable",
-          "id": "HPVrBY"
-        },
-        {
-          "type": "unavailable",
-          "id": "VjvPCS"
-        },
-        {
-          "type": "unavailable",
-          "id": "WvXWaY"
-        },
-        {
-          "type": "unavailable",
-          "id": "1sDLZx"
-        },
-        {
-          "type": "unavailable",
-          "id": "vr4Lk-"
-        },
-        {
-          "type": "unavailable",
-          "id": "-7uOgb"
-        },
-        {
-          "type": "unavailable",
-          "id": "xwIOcm"
-        },
-        {
-          "type": "unavailable",
-          "id": "4KEu6e"
-        },
-        {
-          "type": "unavailable",
-          "id": "2QZ87N"
+          "type": "message",
+          "text": "End of Report.",
+          "id": "Sij6dn"
         }
       ],
       "commorb-files-playback-dossier-of-zamorakian-research-mage": [
         {
-          "type": "unavailable",
-          "id": "AizqJa"
+          "type": "message",
+          "text": "CLASSIFIED",
+          "id": "P1Ynp-"
         },
         {
-          "type": "unavailable",
-          "id": "-1wJ7-"
+          "type": "message",
+          "text": "Name Unknown",
+          "id": "i37IbE"
         },
         {
-          "type": "unavailable",
-          "id": "Pkr5j4"
+          "type": "message",
+          "text": "Age:\nUnknown.\nPlace of Birth:\nUnknown.\nKnown aliases:\nUnknown\nKnown affiliates:\nThe Zamorakian Magical Institute, a research group that\nwe have classified as fairly innocuous that primarily\nfocuses on magical research dedicated to assisting\nZamorak.\nObservation suggests that the Z.M.I. is the same faction\nof Zamorakians that burnt down the Wizards Tower in\nOperation: Phoenix, but firm conclusions as to the reason\nfor this remain at best sketchy and unsupported by\nevidence.\nIt is certainly worthwhile to keep any known members of\nthe Z.M.I. under observation, however.\nKnown History:\nRecently this unidentified mage has begun to base his\nactivities in and around the area of Varrock, specifically\nthe Temple to Zamorak that was foolishly allowed to be\nbuilt there.",
+          "id": "ezcsN8"
         },
         {
-          "type": "unavailable",
-          "id": "4e2x2f"
+          "type": "message",
+          "text": "We have some evidence that this Mage also works as a\nrune-dealer in the vicinity of Edgeville, but preventing his\noperations in the Wilderness is far beyond our\njurisdiction, and any actions taken there would bring\nunwanted attention to our own order by various entities.",
+          "id": "pBTORG"
         },
         {
-          "type": "unavailable",
-          "id": "DmYl6Q"
+          "type": "message",
+          "text": "We have installed standard observation devices in the\nZamorakian temple, but his activities have apparently\nbeen limited to a small degree of smuggling and the\npurchasing and resale of various pieces of contraband.",
+          "id": "SP5yPJ"
         },
         {
-          "type": "unavailable",
-          "id": "Y4u3Lw"
+          "type": "message",
+          "text": "Although no obvious threat from his presence has been\ndetected, we will continue standard observation in case he\nturns out to be a bigger fish than he at first glance\nseems.",
+          "id": "cRV1T_"
         },
         {
-          "type": "unavailable",
-          "id": "La0zMO"
-        },
-        {
-          "type": "unavailable",
-          "id": "JiQx7f"
-        },
-        {
-          "type": "unavailable",
-          "id": "d6QcLx"
-        },
-        {
-          "type": "unavailable",
-          "id": "ES9KXk"
-        },
-        {
-          "type": "unavailable",
-          "id": "YGmU7E"
-        },
-        {
-          "type": "unavailable",
-          "id": "cBs00s"
-        },
-        {
-          "type": "unavailable",
-          "id": "unV3rK"
-        },
-        {
-          "type": "unavailable",
-          "id": "YJL1Z2"
-        },
-        {
-          "type": "unavailable",
-          "id": "JCQ8It"
-        },
-        {
-          "type": "unavailable",
-          "id": "t58osu"
-        },
-        {
-          "type": "unavailable",
-          "id": "p2xkSY"
-        },
-        {
-          "type": "unavailable",
-          "id": "oq0jCU"
-        },
-        {
-          "type": "unavailable",
-          "id": "vVBFBN"
-        },
-        {
-          "type": "unavailable",
-          "id": "AxuBSP"
-        },
-        {
-          "type": "unavailable",
-          "id": "uKutn6"
-        },
-        {
-          "type": "unavailable",
-          "id": "yWwgTu"
-        },
-        {
-          "type": "unavailable",
-          "id": "tXBYBZ"
-        },
-        {
-          "type": "unavailable",
-          "id": "sfSnFA"
-        },
-        {
-          "type": "unavailable",
-          "id": "S531kN"
-        },
-        {
-          "type": "unavailable",
-          "id": "Fc0E6d"
-        },
-        {
-          "type": "unavailable",
-          "id": "ryb7I5"
-        },
-        {
-          "type": "unavailable",
-          "id": "RxNkqt"
-        },
-        {
-          "type": "unavailable",
-          "id": "5C9CwO"
-        },
-        {
-          "type": "unavailable",
-          "id": "FKpZTx"
-        },
-        {
-          "type": "unavailable",
-          "id": "Ml5fXh"
-        },
-        {
-          "type": "unavailable",
-          "id": "OG68DC"
-        },
-        {
-          "type": "unavailable",
-          "id": "ZRfT1r"
-        },
-        {
-          "type": "unavailable",
-          "id": "OGbEUD"
-        },
-        {
-          "type": "unavailable",
-          "id": "_o5wlI"
-        },
-        {
-          "type": "unavailable",
-          "id": "k_KjYp"
-        },
-        {
-          "type": "unavailable",
-          "id": "YFr2J_"
-        },
-        {
-          "type": "unavailable",
-          "id": "d4OQQe"
-        },
-        {
-          "type": "unavailable",
-          "id": "yVDIHz"
+          "type": "message",
+          "text": "End of Report.",
+          "id": "A-FHFy"
         }
       ],
       "commorb-files-playback-solus-observation-record-1": [

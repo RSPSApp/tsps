@@ -30,6 +30,7 @@ after(() => PM.emitServerShutdown({}));
 
 // Through the real scheduler: the rewards go through events:grant-reward, which trusts only its window.
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLines, unlockSaid } = require("./helpers/holiday-unlock-lines.cjs");
 function setActive(active) { setWindow(PM, "halloween-2025", active); }
 
 function fixture(t, at = new core.Location(3189, 3274, 0)) {
@@ -218,6 +219,8 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   await talk(f, diango, [1]);
   assert.equal(stage(f), STAGE.DECORATED, "no lantern without three Halloween items");
   assert.deepEqual(extrasSaid(f.messages), HALLOWEEN_EXTRAS, "unlocked with the earlier items, partway through the event");
+  const itemLines = unlockLines(core.CacheDefinitions, sceneData.previousRewards), firstLine = f.messages.indexOf(itemLines[0]);
+  assert.deepEqual(f.messages.slice(firstLine, firstLine + itemLines.length + 1), [...itemLines, HALLOWEEN_EXTRAS[0]]);
   assert.deepEqual(extraVarbits(f.player), EXTRA_VARBITS.map(() => 1));
   assert.deepEqual(skinUnlocks(), [true, true, true], "the Makeover Mage's Halloween skin colours (Wiki, Makeover)");
   assert.equal(mansionOffered(t, f.player), true);
@@ -240,6 +243,7 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.COMPLETE);
   assert.deepEqual(extrasSaid(f.messages), HALLOWEEN_EXTRAS, "announced once");
+  assert.deepEqual(unlockSaid(f.messages), itemLines, "each once, and none for what Fred hands over");
   for (const symbol of ["hw25_grim_reaper_top", "hw25_grim_reaper_bottoms", "hw25_grim_reaper_gloves", "hw25_chair_obj_reward"]) {
     assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId(symbol)), 1, symbol);
   }

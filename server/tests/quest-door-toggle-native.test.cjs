@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
+const { diver } = require('./helpers/great-brain-robbery.cjs')(h);
 
 before(async () => {
   await h.setup([[2594, 3361], [2588, 9408], [2158, 4566], [3589, 4568], [3805, 2844]]);
@@ -36,6 +37,7 @@ function watchHandlers(t) {
 
 function actor(t, key, stage, at, items = []) {
   h.key = key;
+  if (key === 'great_brain_robbery') return diver(t, { at, stage, items });
   return h.actor(t, { at, stage, items, done: [] });
 }
 
@@ -58,7 +60,9 @@ for (const stage of [16, 17, 18, 19, 20]) {
       await f.connection.dispatch([{ type: 'object_option', id: 22119, x: own?.getX() ?? 3805, y: own?.getY() ?? 2844, clickType: 1 }]);
       const positions = [];
       for (let i = 0; i < 6; i++) { h.tick(f); positions.push(where(f)[0]); }
-      assert.deepEqual(positions.slice(0, 4), [fromX, fromX, 3805, toX], 'pause then one walked tile per tick');
+      // Into and out of the player's own monastery the door puts them on the other side (RSProx 20261225T122747-4522a0d 3479, 3499).
+      if (stage === 18) assert.deepEqual(positions, Array(6).fill(toX), 'at once');
+      else assert.deepEqual(positions.slice(0, 4), [fromX, fromX, 3805, toX], 'pause then one walked tile per tick');
       assert.deepEqual(where(f), [toX, 2844, 0]);
       assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, 'hold released');
       assert.equal(f.player.hasFlag('movement:ignore-clipping'), false, 'no borrowed collision flag');
@@ -89,7 +93,7 @@ test('Great Brain Robbery: entering normally reaches Mi-Gor and starts the confr
 
 for (const interruption of ['logout', 'death', 'teleport']) {
   test(`Great Brain Robbery: ${interruption} releases a door walk`, async (t) => {
-    const f = actor(t, 'great_brain_robbery', 18, [3804, 2844, 0]);
+    const f = actor(t, 'great_brain_robbery', 16, [3804, 2844, 0]);
     h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
     await h.dispatch(f, { type: 'object_option', id: 22119, x: 3805, y: 2844, clickType: 1 });
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);

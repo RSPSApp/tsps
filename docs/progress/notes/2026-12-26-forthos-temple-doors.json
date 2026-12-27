@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-26, branch fix/forthos-temple-key: the temple key unlocks each of Forthos Dungeon's two Temple Doors for good, by opening the door with it in the inventory or by using it on the door (Wiki: Temple key, Temple Door). It is not used up. Saved per door and sent as live's varbits 8397 and 8398 (both 1 at login in rsprox 1374). Without the key only the east door opens, eastward, as before. Ours: no message for a locked click or the unlocking, and the west door's swing. Verified by server/tests/forthos-temple-door.test.cjs. Task statuses unchanged."
+}

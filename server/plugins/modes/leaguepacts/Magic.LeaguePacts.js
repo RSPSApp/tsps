@@ -354,7 +354,8 @@ function secondSpell(request) {
 }
 
 /** One bounce: the spell again, from the target it landed on to another. */
-function bounceTo(attacker, from, to, spell, context) {
+function bounceTo(attacker, from, to, parent) {
+  const spell = parent.getSpell(), context = parent.getSpellContext?.() ?? null;
   const combat = attacker.getCombat();
   const casting = combat.getCastSpell();
   // The rolls read the selected spell, which a manual cast has cleared by now.
@@ -363,7 +364,7 @@ function bounceTo(attacker, from, to, spell, context) {
   try {
     hit = new core.PendingHit(attacker, to, core.CombatFactory.MAGIC_COMBAT,
       // After-hit effects: the target gets the spell's impact or splash. The queue adds an NPC's own tick.
-      { delay: BOUNCE_TICKS - core.CombatFactory.hitProcessingDelay({ getTarget: () => to }), handleAfterHitEffects: true, ordinary: true },
+      { delay: BOUNCE_TICKS - core.CombatFactory.hitProcessingDelay({ getTarget: () => to }), handleAfterHitEffects: true, ordinary: true, derivedFrom: parent },
       undefined, context).setSpell(spell);
   } finally {
     combat.setCastSpell(casting);
@@ -385,7 +386,7 @@ function bounceSpell(attacker, target, hit) {
   for (const candidate of candidates) {
     if (bounced >= BOUNCES) break;
     if (!core.CombatFactory.canAttackSecondaryTarget(attacker, target, candidate, BOUNCE_RADIUS)) continue;
-    bounceTo(attacker, target, candidate, hit.getSpell(), hit.getSpellContext?.() ?? null);
+    bounceTo(attacker, target, candidate, hit);
     bounced++;
   }
 }

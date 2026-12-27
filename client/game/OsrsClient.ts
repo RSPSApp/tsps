@@ -376,6 +376,7 @@ import {
     shouldFadeOutLoginMusicForTransition,
     shouldStartScheduledLoginMusic,
 } from "./login";
+import { takeUrlLogin } from "./login/urlLogin";
 import { NpcMovementSync } from "./movement/NpcMovementSync";
 import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/ContinuousMovement";
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
@@ -587,6 +588,9 @@ function invalidateWidgetContent(manager: WidgetManager | undefined, w: any, sou
         manager.invalidateWidgetRender(w, source);
     }
 }
+
+// Taken before anything loads, so the address is clean even when loading fails.
+let urlLogin = takeUrlLogin();
 
 export class OsrsClient {
     private static readonly CLIENT_TICK_MS = 20;
@@ -3580,6 +3584,11 @@ export class OsrsClient {
                             this.executeScriptListener(widget as any, listener),
                     })
                 ) {
+                    return;
+                }
+                if (message.channel === "teleport:destination") {
+                    const { x, y, level } = message.data;
+                    if ([x, y, level].every(Number.isInteger)) this.renderer?.prepareTeleport(x as number, y as number, level as number);
                     return;
                 }
                 const renderer=this.renderer as any;
@@ -6990,21 +6999,14 @@ export class OsrsClient {
     }
 
     /**
-     * Attempt auto-login if credentials were provided via URL params (?username=X&password=Y).
+     * Attempt auto-login if a local page was opened with URL params (?username=X&password=Y).
      * Called after loading completes.
      */
     private tryAutoLogin(): void {
         try {
-            const params = new URLSearchParams(window.location.search);
-            const username = params.get("username");
-            const password = params.get("password");
-            if (!username || !password) return;
-
-            // Clear URL params to prevent re-login on refresh
-            const url = new URL(window.location.href);
-            url.searchParams.delete("username");
-            url.searchParams.delete("password");
-            window.history.replaceState({}, "", url.toString());
+            if (!urlLogin) return;
+            const { username, password } = urlLogin;
+            urlLogin = undefined;
 
             // Keep URL-param auto-login on the active environment's default server.
             const serverAddress = getDefaultServerAddress();
@@ -7584,7 +7586,14 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
+            this.soundEffectLoader = new SoundEffectLoader(
+                cache.info,
+                this.cacheSystem,
+                audioDecoder,
+                this.js5
+                    ? (indexId, archiveId) => this.js5!.requestGroup(indexId, archiveId, true)
+                    : undefined,
+            );
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
@@ -8883,6 +8892,10 @@ export class OsrsClient {
 
         if (block.typeCustomisation) {
             this.applyNpcTypeCustomisation(serverId, block.typeCustomisation);
+        }
+
+        if (block.enabledOps !== undefined && ecsId !== undefined) {
+            this.npcEcs.setEnabledOps(ecsId, block.enabledOps);
         }
 
         if (Array.isArray(block.baseAnimations) && ecsId !== undefined) {

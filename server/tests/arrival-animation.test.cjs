@@ -127,6 +127,7 @@ function swingTarget() {
     isNpc: () => false,
     getIndex: () => 8,
     getLocation: () => new Location(3201, 3200, 0),
+    getArea: () => null,
     getCombat: () => ({ getAttacker: () => ({ isNpc: () => false }) }),
     getBlockAnim: () => 424,
     performAnimation: () => {},

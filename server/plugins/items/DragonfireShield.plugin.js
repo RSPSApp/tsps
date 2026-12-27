@@ -327,7 +327,7 @@ function createBlastMethod() {
       const shield = wornShield(player);
       const damage = shield && blastAccurate(player, target) ? Math.floor(Math.random() * (blastMaxHit(shield, target) + 1)) : 0;
       const delay = Math.ceil(projectileEnd(player, target) / 30);
-      const hit = new PendingHit(character, target, this, { delay, damage, rollAccuracy: false, experience: false, bypassProtectionPrayer: true });
+      const hit = new PendingHit(character, target, this, { delay, damage, rollAccuracy: false, experience: false, noWeapon: true, bypassProtectionPrayer: true });
       // The hit's own damage, not the roll: a target the blast can't hurt has made it a 0.
       const dealt = Math.min(hit.getTotalDamage(), Math.max(0, target.getHitpoints()));
       if (dealt > 0) {

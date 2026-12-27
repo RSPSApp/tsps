@@ -3012,17 +3012,17 @@
       }
     },
     "Quests/Haunted Mine": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-26",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Haunted_Mine",
-        "revid": 15423529,
-        "pageTimestamp": "2026-12-04T01:21:10Z",
+        "revid": 15438585,
+        "pageTimestamp": "2026-12-20T22:16:16Z",
         "latestChangeDate": "2019-07-25"
       },
       "publicArchive": {
-        "query": "text:Haunted Mine",
-        "totalHits": 7,
-        "qualifyingHits": 4,
+        "query": "npc:3611 OR npc:3616",
+        "totalHits": 9,
+        "qualifyingHits": 3,
         "newestQualifyingId": "3064",
         "newestQualifyingDate": "2025-07-20",
         "newestQualifyingRevision": 231,

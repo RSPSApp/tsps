@@ -109,7 +109,7 @@ function fight(t, { id, dragonAt, at, hitpoints = 99 }) {
   const perform = dragon.performAnimation.bind(dragon);
   dragon.performAnimation = (animation) => {
     const anim = animation.getId?.() ?? animation.id;
-    if (anim === DRAGONFIRE_ANIMATION || anim === 80 || anim === 6722) log.attacks.push([cycle(), anim]);
+    if (anim === DRAGONFIRE_ANIMATION || anim === 80 || anim === 91 || anim === 6722) log.attacks.push([cycle(), anim]);
     return perform(animation);
   };
 
@@ -461,12 +461,47 @@ for (const id of [265, 266, 267, 268]) {
       const f = fight(t, { id, dragonAt: [1554, 5072], at: [1553, 5073] });
       const random = core.Misc.randomInclusive;
       t.mock.method(core.Misc, "randomInclusive", (min, max) =>
-        min === 0 && max === 5 ? roll : random.call(core.Misc, min, max));
+        min === 0 && max === 5 ? roll : min === 0 && max === 1 ? 0 : random.call(core.Misc, min, max));
       const launch = firstAttack(f);
       assert.equal(f.log.attacks[0][1], animation);
       assert.deepEqual(f.log.sounds.filter(([, s]) => s === 408 || s === 3750), [[launch, sound, 0]]);
     });
   }
+}
+
+/** The animation, 408 sounds and hit ticks of up to 60 attacks from beside the player, never a breath. */
+function bites(t, id) {
+  const f = fight(t, { id, dragonAt: [1554, 5072], at: CLOSE });
+  const random = core.Misc.randomInclusive;
+  t.mock.method(core.Misc, "randomInclusive", (min, max) => min === 0 && max === 5 ? 1 : random.call(core.Misc, min, max));
+  f.dragon.getCombat().attack(f.p);
+  f.turn(240);
+  assert.ok(f.log.attacks.length > 40, `control: many bites (${f.log.attacks.length})`);
+  return f.log;
+}
+
+// Live recordings: 243/974039 (blue), 911465 (green), 1672 (reanimated). Red, black and lava dragons play both as well.
+for (const [id, name] of [[265, "blue"], [5879, "Stronghold Slayer Cave blue"], [260, "green"], [7039, "reanimated"],
+  [247, "red"], [252, "black"], [6593, "lava"]]) {
+  test(`a ${name} dragon's bite plays 80 or 91, with the same hit timing`, (t) => {
+    const log = bites(t, id);
+    const seen = new Set(log.attacks.map(([, anim]) => anim));
+    assert.deepEqual([...seen].sort(), [80, 91]);
+    const delays = (bite) => new Set(log.attacks.filter(([, anim]) => anim === bite)
+      .map(([tick]) => log.hits.find(([hit]) => hit >= tick)?.[0] - tick).filter((delay) => delay < 4));
+    assert.equal(delays(80).size, 1);
+    assert.deepEqual(delays(91), delays(80));
+    if (id === 265) {
+      assert.deepEqual(log.sounds.filter(([, sound]) => sound === 408).map(([tick]) => tick), log.attacks.map(([tick]) => tick));
+    }
+  });
+}
+
+// 911554 and 974433: metallic dragons only ever play 91. The others keep 80.
+for (const [id, name, bite] of [[270, "bronze", 91], [272, "iron", 91], [139, "steel", 91], [14511, "scrambled red", 80], [2918, "brutal green", 80]]) {
+  test(`a ${name} dragon's bite is always ${bite}`, (t) => {
+    assert.deepEqual([...new Set(bites(t, id).attacks.map(([, anim]) => anim))], [bite]);
+  });
 }
 
 // Rev 243, 9d2729d2 (970004) and a916d5c9 (970002): brutal green 2918 and brutal mithril 2919 breathe (anim 81,
@@ -535,7 +570,7 @@ for (const [id, at, queue, close, animation, sound, delay, name] of CASES) {
 }
 
 test("a steel dragon's melee and breath keep their old sounds (control)", (t) => {
-  for (const [roll, animation] of [[1, 80], [0, 81]]) {
+  for (const [roll, animation] of [[1, 91], [0, 81]]) {
     const f = fight(t, { id: 139, dragonAt: [1554, 5072], at: CLOSE });
     const random = core.Misc.randomInclusive;
     const mock = t.mock.method(core.Misc, "randomInclusive", (min, max) =>

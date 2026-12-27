@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Ethically Acquired Antiquities",
-  "note": "2026-12-25, branch fix/ethically-acquired-antiquities-rsprox-parity: the sails, the notes and the key are handed over only to a pack with room for them, and again only to a player who has none in the pack, bank, gravestone, Death's Office or on the ground; what a box takes is looked at again there, and Artima's repaired sails go to the floor if the pack has filled meanwhile. The lines for a full pack and a lost item are the Wiki's: no public recording shows either."
-}

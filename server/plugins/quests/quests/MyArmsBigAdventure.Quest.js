@@ -9,7 +9,7 @@
  * Stages (varbit 2790 "myarm", varp 905 "myarm_quest"): the values are the
  * canonical OSRS ones (RuneLite QuestHelper's step map, which the cache's NPC
  * 743 transform confirms - it renders My Arm at 20/30/40/50/60/70 and hides in
- * between): 40 started, 60 fetch lump, 70 return lump, 80 roof talk (manual),
+ * between): 40 started, 50 name, 60 fetch lump, 70 lump eaten, 80 roof talk (manual),
  * 90 read manual, 100 talk after reading, 110 treat patch, 120-140 talk after
  * treating, 150/160 Barnaby/boat, 170 My Arm at Tai Bwo Wannai, 180-200
  * Murcaily, 210 back at the roof, 220/230 prepare, 240 plant, 250 Baby Roc,
@@ -33,14 +33,18 @@
  * disease-free Troll Stronghold herb patch and the rocks shortcut (the shortcut
  * already gates on quest key "my_arms_big_adventure").
  *
- * Gaps/approximations: no cutscene actors (Adventurer, Drunken Dwarf, unnamed
- * troll child, Qutiedoll, Jagbakoba, the broodoo victim) are spawned - their
- * lines play as typed transcript lines; the wiki's separate Captain Barnaby
- * step is folded into My Arm's post-treating variant, which already contains
- * the dock/ship scene, and the player is dropped at Brimhaven when it ends; the
- * Roc fight has no instance (owner-only spawns on the roof); the rake always
- * breaks once on the first hand-in (the real break is random); the quest patch
- * is permanently disease-free in the farming model regardless of quest state;
+ * Gaps/approximations: the Adventurer in Burntmeat's telling is not spawned -
+ * his lines play as typed transcript lines. The two cutscenes' cast (the
+ * Drunken Dwarf and Unnamed troll child on the roof; Qutiedoll, the broodoo
+ * victim and Jagbakoba at Tai Bwo Wannai) is the Cast unit's: the roof as
+ * recorded, the village staged beside the player rather than in live's
+ * cutscene copy (see its header for what is Ours). The wiki's separate Captain
+ * Barnaby step is folded into My Arm's post-treating variant, which already
+ * contains the dock/ship scene, and the player is dropped at Brimhaven when it
+ * ends; the Roc fight has no instance (owner-only spawns on the roof); the
+ * rake breaks on the first hand-in and never again, as in both rev 243
+ * recordings (the one-time joke of varbit 2795); the quest patch is
+ * permanently disease-free in the farming model regardless of quest state;
  * the post-quest My Arm repeats his final conversation (no post-quest variant
  * in the dump); "attempting to pick the goutweed" and the banknote hand-in are
  * covered only where the transcript provides a variant.
@@ -134,9 +138,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   // Canonical stage values (see header).
   const STAGE_STARTED = 40;
+  const STAGE_NAME = 50;
   const STAGE_FETCH_LUMP = 60;
-  const STAGE_LUMP_OBTAINED = 70;
-  const STAGE_LUMP_GIVEN = 80;
+  const STAGE_LUMP_EATEN = 70;
+  const STAGE_LEAVE_KITCHEN = 80;
   const STAGE_MANUAL = 90;
   const STAGE_MANUAL_READ = 100;
   const STAGE_PATCH = 110;
@@ -176,6 +181,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const TOOL_SPADE = 1 << 2;
 
   const PAGE = "My Arm's Big Adventure";
+  const AFTER_PLANTING_VARIANT = "the-rocs-after-my-arm-plants-the-gout-tubers";
   const START_HOOK = "quest:my-arm-s-big-adventure:start";
   const TRIP_END_LINE = "Oh, he's gone. I hope he knows the way to Tai Bwo Wannai Village.";
   const BABY_ALIVE_LINE = "You're worried about that?";
@@ -186,6 +192,10 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     "The farming manual says to mix three buckets of camel dung and seven buckets of supercompost into the soil.";
 
   // Attribute keys (persisted; mirror the sibling varbits on login).
+  // Old saves already used stage 70 for picking up the lump, even if subsequently lost.
+  const ATE_LUMP = "my-arms-big-adventure:ate-lump";
+  const LUMP_TALK = "starting-off-giving-the-goutweedy-lump-to-my-arm";
+  const RESUME_LUMP = "starting-off-interrupting-the-dialogue-after-giving-my-arm-the-goutweedy-lump";
   const DUNG_ATTRIBUTE = "my-arms-big-adventure:dung";
   const COMPOST_ATTRIBUTE = "my-arms-big-adventure:supercompost";
   const MANUAL_READ_ATTRIBUTE = "my-arms-big-adventure:manual-read";
@@ -253,8 +263,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_REWARDED) return "the-rocs-talking-to-burntmeat-again";
     if (stage >= STAGE_HARVESTED) return REWARD_VARIANT;
-    if (stage >= STAGE_LUMP_GIVEN) return "starting-off-talking-to-burntmeat-after-my-arm-eats-the-goutweedy-lump";
-    if (stage >= STAGE_LUMP_OBTAINED) return "starting-off-talking-to-burntmeat-after-obtaining-the-goutweedy-lump";
+    if (stage >= STAGE_LEAVE_KITCHEN || ateLump(player)) return "starting-off-talking-to-burntmeat-after-my-arm-eats-the-goutweedy-lump";
+    if (stage >= STAGE_FETCH_LUMP && held(player, GOUTWEEDY_LUMP_ITEM_ID)) return "starting-off-talking-to-burntmeat-after-obtaining-the-goutweedy-lump";
     if (stage >= STAGE_FETCH_LUMP) return "starting-off-talking-to-burntmeat-after-talking-to-my-arm";
     if (stage >= STAGE_STARTED) return "starting-off-talking-to-burntmeat-after-agreeing-to-help-my-arm";
     return meetsRequirements(player)
@@ -299,11 +309,13 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     }
     if (stage >= STAGE_PLANTED) {
       if (!babyRocDead(player)) {
-        return { variant: "the-rocs-after-my-arm-plants-the-gout-tubers", select: fromLine(BABY_ALIVE_LINE) };
+        return { variant: AFTER_PLANTING_VARIANT, select: fromLine(BABY_ALIVE_LINE) };
       }
       return { variant: "the-rocs-after-killing-the-baby-roc" };
     }
     if (stage >= STAGE_TOOLS) {
+      // Planted, but the scene after it never ran (the player left during the planting): it plays now.
+      if (fakePatch(player) >= PATCH_PLANTED) return { variant: AFTER_PLANTING_VARIANT };
       return {
         variant: fakePatch(player) < PATCH_RAKED
           ? "the-rocs-giving-my-arm-farming-items-talking-to-my-arm-before-weeding"
@@ -336,15 +348,11 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       }
       return { variant: "fertiliser-talking-to-my-arm-again-before-reading-the-manual" };
     }
-    if (stage >= STAGE_LUMP_GIVEN) return { variant: "fertiliser-talking-to-my-arm-on-the-roof" };
-    if (stage >= STAGE_LUMP_OBTAINED) {
-      if (!held(player, GOUTWEEDY_LUMP_ITEM_ID)) {
-        return { variant: "starting-off-talking-to-my-arm-again" };
-      }
-      return { variant: "starting-off-giving-the-goutweedy-lump-to-my-arm" };
+    if (stage >= STAGE_LEAVE_KITCHEN) return { variant: "fertiliser-talking-to-my-arm-on-the-roof" };
+    if (ateLump(player)) return { variant: RESUME_LUMP };
+    if (stage >= STAGE_FETCH_LUMP) {
+      return { variant: held(player, GOUTWEEDY_LUMP_ITEM_ID) ? LUMP_TALK : "starting-off-talking-to-my-arm-again" };
     }
-    if (stage >= STAGE_FETCH_LUMP) return { variant: "starting-off-talking-to-my-arm-again" };
-    advanceTo(player, STAGE_FETCH_LUMP);
     return { variant: "starting-off-talking-to-my-arm" };
   }
 
@@ -356,7 +364,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (sotnStage >= 52 && sotnStage <= 60) return false;
     const choice = selectMyArmVariant(player);
     if (!choice) return false;
-    if (!startTranscript(api, player, npcId, PAGE, choice.variant, choice.select)) return false;
+    if (!startTranscript(api, player, npcId, PAGE, choice.variant, choice.select, event.npc)) return false;
     return undefined;
   }
 
@@ -518,15 +526,23 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const { player, npcId, stepId } = event;
     if (!player || !OWN_NPC_IDS.has(npcId)) return;
     switch (stepId) {
-      case "FokcJz": // receive the goutweedy lump
+      case "Y2Vnf-":
         event.handled = true;
-        give(player, GOUTWEEDY_LUMP_ITEM_ID);
-        advanceTo(player, STAGE_LUMP_OBTAINED);
-        return;
-      case "Y2Vnf-": // give My Arm the goutweedy lump
-        event.handled = true;
+        if (!needsLump(player) || !held(player, GOUTWEEDY_LUMP_ITEM_ID)) {
+          event.end = true;
+          return;
+        }
         player.getInventory().deleteNumber(GOUTWEEDY_LUMP_ITEM_ID, 1);
-        advanceTo(player, STAGE_LUMP_GIVEN);
+        player.setAttribute(ATE_LUMP, true);
+        advanceTo(player, STAGE_LUMP_EATEN);
+        event.npc?.performAnimation(new Animation(4985));
+        player.getPacketSender().sendSoundEffect(2393, 1, 0, 1);
+        return;
+      case "HWOypN":
+        event.box = { statement: true };
+        return;
+      case "jbA7d4":
+        if (ateLump(player)) advanceTo(player, STAGE_LEAVE_KITCHEN);
         return;
       case "jAIKOr": // receive the farming manual
         event.handled = true;
@@ -717,6 +733,76 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   // Item interactions
   // ==========================================================================
 
+  // World 464, eb4e408053f84799a9a0ba42c756d1dd t11132, 11267–73 and 11609–86.
+  const ateLump = player => quest.getStage(player) === STAGE_LUMP_EATEN && player.getAttribute(ATE_LUMP) === true;
+  function needsLump(player) {
+    const stage = quest.getStage(player);
+    return stage === STAGE_FETCH_LUMP || (stage === STAGE_LUMP_EATEN && !ateLump(player));
+  }
+
+  function searchPot(player) {
+    const steps = loadTranscripts(api)[PAGE].variants["starting-off-obtaining-the-goutweedy-lump"];
+    const origin = player.getLocation().clone();
+    const inventory = player.getInventory();
+    const canTake = () => needsLump(player) && held(player, BUCKET_ITEM_ID) &&
+      !held(player, GOUTWEEDY_LUMP_ITEM_ID) && !api.core.Bank.owns(player, GOUTWEEDY_LUMP_ITEM_ID);
+    if (!canTake()) return;
+    if (inventory.getFreeSlots() === 0) return player.sendMessage("Not enough space in your inventory.");
+    player.sendMessage(steps[0].text);
+    player.performGraphic(new Graphic(849));
+    player.performAnimation(new Animation(5015));
+    player.getPacketSender().sendSoundEffect(2600, 1, 0, 1);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 6, () => {
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn() ||
+          !player.getLocation().equals(origin) || !canTake() || inventory.getFreeSlots() === 0) return;
+      player.sendMessage(steps[1].text.replace("... And", "... and"));
+      inventory.adds(GOUTWEEDY_LUMP_ITEM_ID, 1);
+    }));
+  }
+
+  const LUMP_LINES = [
+    ["You got da", 588], ["Yes, I have", 567], ["Huh. It", 567], ["So are you", 588],
+    ["... but it", 567], ["You ate it", 614], ["Yep, it", 567], ["So what are", 562],
+    ["Well, now", 568], ["Alright. Where", 562], ["My Arm done", 612], ["What did", 554],
+    ["I bin planting", 611], ["And none", 605], ["Nope,", 611], ["So did you", 606],
+    ["Yah, My Arm", 589], ["You're not", 592], ["My ol'", 576], ["Oh, nothing", 593], ["Sure t'ing", 567],
+  ];
+
+  const REQUEST_LINES = [
+    ["Before I start", 589], ["Dat's easy!", 568], ["Okay, so", 554], ["It were", 569],
+    ["And no one", 605], ["Well, I seen", 612], ["Okay, okay", 606], ["If you happy", 615],
+    ["Alright, My Arm", 605], ["Okieday.", 570], ["My Arm is thinking", 588],
+    ["So what do we", 592], ["You go to Death", 568], ["Why do I need", 555],
+    ["Never mind tubers", 568], ["Hmph.", 614],
+  ];
+
+  function lumpLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    if (event.playing.variant === "starting-off-talking-to-my-arm") {
+      const match = REQUEST_LINES.find(([prefix]) => event.text.startsWith(prefix));
+      if (!match) return;
+      event.expression = match[1];
+      if (event.text.startsWith("Well, I seen")) event.before = () => advanceTo(event.player, STAGE_NAME);
+      if (event.text.startsWith("You go to Death")) event.before = () => advanceTo(event.player, STAGE_FETCH_LUMP);
+      const words = event.text.replace("thing, could", "thing,<br>could").replace("der first", "der<br>first")
+        .replace("big holding", "big<br>holding").replace("done named", "done<br>named")
+        .replace("here, dey", "here,<br>dey").replace("wot aren't", "wot<br>aren't")
+        .replace("dis farming", "dis<br>farming").replace("before. Da", "before.<br>Da")
+        .replace("cooked a man", "cooked<br>a man").replace("like goutweed,", "like<br>goutweed,")
+        .replace("pot for", "pot<br>for").replace("a proper", "a<br>proper").replace("lump from", "lump<br>from");
+      if (words !== event.text) event.text = words;
+      return;
+    }
+    if (event.playing.variant !== LUMP_TALK) return;
+    const match = LUMP_LINES.find(([prefix]) => event.text.startsWith(prefix));
+    if (!match) return;
+    event.expression = match[1];
+    event.text = event.text.replace("things exist", "things<br>exist").replace("kindsa things", "kindsa<br>things")
+      .replace("even when", "even<br>when").replace(". Sticks", ".<br>Sticks").replace(". My Arm dug", ".<br>My Arm dug")
+      .replace("knows about", "knows<br>about").replace("he not help", "he<br>not help")
+      .replace("enough. What", "enough.<br>What").replace("been doing", "been<br>doing");
+  }
+
   /** Bucket on the Death Plateau cooking pot. */
   function handleItemOnObject(event) {
     const { player, itemId, objectId, location } = event;
@@ -724,8 +810,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (itemId === BUCKET_ITEM_ID && objectId === COOKING_POT_OBJECT_ID) {
       event.handled = true;
       const stage = quest.getStage(player);
-      if (stage >= STAGE_FETCH_LUMP && stage < STAGE_LUMP_OBTAINED) {
-        startTranscript(api, player, MY_ARM_SPAWN_ID, PAGE, "starting-off-obtaining-the-goutweedy-lump");
+      if (needsLump(player) && !held(player, GOUTWEEDY_LUMP_ITEM_ID)) {
+        searchPot(player);
       } else if (stage >= STAGE_STARTED) {
         startTranscript(api, player, MY_ARM_SPAWN_ID, PAGE, "starting-off-attempting-to-scoop-from-the-pot-again");
       }
@@ -807,9 +893,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (!player || !MY_ARM_NPC_IDS.has(npcId)) return;
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return;
-    if (itemId === GOUTWEEDY_LUMP_ITEM_ID && stage === STAGE_LUMP_OBTAINED) {
+    if (itemId === GOUTWEEDY_LUMP_ITEM_ID && needsLump(player)) {
       event.handled = true;
-      play(player, "starting-off-giving-the-goutweedy-lump-to-my-arm");
+      startTranscript(api, player, npcId, PAGE, LUMP_TALK, undefined, event.target);
       return;
     }
     // Harvest leaves the patch raked again, but planting is over.
@@ -993,8 +1079,20 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       return;
     }
     setFakePatch(player, PATCH_PLANTED);
-    showWork(player, arm, { form: 8418, equip: 3, unequip: 13, work: 4993, sound: 2432, offsets: [5], returnTick: 13 });
-    play(player, "the-rocs-after-my-arm-plants-the-gout-tubers");
+    const job = { form: 8418, equip: 3, unequip: 13, work: 4993, sound: 2432, offsets: [5], returnTick: 13 };
+    showWork(player, arm, job);
+    // Rev 243 eb4e408053f84799a9a0ba42c756d1dd ticks 14245-14275: the Drunken Dwarf comes on as My Arm hands the dibber back.
+    const stage = quest.getStage(player);
+    Scenes.later(player, job.returnTick, () => {
+      if (player.getHitpoints() <= 0 || quest.getStage(player) !== stage || fakePatch(player) !== PATCH_PLANTED) return;
+      // Gone from the roof meanwhile: the scene waits for the next talk with My Arm (selectMyArmVariant, stage 240 planted).
+      const at = player.getLocation();
+      const onRoof = at.getX() >= ROOF_ZONE.minX && at.getX() <= ROOF_ZONE.maxX && at.getY() >= ROOF_ZONE.minY
+        && at.getY() <= ROOF_ZONE.maxY && ROOF_ZONE.levels.includes(at.getZ());
+      if (!onRoof) return;
+      if (player.getDialogueManager().getCurrent()) return; // talking to My Arm meanwhile already started it
+      play(player, AFTER_PLANTING_VARIANT);
+    });
   }
 
   function givePlantCure(player) {
@@ -1181,7 +1279,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   function syncNpcs(player) {
     if (!player) return;
     const stage = quest.getStage(player);
-    const onRoof = (stage >= STAGE_LUMP_GIVEN && stage < STAGE_KARAMJA) || stage >= STAGE_TUBERS;
+    const onRoof = (stage >= STAGE_LEAVE_KITCHEN && stage < STAGE_KARAMJA) || stage >= STAGE_TUBERS;
     const atVillage = stage >= STAGE_KARAMJA && stage < STAGE_TUBERS;
     const planting = (stage >= STAGE_TUBERS && stage <= STAGE_TOOLS) ||
       (stage === STAGE_GIANT_ROC && giantRocDead(player)) ||
@@ -1408,6 +1506,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   /** Clears the quest's sub-state so a reset quest can be run again. */
   function resetRunState(player) {
+    player.setAttribute(ATE_LUMP, false);
     setDungCount(player, 0);
     setCompostCount(player, 0);
     setManualRead(player, false);
@@ -1555,13 +1654,14 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         "My Arm gave me a <col=800000>farming manual</col>. I should read it.",
       ];
     }
-    if (stage >= STAGE_LUMP_GIVEN) {
+    if (stage >= STAGE_LEAVE_KITCHEN) {
       return [
         "My Arm ate the goutweedy lump. I should meet him on the roof of",
         "the <col=800000>Troll Stronghold</col>.",
       ];
     }
-    if (stage >= STAGE_LUMP_OBTAINED) {
+    if (ateLump(player)) return ["I should finish talking to <col=800000>My Arm</col> in the kitchen."];
+    if (stage >= STAGE_FETCH_LUMP && held(player, GOUTWEEDY_LUMP_ITEM_ID)) {
       return [
         "I have the <col=800000>goutweedy lump</col>.",
         "I should give it to <col=800000>My Arm</col> in the Troll Stronghold.",
@@ -1597,6 +1697,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   buildConditionAnswers();
 
+  api.persistAttribute(ATE_LUMP);
   api.persistAttribute(DUNG_ATTRIBUTE);
   api.persistAttribute(COMPOST_ATTRIBUTE);
   api.persistAttribute(MANUAL_READ_ATTRIBUTE);
@@ -1646,6 +1747,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", fillMurcailyWork);
+  api.onCustomEvent("npc-dialogue:line", lumpLine);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", harvestLine);
   api.onCustomEvent("npc-dialogue:line", rewardLine);
@@ -1661,4 +1763,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onZoneEnter(ROOF_ZONE, handleZoneEnter);
   api.onZoneEnter(VILLAGE_ZONE, handleZoneEnter);
+
+  require("../myarmsbigadventure/Cast.MyArmsBigAdventure")(api, {
+    PAGE,
+    myArm: (player) => trackedNpcs.get(player)?.get("my-arm-planting") ?? trackedNpcs.get(player)?.get("my-arm-roof") ?? null,
+  }).attach();
 };

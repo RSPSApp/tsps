@@ -251,7 +251,11 @@ test("Hot On The Trail: a lit log's tier of scroll box at its chance, Slash & Bu
   emit("firemaking:success", { player: owner, itemId: I.JATOBA_LOGS });
   assert.equal(boxes(), 2, "no tier for a log the league predates");
   mayReceive = false;
+  const missed = [];
+  custom["treasure-trails:missed-clue"] = [(request) => missed.push([request.player === owner, request.tier])];
   emit("firemaking:success", { player: owner, itemId: I.YEW_LOGS });
+  delete custom["treasure-trails:missed-clue"];
+  assert.deepEqual(missed, [[true, "hard"]], "the tier's warning");
   assert.equal(owner.getInventory().getAmount(I.SCROLL_BOX_HARD_), 0, "not past the clue capacity");
   mayReceive = true;
   for (const player of others) {

@@ -20,7 +20,7 @@
  * Saves from the old 0-7 stage model are mapped onto the captured values once.
  * Rewards per the capture: 1 Quest point, 8,000 Cooking XP and access to Emelio's Kebab Shop.
  */
-const { died } = require("../../world/Landing");
+const { died, taken } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerMeatAndGreetQuest(api) {
@@ -28,6 +28,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     ActionDialogue,
     Animation,
     Boundary,
+    CombatFactory,
     CombatMethod,
     CombatType,
     CountdownTask,
@@ -37,18 +38,24 @@ module.exports = function registerMeatAndGreetQuest(api) {
     ItemIdentifiers,
     Location,
     MultiChatboxPrompt,
+    NPC,
     NpcIdentifiers,
     PendingHit,
     PrayerHandler,
     PrivateArea,
+    Projectile,
     Skill,
     StatementDialogue,
     TaskManager,
+    World,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
-  const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const ownedCount = require("../meatandgreet/Kebabs.MeatAndGreet");
+  const { hideSideTabs, restoreSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const { WORDS: LIVE_WORDS, PLAYER_HEADS, LELIA_HEADS, HEADS } = require("../meatandgreet/Lines.MeatAndGreet");
 
   const PAGE = "Meat and Greet";
+  const talks = require("../meatandgreet/Talk.MeatAndGreet")(api, PAGE);
   const START_HOOK = "quest:meat-and-greet:start";
   const CHILDREN_OF_THE_SUN_KEY = "children_of_the_sun";
 
@@ -100,6 +107,12 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const RECIPE = { meat: 4, salad: 2, spice: 1, sauce: 3 };
   const WORDS = ["", "one", "two", "three", "four"];
 
+  // Lelia outside the arena with the minotaur still alive: the whole talk once, a short one from then on.
+  const BACK_VARIANT = "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur";
+  const BACK_AGAIN_VARIANT = "guerilla-marketing-talking-to-lelia-again-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur";
+  const SENT_BACK_LINE = "Because if you don't, no one will want to buy those kebabs of yours.";
+  const SENT_BACK_ATTRIBUTE = "meat-and-greet:sent-back";
+
   const VARS_ATTRIBUTE = "meat-and-greet:vars";
   const STAGE_VERSION_ATTRIBUTE = "meat-and-greet:stage-version";
   const FAILED_TEST_ATTRIBUTE = "meat-and-greet:failed-test";
@@ -120,18 +133,37 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const DEN_ENTRY_TILE = [1486, 9502, 1];
   const DEN_EXIT_TILE = [1499, 3130, 0];
   const ALPHA_TILE = [1477, 9501, 1];
-  const PACK_WOLF_TILE = [1485, 9500, 1];
+  const PACK_WOLF_TILE = [1485, 9502, 1];
+  /** Where a called wolf runs to shoot from, tile by tick: past the alpha, or beside the wolf already there. */
+  const PACK_WOLF_WALKS = [
+    [[1484, 9502], [1483, 9502], [1482, 9502], [1481, 9502], [1480, 9503]],
+    [[1484, 9502], [1483, 9502], [1482, 9503], [1481, 9504]],
+  ];
   // The instance Cave (54691) over the map's own (54690) at the den mouth, as captured: both
   // Exit and Quick-exit during the fight, Exit alone once the alpha falls.
   const DEN_EXIT_LOC = { id: 54691, x: 1487, y: 9501, z: 1, type: 10, face: 0 }; // direwolf_cave_exit_instance
   // Exit asks while the alpha lives (Wiki, Meat and Greet: "the Wolf Den requires confirmation").
   const LEAVE_PROMPT = "Are you sure you want to leave?";
-  const CAVE_EXIT_TILE = [1487, 9501, 1];
+  const FLEE_TILE = [1485, 9501, 1];
+  // The crawl as recorded each way (d53c688b24434f6e8f477502f0e8de91@1580/1634, 8b105f45c5924287a09411ccef9d1f0d@6811/6905):
+  // its sound with the animation, the minimap off a tick on, the move after two and the picture back after four.
   const CRAWL_ANIMATION = 11580;
-  // ponytail: one capture call at ~66% health; add a second when a longer fight shows one.
-  const PACK_CALL_FRACTION = 2 / 3;
+  const CRAWL_SOUND = 2454;
+  const CRAWL_SOUND_LOOPS = 3;
+  const CRAWL_SOUND_DELAY = 4;
+  // The alpha calls with its first swing 12 ticks or more after the player's arrival, and again after 36 more, whatever its
+  // hitpoints: calls at +12 and +48 (8b105f45c5924287a09411ccef9d1f0d, at 93% and 71%) and +14 (d53c688b24434f6e8f477502f0e8de91 and
+  // rsprox.net 1695), and none with the swings at +8 to +11, +16 to +44 there or at +11 in c610ddfe5d614d4bb1d40b25b10f4007.
+  const FIRST_CALL_TICKS = 12;
+  const NEXT_CALL_TICKS = 36;
   // The alpha's call sounds 1736 (lycanthropy) in both captures; its sequence there is just its attack.
   const HOWL_SOUND = 1736;
+  const BARK_SOUND = 652; // barklike: the alpha's growl and each pack wolf's shot
+  const GROWL_RANGE = 15;
+  // A pack wolf's shot, as recorded: its lunge, the bark a little later and a scream that lands with the damage.
+  const PACK_WOLF_SHOT = {
+    animation: 6559, soundDelay: 4, soundRange: 12, projectile: 337, start: 20, perTile: 10, angle: 8, progress: 208, endHeight: 30 / 4, reach: 10,
+  };
 
   // The Colosseum advert and fight, in a private copy of the arena.
   const ARENA_BOUNDS = [1806, 1842, 3088, 3128, 0];
@@ -145,15 +177,21 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const EAT_ANIMATION = 829;
   const EAT_SOUND = 2393;
 
-  // Captured minotaur attacks: melee 11584, the "Moo!" magic 11585 (gfx 2950, impact 2951 or
-  // splash 85 two ticks later) every fourth swing, and the "Moooooo!" shouts (11586, sound 9707
-  // and a camera shake) at 50% and 25% hitpoints that make its attacks a tick faster. The magic
-  // swing has no sound of its own (8035 is the minotaur's defend growl on the player's hits).
+  // Recorded minotaur attacks (d53c688b24434f6e8f477502f0e8de91@2402-2484, 8b105f45c5924287a09411ccef9d1f0d@7783-7963, rsprox.net
+  // 1695@8608-8694): three melee swings (11584) and the "Moo!" magic (11585, gfx 2950), whose impact comes two ticks on, a hit (2951)
+  // or a splash (85) with its sound. Under 50% and 25% hitpoints, not at them (melee at exactly 25%:
+  // c610ddfe5d614d4bb1d40b25b10f4007@5876-5887; "Moo!" and magic at exactly 50%: rsprox.net 1695@8661-8671), it shouts "Moooooo!"
+  // (11586, sound 9707 and a camera shake): the count starts again, its attacks are a tick faster, and the magic follows every second
+  // melee swing. The swing after a magic one takes four ticks at its fastest (464c82fd0640467b905888cfb0ad4607@1120-1254). Not modelled:
+  // in every phase it can come sooner when the player hits it as it casts or a tick on. 8035 is its growl at the player's hits.
   const MINOTAUR = {
-    melee: 11584, magic: 11585, shout: 11586, cast: 2950, impact: 2951, splash: 85, shoutSound: 9707,
-    speed: 5, shoutSpeed: 3, magicEvery: 4, thresholds: [0.5, 0.25],
+    melee: 11584, magic: 11585, shout: 11586, cast: 2950, shoutSound: 9707,
+    hit: { graphic: 2951, sound: 219 }, splash: { graphic: 85, sound: 227 }, impactHeight: 120, impactTicks: 2, deathTicks: 4,
+    speed: 5, shoutSpeed: 3, magicSpeed: 4, meleeSwings: 3, meleeSwingsAfterShout: 2, thresholds: [0.5, 0.25],
+    warningSound: 370, warningRange: 30, warningSize: 15,
   };
 
+  const CYCLES_PER_TICK = 30;
   const FADE_UID = (161 << 16) | 1;
   const CUTSCENE_STATUS_VARBIT = 542;
   const MINIMAP_STATE_VARBIT = 6719;
@@ -183,12 +221,22 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const TOLD_LINE = "Now, I need to get things ready for the next slot. Why don't you go and tell Emelio about the good impression his kebabs made.";
   const DONE_LINE = "Right...";
   const CONNOISSEUR_SPEAKER = "[Lucas/Renata/Vincens]";
+  /** The multinpcs (mag_emelio, mag_lucas, mag_renata, mag_vincens) that live names as the head of each of their lines. */
+  const LIVE_HEAD_IDS = { [EMELIO_NPC_ID]: 14061, [NpcIdentifiers.LUCAS]: 14062, [NpcIdentifiers.RENATA]: 14063, [NpcIdentifiers.VINCENS]: 14064 };
   const SCENE_SPEAKERS = { "Colosseum Announcer": ANNOUNCER_NPC_ID, Minotaur: CUTSCENE_MINOTAUR_NPC_ID };
 
   let quest;
   /** Player -> den or arena scene. */
   const scenes = new Map();
   const playerTasks = new WeakMap();
+  /** Players on the way into or out of a scene behind a fade: a second click starts nothing more. */
+  const moving = new WeakSet();
+  /** Player -> the movement hold a scene has put on them: one another feature has put on since is not ours to lift. */
+  const holds = new WeakMap();
+  /** Players a scene has made untargetable. */
+  const untargetable = new WeakSet();
+  /** Player -> the owner of the empty box a scene holds them with. */
+  const emptyBoxes = new WeakMap();
 
   // ==========================================================================
   // State
@@ -220,6 +268,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   function heldCount(player, itemId) {
     return player.getInventory().getAmount(itemId);
+  }
+
+  /** How many more of the kebabs Emelio is to hand over: none for one the player still has somewhere. */
+  function kebabsMissing(player) {
+    return Math.max(0, (stage(player) >= STAGE_LELIA_ATE ? 1 : 2) - ownedCount(api, player, LELIA_KEBAB_ITEM_ID));
   }
 
   function freeSlots(player) {
@@ -307,7 +360,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (current < STAGE_FIGHT) {
       // Quest Helper's getAnotherKebabFromEmelio leg applies once Lelia has eaten one:
       // the restock dialogue is the stage-10/14 "two test kebabs" variant.
-      return heldCount(player, LELIA_KEBAB_ITEM_ID) === 0
+      return kebabsMissing(player) > 0
         ? "making-the-ultimate-kebab-talking-to-emelio-after-receiving-the-two-test-kebabs"
         : "guerilla-marketing-talking-to-emilio-after-giving-leila-a-test-kebab";
     }
@@ -350,7 +403,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const current = stage(player);
     if (current === STAGE_KEBABS) return "guerilla-marketing";
     if (current === STAGE_LELIA_ATE || current === STAGE_ADVERT) return "guerilla-marketing-talking-to-leila-after-being-told-to-market-the-kebab";
-    if (current === STAGE_FIGHT) return "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur";
+    if (current === STAGE_FIGHT) return player.getAttribute(SENT_BACK_ATTRIBUTE) === true ? BACK_AGAIN_VARIANT : BACK_VARIANT;
     if (current === STAGE_MINOTAUR_DEAD) return "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur";
     if (current === STAGE_TOLD) return "guerilla-marketing-talking-to-lelia-again-after-killing-the-minotaur";
     return null;
@@ -384,8 +437,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
       const conditions = variantSteps("guerilla-marketing").filter((step) => step.type === "condition");
       return [steps[0], ...conditions.slice(0, -1), readyCheck(conditions.at(-1))];
     }
-    if (variant === "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur") {
-      return [...steps.slice(0, -1), {
+    if (variant === "making-the-ultimate-kebab-talking-to-emelio-after-receiving-the-two-test-kebabs") return oneLost(steps);
+    if (variant === BACK_VARIANT || variant === BACK_AGAIN_VARIANT) {
+      const lines = variant === BACK_VARIANT ? steps.slice(0, -1) : [{ ...steps[0], steps: undefined }];
+      return [...lines, {
         type: "choice",
         options: [
           { text: "I think so.", steps: [{ player: "I think so." }, { type: "action", id: "mag:fight-again" }] },
@@ -394,6 +449,16 @@ module.exports = function registerMeatAndGreetQuest(api) {
       }];
     }
     return steps;
+  }
+
+  /** The export has the kebab for a player who lost one inside the condition of a full pack, behind its end: it comes after it. */
+  function oneLost(steps) {
+    return steps.map((lost) => {
+      const full = lost.steps?.find((step) => step.id === "G_sGI4");
+      if (!full) return lost;
+      const end = full.steps.findIndex((step) => step.type === "end") + 1;
+      return { ...lost, steps: lost.steps.flatMap((step) => step === full ? [{ ...full, steps: full.steps.slice(0, end) }, ...full.steps.slice(end)] : [step]) };
+    });
   }
 
   /** Lelia's "ready?" menu, as captured: "I think so." beside "I need to prepare first." (split apart in the export). */
@@ -436,7 +501,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         })),
         {
           text: "I think that's perfect!",
-          steps: [said, { ...summary, text: fillPortions(player, summary.text) }, {
+          steps: [said, { ...summary, text: fillPortions(player, summary.text), expression: HEADS.summary }, {
             ...happy,
             options: [happy.options[0], { ...happy.options[1], steps: [...happy.options[1].steps, { type: "action", id: "mag:recipe-menu" }] }],
           }],
@@ -455,7 +520,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
           text: `${WORDS[count][0].toUpperCase()}${WORDS[count].slice(1)}${count === current ? " (current)" : ""}.`,
           steps: [
             { type: "action", id: `mag:set:${name}:${count}` },
-            { player: `Let's try ${amount(count)} of ${name}.` },
+            { player: `Let's try ${amount(count)} of ${name}.`, expression: HEADS.portions },
             { type: "line", speaker: "Emelio", text: count === current ? "That's what we have already. Maybe we should change something else." : "Very well. Anything else?" },
             { type: "action", id: "mag:recipe-menu" },
           ],
@@ -469,10 +534,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
   function talkTo(event, npcId) {
     const { player } = event;
     if (event.npcId !== npcId || scenes.has(player)) return false;
+    if (moving.has(player)) return (event.handled = true);
     const choice = selectVariant({ npcId, player });
     if (typeof choice !== "string") return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, choice, (steps) => shapeVariant(player, choice, steps), event.npc ?? null);
+    talks.play(player, npcId, PAGE, choice, (steps) => shapeVariant(player, choice, steps), event.npc ?? null);
     return true;
   }
 
@@ -487,30 +553,40 @@ module.exports = function registerMeatAndGreetQuest(api) {
       case "PNqiJZ": case "pt89vQ":
         return freeSlots(player) > 0;
       case "xP8rLp":
-        return heldCount(player, TEST_KEBAB_ITEM_ID) === 0;
+        return ownedCount(api, player, TEST_KEBAB_ITEM_ID) === 0;
       case "yUPGB0":
-        return heldCount(player, TEST_KEBAB_ITEM_ID) > 0;
+        return ownedCount(api, player, TEST_KEBAB_ITEM_ID) > 0;
       case "3_tkee": case "iIEWvT":
         return freeSlots(player) < 2;
       case "r0O40y": case "pii5SL":
         return freeSlots(player) >= 2;
       case "V-2FC1":
-        return heldCount(player, LELIA_KEBAB_ITEM_ID) === 1;
+        return kebabsMissing(player) === 1;
       case "cL9ltx":
-        return heldCount(player, LELIA_KEBAB_ITEM_ID) === 0;
+        return kebabsMissing(player) === 2;
       case "iOngTK":
-        return heldCount(player, LELIA_KEBAB_ITEM_ID) >= 2;
+        return kebabsMissing(player) === 0;
       case "nfs5Ro":
         return CONNOISSEURS[npcId] ? !recipeCorrect(player) : null;
       case "qy1Uj2":
         return CONNOISSEURS[npcId] ? recipeCorrect(player) : null;
-      case "t1LsOv": case "TK2D06": case "Nf11kS":
+      case "t1LsOv": case "TK2D06":
         return heldCount(player, LELIA_KEBAB_ITEM_ID) === 0;
-      case "1Ji6Ve": case "6jK71j": case "6-kSjK":
+      case "1Ji6Ve": case "6jK71j":
         return heldCount(player, LELIA_KEBAB_ITEM_ID) > 0;
+      case "Nf11kS": // a lost one has the talk of its own (selectEmelio)
+        return false;
+      case "6-kSjK":
+        return true;
       default:
         return null;
     }
+  }
+
+  /** The recorded head of a line that data/chathead-animations.json cannot tell from another's. */
+  function headOf({ npcId, step, text }) {
+    if (typeof step?.player !== "string") return undefined;
+    return npcId === LELIA_NPC_ID && LELIA_HEADS[text] ? LELIA_HEADS[text] : PLAYER_HEADS[text];
   }
 
   /** Line events fire as a run of lines is queued, so state the capture changes as a line appears goes in `before`. */
@@ -518,17 +594,20 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const { player, npcId, text, step } = event;
     if (typeof text !== "string") return;
     const at = (expected, action) => { if (text === expected) event.before = action; };
-    if (text.includes("[number] portion[s]")) event.text = fillPortions(player, text);
-    if (CONNOISSEURS[npcId] && step?.speaker === CONNOISSEUR_SPEAKER) {
-      event.speakerId = npcId;
-      event.speakerName = CONNOISSEURS[npcId];
+    if (event.playing?.page === PAGE) {
+      if (LIVE_WORDS[text]) event.text = LIVE_WORDS[text];
+      const head = headOf(event);
+      if (head !== undefined) event.expression = head;
+      if (LIVE_HEAD_IDS[npcId] && step?.speaker) {
+        event.speakerId = LIVE_HEAD_IDS[npcId];
+        event.speakerName = CONNOISSEURS[npcId] ?? step.speaker;
+      }
     }
+    if (text.includes("[number] portion[s]")) event.text = fillPortions(player, text);
     if (SCENE_SPEAKERS[step?.speaker]) {
       event.speakerId = SCENE_SPEAKERS[step.speaker];
       event.speakerName = step.speaker;
     }
-    const advert = scenes.get(player);
-    if (advert?.cutscene) event.before = () => { advert.line = step; };
     const current = stage(player);
     if (npcId === EMELIO_NPC_ID) {
       if (current === STAGE_STARTED) at(START_LINE, () => {
@@ -555,6 +634,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (npcId === LELIA_NPC_ID) {
       if (current === STAGE_LELIA_ATE) at(ADVERT_LINE, () => advance(player, STAGE_ADVERT));
       if (current === STAGE_MINOTAUR_DEAD) at(TOLD_LINE, () => advance(player, STAGE_TOLD));
+      if (current === STAGE_FIGHT) at(SENT_BACK_LINE, () => player.setAttribute(SENT_BACK_ATTRIBUTE, true));
       if (current === STAGE_ADVERT && text === FIGHT_LINE) event.after = () => startFight(player, true);
     }
   }
@@ -580,32 +660,37 @@ module.exports = function registerMeatAndGreetQuest(api) {
       if (stepId === UNLOCKED_STEP) event.box = { statement: true };
     }
     if (npcId === SPICE_MERCHANT_NPC_ID && BOX_STEP_IDS.has(stepId)) {
-      event.handled = true;
-      event.end = true;
-      // The transcript closes its chatbox as this action ends; the keypad opens after.
-      later(player, 1, () => openSpiceBox(player));
+      // The keypad opens on the tick of the continue (d53c688b24434f6e8f477502f0e8de91@1342, ba7ba008e2e84947a5ee401cb30b2ea4@627,
+      // rsprox.net 1695@8056): the talk closes its own box first.
+      talks.endAt(event);
+      openSpiceBox(player);
       return;
     }
     if (npcId === EMELIO_NPC_ID) {
+      // The pack is counted again as a box hands something over: it can fill up, or a lost kebab turn up, during the talk.
+      const handsOver = TEST_KEBAB_MESSAGES.has(stepId) || stepId === KEBABS_MESSAGE || RESTOCK_MESSAGES.has(stepId);
+      const handover = !handsOver ? 0 : TEST_KEBAB_MESSAGES.has(stepId) ? 1 - ownedCount(api, player, TEST_KEBAB_ITEM_ID) : kebabsMissing(player);
+      if (handsOver && (handover <= 0 || handover > freeSlots(player))) return talks.endAt(event);
       if (TEST_KEBAB_MESSAGES.has(stepId)) {
-        if (heldCount(player, TEST_KEBAB_ITEM_ID) === 0) player.getInventory().adds(TEST_KEBAB_ITEM_ID, 1);
+        player.getInventory().adds(TEST_KEBAB_ITEM_ID, handover);
         setSub(player, "testing", 1);
         player.setAttribute(FAILED_TEST_ATTRIBUTE, false);
       }
       if (TEST_KEBAB_STEP_IDS.has(stepId) || stepId === KEBABS_ACTION) event.handled = true;
       if (stepId === KEBABS_MESSAGE) {
-        player.getInventory().adds(LELIA_KEBAB_ITEM_ID, Math.max(0, 2 - heldCount(player, LELIA_KEBAB_ITEM_ID)));
+        player.getInventory().adds(LELIA_KEBAB_ITEM_ID, handover);
         advance(player, STAGE_KEBABS);
       }
-      if (RESTOCK_MESSAGES.has(stepId)) {
-        const target = stage(player) >= STAGE_LELIA_ATE ? 1 : 2;
-        player.getInventory().adds(LELIA_KEBAB_ITEM_ID, Math.max(0, target - heldCount(player, LELIA_KEBAB_ITEM_ID)));
-      }
+      if (RESTOCK_MESSAGES.has(stepId)) player.getInventory().adds(LELIA_KEBAB_ITEM_ID, handover);
       return;
     }
     if (CONNOISSEURS[npcId] && stepId === TASTE_STEP) {
+      // The one used on them, if it is still where it was; Talk-to takes any.
+      const slot = talks.noteOf(event)?.slot, pack = player.getInventory();
+      if (slot === undefined ? heldCount(player, TEST_KEBAB_ITEM_ID) === 0 : pack.getItems()[slot]?.getId() !== TEST_KEBAB_ITEM_ID) return talks.endAt(event);
       event.handled = true;
-      if (heldCount(player, TEST_KEBAB_ITEM_ID) > 0) player.getInventory().deleteNumber(TEST_KEBAB_ITEM_ID, 1);
+      if (slot === undefined) pack.deleteNumber(TEST_KEBAB_ITEM_ID, 1);
+      else pack.deleteAtSlot(slot, 1);
       eatKebab(player, event.npc);
       if (recipeCorrect(player)) {
         advance(player, STAGE_TESTED);
@@ -617,15 +702,15 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
     if (npcId === LELIA_NPC_ID) {
       if (stepId === LELIA_EATS_STEP && stage(player) === STAGE_KEBABS) {
-        // Without a kebab there is nothing to eat; the transcript's ready check then sends the
-        // player back to Emelio, whose restock dialogue covers the lost item.
-        if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return;
+        // Without a kebab there is nothing to eat: Emelio has more.
+        if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return talks.endAt(event);
         player.getInventory().deleteNumber(LELIA_KEBAB_ITEM_ID, 1);
         eatKebab(player, event.npc);
         advance(player, STAGE_LELIA_ATE);
       }
       if (stepId === ADVERT_STEP) {
-        event.handled = true;
+        talks.endAt(event);
+        if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return; // gone since she asked
         // Returning to Lelia after she ate (stage 16) uses the short ready-check variant,
         // which has no "Yup..." line; agreeing there must still mark the advert ready.
         if (stage(player) === STAGE_LELIA_ATE) advance(player, STAGE_ADVERT);
@@ -637,8 +722,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         // An empty box for a tick, then the minotaur speaks (rsprox 1695, ticks 8596-8597).
         const scene = scenes.get(player);
         if (scene) event.wait = (resume) => {
-          scene.line = null;
-          StatementDialogue.send(player, "", false);
+          player.getPacketSender().withChatboxOwner(player.getDialogueManager().getOwner(), () => StatementDialogue.send(player, "", false));
           later(scene, 1, resume);
         };
       }
@@ -647,10 +731,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   /** Using the test kebab on a connoisseur, as captured, plays the taste test like Talk-to does. */
   function handleItemOnNpc(event) {
-    const { player, itemId, npcId } = event;
-    if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || stage(player) !== STAGE_RECIPE) return;
+    const { player, itemId, npcId, slot } = event;
+    if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || moving.has(player) || stage(player) !== STAGE_RECIPE) return;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null);
+    talks.play(player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null, { slot });
   }
 
   function handleStartHook(event) {
@@ -673,8 +757,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   function openSpiceBox(player) {
     if (stage(player) !== STAGE_DELIVERIES || sub(player, "spice") !== 2) return;
-    player.getPacketSender().sendInterface(KEYPAD_INTERFACE).sendClientScript(KEYPAD_SCRIPT, ...KEYPAD_SCRIPT_ARGS);
-    player.setEnteredAmountAction({ execute: (value) => enterCode(player, value) });
+    const open = () => player.getPacketSender().sendInterface(KEYPAD_INTERFACE).sendClientScript(KEYPAD_SCRIPT, ...KEYPAD_SCRIPT_ARGS);
+    talks.ask(player, KEYPAD_INTERFACE, open, (value) => enterCode(player, value));
   }
 
   function enterCode(player, value) {
@@ -689,7 +773,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
     setSub(player, "spice", 3);
     player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
-    startTranscript(api, player, SPICE_MERCHANT_NPC_ID, PAGE, "searching-for-spices-unlocking-the-box");
+    talks.play(player, SPICE_MERCHANT_NPC_ID, PAGE, "searching-for-spices-unlocking-the-box");
   }
 
   // ==========================================================================
@@ -701,6 +785,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
       super([new Boundary(minX, maxX, minY, maxY, z)]);
       this.owner = player;
     }
+    /** Both are multicombat areas: the indicator comes on in each (d53c688b24434f6e8f477502f0e8de91@1564-1646 and @2402-2493). */
+    isMulti() { return true; }
+    /** A called wolf runs to its place before it turns on the player, and turns on nobody as it flees. */
+    npcAggression(player, npc) { return npc.__packWalk && !npc.__packReady ? false : null; }
     postLeave(mobile, logout) {
       const scene = scenes.get(mobile);
       if (mobile === this.owner && scene?.area === this) {
@@ -713,10 +801,12 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   /** A fade back in leaves the full-screen fade overlay mounted on 161:1 once the script has run (#2640). Take it down then, but only if it is still the interface mounted there: a ladder or transport that mounted something else in the meantime is not ours to close, and a later fade out is a new mount. */
   function fade(player, out) {
+    const scene = scenes.get(player);
+    if (scene) scene.dark = out;
     const mount = player.getPacketSender().mountSubInterface(FADE_UID, 174, 1, {
       postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
     });
-    if (!out) TaskManager.submit(new CountdownTask(player, 3, () => player.getPacketSender().closeSubInterfaceMount(mount)));
+    if (!out) TaskManager.submit(new CountdownTask(player, 2, () => player.getPacketSender().closeSubInterfaceMount(mount)));
   }
 
   /** The advert hides NPC and ground-item ops until the fight starts, as captured (its HideLocOps has no packet here yet). */
@@ -724,17 +814,37 @@ module.exports = function registerMeatAndGreetQuest(api) {
     player.getPacketSender().sendHideNpcOps(hidden).sendHideObjOps(hidden);
   }
 
+  function stand(player) {
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    holds.set(player, { generation: queue.getBlockMovementGeneration?.() });
+  }
+
+  function release(player) {
+    const queue = player.getMovementQueue(), held = holds.get(player);
+    holds.delete(player);
+    if (!held || held.generation !== queue.getBlockMovementGeneration?.()) return;
+    queue.reset();
+    queue.setBlockMovement(false);
+  }
+
   function controls(player, active, cutscene = false) {
-    player.getMovementQueue().reset().setBlockMovement(active);
-    player.setUntargetable(active && cutscene);
+    if (active) stand(player);
+    else release(player);
+    if (active && cutscene) untargetable.add(player);
+    if (active ? cutscene : untargetable.delete(player)) player.setUntargetable(active);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? 2 : 0);
     if (cutscene || !active) player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, active ? 1 : 0);
   }
 
+  /** The empty box that holds the player behind a fade, with an owner of its own. */
   function hold(player) {
+    const owner = Object.freeze({}), sender = player.getPacketSender();
+    emptyBoxes.set(player, owner);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)
-    ));
+      new ActionDialogue(0, { execute: () => sender.withChatboxOwner(owner, () => StatementDialogue.send(player, "", false)) }, true)
+    ), owner);
   }
 
   function face(player, [x, y]) {
@@ -772,7 +882,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function openScene(player, name, bounds) {
-    const scene = { name, owner: player, actors: [], locs: [], area: new MagScene(player, bounds) };
+    const scene = { name, owner: player, actors: [], locs: [], area: new MagScene(player, bounds), dark: true };
     scenes.set(player, scene);
     scene.area.enter(player);
     return scene;
@@ -785,36 +895,105 @@ module.exports = function registerMeatAndGreetQuest(api) {
     restoreSideTabs(player);
   }
 
-  function endScene(player, logout) {
+  /** A kill counts although the player leaves, or logs out, before it has played out. */
+  function settle(player, scene) {
+    if (scene.alpha?.getHitpoints() <= 0 && sub(player, "meat") === 2) setSub(player, "meat", 3);
+    if (scene.minotaur?.getHitpoints() <= 0 && stage(player) === STAGE_FIGHT) advance(player, STAGE_MINOTAUR_DEAD);
+  }
+
+  /** What was still to come of the way in or out ends with it. */
+  function stopMoving(player) {
+    moving.delete(player);
+    const key = playerTasks.get(player);
+    if (key) TaskManager.cancelTasks(key);
+  }
+
+  /** `held`: the player is still on the way out behind a fade, which gives the controls back itself. */
+  function endScene(player, logout, held = false) {
     const scene = scenes.get(player);
     if (!scene) return;
+    settle(player, scene);
+    if (!logout && !held && scene.dark) fade(player, false);
+    if (!held) stopMoving(player);
+    if (inAdvert(player)) {
+      player.getMovementQueue().clearHeldStep?.(); // of the walk-on
+      if (!logout) closeBox(player);
+    }
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
-    for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
+    for (const npc of scene.actors.splice(0)) {
+      TaskManager.cancelTasks(npc);
+      if (npc.isRegistered()) api.removeNpc(npc);
+    }
     for (const loc of scene.locs.splice(0)) player.getPacketSender().sendObjectRemoval(loc);
     const area = scene.area;
     scene.area = null;
     if (!logout) showTabs(player, scene);
     if (area && player.getArea() === area) area.leave(player, logout);
-    controls(player, false);
+    if (!held) controls(player, false);
     hideOps(player, false);
     player.getPacketSender().sendCameraReset();
     if (logout) player.moveTo(new Location(...(scene.name === "den" ? DEN_EXIT_TILE : LOBBY_TILE)));
   }
 
-  /** Crawling in or out: the crawl, a fade, the move two ticks on and the fade back. */
+  function minimapOff(player) {
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 2);
+  }
+
+  /** Crawling in or out: the crawl and its sound, a fade, the move two ticks on and the fade back two after that. */
   function crawl(player, arrive) {
-    controls(player, true);
+    moving.add(player);
+    const staying = talks.staying(player);
+    stand(player);
     player.performAnimation(new Animation(CRAWL_ANIMATION));
+    player.getPacketSender().sendSound(CRAWL_SOUND, CRAWL_SOUND_LOOPS, CRAWL_SOUND_DELAY);
     fade(player, true);
-    later(player, 2, () => !died(player) && arrive());
-    later(player, 3, () => { fade(player, false); controls(player, false); });
+    // The move is the crawl's own; anything else that takes the player ends it there, with the picture back.
+    let still = staying;
+    const next = (ticks, then) => later(player, ticks, () => (still() ? then() : letGo(player)));
+    next(1, () => minimapOff(player));
+    next(2, () => {
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      arrive();
+      still = talks.staying(player);
+    });
+    next(3, () => {});
+    next(4, () => { moving.delete(player); fade(player, false); controls(player, false); });
+  }
+
+  /** Behind a fade, but the player has died or been taken away: the picture comes back where they are, and nothing more follows. */
+  function letGo(player) {
+    stopMoving(player);
+    if (scenes.has(player)) scenes.get(player).leaving = false; // still in the den: its exit works again
+    fade(player, false);
+    controls(player, false);
+    closeBox(player);
+  }
+
+  /**
+   * The same in the arena, for one who is still on its tiles. A death or a teleport takes them out itself, and the scene ends with
+   * that; after anything else they would be left on a map with no way out, so they go back to the lobby.
+   */
+  function cutShort(player) {
+    if (taken(player)) return;
+    endScene(player, false);
+    player.setForceMovement(null);
+    player.moveTo(new Location(...LOBBY_TILE));
+  }
+
+  /** The alpha's growl, heard from the middle of it (d53c688b24434f6e8f477502f0e8de91@1584, 8b105f45c5924287a09411ccef9d1f0d@6815). */
+  function growl(player, alpha) {
+    if (!alpha) return;
+    alpha.forceChat("Grrr!");
+    const at = alpha.getLocation();
+    player.getPacketSender().sendAreaSound(BARK_SOUND, at.getX() + 1, at.getY() + 1, at.getZ(), 1, 0, GROWL_RANGE);
   }
 
   function enterDen(event) {
     const { player } = event;
     if (sub(player, "meat") !== 2 || scenes.has(player)) return false;
     event.handled = true;
+    if (moving.has(player)) return true;
     crawl(player, () => {
       const scene = openScene(player, "den", DEN_BOUNDS);
       player.moveTo(new Location(...DEN_ENTRY_TILE));
@@ -823,8 +1002,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
       // No opFlags, as live: both Exit and Quick-exit are offered during the fight.
       scene.exit = sceneLoc(scene, DEN_EXIT_LOC);
       // Both fighters open the fight themselves (rsprox 1695, ticks 8200 and 8608).
-      later(scene, 2, () => scene.alpha?.forceChat("Grrr!"));
+      later(scene, 2, () => growl(player, scene.alpha));
       later(scene, 3, () => scene.alpha?.getCombat().attack(player));
+      scene.pack = [];
+      scene.nextCall = World.getProcessCycle() + FIRST_CALL_TICKS;
+      watchAlpha(player, scene);
     });
     return true;
   }
@@ -837,13 +1019,13 @@ module.exports = function registerMeatAndGreetQuest(api) {
     // One exit at a time: the click during the crawl does nothing.
     if (scene.leaving) return true;
     const leave = () => {
-      if (scenes.get(player) !== scene || scene.leaving) return;
+      if (scenes.get(player) !== scene || scene.leaving || talks.leaving(player)) return;
       scene.leaving = true;
       // An object click does not close the chatbox, so an exit that skips the question must
       // close the one an earlier Exit left open.
       if (MultiChatboxPrompt?.getPending?.(player)?.title === LEAVE_PROMPT) player.getPacketSender().sendInterfaceRemoval();
       crawl(player, () => {
-        endScene(player, false);
+        endScene(player, false, true);
         player.moveTo(new Location(...DEN_EXIT_TILE));
         face(player, [DEN_EXIT_TILE[0] + 1, DEN_EXIT_TILE[1]]);
       });
@@ -862,11 +1044,19 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function beginAdvert(player) {
-    if (scenes.has(player)) return;
+    if (scenes.has(player) || moving.has(player)) return;
+    const staying = talks.staying(player);
+    moving.add(player);
     hold(player);
     fade(player, true);
+    stand(player);
+    later(player, 1, () => staying() || letGo(player));
     later(player, 2, () => {
+      if (!staying() || talks.foreign(player, emptyBoxes.get(player))) return letGo(player);
+      moving.delete(player);
       const scene = openScene(player, "arena", ARENA_BOUNDS);
+      // Live drops every prayer with the way in, without a sound (d53c688b24434f6e8f477502f0e8de91@2359, 464c82fd0640467b905888cfb0ad4607@728).
+      PrayerHandler.deactivatePrayers(player, false);
       controls(player, true, true);
       hideOps(player, true);
       scene.tabsHidden = true;
@@ -876,64 +1066,87 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.cutscene = actor(player, scene, CUTSCENE_MINOTAUR_NPC_ID, CUTSCENE_MINOTAUR_TILE, [1824, 3105]);
       // The player walks in from behind the camera, a tile a tick from the tick it moves (rsprox 1695,
       // ticks 8589-8595). The controls stay held, so a click cannot turn them round.
+      const still = talks.staying(player);
+      // Until its first line is up, the empty box is what may not be lost.
+      const held = () => still() && !talks.foreign(player, emptyBoxes.get(player));
+      for (let step = 1; step < 4; step++) later(scene, step, () => held() || cutShort(player));
       for (let step = 1; step <= FIGHT_TILE[1] - ADVERT_TILE[1]; step++) {
         later(scene, step, () => {
-          if (player.getLocation().getY() < FIGHT_TILE[1]) player.getMovementQueue().stepWhileHeld(0, 1);
+          if (still() && player.getLocation().getY() < FIGHT_TILE[1]) player.getMovementQueue().stepWhileHeld(0, 1);
         });
       }
       later(scene, 1, () => player.getPacketSender().sendCameraMoveTo(1819, 3099, 600, CAMERA_RATES).sendCameraLookAt(1826, 3112, 300, CAMERA_RATES));
       later(scene, 2, () => fade(player, false));
       later(scene, 4, () => {
+        if (!held()) return cutShort(player);
         playAdvert(player);
         watchAdvert(player, scene);
       });
     });
   }
 
-  /** The advert's lines, from the first or from the step `from`. */
-  function playAdvert(player, from = null) {
-    startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
+  /** Closes the scene's own chatbox, a line of the advert or the empty one that holds the player, and no other. */
+  function closeBox(player) {
+    talks.drop(player);
+    const owner = emptyBoxes.get(player), dialogues = player.getDialogueManager();
+    emptyBoxes.delete(player);
+    if (!owner) return;
+    if (talks.mounted(player.getPacketSender())) player.getPacketSender().closeChatboxFor(owner);
+    if (dialogues.getOwner?.() === owner) dialogues.reset();
+  }
+
+  /** The advert's lines. */
+  function playAdvert(player) {
+    closeBox(player);
+    talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
       const found = locate(steps, ADVERT_STEP);
-      if (!found) return [];
-      const lines = found.list.slice(found.index + 1);
-      return lines.slice(Math.max(0, lines.indexOf(from)));
+      return found ? found.list.slice(found.index + 1) : [];
     });
   }
 
   /**
-   * The advert moves on only from the continue of its own lines, so a line lost to anything else
-   * (Escape, the run orb) opens again a tick or two later: the player would stay held in the arena.
-   * Ours: no recording tries it.
+   * The advert moves on only from the continue of its own lines, and the player's clicks leave those alone. Lost to anything else
+   * (another chatbox, a window, a forced move), it is over: the player would stay held in the arena. Lelia starts it again. Ours:
+   * no recording tries it.
    */
   function watchAdvert(player, scene) {
-    if (stage(player) !== STAGE_ADVERT || player.getHitpoints() <= 0) return;
-    if (scene.line && !player.getDialogueManager().isActive()) playAdvert(player, scene.line);
+    if (stage(player) !== STAGE_ADVERT || taken(player)) return;
+    if (!talks.on(player)) return cutShort(player);
     later(scene, 1, () => watchAdvert(player, scene));
   }
 
-  /** World clicks would close the line, and spam clicking would keep it closed. */
-  function ignoreAdvertClicks(event) {
-    const scene = scenes.get(event.player);
-    if (scene?.cutscene && !scene.minotaur) event.handled = true;
+  /** From the arrival in the arena to the fight: the next step hangs on the open line. */
+  function inAdvert(player) {
+    const scene = scenes.get(player);
+    return scene?.cutscene !== undefined && !scene.minotaur;
   }
 
   /** The minotaur turns: fade, the fighting minotaur and the way out; or straight back in. */
   function startFight(player, fromAdvert) {
+    if (moving.has(player)) return;
+    moving.add(player);
     if (fromAdvert) {
       advance(player, STAGE_FIGHT);
       if (heldCount(player, LELIA_KEBAB_ITEM_ID) > 0) player.getInventory().deleteNumber(LELIA_KEBAB_ITEM_ID, 1);
     }
+    closeBox(player);
     hold(player);
     fade(player, true);
-    controls(player, true);
-    later(scenes.get(player) ?? player, 2, () => {
+    stand(player);
+    const staying = talks.staying(player), key = scenes.get(player) ?? player;
+    const held = () => staying() && !talks.foreign(player, emptyBoxes.get(player));
+    const stop = () => (scenes.has(player) ? cutShort(player) : letGo(player));
+    later(key, 1, () => (held() ? minimapOff(player) : stop()));
+    later(key, 2, () => {
+      if (!held()) return stop();
+      moving.delete(player);
       let scene = scenes.get(player);
       if (scene) {
         for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
       } else {
         scene = openScene(player, "arena", ARENA_BOUNDS);
       }
-      player.getDialogueManager().reset();
+      closeBox(player);
       player.moveTo(new Location(...FIGHT_TILE, 0));
       face(player, [FIGHT_TILE[0], FIGHT_TILE[1] + 1]);
       scene.minotaur = actor(player, scene, MINOTAUR_NPC_ID, MINOTAUR_TILE, FIGHT_TILE);
@@ -990,109 +1203,117 @@ module.exports = function registerMeatAndGreetQuest(api) {
   function minotaurDefeated(player) {
     const scene = scenes.get(player);
     if (!scene) return;
+    const staying = talks.staying(player);
+    player.getPacketSender().sendCameraReset();
     later(scene, 1, () => {
       advance(player, STAGE_MINOTAUR_DEAD);
+      if (!staying()) return cutShort(player);
       fade(player, true);
-      controls(player, true);
+      stand(player);
     });
+    later(scene, 2, () => (staying() ? minimapOff(player) : cutShort(player)));
     later(scene, 3, () => {
-      endScene(player, false);
+      if (!staying()) return cutShort(player); // one who died has their respawn in the lobby, by this scene
+      endScene(player, false, true);
       player.moveTo(new Location(...LOBBY_TILE));
       face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
-      controls(player, true);
-      later(player, 2, () => { fade(player, false); controls(player, false); });
-      later(player, 4, () => startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur"));
+      // Every prayer goes off with the way back, without a sound (d53c688b24434f6e8f477502f0e8de91@2491,
+      // 464c82fd0640467b905888cfb0ad4607@1263, c610ddfe5d614d4bb1d40b25b10f4007@6017).
+      PrayerHandler.deactivatePrayers(player, false);
+      const back = talks.staying(player);
+      later(player, 1, () => back() || letGo(player));
+      later(player, 2, () => {
+        if (!back()) return letGo(player);
+        fade(player, false);
+        controls(player, false);
+        // Lelia says it when they come back to her, if they have walked off or opened something by then.
+        talks.later(player, 2, () => speakOfFight(player));
+      });
     });
   }
 
-  // ==========================================================================
-  // Combat: the alpha's pack call and the minotaur
-  // ==========================================================================
-
-  /** The provider builds a method per attack, so the fight's state lives on the minotaur. */
-  class QuestMinotaurCombat extends CombatMethod {
-    constructor(npc) {
-      super();
-      this.state = npc ? (npc.__minotaurFight ??= { swings: 0, speed: MINOTAUR.speed, shouts: 0, current: "melee" })
-        : { swings: 0, speed: MINOTAUR.speed, shouts: 0, current: "melee" };
-    }
-    /** What the next swing is; attackSpeed runs before start, so this must not change state. */
-    kind() {
-      const state = this.state;
-      if (state.shouts > 0) return "shout";
-      return state.swings % MINOTAUR.magicEvery === MINOTAUR.magicEvery - 1 ? "magic" : "melee";
-    }
-    type() { return this.state.current === "magic" ? CombatType.MAGIC : CombatType.MELEE; }
-    attackSpeed() { return this.kind() === "shout" ? MINOTAUR.shoutSpeed : this.state.speed; }
-    attackDistance() { return 1; }
-    start(npc, target) {
-      const state = this.state;
-      state.current = this.kind();
-      if (state.current === "shout") {
-        state.shouts--;
-        state.speed--;
-        npc.performAnimation(new Animation(MINOTAUR.shout));
-        npc.forceChat("Moooooo!");
-        const sender = target.getPacketSender?.();
-        sender?.sendSound(MINOTAUR.shoutSound, 1, 0);
-        if (sender) for (let axis = 0; axis < 3; axis++) CameraShake.send(sender, "combat", axis, 5, 0, 0);
-        later(npc, 2, () => target.getPacketSender?.().sendCameraReset());
-        return;
-      }
-      state.swings++;
-      if (state.current === "magic") {
-        npc.performAnimation(new Animation(MINOTAUR.magic));
-        npc.performGraphic(new Graphic(MINOTAUR.cast));
-        return;
-      }
-      npc.performAnimation(new Animation(MINOTAUR.melee));
-      // The "Moo!" warning comes half a cycle before the magic swing.
-      if (this.kind() === "magic") later(npc, state.speed - Math.floor(state.speed / 2), () => npc.forceChat("Moo!"));
-    }
-    hits(npc, target) {
-      const current = this.state.current;
-      if (current === "shout") return [];
-      if (current !== "magic") return [new PendingHit(npc, target, this, 0)];
-      const hit = new PendingHit(npc, target, this, 2);
-      const blocked = !hit.isAccurate() || PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
-      target.performGraphic(new Graphic(blocked ? MINOTAUR.splash : MINOTAUR.impact, 60, 120));
-      return [hit];
-    }
+  function speakOfFight(player) {
+    const lelia = stepToLelia(player);
+    talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur", null, lelia);
   }
 
-  /** The alpha calls one pack wolf; the minotaur shouts at its thresholds. */
-  function handleHitResolved({ target }) {
-    if (!target?.isNpc?.()) return;
-    const owner = target.__meatAndGreetOwner;
-    const scene = owner ? scenes.get(owner) : null;
-    if (!scene) return;
-    const ratio = target.getHitpoints() / Math.max(1, target.getMaxHitpoints?.() ?? 1);
-    if (target === scene.alpha) {
-      if (target.getHitpoints() <= 0) alphaDown(owner, scene);
-      else if (!scene.packCalled && ratio <= PACK_CALL_FRACTION) callPack(owner, scene);
-      return;
-    }
-    if (target === scene.minotaur && target.getHitpoints() > 0) {
-      const fight = new QuestMinotaurCombat(target).state;
-      scene.thresholds ??= [...MINOTAUR.thresholds];
-      while (scene.thresholds.length && ratio <= scene.thresholds[0]) {
-        scene.thresholds.shift();
-        fight.shouts++;
-      }
-    }
+  /** The player goes up to Lelia, a step away, as she speaks to them. */
+  function stepToLelia(player) {
+    const at = player.getLocation();
+    const lelia = [...World.getNpcs()].find((npc) => npc?.getId() === LELIA_NPC_ID && npc.getLocation().isWithinDistance(at, 5));
+    if (!lelia) return null;
+    lelia.setPositionToFace(at);
+    const to = lelia.getLocation(), away = (x, y) => Math.abs(to.getX() - x) + Math.abs(to.getY() - y);
+    const beside = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].find(([dx, dy]) => away(at.getX() + dx, at.getY() + dy) === 1);
+    if (beside && (beside[0] || beside[1])) player.getMovementQueue().walkStep(...beside);
+    return lelia;
   }
 
+  // ==========================================================================
+  // Combat: the alpha's pack and the minotaur
+  // ==========================================================================
+
+  /** The den's scene while its alpha lives. */
+  function alphaScene(npc) {
+    const scene = scenes.get(npc?.__meatAndGreetOwner);
+    return scene && npc === scene.alpha && !scene.alphaDown ? scene : null;
+  }
+
+  /** An alpha kept off the player never swings, and so never calls (Wiki, Meat and Greet). */
+  function callWithSwing({ attacker }) {
+    const scene = alphaScene(attacker), now = World.getProcessCycle();
+    if (!scene || now < scene.nextCall) return;
+    scene.nextCall = now + NEXT_CALL_TICKS;
+    callPack(scene.owner, scene);
+  }
+
+  /** The call goes with a swing of the alpha's own; the wolf it brings comes two ticks later, and sets off two after that. */
   function callPack(player, scene) {
-    scene.packCalled = true;
     player.sendMessage("<col=e00a19>The dire wolf calls to its pack!");
     scene.alpha.forceChat("Aarrooooo!");
     player.getPacketSender().sendSound(HOWL_SOUND, 1, 0);
-    const at = player.getLocation();
-    scene.pack = actor(player, scene, DIRE_WOLF_NPC_ID, PACK_WOLF_TILE, [at.getX(), at.getY()]);
-    scene.pack?.getCombat().attack(player);
+    later(scene, 2, () => {
+      if (scene.alphaDown) return;
+      const at = player.getLocation(), here = scene.pack.filter(alive);
+      const wolf = actor(player, scene, DIRE_WOLF_NPC_ID, PACK_WOLF_TILE, [at.getX(), at.getY()]);
+      if (!wolf) return;
+      const walk = PACK_WOLF_WALKS.find((tiles) => !here.some((other) => other.__packWalk === tiles)) ?? PACK_WOLF_WALKS.at(-1);
+      wolf.__packWalk = walk;
+      wolf.setFlag(NPC.WALK_THROUGH_NPCS_FLAG); // it comes up under the alpha and runs out past it
+      scene.pack.push(wolf);
+      walk.forEach(([x, y], step) => later(wolf, 2 + step, () => wolf.getMovementQueue().addStep(x, y)));
+      // The first shot comes two ticks after the last step.
+      later(wolf, 3 + walk.length, () => {
+        wolf.__packReady = true;
+        wolf.getCombat().attack(player);
+      });
+    });
   }
 
-  /** The alpha falls: the meat is sorted, the exit's Quick-exit closes and the pack wolf flees. */
+  function alive(npc) {
+    return npc.getHitpoints() > 0 && npc.isRegistered();
+  }
+
+  /** The alpha is down on the tick after its last hitpoint goes, whatever took it: a swing, a recoil or Vengeance. */
+  function watchAlpha(player, scene) {
+    later(scene, 1, () => {
+      if (scene.alpha && scene.alpha.getHitpoints() <= 0) alphaDown(player, scene);
+      else watchAlpha(player, scene);
+    });
+  }
+
+  /** Back to where it came in, two tiles a tick: straight along the den and only then across, as recorded. */
+  function flee(wolf) {
+    const [toX, toY] = FLEE_TILE, queue = wolf.getMovementQueue().reset();
+    let { x, y } = wolf.getLocation();
+    while (x !== toX || y !== toY) {
+      if (Math.abs(toX - x) <= Math.abs(toY - y)) y += Math.sign(toY - y);
+      x += Math.sign(toX - x);
+      queue.addStep(x, y);
+    }
+  }
+
+  /** The alpha falls: the meat is sorted, the exit's Quick-exit closes and the pack flees. */
   function alphaDown(player, scene) {
     if (scene.alphaDown) return;
     scene.alphaDown = true;
@@ -1102,24 +1323,117 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.exit.getOpFlags = () => 1;
       player.getPacketSender().sendObject(scene.exit);
     }
-    const wolf = scene.pack;
-    if (!wolf || wolf.getHitpoints?.() <= 0) return;
-    wolf.getCombat().reset?.();
-    wolf.forceChat("Aarrooooo!");
-    wolf.getMovementQueue().addSteps(new Location(...CAVE_EXIT_TILE));
-    later(scene, 3, () => {
-      api.removeNpc(wolf);
-      scene.actors = scene.actors.filter((npc) => npc !== wolf);
-    });
+    for (const wolf of scene.pack.filter(alive)) {
+      TaskManager.cancelTasks(wolf);
+      wolf.__packReady = false;
+      wolf.getCombat().reset?.();
+      wolf.forceChat("Aarrooooo!");
+      wolf.setMovementSteps(2);
+      flee(wolf);
+      later(scene, 3, () => {
+        api.removeNpc(wolf);
+        scene.actors = scene.actors.filter((npc) => npc !== wolf);
+      });
+    }
   }
 
-  function handleNpcDeath(event) {
-    const owner = event.npc?.__meatAndGreetOwner;
-    const scene = owner ? scenes.get(owner) : null;
-    if (!scene) return;
-    scene.actors = scene.actors.filter((npc) => npc !== event.npc);
-    if (event.npc === scene.alpha) alphaDown(owner, scene);
-    if (event.npc === scene.minotaur && stage(owner) === STAGE_FIGHT) minotaurDefeated(owner);
+  /** A pack wolf stands off and barks at the player, through Protect from Melee. */
+  class PackWolfCombat extends CombatMethod {
+    type() { return CombatType.RANGED; }
+    attackDistance() { return PACK_WOLF_SHOT.reach; }
+    playsOwnAttackSound() { return true; }
+    end(npc, target) { return Projectile.arrivalCycles(npc, target, PACK_WOLF_SHOT.start, PACK_WOLF_SHOT.perTile); }
+    start(npc, target) {
+      const shot = PACK_WOLF_SHOT, at = npc.getLocation();
+      npc.performAnimation(new Animation(shot.animation));
+      target.getPacketSender?.().sendAreaSound(BARK_SOUND, at.getX(), at.getY(), at.getZ(), 1, shot.soundDelay, shot.soundRange);
+      Projectile.createProjectile(npc, target, shot.projectile, shot.start, this.end(npc, target), 0, shot.endHeight)
+        .withAngle(shot.angle).withProgress(shot.progress).sendProjectile();
+    }
+    hits(npc, target) { return [new PendingHit(npc, target, this, Math.floor(this.end(npc, target) / CYCLES_PER_TICK))]; }
+  }
+
+  /** The minotaur's magic, resolved as it lands. */
+  class MinotaurMagic extends CombatMethod {
+    type() { return CombatType.MAGIC; }
+    start() {}
+    hits() { return []; }
+  }
+
+  /** The provider builds a method per attack, so the fight's state lives on the minotaur. */
+  class QuestMinotaurCombat extends CombatMethod {
+    constructor(npc) {
+      super();
+      this.state = (npc && npc.__minotaurFight) || { melees: 0, speed: MINOTAUR.speed, shouts: 0, current: "melee" };
+      if (npc) npc.__minotaurFight = this.state;
+    }
+    /** What the next swing is; attackSpeed runs before start, so this must not change state. A magic swing already due goes before a shout. */
+    kind(npc) {
+      const { melees, shouts } = this.state;
+      if (melees >= (shouts > 0 ? MINOTAUR.meleeSwingsAfterShout : MINOTAUR.meleeSwings)) return "magic";
+      const ratio = npc.getHitpoints() / Math.max(1, npc.getMaxHitpoints());
+      return ratio < MINOTAUR.thresholds[shouts] ? "shout" : "melee";
+    }
+    type() { return CombatType.MELEE; }
+    attackSpeed(npc) {
+      const kind = this.kind(npc);
+      if (kind === "shout") return MINOTAUR.shoutSpeed;
+      return kind === "magic" ? Math.max(MINOTAUR.magicSpeed, this.state.speed) : this.state.speed;
+    }
+    attackDistance() { return 1; }
+    start(npc, target) {
+      const state = this.state;
+      state.current = this.kind(npc);
+      if (state.current === "shout") return this.shout(npc, target);
+      if (state.current === "magic") return this.cast(npc, target);
+      state.melees++;
+      npc.performAnimation(new Animation(MINOTAUR.melee));
+      // The "Moo!" warning comes half a cycle before the magic swing.
+      if (this.kind(npc) === "magic") later(npc, state.speed - Math.floor(state.speed / 2), () => this.warn(npc, target));
+      return undefined;
+    }
+    shout(npc, target) {
+      Object.assign(this.state, { melees: 0, shouts: this.state.shouts + 1, speed: this.state.speed - 1 });
+      npc.performAnimation(new Animation(MINOTAUR.shout));
+      npc.forceChat("Moooooo!");
+      const sender = target.getPacketSender?.();
+      if (!sender) return;
+      sender.sendSound(MINOTAUR.shoutSound, 1, 0);
+      for (let axis = 0; axis < 3; axis++) CameraShake.send(sender, "combat", axis, 5, 0, 0);
+      later(npc, 2, () => sender.sendCameraReset());
+    }
+    warn(npc, target) {
+      if (!this.fighting(npc, target)) return;
+      const at = npc.getLocation();
+      npc.forceChat("Moo!");
+      target.getPacketSender?.().sendAreaSound(MINOTAUR.warningSound, at.getX(), at.getY(), at.getZ(), 1, 0, MINOTAUR.warningRange, MINOTAUR.warningSize);
+    }
+    /** Whether the fight still goes on: a swing's later half comes from the living, at the living. */
+    fighting(npc, target) {
+      return npc.getHitpoints() > 0 && npc.isRegistered?.() !== false && !died(target);
+    }
+    /** The bolt lands two ticks after the cast, and the prayer that counts is the one up then. */
+    cast(npc, target) {
+      this.state.melees = 0;
+      npc.performAnimation(new Animation(MINOTAUR.magic));
+      npc.performGraphic(new Graphic(MINOTAUR.cast));
+      later(npc, MINOTAUR.impactTicks, () => {
+        if (!this.fighting(npc, target) || scenes.get(target)?.minotaur !== npc) return;
+        const hit = new PendingHit(npc, target, new MinotaurMagic(), 0);
+        const blocked = !hit.isAccurate() || PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
+        const { graphic, sound } = blocked ? MINOTAUR.splash : MINOTAUR.hit;
+        target.performGraphic(Graphic.atHeight(graphic, MINOTAUR.impactHeight));
+        target.getPacketSender().sendSound(sound, 1, 0);
+        if (!blocked) CombatFactory.addPendingHit(hit);
+      });
+    }
+    hits(npc, target) { return this.state.current === "melee" ? [new PendingHit(npc, target, this, 0)] : []; }
+  }
+
+  /** The minotaur falls, whoever or whatever has the kill (a recoil's is nobody's), and is gone as its animation ends. */
+  function minotaurFalls({ npc }) {
+    const owner = npc?.__meatAndGreetOwner, scene = scenes.get(owner);
+    if (scene && npc === scene.minotaur && stage(owner) === STAGE_FIGHT) later(scene, MINOTAUR.deathTicks, () => minotaurDefeated(owner));
   }
 
   // ==========================================================================
@@ -1169,7 +1483,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function handleLogout({ player }) {
-    if (player) endScene(player, true);
+    if (!player) return;
+    stopMoving(player);
+    endScene(player, true);
   }
 
   // ==========================================================================
@@ -1273,6 +1589,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.persistAttribute(VARS_ATTRIBUTE, 0);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE);
   api.persistAttribute(FAILED_TEST_ATTRIBUTE, false);
+  api.persistAttribute(SENT_BACK_ATTRIBUTE, false);
   api.persistAttribute(OLD_BITS_ATTRIBUTE);
   api.persistAttribute(OLD_RECIPE_ATTRIBUTE);
 
@@ -1301,20 +1618,22 @@ module.exports = function registerMeatAndGreetQuest(api) {
   ];
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.holdAll();
   for (const [name, npcId] of talkers) api.onNpcInteraction(name, { "Talk-to": (event) => talkTo(event, npcId) });
   api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction("Wolf Den", { Enter: enterDen });
   api.onObjectInteraction("Cave", { Exit: leaveDen, "Quick-exit": leaveDen });
   api.onObjectInteraction("Gate", { Exit: leaveArena, "Quick-exit": leaveArena });
   api.registerNpcCombatMethodProvider([MINOTAUR_NPC_ID], QuestMinotaurCombat, { singleton: false });
-  api.onCombatHitResolved(handleHitResolved);
-  api.onNpcDeath(handleNpcDeath);
+  api.registerNpcCombatMethodProvider([DIRE_WOLF_NPC_ID], PackWolfCombat, { singleton: false });
+  api.onCustomEvent("combat:attack-started", callWithSwing);
+  api.onNpcDeathAnimation(minotaurFalls);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
-  api.onCustomEvent("player:world-input", ignoreAdvertClicks);
+  holdSceneClicks(api, inAdvert);
   api.onPlayerDeath(respawnInLobby);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

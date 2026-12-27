@@ -914,7 +914,8 @@ test('existing marked Undead Grasp bind releases the player during Whisperer pur
         assert.equal(core.ArceuusSpells.hasMark(f.player), marked);
         const spell = core.CombatSpells.UNDEAD_GRASP;
         const context = { spell, tick: 0, data: new Map() };
-        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context };
+        let effectApplied = true;
+        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context, spellEffectApplied: () => effectApplied, setSpellEffectApplied: value => { effectApplied = value; } };
         spell.onHitCalc(hit);
         spell.finishCast(f.player, f.boss, true, 0, context);
         assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), marked);
@@ -1729,6 +1730,7 @@ test('Ketla replacement uses her generated conversation and grants the plain fra
     const f = fixture(), variants = [], actions = [], npcHooks = [];
     const api = new Proxy({core,
         emitCustomEvent(name, event) {if(name==='quest:is-complete') event.complete=true;},
+        getItemOnGroundManager: () => core.ItemOnGroundManager,
         onNpcDialogueVariant(handler) {variants.push(handler);},
         onCustomEvent(name, handler) {if(name==='npc-dialogue:action')actions.push(handler);},
         onNpcInteraction(name, handlers) {npcHooks.push({name,handlers});},
@@ -1901,7 +1903,7 @@ test('melee recovery retains launched volley impacts and removes future shots; e
 });
 
 test('Ketla reclaims a lost blackstone fragment, but not while one is banked', () => {
-    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { } });
+    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { }, getItemOnGroundManager: () => core.ItemOnGroundManager });
     try {
         const reclaimAt = (player) => {
             const event = { player, npcId: core.NpcIdentifiers.KETLA, stepId: '5mQjA2', handled: false };
@@ -2056,6 +2058,45 @@ test('rsprox 226/01703: a partial result puts no soul impact on the Whisperer', 
     for(let tick=0;tick<3;tick++)f.fight.process();
     assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
     assert.deepEqual(boss,[]);
+});
+/** Every chant result effect, by kind. */
+function chantEffects(f) {
+    const seen={player:[],boss:[],area:[]}, sender=f.player.getPacketSender();
+    f.player.getPacketSender=()=>new Proxy(sender,{get:(target,name)=>name==='sendAreaSound'?(...args)=>{seen.area.push(args);return target;}:target[name]});
+    f.player.performGraphicInSlot=(slot,graphic)=>seen.player.push([slot,graphic.getId()]);
+    f.boss.performGraphic=(graphic)=>seen.boss.push([0,graphic.getId()]);
+    f.boss.performGraphicInSlot=(slot,graphic)=>seen.boss.push([slot,graphic.getId()]);
+    return seen;
+}
+test('capture 3299: fully disturbing the chant puts soul impact 2468 on the player and the Whisperer with area sound 7310, with its message', () => {
+    for(const shadow of [true,false]){
+        const f=recordingFixture(), seen=chantEffects(f);
+        Specials.start(f.fight,'souls');
+        for(let age=1;age<=4;age++)Specials.process(f.fight);
+        f.fight.setShadow(shadow);
+        const souls=[...f.fight.special.souls], last=souls.pop();
+        for(const soul of souls){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+        assert.ok(!f.messages.includes(Common.data.messages.soulsFull));
+        assert.deepEqual(seen,{player:[],boss:[],area:[]});
+        last.npc.setHitpoints(0);Specials.soulDied(f.fight,last.npc);
+        assert.ok(f.messages.includes(Common.data.messages.soulsFull));
+        const centre=core.Projectile.centreOf(f.boss);
+        // Her bind's cast graphic (177) goes out on the same tick here, so the impact has its own slot.
+        assert.deepEqual(seen,{player:[[2,2468]],boss:[[0,177],[2,2468]],area:[[7310,centre.getX(),centre.getY(),0,1,0,15]]});
+    }
+});
+test('captures 3281/3285: outside the Shadow Realm a partial or failed chant shows soul impact 2468', () => {
+    for(const [result,boss] of [['soulsPartial',[]],['soulsFailed',[[0,2468]]]]){
+        const f=recordingFixture(), seen=chantEffects(f);
+        Specials.start(f.fight,'souls');
+        for(let age=1;age<=4;age++)Specials.process(f.fight);
+        if(result==='soulsPartial')
+            for(const soul of f.fight.special.souls.filter(s=>s.group===0)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+        while(f.fight.special)Specials.process(f.fight);
+        for(let tick=0;tick<3;tick++)f.fight.process();
+        assert.ok(f.messages.includes(Common.data.messages[result]));
+        assert.deepEqual([seen.player,seen.boss.filter(([,id])=>id!==177)],[[[2,2468]],boss]);
+    }
 });
 test('capture 3281: shadow columns carry their HP model and normal columns a recorded look', () => {
     const f=recordingFixture();

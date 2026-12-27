@@ -86,7 +86,7 @@ Object.assign(renderer, {
         getMap: () => undefined, getMapForWorldTile: () => undefined,
     },
     stats: { frameCount: 1 },
-    sceneFrameHold: new SceneFrameHold(),
+    sceneFrameHold: new SceneFrameHold(), earlyScene: { clear: noop },
     weatherMapRefresh: new WeatherMapRefresh(),
     roofCutaway: new RoofCutaway(),
     sceneBuilds: new Map(), mapLoadEpoch: 0,

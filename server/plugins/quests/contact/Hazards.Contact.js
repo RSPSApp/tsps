@@ -24,14 +24,15 @@
  *
  * Ours (not recorded): the swarm's tile is any the pit reaches in two or three steps; one swarm a player at a time; the
  * player is held from the trap's line to the fade in, and can't attack or hit back while they fall; synth 2412 only when
- * a light went out; the minimap back on with the fade in, as this server has no darkness here (live's darkness_level
- * then drives it). The lights a trap puts out are LightSources' extinguishable ones, so the Wiki's bruma torch,
- * Kandarin headgear, Firemaking cape and abyssal lantern stay lit.
+ * a light went out. The minimap goes off for the fall and back on with the fade in, unless the dungeon's darkness hides
+ * it there (level 3: Darkness owns darkness_level and the minimap). The lights a trap puts out are LightSources' extinguishable
+ * ones, so the Wiki's bruma torch, Kandarin headgear, Firemaking cape and abyssal lantern stay lit.
  */
 
 const { createWallCrushers } = require("../QuestWallCrushers");
 const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 const LightSources = require("../../items/LightSources.plugin");
+const Darkness = require("../../world/Darkness.plugin");
 
 const PLANE = 2;
 const MAZE = { minX: 2112, maxX: 2175, minY: 4352, maxY: 4415 };
@@ -177,7 +178,9 @@ function stepByScarab(player, location) {
     falling.delete(player);
     closePitfall();
     if (hold !== null && movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
-    if (minimapOff) sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    // Back on with the fade in, unless the dark here hides it (Darkness sends that when its level reaches 3).
+    const dark = minimapOff && Darkness.darkAreaAt(player.getLocation());
+    if (minimapOff && !(dark && Darkness.darknessLevel(player, dark) === 3)) sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
     return false;
   };
   const fade = (values) => {

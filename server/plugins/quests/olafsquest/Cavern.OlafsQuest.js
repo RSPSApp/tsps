@@ -262,8 +262,8 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   const FOOTING_BASE = 32.47;
   const FOOTING_PER_FALL = 2.4;
   const FALL_ANIMATION_ID = 6124;
-  /** ForceMovement's own direction number; live sends the angle, 1024 (OB t11355, t11581). */
-  const FACING_NORTH = 2;
+  /** ForceMovement's own direction number (0 north, 2 south); live sends the angle, 1024 (OB t11355, t11581). */
+  const FACING_NORTH = 0;
   const SPLASH_SOUND = 1436;
   const WASHED_UP = { x: 2729, y: 3749 };
   /** Stand, turn, walk, back, left, right and run while in the water (OB t11356, t11582, OE t8437, t8670, OG t21946). */
@@ -559,7 +559,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     // rsprox.net 1858 (Leagues V) t29737-29797: keys still drop at stage 80 unless one is held.
     if (heldKey(player) !== null) return;
     const itemId = KEY_IDS[Math.floor(Math.random() * KEY_IDS.length)];
-    groundItems.registerLocation(player, new Item(itemId, 1), npc.getLocation(), player.getPrivateArea(), {
+    groundItems.registerLocation(player, new Item(itemId, 1), npc.getLocation(), npc.getPrivateArea(), {
       goesGlobal: false,
       despawnDelay: KEY_DESPAWN_TICKS,
     });

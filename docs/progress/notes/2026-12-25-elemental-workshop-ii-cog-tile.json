@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Elemental Workshop II",
-  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: a cog is put on from the tile west of its pin, with the step onto that tile a tick after the click for a player beside it (rsprox.com a1475de85bcb4b23befb314fd5aed33f t857-858, t1027-1028, t1047; f0b763e5aca74c989d1341cc686670be t1073-1074, t1107-1108, t1262-1263). The low pin could not be reached at all by a click from more than two tiles away (\"I can't reach that!\"). Ours: a cog, the claw, the pipe, the key and the bars are taken from the slot they were used from or not at all."
-}

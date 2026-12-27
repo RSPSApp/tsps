@@ -41,6 +41,9 @@ done. Rewards, a repeat talk and a relog held, as did a logout in the fade after
   (3203, 3474, 2), and a logout in that fade wakes there.
 - **fixed** "Children of the Sun", "Plots and Plans" and "The Burning Sun" unlocked together
   at completion. They now unlock and play at the delegation, the tail and the cell.
+- **fixed** The interrogation, which opens by itself on the roof, closed as the player came into the cell, and they were
+  back on the landing; so did every later talk with Prince Itzla. Only Sergeant Tobyn's went on. Twilight's Promise ends
+  its own talks when the player is moved, and took these for its own.
 - **open** Itzla's word is spelled "Kuaini" as the Wiki has it; recording 1637 shows "Kuani".
 
 ## Recordings

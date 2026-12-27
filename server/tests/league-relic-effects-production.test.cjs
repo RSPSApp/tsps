@@ -179,6 +179,15 @@ test("Production Prodigy: +12 in its five skills, its activities all at once, a 
   }
 });
 
+test("Production Prodigy: no extra product and no XP for one the bank's stack can't hold", () => {
+  const { relic } = cases(PRODIGY);
+  Math.random = () => 0.1;
+  relic.getBank(0).add(new core.Item(I.ARROW_SHAFT, 2147483647 - 14), false);
+  const before = xp(relic, Skill.FLETCHING);
+  emit("skills:produced", { player: relic, skill: Skill.FLETCHING, itemId: I.ARROW_SHAFT, amount: 15, xp: 5 });
+  assert.deepEqual([banked(relic, I.ARROW_SHAFT), xp(relic, Skill.FLETCHING)], [2147483647 - 14, before]);
+});
+
 test("Production Master: its activities all at once, ammunition ten at a time; no boost and no extra product", () => {
   const who = cases(MASTER, 5);
   assert.equal(actions(who.relic, Skill.SMITHING, "smith"), 28);

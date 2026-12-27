@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Elemental Workshop II",
-  "note": "2026-12-25, branch fix/elemental-workshop-ii-rsprox-parity: ours (no public recording): the book, note, key, cogs and pipe come again only to a player who owns none anywhere; before, one in the bank (the book, cogs and pipe) or in a grave or on the ground didn't count. Opening the mind doors before the bar is primed no longer skips stage 7. Magic 20 is checked again as the extractor charges the bar. The bench menu's choice wants its player, hammer, book and bar still there and works the bar that was used, and an overlay opening (interface 90, as the player nears another area) no longer stops the work. A bar is taken from the slot it was used from or not at all.",
-  "implementedIn": [
-    "server/tests/elemental-workshop-ii-items.test.cjs"
-  ]
-}

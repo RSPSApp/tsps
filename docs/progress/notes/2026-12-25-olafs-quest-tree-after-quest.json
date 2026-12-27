@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: after the quest the windswept tree says that Olaf has all the logs he needs two ticks after the player's last step, as the public recording rsprox.net 711 has it. Existing task statuses unchanged."
-}

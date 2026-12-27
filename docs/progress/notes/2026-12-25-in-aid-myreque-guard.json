@@ -1,4 +1,0 @@
-{
-  "item": "Quests/In Aid of the Myreque",
-  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: A line, menu or box of the quest's talks ends when a teleport, a death, a forced move or another move takes the player away, or when another box, the bank, a window, a creation menu or a prompt takes its place; what was still on screen goes on to nothing, and what came stays open and works. A held scene or timed step ends the same way or at a logout, where it was or where it was going, never between, and clicks do nothing while it holds the player. Ours: no public recording breaks one of them off."
-}

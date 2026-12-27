@@ -46,6 +46,7 @@ function buildSpecial(core) {
         delay: 1,
         rollAccuracy: false,
         experience: false,
+        derivedFrom: hit,
         damage: lightningDamage,
       }));
     }

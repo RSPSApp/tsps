@@ -536,7 +536,7 @@ function maledictusHarness({ players = [], order = null } = {}) {
 
 /** A dead maledictus: a 5x5 NPC whose south-west tile is (x, y), as rsprox_transcripts/235/03396.txt deletes it at (3239, 10201). */
 function deadBoss(entries, at = new Location(3239, 10201, 0)) {
-  return { getId: () => Maledictus.ID, getSize: () => 5, getLocation: () => at, getCombat: () => ({ getRecentDamagerEntries: () => entries }) };
+  return { getId: () => Maledictus.ID, getSize: () => 5, getLocation: () => at, getPrivateArea: () => null, getCombat: () => ({ getRecentDamagerEntries: () => entries }) };
 }
 
 function caver(name, at = new Location(3200, 10100, 0), amulet = null) {

@@ -689,3 +689,16 @@ test('a sigil pedestal, and the furnace, ice and boneguard spells send their rec
   assert.deepEqual(chatOf(spirit), ['The spirit disappears with a soft sigh.']);
   assert.equal(h.shown(spirit)?.who, 'Freed Spirit', 'the sigh comes with the thanks');
 });
+
+test("a sigil pedestal whose door is already unlocked refuses with the recorded line", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const m = mapObject(11061, 0); // the M sigil's pedestal
+  // BIT_M_DOOR (1 << 26) set, no M sigil carried: rsprox.net 3021 (rev 231) t926.
+  const f = h.actor(t, { stage: 13, at: [m[0], m[1] - 1, 0], attributes: { [BITS]: 1 << 26 } });
+  await h.clickObject(f, 11061, m);
+  assert.ok(
+    f.messages.some((msg) => msg.text === "You've already unlocked the M door; you don't need another sigil."),
+    'the recorded refusal',
+  );
+  assert.equal(f.player.getInventory().getAmount(I.M_SIGIL), 0, 'no second sigil is handed out');
+});

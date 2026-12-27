@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: every glove on the Wiki's list opens the electric gate, not only leather gloves, in the slot each is worn in (Void knight gloves are recorded, rsprox.net 3246 t2312, t2497; the rest is the Wiki's list), and it shocks for a fifth of the Hitpoints the player has, not of the level (Wiki). Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WitchsHouse.Quest.js",
-    "server/tests/witchs-house-capture.test.cjs"
-  ]
-}

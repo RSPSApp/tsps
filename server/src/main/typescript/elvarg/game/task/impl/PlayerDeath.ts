@@ -14,6 +14,7 @@ import type { Area } from "../../model/areas/Area";
 import type { PrivateArea } from "../../model/areas/impl/PrivateArea";
 import { Animation } from "../../model/Animation";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { PluginContext } from "../../../plugins/PluginContext";
 import { ItemIdentifiers } from "../../../util/ItemIdentifiers";
 import { Barrows } from "../../content/combat/Barrows";
 import { CombatSpecial } from "../../content/combat/CombatSpecial";
@@ -35,7 +36,7 @@ export class PlayerDeathTask extends Task {
      * begin and take them along. So the area, whether items are lost and whom it is dangerous to are settled here.
      */
     private readonly area: Area | null;
-    private readonly loseItems: boolean;
+    private loseItems: boolean;
     private readonly dangerous: boolean;
     private readonly groupDangerous: boolean;
     private itemsToKeep: Item[] = [];
@@ -56,7 +57,9 @@ export class PlayerDeathTask extends Task {
     private announce: boolean;
     /** The respawn tick's line: a plugin's own (onPlayerBeforeDeath's message), or the usual one. */
     private message: string;
-
+    /** The server is stopping, and this death is finished before the save (`finishForShutdown`). */
+    private atShutdown = false;
+    private failed = false;
 
     constructor(player: Player, announce = true, message: string = PlayerDeathTask.DEATH_MESSAGE,
         delay = 0) {
@@ -102,6 +105,55 @@ export class PlayerDeathTask extends Task {
         const loot = { player, killer, public: false };
         PluginManager.emitCustomEvent("player-death:bot-loot", loot);
         return !loot.public;
+    }
+
+    /** The victim of the PvP death being finished at a server stop (`costsNothing`). */
+    private static spared: Player | null = null;
+
+    /**
+     * Whether this death takes nothing from `player`: a PvP death that a server stop cuts short. Its loot would lie on a floor
+     * that is not saved, so the victim keeps it all. The killer has the kill, and content pays them nothing for it.
+     */
+    public static costsNothing(player: Player): boolean {
+        return PlayerDeathTask.spared === player;
+    }
+
+    /** Whether a server stop must finish this death: it takes items, or a Hardcore status. A safe death changes nothing that is saved. */
+    public countsAtShutdown(): boolean {
+        return this.isRunning() && (this.loseItems || this.dangerous || this.groupDangerous);
+    }
+
+    /**
+     * The rest of the death, at once: the server is stopping and no tick follows (ShutdownDeaths). What is left of the wait
+     * before the animation is skipped, so it takes five steps at most. False when it stopped on an error or did not end.
+     */
+    public finishForShutdown(): boolean {
+        this.atShutdown = true;
+        this.ticks = Math.min(this.ticks, 4);
+        if (PlayerDeathTask.costsAsPvp(this.player, this.killer) && !PlayerDeathTask.treatedAsPvm(this.player, this.killer, false)) {
+            PlayerDeathTask.spared = this.player;
+            this.loseItems = false;
+        }
+        const previousPlugin = PluginContext.enter(this.pluginName);
+        try {
+            for (let step = 0; step < 5 && this.isRunning(); step++) this.tick();
+            return !this.failed && !this.isRunning();
+        } finally {
+            PluginContext.exit(previousPlugin);
+            PlayerDeathTask.spared = null;
+        }
+    }
+
+    /** What was in an open window comes back once the death is over: at the next login (OpenWindowItems) when the server is stopping. */
+    private returnWindowItems(): void {
+        if (!this.atShutdown) PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+    }
+
+    private static readonly deathBones = new WeakSet<Item>();
+
+    /** Whether `groundItem` is the bones a player's death left, not bones someone dropped. */
+    public static isDeathBones(groundItem: { getItem(): Item }): boolean {
+        return PlayerDeathTask.deathBones.has(groundItem.getItem());
     }
 
     /** Who had already left the world when each player's death began. */
@@ -190,12 +242,14 @@ export class PlayerDeathTask extends Task {
 
                     const deathPosition = this.player.getLocation();
                     // `player:death-bones` may move where the death's drops fall (`location`): a deck goes with its boat.
-                    const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: true };
+                    const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: !this.atShutdown };
                     PluginManager.emitCustomEvent("player:death-bones", bones);
                     if (bones.allow) {
+                        const left = new Item(ItemIdentifiers.BONES);
+                        PlayerDeathTask.deathBones.add(left);
                         ItemOnGroundManager.registerLocation(
                             this.killer ? this.killer : this.player,
-                            new Item(ItemIdentifiers.BONES),
+                            left,
                             deathPosition,
                             PlayerDeathTask.dropArea({ player: this.player }),
                             PlayerDeathTask.staysWithBot(this.player, this.killer) ? { goesGlobal: false } : {}
@@ -267,7 +321,7 @@ export class PlayerDeathTask extends Task {
                     PluginManager.emitCustomEvent("player:respawned", { player: this.player, killer: this.killer ?? null });
                     this.respawnDone = true;
                     // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
-                    PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+                    this.returnWindowItems();
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
 
                     // Stop the event..
@@ -285,6 +339,7 @@ export class PlayerDeathTask extends Task {
             }
             this.ticks--;
         } catch (e) {
+            this.failed = true;
             super.stop();
             console.error(e);
             this.player.resetAttributes();
@@ -298,7 +353,7 @@ export class PlayerDeathTask extends Task {
                 console.error(error);
             }
             if (!failed.handled && !this.respawnDone) this.player.moveTo(GameConstants.DEFAULT_LOCATION);
-            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+            this.returnWindowItems();
         }
     }
 
@@ -477,7 +532,7 @@ export class PlayerDeathTask extends Task {
 
     /** Ask before an item pays out separate loot, even when it bypasses the normal floor drops. */
     public static allowsLoot(player: Player, killer: Player | null | undefined, itemId: number): boolean {
-        const query = { player, killer, itemId, allow: true };
+        const query = { player, killer, itemId, allow: !PlayerDeathTask.costsNothing(player) };
         PluginManager.emitCustomEvent("player-death:allow-loot", query);
         return query.allow;
     }

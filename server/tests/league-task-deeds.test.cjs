@@ -904,6 +904,7 @@ test("deed: the heart invigorated, darts loaded, the looting bag opened, a praye
 
   inventory.add(new core.Item(item("Arcane prayer scroll")), true);
   await inventoryOption(f, "Arcane prayer scroll", "Read");
+  await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 }, 2); // the box of the scroll comes before its menu
   await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }, 2);
   assert.equal(inventory.getAmount(item("Arcane prayer scroll")), 0, `the real scroll is read: ${f.messages}`);
   assert.ok(done(f, "activate-an-arcane-or-dexterous-prayer-scroll"));
@@ -1127,6 +1128,28 @@ test("conditional kill: the killing blow's weapon must be the one named (Defeat 
   f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(item("Mithril spear")));
   killWith(f, "Scorpion");
   assert.ok(done(f, "defeat-a-scorpion-with-a-mithril-spear"), f.messages.join(" | "));
+});
+
+test("conditional kill: the killing blow is the hit that takes the last hitpoints, not one landing after it that tick", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(item("Mithril spear")));
+  const method = core.CombatFactory.MELEE_COMBAT;
+  const spear = { rollAccuracy: false, handleAfterHitEffects: false };
+  const cannonball = { ...spear, experience: false, noWeapon: true };
+  const scorpion = [...Array(20000).keys()].find((id) => core.CacheDefinitions.getNpc(id)?.name === "Scorpion");
+  for (const [first, second, counts] of [[cannonball, spear, false], [spear, cannonball, true]]) {
+    const npc = new core.NPC(scorpion, f.player.getLocation().clone());
+    npc.setRegistered(true); npc.setNeedsPlacement(false);
+    t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+    const hits = [first, second].map((config) => new core.PendingHit(f.player, npc, method, { ...config, damage: npc.getHitpoints() }));
+    for (const hit of hits) core.CombatFactory.executeHit(hit);
+    npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+    assert.equal(npc.getHitpoints(), 0);
+    const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
+    const death = new NPCDeathTask(npc);
+    death.execute(); death.execute();
+    assert.equal(done(f, "defeat-a-scorpion-with-a-mithril-spear"), counts);
+  }
 });
 
 test("conditional kill: the killing blow's spell must be of the element named (Defeat an Imp with an earth spell)", (t) => {

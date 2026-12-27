@@ -355,7 +355,8 @@ test("The Path of Glouphrie: the heavy door stays the map's own, so each player 
     PM.emitPlayerLogin({ player: p, username: p.getUsername() });
     return { p, stage, child };
   });
-  assert.deepEqual((core.ObjectManager.objectsAt(at) ?? []).map((object) => object.getId()), [], "no copy replaces it");
+  // Stage 44's own option-less door (the fight) is that player's alone.
+  assert.deepEqual((core.ObjectManager.objectsAt(at) ?? []).filter((object) => !object.getOwner()).map((object) => object.getId()), [], "no copy replaces it");
   for (const { p, stage, child } of players) {
     assert.equal(MapObjects.getPrivateArea(p, HEAVY_DOOR, at)?.getId(), HEAVY_DOOR, `stage ${stage}`);
     assert.equal(core.ObjectDefinition.forPlayer(HEAVY_DOOR, p).id, child, `stage ${stage}`);

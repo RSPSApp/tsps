@@ -240,8 +240,10 @@ himself.
 
 Pete explains the scenario, lets the player leave (he asks first, if the challenge isn't done) and, once it is done,
 starts the extended training: Kasper fights with a whip, a crossbow and ice barrage, prays against the weapon he sees
-and follows a hard hit with the Voidwaker's special. There his hitpoints are real, and he comes back when beaten. The
-scoreboard calls it "Free for all". The first completion gives 100 blighted vengeance sacks.
+and follows a hard hit with the Voidwaker's special. For each he changes as Pete does in the Penultimate Challenge: two
+ticks before the blow he has half of the new outfit on, a tick before all of it. The cache has the six half-changed ones
+(16998 to 17003, `pvptut_vengeance_extended_npc_more_*_than_*`) beside his four whole ones. There his hitpoints are real,
+and he comes back when beaten. The scoreboard calls it "Free for all". The first completion gives 100 blighted vengeance sacks.
 
 `magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
 
@@ -351,7 +353,8 @@ at 1; Justine and the crate read the same varbit on the server.
   a prayer, that a special which counts always hits for its most, that the player's own blows leave him a hitpoint,
   that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
   only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
-  fights in the extended training.
+  fights in the extended training, with when he changes. A simulated player who answers what he sees one tick late still
+  beat him 265 times in an hour of it and fell twice.
 - How Pete fights, but for what the table and the text above it name as the Wiki's: when he picks which weapon, how
   long he waits between blows, that he does so in his tank gear in the Final, how fast he answers a weapon with a prayer, how often he notices the player's, when and
   what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he

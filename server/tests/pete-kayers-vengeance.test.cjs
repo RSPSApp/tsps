@@ -723,20 +723,30 @@ async function trained(t) {
   return { f, session };
 }
 
-test("in the extended training Kasper fights in three styles, and a hard hit is followed by his special", async (t) => {
+test("in the extended training Kasper fights in three styles, with his special after a hard hit, and changes as Pete does", async (t) => {
   const { f, session } = await trained(t);
   assert.deepEqual([stage(f), session.stage, nameOf(session)], [7, EXTENDED, "Kasper"]);
-  const forms = new Set();
-  let specials = 0;
-  for (let i = 0; i < 400; i++) {
+  const form = (name) => D().getNpcId(`pvptut_vengeance_extended_npc_${name}`);
+  const styles = { whip: "melee", crossbow: "ranged", barrage: "magic" };
+  const names = Object.values(styles);
+  const halves = names.flatMap((most) => names.filter((least) => least !== most).map((least) => form(`more_${most}_than_${least}`)));
+  const worn = [];
+  let last = "melee";
+  for (let i = 0; i < 5000 && new Set(worn).size < 10; i++) {
     heal(f);
-    const { follows } = session.foe;
+    const { foe } = session;
+    const { due } = foe;
+    const next = foe.follows ? "special" : styles[foe.style];
     await tick(f, session);
-    if (follows && !session.foe.follows) specials++;
-    forms.add(session.foe.npc.getId());
+    worn.push(foe.npc.getId());
+    if (foe.due === due) continue;
+    // He struck: his last outfit until three ticks before, half of the new one at two, all of it from one.
+    const melee = next === "special" ? "melee" : next;
+    const half = [melee, "special"].includes(last) ? form(next) : form(`more_${last}_than_${melee}`);
+    assert.deepEqual(worn.slice(-4), [form(last), half, form(next), form(next)], `${last} to ${next}`);
+    last = next;
   }
-  assert.deepEqual([...forms].sort(), ["magic", "ranged", "melee", "special"].map((form) => D().getNpcId(`pvptut_vengeance_extended_npc_${form}`)).sort());
-  assert.ok(specials > 0);
+  assert.deepEqual([...new Set(worn)].sort(), [...halves, ...[...names, "special"].map(form)].sort());
 });
 
 test("there his hitpoints are real: he falls when they are gone, and comes back", async (t) => {

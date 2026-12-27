@@ -52,7 +52,7 @@ function startStage(session, stage) {
 /** The stage's opponent, fresh, against a player with full hitpoints, prayer points and kit. */
 function bringIn(session) {
   if (session.foe) Session.despawn(session, session.foe.npc);
-  session.foe = { npc: Session.opponent(session, stageOf(session).foe, data.arena.opponent), prayer: null, falls: null, down: 0, made: 0, follows: false, landing: null };
+  session.foe = { npc: Session.opponent(session, stageOf(session).foe, data.arena.opponent), prayer: null, falls: null, down: 0, made: 0, follows: false, landing: null, outfit: vengeance.extended.starts };
   sessions.set(session.foe.npc, session);
   session.foe.due = session.tick + vengeance.firstTicks;
   Object.assign(session, { rebound: null, special: null, blow: null });
@@ -132,7 +132,7 @@ function upcoming({ foe }, stage) {
 function fight(session, stage) {
   const { player, foe, pete, tick } = session;
   const attack = upcoming(session, stage);
-  if (attack.form) wear(foe.npc, attack.form);
+  if (attack.outfit) draw(foe, attack.outfit, foe.due - tick);
   const [at, to] = [foe.npc.getLocation(), player.getLocation()];
   if (stage.dare && !Session.nextTo(session, at, to)) {
     if (tick % vengeance.dareEvery === 0) foe.npc.forceChat(stage.dare);
@@ -142,6 +142,17 @@ function fight(session, stage) {
   if (stage.special && attack.heavy && foe.due - tick === vengeance.warnTicks) pete.forceChat(overhead.now);
   const reaches = Blows.closeIn(session, foe.npc, attack, (tile) => pete.getLocation().equals(tile));
   if (tick >= foe.due && reaches) strike(session, stage, attack);
+}
+
+/** Kasper changes for his next blow as Pete does in the Penultimate Challenge: half of it two ticks before, all of it a tick before. */
+function draw(foe, outfit, lead) {
+  const { drawTicks, outfits } = vengeance.extended;
+  if (lead > drawTicks) return;
+  const { form, from } = outfits[outfit];
+  const halfway = lead > 1 ? from[foe.outfit] : null;
+  if (halfway) return wear(foe.npc, halfway);
+  foe.outfit = outfit;
+  wear(foe.npc, form);
 }
 
 function wear(npc, form) {

@@ -63,7 +63,6 @@ function pushHeavyDoor({ player, object, objectId, location }) {
     return;
   }
   player.performAnimation(new Animation(DOOR_PUSH_ANIMATION));
-  player.sendMessage("The doors creak slowly open - you rush through before they close behind you.");
   // Wiki: the northern door gives 0-11 XP (averaging about 3), the southern one 0 or 1.
   const roll = Math.random();
   const xp = objectId === ObjectIdentifiers.HEAVY_DOOR
@@ -71,7 +70,11 @@ function pushHeavyDoor({ player, object, objectId, location }) {
     : (roll < 0.57 ? 1 : 0);
   if (xp > 0) player.getSkillManager().addExperiences(Skill.STRENGTH, xp);
   const east = player.getLocation().getX() <= location.x;
-  Guild.later(player, 1, () => Guild.crossDoor(player, object, Guild.tile(location.x + (east ? 1 : 0), location.y, location.z)));
+  // rsprox_transcripts/226/1698.txt tick 3660 (door 15660): the message comes as the player goes through, a tick after the push.
+  Guild.later(player, 1, () => {
+    player.sendMessage("The door creaks slowly open - you rush through before it closes behind you.");
+    Guild.crossDoor(player, object, Guild.tile(location.x + (east ? 1 : 0), location.y, location.z));
+  });
 }
 
 // --- Putting the shot.
@@ -209,4 +212,4 @@ module.exports = function attachShotPut(pluginApi) {
   api.onItemOnItem("Ashes", "Pestle and mortar", grindAshes);
   api.onItemAction("Ground ashes", { "Dust-hands": dustHands });
 };
-module.exports._test = { throwPower, throwDistance, STYLES, landShot, throwShot, fumble, lanes: () => LANES };
+module.exports._test = { pushHeavyDoor, throwPower, throwDistance, STYLES, landShot, throwShot, fumble, lanes: () => LANES };

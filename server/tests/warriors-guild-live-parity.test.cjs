@@ -335,3 +335,20 @@ test("failures split evenly between the toe and the Ref, and with no Ref about e
   roll = 0.5;
   assert.equal(ShotPut.fumble(f.p, f.lane, style), "ref");
 });
+
+// --- The heavy doors.
+
+test("the heavy door creaks open with live's message as the player goes through, a tick after the push", (t) => {
+  // rsprox_transcripts/226/1698.txt ticks 3659-3660: the push, then the message and the step through door 15660.
+  const DOOR = { x: 2852, y: 3551, z: 1 };
+  core.RegionManager.loadMapFiles(DOOR.x, DOOR.y);
+  const object = core.MapObjects.get(core.ObjectIdentifiers.HEAVY_DOOR_3, new core.Location(DOOR.x, DOOR.y, DOOR.z), null);
+  assert.ok(object, "door 15660 is on the map");
+  const { p, sent } = actor(t, DOOR.x, DOOR.y, DOOR.z);
+  p.getSkillManager().setMaxLevels(core.Skill.STRENGTH, 70);
+  p.getSkillManager().setCurrentLevel(core.Skill.STRENGTH, 70, false);
+  ShotPut.pushHeavyDoor({ player: p, object, objectId: core.ObjectIdentifiers.HEAVY_DOOR_3, location: DOOR });
+  assert.deepEqual(sent.messages, [], "nothing on the push's own tick");
+  advance(2);
+  assert.deepEqual(sent.messages, ["The door creaks slowly open - you rush through before it closes behind you."]);
+});

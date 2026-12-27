@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/poh-direct-portal-flow: Direct-portal on the portal chamber's teleport focus follows rsprox 2852 (rev 230, world 367). It opens the message box about runes for 100 castings, then \"Redirect which portal?\" naming each portal by its destination (or Nowhere) with Cancel, then the destination menu (187) in live's order. Picking the current destination answers \"That portal already leads there.\" in a box, and any other pick directs the portal at once: the runes, the Magic XP, human_use_scrying_pool with the portal's shrink and synth 967, then the new portal and synth 968 two ticks later. Before, it asked \"Which portal?\", paged the destinations in chat menus without the current one, listed the runes and asked Yes/No. Not covered: Weiss, live's 19th row, which no spell here directs. Verification: see PR. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Portals.Construction.js",
+    "server/tests/ape-poh-configuration.test.cjs"
+  ]
+}

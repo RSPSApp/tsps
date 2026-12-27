@@ -28,6 +28,9 @@
  * tick. A new NPC's first line comes at a random point of one gap, so a field of sheep does not
  * bleat in unison. An NPC talking to or fighting a player, or dying, waits BUSY_RETRY_TICKS; one
  * whose lines go with a fight speaks only while it fights another NPC.
+ *
+ * Each line is announced as `npc:chatter` { npc, text }, for content that acts on it: a sheep of Sheep Herder turns
+ * for home on its "Baa".
  * Docs: docs/npc-chatter.md.
  */
 const fs = require("fs");
@@ -47,6 +50,7 @@ const BUSY_RETRY_TICKS = 5;
 const GAP_QUANTILES = [0.05, 0.25, 0.5, 0.75, 0.95];
 
 let core = null;
+let api = null;
 /** Npc id -> { lines, units, totalWeight, gap, phraseGap, order, fighting }. */
 const chatterById = new Map();
 /** Chatter NPCs currently scheduled. */
@@ -168,7 +172,8 @@ function load(definitions) {
 }
 
 function start(pluginApi) {
-  core = pluginApi.core;
+  api = pluginApi;
+  core = api.core;
   load(readDefinitions());
   core.TaskManager.submit(new (class NpcChatterTask extends core.Task {
     constructor() {
@@ -292,6 +297,7 @@ function say(npc, line) {
       soundId: gesture.sound.id, x: at.getX(), y: at.getY(), level: at.getZ(), radius: gesture.sound.range, source: npc,
     });
   }
+  api?.emitCustomEvent("npc:chatter", { npc, text: line.text });
 }
 
 function tick(now) {

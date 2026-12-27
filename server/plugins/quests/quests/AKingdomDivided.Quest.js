@@ -17,7 +17,8 @@
  *   11 told Fullore about the Deeper Lode
  *   12 Fuggy names Veos' ship
  *   18 the Judge of Yama fight (re-entry portal live at 18)
- *   24 Judge defeated; Fullore outside Kourend Castle
+ *   22 Judge defeated; the meeting with Councillor Andrews plays (a meeting cut short plays again on talking to Fullore)
+ *   24 the meeting seen to its end; Fullore outside Kourend Castle
  *   25 spoke Fullore outside; find Martin
  *   30 Library Historical Archive (Istoria distracted 30-32)
  *   34 Rose's diary taken (display empty 34-35)
@@ -184,6 +185,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_FULLORE_KINGSTOWN = 11;
   const STAGE_FUGGY = 12;
   const STAGE_JUDGE = 18;
+  // The Judge is dead, the meeting with Councillor Andrews not yet seen through: 22 as it starts, 24 as it ends
+  // (9405d683 ticks 4181 and 4298). A meeting cut short (logout, death, teleport) plays again from here.
+  const STAGE_JUDGE_KILLED = 22;
   const STAGE_JUDGE_DEAD = 24;
   const STAGE_FULLORE_OUTSIDE = 25;
   const STAGE_ARCHIVE = 30;
@@ -1237,6 +1241,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
         returnToFullore(player, false);
         return true;
       }
+      // Ours: a meeting with Councillor Andrews cut short plays again from talking to her (the journal sends the
+      // player to her outside the castle).
+      if (stage === STAGE_JUDGE_KILLED && !Scenes.get(player)) {
+        event.handled = true;
+        beginAndrews(player);
+        return true;
+      }
       const variant = fulloreVariant(player, npcId);
       if (!variant) return false;
       event.handled = true;
@@ -1677,6 +1688,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function finishCutscene(player, scene, exitTile, { cycles = 50 } = {}) {
     if (!scene || Scenes.get(player) !== scene || scene.data.done) return;
     scene.data.done = true;
+    // The meeting seen to its end is what moves the quest on (9405d683 tick 4298).
+    if (scene.name === ANDREWS_SCENE && stageOf(player) === STAGE_JUDGE_KILLED) quest.setStage(player, STAGE_JUDGE_DEAD);
     if (!exitTile) {
       Scenes.end(player, false);
       return;
@@ -2608,7 +2621,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     // (rsprox.com 832babad1e2b4c2d95c87d16d32050e7); he is back at the castle as the Judge dies (9405d6837b8244138374f753124a1f84 tick 4179).
     const tomasAfterQueen = queenStage >= QUEEN_OF_THIEVES_COMPLETE_STAGE ? 1 : 0;
     const misled = stage > STAGE_HOUSE || countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1;
-    const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_JUDGE_DEAD ? 0 : tomasAfterQueen;
+    const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_JUDGE_KILLED ? 0 : tomasAfterQueen;
     sender.sendVarbit(VARBIT_TOMAS_LOCATION, tomas);
     sender.sendVarbit(VARBIT_TOMAS_LIE, misled ? 1 : 0);
     sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || inspectedReceipt(player) ? 1 : 0);
@@ -2626,8 +2639,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const stage = stageOf(killer);
     switch (event.npcId) {
       case JUDGE_OF_YAMA_NPC_ID:
-        if (stage >= STAGE_JUDGE && stage < STAGE_JUDGE_DEAD) {
-          quest.setStage(killer, STAGE_JUDGE_DEAD);
+        if (stage >= STAGE_JUDGE && stage < STAGE_JUDGE_KILLED) {
+          quest.setStage(killer, STAGE_JUDGE_KILLED);
           killer.getPacketSender().sendVarbit(VARBIT_DEMON_FOUND, 1);
           // The kill counts for a player dying with him, or gone by now; their own way out stays theirs.
           if (!judgeFight.standing(killer, event.npc)) return;
@@ -3497,7 +3510,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should speak to <col=800000>Martin Holt</col> at Kourend Castle.",
       ];
     }
-    if (stage >= STAGE_JUDGE_DEAD) {
+    if (stage >= STAGE_JUDGE_KILLED) {
       return [
         "<str>Hughes summoned the Judge of Yama, who killed her, and I</str>",
         "<str>defeated it on the Port Piscarilius docks.</str>",

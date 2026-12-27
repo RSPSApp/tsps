@@ -405,7 +405,7 @@ test("killed: the boss bar empties, the fires go, and the meeting with Councillo
   const killed = f.tick - f.start;
   assert.equal(varbit(f, HUD_HP), 0);
   assert.ok(sounds(f, 4997).length > 0, "his own hurt sound");
-  until(f, () => h.stage(f) === 24, 8, "stage 24");
+  until(f, () => h.stage(f) === 22, 8, "stage 22: the Judge is dead, the meeting to come");
   assert.equal(f.judgeAnimations.find(([, id]) => id === 9042)[0], killed + 1);
   assert.equal(f.tick - f.start, killed + 5, "recorded: 4 ticks after the death animation");
   const dark = f.tick;
@@ -490,7 +490,7 @@ for (const before of [0, 1, 2, 3, 4]) {
     process_(f, 6);
     gone(f, when);
     assert.deepEqual(real(f), spawn, "and not moved again");
-    assert.equal(h.stage(f), 24);
+    assert.equal(h.stage(f), 22, "the kill counts; the meeting is still to come");
     assert.equal(varbit(f, HUD_BOSS), 0);
   });
 }
@@ -508,7 +508,7 @@ test("a teleport out while he dies: the kill counts, and the player stays where 
   const at = real(f);
   process_(f, 8);
   gone(f, "teleported as he died");
-  assert.equal(h.stage(f), 24);
+  assert.equal(h.stage(f), 22, "the kill counts; the meeting is still to come");
   assert.deepEqual(real(f), at);
 });
 
@@ -654,7 +654,7 @@ test("dead, logged out or him killed before the throw lands: no throw", async (t
   strike(won, 5);
   process_(won);
   assert.deepEqual(tileOf(won), [1662, 5919]);
-  until(won, () => h.stage(won) === 24, 8, "the kill counts");
+  until(won, () => h.stage(won) === 22, 8, "the kill counts");
   process_(won, 2);
   assert.deepEqual(real(won), MEETING);
 });

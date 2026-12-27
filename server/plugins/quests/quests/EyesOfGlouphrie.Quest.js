@@ -1300,9 +1300,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     }
     if (ids.has(GROUND_MUD_RUNES_ITEM_ID) && ids.has(BUCKET_OF_SAP_ITEM_ID)) {
       event.handled = true;
-      player.getInventory().deleteNumber(GROUND_MUD_RUNES_ITEM_ID, 1);
-      player.getInventory().deleteNumber(BUCKET_OF_SAP_ITEM_ID, 1);
-      intoSlot(player.getInventory(), usedItemId === BUCKET_OF_SAP_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot, MAGIC_GLUE_ITEM_ID);
+      const inventory = player.getInventory();
+      const { usedItemSlot, usedWithItemSlot } = event;
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId || inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      inventory.deleteAtSlot(usedItemSlot, 1, false);
+      inventory.deleteAtSlot(usedWithItemSlot, 1, false);
+      // The lower ingredient slot holds the glue in both layouts (0854cee5 t2031, dcbee996 t1590).
+      intoSlot(inventory, Math.min(usedItemSlot, usedWithItemSlot), MAGIC_GLUE_ITEM_ID);
       player.getPacketSender().sendSound(MIX_SOUND, 1, 0);
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_MAKE_GLUE);
     }

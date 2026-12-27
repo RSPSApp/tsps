@@ -25,6 +25,8 @@
  */
 const PLANE = 0;
 
+/** The recorded chathead animation of each line (Gujuo's parting lines are shown from here). */
+const LINES = require("./data/lines.json").lines;
 const SEQ = Object.freeze({
   MAPPING: 909, // human_mapping
   MACHETE: 910, // human_machette_chop
@@ -94,7 +96,7 @@ const TEXT = Object.freeze({
     "Ouch! The mosquitoes are biting! I'm going for a<br>swim...", // t1764
     "I must go and hunt now, Bwana...", // t1838, t6144
     "I have work to do Bwana, best of luck on your quest...", // t3930, t8176
-    "I have to collect herbs now, Bwana...", // Wiki: Transcript
+    "I have to collect herbs now, Bwana...", // e3c9417b t2796
     "I must check in on my people... these are dangerous times.", // Wiki: Transcript
   ],
 
@@ -565,7 +567,7 @@ function register(api, common) {
     if (silent) return;
     common.message(player, TEXT.GUJUO_GONE);
     const text = line ?? TEXT.GUJUO_LEAVING[Math.floor(Math.random() * TEXT.GUJUO_LEAVING.length)];
-    common.chain(player, [{ npc: NPC.GUJUO, text }]);
+    common.chain(player, [{ npc: NPC.GUJUO, text, expression: LINES[`Gujuo|${text.replace(/<br>/g, " ")}`] }]);
   }
 
   // ---- the cave entrance ----------------------------------------------------------------------------

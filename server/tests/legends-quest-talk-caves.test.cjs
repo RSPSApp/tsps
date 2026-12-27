@@ -580,10 +580,11 @@ test("the glowing dagger, worn or in the pack, goes as Nezikchened comes, on Con
     const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER, items: how === "worn" ? [] : [ITEM.GLOWING_DAGGER], attributes: { [ATTR.VIYELDI]: 1 } });
     if (how === "worn") wield(f, ITEM.GLOWING_DAGGER);
     const held = () => worn(f) === ITEM.GLOWING_DAGGER || L.count(f, ITEM.GLOWING_DAGGER) === 1;
-    L.talk.echned(f.player, npc);
-    h.tick(f);
-    assert.equal(h.shown(f)?.text, "Aha, I see you have completed your task. I'll take that dagger from you now.", how);
+    await h.talk(f, npc);
+    // e3c9417b t1342/1352 and fa746e61 t7181/7193.
+    L.checkHead(f, "Echned Zekin", "Aha, I see you have completed your task. I'll take that dagger from you now.", 589);
     await L.until(f, "Ahhhhh, yes...");
+    L.checkHead(f, "Echned Zekin", "Ahhhhh, yes... I feel my power returning. Now, to deal with thee...", 589);
     assert.ok(held(), `${how}: past the box that says he takes it`);
     const from = L.messages(f).length;
     await h.continueLine(f);

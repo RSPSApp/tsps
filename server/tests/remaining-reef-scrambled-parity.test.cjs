@@ -117,6 +117,7 @@ function player() {
     getPrayerActive: () => new Array(30).fill(false), getQuickPrayers: () => ({ checkActive: noop }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; log.push(['blocked', value, worldTick]); return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; log.push(['walk', to, worldTick]); return this; }, isBlockMovement: () => Boolean(p.blocked) }),
     setWalkOnly: (source, value) => log.push(['walkOnly', source, value, worldTick]),
+    isRunningReturn: () => Boolean(p.running), setRunning: value => { p.running = value; return p; },
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -580,11 +581,15 @@ test('Red Reef dives at 30, repairs through 32/34/36, surfaces at 38 and finishe
     worn.add(I.DEEP_SEA_HELMET_4); worn.add(I.DEEP_SEA_APPARATUS_4);
     h.talk(p, N.SPENCER_BRENTWOOD);
     h.continueToMenu(p);
+    p.running = true;
     h.choose(p, "Let's go.");
     h.drive(p, () => p.getLocation().getY() === 8922);
     assert.equal(h.quest.getStage(p), 30, 'the dive itself changes nothing (trr stays 30 until tick 1890)');
     assert.equal(p.varbits.get(19526), 1, 'the dive publishes player_diving');
     assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2837, 8922], 'the dive lands on the captured player tile');
+    // The_Red_Reef capture tick 1821: option_run 1->0 in the same tick as player_diving 0->1.
+    assert.equal(p.running, false, 'the dive turns run off');
+    assert.ok(p.log.some(([key]) => key === 'sendRunStatus'), 'the orb is sent off at the dive');
     const first = h.npcs.find(npc => npc.id === 15018 && !npc.removed);
     assert.deepEqual([first?.x, first?.y, first?.z], [2836, 8922, 1], 'Spencer is beside the player');
     const unequip = { player: p, item: { getId: () => I.DEEP_SEA_HELMET_4 }, allow: null };
@@ -684,7 +689,7 @@ test('Red Reef journal is the recorded page at 40 and crosses out the recorded h
 
 test('Red Reef seabed refuses the run orb with the recorded line; ashore it is left alone', () => {
   const h = harness('RedReef'), p = player();
-  // The_Red_Reef capture tick 1946-1947: the run orb on the seabed at 2846,8940,1.
+  // The_Red_Reef capture (rev 241, live world 425): orb click at tick 1946 at 2846,8940,1, the line at tick 1947.
   p.moveTo(new core.Location(2846, 8940, 1));
   const on = { player: p, varpId: 173, value: 1, handled: false };
   h.emit('player:varp-transmit', on);

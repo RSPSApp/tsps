@@ -848,6 +848,37 @@ test("A Long Trip: a point drained on the thrall's own tick is not part of its c
   assert.equal(failures(client, "A Long Trip").length, 1);
 });
 
+// ------------------------------------------------------------------ thralls
+
+for (const [kind, factor] of [["ghost", 2], ["skeleton", 1], ["zombie", 1]]) {
+  test(`a greater ${kind} thrall's hits come off her shield and charge a totem${factor > 1 ? " twice as fast" : ""}`, (t) => {
+    const scene = dreamOf(t);
+    const [client] = scene.clients, { player } = client, { fight } = scene;
+    scene.wake();
+    player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevel(core.Skill.MAGIC, 99, false);
+    player.setSpellbook(MagicSpellbook.ARCEUUS);
+    const { ItemIdentifiers, Item } = core;
+    for (const [name, amount] of [["BOOK_OF_THE_DEAD", 1], ["BLOOD_RUNE", 100], ["FIRE_RUNE", 100], ["EARTH_RUNE", 100], ["AIR_RUNE", 100], ["MIND_RUNE", 100], ["COSMIC_RUNE", 100]]) {
+      player.getInventory().addItem(new Item(ItemIdentifiers[name], amount));
+    }
+    assert.ok(ArceuusSpells.handleSpell(player, `resurrect greater ${kind}`));
+    scene.run(6);
+    const hits = t.mock.method(core.Misc, "getRandom", () => 3);
+    /** The thrall's first hit on `npc`, which its owner keeps hitting for nothing. */
+    const thrallHit = (npc, value) => {
+      const before = value();
+      scene.until(() => value() !== before, () => strike(client, npc, 0), 40);
+      return Math.abs(value() - before);
+    };
+    assert.equal(thrallHit(fight.boss, () => fight.shield), 3, "her shield");
+    assert.equal(fight.contribution.get(player).shield, 3, "it is their damage");
+    scene.until(() => fight.stage === "totems", () => fight.stage === "shield" && strike(client, fight.boss, 500));
+    const [totem] = fight.totems;
+    assert.equal(thrallHit(totem.npc, () => totem.charge), 3 * factor, "a totem");
+    hits.mock.restore();
+  });
+}
+
 // ------------------------------------------------------------------ Terrible Parent
 
 /** A weakened parasite heals her `heals` times, `amount` at a time, on a shield with `missing` gone. */

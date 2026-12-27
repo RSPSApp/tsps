@@ -166,10 +166,29 @@ class CombatArceuusEffectSpell extends CombatEffectSpell {
     }
 }
 
-/** Wiki: Dark Lure has a 10.2-second cooldown. */
+/** The tick the lure on an NPC ends (ArceuusSpells.DARK_LURE_UNTIL). */
+const DARK_LURE_UNTIL = "arceuus:dark-lure-until";
+
+/** Wiki: Dark Lure has a 10.2-second cooldown, and can't be cast on a monster again while it is active on it. */
 class DarkLureSpell extends CombatArceuusEffectSpell {
     protected getCastCooldown() {
         return { attribute: "arceuus:dark-lure-cooldown", duration: 10_200 };
+    }
+
+    public canCastOnTarget(cast: Mobile, target: Mobile): boolean {
+        if (!cast.isPlayer()) return true;
+        const player = cast.getAsPlayer();
+        const now = World.getProcessCycle();
+        if (Number(player.getAttribute(this.getCastCooldown().attribute) ?? 0) > now) {
+            // rsprox 227/00137 and 227/01791: a second cast too soon.
+            player.sendMessage("You can only cast Dark Lure every 10 seconds.");
+            return false;
+        }
+        if (Number(target.getAttribute(DARK_LURE_UNTIL) ?? 0) > now) {
+            player.sendMessage("Dark Lure is already active on this target."); // TSPS wording: no recording shows this refusal.
+            return false;
+        }
+        return true;
     }
 }
 
@@ -1630,7 +1649,7 @@ export class CombatSpells {
             if (!target.isNpc()) return;
             target.getMovementQueue().reset();
             // Wiki (Dark Lure): it "remains active on monsters for 61.2 seconds", 102 ticks.
-            target.setAttribute("arceuus:dark-lure-until", World.getProcessCycle() + 102);
+            target.setAttribute(DARK_LURE_UNTIL, World.getProcessCycle() + 102);
             target.getCombat().attack(_cast);
         },
     });

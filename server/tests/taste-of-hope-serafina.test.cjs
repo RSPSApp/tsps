@@ -15,10 +15,22 @@ function actor(t, potion) {
   return f;
 }
 
-async function pour(f, itemId) {
+async function ask(f, itemId) {
   await h.dispatch(f, { type: "item_on_object", objectId: DOOR, x: 3596, y: 9680,
     itemId, slot: 3, widgetId: h.core.Inventory.INTERFACE_ID });
   h.ticks(f, 3);
+  assert.equal(f.player.getInventory().get(3).getId(), itemId);
+  if (itemId === WATER_POTION) {
+    assert.equal(h.shown(f).text, "You try to open the door but it is locked. There's a small slot next to the door that looks like something could be poured into it. There's also a small inscription on the door that reads: 'Blood is the price of victory.'");
+    assert.equal(f.player.getPacketSender().getVarbit(6396), 81);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(h.shown(f), { who: "menu", title: "Pour the potion into the slot?", text: "Yes.|No." });
+}
+
+async function pour(f, itemId) {
+  await ask(f, itemId);
+  await h.choose(f, "Yes.");
 }
 
 test("the failed potion supplies the vial for Safalaan's blood", async (t) => {
@@ -56,4 +68,27 @@ test("pouring a second potion with a full inventory leaves the earlier copy alon
   assert.equal(inventory.get(0).getId(), WATER_POTION);
   assert.equal(inventory.get(3).getId(), EMPTY);
   assert.equal(inventory.getFreeSlots(), 0);
+});
+
+test("declining the pour keeps the potion and allows a retry after reading the inscription", async (t) => {
+  const f = actor(t, WATER_POTION);
+  await ask(f, WATER_POTION);
+  await h.choose(f, "No.");
+  assert.equal(f.player.getInventory().get(3).getId(), WATER_POTION);
+  assert.equal(f.player.getPacketSender().getVarbit(6396), 81);
+  await pour(f, WATER_POTION);
+  assert.equal(f.player.getPacketSender().getVarbit(6396), 82);
+});
+
+test("confirming after moving the blood potion leaves the door locked and both items intact", async (t) => {
+  const f = actor(t, BLOOD_POTION);
+  await ask(f, BLOOD_POTION);
+  const inventory = f.player.getInventory();
+  const before = f.player.getPacketSender().getVarbit(6396);
+  inventory.setItem(4, inventory.get(3));
+  inventory.setItem(3, new h.core.Item(WATER_POTION, 1));
+  await h.choose(f, "Yes.");
+  assert.equal(inventory.get(3).getId(), WATER_POTION);
+  assert.equal(inventory.get(4).getId(), BLOOD_POTION);
+  assert.equal(f.player.getPacketSender().getVarbit(6396), before);
 });

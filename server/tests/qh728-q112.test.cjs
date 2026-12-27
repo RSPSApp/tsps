@@ -7,6 +7,7 @@ const { test, before } = require('node:test');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
+const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
@@ -598,7 +599,13 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   combine(ITEM.HERB, ITEM.VIAL_OF_WATER);
   combine(ITEM.PESTLE, ITEM.MEAT);
   combine(ITEM.CRUSHED_MEAT, ITEM.UNFINISHED_POTION);
+  const doorDialogue = new DialogueManager(p);
+  const previousManager = p.getDialogueManager;
+  p.getDialogueManager = () => doorDialogue;
   itemOnObject(ITEM.POTION, OBJ.DOOR);
+  assert.equal(lastWire(), 81);
+  doorDialogue.advance(); // Continue past the inscription. The harness accepts Yes.
+  p.getDialogueManager = previousManager;
   assert.equal(p.items.get(ITEM.POTION) ?? 0, 0, 'first potion is consumed on the door');
   assert.equal(lastWire(), 82, 'the first potion check immediately moves the wire to blood ingredients');
 

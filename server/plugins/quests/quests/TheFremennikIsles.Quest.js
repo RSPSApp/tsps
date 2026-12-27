@@ -216,6 +216,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const COINS = ItemIdentifiers.COINS; // 995
   const CABBAGE = ItemIdentifiers.CABBAGE; // 1965
   const NEEDLE = ItemIdentifiers.NEEDLE; // 1733
+  const NEEDLES = [NEEDLE, ItemIdentifiers.COSTUME_NEEDLE];
   const THREAD = ItemIdentifiers.THREAD; // 1734
   const HAMMER = ItemIdentifiers.HAMMER; // 2347
   const BRONZE_NAILS = ItemIdentifiers.BRONZE_NAILS; // 4819
@@ -425,10 +426,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return quest.getStage(player);
   }
 
-  /** Wiki (Yak-hide armour (top) and (legs)): both are boostable, so the higher of base and current Crafting counts. */
+  /** Wiki (Yak-hide armour (top) and (legs)): both are boostable, so the current Crafting level counts, as for all sewing. */
   function yakHideCraftingLevel(player) {
-    const skills = player.getSkillManager();
-    return Math.max(skills.getMaxLevel(Skill.CRAFTING), skills.getCurrentLevel(Skill.CRAFTING));
+    const request = { player, skill: Skill.CRAFTING, boost: 0 };
+    api.emitCustomEvent("skills:level-boost", request);
+    return player.getSkillManager().getCurrentLevel(Skill.CRAFTING) + Math.max(0, request.boost | 0);
   }
 
   /** Wiki: either piece gives 32 Crafting experience. */
@@ -2000,44 +2002,40 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     play(player, npcId, "starting-off-tuna-delivery-giving-tuna-to-hrafn-directly-when-given-raw-tuna");
   }
 
+  /** The yak-hide pieces in the menu's order (rsprox 227/90 tick 9167); sewn as leather by Leather.Crafting.js. */
+  const YAK_HIDE_PIECES = [
+    { itemId: YAK_HIDE_LEGS, needs: [[CURED_YAK_HIDE, 1]], level: 43, xp: YAK_HIDE_ARMOUR_XP, made: "yak-hide leg armour", label: "Yak hide leg armour" },
+    { itemId: YAK_HIDE_BODY, needs: [[CURED_YAK_HIDE, 2]], level: 46, xp: YAK_HIDE_ARMOUR_XP, made: "yak-hide body armour", label: "Yak hide body armour" },
+  ];
+
+  /** A needle on yak-hide: the make menu, or one of the transcript's refusals. Before the decree it is any other pair. */
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
-    const pair = new Set([usedItemId, usedWithItemId]);
-    if (!pair.has(NEEDLE) || !pair.has(CURED_YAK_HIDE)) return;
+    const hideOnNeedle = NEEDLES.includes(usedWithItemId);
+    const [hideId, needleId] = hideOnNeedle ? [usedItemId, usedWithItemId] : [usedWithItemId, usedItemId];
+    if (!NEEDLES.includes(needleId) || (hideId !== CURED_YAK_HIDE && hideId !== YAK_HIDE)) return;
     if (stageOf(player) < STAGE_DECREE_DELIVERED) return;
     event.handled = true;
-    const crafting = yakHideCraftingLevel(player);
-    const legsCrafting = crafting;
-    if (!hasItem(player, THREAD)) {
+    if (hideId === YAK_HIDE) {
+      player.sendMessage(hideOnNeedle ? "You must cure this hide before you may fashion it into armour." : "You need to cure this hide first.");
+      return;
+    }
+    if (needleId === NEEDLE && !hasItem(player, THREAD)) {
       player.sendMessage("You need some thread to make armour from yak hide.");
       return;
     }
-    if (crafting < 46 && legsCrafting < 43) {
+    if (yakHideCraftingLevel(player) < 43) {
       player.sendMessage("You need a Crafting level of 43 to make armour from yak hide.");
       return;
     }
-    const hides = player.getInventory().getAmount(CURED_YAK_HIDE);
-    if (hides >= 2 && !hasItem(player, YAK_HIDE_BODY) && crafting >= 46) {
-      player.getInventory().deleteNumber(CURED_YAK_HIDE, 2);
-      player.getInventory().deleteNumber(THREAD, 1);
-      player.getInventory().adds(YAK_HIDE_BODY, 1);
-      player.getSkillManager().addExperiences(Skill.CRAFTING, YAK_HIDE_ARMOUR_XP);
-      player.sendMessage("You make yak-hide body armour.");
-      return;
-    }
-    if (!hasItem(player, YAK_HIDE_LEGS) && legsCrafting >= 43) {
-      player.getInventory().deleteNumber(CURED_YAK_HIDE, 1);
-      player.getInventory().deleteNumber(THREAD, 1);
-      player.getInventory().adds(YAK_HIDE_LEGS, 1);
-      player.getSkillManager().addExperiences(Skill.CRAFTING, YAK_HIDE_ARMOUR_XP);
-      player.sendMessage("You make yak-hide leg armour.");
-      return;
-    }
-    player.sendMessage(
-      hides < 2
-        ? "You need 2 pieces of cured yak hide to make yak-hide body armour."
-        : "You need a Crafting level of 46 to make yak-hide body armour."
-    );
+    api.emitCustomEvent("crafting:sew-menu", {
+      player, needleId, recipes: YAK_HIDE_PIECES, maxAmount: player.getInventory().getAmount(CURED_YAK_HIDE),
+      refuse: ({ itemId, level }) => {
+        if (itemId !== YAK_HIDE_BODY) return null;
+        if (yakHideCraftingLevel(player) < level) return "You need a Crafting level of 46 to make yak-hide body armour.";
+        return hasItem(player, CURED_YAK_HIDE, 2) ? null : "You need 2 pieces of cured yak hide to make yak-hide body armour.";
+      },
+    });
   }
 
   function handleItemAction(event) {

@@ -1,0 +1,18 @@
+{
+  "id": "gauntlet_solo",
+  "name": "Gauntlet solo",
+  "description": "One bot playing the Gauntlet run after run: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "gauntlet"
+    ]
+  },
+  "rows": [
+    {
+      "script": "gauntlet",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

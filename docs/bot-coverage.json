@@ -1145,7 +1145,18 @@
       "covers": [
         "Minigames/Temple Trekking"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/temple_trekking_solo.json",
+        "server/plugins/bots/plans/default/default-temple_trekking.json"
+      ],
+      "tests": [
+        "server/tests/temple-trekking-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "TrekBot escorted Dalcian Fang along the slow route through Mort Myre to Paterdomus, played the events on the way and was paid: \"You gain Mining tome x 1\"."
+      }
     },
     {
       "id": "tzhaar-fight-cave",
@@ -1535,7 +1546,19 @@
       "covers": [
         "Minigames/The Gauntlet"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gauntlet_solo.json",
+        "server/plugins/bots/plans/default/default-gauntlet.json"
+      ],
+      "tests": [
+        "server/tests/gauntlet-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "On the worktree server a gauntlet_solo bot prepared in the maze (full crystal armour, bow and staff, 18 fish), beat the Crystalline Hunllef (\"Challenge duration: 9:00.60\") and took 7 crystal shards, 147 death runes and 136 nature runes from the reward chest."
+      },
+      "notes": "Normal Gauntlet only. The Corrupted Gauntlet was tried and is not offered: 0 of 9 full runs and 1 of 4 fights with full attuned gear were won; it needs perfected weapons."
     },
     {
       "id": "the-mess",

@@ -1,0 +1,43 @@
+{
+  "id": "default-gauntlet",
+  "name": "The Gauntlet (default setup)",
+  "description": "A player who can enter the Gauntlet: high combat levels, and nothing carried, for the maze gives everything.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "gauntlet"
+    ]
+  },
+  "rows": [
+    {
+      "script": "gauntlet",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "attack": 90,
+          "strength": 90,
+          "defence": 90,
+          "hitpoints": 90,
+          "ranged": 92,
+          "magic": 92,
+          "prayer": 77,
+          "cooking": 80,
+          "herblore": 80,
+          "crafting": 80,
+          "smithing": 80,
+          "mining": 80,
+          "woodcutting": 80,
+          "fishing": 80,
+          "farming": 75,
+          "agility": 80,
+          "construction": 75,
+          "hunter": 75
+        },
+        "quests": {
+          "all": "complete"
+        }
+      }
+    }
+  ]
+}

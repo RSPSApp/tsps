@@ -106,7 +106,7 @@ async function enter({ key, stage, at, items = {}, levels = [], attributes = {} 
 }
 
 const useOnLoc = ({ player }, itemId, objectId, [x, y, z = 0]) => PM.emitItemOnObject({
-  player, itemId, itemSlot: 0, item: new core.Item(itemId, 1), objectId,
+  player, itemId, itemSlot: player.getInventory().getSlotForItemId(itemId), item: new core.Item(itemId, 1), objectId,
   object: new core.GameObject(objectId, new core.Location(x, y, z), 10, 0, null), location: { x, y, z }, handled: false,
 });
 const clickLoc = ({ player }, objectId, [x, y, z = 0]) => PM.emitObjectInteraction({
@@ -208,7 +208,7 @@ const STEPS = {
     actor: () => ({ key: "gertrudes_cat", stage: 2, at: [3309, 3510, 1], items: { [I.BUCKET_OF_MILK]: 1 } }),
     start: (client) => {
       const target = place(FLUFFS, [3310, 3510, 1]);
-      PM.emitItemOnNpc({ player: client.player, itemId: I.BUCKET_OF_MILK, itemSlot: 0, item: new core.Item(I.BUCKET_OF_MILK, 1), target, npc: target, npcId: FLUFFS, definition: target.getDefinition(), handled: false });
+      PM.emitItemOnNpc({ player: client.player, itemId: I.BUCKET_OF_MILK, slot: client.player.getInventory().getSlotForItemId(I.BUCKET_OF_MILK), item: new core.Item(I.BUCKET_OF_MILK, 1), target, npc: target, npcId: FLUFFS, definition: target.getDefinition(), handled: false });
       assert.deepEqual([count(client.player, I.BUCKET_OF_MILK), quest("gertrudes_cat").getStage(client.player)], [0, 2]);
     },
     saved: (player) => assert.deepEqual([count(player, I.BUCKET), quest("gertrudes_cat").getStage(player)], [1, 3]),

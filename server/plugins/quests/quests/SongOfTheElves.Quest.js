@@ -3067,6 +3067,9 @@ module.exports = function registerSongOfTheElves(api) {
     show: (player) => player.getPacketSender().sendVarbit(9016, preparationProgress(player)),
     talk: (player, variant) => startTranscript(api, player, NpcIdentifiers.ELENA_3, PAGE, variant),
   });
+  const inversionPotion = require("../songoftheelves/InversionPotion.SongOfTheElves")(api, {
+    inChapter: (player) => currentChapter(player) === 11,
+  });
   function randomizeFallsOrder(player) {
     const order=PILLAR_ITEMS.map((_,i)=>i);
     for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
@@ -4134,31 +4137,7 @@ module.exports = function registerSongOfTheElves(api) {
   function handleItemOnItem(event) {
     if (!event?.player || quest.getStage(event.player) < 20 || quest.isComplete(event.player)) return;
     const pair = [event.usedItemId, event.usedWithItemId];
-    const inventory = event.player.getInventory();
-    const hasPair = (first, second) => pair.includes(first) && pair.includes(second);
-    if (hasPair(ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.CRYSTAL_5) && currentChapter(event.player) === 11) {
-      event.handled = true;
-      inventory.deleteNumber(ItemIdentifiers.CRYSTAL_5, 1);
-      inventory.adds(ItemIdentifiers.CRYSTAL_DUST, 1);
-      event.player.sendMessage("You grind the old crystal into crystal dust.");
-      return;
-    }
-    if (hasPair(ItemIdentifiers.ELDER_CADANTINE, ItemIdentifiers.VIAL_OF_WATER) && currentChapter(event.player) === 11) {
-      event.handled = true;
-      inventory.deleteNumber(ItemIdentifiers.ELDER_CADANTINE, 1);
-      inventory.deleteNumber(ItemIdentifiers.VIAL_OF_WATER, 1);
-      inventory.adds(ItemIdentifiers.ELDER_CADANTINE_POTION_UNF_, 1);
-      event.player.sendMessage("You add the elder cadantine to the vial of water.");
-      return;
-    }
-    if (hasPair(ItemIdentifiers.CRYSTAL_DUST, ItemIdentifiers.ELDER_CADANTINE_POTION_UNF_) && currentChapter(event.player) === 11) {
-      event.handled = true;
-      inventory.deleteNumber(ItemIdentifiers.CRYSTAL_DUST, 1);
-      inventory.deleteNumber(ItemIdentifiers.ELDER_CADANTINE_POTION_UNF_, 1);
-      inventory.adds(ItemIdentifiers.INVERSION_POTION, 1);
-      event.player.sendMessage("You mix the crystal dust into the unfinished potion, making an inversion potion.");
-      return;
-    }
+    if (inversionPotion.useItems(event)) return;
     const isHelm = pair.includes(DISGUISE.RED_DYE) && pair.includes(DISGUISE.STEEL_HELM);
     const isBody = pair.includes(DISGUISE.TABARD) && pair.includes(DISGUISE.STEEL_BODY);
     if (!isHelm && !isBody) return;

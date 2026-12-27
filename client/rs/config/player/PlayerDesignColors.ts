@@ -22,7 +22,7 @@ export const PLAYER_BODY_RECOLOR_TO_1: readonly (readonly number[])[] = [
         -14010,
     ],
     [4626, 11146, 6439, 12, 4758, 10270],
-    [4550, 4537, 5681, 5673, 5790, 6806, 8076, 4574, 17050, 0, 127, -31821, -17991],
+    [4550, 4537, 5681, 5673, 5790, 6806, 8076, 4574, 17050, 0, 127, -31821, -17991, 918],
 ] as const;
 
 export const PLAYER_BODY_RECOLOR_FROM_2: readonly number[] = [-10304, 9104, -1, -1, -1];
@@ -47,14 +47,16 @@ export const PLAYER_BODY_RECOLOR_TO_2: readonly (readonly number[])[] = [
 const VARBIT_HW07_SKINCOLS = 4803; // green (8)
 const VARBIT_HW15_SKINCOLS = 4804; // black (9), white (10)
 const VARBIT_HW17_SKINCOLS = 6007; // blue (11)
+const VARBIT_LEAGUE_6_RED_SKIN = 13334; // red (13), league_6_red_skin_unlocked
 const SKIN_COLOUR_UNLOCK_VARBITS: ReadonlyMap<number, number> = new Map([
     [8, VARBIT_HW07_SKINCOLS],
     [9, VARBIT_HW15_SKINCOLS],
     [10, VARBIT_HW15_SKINCOLS],
     [11, VARBIT_HW17_SKINCOLS],
+    [13, VARBIT_LEAGUE_6_RED_SKIN],
 ]);
 
-/** Whether the designer offers a skin colour: 0-7 and 12 always, the Halloween ones once unlocked. */
+/** Whether the designer offers a skin colour: 0-7 and 12 always, the gated ones once unlocked. */
 function isSkinColourUnlocked(colour: number, getVarbit: (id: number) => number): boolean {
     const count = PLAYER_BODY_RECOLOR_TO_1[4].length;
     if (!Number.isInteger(colour) || colour < 0 || colour >= count) return false;

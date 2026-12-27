@@ -280,17 +280,19 @@ function createMill(api, ctx) {
   function enterCellar(player) {
     const first = ctx.hasBit(player, BIT.CRATE);
     const stage = ctx.stage(player);
+    // Once Sigmund has been confronted, the song the player comes with plays on (rsprox 243/923208 tick 4788, 243/923654 tick 7674).
+    const heard = stage < STAGE.MILL ? -1 : player.getSession?.()?.getCurrentMusicTrack?.() ?? -1;
+    const musicTrack = heard < 0 || heard === api.core.Music.SILENCE_TRACK ? SONG_SHOWDOWN : heard;
     const state = stagehand.begin(player, "mill-cellar", { hold: false });
     dropCrate(player);
     ctx.setBit(player, BIT.IN_MILL);
     stagehand.open(player, state, {
       ...CELLAR, exit: SURFACE,
       rules: {
-        musicTrack: SONG_SHOWDOWN, canTeleport: () => null, npcAggression: () => false, barsFollowers: true, allowSummonPet: false,
+        musicTrack, canTeleport: () => null, npcAggression: () => false, barsFollowers: true, allowSummonPet: false,
         canAttack: (attacker, target) => fight.mayAttack(state, attacker, target),
       },
     });
-    stagehand.song(player, SONG_SHOWDOWN);
     stagehand.unlockMusic(player, SONG_SHOWDOWN);
     const zanik = stagehand.actor(state, "zanik", stage >= STAGE.MILL ? N.ZANIK_10 : N.ZANIK_7, [2023, 5088, 0], [2023, 5083]);
     zanik?.setFollowing(player);

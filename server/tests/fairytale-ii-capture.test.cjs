@@ -166,6 +166,27 @@ test("Take on the broken frame: the certificate and its box; every shelf then sh
   assert.equal(h.shown(f)?.who, "ItemStatementDialogue");
 });
 
+test("Search on either fairy workbench: the shelves' broken glass box, also for a lost certificate and after the quest (330, 333)", async (t) => {
+  const TAKEN_AND_LOST = { [STUDIED]: 1, [TAKEN]: 1 };
+  for (const [state, options] of [
+    ["with the certificate", { stage: 30, items: [9025], attributes: TAKEN_AND_LOST }],
+    ["the certificate lost", { stage: 30, attributes: TAKEN_AND_LOST }],
+    ["after the quest", { stage: 100, attributes: TAKEN_AND_LOST }],
+  ]) {
+    const f = actor(t, { at: [2387, 4473, 0], ...options });
+    const held = f.player.getInventory().getAmount(I.NUFFS_CERTIFICATE);
+    for (const [bench, tile] of [[16214, [2387, 4474]], [16212, [2386, 4474]]]) {
+      await h.clickObject(f, bench, tile);
+      const box = h.shown(f);
+      assert.equal(box?.text, "You don't find anything useful, just some glass from a broken vial.", `${bench} ${state}`);
+      assert.equal(box?.who, "ItemStatementDialogue", `${bench} ${state}`);
+      await h.continueLine(f);
+      assert.equal(h.shown(f), null, `${bench} ${state}: one box`);
+    }
+    assert.equal(f.player.getInventory().getAmount(I.NUFFS_CERTIFICATE), held, `no copy in a workbench ${state}`);
+  }
+});
+
 test("the Godfather at 30: the certificate is his menu's third option; the refusal sets 2329 to 1 (420-474)", async (t) => {
   const f = actor(t, { stage: 30, at: BY_GODFATHER, items: [9025], attributes: { [STUDIED]: 1, [TAKEN]: 1 } });
   const godfather = h.spawn(f, N.FAIRY_GODFATHER_2, GODFATHER);

@@ -126,31 +126,6 @@ test('fresh stage 0: the Edmond start hook starts the quest; an unknown hook doe
   assert.equal(h.quest.isStarted(p), true);
 });
 
-test('making the inversion potion consumes each ingredient into the next item', () => {
-  const h = harness();
-  const p = makePlayer();
-  p.setStage(120); // chapter 11, preparing to enter Prifddinas
-  p.items.set(core.ItemIdentifiers.ELDER_CADANTINE, 1);
-  p.items.set(core.ItemIdentifiers.VIAL_OF_WATER, 1);
-  const unfinished = { player: p, usedItemId: core.ItemIdentifiers.ELDER_CADANTINE,
-    usedWithItemId: core.ItemIdentifiers.VIAL_OF_WATER, handled: false };
-  h.dispatch('item-on-item', unfinished);
-  assert.equal(unfinished.handled, true);
-  assert.equal(p.amount(core.ItemIdentifiers.ELDER_CADANTINE), 0);
-  assert.equal(p.amount(core.ItemIdentifiers.VIAL_OF_WATER), 0);
-  assert.equal(p.amount(core.ItemIdentifiers.ELDER_CADANTINE_POTION_UNF_), 1);
-  assert.equal(p.amount(core.ItemIdentifiers.INVERSION_POTION), 0);
-
-  p.items.set(core.ItemIdentifiers.CRYSTAL_DUST, 1);
-  const potion = { player: p, usedItemId: core.ItemIdentifiers.CRYSTAL_DUST,
-    usedWithItemId: core.ItemIdentifiers.ELDER_CADANTINE_POTION_UNF_, handled: false };
-  h.dispatch('item-on-item', potion);
-  assert.equal(potion.handled, true);
-  assert.equal(p.amount(core.ItemIdentifiers.CRYSTAL_DUST), 0);
-  assert.equal(p.amount(core.ItemIdentifiers.ELDER_CADANTINE_POTION_UNF_), 0);
-  assert.equal(p.amount(core.ItemIdentifiers.INVERSION_POTION), 1);
-});
-
 test('Baxtorian pillar: a correctly numbered offering is consumed, a wrong one resets the puzzle and is consumed', () => {
   const h = harness();
   const p = makePlayer();

@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const songPackets = require("./helpers/song-packets.cjs");
 const RECORDED = require("../plugins/quests/quests/data/swan-song-scenes.json");
 
 const HERMAN = 4291, QUEEN = 4315, FLOORED_MAN = 4307;
@@ -223,6 +224,26 @@ test("the final battle plays as recorded, and runs into the queen's fight in the
   assert.deepEqual(inCopy(f), [2346, 3694], "the player's first steps in the recording");
 });
 
+test("the tales' silence, the battle's song and the colony's own after it reach the client as recorded", async (t) => {
+  const teller = starter(t), told = watch(teller);
+  h.tick(teller);
+  const tale = songPackets(teller.player.getSession(), () => teller.tick);
+  const start = await talkTo(teller, told, TO_THE_TALES());
+  for (let i = 0; i < 20; i++) turn(teller);
+  assert.deepEqual(tale.slice(-2), [`${start + 7} song 147 0/0/0/0`, `${start + 7} jingle 187`], "2722: silence with the jingle, once");
+
+  const f = general(t), seen = watch(f);
+  h.tick(f);
+  const songs = songPackets(f.player.getSession(), () => f.tick);
+  const first = await talkTo(f, seen, ["I'm ready. Let's fight!"]);
+  for (let i = 0; i < 196; i++) turn(f);
+  assert.deepEqual(songs, [`${first + 3} song 546 0/60/60/0`], "rsprox 243/976020 tick 4767");
+  f.player.moveTo(new h.core.Location(...OUTSIDE));
+  turn(f);
+  turn(f);
+  assert.equal(songs.length, 2, songs.join());
+  assert.match(songs[1], / song (?!546|147)\d+ 0\/60\/60\/0$/, "the area's own song after it");
+});
 test("the battle can be seen again from Herman while the queen lives", async (t) => {
   const f = general(t, 140), seen = watch(f);
   await talkTo(f, seen, ["Yes, I missed it. Show me the battle again."]);

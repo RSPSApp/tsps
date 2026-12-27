@@ -42,7 +42,7 @@ const rejoining = new Map();
  */
 const raidDeaths = new WeakSet();
 /** Let go by the raid and not yet moved out (the fade's tick). */
-const leaving = new WeakSet();
+const leaving = new WeakMap();
 /** Room key -> Room subclass; the room units fill this in. */
 const roomTypes = new Map();
 
@@ -403,7 +403,7 @@ class Raid {
     // Another raid may still have to put them outside: that move doesn't take them anywhere else.
     const onWay = leaving.has(player) ? () => true : onTheWay(player);
     // Held still, something else has them: the Ectophial's pour, before its teleport.
-    const coming = () => onWay() && !taken(player) && player.getMovementQueue?.().isMovementBlocked?.() !== true;
+    const coming = () => onWay() && !taken(player) && player.getForceMovement?.() == null && player.getMovementQueue?.().isMovementBlocked?.() !== true;
     if (!this.map) {
       this.build();
       this.firstIn = player;
@@ -802,6 +802,19 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
+  /** Only cancel a task that started on this raid's map. */
+  stopMovement(player) {
+    const start = player.getForceMovement?.()?.getStart();
+    if (start && this.map?.contains?.(start)) player.setForceMovement(null);
+  }
+
+  /** Recover items picked up after removal before releasing the place-bound login marker. */
+  keepRaidItems(player) {
+    if (raidOf(player)) return;
+    this.takeBack(player, player.getLocation().clone());
+    player.setAttribute(Shared.ATTR.INSIDE, null);
+  }
+
   /**
    * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
    * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
@@ -838,6 +851,7 @@ class Raid {
 
   /** The area noticed a raider leaving (a logout, or a move it didn't make itself). */
   playerLeftArea(player, logout) {
+    this.stopMovement(player);
     if (!this.players.has(player)) {
       // Let go by the raid but not yet moved out (the fade): a logout saves them outside, not on the map.
       if (leaving.delete(player) && logout && this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
@@ -864,7 +878,7 @@ class Raid {
     if (!logout) player.setAttribute(Shared.ATTR.INSIDE, null);
     // Until the move out, a death is still the raid's.
     if (!logout) {
-      leaving.add(player);
+      leaving.set(player, this);
       if (player.isFinishingDeath?.() === true) raidDeaths.add(player);
     }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
@@ -928,11 +942,16 @@ class Raid {
     for (const player of [...this.players]) {
       if (reason === "no-leader") player.sendMessage("As there is no one else eligible to kick players from this channel, the raid has been destroyed.");
       this.removePlayer(player, false);
+      // A shutdown here must still recover the raider and their supplies at login.
+      if (this.map?.contains?.(player.getLocation())) player.setAttribute(Shared.ATTR.INSIDE, true);
       Shared.fadeMove(player, () => {
+        this.keepRaidItems(player);
         movedOut(player);
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
+        this.stopMovement(player);
         this.hideRaidHud(player);
+        if (!this.map?.contains?.(player.getLocation())) return;
+        this.map.leave(player, false);
+        player.moveTo(Shared.loc(Shared.OUTSIDE));
       });
     }
     for (const room of this.rooms) room.cleanup();

@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const { h, setup, LOC, RIFT, at, near, inside, source, varbit, mounted, visitor, standing, climbDown, click, queueSwing, sent, tick, watch, watchTick, assertFree, each } = require("./helpers/souls-bane-scenes.cjs");
+const songPackets = require("./helpers/song-packets.cjs");
 
 before(setup);
 after(h.teardown);
@@ -146,6 +147,47 @@ for (const [scene, [from, options, play, expected]] of Object.entries(SCENES)) {
     assertFree(f, scene);
   }));
 }
+
+/** A song as another one gives way to it, one after silence, and the silence a jingle brings with it. */
+const next = (id) => `song ${id} 0/60/60/0`, back = (id) => `song ${id} 0/0/0/0`, jingle = (id) => [back(147), `jingle ${id}`];
+/** What each scene sends, the song of the room it begins in first: rsprox 243/923457 ticks 424-3161 and 243/970859 ticks 1744-4013. */
+const SONGS = {
+  "the first climb, into the room of anger": [next(565), ...jingle(180), back(565)],
+  "Tolna leaves home": [next(565), ...jingle(178), back(565)],
+  "into the room of fear": [next(565), next(602), ...jingle(182), back(602)],
+  "Tolna falls into the rift": [next(602), ...jingle(180), back(602)],
+  "into the room of confusion": [next(602), next(600), ...jingle(181), back(600)],
+  "Tolna in his own mind": [next(600), ...jingle(182), back(600)],
+  "into the room of hopelessness": [next(600), next(594), ...jingle(183), back(594), ...jingle(266)],
+  "Brana pleads with the heads": [next(594), next(565), ...jingle(184), back(565), ...jingle(266)],
+};
+
+test("each room's song reaches the client as it opens, and again after the scene's jingle", async (t) => {
+  assert.deepEqual(Object.keys(SONGS), Object.keys(SCENES));
+  for (const [scene, [from, options, play]] of Object.entries(SCENES)) {
+    await each(async (scope) => {
+      const f = visitor(scope, from, { rope: true, ...options });
+      const songs = songPackets(f.player.getSession(), () => f.tick);
+      await play(f);
+      assert.deepEqual(songs.map((words) => words.replace(/^\d+ /, "")), SONGS[scene], scene);
+    });
+  }
+});
+test("in Single and Shuffle mode the player's own song goes with a scene's jingle and plays on", async (t) => {
+  const [from, options, play] = SCENES["the first climb, into the room of anger"], OWN = 76;
+  const { Music } = require("../dist/game/Music");
+  for (const mode of [Music.SINGLE_MODE, Music.SHUFFLE_MODE]) {
+    await each(async (scope) => {
+      const f = visitor(scope, from, { rope: true, ...options }), session = f.player.getSession();
+      f.player.getAudioSettings()[Music.MODE_VARP] = mode;
+      session.setCurrentMusicTrack(OWN);
+      const songs = songPackets(session, () => f.tick);
+      await play(f);
+      assert.deepEqual(songs.map((words) => words.replace(/^\d+ /, "")), [back(OWN), "jingle 180"], `mode ${mode}`);
+      assert.equal(session.getCurrentMusicTrack(), OWN, `mode ${mode}`);
+    });
+  }
+});
 
 /** Every line of speech in the two recordings and the head it is spoken with; the player's start with "you: ". */
 const HEADS = {

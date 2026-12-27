@@ -21,6 +21,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     Skill,
+    DialogueChainBuilder,
+    NpcDialogue,
+    OptionDialogue,
   } = api.core;
   const { refreshQuestList, registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
@@ -1035,6 +1038,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function talkHeadButler(event) {
     const { player, npcId, npc } = event;
+    if (keptByButler(player)) return offerHeldGear(player, npcId);
     if (quest.isComplete(player) && !ownGear(player)) {
       return playVariant(player, npcId, "post-quest-dialogue-talking-to-the-head-butler");
     }
@@ -1480,19 +1484,76 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   /**
    * The case closed, the Head Butler's hold comes straight back: the villa outfit, mask, sword and
    * case file go and the player's own inventory and equipment return as they were (1695 tick 7019).
-   * Anything else picked up inside joins the pack, or the floor when it is full.
+   * Anything else picked up inside stays where it is; when it sits where held things go, the Head
+   * Butler keeps everything until asked (1106 tick 6955).
    */
   function returnHeldGear(player) {
     if (!ownGear(player)) return;
-    const extras = player.getInventory().getItems()
-      .filter(item => item?.getId?.() > 0 && item.getAmount() > 0 && !VILLA_ONLY_ITEMS.has(item.getId()))
-      .map(item => new Item(item.getId(), item.getAmount(), Item.cloneMeta(item.meta)));
-    swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);
-    player.setAttribute(VILLA_GEAR_ATTRIBUTE, null);
-    for (const item of extras) {
-      if (player.getInventory().getAddableAmount(item) >= item.getAmount()) player.getInventory().add(item);
-      else api.getItemOnGroundManager().registerLocation(player, item, player.getLocation().clone());
+    for (const container of [player.getInventory(), player.getEquipment()]) {
+      container.setItems(container.getItems().map(item => VILLA_ONLY_ITEMS.has(item?.getId?.()) ? new Item(-1, 0) : item));
+      container.refreshItems();
     }
+    if (!restoreHeldGear(player)) sendNoSpaceForHeld(player);
+  }
+
+  function sendNoSpaceForHeld(player) {
+    player.sendMessage("The Head Butler could not return your items to you as you did not have inventory space for them.");
+    player.sendMessage("You can claim them back by speaking to the Head Butler again.");
+  }
+
+  /** Stackable or noted: a second copy would sit in its own stack instead of merging. */
+  function stacks(id) {
+    const definition = new Item(id).getDefinition();
+    return definition.isStackable() || definition.isNoted();
+  }
+
+  /**
+   * Puts every held item back in its own slot. Ours: live's exact space rule is not captured; the
+   * hold stays whole while anything occupies a slot a held item needs (1106 tick 6955: coins in
+   * slot 2, where the held teleport crystal goes, kept a 26-item hold with 27 slots free). It also
+   * stays whole when a stackable the player carries would end up as a second stack of a held one
+   * (in 1106 both the hold and the pack had coins), or when a two-handed weapon would end up worn
+   * with a shield.
+   */
+  function restoreHeldGear(player) {
+    const held = player.getAttribute(GEAR_ATTRIBUTE);
+    if (!held) return true;
+    const pairs = [[player.getInventory(), held.inventory], [player.getEquipment(), held.equipment]];
+    if (pairs.some(([container, saved]) => saved.some(([id], slot) => id > 0 && container.getItems()[slot]?.getId?.() > 0))) return false;
+    if (pairs.some(([container, saved]) => saved.some(([id]) => id > 0 && stacks(id) && container.getItems().some(item => item?.getId?.() === id)))) return false;
+    const worn = slot => held.equipment[slot]?.[0] > 0 ? held.equipment[slot][0] : player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
+    const weapon = worn(Equipment.WEAPON_SLOT);
+    if (weapon > 0 && worn(Equipment.SHIELD_SLOT) > 0 && new Item(weapon).getDefinition().isDoubleHanded()) return false;
+    for (const [container, saved] of pairs) {
+      const items = container.getItems().slice();
+      saved.forEach(([id, amount, meta], slot) => { if (id > 0) items[slot] = new Item(id, amount, meta); });
+      container.setItems(items);
+      container.refreshItems();
+    }
+    player.setAttribute(GEAR_ATTRIBUTE, null);
+    sendHeld(player);
+    return true;
+  }
+
+  /** Past the case's close the hold only remains when it could not come back. */
+  function keptByButler(player) { return ownGear(player) && stageOf(player) >= STAGE_CASE_CLOSED; }
+
+  /**
+   * 1106 ticks 7059-7067: the Head Butler offers the kept items back; Yes. returns them all. It goes
+   * through returnHeldGear so a player who went back into the villa after the case closed also
+   * leaves the villa outfit behind instead of it blocking the claim.
+   */
+  function offerHeldGear(player, npcId) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new NpcDialogue(0, npcId, "I seem to still have some of your items. I assume you want them back?"))
+      .add(new OptionDialogue(1, {
+        executeOption(option) {
+          player.getPacketSender().sendInterfaceRemoval();
+          // Ours: a refused claim repeats the tick 6955 messages; no capture shows one.
+          if (Number(option) === 1) returnHeldGear(player);
+        },
+      }, "Yes.", "No.").setTitle("Collect your items?")));
+    return true;
   }
 
   /** The cellar crash (1106 ticks 6212-6215): the player starts, the jug spills, the glass breaks. */

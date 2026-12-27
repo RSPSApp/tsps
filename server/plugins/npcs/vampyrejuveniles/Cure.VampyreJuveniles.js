@@ -171,6 +171,9 @@ function removeDead(player, npc) {
   const location = npc.getLocation().clone();
   const drops = [];
   api.emitCustomEvent("npc-drops:roll-table", { player, npcId, npc, drops });
+  // This kill skips NpcDrops' death roll, so a Deadman sigil (Drops.Sigils.js) is asked here.
+  api.emitCustomEvent("sigils:kill-drops", { player, npc, npcId, drops });
+  api.emitCustomEvent("sigils:dropped", { drops });
   api.emitCustomEvent("npc-drops:place", { player, npc, drops, location, npcId });
   api.emitCustomEvent("slayer:credit-kill", { player, npc, npcId });
   const request = { player, npc, outcome: "dies", handled: false };

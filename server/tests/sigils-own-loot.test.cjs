@@ -35,7 +35,11 @@ beforeEach(() => {
   news = [];
   sendNews = core.World.sendMessage;
   core.World.sendMessage = (text) => { if (/News: .* has found a Sigil/.test(text)) news.push(text); };
-  Math.random = () => (new Error().stack.includes("Drops.Sigils") ? 0 : 0.5);
+  // A sigil roll always hits; the cure's own roll (Cure.VampyreJuveniles) makes the vampyre die.
+  Math.random = () => {
+    const stack = new Error().stack;
+    return stack.includes("Drops.Sigils") ? 0 : stack.includes("Cure.VampyreJuveniles") ? 0.05 : 0.5;
+  };
 });
 afterEach(() => {
   Math.random = realRandom;
@@ -61,6 +65,8 @@ const isSigil = (item) => SIGILS.has(item.getItem().getId());
 /** The sigils a player has, on the floor or in the pack. */
 const sigilsOf = (player) => core.World.getItems().filter((item) => isSigil(item) && item.getOwner() === player.getUsername()).length
   + player.getInventory().getValidItems().filter((item) => SIGILS.has(item.getId())).length;
+
+const bonesOf = (player) => core.World.getItems().filter((item) => item.getItem().getId() === core.ItemIdentifiers.BIG_BONES && item.getOwner() === player.getUsername()).length;
 
 /** One roll for the kill, the top damager's, and one line of news naming them. */
 function assertOne(winner, others, label) {
@@ -111,6 +117,7 @@ test("The Hueycoatl: one roll a kill, the MVP's", (t) => {
     damage: new Map([[helper, { body: 400, head: 400, tail: 0 }], [mvp, { body: 800, head: 900, tail: 100 }]]) };
   Kills.killed({ fight, area: null, arenaPlayers: () => [helper, mvp], tile: () => tile.clone(), graphic() {} });
   assertOne(mvp, [helper], "the Hueycoatl");
+  assert.deepEqual([bonesOf(mvp), bonesOf(helper)], [1, 0], "the Big bones go to the top damager");
 });
 
 test("The Hueycoatl: a top damager who does not qualify for loot leaves the roll to the one who does, or to no one", (t) => {
@@ -125,6 +132,8 @@ test("The Hueycoatl: a top damager who does not qualify for loot leaves the roll
   // Head and tail only: the most damage, but under 25 on the body, so no loot for a team of five or fewer.
   kill([[paid, { body: 400, head: 400, tail: 0 }], [unpaid, { body: 5, head: 2000, tail: 100 }]]);
   assertOne(paid, [unpaid], "the Hueycoatl");
+  // The Big bones stay with the top damager overall, as before the sigils: he gets no loot, so nobody gets them.
+  assert.deepEqual([bonesOf(paid), bonesOf(unpaid)], [0, 0], "the Big bones do not move to the one who is paid");
   news.length = 0;
   const alone = actor(t);
   kill([[alone, { body: 5, head: 2000, tail: 100 }]]);
@@ -239,4 +248,64 @@ test("a sigil the loot rules took away again is not announced", (t) => {
   drops.length = 0;
   PM.emitCustomEvent("sigils:dropped", { drops });
   assert.deepEqual(news, []);
+});
+
+test("a Mimic arena kill: the sigil lies by it, as the casket pays the rest", (t) => {
+  const Lair = require("../plugins/bosses/mimic/Lair.Mimic");
+  const Challenge = require("../plugins/bosses/mimic/Challenge.Mimic");
+  const State = require("../plugins/bosses/mimic/State.Mimic");
+  const player = actor(t, [1645, 3570, 1]);
+  const casket = new core.Item(core.ItemIdentifiers.MIMIC, 1);
+  State.initialize(casket, "elite", 5);
+  player.getInventory().setItem(0, casket);
+  State.ensure(player, casket);
+  assert.equal(Lair.enterArena(player), true);
+  t.after(() => { const area = player.getPrivateArea?.(); if (area && Lair.sessionOf(area)) Lair.end(area); });
+  const session = Lair.sessionOf(player.getPrivateArea());
+  assert.equal(Challenge.challenge({ player, npc: session.casket }), true);
+  die(session.boss, player, [player]);
+  assertOne(player, [], "the Mimic");
+});
+
+test("a juvenile vampyre the cure kills rolls like one killed in the ordinary way", (t) => {
+  const Vampyres = require("../plugins/npcs/vampyrejuveniles/Common.VampyreJuveniles");
+  const member = Vampyres.members()[0];
+  const player = actor(t);
+  const dose = core.ItemIdentifiers.GUTHIX_BALANCE_4_;
+  player.getInventory().setItem(0, new core.Item(dose, 1));
+  const vampyre = core.NPC.create(member.base, new core.Location(3222, 3218, 0));
+  vampyre.setNpcTransformationId(member.held);
+  vampyre.setRegistered(true);
+  t.after(() => vampyre.setRegistered(false));
+  assert.equal(PM.emitItemOnNpc({ player, target: vampyre, npc: vampyre, item: player.getInventory().getItems()[0], itemId: dose, slot: 0, noted: false }), true);
+  for (let tick = 0; tick < 40; tick++) core.TaskManager.process();
+  assertOne(player, [], "the cured vampyre");
+});
+
+test("the quest Hespori pays nothing, so it rolls no sigil and announces none", (t) => {
+  const player = actor(t, [3206, 3205, 0]);
+  const area = new core.PrivateArea([new core.Boundary(1216, 1279, 10048, 10111, 0)]);
+  area.enter(player);
+  t.after(() => area.leave(player, false));
+  const spawned = [];
+  const spawn = PM.spawnNpc;
+  PM.spawnNpc = (...request) => { const npc = spawn.apply(PM, request); spawned.push(npc); return npc; };
+  try { PM.emitCustomEvent("hespori:quest-challenge", { player, location: { x: 1246, y: 10085, z: 0 }, area, handled: false }); } finally { PM.spawnNpc = spawn; }
+  const boss = spawned.find((npc) => npc.getId() === core.NpcIdentifiers.HESPORI_2);
+  assert.ok(boss, "setup: the quest Hespori is there");
+  die(boss, player, [player]);
+  assert.deepEqual([sigilsOf(player), news.length], [0, 0]);
+});
+
+test("a Yama contract kill keeps the sigil it announced", (t) => {
+  const Yama = require("../plugins/bosses/yama/Common.Yama");
+  const Contracts = require("../plugins/bosses/yama/Contracts.Yama");
+  const player = actor(t);
+  const key = "catalyst-acquisition";
+  const yama = monster(Yama.data.npcs.yama);
+  const fight = { contract: { key }, rules: Yama.rulesFor(key), loot: null, player };
+  yama.__yamaFight = fight;
+  die(yama, player, [player]);
+  assert.equal(news.length, 1, "announced once");
+  assert.equal(Contracts.loot(fight, fight.loot).filter((drop) => SIGILS.has(drop.itemId)).length, 1, "and still in what lands in front of the throne");
 });

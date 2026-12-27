@@ -83,7 +83,7 @@ function splash({ attacker, target, hit }) {
     if (!core.CombatFactory.canAttackSecondaryTarget(attacker, target, candidate, effect.splashRadius)) continue;
     // A derived hit: its damage is already a share of the primary's, so hit-scaling relics (Berserker) skip it.
     const extra = Common.derivedHit(() => new core.PendingHit(attacker, candidate, method, {
-      delay: 0, rollAccuracy: false, experience: false, damage: core.Misc.randomInclusive(0, most),
+      delay: 0, rollAccuracy: false, experience: false, derivedFrom: hit, damage: core.Misc.randomInclusive(0, most),
     }));
     splashHits.add(extra);
     candidate.getCombat().getHitQueue().addPendingHit(extra, core.World.getProcessCycle());

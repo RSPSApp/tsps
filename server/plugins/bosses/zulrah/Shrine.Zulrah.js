@@ -294,6 +294,7 @@ module.exports = function registerZulrahShrine(api) {
   api.onNpcDeath(onZulrahDeath);
   api.onCustomEvent("npc-drops:location", lootUnderPlayer);
   api.onNpcHitModify(capDamage);
+  api.onItemDropPolicy(Fight.onItemDropPolicy);
   api.onCanAttack(onlyWhenSurfaced);
 };
 

@@ -37,11 +37,11 @@
  * The Ice Path's cold is Chill.plugin's.
  *
  * Gaps: the six prerequisite quests are enforced only through the registered
- * quest handles (their varps are not readable); Kamil's immunity to binding and the
- * Stranger's repeated dragon dagger specials are not modelled, nor are the pyramid's floor
- * traps: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
+ * quest handles (their varps are not readable); nor are the pyramid's floor
+ * traps modelled: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
  * player outside on the pyramid's south side with no damage, but no source gives their chance
- * or message, and the capture (243/930043) crossed every floor without one.
+ * or message (renewed search, 2026-12-26: the local rsprox database and the public archive have
+ * no capture of one firing, and the capture (243/930043) crossed every floor without one).
  *
  * The four bosses are this plugin's own spawns, owner-only, never world spawns:
  * Kamil past the central boulder on the path north of the ice cave, Damis in the
@@ -2870,8 +2870,11 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onZoneExit(icePath.ICE_PATH_ZONE, icePath.checkBoots);
   // Kamil and Damis.
   api.onNpcImmune(bossRules.KAMIL_ID, bossRules.kamilMagic);
+  api.onCustomEvent("magic:hit-effects", bossRules.kamilMagicEffects);
+  api.onCustomEvent("magic:utility-effect-check", bossRules.kamilMagicEffects);
   // The Stranger.
   api.onCombatHitPrepare(stranger.strangerAttacks);
+  stranger.register();
   api.onNpcDeath(stranger.strangerDied);
   api.onPlayerLogout(smokeDungeon.leaveSmoke);
   api.onPlayerDisconnect(smokeDungeon.leaveSmoke);

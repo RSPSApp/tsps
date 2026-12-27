@@ -1,0 +1,417 @@
+{
+  "pre-quest-talking-to-guard-at-door-to-throne-room": {
+    "heads": {
+      "Guard": {
+        "Halt! Who goes there?": 588,
+        "I'm afraid the King won't give an audience to anyone except a worthy hero.": 589,
+        "Then you may pass.": 588
+      },
+      "player": {
+        "My name is [Fremennik name], will you not let me through?": 588,
+        "I am a member of the Heroes' Guild; does that not show my worth?": 568
+      }
+    }
+  },
+  "getting-started-talking-to-king-vargas": {
+    "heads": {
+      "King Vargas": {
+        "Who are you? Who seeks audience with the King of this fair land of Miscellania?": 555,
+        "Ah, it pleases me to see such enthusiasm!": 567,
+        "I was once an adventurer such as yourself; even while fulfilling my duties as King of Miscellania, I would roam the lands in search of adventure, and strike down mighty foes with a single blow!": 570,
+        "Unfortunately, I was a little too daring, and attempted to brave the icelands, where I finally met my match.": 611,
+        "I survived, barely, but I was cursed for the rest of my life to stay in this form. Which leaves me incapable of performing my duties as ruler.": 590,
+        "This is why I am looking for an exceptional soul to be regent of this fair kingdom of Miscellania.": 589,
+        "Hahaha! You are bold, [Fremennik name], but then I have yet to see a good ruler who was not.": 568,
+        "You will first have to demonstrate your worth. You are a good warrior, that I do not doubt; however ruling also requires a good grasp of diplomacy.": 590,
+        "We have been at war with neighbouring Etceteria for hundreds of years; however, I think both of us have rather lost our appetite for hostilities.": 590,
+        "Now may be an opportune time to make amends. If you manage to negotiate peace with them, then you will truly have shown your skill as a diplomat.": 590,
+        "Wait! There is one more matter to discuss... a mere formality, of course.": 593,
+        "By Miscellanious tradition, one may not become regent of the kingdom unless in the trust of the royal family.": 589,
+        "This includes that of the future king or queen. It is yet too early for me to decide which of my children should inherit the throne.": 590,
+        "Until then, gaining the trust of one of them should suffice. Who knows? Your choice might help me make a decision later.": 590,
+        "So tell me! Which of my children will you attempt to gain the trust of?": 555,
+        "I am sure you can form a good working relationship with her. You can ask Ghrim for advice; that's what he's here for, after all.": 590
+      },
+      "player": {
+        "I am known in these lands as [Fremennik name], Your Majesty. I come in search of a quest.": 568,
+        "If I may be so bold, Your Majesty, I think Miscellania would rest in capable hands with me.": 568,
+        "Then do not stray far, Your Majesty, for I shall soon return.": 568,
+        "I would like to choose Princess Astrid.": 588,
+        "And you say this is a mere formality, Your Majesty?": 554
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid": {
+    "heads": {
+      "Princess Astrid": {
+        "Good day, sir.": 588,
+        "...you have to earn my approval?": 554,
+        "You realise, I hope, that many have tried to impress me.": 592,
+        "That is true. However, I am willing to give you a chance; if you impress me enough, I will consider trusting you as our regent.": 590
+      },
+      "player": {
+        "Good day, Your Royal Highness.": 567,
+        "As I'm sure you are aware, your father the King is seeking someone to rule the Kingdom in his stead. I have put myself forward, but in order for me to become ruler...": 557,
+        "Yes, Your Royal Highness.": 588,
+        "I take it you are not especially inspired by any of them?": 589
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-after-beginning-the-approval-process": {
+    "heads": {
+      "player": {
+        "So, you practice archery? I see you have a bow mounted on your wall.": 555,
+        "Archery is a noble art!": 567,
+        "So, tell me about all these other admirers you have.": 554,
+        "Hahahaha!": 605,
+        "I can hold them still for you if you like.": 567,
+        "I have confidence in your skills, Your Royal Highness.": 567,
+        "What do you think of Advisor Ghrim?": 554,
+        "He's been very helpful.": 567
+      },
+      "Princess Astrid": {
+        "Yes; my father thinks it is a cowardly art, but I find there is just as much courage, and more skill, involved in going into combat with just a bow and quiver. What do you think?": 591,
+        "I'm so glad you agree!": 567,
+        "They never cease to bother me. They swarm around me like flies, all hoping to win my heart.": 615,
+        "Perhaps I should use them for target practice!": 554,
+        "How do you know I wouldn't hit you as well?": 567,
+        "He's a bit scary sometimes, but he's always so nice to me! When I was young, I called him Uncle Ghrim.": 568,
+        "Yes, my father made a wise decision when he chose him to be his advisor.": 568
+      }
+    },
+    "boxes": {
+      "Princess Astrid": {
+        "They never cease to bother me. They swarm around me like flies, all hoping to win my heart.": "They never cease to bother me. They swarm around<br>me like flies, all hoping to win my attention."
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-giving-flowers-to-princess-astrid": {
+    "heads": {
+      "Princess Astrid": {
+        "Are these for me? Really?": 567,
+        "Thank you! They're lovely!": 567
+      },
+      "player": {
+        "Of course, Your Royal Highness.": 567
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-after-finishing-the-third-set-of-dialogues": {
+    "heads": {
+      "Princess Astrid": {
+        "Impressive. I like someone who knows how to dance.": 567,
+        "*giggle* My, aren't you the charmer?": 567
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-after-gaining-sufficient-approval": {
+    "heads": {
+      "Princess Astrid": {
+        "You are perhaps a more interesting person than I first took you for, sir...": 555,
+        "Oh, but I realise you have not yet told me your name!": 571,
+        "Then may I call you [Fremennik name], sir?": 554,
+        "You may call me 'Princess'.": 554
+      },
+      "player": {
+        "My name is [Fremennik name], Your Highness.": 567,
+        "If I may call you Astrid, Your Royal Highness.": 567,
+        "Very well, Princess.": 588
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-again-after-formal-introduction": {
+    "heads": {
+      "player": {
+        "So what's the history of these islands?": 554,
+        "Why did he do that?": 554,
+        "What happened next?": 567,
+        "What would you do if you ruled this Kingdom?": 554,
+        "That sounds like a good idea.": 567,
+        "So why are you so interested in archery?": 554,
+        "I'm quite fond of it myself.": 567
+      },
+      "Princess Astrid": {
+        "Well, nothing very exciting ever happened until my father declared war on Etceteria...": 555,
+        "Queen Sigrid of Etceteria insulted him.": 614,
+        "He realised that neither of us have an army.": 567,
+        "Very little. It's not as if there's much to it... I might try to set up trade with other islands.": 589,
+        "Thank you.": 567,
+        "I'm not sure. Even when I was little, archery always fascinated me.": 568,
+        "It's good to know someone who shares my interests.": 567
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-giving-a-bow-to-princess-astrid": {
+    "heads": {
+      "Princess Astrid": {
+        "Is this for me? Really?": 567,
+        "Thank you! It's lovely!": 567
+      },
+      "player": {
+        "Of course, Princess.": 567
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-after-giving-her-the-bow": {
+    "heads": {
+      "Princess Astrid": {
+        "I must admit I am growing quite fond of you, [Fremennik name].": 567,
+        "Not yet, my dear; let us just say you have made it onto the shortlist.": 568
+      },
+      "player": {
+        "My, could it be that I have succeeded where so many before me have failed, and finally earned the trust of the Princess?": 556
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-talking-to-princess-astrid-after-asking-about-running-the-kingdom": {
+    "heads": {
+      "Princess Astrid": {
+        "So, my dear, what do you think of Miscellania?": 554,
+        "I'm glad you like it.": 567,
+        "We don't always get along, but I'm sure he's a nice guy at heart.": 568,
+        "Haha! Oh yes, quite the bard, he is.": 567,
+        "Not often, no. I sometimes go hunting...": 588,
+        "Exactly! Perhaps you could take me with you sometime, dear.": 568
+      },
+      "player": {
+        "It's a lovely little country.": 567,
+        "What do you think of your brother?": 554,
+        "And what a great bard he makes!": 567,
+        "Do you go out into battle often?": 554,
+        "I suppose you don't have much opportunity to.": 554
+      }
+    }
+  },
+  "gaining-the-approval-of-princess-astrid-giving-a-ring-to-princess-astrid-after-finishing-the-third-set-of-dialogues": {
+    "heads": {
+      "Princess Astrid": {
+        "Is this for me? Really?": 567,
+        "Oh, my dear, I thought you'd never ask! Of course I'll marry you!": 568,
+        "We'll have to put off the actual ceremony until we can find a priest, but you can tell my father I have agreed to marry you.": 556
+      },
+      "player": {
+        "Yes, a gift fit for my Princess!": 567,
+        "Princess Astrid, will you marry me?": 567
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-queen-sigrid": {
+    "heads": {
+      "Queen Sigrid": {
+        "Hello.": 562,
+        "Have you come for a particular reason? I am a busy Queen, you know. I had to attend the opening of a new orphanage this morning.": 564,
+        "And this afternoon I shall be receiving the Embassador of Karamja and accompanying him on his week-long tour of Etceteria.": 590,
+        "Then this evening we shall be putting on a grand ball! All of the kingdom's nobility will be present!": 568,
+        "Oh, who am I kidding...nothing ever happens here. I always wanted to be a princess when I was a girl. If I'd been told it would be like this, I wouldn't have bothered.": 613,
+        "Yes? Did you want something?": 554,
+        "Great nations? Don't make me laugh. Still, peace sounds like a nice idea. He will, of course, have to recognise Etceteria officially as a sovereign nation.": 556,
+        "I'm afraid not. Last time we met I called him a pompous old fool for thinking he was still worth anything as an adventurer.": 590,
+        "He promptly declared war, claiming the land of Etceteria belonged to Miscellania.": 611,
+        "When he realised neither of us had an army, he was ever so angry!": 606,
+        "He set off for the icelands to prove me wrong and, well, I expect you saw what happened to him.": 589
+      },
+      "player": {
+        "Er...Hello, Your Majesty.": 575,
+        "Yes, I...": 567,
+        "Er, I...": 575,
+        "If I m...": 588,
+        "Your Majesty!": 614,
+        "I have been sent by King Vargas to negotiate a treaty of peace between your two great nations.": 589,
+        "This isn't already the case?": 554,
+        "What happened then?": 554,
+        "I shall go ask him to officially recognise Etceteria.": 588
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-king-vargas-after-queen-sigrid-asks-for-him-to-recognize-etceteria": {
+    "heads": {
+      "player": {
+        "Your Majesty.": 588,
+        "I have, Your Majesty. She says she will agree to peace as long as Miscellania recognises Etceteria as a sovereign nation.": 590,
+        "Why is that, Your Majesty?": 588,
+        "I'm sure I can convince her there are better anthems.": 554
+      },
+      "King Vargas": {
+        "How are you getting on, [Fremennik name]? Have you talked to Queen Sigrid of Etceteria?": 555,
+        "Hmph! You can tell her I'll officially recognise her country as soon as she changes the Etceterian national anthem.": 556,
+        "It's insulting! The title alone, \"You're Stupid, We're the Best\", should be enough to give you an idea!": 615
+      }
+    },
+    "boxes": {
+      "King Vargas": {
+        "It's insulting! The title alone, \"You're Stupid, We're the Best\", should be enough to give you an idea!": "It's insulting! The title alone, ''You're Stupid, We're the<br>Best'', should be enough to give you an idea!"
+      }
+    }
+  },
+  "after-gaining-trust-or-agreeing-to-marry-changing-heirs-dialogue": {
+    "heads": {
+      "player": {
+        "Never mind.": 588
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-queen-sigrid-after-king-vargas-asks-to-change-the-anthem": {
+    "heads": {
+      "Queen Sigrid": {
+        "Hello. Have you talked to Vargas yet?": 562,
+        "What? But it's a great anthem, I composed it myself! Listen!": 576,
+        "\"You're stupid, we're the best, Etceteria beats the rest! and Queen Sigrid is very pretty, King Vargas is a fool, hey, nonny-nonny!\"": 608,
+        "Well, it can't be helped I suppose...": 610,
+        "You'll have to find a bard to write a new one though. And there isn't a bard to be had for love nor money in Etceteria.": 577
+      },
+      "player": {
+        "I have, Your Majesty. He says he will recognise the country when you change your anthem.": 589,
+        "I'm afraid he insisted, Your Majesty.": 588,
+        "I'll see what I can do, Your Majesty.": 588
+      }
+    },
+    "boxes": {
+      "Queen Sigrid": {
+        "\"You're stupid, we're the best, Etceteria beats the rest! and Queen Sigrid is very pretty, King Vargas is a fool, hey, nonny-nonny!\"": "''You're stupid, we're the best,<br>Etceteria beats the rest!<br>and Queen Sigrid is very pretty,<br>King Vargas is a fool, hey, nonny-nonny!''"
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-prince-brand-to-ask-for-a-new-anthem": {
+    "heads": {
+      "player": {
+        "I need someone to compose a new anthem for Etceteria.": 589,
+        "You can take your time, really...": 592,
+        "...that's lovely, thanks.": 592
+      },
+      "Prince Brand": {
+        "You've come to the right bard! I'll write one for you immediately!": 568,
+        "No problem, I'm already done! Here, listen!": 567,
+        "'Etceteria, Etceteria, Oh what a great country it is, Etceteria, Etceteria, So I wrote a song about it.'": 608,
+        "'It's somewhere in the sea, And it looks very nice, If it weren't for your ancestors, It wouldn't be there at all,'": 606,
+        "'And when things aren't going too well, We sing this lovely song, And then we'll all feel so much better, It won't take very long.'": 607,
+        "Here's a copy, you can keep it!": 567,
+        "Don't mention it, sir.": 567
+      }
+    },
+    "boxes": {
+      "Prince Brand": {
+        "'Etceteria, Etceteria, Oh what a great country it is, Etceteria, Etceteria, So I wrote a song about it.'": "'Etceteria, Etceteria,<br>Oh what a great country it is,<br>Etceteria, Etceteria,<br>So I wrote a song about it.'"
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-advisor-ghrim-with-the-awful-anthem": {
+    "heads": {
+      "Advisor Ghrim": {
+        "Greetings, sir.": 592,
+        "Oh dear. Well, that is only to be expected. May I see it, please?": 593,
+        "Hmm, yes...allow me to make a few adjustments.": 592,
+        "There you go, sir. Are there any other matters in which I may be of assistance?": 593,
+        "You should get another copy of the anthem.": 592
+      },
+      "player": {
+        "I got Prince Brand to compose a new Etceterian anthem for me, but it's awful!": 611,
+        "Here you go.": 588,
+        "How do I make peace with Etceteria?": 554
+      }
+    },
+    "boxes": {
+      "Advisor Ghrim": {
+        "Greetings, sir.": "Greetings, Sir.",
+        "There you go, sir. Are there any other matters in which I may be of assistance?": "There you go, Sir. Are there any other matters in<br>which I may be of assistance?"
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-queen-sigrid-with-the-good-anthem": {
+    "heads": {
+      "Queen Sigrid": {
+        "Hello. Have you found a new anthem yet?": 562,
+        "Let's see now...": 588,
+        "'Etceteria, Etceteria, Of our country we are proud! Etceteria, Etceteria, Let all sing its name out loud!'": 608,
+        "'Rising high above the water, The jewel of the North! Our mothers and our fathers, To build this land came forth!'": 608,
+        "'And in the times of darkness, Sing praises of our land! And in our hearts we can be sure, Our victory is at hand!'": 608,
+        "Why, this is quite good! I'm surprised!": 567,
+        "Here is a treaty declaring what we've mutually agreed to. I've already signed, so all it needs is King Vargas' signature and it'll be official.": 569
+      },
+      "player": {
+        "Yes, Your Majesty.": 588
+      }
+    },
+    "boxes": {
+      "Queen Sigrid": {
+        "'Etceteria, Etceteria, Of our country we are proud! Etceteria, Etceteria, Let all sing its name out loud!'": "'Etceteria, Etceteria,<br>Of our country we are proud!<br>Etceteria, Etceteria,<br>Let all sing its name out loud!'",
+        "'Rising high above the water, The jewel of the North! Our mothers and our fathers, To build this land came forth!'": "'Rising high above the water,<br>The jewel of the North!<br>Our mothers and our fathers,<br>To build this land came forth!'",
+        "'And in the times of darkness, Sing praises of our land! And in our hearts we can be sure, Our victory is at hand!'": "'And in the times of darkness,<br>Sing praises of our land!<br>And in our hearts we can be sure,<br>Our victory is at hand!'"
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-king-vargas-after-getting-the-treaty": {
+    "heads": {
+      "player": {
+        "Your Majesty.": 588,
+        "I have here a treaty awaiting your signature.": 588
+      },
+      "King Vargas": {
+        "How are you getting on, [Fremennik name]? Have you convinced Sigrid yet?": 555,
+        "I doubt I will be able to hold an ordinary pen well enough to sign the treaty. You will have to find a pen large enough for me to hold.": 590
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-derrik-after-king-vargas-asks-for-a-pen": {
+    "heads": {
+      "Derrik": {
+        "Good day, Sir. Can I help you with anything?": 592,
+        "Hm... I may be able to manage that. What sort of size?": 554,
+        "All right, but I'll need an iron bar to make it from.": 588,
+        "Good. Just a minute...": 588,
+        "Here you go! One giant pen nib!": 567
+      },
+      "player": {
+        "I have a slightly strange request...": 554,
+        "The King needs to sign a treaty, but is unable to because he lacks a pen large enough for him to hold. Could you make me a nib of the right size?": 590,
+        "About the size of a helm should do it.": 588,
+        "I have one here.": 567
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-king-vargas-after-getting-the-giant-pen": {
+    "heads": {
+      "player": {
+        "Your Majesty.": 588,
+        "Here it is, Your Majesty.": 588,
+        "She will, your Majesty.": 567
+      },
+      "King Vargas": {
+        "How are you getting on, [Fremennik name]? Have you found me a pen yet?": 555,
+        "Excellent! And now, with a flourish, I sign the end of the rivalry between our two proud kingdoms!": 568,
+        "Now, how's it going with my daughter, will they accept you as regent?": 555,
+        "Excellent, excellent.": 567
+      }
+    }
+  },
+  "negotiating-the-peace-deal-with-queen-sigrid-talking-to-king-vargas-after-he-signs-the-treaty": {
+    "heads": {
+      "King Vargas": {
+        "Ghrim tells me that the population is not yet very supportive of the idea of having you as ruler. You should try to gain their support.": 590
+      }
+    }
+  },
+  "gaining-public-support-talking-to-king-vargas-after-gaining-enough-support": {
+    "heads": {
+      "player": {
+        "Your Majesty.": 588,
+        "...is that all?": 554
+      },
+      "King Vargas": {
+        "Ghrim tells me that the population would be glad to have you as a ruler.": 568,
+        "I see no reason to delay your regency any further. Ghrim, please proceed with the ceremony.": 568,
+        "That is all. I wish you luck as Regent. Speak to Ghrim if you require assistance.": 568
+      },
+      "Advisor Ghrim": {
+        "Yes, Your Majesty, I will proceed at once. Ahem...": 593,
+        "We are gathered here today to witness the rise of a new hero to the regency of the Kingdom of Miscellania, to continue the work of our great King Vargas who is unfortunately now no longer able to rule.": 595,
+        "By the powers invested in me by the Miscellaneous Constitution, I declare thee, [Fremennik name], to be the new Regent of this fair kingdom.": 594,
+        "May you bring success and prosperity to Miscellania and to all of its people.": 593
+      }
+    },
+    "boxes": {
+      "Advisor Ghrim": {
+        "Yes, Your Majesty, I will proceed at once. Ahem...": "Yes, Your Majesty, I will proceed at once.<br>Ahem..."
+      }
+    }
+  }
+}

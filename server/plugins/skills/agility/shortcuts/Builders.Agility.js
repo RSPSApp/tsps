@@ -5,7 +5,8 @@ const ShortcutAnim = Object.freeze({
   CLIMB_OVER: 839,
   SQUEEZE_WINDOW: 746,
   SQUEEZE_WINDOW_OUT: 748,
-  SQUEEZE_RAILING: 1237,
+  SQUEEZE_RAILING: 3844, // railing_squeeze
+  TIGHT_FIT: 1237, // regicide_tightfit
   CRAWL_DOWN_ROCKS: 1148,
   CRAWL_UP_ROCKS: 737,
   DUCK: 2589,

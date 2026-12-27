@@ -1,5 +1,7 @@
 "use strict";
 
+const { places: PLACES } = require("./data/mithril-seed-places.json");
+
 const FLOWER_LIFETIME_TICKS = 499;
 const PLANT_MESSAGE = "You open the small mithril case.<br>You drop a seed by your feet.";
 /** The Wiki's words (Pete Kayer's Challenges, change of 14 October 2026) for a tile that has flowers already. */
@@ -116,8 +118,17 @@ function npcInTheWay(player, tile) {
   });
 }
 
+/** The place `tile` is in where no seed takes whatever is on it (data/mithril-seed-places.json), if any. */
+function placeOf(player, tile) {
+  const [x, y, area] = [tile.getX(), tile.getY(), player.getPrivateArea()?.getName?.()];
+  return PLACES.find(({ areas, boxes, plane }) => areas?.includes(area) || (plane === tile.getZ()
+    && boxes?.some(([minX, minY, maxX, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY)));
+}
+
 /** What the player is told where no seed takes, or null where one does. */
 function refusal(player, tile) {
+  const place = placeOf(player, tile);
+  if (place) return place.refusal ?? REFUSED_MESSAGE;
   const privateArea = player.getPrivateArea();
   const placed = core.ObjectManager.objectsAt(tile).filter((object) => object.getPrivateArea() === privateArea);
   if (placed.some((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12)) return FLOWERS_HERE_MESSAGE;

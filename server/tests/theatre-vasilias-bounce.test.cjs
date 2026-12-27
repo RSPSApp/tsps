@@ -43,16 +43,16 @@ async function vasilias(t) {
   room.changeForm(npc, "magic");
   // Every ball: the tile it leaves, whose it is, and when; and what it deals, as the room hands it out.
   const sent = [];
-  const { projectile, damage } = Shared;
+  const { projectile, bossHit } = Shared;
   t.mock.method(Shared, "projectile", (area, from, to, id, ...rest) => {
     if (id === BALL && from !== npc) sent.push({ from: [Shared.tileOf(from).x, Shared.tileOf(from).y], to: party.findIndex(({ player }) => player === to), tick: Shared.cycle() });
     return projectile(area, from, to, id, ...rest);
   });
   const dealt = new Map();
-  t.mock.method(Shared, "damage", (player, amount, mask) => {
+  t.mock.method(Shared, "bossHit", (player, amount) => {
     const index = party.findIndex((client) => client.player === player);
     if (index >= 0) dealt.set(index, [...dealt.get(index) ?? [], amount]);
-    damage(player, amount, mask);
+    bossHit(player, amount);
   });
   let rolled = null;
   let wanted = null;

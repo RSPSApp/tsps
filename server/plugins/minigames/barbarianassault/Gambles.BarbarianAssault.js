@@ -24,6 +24,7 @@
  */
 const data = require("./Data.BarbarianAssault");
 const Points = require("./Points.BarbarianAssault");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const PENANCE_PET_ITEM_ID = 12703;
 const PET_CHANCE = 1 / 1000;
@@ -183,17 +184,13 @@ function refusal(player, tier, role) {
 }
 
 /**
- * The elite clue as Treasure Trails hands one out (as the Barrows chest does): none while the
- * player can hold no more, a scroll box once boxes are unlocked.
+ * The elite clue as Treasure Trails hands one out (as the Barrows chest does): none, with the
+ * tier's warning, while the player can hold no more, a scroll box once boxes are unlocked.
  */
 function giveClue(player) {
-  const allowed = { player, tier: "elite", allowed: null };
-  api?.emitCustomEvent?.("treasure-trails:can-receive", allowed);
-  if (allowed.allowed === false) return null;
-  const form = { player, itemId: identifier("CLUE_SCROLL_ELITE_"), box: false };
-  api?.emitCustomEvent?.("treasure-trails:clue-item", form);
-  player.getInventory().adds(form.itemId, 1);
-  return form.itemId;
+  const itemId = awardClue(api, player, "elite", identifier("CLUE_SCROLL_ELITE_"));
+  if (itemId !== null) player.getInventory().adds(itemId, 1);
+  return itemId;
 }
 
 /**

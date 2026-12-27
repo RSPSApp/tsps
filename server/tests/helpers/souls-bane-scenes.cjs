@@ -343,6 +343,18 @@ function queuedLogout(f) {
   return assert.fail("still in the world");
 }
 
+/**
+ * One melee swing at `target`, as the engine queues it ("combat:hit-queued"). Every plugin on that event reads the hit through
+ * the real PendingHit's methods (the Arclight asks isAccurate, getCombatType and getCombatMethod first), so the stand-in has them all.
+ */
+function queueSwing(f, target, damage = 9) {
+  const splat = { getDamage: () => damage, setDamage: (value) => { damage = value; } };
+  h.PM.emitCustomEvent("combat:hit-queued", { player: f.player, target, hit: {
+    getHits: () => [splat], updateTotalDamage() {}, getTotalDamage: () => damage,
+    isAccurate: () => true, getCombatType: () => h.core.CombatType.MELEE, getCombatMethod: () => null,
+  } });
+}
+
 /** One actor's test scope: the actor leaves the world after `play`, so a sweep over every tick stays quick. */
 async function each(play) {
   const hooks = [];
@@ -354,5 +366,5 @@ async function each(play) {
 
 module.exports = {
   h, setup, LUMBRIDGE, RIFT, OWED, ROPE, LOC, RACK, INVENTORY, FADE, OTHER_TEXT, AWAY, CLICKS, OTHER_BOXES, OTHER_CONTINUES, WINDOWS, forcedMove, at, near, inside, source, varbit, mounted, visitor, standing, send,
-  climbDown, click, sent, tick, watchTick, watch, assertFree, equipped, slotOf, box, logout, queuedLogout, each, widget,
+  climbDown, click, queueSwing, sent, tick, watchTick, watch, assertFree, equipped, slotOf, box, logout, queuedLogout, each, widget,
 };

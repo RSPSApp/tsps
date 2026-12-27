@@ -6957,6 +6957,7 @@
             "server/tests/qh728-q094.test.cjs"
           ],
           "devNotes": [
+            "Marley takes one steak sandwich, even if Talk-to restarts the conversation at his handover box. Normal-world revision 243 https://rsprox.com/recordings/0a5a5e4d9cec43a49fb253eb2fd4ef22/?from=16547&to=16569 shows the sandwich removed and varbit 12064 changing from 10 to 35 at tick 16557. During the six-tick eating pause, repeat clicks leave one reply on schedule (https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1340&to=1347). Restart at the handover box, item use and spare sandwich tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=2291&to=2295#t2293 shows completion model 25631 at zoom 400 and (78,128), jingle 152 lasting 6325 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Main sync 9949ef068: PR #601 reworks Below Ice Mountain against capture 1636: the 16 quest-point start gate, Flex requirement, recipe/RPS/workout scenes, the private Guardian arena and distinct pillar mining, with one reward (docs/below-ice-mountain.md).",
             "Remaining limits are visual (actor microsteps, crew trap choreography, lighting); the pillar mining delay follows the Wiki.",
@@ -8807,6 +8808,7 @@
             "server/tests/clock-tower-capture.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26, fix/clock-tower-chosen-supplies: use the selected rat poison at the trough and keep the chosen water container through the black cog box. Normal rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11414&to=11424#t11414 shows poison slot 4 consumed and https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11284&to=11294#t11288 shows Take and the bucket emptied on Continue. Explicit water use, duplicate supplies and cancellation tested locally only. Live clients unchecked.",
             "Normal world rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11560&to=11561#t11560 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ClockTower.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the transcript dump has no post-quest Kojo variant, so a completed player replays \"starting-out\" (the start hook is guarded); the reference's lever/gate object swaps are not simulated - the cage gates pass the player through and the death-throes gate only opens once the rats are poisoned; the poisoned rats are removed without a death animation roll.",
@@ -10704,6 +10706,7 @@
             "server/docs/quest-helper-728-verification.md"
           ],
           "devNotes": [
+            "The Cauldron of Thunder consumes the selected raw meat and puts the enchanted meat in the first free slot. Normal world rev 243 https://rsprox.com/recordings/8ccd46aa7e174081b84ee5ea597a41aa/?from=748&to=796#t754 shows rat 21 to 2, bear 23 to 21, beef 25 to 23 and chicken 22 to 22 at ticks 754, 760, 766 and 772. Earlier spare copies tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/3dd07e20f24e4a20a3072093368e7bac/?from=677&to=681#t679 shows scroll model 251 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa includes #1113 alignment and #1198 prison-door registration. The old accepted completion went through ordinary Door 1549 after both prison leaves failed; that did not verify the intended gate step. The corrected ledger records the alternate entrance honestly.",
             "The #1198 focused native checkpoint earned stage 2 through real NPC dialogue, opened either actual prison leaf, crossed to the cauldron, enchanted all four meats and checked exit/re-entry/relog. It used declared test positioning/supplies and is not a new full natural-route proof. Implementation status stays complete; no additional percentage or accepted-quest count is inferred.",
@@ -11979,6 +11982,7 @@
             "server/tests/quest-lamp-replacements.test.cjs"
           ],
           "devNotes": [
+            "Mixing poison and fish food consumes the selected pair. The fountain takes the selected box. Normal world rev 242 https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=11795&to=11809#t11803 shows poison 6 and food 7 becoming poisoned food in 6. https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=11908&to=11922#t11914 shows slot 6 clearing at 11916. Earlier spares and the plain pour tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/2576473a863e4e7bbdff61089e510c96/?from=1021&to=1025#t1023 shows completion model 314 at zoom 400 and (78,128), jingle 153 lasting 9955 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Fully implemented in ErnestTheChicken.plugin.js: registerQuest key ernest_the_chicken, varp 32, lever attribute synced to varp 33, item-on-item fish-food poison.",
             "Known gaps: Oddenstein pre-quest lacks a busy line; Ernest 3563 has no chicken transcript; the finishing-up conversation's non-clicked-speaker lines are consumed; lever/door visuals are attribute-only.",
@@ -13072,6 +13076,7 @@
             "server/tests/gertrudes-cat-kitten-sale.test.cjs"
           ],
           "devNotes": [
+            "Fluffs takes the selected milk and seasoned sardine. Continue follows the selected fish and leaves without substituting spares. Normal world rev 243 https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=375&to=389#t379 shows leaves 11 and fish 2, then https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=586&to=599#t589 shows milk 7 and fish 2. Spares, moved and missing items tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=3356&to=3357#t3356 shows completion jingle 152 with length 6325 ms, now sent instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/GertrudesCat.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Gertrude's Cat\"; the kitten is a pets-system feature (server/plugins/npcs/Pets.plugin.js), so hand the pet off to that plugin rather than owning follow behaviour here.",
@@ -16979,6 +16984,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "Plague City uses the selected water bucket and both selected ingredients for each step of Bravek's cure. Normal worlds: https://rsprox.com/recordings/ff5de9cad3df470bb9277e9d9d091ce1/?from=634&to=689#t635 (four pours, slots 6-9), https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=20389&to=20401#t20391 (milk and dust in 5 and 11, product in 4), https://rsprox.com/recordings/3e1b1cf9b3ea405c996e730b19cb059a/?from=15899&to=15911#t15901 (both mixes). Earlier spare copies tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/4d03aefa18874e2e89b6fca6b576a56e/?from=1473&to=1474#t1473 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/PlagueCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Plague City\"; the mud patch/pipe/sewer are object interactions and the hangover cure is an onItemOnItem combination.",
@@ -18519,6 +18525,7 @@
             "server/plugins/npcs/DialogueHandouts.plugin.js"
           ],
           "devNotes": [
+            "The disguise uses the selected grey wig and yellow dye. Aggie shows redberries and flour in the two-item box before handing over paste. Normal world rev 243 https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3135&to=3149#t3139 shows slots 11 and 9 becoming a blonde wig in 9. https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3193&to=3213#t3196 shows the ingredient box at 3196 and the paste exchange at 3210. Spare copies tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3649&to=3653#t3651 shows completion model 2424 at zoom 400, position [75, 128], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in PrinceAliRescue.plugin.js: registerQuest key prince_ali_rescue, varp 273 with the 10..110 stage ladder, per-speaker variant selector and item-on-item dye/key/staff interactions.",
             "Gaps noted in the plugin: the prison gate open + jail actor spawns, a Leela line for stage 50, and two dangling die/rope options that stay on the generic pages.",
@@ -26424,6 +26431,7 @@
             "server/tests/eadgars-ruse-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26, fix/eadgar-chosen-ingredients: parrot bait, thistle drying and grinding, and the Troll potion use the selected ingredients. Normal rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=1253&to=1285#t1277 and ticks 2650-2661 show the recipes. https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=9856&to=9863#t9856 shows the dried thistle filling an earlier slot. Spare copies tested locally only. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=3766&to=3770#t3769 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/EadgarsRuse.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the patrolling-guard and goutweed-guard knockouts are not simulated; the stage-85 \"Did you get that parrot back?\" line and the generic Eadgar stew exchange are absent from the transcript dump; Trollheim Teleport is reward text only (no spell-unlock API); goutweed is exchanged for ranarr weed rather than the level-scaled herb table; Troll thistle NPC movement is not simulated.",
@@ -32274,6 +32282,7 @@
             "server/tests/the-golem-exits.test.cjs"
           ],
           "devNotes": [
+            "Each of the four repairs consumes the selected soft clay. Normal worlds show slots 3–6 clearing at ticks 699, 709, 719 and 732 (https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=690&to=741#t698) and slots 5–8 at ticks 16840, 16849, 16858 and 16867 (https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16831&to=16882#t16839). Earlier spare tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=1564&to=1565#t1564 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/TheGolem.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the golem NPC never transforms as clay is applied; the four alcoves are not led by their own varbit, so \"Turn\" advances the first statuette that is not yet at the target pattern rather than the one clicked; the demon is the skeleton in its lair (no fight); item sources (letter, strange implement, museum key acquisition message) are not spawned, only the interactions are wired; the letter is read as chat messages because there is no scroll API.",
@@ -39851,6 +39860,11 @@
             "server/plugins/quests/ratcatchers/Dialogue.Ratcatchers.js"
           ],
           "devNotes": [
+            "Rat poison changes the selected cheese in place and warehouse holes take the selected bait. Normal worlds, rev 243: https://rsprox.com/recordings/c9e363eec517401f96896398ab62f976/?from=976&to=1015 (slots 25–27 and 21), https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=3456&to=3506 (slots 24–27). Out-of-order selection and reverse use tested locally only. Live clients unchecked.",
+            "Feeding through the broken wall heals the cat before the next King Rat blow, so it cannot flee or die from a hit using its old health after taking food. Normal world rev 243 https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=4180&to=4239#t4225 shows the reply at 4225 and full bar at 4226. ratcatchers-tasks covers a one-damage hit and continued fighting. Live clients unchecked.",
+            "Jack takes one vial of cat anti-poison and marks progress 75 together at the handover box. Restarting the conversation keeps any spare vial. Normal world rev 243 https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=3860&to=3869 shows the reply at 3862 and handover at 3865. Restart with a spare tested locally only. Live clients unchecked.",
+            "Smokin' Joe's recipe uses the selected ingredients and rejects bank notes. Normal world rev 243 https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=4618&to=4644 shows instructions at 4618 and tinderbox 590 lighting pot 6771 at 4640, clearing slot 18 and placing 6772 in slot 4. Filling, duplicates, reverse use and noted refusals tested locally only. Live clients unchecked.",
+            "King Rat victory and the dock scene now send jingle lengths of 9333 ms and 35249 ms. Normal-world rev 243 https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=4248&to=4265#t4255 and https://rsprox.com/recordings/75de82ea56fc48e0b32bb926a1108aaa/?from=6512&to=6553#t6524. ratcatchers-tasks and ratcatchers-scenes check each send. Live playback unchecked.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
             "Main 3b61a15a8 (6 November 2026): #2624 Pets: Bloodhound casket award, Felkrash's wily cats and grown hellcats. Existing completion credit and documented limitations are retained unless explicitly updated below.",
@@ -60104,60 +60118,190 @@
             "searchHints": [
               "text:Throne of Miscellania"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6236ab44eb7f0c89d1b73bc37396dccce1c3fdee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Throne of Miscellania core flows, refusal/failure states, and logout/recovery edge cases."
+                "Court Prince Brand: every topic with a right and a wrong answer, the flowers, the clap, the cake, the kiss and the ring, with the varbits.",
+                "With Princess Astrid: pick the joke option, a wrong answer, \"No\" to a gift, a ring without a proposal, and the other emotes.",
+                "Ask King Vargas for the quest without The Fremennik Trials or Heroes' Quest, and turn it down.",
+                "Lose each anthem, the treaty, the nib and the pen, and ask again; use the nib with a full pack; change heir after winning one.",
+                "Raise approval by mining coal, chopping maples, raking and the Flower Girl's flowers, and hand Frodi a lobster from the pack.",
+                "Log out in the middle of a talk and of the courtship, and read the journal at each stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 359 at 10 a tick after the heir is chosen (t673, t674; the \"Yes.\" menu is shown at t618 and answered at t621), 20 (t1289), 30 (t1428), 40 (t1577), 50 (t1722), 60 (t1759), 70 (t1934), 80 (t2061) and 90 (t2257).",
+                      "Varbit 77 with the player's line to the guard (t567); varbits 72 at 32 and 78 on arrival on the island (t423-430)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=423&to=2257"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 359 at 100 as the ceremony ends (t975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=975&to=975"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Ours moves the stages of Queen Sigrid's first two talks as they open; live with their last lines (t1289, t1577).",
+                  "Live changes the stage with the player's last answer to King Vargas (t1428); ours with the next click, as the heirs' menu opens.",
+                  "Stage 60 is sent with Ghrim's line (t1759) but saved with the anthem as the talk closes, so a player who leaves before that is put back to 50: ours (no public recording).",
+                  "Approval 32 comes with the signed treaty, not on the first arrival (t423-430); varbits 76, 78, 80 and 12393 are not sent.",
+                  "No public recording of the refusal without the two quests, of turning the quest down, or of Prince Brand chosen; that his choice starts the quest too is inferred."
+                ],
+                "notes": "The quest starts, with varp 359 at 10, as the heir is chosen, after the check of The Fremennik Trials and Heroes' Quest. The guard's audience and varbit 77 come with the player's line. Varbits 85-93 follow the recorded numbering for Princess Astrid; Prince Brand's are unrecorded."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of Princess Astrid's route, from the guard to the signed treaty: words, menus, chat heads and the rows drawn."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=555&to=2283"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "King Vargas and Advisor Ghrim at the ceremony: words and chat heads (t938-972)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=938&to=972"
+                  },
+                  {
+                    "id": "rsprox.com:7077741c4fef4651b3aa9f4692a20b6e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-25",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lines after the quest, read for their chat heads and not matched here: Advisor Ghrim's greeting and the player's question to him (t1979, 592; t1986, 554), and the player's \"Your Majesty, do you have a moment?\" to Queen Sigrid (t2500, 588)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7077741c4fef4651b3aa9f4692a20b6e/?from=1979&to=2520"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Prince Brand's courtship is unrecorded: his topics still show the raw \"[Random option]\", whose next topic comes with the pick (ours), count as the answer is picked, and have the default heads, as have the \"son\" and \"He\" lines of the king and Ghrim.",
+                  "Recorded for a player addressed as \"sir\": the same lines with \"madam\" or without a title keep the Wiki's words and the default heads.",
+                  "The joke option's words and her \"...What?\", wrong answers, \"No\" to a gift, and a ring without a proposal are the Wiki transcript's.",
+                  "A talk ends when the player dies, teleports, is moved, logs out or has something opened over it, and closes its own box alone: ours (no public recording).",
+                  "Only the dance and the blown kiss that count are answered. The Wiki lets the flowers and the bow be skipped and takes other emotes of the dance's row or the goblin salute; ours needs both gifts and the dance.",
+                  "The sound sent with the blown kiss (1854, t1038) is not sent.",
+                  "The talks after the quest keep the default heads; the heads recorded at t1979, t1986 and t2500 of 7077741c belong to Royal Trouble's own talks.",
+                  "Seen only in rsprox.net 91 (Leagues V, a seasonal world: corroboration only), so not applied: Princess Astrid refusing the bow after the dance (t18359) and before the formal introduction (t18374), \"I couldn't possibly accept this.\" (t18366, head 588), and the guard's \"Welcome back, Sir.\" (t18651, head 588). Ours keeps the early bow but says \"No thank you\"."
+                ],
+                "notes": "Princess Astrid's nine topics offer three answers in any order and a joke; the right answer counts with 1 affection as she replies (t738-1035). Her introduction (t724), formal introduction (t857) and fondness (t962) count with their last lines. She answers the dance (t830) and the blown kiss (t1038) on the emote's tick. The heirs' menu follows the king's last line with the same click (t1431). A test plays the route against 191 recorded boxes and compares speaker, head and rows."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The flowers (t824), the bow (t951) and the ring (t1068) leave the clicked slot as Princess Astrid thanks the player, with their messages and affection.",
+                      "Brand's anthem (t1722), Ghrim's (stage t1759, item as the talk closes t1775), the treaty (line t1930, item and stage as the talk closes t1934), Derrik's nib (t2160), the pen (t2166) and the king's signature with sound 1856 (t2257).",
+                      "78 lobsters caught beside Frodi, 41 of them with 1 approval and his \"Thanks!\" (t2445-4440)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=810&to=4440"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "43 more lobsters, 24 of them with 1 approval and his \"Thanks!\" (t1-851); nothing is said as approval reaches 96 of 127 points, shown as 75% (t827)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=1&to=851"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Brand's anthem comes as his talk opens, not with the player's thanks (t1722); his song and the return of the area's music are not played.",
+                  "The pen goes to the first free slot, live's to the log's (t2166).",
+                  "The Fishing plugin's own \"You catch a lobster.\" is sent beside Frodi's message; live sends only his.",
+                  "The chance of 0.5 is our reading of 65 in 121 catches; the Wiki's Managing Miscellania page (Approval rating calculations) gives 50% a fish for the kingdom after the quest. Coal, maples, other fish, weeds and a lobster handed over from the pack still give 1 each time, with a notice at 75% (no public recording).",
+                  "Prince Brand's flowers and cake are taken as their talk opens, also after \"No\"; the ring waits for his acceptance (no public recording).",
+                  "A talk left before its last box is continued, also by a walk or Escape, gives neither the corrected anthem nor the treaty, and can be had again: ours (no public recording)."
+                ],
+                "notes": "The gifts, the nib and the pen change hands with the recorded lines, the corrected anthem and the treaty as the last box of their talk is continued, and only if still held. A lobster fished beside Frodi raises approval half the time, with his \"Thanks!\" and a spam-channel message."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The ceremony's end (t975): varp 359 at 100, coffers varbit 74 at 10,000, jingle 152 (6325 ms), the scroll with the giant pen (3898, zoom 400) and its reward lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=975&to=977"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The completion scroll has no item, the default jingle and other reward lines than live's \"1 Quest Point\", 1,000 Woodcutting, Mining, Fishing and Farming XP and \"Management of Miscellania\" (t975).",
+                  "Scripts 5931 and 4871 and the kingdom's varbits 81-84 at the end are not sent by the quest.",
+                  "The journal's words are not compared with a recording."
+                ],
+                "notes": "The four 1,000 XP rewards and the quest point agree with the scroll at t975 and the Wiki's change of 3 November 2026. The scroll itself is as before."
               }
             ]
           }
@@ -66536,7 +66680,11 @@
             "server/tests/rfd-awowogei-ape-atoll.test.cjs"
           ],
           "devNotes": [
+            "Pirate Pete's fishcake uses the selected ingredient slots when grinding, slicing and mixing. Normal world rev 243 https://rsprox.com/recordings/c6cf251c9fa64c5181db7ffb1577348e/?from=26374&to=26383 (cod and bread) and https://rsprox.com/recordings/c6cf251c9fa64c5181db7ffb1577348e/?from=27477&to=27579 (kelp, crab and mixing) show the clicked inputs consumed and products filling available space. Duplicate copies tested locally only. Live clients unchecked.",
             "2026-12-24: branch fix/8306-rfd-pirate-pete (#8306) makes the player swim in Pirate Pete's sea to the user's rev 243.1 recording RFD-PiratePete: the swimming stance, walking only, and the side tabs closed until the sea bed or the boat (ticks 588-1590); the anchor climb starts two ticks after the last step (1339-1341). Regression: server/tests/rfd-pirate-pete-swimming.test.cjs. Remaining: underwater bubbles, the cave's deeper overlay, the arrival tint and the door sounds. Existing task statuses are unchanged.",
+            "2026-12-26, fix/rfd-fruit-preparation: the opening no longer forces cuts or demands a free slot before Cooking can offer its orange, pineapple and lemon choices. Normal-world orange menu and selection https://rsprox.com/recordings/cbc825cab0ac41818d4fd5eca7afce32/?from=730&to=737#t730 and https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=374&to=381#t375. Quest stage, other fruits and full packs checked locally only. Live clients unchecked.",
+            "2026-12-26, fix/rfd-dirty-blast: ashes and fruit blast become a Dirty Blast on use while the player speaks, before Continue. Normal worlds https://rsprox.com/recordings/2a1242bd3a6b4f53bd2555a8e2c3ea91/?from=222&to=228#t224 and https://rsprox.com/recordings/eccb0e8991794333b2b680e655c7bfc1/?from=3363&to=3367#t3365 show opposite slot layouts. Full packs and spare copies tested locally only. Live clients unchecked.",
+            "2026-12-26, fix/amik-selected-ingredients: Sir Amik’s five brulee mixes and the dramen grind consume the selected ingredients, keeping spare copies and the pestle. Normal worlds https://rsprox.com/recordings/c5a8b14a8630465fb7eff1c279d8d404/?from=706&to=711#t708 and https://rsprox.com/recordings/7979d6586f5f45709bd9a1aaf64ce88b/?from=2255&to=2291#t2264 show input slots and results. Duplicate ingredients and full packs tested locally only. Live clients unchecked.",
             "2026-12-22: #9363 (#8301) plays Rohak's beers fade and his bake at the oven to the user's rev 243 recordings (rsprox 1003231, 1003172, 1003072), keeps both his forms by his table, sobers him every 100 ticks from the first ale (before the deal per the Wiki), and holds a rescue's level-ups until Aris's council line, which the web client's late IF_CLOSE no longer closes. Regressions: server/tests/qh728-q094.test.cjs, server/tests/qh728-q041.test.cjs. Ours: he needs another ale once he sobers below four before the deal.",
             "2026-12-18: branch fix/rfd-dialogue-import imports osrsreboxed-db#214, the combined RFD dumper corrections from the user's rev 243.1 recordings: Skrach's Inspect-again line is Aris (RFD-SkrachUglogwee ticks 88, 1856); Sir Amik's again briefing has the first briefing's two missing Aris lines and the hand-in is Aris's council line with no Congratulations message (RFD-SirAmikVarze 292/296, 3149); the wise monkeys' Who are you? branch ends with the recipe and the Awowogei hand-in loses a stray editor's note (RFD-KingAwowogei 698-701, 4505-4506); Defeating the Culinaromancer takes live's wording for Aris's warning, the Mother's summon line and the Cook's talk (RFD-Finish). The runtime workarounds arisAgainSteps, amikFinish, fillMonkeyBriefing and the CEJlFr skip are removed. Verified by server/tests/rfd-wise-monkeys-first-talk.test.cjs and server/tests/rfd-skrach-hunt.test.cjs. Remaining: the Lumbridge Cook's menus at 1850 4 and after the quest (cooking-advice talk, greetings, range lines) differ from live and are left for a Cook (Lumbridge) change. Existing task statuses are unchanged.",
             "2026-12-17: branch fix/rfd-finale-parity matches Defeating the Culinaromancer to the user's rev 243.1 recording RFD-Finish (Culinaromancer.RecipeForDisaster.js): the finale starts at the dining room's own portal hundred_portal_multi (12354, 3209,3218) after Aris's three-line warning (hundred_finale_warning_spam 1856 set on the third), and plays in a copy of the Culinaromancer's room (arrival 1900,5366,2, Chef Surprise unlocked). The flying book (4872-4877) says the recorded lines, summons each minion with its spotanim, animation and projectile, and becomes the Culinaromancer (4878) after the Gelatinnoth Mother; hundred_minionskilled_tally (1855) counts kills and survives leaving by an exit portal (12356) or logging out. His death plays the recorded camera, graphic and Aris's call back, and the quest completes four ticks after the return with the recorded scroll (lamp zoom 400). Karamel casts every 3 ticks and each cast drains every stat but Hitpoints by 3, empties the special bar and run energy and stuns for 2 ticks; Agrith-Na-Na casts fire blast at range, and 1 in 5 of his casts is a telegrab that pulls a far player beside him when it lands (4 of 20 in the recording); beside the player Karamel shoots instead of casting (Wiki); the prayer tab is closed inside and restored on the way out; the Gelatinnoth Mother says each colour change; Aris (multinpc 4848) wanders the real dining room while 1850 is 4; the journal shows the 22 recorded portal lines. Checked by server/tests/rfd-culinaromancer-finale.test.cjs, quest-plugins, qh728-q094, quest-helper-rfd, gelatinnoth-mother and an in-game run over the agent MCP. Limits: the desserts thrown during the death camera are not shown, the death timing counts from the death hook, a grave goes on the way-in tile, and the Cook's 1850=4 and post-quest menus (with the generic cooking-advice talk) are not changed. Existing task statuses unchanged; see docs/quests/recipe-for-disaster/README.md.",

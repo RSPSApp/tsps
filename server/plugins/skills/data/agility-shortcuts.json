@@ -686,8 +686,10 @@
       "name": "Loose railing (Taverley Dungeon)",
       "object": 28849,
       "level": 63,
-      "script": "looseRailing",
-      "params": {"other":[2936,9810]}
+      "keepAnimation": true,
+      "script": "looseFence",
+      "params": {"other":[2936,9810]},
+      "note": "rsprox captures 362, 3250, local 1002289, and rsprox.com 41b45f22, 714ad099"
     },
     {
       "name": "Strange floor (Taverley Dungeon)",
@@ -859,25 +861,33 @@
       "note": "rsprox captures 359, 1001623, 1001631, 1001653, 1001659, 1001991, 1002015, 1002076"
     },
     {
-      "name": "Loose railing (Fishing Guild)",
+      "name": "Loose railing (McGrubor's Wood)",
       "object": 51,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2661,3500]}
+      "params": {"other":[2661,3500],"arriveDelay":false,"dir":"west"},
+      "unverified": "the way out, west (every capture goes east, facing west), and a click from beside the railing",
+      "note": "rsprox captures local 1002816, 1002913, 1002981, 1003034, 1003106, 1003148, 1003155"
     },
     {
       "name": "Loose railing (Yanille)",
       "object": 2186,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2515,3160]}
+      "params": {"other":[2515,3160]},
+      "unverified": "a click from a standing start beside the railing",
+      "note": "rsprox captures 312, 1694, local 1001800, 1002235, 1002873, 1002897, 1002949, 1003073, 1003208"
     },
     {
       "name": "Loose railing (Hemenster)",
       "object": 19171,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2523,3375]}
+      "params": {"other":[2523,3375]},
+      "unverified": "the whole crossing: no capture, it follows the Yanille railing"
     },
     {
       "name": "Rocks (Tree Gnome Stronghold, up)",

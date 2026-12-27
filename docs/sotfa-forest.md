@@ -52,7 +52,8 @@ once (19561, 19576) and Deposit opens the deposit box (ours: it was not used in 
 - **Ticks**: none in the ~20 cuts before the diary (19982), 14 in the 29 cuts after it (on the cut's own tick), 2 from 3 grabbed serpents (each with the crawl message): modelled as 0.5 a cut or grab after the diary. One more appeared in the bag on the lash at 21061 with no message (plucked 21066) and is not modelled. Bites of 1 every 18 ticks (20750, 20768; 21041, 21059). Unexplained: a tick at 19566 (camp shop) and at 21147 (last door).
 - **Serpents**: a Wrangle shows pick-up 827 and settles the next tick; 3 grabs in 5 tries; a lash is the message plus bite anim 14159, then 5 damage the next tick (21034/35, 21061/62).
 - **Nylocas waves** (arrival 20845): +12 m W, +16 m E, +20 r E r W, +32 m E r W, +36 r E m W, +56 four m, +68 m r m r, +76 r E, +80 m W, +84 r E, +96 m W (W = x 2902, E = x 2923; y 7846/7847). Each turns from incoming to fighting the next tick. The door was used at 20998, after the last died at 20974.
-- **Maxilla beasts**: patrols as recorded; the player was never caught, so no knock-down evidence.
+- **Maxilla beasts**: patrols as recorded; the player was never caught in 4288. `other-submissions/Blood_moon_rises_p2.txt` is caught three times: a running player gets "A nearby maxilla beast hears your quick movements..." (7985, 8134), one walking up to a beast "...hears you moving..." (8961), each in red as the beast charges, then a hit of 39-45 with the beast's attack (14180) and stunned_3cycle (3994) over the player. A runner is thrown three tiles back with knockback_50 (14396; 2907,7916 to 2904,7916 at line 8013); a walker stays put with knockback_30 (14395; line 8975).
+- **Dead venator**: each harvest gives 50 spines, the line "You harvest some spines from the dead venator. ..." and synth 2582 (p2 9858-10022).
 
 - **Boxes**: "You don't have enough room for the axe." is a messagebox (19723); the take-axe line (axe 1351, 19729), the diary (33795, text broken after "within the", 19982) and the rope (33792, 21111) are objectboxes with their item.
 - **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again. It still ends Hardcore status (Wiki, The Blood Moon Rises: "if they die at any point during the quest").
@@ -66,11 +67,11 @@ to its `_chopped` loc with a new rotation, and the second chop from the other si
 
 ## Still unsettled (not in the recording)
 
-Tree layout after 8 July 2026 (fewer misleading trees); the maxilla chase and knock-down
-(30-50 on the Wiki; the hearing range of 6, reach and 10-tick cooldown are guesses); whether
+Tree layout after 8 July 2026 (fewer misleading trees); the maxilla hearing range of 6 (3 for a walking player), reach
+and 10-tick cooldown are guesses; whether
 the other five odd trees swing as the recorded one does; the tick and grab chances (one run);
 whether the vyre pair calls the others on death or on a timer that happened to match; the
-two unexplained ticks; nylocas waves past one run; where a venator's extra spines come from.
+two unexplained ticks; nylocas waves past one run.
 
 ## Plan
 

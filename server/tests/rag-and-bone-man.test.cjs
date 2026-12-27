@@ -647,13 +647,13 @@ test("quest I's bones lie 200 ticks with no public time, and only their killer i
   assert.deepEqual(groundItems(bystander, ids), [], 'nobody else was sent one');
 });
 
-test("quest II's bones keep the server's ordinary time for an untradeable drop", (t) => {
+test("quest II's bones keep the server's ordinary time for a monster drop", (t) => {
   const a = actor(t, { [A.stageI]: 2, [A.stageII]: 1 }), bystander = actor(t);
   a.tick();
   PM.emitNpcDeath({ npc: a.npc(core.NpcIdentifiers.WOLF, ...OOM_TILE), npcId: core.NpcIdentifiers.WOLF, killer: a.p });
   a.tick();
   const [bone] = groundItems(a, [I.WOLF_BONE]);
-  assert.deepEqual([bone.publicAfter, bone.lies], [100, 300]);
+  assert.deepEqual([bone.publicAfter, bone.lies], [100, 200]);
   a.tick(150);
   assert.deepEqual(groundItems(bystander, [I.WOLF_BONE]), []);
 });

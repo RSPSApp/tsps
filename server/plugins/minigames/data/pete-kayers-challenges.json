@@ -315,7 +315,6 @@
   },
   "special": {
     "kitEnum": 6015,
-    "leftOut": ["br_rune_replacement"],
     "stack": 10000,
     "combo": ["br_ags", "br_granite_maul"],
     "comboTicks": 3,
@@ -368,6 +367,22 @@
     ],
     "practice": {
       "partner": "Kevin",
+      "foes": [["pvptut_sa_npc_partner_extra", [2660, 5930]]],
+      "reaction": 1,
+      "spellbook": "LUNAR",
+      "runePouch": "br_rune_replacement",
+      "fighters": {
+        "entries": [
+          ["pvptut_sa_npc_partner_8", [2665, 5931], ["slash", "slash", "slash", "godsword"]],
+          ["pvptut_sa_npc_partner_9", [2665, 5928], ["cut", "cut", "cut", "voidwaker"]]
+        ],
+        "blows": {
+          "slash": { "style": "MELEE", "damage": [0, 25], "ticks": 6, "anim": 7045 },
+          "cut": { "style": "MELEE", "damage": [0, 25], "ticks": 4, "anim": 390 }
+        },
+        "firstTicks": 3,
+        "patience": 16
+      },
       "roam": { "everyTicks": 4, "tiles": 3 },
       "opening": [["pvptut_tutor_instance", "Good luck...", "overhead"]],
       "starts": "Your sparring partner starts to defend himself.",
@@ -749,10 +764,12 @@
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
     "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
-    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",
+    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded; special.stack is how many of each arrow, knife and thrownaxe",
     "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
     "practice.ask.explain and training: the Wiki says that a player who has completed the challenge can go straight to Special Attacks' extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
     "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)",
+    "special.practice.fighters: how Larry and Joe fight. The cache has their weapons, speeds, hitpoints and defences; when they strike, how hard and in which order, where they stand, that they don't pray, patience (the ticks they go on after the player's last attack) and that they come back when beaten are ours",
+    "special.practice.spellbook and runePouch: the Wiki says Vengeance can be used in the extended training, not how; the spellbook is lent there, and the pouch pays for Vengeance and nothing else",
     "gear.stages ticks (how long he can be attacked before he changes again), practice.fastest and slowest: the Wiki only says that the third and fifth stages are faster and that the speed can be changed",
     "gear: he changes the tick after an attack, or once it is too late for one, and always prays against the style he wears, as he does in stage 1; an attack in the very tick he changes counts for nothing",
     "gear.sets: a full set is the body, the legs and the weapon of a style, the pieces the kit has three of; in stage 1 any style but ranged will do, in any gear",

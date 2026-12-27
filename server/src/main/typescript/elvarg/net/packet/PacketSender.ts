@@ -65,6 +65,7 @@ import {
   encodeResetInteractionMode,
   encodeHideNpcOps,
   encodeHideObjOps,
+  encodePluginMessage,
   encodeChatFilterSettings,
   encodeRunEnergy,
   encodeSkillsDelta,
@@ -366,6 +367,11 @@ export class PacketSender {
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
     return this;
+  }
+
+  /** The client set this varp itself: remembered like a sent one, but nothing goes back to the client. */
+  noteClientVarp(id: number, value: number): void {
+    this.varps.set(id, value | 0);
   }
 
   sendToggle(id: number, state: number): this {
@@ -1254,6 +1260,23 @@ export class PacketSender {
   /** Drops a world's own interaction mode, so it follows the default again. */
   sendResetInteractionMode(worldId: number): this {
     this.player.getSession().sendClientPacket(encodeResetInteractionMode(worldId));
+    return this;
+  }
+
+  /**
+   * Ours: tells the browser client where a teleport that has started will land, so that it can build
+   * the map there while the animation plays. It changes nothing in the game. A plugin message, so
+   * the official client's gateway and older browser clients ignore it. The replaced map regions
+   * there go out first, instead of on arrival: the map is built from them.
+   */
+  sendTeleportDestination(destination: Location): this {
+    const session = this.player.getSession();
+    // Test doubles of the session have only the methods their test looks at.
+    if (!session.hasNetworkClient?.()) return this;
+    session.announceMapRegions(destination.getX(), destination.getY());
+    session.sendClientPacket(encodePluginMessage("teleport:destination", {
+      x: destination.getX(), y: destination.getY(), level: destination.getZ(),
+    }));
     return this;
   }
 

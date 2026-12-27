@@ -781,7 +781,7 @@ class KephriRoom extends Raid.Room {
     const top = this.maxHit(FIREBALL_MAX_HIT * (this.aerialAssault ? AERIAL_FACTOR : 1));
     let damage = Shared.random(Math.floor(top / 2), top);
     if (Shared.isProtected(player, "magic")) damage = Math.floor(damage * this.throughPrayer(1 / PRAYER_THIRD));
-    Shared.damage(player, damage);
+    Shared.bossHit(player, damage);
     if (damage > 0) this.failPerfect(player, what);
   }
 
@@ -822,7 +822,7 @@ class KephriRoom extends Raid.Room {
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
       if (location.getX() === tile.x && location.getY() === tile.y) {
-        Shared.damage(player, this.maxHit(2));
+        Shared.bossHit(player, this.maxHit(2));
         this.failPerfect(player, "an egg");
       }
     }
@@ -841,7 +841,7 @@ class KephriRoom extends Raid.Room {
         if (player.getLocation().getDistance(location) <= 1) {
           player.sendMessage("You are damaged by a nearby egg explosion!");
           const top = this.maxHit(EGG_HATCH_MAX_HIT);
-          Shared.damage(player, Shared.random(Math.floor(top / 5), top));
+          Shared.bossHit(player, Shared.random(Math.floor(top / 5), top));
           this.failPerfect(player, "an egg explosion");
         }
       }
@@ -950,7 +950,7 @@ class KephriRoom extends Raid.Room {
     for (const player of players) {
       const location = player.getLocation();
       if (!this.dung.has(`${location.getX()},${location.getY()}`)) continue;
-      Shared.damage(player, this.maxHit(DUNG_FLOOR_HIT));
+      Shared.bossHit(player, this.maxHit(DUNG_FLOOR_HIT));
       this.failPerfect(player, "dung");
       const free = this.freeTileNear(location);
       if (!free) continue;
@@ -1155,7 +1155,7 @@ class KephriRoom extends Raid.Room {
         if (!this.inChallenge(player) || player.getHitpoints() <= 0) return;
         let damage = Shared.random(0, this.maxHit(SPIT_MAX_HIT));
         if (Shared.isProtected(player, "ranged")) damage = Math.floor(damage * this.throughPrayer(SPIT_PRAYER_FACTOR));
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
         if (damage > 0) this.failPerfect(player, "a bodyguard");
         CombatFactory.poisonEntity(player, SPITTER_POISON);
       });
@@ -1195,7 +1195,7 @@ class KephriRoom extends Raid.Room {
           const top = this.maxHit(ARCANE_MAX_HIT);
           let damage = Shared.random(Math.floor(top / 2), top);
           if (Shared.isProtected(player, "magic")) damage = Math.floor(damage * this.throughPrayer(1 / PRAYER_THIRD));
-          Shared.damage(player, damage);
+          Shared.bossHit(player, damage);
           if (damage > 0) this.failPerfect(player, "a bodyguard");
         });
       }

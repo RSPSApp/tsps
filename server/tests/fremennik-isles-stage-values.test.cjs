@@ -89,9 +89,77 @@ test("steps kept as attributes keep their value at login: the fight 310, the Kin
   }
 });
 
+const ATTR = "quest.the_fremennik_isles.";
+const SLUG = () => core.NpcIdentifiers.SLUG_HEMLIGSSEN;
+const login = ({ p, sent }) => {
+  sent.clear();
+  PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  return sent.get(FRIS_TASK);
+};
+function talk({ p }) {
+  const slug = new NPC(SLUG(), new core.Location(SPOT.x, SPOT.y, 0));
+  slug.setRegistered(true);
+  PM.emitNpcInteraction({ player: p, npc: slug, npcId: slug.getId(), clickType: 1, handled: false });
+}
+/** Goes past the lines before the menu and clicks the answer. */
+function choose({ p }, text) {
+  const dialogues = p.getDialogueManager();
+  const pending = () => core.MultiChatboxPrompt.getPending(p);
+  for (let i = 0; i < 12 && !pending() && dialogues.isActive(); i++) dialogues.advance();
+  assert.ok(pending(), `a menu with ${text}`);
+  const index = pending().options.indexOf(text);
+  assert.ok(index >= 0, `${text} in ${JSON.stringify(pending().options)}`);
+  PM.emitInterfaceActionClick({ player: p, groupId: 219, childId: 1, buttonId: (219 << 16) | 1, slot: index + 1, action: 1, handled: false });
+}
+
+test("the ores: 3 for mithril from the request until the first report, and nothing made up for coal or tin", (t) => {
+  for (const [mining, value] of [[60, 3], [30, 0], [1, 0]]) {
+    const f = actor(t, 2);
+    f.p.getSkillManager().setMaxLevels(core.Skill.MINING, mining);
+    assert.equal(f.sent.get(FRIS_TASK), 0);
+    for (const stage of [3, 4, 5, 6]) {
+      quest().setStage(f.p, stage);
+      assert.equal(f.sent.get(FRIS_TASK), value, `Mining ${mining}, stage ${stage}`);
+      assert.equal(login(f), value, `Mining ${mining}, stage ${stage} at login`);
+    }
+  }
+});
+
+test("the first report to Slug makes it 1, with the answer, until the tax bag", (t) => {
+  const f = actor(t, 6);
+  f.p.getSkillManager().setMaxLevels(core.Skill.MINING, 60);
+  assert.equal(login(f), 3);
+  talk(f);
+  choose(f, "Yes I have.");
+  assert.equal(f.sent.get(FRIS_TASK), 1);
+  for (const stage of [7, 8, 9, 10]) {
+    quest().setStage(f.p, stage);
+    assert.equal(login(f), 1, `stage ${stage}`);
+  }
+  quest().setStage(f.p, 11);
+  assert.equal(login(f), 0, "an empty bag");
+});
+
+test("the whole tax, 29, stays until the second report, then 1 until the cave", (t) => {
+  const f = actor(t, 13);
+  f.p.setAttribute(ATTR + "mission2", 3);
+  assert.equal(login(f), 29);
+  talk(f);
+  choose(f, "Yes, I am.");
+  assert.equal(f.sent.get(FRIS_TASK), 29, "the answer alone changes nothing");
+  f.p.getDialogueManager().advance();
+  assert.equal(f.sent.get(FRIS_TASK), 1, "Slug's warning does");
+  for (const stage of [14, 15, 16, 17, 18]) {
+    quest().setStage(f.p, stage);
+    assert.equal(login(f), 1, `stage ${stage}`);
+  }
+  f.p.setAttribute(ATTR + "cave-scene", 1);
+  assert.equal(login(f), 10, "with the militia");
+});
+
 test("the trolls still to kill count down from ten and end at none", (t) => {
   const { p, sent } = actor(t, 18);
-  assert.equal(sent.get(FRIS_TASK), 10);
+  p.setAttribute(ATTR + "cave-scene", 1);
   const troll = new NPC(core.NpcIdentifiers.FRENZIED_ICE_TROLL_RUNT, new core.Location(SPOT.x, SPOT.y, 0));
   for (let left = 9; left >= 0; left--) {
     PM.emitNpcDeath({ killer: p, npc: troll, npcId: troll.getId() });

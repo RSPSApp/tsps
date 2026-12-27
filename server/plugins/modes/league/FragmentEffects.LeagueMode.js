@@ -180,7 +180,7 @@ function followUpHit(attacker, target, hit, hitpointsLeft) {
   attacker.setSpecialActivated(false);
   try {
     const extra = new (core().PendingHit)(attacker, target, hit.getCombatMethod(),
-      { delay: 0, rollAccuracy: true, handleAfterHitEffects: false, damageBudget: { remaining: hitpointsLeft } },
+      { delay: 0, rollAccuracy: true, handleAfterHitEffects: false, damageBudget: { remaining: hitpointsLeft }, derivedFrom: hit },
       undefined, hit.getSpellContext?.() ?? null);
     return spell ? extra.setSpell(spell) : extra;
   } finally {

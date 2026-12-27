@@ -2066,6 +2066,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
 
+  // Use the two clicked slots. Extra ingredients (Pirate Pete's fishcake) have no selected slot.
+  function takeIngredient(event, id) {
+    const inventory = event.player.getInventory();
+    const slot = event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : undefined;
+    if (slot === undefined) inventory.deleteNumber(id, 1);
+    else inventory.deleteAtSlot(slot, 1);
+  }
+
   function isItemPair(event, first, second) {
     return (event.usedItemId === first && event.usedWithItemId === second)
       || (event.usedItemId === second && event.usedWithItemId === first);
@@ -2085,6 +2093,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handlePirateFoodItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    const inventory = player.getInventory();
     // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
     // knife is still the breadcrumbs' own, with Murphy's line.
     if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
@@ -2102,8 +2111,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(ingredient, 1);
-      player.getInventory().adds(output, 1);
+      takeIngredient(event, ingredient);
+      inventory.adds(output, 1);
       const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
       if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
@@ -2122,8 +2131,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         player.sendMessage("The recipe calls for ground cod, ground kelp, ground giant crab meat and breadcrumbs.");
         return;
       }
-      for (const id of pieces) player.getInventory().deleteNumber(id, 1);
-      player.getInventory().adds(ItemIdentifiers.RAW_FISHCAKE, 1);
+      for (const id of pieces) takeIngredient(event, id);
+      inventory.adds(ItemIdentifiers.RAW_FISHCAKE, 1);
       const { startTranscript } = require("../QuestRuntime");
       startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-combining-the-ingredients");
     }
@@ -2132,14 +2141,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAction(event) {
     const { player, stepId, action } = event;
     if (event.handled || stage(player) === 0) return;
-    if (stepId === "kMq9sJ" && action === "receive") {
-      if (!has(player, ItemIdentifiers.FRUIT_BLAST) || !has(player, ItemIdentifiers.ASHES) || !hasSpace(player)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.FRUIT_BLAST, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ASHES, 1);
-      player.getInventory().adds(ItemIdentifiers.DIRTY_BLAST, 1);
-      event.handled = true;
-      return;
-    }
     // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
     if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
       if (charcoalHeld(player) === null) return;
@@ -2979,26 +2980,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && [usedItemId, usedWithItemId].includes(ItemIdentifiers.ASHES)) {
       event.handled = true;
       const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast");
+      // Normal worlds 2a1242bd t224 and eccb0e89 t3365: the lower input slot holds
+      // the drink while the player is speaking, whichever ingredient was there.
+      const { usedItemSlot, usedWithItemSlot } = event;
+      const inventory = player.getInventory();
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId
+        || inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      inventory.setItem(Math.min(usedItemSlot, usedWithItemSlot), new api.core.Item(ItemIdentifiers.DIRTY_BLAST, 1))
+        .setItem(Math.max(usedItemSlot, usedWithItemSlot), new api.core.Item(-1, 0)).refreshItems();
+      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast",
+        steps => steps.filter(step => step.id !== "kMq9sJ"));
       return;
     }
-    const fruitCuts = new Map([
-      [ItemIdentifiers.PINEAPPLE, ItemIdentifiers.PINEAPPLE_CHUNKS],
-      [ItemIdentifiers.LEMON, ItemIdentifiers.LEMON_SLICES],
-      [ItemIdentifiers.ORANGE, ItemIdentifiers.ORANGE_SLICES],
-    ]);
-    const fruit = usedItemId === ItemIdentifiers.KNIFE ? usedWithItemId
-      : usedWithItemId === ItemIdentifiers.KNIFE ? usedItemId : null;
-    if (fruitCuts.has(fruit)) {
-      event.handled = true;
-      if (!hasSpace(player)) {
-        player.sendMessage("You need an empty inventory slot to cut that fruit.");
-        return;
-      }
-      player.getInventory().deleteNumber(fruit, 1);
-      player.getInventory().adds(fruitCuts.get(fruit), 1);
-      return;
-    }
+    // Leave knife use to Gnome Cooking so players still choose how to cut the fruit.
     const shaker = ItemIdentifiers.COCKTAIL_SHAKER;
     if (![usedItemId, usedWithItemId].includes(shaker)) return;
     event.handled = true;
@@ -3719,8 +3713,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [first, second, results, done, sound, message, game] of recipes) {
       if (!isItemPair(event, first, second)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(first, 1);
-      player.getInventory().deleteNumber(second, 1);
+      takeIngredient(event, first);
+      takeIngredient(event, second);
       for (const result of results) player.getInventory().adds(result, 1);
       setAmikThingsDone(player, done);
       if (game) player.sendMessage(message);
@@ -3731,7 +3725,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (isItemPair(event, ItemIdentifiers.DRAMEN_BRANCH, ItemIdentifiers.PESTLE_AND_MORTAR)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.DRAMEN_BRANCH, 1);
+      takeIngredient(event, ItemIdentifiers.DRAMEN_BRANCH);
       player.getInventory().adds(ItemIdentifiers.CINNAMON, 1);
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the branch into powder.");
       player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);

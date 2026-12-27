@@ -23,6 +23,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   const { createQuestScenes } = require("../QuestScenes");
 const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
+  const createLowerniel = require("../bmr/Lowerniel.TheBloodMoonRises");
+  const createLowernielEarly = require("../bmr/LowernielEarly.TheBloodMoonRises");
   const calledOffDeath = require("../bmr/Death.TheBloodMoonRises");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
@@ -298,7 +300,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     { id: ItemIdentifiers.SARLS_JOURNAL, name: "Sarl's journal", varbitValue: 2, shelf: [3414, 3491] },
     { id: ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA, name: "From Misthalin to Morytania", varbitValue: 1, shelf: [3411, 3492] },
     { id: ItemIdentifiers.THE_LIFE_OF_FRIAR, name: "The Life of Friar", varbitValue: 5, shelf: [3414, 3491] },
-    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious proceedings", varbitValue: 4, shelf: [3411, 3491] },
+    { id: ItemIdentifiers.PIOUS_PROCEEDINGS, name: "Pious Proceedings", varbitValue: 4, shelf: [3411, 3491] },
   ];
   // myq6_bookcase_paterdomus_1-5; the one at (3414, 3492) never holds a book.
   const SLEPE_BOOKCASE_IDS = Object.freeze([61302, 61303, 61304, 61305, 61306]);
@@ -434,8 +436,6 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const DRAKAN_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.drakan-area";
   const FIRST_BLOOD_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-area";
   const FIRST_BLOOD_ARENA = Object.freeze({ minX: 2688, maxX: 2735, minY: 7810, maxY: 7880, z: 0 });
-  // Cache gamevals: vfx_lowerniel_drakan_spotanim_test_left/right, verified in spotanim index 24.
-  const FIRST_BLOOD_SAFE_TILE_GRAPHIC = Object.freeze({ left: 3896, right: 3897 });
   const DRAKAN_ENCOUNTER_COMPLETE = "quest.the_blood_moon_rises.drakan-defeated";
   const DRAKAN_DEATH_CONFIRMED = "quest.the_blood_moon_rises.drakan-death-confirmed";
   /** The player's hands were full when Lowerniel dropped the Sunspear: Efaritay has it for them after the quest. */
@@ -484,6 +484,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // Cache loc 61215 becomes Enterable child 61217 at native stage 166–171.
   const FINAL_PORTAL = Object.freeze({ id: 61215, visibleId: 61217, x: 3703, y: 3185, z: 0 });
   const FINAL_CASTLE_ARRIVAL = Object.freeze({ x: 2507, y: 7383, z: 0 });
+  const FINAL_DRAKAN_DEATH_RESPAWN = Object.freeze({ x: 2509, y: 7382, z: 0 }); // rsprox p6 death teleport
   const FINAL_GRAVEYARD_AFTER_FIGHT = Object.freeze({ x: 3731, y: 3220, z: 0 });
   const FINAL_EFARITAY_TILE = Object.freeze({ x: 3706, y: 3211, z: 0 });
   // The stage-164 graveyard Efaritay is the captured 3700,3185 actor; the
@@ -506,16 +507,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   const SHELTER_REMAINS = 61941;
   const SUPPLY_TABLE = 62068;
   const FINAL_DRAKAN_ROOF_DOOR = Object.freeze({ id: 61628, x: 2506, y: 7387, z: 0 });
-  const FINAL_DRAKAN_WAVES = Object.freeze([
-    "left", "right", "north", "left", "right", "left", "north", "pincer",
-    "left", "right", "north", "left", "right", "left", "north", "pincer",
-    "left", "north", "right",
-  ]);
-  // Animation ids and sequence names are from the captured final Lowerniel encounter.
-  const FINAL_DRAKAN_ANIM = Object.freeze({
-    melee: 14309, magic: 14311, phaseOut: 14315, phaseIn: 14316,
-    thrustTelegraph: 14327, sweepTelegraph: 14333,
-  });
   const SIEGE_DRAKAN_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.siege-drakan-area";
   const SIEGE_DRAKAN_COMPLETE = "quest.the_blood_moon_rises.siege-drakan-defeated";
   const SIEGE_DEFENCE_ATTRIBUTE = "quest.the_blood_moon_rises.siege-defence";
@@ -586,6 +577,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   const MINIMAP_STATE_VARBIT = 6719;
   const MINIMAP_OFF = 2;
   const drakanEncounters = new Map();
+  const lowerniel = createLowerniel({ api, hit: (fight, amount) => fight.area.hit(fight.player, fight.boss, amount, "") });
+  const lowernielEarly = createLowernielEarly({ api, hit: (fight, amount) => fight.area.hit(fight.player, fight.boss, amount, "") });
   const finalEfaritays = new Map();
   const postQuestEfaritays = new Map();
   const finalCutsceneActors = new Map();
@@ -1010,10 +1003,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   class DrakanEncounterArea extends PrivateArea {
     constructor(owner, mode = "final", player = null) {
-      super([mode === "first-blood"
-        ? new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
-          FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)
-        : new Boundary(2495, 2514, 7823, 7853, 3)]);
+      // The final arena, plus the column the four eastern portals (2x2, at x 2515) stand in: an NPC outside every
+      // boundary leaves the private area and the player stops seeing it.
+      super(mode === "first-blood"
+        ? [new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
+          FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)]
+        : [new Boundary(2495, 2514, 7823, 7853, 3), new Boundary(2515, 2516, 7832, 7845, 3)]);
       this.owner = owner;
       this.mode = mode;
       this.player = player;
@@ -1021,6 +1016,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     isMulti() { return true; }
     canAttack(attacker, target) {
       if (firstBloodEscapeDue(this.player)) return false; // Vanescula has him bound: nobody fights on
+      if (drakanEncounters.get(this)?.lw?.untargetable) return false;
       const attackerHere = attacker?.getArea?.() === this;
       const targetHere = target?.getArea?.() === this;
       if (attackerHere || targetHere) return attackerHere && targetHere;
@@ -1029,9 +1025,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
       if (this.isDestroyed()) drakanEncounters.delete(this);
-    }
-    animate(fight, animation) {
-      fight.boss.performAnimation?.(new api.core.Animation(animation));
     }
     process(mobile) {
       if (!mobile?.isNpc?.()) return;
@@ -1057,371 +1050,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
           playFirstBloodEscape(player);
           return;
         }
-        this.processFirstBloodLunges(fight, player, mobile, now);
+        lowernielEarly.process(fight, now);
         return;
       }
-      const hp = mobile.getHitpoints();
-      const phase = hp <= 900 ? 3 : hp <= 2100 ? 2 : 1;
-      if (phase > fight.phase) {
-        fight.phase = phase;
-        fight.attackIndex = 0;
-        fight.warning = null;
-        fight.impactAt = 0;
-        if (phase === 2) {
-          fight.special = "waves";
-          fight.waveIndex = 0;
-          fight.waveCycles = 1;
-          this.warnForBloodWave(fight, player, now);
-        } else {
-          fight.special = "lunges";
-          fight.lungeIndex = 0;
-          fight.lungeCycles = 0;
-          this.warnForLunge(fight, player, now);
-        }
-        return;
-      }
-      if (fight.special === "waves") {
-        this.processBloodWaves(fight, player, mobile, now);
-        return;
-      }
-      if (fight.special === "blood-strikes" || fight.special === "wave-followup") {
-        if (fight.phase === 2) this.processBloodWaves(fight, player, mobile, now);
-        else this.processLunges(fight, player, mobile, now);
-        return;
-      }
-      if (fight.special === "lunges") {
-        this.processLunges(fight, player, mobile, now);
-        return;
-      }
-      if (fight.impactAt && now >= fight.impactAt) {
-        const warning = fight.warning;
-        fight.impactAt = 0;
-        fight.warning = null;
-        const location = player.getLocation();
-        const x = location.getX();
-        const y = location.getY();
-        const prayers = player.getPrayerActive?.() ?? [];
-        const melee = prayers[PrayerHandler.PROTECT_FROM_MELEE] === true;
-        const magic = prayers[PrayerHandler.PROTECT_FROM_MAGIC] === true;
-        if (warning === "thrust") {
-          const distance = Math.max(Math.abs(x - fight.markedX), Math.abs(y - fight.markedY));
-          if (distance === 0) this.hit(player, mobile, 30, "The spear thrust catches you. Step away when Lowerniel draws the spear back.");
-          else player.sendMessage("You sidestep Lowerniel's spear thrust.");
-          return;
-        }
-        if (warning === "blood-spear") {
-          if (!magic) this.hit(player, mobile, 32, "The blood spear strikes you. Protect from Magic when he fires it.");
-          else player.sendMessage("Your Protect from Magic prayer turns aside the blood spear.");
-          return;
-        }
-        if (warning === "front-back") {
-          if (x === fight.markedX) this.hit(player, mobile, 36, "The blood burst catches you in front or behind Lowerniel. Move to his side.");
-          else player.sendMessage("You move to the side and avoid the blood burst.");
-          return;
-        }
-        if (warning === "semicircle") {
-          const distance = Math.max(Math.abs(x - fight.markedX), Math.abs(y - fight.markedY));
-          if (distance <= 2) this.hit(player, mobile, 28, "The spear's semicircular sweep catches you. Move beyond its arc.");
-          else player.sendMessage("You move clear of Lowerniel's spear sweep.");
-          return;
-        }
-        if (warning === "melee") {
-          if (!melee) this.hit(player, mobile, 7 + Math.floor(Math.random() * 10), "Lowerniel's melee strike lands.");
-          return;
-        }
-        if (warning === "pool" || warning === "lightning") {
-          const distance = Math.max(Math.abs(x - fight.markedX), Math.abs(y - fight.markedY));
-          if (distance <= 1) {
-            player.sendMessage(warning === "pool"
-              ? "The blood pool bursts beneath you and disables your overhead prayers."
-              : "Lightning strikes beside you and disables your overhead prayers.");
-            this.hit(player, mobile, warning === "pool" ? 24 : 18, "");
-            PrayerHandler.deactivatePrayers(player);
-          } else player.sendMessage("You move clear of the blood and lightning hazard.");
-          return;
-        }
-      }
-      if (fight.impactAt || now < fight.nextAttackAt) return;
-      fight.nextAttackAt = now + (fight.phase === 1 ? 5 : 4);
-      fight.attackIndex++;
-      const loc = player.getLocation();
-      if (fight.phase === 3 && fight.attackIndex % 3 === 0) {
-        fight.warning = fight.attackIndex % 2 === 0 ? "pool" : "lightning";
-        fight.markedX = loc.getX();
-        fight.markedY = loc.getY();
-        fight.impactAt = now + 2;
-        if (fight.warning === "pool") {
-          player.getPacketSender?.()?.sendGraphic?.(new api.core.Graphic(3856),
-            new Location(fight.markedX, fight.markedY, 3));
-          player.sendMessage("A blood pool opens beneath you. Move clear before it erupts.");
-        } else {
-          player.getPacketSender?.()?.sendGraphic?.(new api.core.Graphic(3881),
-            new Location(fight.markedX, fight.markedY, 3));
-          player.sendMessage("A dark shadow marks a lightning strike. Move clear and watch your overhead prayer.");
-        }
-      } else if (fight.attackIndex % 5 === 1) {
-        fight.warning = "thrust"; fight.markedX = loc.getX(); fight.markedY = loc.getY(); fight.impactAt = now + 2;
-        this.animate(fight, FINAL_DRAKAN_ANIM.thrustTelegraph);
-        player.sendMessage("Lowerniel draws his spear back and lines up a thrust. Step at least one tile aside.");
-      } else if (fight.attackIndex % 5 === 2) {
-        fight.warning = "blood-spear"; fight.impactAt = now + 2;
-        this.animate(fight, FINAL_DRAKAN_ANIM.magic);
-        player.sendMessage("Lowerniel fires a blood spear. Protect from Magic before it lands.");
-      } else if (fight.attackIndex % 5 === 3) {
-        fight.warning = "front-back"; fight.markedX = loc.getX(); fight.markedY = loc.getY(); fight.impactAt = now + 2;
-        this.animate(fight, FINAL_DRAKAN_ANIM.sweepTelegraph);
-        player.sendMessage("Blood gathers in front of and behind Lowerniel. Move to either side before it bursts.");
-      } else if (fight.attackIndex % 5 === 4) {
-        fight.warning = "semicircle"; fight.markedX = loc.getX(); fight.markedY = loc.getY(); fight.impactAt = now + 5;
-        this.animate(fight, FINAL_DRAKAN_ANIM.sweepTelegraph);
-        player.sendMessage("Lowerniel sweeps his spear in an arc. Move around him to the opposite side.");
-      } else {
-        fight.warning = "melee"; fight.impactAt = now + 1;
-        this.animate(fight, FINAL_DRAKAN_ANIM.melee);
-        player.sendMessage("Lowerniel closes in with a melee strike. Protect from Melee.");
-      }
-    }
-    warnForBloodWave(fight, player, now) {
-      const direction = FINAL_DRAKAN_WAVES[fight.waveIndex];
-      const loc = player.getLocation();
-      fight.warning = "blood-wave";
-      fight.waveDirection = direction;
-      fight.markedX = loc.getX();
-      fight.markedY = loc.getY();
-      fight.impactAt = now + 3;
-      this.animate(fight, FINAL_DRAKAN_ANIM.phaseOut);
-      player.sendMessage(direction === "pincer"
-        ? "Blood portals open on both sides. Run straight north or south through the walls of blood."
-        : `A wall of blood surges from the ${direction}. Run straight toward it and cross its path by four tiles.`);
-    }
-    // Wiki: the player must dodge 3–5 lunges by stepping back onto the sparkling side.
-    // shortcut: three lunges, within the Wiki's 3-5. rsprox 4288 times the rest: the telegraph, the strike 3 ticks
-    // on, the next telegraph 3-4 ticks after it. Live counts only a roll on the strike's own tick and catches a step
-    // a tick before, the Wiki's "tick perfect"; here any step onto the tile before the strike counts.
-    processFirstBloodLunges(fight, player, boss, now) {
-      if (fight.warning === "first-blood-lunge" && fight.impactAt && now >= fight.impactAt) {
-        const loc = player.getLocation();
-        const dodged = loc.getX() === fight.safeX && loc.getY() === fight.safeY;
-        fight.impactAt = 0;
-        fight.warning = null;
-        if (dodged) {
-          fight.lungesDodged++;
-          player.sendMessage(`You roll onto the marked safe tile. ${fight.lungesDodged} spear lunges dodged.`);
-        } else {
-          const protectedFromMelee = (player.getPrayerActive?.() ?? [])[PrayerHandler.PROTECT_FROM_MELEE] === true;
-          this.hit(player, boss, protectedFromMelee ? 9 : 28,
-            "The spear lunge catches you. Protect from Melee and move to the marked safe tile.");
-        }
-        fight.lungeIndex++;
-        if (!fight.damageUnlocked && fight.lungesDodged >= 3) {
-          fight.damageUnlocked = true;
-          boss.setFlag?.("combat:no-retaliate", false);
-          boss.getCombat?.()?.attack?.(player);
-          player.sendMessage("After three clean lunges, Lowerniel turns his attention to you. You can now strike him.");
-        } else fight.nextAttackAt = now + 3;
-        return;
-      }
-      if (fight.impactAt || now < fight.nextAttackAt) return;
-      const playerLoc = player.getLocation();
-      const bossLoc = boss.getLocation();
-      let awayX = Math.sign(playerLoc.getX() - (bossLoc.getX() + 1));
-      let awayY = Math.sign(playerLoc.getY() - (bossLoc.getY() + 1));
-      if (!awayX && !awayY) awayX = 1;
-      const side = fight.lungeIndex % 2 === 0 ? 1 : -1;
-      const perpendicular = [-awayY * side, awayX * side];
-      const preferred = [
-        [awayX + perpendicular[0], awayY + perpendicular[1]],
-        [awayX, awayY],
-        [awayX - perpendicular[0], awayY - perpendicular[1]],
-      ];
-      const candidates = [...preferred, ...[
-        [-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1],
-      ]].map(([dx, dy]) => [Math.sign(dx), Math.sign(dy)])
-        .filter(([dx, dy], index, all) => (dx || dy) && all.findIndex(([x, y]) => x === dx && y === dy) === index)
-        .filter(([dx, dy]) => dx * awayX + dy * awayY > 0);
-      const region = api.core.RegionManager;
-      const safe = candidates.find(([dx, dy]) => {
-        const x = playerLoc.getX() + dx;
-        const y = playerLoc.getY() + dy;
-        if (x < FIRST_BLOOD_ARENA.minX || x > FIRST_BLOOD_ARENA.maxX ||
-            y < FIRST_BLOOD_ARENA.minY || y > FIRST_BLOOD_ARENA.maxY) return false;
-        const tile = new Location(x, y, FIRST_BLOOD_ARENA.z);
-        return !region.blocked(tile, fight.area) && region.canMove(
-          playerLoc.getX(), playerLoc.getY(), x, y, FIRST_BLOOD_ARENA.z, 1, 1, fight.area);
-      });
-      if (!safe) {
-        fight.nextAttackAt = now + 1;
-        return;
-      }
-      const [dx, dy] = safe;
-      fight.safeX = playerLoc.getX() + dx;
-      fight.safeY = playerLoc.getY() + dy;
-      fight.markedX = playerLoc.getX();
-      fight.markedY = playerLoc.getY();
-      fight.warning = "first-blood-lunge";
-      fight.impactAt = now + 3;
-      this.animate(fight, FINAL_DRAKAN_ANIM.thrustTelegraph);
-      const direction = `${dy < 0 ? "south" : dy > 0 ? "north" : ""}${dx && dy ? "-" : ""}${dx < 0 ? "west" : dx > 0 ? "east" : ""}`;
-      if (boss.getHitpoints() > 2900) {
-        const cross = awayX * dy - awayY * dx;
-        const graphicId = cross >= 0 ? FIRST_BLOOD_SAFE_TILE_GRAPHIC.left : FIRST_BLOOD_SAFE_TILE_GRAPHIC.right;
-        player.getPacketSender?.()?.sendGraphic?.(new api.core.Graphic(graphicId),
-          new Location(fight.safeX, fight.safeY, FIRST_BLOOD_ARENA.z));
-        player.sendMessage(`Lowerniel marks the spear strike. A sparkling safe tile appears to the ${direction}; step onto its mark before the lunge lands.`);
-      } else {
-        // Wiki: the sparkles disappear once the encounter passes 2,900 HP; the boss thrust animation remains the cue.
-        player.sendMessage(`Lowerniel's spear telegraph points ${direction}. Roll to that side before the lunge lands.`);
-      }
-    }
-    processBloodWaves(fight, player, boss, now) {
-      if (fight.special === "waves" && fight.impactAt && now >= fight.impactAt) {
-        const direction = fight.waveDirection;
-        const dx = player.getLocation().getX() - fight.markedX;
-        const dy = player.getLocation().getY() - fight.markedY;
-        const crossed = direction === "pincer" ? Math.abs(dy) >= 4 && Math.abs(dx) <= 1
-          : direction === "north" ? dy >= 4 && Math.abs(dx) <= 1
-            : direction === "left" ? dx <= -4 && Math.abs(dy) <= 1
-              : dx >= 4 && Math.abs(dy) <= 1;
-        fight.impactAt = 0;
-        fight.warning = null;
-        if (!crossed) {
-          player.sendMessage("The blood wave crashes into you and disables your overhead prayers.");
-          this.hit(player, boss, 24, "");
-          PrayerHandler.deactivatePrayers(player);
-        } else player.sendMessage("You run through the blood wave and escape its force.");
-        fight.waveIndex++;
-        if (fight.waveIndex >= FINAL_DRAKAN_WAVES.length) {
-          fight.special = "blood-strikes";
-          fight.warning = "blood-strikes";
-          fight.impactAt = now + 3;
-          this.animate(fight, FINAL_DRAKAN_ANIM.phaseIn);
-          player.sendMessage("Lowerniel reappears and hurls four blood strikes. Protect from Magic before they land.");
-        } else fight.nextAttackAt = now + 1;
-        return;
-      }
-      if (fight.special === "blood-strikes" && fight.impactAt && now >= fight.impactAt) {
-        const magic = (player.getPrayerActive?.() ?? [])[PrayerHandler.PROTECT_FROM_MAGIC] === true;
-        if (!magic) this.hit(player, boss, 96, "The four blood strikes crash into you.");
-        else player.sendMessage("Protect from Magic blocks Lowerniel's blood strikes.");
-        fight.special = "wave-followup";
-        fight.warning = null;
-        const loc = player.getLocation();
-        fight.markedX = loc.getX();
-        fight.markedY = loc.getY();
-        fight.impactAt = now + 3;
-        player.sendMessage("Lowerniel rushes in with a spear combo. Dodge to his side to break the wave sequence.");
-        return;
-      }
-      if (fight.special === "wave-followup" && fight.impactAt && now >= fight.impactAt) {
-        const dx = player.getLocation().getX() - fight.markedX;
-        const dy = player.getLocation().getY() - fight.markedY;
-        const dodged = Math.max(Math.abs(dx), Math.abs(dy)) >= 2;
-        fight.impactAt = 0;
-        if (dodged || fight.waveCycles >= 3) {
-          if (dodged) player.sendMessage("You dodge the combo and stop the blood waves.");
-          fight.special = null;
-          fight.nextAttackAt = now + 3;
-        } else {
-          fight.waveCycles++;
-          fight.waveIndex = 0;
-          fight.special = "waves";
-          this.warnForBloodWave(fight, player, now);
-        }
-        return;
-      }
-      if (fight.impactAt || now < fight.nextAttackAt) return;
-      this.warnForBloodWave(fight, player, now);
-    }
-    warnForLunge(fight, player, now) {
-      const directions = ["north", "east", "south", "west"];
-      const direction = directions[(fight.lungeIndex + fight.lungeCycles) % directions.length];
-      const loc = player.getLocation();
-      fight.warning = "lunge-appearances";
-      fight.lungeRolled = false;
-      fight.lungeDirection = direction;
-      fight.lungeCueIndex = 0;
-      fight.markedX = loc.getX();
-      fight.markedY = loc.getY();
-      fight.impactAt = now + 1;
-      this.animate(fight, FINAL_DRAKAN_ANIM.phaseIn);
-      player.sendMessage(`Lowerniel appears briefly to your ${direction}, turning as he lines up a lunge.`);
-    }
-    processLunges(fight, player, boss, now) {
-      if (fight.special === "lunges" && fight.warning === "lunge-appearances" &&
-        fight.impactAt && now >= fight.impactAt) {
-        const directions = ["north", "east", "south", "west"];
-        fight.lungeCueIndex++;
-        if (fight.lungeCueIndex < 3) {
-          fight.lungeDirection = directions[(fight.lungeIndex + fight.lungeCycles + fight.lungeCueIndex) % directions.length];
-          fight.impactAt = now + 1;
-          player.sendMessage(`Lowerniel flickers to your ${fight.lungeDirection} as the lunge turns.`);
-          return;
-        }
-        fight.warning = "lunge";
-        fight.impactAt = now + 1;
-        this.animate(fight, FINAL_DRAKAN_ANIM.thrustTelegraph);
-        player.sendMessage(`Lowerniel settles to your ${fight.lungeDirection}. Dodge two to five tiles perpendicular to that final direction.`);
-        return;
-      }
-      if (fight.special === "lunges" && fight.warning === "lunge" && fight.impactAt && now >= fight.impactAt) {
-        const dx = player.getLocation().getX() - fight.markedX;
-        const dy = player.getLocation().getY() - fight.markedY;
-        const verticalAttack = fight.lungeDirection === "north" || fight.lungeDirection === "south";
-        const perpendicular = verticalAttack ? Math.abs(dx) : Math.abs(dy);
-        const dodged = fight.lungeRolled || (perpendicular >= 2 && perpendicular <= 5);
-        fight.lungeRolled = false;
-        if (!dodged) this.hit(player, boss, 28, "Lowerniel's spear lunge catches you.");
-        else player.sendMessage("You roll clear of the spear lunge.");
-        fight.impactAt = 0;
-        fight.warning = null;
-        fight.lungeIndex++;
-        if (fight.lungeIndex < 4) {
-          this.warnForLunge(fight, player, now + 1);
-        } else {
-          fight.lungeCycles++;
-          fight.special = "blood-strikes";
-          fight.warning = "blood-strikes";
-          fight.impactAt = now + 3;
-          boss.setHitpoints(Math.max(1, boss.getHitpoints() - 90));
-          player.sendMessage("Lowerniel sacrifices his blood and releases four enhanced strikes. Protect from Magic.");
-        }
-        return;
-      }
-      if (fight.special === "blood-strikes" && fight.impactAt && now >= fight.impactAt) {
-        if (fight.warning === "lunge-followup") {
-          const dx = player.getLocation().getX() - fight.markedX;
-          const dy = player.getLocation().getY() - fight.markedY;
-          const dodged = Math.max(Math.abs(dx), Math.abs(dy)) >= 2;
-          const melee = (player.getPrayerActive?.() ?? [])[PrayerHandler.PROTECT_FROM_MELEE] === true;
-          if (!dodged) this.hit(player, boss, 30, "Lowerniel's follow-up spear combo catches you.");
-          else player.sendMessage("You roll clear of Lowerniel's follow-up spear combo.");
-          if (!melee) this.hit(player, boss, 12, "The unprotected melee strike lands after the combo.");
-          fight.impactAt = 0;
-          fight.warning = null;
-          if (fight.lungeCycles >= 3) {
-            fight.special = null;
-            fight.nextAttackAt = now + 2;
-            player.sendMessage("Lowerniel's three lunge sequences are over. He resumes close combat; avoid blood pools and lightning.");
-          } else {
-            fight.special = "lunges";
-            fight.lungeIndex = 0;
-            this.warnForLunge(fight, player, now + 2);
-          }
-          return;
-        }
-        const magic = (player.getPrayerActive?.() ?? [])[PrayerHandler.PROTECT_FROM_MAGIC] === true;
-        if (!magic) this.hit(player, boss, 96, "The four enhanced blood strikes crash into you.");
-        else player.sendMessage("Protect from Magic blocks the enhanced blood strikes.");
-        fight.warning = "lunge-followup";
-        fight.impactAt = now + 3;
-        const loc = player.getLocation();
-        fight.markedX = loc.getX();
-        fight.markedY = loc.getY();
-        player.sendMessage("Lowerniel rushes in with a spear combo. Switch to Protect from Melee and dodge to his side.");
-        return;
-      }
-      if (fight.special !== "lunges" || fight.impactAt || now < fight.nextAttackAt) return;
-      this.warnForLunge(fight, player, now);
+      lowerniel.process(fight, now);
     }
     hit(player, source, damage, message) {
       if (message) player.sendMessage(message);
@@ -1463,64 +1095,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         playSiegeDrakanEnding(player, mobile.getId());
         return;
       }
-      if (fight.impactAt && now >= fight.impactAt) {
-        const warning = fight.warning;
-        fight.impactAt = 0;
-        fight.warning = null;
-        const location = player.getLocation();
-        const x = location.getX();
-        const y = location.getY();
-        const prayers = player.getPrayerActive?.() ?? [];
-        const melee = prayers[PrayerHandler.PROTECT_FROM_MELEE] === true;
-        const magic = prayers[PrayerHandler.PROTECT_FROM_MAGIC] === true;
-        if (warning === "thrust") {
-          const distance = Math.max(Math.abs(x - fight.markedX), Math.abs(y - fight.markedY));
-          if (distance === 0) this.hit(player, mobile, 30, "The spear thrust catches you. Step aside when Lowerniel draws the spear back.");
-          else player.sendMessage("You sidestep Lowerniel's spear thrust.");
-          return;
-        }
-        if (warning === "blood-spear") {
-          if (!magic) this.hit(player, mobile, 32, "The blood spear strikes you. Protect from Magic before it lands.");
-          else player.sendMessage("Your Protect from Magic prayer turns aside the blood spear.");
-          return;
-        }
-        if (warning === "front-back") {
-          const distance = Math.max(Math.abs(x - fight.markedX), Math.abs(y - fight.markedY));
-          if (distance <= 2 && x === fight.markedX) {
-            this.hit(player, mobile, 25, "Drakan's blood burst catches you in front of him. Move to either side.");
-          } else player.sendMessage("You move to the side and avoid Drakan's blood burst.");
-          return;
-        }
-        if (warning === "melee") {
-          if (!melee) this.hit(player, mobile, 7 + Math.floor(Math.random() * 10), "Lowerniel's melee strike lands.");
-          return;
-        }
-      }
-      if (fight.impactAt || now < fight.nextAttackAt) return;
-      fight.nextAttackAt = now + 4;
-      fight.attackIndex++;
-      const loc = player.getLocation();
-      if (fight.attackIndex % 4 === 1) {
-        fight.warning = "thrust";
-        fight.markedX = loc.getX();
-        fight.markedY = loc.getY();
-        fight.impactAt = now + 2;
-        player.sendMessage("Lowerniel draws his spear back and lines up a thrust. Step to either side.");
-      } else if (fight.attackIndex % 4 === 2) {
-        fight.warning = "front-back";
-        fight.markedX = loc.getX();
-        fight.markedY = loc.getY();
-        fight.impactAt = now + 2;
-        player.sendMessage("Lowerniel gathers blood in front of and behind him. Move to one of his sides.");
-      } else if (fight.attackIndex % 4 === 3) {
-        fight.warning = "blood-spear";
-        fight.impactAt = now + 2;
-        player.sendMessage("Lowerniel fires a blood spear. Protect from Magic before it lands.");
-      } else {
-        fight.warning = "melee";
-        fight.impactAt = now + 1;
-        player.sendMessage("Lowerniel closes in with a melee strike. Protect from Melee.");
-      }
+      lowernielEarly.process(fight, now);
     }
     hit(player, source, damage, message) {
       if (message) player.sendMessage(message);
@@ -1547,17 +1122,17 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(DRAKAN_AREA_ATTRIBUTE, area);
     player.moveTo(new Location(2502, 7838, 3));
     drakanEncounters.set(area, { area, boss, player, phase: 1, special: null, lastCycle: -1,
-      nextAttackAt: World.getProcessCycle() + 5, attackIndex: 0, impactAt: 0, warning: null,
-      markedX: 2502, markedY: 7838, waveIndex: 0, lungeIndex: 0, lungeCycles: 0,
+      impactAt: 0, warning: null, markedX: 2502, markedY: 7838, lungeIndex: 0, lungeCycles: 0,
       deathConfirmed: false, ending: false, finished: false });
-    player.sendMessage("Lowerniel attacks at full strength. His spear combos require you to dodge; use Protect from Magic against his blood strikes.");
     return true;
   }
 
   function handleFinalDrakanDodgeRoute(event) {
     const area = event?.player?.getArea?.();
     const fight = area && drakanEncounters.get(area);
-    return handleDrakanDodgeRoll(event, fight, api.core);
+    const siegeFight = area && siegeDrakanEncounters.get(area);
+    return handleDrakanDodgeRoll(event, fight, api.core) || lowerniel.onWalkRoute(event, fight) ||
+      lowernielEarly.onWalkRoute(event, fight) || lowernielEarly.onWalkRoute(event, siegeFight);
   }
 
   function openFinalSupplyShop(player) {
@@ -1672,6 +1247,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const fight = npc && drakanEncounters.get(npc.getArea?.());
     const hit = event?.hit;
     if (!fight || fight.mode === "first-blood" || npc !== fight.boss || fight.ending || !hit) return;
+    // After a perfect follow-up dodge the player's next damaging hit lands the punish (Wiki: 155/80);
+    // another attacker's hit, or a miss, does not spend it. Unspent punish clears at phase-out.
+    if ((fight.lw?.punish ?? 0) > 0 && hit.getAttacker?.() === fight.player) {
+      const part = (hit.getHits?.() ?? [])[0];
+      if (part && (part.getDamage?.() ?? 0) > 0) { part.setDamage(fight.lw.punish); fight.lw.punish = 0; hit.updateTotalDamage?.(); return; }
+    }
     // The Wiki records a 26–28 damage ceiling per hit in the final duel.
     for (const part of hit.getHits?.() ?? []) {
       const damage = part.getDamage?.() ?? 0;
@@ -1748,7 +1329,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.moveTo(new Location(2712, 7840, 0));
     const fight = { mode: "first-blood", area, boss, player, allies: [vanescula, veliaf].filter(Boolean),
       thresholdHp: 2550, thresholdStarted: false, damageUnlocked: false, lungesDodged: 0,
-      lungeIndex: 0, nextAttackAt: World.getProcessCycle() + 2,
       lastCycle: -1, ending: false, finished: false };
     drakanEncounters.set(area, fight);
     boss.getCombat?.()?.attack?.(vanescula ?? player);
@@ -1766,6 +1346,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     fight.finished = true;
+    lowernielEarly.cleanup(fight);
     for (const actor of [fight.boss, ...(fight.allies ?? [])]) if (actor) api.removeNpc(actor);
     area.leave(player, false);
     drakanEncounters.delete(area);
@@ -1877,6 +1458,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       (!fight || !fight.deathConfirmed || fight.boss.getHitpoints() > 0)) return false;
     if (fight) {
       fight.finished = true;
+      lowerniel.cleanup(fight);
       api.removeNpc(fight.boss);
       area.leave(player, false);
       drakanEncounters.delete(area);
@@ -1921,6 +1503,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     fight.finished = true;
+    lowerniel.cleanup(fight);
     api.removeNpc(fight.boss);
     area.leave(player, false);
     drakanEncounters.delete(area);
@@ -1956,14 +1539,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getSkillManager().setCurrentLevel(Skill.PRAYER,
       player.getSkillManager().getMaxLevel(Skill.PRAYER), true);
     fight.finished = true;
+    lowerniel.cleanup(fight);
     calledOffDeath(api, player);
     api.removeNpc(fight.boss);
     area.leave(player, false);
     drakanEncounters.delete(area);
     player.setAttribute(DRAKAN_AREA_ATTRIBUTE, null);
     setFinalNativeStage(player, 170);
-    player.moveTo(new Location(FINAL_CASTLE_ARRIVAL.x, FINAL_CASTLE_ARRIVAL.y, FINAL_CASTLE_ARRIVAL.z));
-    player.sendMessage("You awaken beside the northern door with your remaining supplies. Lowerniel still waits inside.");
+    player.moveTo(new Location(FINAL_DRAKAN_DEATH_RESPAWN.x, FINAL_DRAKAN_DEATH_RESPAWN.y, FINAL_DRAKAN_DEATH_RESPAWN.z));
+    player.sendMessage("Oh dear, you are dead!");
   }
 
   function beginBloodMoonGathering(player) {
@@ -2472,14 +2056,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     boss.setMultiCombat?.(true);
     boss.setMaxHitpoints(3000);
     boss.setHitpoints(2550);
+    // myq6_efaritay_combat stands in the hall for the recorded siege (rsprox 4288: 3167,7851,1).
+    const efaritay = api.spawnNpc({ id: NpcIdentifiers.EFARITAY_HALLOW_10, x: 3167, y: 7851, z: 1,
+      wanderRadius: 0, owner: player, ownerOnly: true });
     area.enter(player);
     area.enter(boss);
+    if (efaritay) area.enter(efaritay);
     player.setAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE, area);
     player.setAttribute(SIEGE_DRAKAN_COMPLETE, false);
-    siegeDrakanEncounters.set(area, { area, boss, player, thresholdHp: 1740, lastCycle: -1,
-      nextAttackAt: World.getProcessCycle() + 4, attackIndex: 0, impactAt: 0, warning: null,
-      markedX: 3168, markedY: 7853, ending: false, finished: false });
-    player.sendMessage("Lowerniel has breached the entrance hall. Dodge his spear thrusts and front-and-back blood bursts, and protect from Magic against his blood spears.");
+    siegeDrakanEncounters.set(area, { mode: "siege", area, boss, player, efaritay, thresholdHp: 1740, lastCycle: -1,
+      ending: false, finished: false });
     return true;
   }
 
@@ -2495,6 +2081,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!fight || fight.player !== player) return false;
     fight.finished = true;
     api.removeNpc(fight.boss);
+    if (fight.efaritay) api.removeNpc(fight.efaritay);
+    lowernielEarly.cleanup(fight);
     area.leave(player, false);
     player.setAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE, null);
     player.setAttribute(SIEGE_DRAKAN_COMPLETE, true);
@@ -2797,6 +2385,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (fight) {
       fight.finished = true;
       api.removeNpc(fight.boss);
+      if (fight.efaritay) api.removeNpc(fight.efaritay);
+      lowernielEarly.cleanup(fight);
       area.leave(player, false);
       siegeDrakanEncounters.delete(area);
     }
@@ -3581,11 +3171,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function readSlepeJournal(event) {
     const player = event?.player;
-    if (!player || event.itemId !== ItemIdentifiers.SQUIRES_JOURNAL || stage(player) !== STAGE.SLEPE ||
-      !(player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.journalGiven)) return;
+    if (!player || event.itemId !== ItemIdentifiers.SQUIRES_JOURNAL) return;
     event.handled = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...player.getAttribute(SLEPE_STORY_ATTRIBUTE), journalRead: true });
-    player.sendMessage("The squire records that Ivandis left a book describing the Seven Priestly Warriors somewhere within Paterdomus.");
+    // rsprox 4288 tick 1828: the first Read turns myq6 28 -> 30 as the book opens.
+    const story = slepeStory(player);
+    if (stage(player) === STAGE.SLEPE && story.journalGiven && !story.journalRead) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, journalRead: true });
+      syncSlepeNativeStage(player);
+    }
+    books.read(player, "squires_journal");
   }
 
   function slepeStory(player) { return player?.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}; }
@@ -3979,31 +3573,37 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function readPaterdomusBook(event) {
     const player = event?.player;
     const book = SLEPE_BOOKS.find(({ id }) => id === event?.itemId);
-    if (!player || !book || stage(player) !== STAGE.SLEPE || !slepeStory(player).upstairsTalked ||
-      !player.getInventory().contains(book.id)) return;
+    if (!player || !book) return;
     event.handled = true;
     describePaterdomusBook(player, book);
   }
 
+  /** Read from the inventory or from a plinth's "Read" option (rsprox 4288 lines 39400-39532). */
   function describePaterdomusBook(player, book) {
-    const identities = {
-      [ItemIdentifiers.ESSIANDARS_NOTES]: "Essiandar Gar",
-      [ItemIdentifiers.SARLS_JOURNAL]: "Sarl Dunegun",
-      [ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA]: "Iriandul Caistlyn",
-      [ItemIdentifiers.SCRUFFY_NOTEBOOK]: "Derygull Templeton",
-      [ItemIdentifiers.THE_LIFE_OF_FRIAR]: "Friar Twiblick",
-      [ItemIdentifiers.PIOUS_PROCEEDINGS]: "Erysail the Pious",
-    };
-    player.sendMessage(`The book identifies ${identities[book.id]} as one of the Seven Priestly Warriors.`);
+    if (book.id === ItemIdentifiers.SARLS_JOURNAL) {
+      books.readSarlsJournal(player);
+      return;
+    }
+    books.read(player, {
+      [ItemIdentifiers.ESSIANDARS_NOTES]: "essiandars_notes",
+      [ItemIdentifiers.FROM_MISTHALIN_TO_MORYTANIA]: "from_misthalin",
+      [ItemIdentifiers.SCRUFFY_NOTEBOOK]: "scruffy_notebook",
+      [ItemIdentifiers.THE_LIFE_OF_FRIAR]: "life_of_friar",
+      [ItemIdentifiers.PIOUS_PROCEEDINGS]: "pious_proceedings",
+    }[book.id]);
   }
 
   function readIvandisWritings(event) {
     const player = event?.player;
-    if (!player || event?.itemId !== ItemIdentifiers.IVANDIS_WRITINGS || stage(player) !== STAGE.SLEPE ||
-      !slepeStory(player).writingsGiven || !player.getInventory().contains(ItemIdentifiers.IVANDIS_WRITINGS)) return;
+    if (!player || event?.itemId !== ItemIdentifiers.IVANDIS_WRITINGS) return;
     event.handled = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), writingsRead: true });
-    player.sendMessage("Ivandis describes his final attempt to reach Castle Drakan through a tunnel near his tomb.");
+    // rsprox 4288 tick 2470: the first Read turns myq6 42 -> 44 as the book opens.
+    const story = slepeStory(player);
+    if (stage(player) === STAGE.SLEPE && story.writingsGiven && !story.writingsRead) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, writingsRead: true });
+      syncSlepeNativeStage(player);
+    }
+    books.read(player, "ivandis_writings");
   }
 
   function inspectHideoutShrine(event) {
@@ -7665,9 +7265,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   function buildJournal(player) {
-    if (quest.isComplete(player)) return ["The confrontation at the blood moon is over.", "The Myreque have survived the battle and must regroup."];
+    return books.journal(player);
+  }
+
+  /** This server's own lines, shown under the recorded journal only for a step no recording shows the wording of. */
+  function keptJournalLines(player) {
     const value = stage(player);
-    if (!quest.isStarted(player)) return ["I can start this quest by talking to <col=800000>Sarius Guile</col> in the <col=800000>Icyene Graveyard</col>."];
     if (value >= STAGE.FINAL) return ["The Myreque have set out for Castle Drakan.", "I must follow them and stop Lowerniel Drakan."];
     if (value >= STAGE.FENCE_FOUND) return ["Safalaan escaped toward Castle Drakan.", "I should join the Myreque in Burgh de Rott and prepare to pursue him."];
     if (value >= STAGE.WYRD_DEFEATED) return ["The Wyrd knocked me unconscious and fled north.", "I should inspect the broken fence beyond Barrows and follow Safalaan's trail."];
@@ -9334,6 +8937,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     "1JPVz5": STAGE.THEATRE,
     "4G5OZg": STAGE.WYRDS,
   };
+  const books = require("../bmr/Books.TheBloodMoonRises")({ api, quest: () => quest, stage, STAGE,
+    myq6: player => nativeStage(stage(player), player), prep: player => player.getAttribute(PREP_ATTRIBUTE) ?? {},
+    kept: keptJournalLines });
 
   quest = registerQuest(api, {
     key: "the_blood_moon_rises",

@@ -516,7 +516,7 @@ class BaBaRoom extends Raid.Room {
         this.graphic(GRAPHIC.SHADOW_END, tile, { delay: distance * 6 });
         for (const player of players) {
           if (!player.getLocation().equals(tile)) continue;
-          Shared.damage(player, this.maxHit(SLAM_BY_RING[distance]));
+          Shared.bossHit(player, this.maxHit(SLAM_BY_RING[distance]));
           this.failPerfect(`${Shared.displayName(player)} was hit by Ba-Ba's slam.`);
         }
       }
@@ -559,7 +559,7 @@ class BaBaRoom extends Raid.Room {
     for (const tile of this.rockTiles) {
       for (const player of players) {
         if (!player.getLocation().equals(tile)) continue;
-        Shared.damage(player, this.maxHit(MAX_HIT.RUBBLE) + Shared.random(0, 5));
+        Shared.bossHit(player, this.maxHit(MAX_HIT.RUBBLE) + Shared.random(0, 5));
         this.failPerfect(`${Shared.displayName(player)} was hit by falling rocks.`);
       }
     }
@@ -641,7 +641,7 @@ class BaBaRoom extends Raid.Room {
         continue;
       }
       const beside = players.filter((other) => other !== player && other.getLocation().getDistance(player.getLocation()) <= 1).length;
-      Shared.damage(player, Math.floor(base / (1 + beside)));
+      Shared.bossHit(player, Math.floor(base / (1 + beside)));
       this.failPerfect(`${Shared.displayName(player)} was hit by Ba-Ba's rock.`);
     }
     let destroyed = false;
@@ -720,7 +720,7 @@ class BaBaRoom extends Raid.Room {
           this.graphic(GRAPHIC.SARCO_IMPACT, tile, { delay: 5 });
           for (const player of this.challengePlayers()) {
             if (!player.getLocation().equals(tile)) continue;
-            Shared.damage(player, this.sarcophagusDamage(player));
+            Shared.bossHit(player, this.sarcophagusDamage(player));
           }
         });
       }
@@ -1069,7 +1069,7 @@ class BaBaRoom extends Raid.Room {
         // Live sends `human_knockdown` (7210) with its delay at 20 on the push tick (1 of 1); ours had none.
         player.performAnimation(new Animation(ANIMATION.COLLISION, KNOCKDOWN_DELAY));
         Shared.knockback(player, Math.max(PIT_WALL_X, pushTo) - at.getX(), 0, { ticks: 1, speed: 30 });
-        this.later(1, () => Shared.damage(player, Math.floor(Shared.random(COLLISION.min, COLLISION.max) * this.damageFactorPastCap())));
+        this.later(1, () => Shared.bossHit(player, Math.floor(Shared.random(COLLISION.min, COLLISION.max) * this.damageFactorPastCap())));
       }
       this.failPerfect(`${Shared.displayName(player)} was hit by a rolling boulder.`);
     }

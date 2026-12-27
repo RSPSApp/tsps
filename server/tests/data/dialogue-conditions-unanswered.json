@@ -484,8 +484,7 @@
   },
   "Banker (Darkmeyer)": {
    "items": {
-    "If the player does not have enough coins in their inventory or bank:": 1,
-    "If the player is not wearing Vyre noble clothing:": 1
+    "If the player does not have enough coins in their inventory or bank:": 1
    },
    "account": {
     "If the player has set up a bank PIN, an Authenticator and is playing on a Jagex Account:": 1
@@ -1896,14 +1895,6 @@
     "After The Blood Moon Rises:": 1,
     "Before The Blood Moon Rises:": 1,
     "If the player has a follower:": 1
-   }
-  },
-  "Forgettable Tale...": {
-   "items": {
-    "With 2 gp:": 1,
-    "With 20 gp:": 1,
-    "Without 2 gp:": 1,
-    "Without 20 gp:": 1
    }
   },
   "Fossegrimen": {

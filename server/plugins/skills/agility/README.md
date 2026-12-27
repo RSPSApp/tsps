@@ -65,7 +65,7 @@ With `low` and `high`, success is the OSRS skilling roll the Wiki's success char
 ### Steps
 
 The runner's steps (see the top of `ObstacleRunner.Agility.js`): `anim`, `render`, `walk`, `move`, `tele`,
-`wait`, `face`, `faceDir`, `hit`, `msg`, `sound`, `areaSound`, `gfx`, `objAnim`, `varbit`, `fade` (`"out"` or `"in"`: the screen fade, closed as the crossing ends), `xp` (Agility XP part-way through, on top of the entry's `xp` at the end; paid too when a logout fast-forwards the crossing), `complete`. A `msg`,
+`wait`, `face`, `faceDir`, `hit`, `msg`, `sound`, `areaSound`, `gfx`, `objAnim`, `varbit`, `fade` (`"out"` or `"in"`: the screen fade, closed as the crossing ends), `busy` (`true`: BUSY from this step on, for a crossing that sets it after its first tick), `letGo` (`true`: BUSY and the full stall end here, so the player's clicks count while the last move is still being sent), `xp` (Agility XP part-way through, on top of the entry's `xp` at the end; paid too when a logout fast-forwards the crossing), `complete`. A `msg`,
 and an obstacle's `start` and `end`, is a game message, or `{ "spam": text }` or `{ "mesbox": text }`. A requirement's
 `message` may also be `{ "npc": { "id": npc, "name": text, "text": text, "expression": seq, "then": message } }`: a line
 said by that NPC's chathead (Gu'Tanoth's guards), with `then` sent once the player continues it. In the data:

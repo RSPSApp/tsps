@@ -31,11 +31,13 @@ Local recordings 1001903 (rev 242; ticks 1990, 2035, 2197) and 1001457 (rev 241;
 An engagement ends when the spider's combat ends (it drops or loses the player, the player
 leaves, it dies) or it changes target. Its next swing at that player then drains again.
 
-## Recorded difference
+## Rounding: recordings over the Wiki
 
-Every recorded drain left `ceil(prayer / 2)`, which is a drain of half rounded **down**: 52 to 26,
-26 to 13, 21 to 11, 13 to 7, 11 to 6, 7 to 4, 6 to 3. The Wiki says "rounded up", so the server
-drains `ceil(prayer / 2)`, stopping at 1 point (21 to 10, 13 to 6, 7 to 3).
+All 23 drains in nine normal-world recordings (revs 241 to 243) left `ceil(prayer / 2)`, which is a
+drain of half rounded **down**. Twelve started from an odd amount: 31 to 16 (twice), 29 to 15, 25 to
+13, 21 to 11, 15 to 8, 13 to 7 (twice), 11 to 6, 9 to 5 and 7 to 4 (twice). The Wiki says "rounded
+up"; the recordings win, so the server drains `floor(prayer / 2)`. A spectral spirit shield then
+halves that amount, rounded down again by the shared modifier (7 loses 1 of its 3).
 
 ## Not covered
 

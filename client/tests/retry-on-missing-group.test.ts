@@ -59,3 +59,13 @@ test("a failed fetch waits the delay, and the whole wait stays within attempts *
     assert.equal(result, undefined);
     assert.ok(performance.now() - t0 < 250, "bounded by the attempt budget");
 });
+
+test("a fetch that never settles gives up at the attempt budget", async () => {
+    const r = reader(1000);
+    const t0 = performance.now();
+    const result = await retryOnMissingGroup(r.read, 4, 40, () => new Promise(() => {}));
+    const elapsed = performance.now() - t0;
+    assert.equal(result, undefined);
+    assert.ok(elapsed >= 140, "waited the budget");
+    assert.ok(elapsed < 260, "did not poll on past the budget");
+});

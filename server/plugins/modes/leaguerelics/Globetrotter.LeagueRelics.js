@@ -28,6 +28,10 @@ const ALTERNATES = [
   ["camelot teleport", "Seers' Village", 2725, 3485],
   ["varrock teleport", "Grand Exchange", 3165, 3479],
   ["watchtower teleport", "Yanille", 2584, 3097],
+  // The table's stony and icy basalt rows. It pins the Troll Stronghold at the basalt's entrance landing on its map
+  // and at the roof one (73 Agility and the hard Fremennik Diary for the basalt) in its rows: the entrance is taken.
+  ["trollheim teleport", "Troll Stronghold", 2845, 3694],
+  ["trollheim teleport", "Weiss", 2846, 3938],
 ];
 
 /** The teleport spells by book: [book, [{ label, location }]]. */
@@ -49,7 +53,12 @@ function spellBooks(player) {
   Common.api.emitCustomEvent("construction:owns-house", owns);
   const house = { player, option: "inside", destination: null, onArrival: null };
   if (owns.owns === true) Common.api.emitCustomEvent("construction:house-tablet", house);
-  if (house.destination) books.get("Standard")?.unshift({ label: "Teleport To House", location: house.destination, onArrival: house.onArrival, remember: false });
+  if (house.destination) {
+    books.get("Standard")?.unshift(
+      { label: "Teleport To House", location: house.destination, onArrival: house.onArrival, remember: false },
+      { label: "Teleport To House (outside)", location: house.destination },
+    );
+  }
   return books;
 }
 

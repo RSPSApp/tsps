@@ -564,9 +564,10 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   ticks 8112-8113 face 1536 then climb east; 2772 ticks 1243-1244 face 1024 then climb north).
   Exactmove angles are east 1536, west 512, north 1024 and
   south 0 (2770 ticks 2035 and 8198; 2772 ticks 1244 and 1253). A corner step keeps the east or
-  west angle of its sideways part (2772 tick 3732). Ours starts that climb from the click tile,
-  which may be beside the rope. Exit lands on the rope tile. Gloves still in the pack keep the
-  nogloves climb (2770 tick 8174).
+  west angle of its sideways part (2772 tick 3732). A south climb stores direction 2, because
+  PlayerSession sends a stored 0 as north 1024; the client then receives angle 0. Ours starts
+  that climb from the click tile, which may be beside the rope. Exit lands on the rope tile.
+  Gloves still in the pack keep the nogloves climb (2770 tick 8174).
   The boxing ring refuses "You can't wear weapons or armour in the boxing ring (except boxing
   gloves)." on the way in, and inside it Wear of anything else says "You can't equip any item
   other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
@@ -1304,6 +1305,22 @@ hundreds of map squares, the case `docs/agents/areas.md` gives it for; the estat
 accepts either varbit if a quest ever sets it.
 
 ### Servants
+
+When the owner enters, the hired servant appears on a random open tile of a built room,
+including the basement and the upper floor. The pick chooses a built room and then a tile
+of that room, and retries a blocked tile, or an open tile with no step to a neighbour, a
+fixed number of times. The house tiles are not listed. Call Servant still brings the servant
+to the player, including when the owner is sitting on a chair. After that the servant wanders
+with a radius equal to the house width, so the spawn tile does not cap how far they walk.
+Wander destinations and wander steps stay on built rooms of the current floor, so a garden
+does not open onto the unbuilt filler. After a room edit in building mode, a servant left
+outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
+again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
+call or carried goods put them, including on a seated owner's chair. Guiding a guest,
+carrying goods and a call keep the servant where that work puts them. A walk guide
+pauses the wander until the guest arrives or stops following, then wandering resumes from
+that tile. No recording shows a servant using the stairs while watched, so wandering stays
+on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,

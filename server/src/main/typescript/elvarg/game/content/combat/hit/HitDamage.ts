@@ -223,6 +223,72 @@ export class HitDamage {
         return this.reflected;
     }
 
+    private statusDamage = false;
+
+    /**
+     * A tick of something the target already carries (venom, a burn, a bleed, disease), not a hit on it:
+     * PendingHit's isStatusDamage, for damage queued by itself.
+     */
+    public markStatusDamage(): HitDamage {
+        this.statusDamage = true;
+        return this;
+    }
+
+    /** Marked as such, or shown with poison's splat, which a cloud or a pool of poison has too. */
+    public isStatusDamage(): boolean {
+        return this.statusDamage || this.startHitmask === HitMask.GREEN;
+    }
+
+    private escaped = false;
+
+    /** The target has got away from this hit (an escape crystal took them out), so no other escape they wear answers it. */
+    public markEscaped(): void {
+        this.escaped = true;
+    }
+
+    /**
+     * Calls off a hit that is already on its way, because the fight or scene that gave it has ended. It still lands, as
+     * a 0, but the ring of life, the capes with its effect, the phoenix necklace and the escape crystal leave it alone:
+     * a miss is a hit for 0, this is none.
+     */
+    public cancel(): void {
+        this.setDamage(0);
+        this.markEscaped();
+    }
+
+    public isEscaped(): boolean {
+        return this.escaped;
+    }
+
+    /** Every splat of the ordinary attack this one belongs to, itself included; empty for damage queued by itself. */
+    private attackSplats: readonly HitDamage[] = [];
+    private landed = false;
+    private dropped = false;
+
+    public setAttackSplats(splats: readonly HitDamage[]): HitDamage {
+        this.attackSplats = splats;
+        return this;
+    }
+
+    /** HitQueue takes it off its target now. */
+    public markLanded(): void {
+        this.landed = true;
+    }
+
+    /** Whether a splat of this one's attack has landed, so that the others are only the rest of it. */
+    public hasAttackBegun(): boolean {
+        return this.attackSplats.some((splat) => splat.landed);
+    }
+
+    /** The splats of this one's attack that haven't landed yet no longer do (HitQueue skips them). */
+    public dropAttack(): void {
+        for (const splat of this.attackSplats) splat.dropped = true;
+    }
+
+    public isDropped(): boolean {
+        return this.dropped;
+    }
+
     private attack = false;
 
     /**
@@ -243,6 +309,23 @@ export class HitDamage {
     public countsAsAttack(): boolean {
         if (this.reflected || this.startHitmask === HitMask.GREEN) return false;
         return this.attack || this.source?.isNpc() === true;
+    }
+
+    private monsterHit: boolean | null = null;
+
+    /**
+     * For damage that is a monster's hit though it neither names one nor counts for the logout timer (a raid boss's
+     * special, a burn it leaves), so that what reduces monsters' hits reduces it. `false`: a death a script deals, which
+     * nothing may reduce. Nothing else changes.
+     */
+    public markMonsterHit(monsterHit = true): HitDamage {
+        this.monsterHit = monsterHit;
+        return this;
+    }
+
+    /** Whether what reduces monsters' hits reduces this one: as marked, or else when it counts as an attack. */
+    public isMonsterHit(): boolean {
+        return !this.reflected && (this.monsterHit ?? this.countsAsAttack());
     }
 
     /**
@@ -283,6 +366,7 @@ export class HitDamage {
     public withoutSource(): HitDamage {
         const copy = Object.assign(Object.create(HitDamage.prototype), this) as HitDamage;
         copy.appliedObservers = [];
+        copy.attackSplats = [];
         copy.source = null;
         return copy;
     }

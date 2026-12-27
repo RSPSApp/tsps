@@ -58,6 +58,7 @@ function makePlayer() {
       items.set(id, Math.max(0, (items.get(id) ?? 0) - amount));
       return true;
     },
+    deleteAtSlot: (slot, amount) => inventory.deleteNumber([...items.keys()][slot], amount),
     getSlotForItemId: id => (items.get(id) ?? 0) > 0 ? [...items.keys()].indexOf(id) : -1,
     setItem: (slot, item) => {
       items.set([...items.keys()][slot], 0);
@@ -358,7 +359,7 @@ test('an already-transformed shared lever lets a second player poison the canoni
   h.quest.setStage(b, 1);
   b.items.set(core.ItemIdentifiers.RAT_POISON, 1);
   assert.equal(Number(b.getAttribute('quest.clock_tower.bits')) || 0, 0, 'player B has no personal lever bit');
-  const trough = { player: b, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { x: 2586, y: 9654, z: 0 }, handled: false };
+  const trough = { player: b, itemSlot: 0, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { x: 2586, y: 9654, z: 0 }, handled: false };
   h.itemOnObject.forEach(handler => handler(trough));
   assert.equal(trough.handled, true);
   assert.equal(b.items.get(core.ItemIdentifiers.RAT_POISON) ?? 0, 0, 'player B poisons the canonical trough');

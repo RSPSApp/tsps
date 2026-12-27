@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
-const { resolveAccess } = require("./worldadmin/Access.WorldAdmin");
+const { resolveAccess, localOnlyMessage } = require("./worldadmin/Access.WorldAdmin");
 const { createPageServer, reloadCertificate, watchCertificate } = require("./worldadmin/Tls.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("./worldadmin/Http.WorldAdmin");
 const { playerRoutes } = require("./worldadmin/Players.WorldAdmin");
@@ -447,6 +447,8 @@ async function startWorldAdmin() {
   // Loopback mode only answers to localhost; beyond it, the link names the certificate's host.
   const origin = page.secure ? `https://${access.loopback ? "localhost" : page.host}` : "http://localhost";
   console.info(`[world-admin] world config page: ${startupLinkMessage(`${origin}:${boundPort}/`, access.tokenSource, tokenFile)}`);
+  const localOnly = localOnlyMessage(access, boundPort);
+  if (localOnly) console.info(`[world-admin] ${localOnly}`);
 }
 
 /** The startup line. It never contains the token: logs end up in server.log and journald. */

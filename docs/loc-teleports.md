@@ -288,7 +288,7 @@ Locs of other kinds that are a plain move are taken by name, under `include` in 
 - the Dig Site winches belong to their quests;
 - the Jungle Potion cave's hand holds are already the Quests plugin's.
 
-**Gates moved into the decisions:** the DS2 mithril door's ancient key and the Ancient Cavern whirlpool's Otto steps had been added to the data by hand. A sync would have dropped them, so they are now `requirements` in `loc-teleport-sync.json`.
+**Gates moved into the decisions:** the DS2 mithril door's ancient key had been added to the data by hand. A sync would have dropped it, so it is now a `requirement` in `loc-teleport-sync.json`. (The Ancient Cavern whirlpool's Otto steps were added by hand the same way, but Barbarian Training now owns that loc outright — the entries are gone from both data files, and a sync probe sees its click handled.)
 
 **Wrong landings.** The sync also flagged 77 sides of other kinds where tsps lands somewhere other than the capture. A capture's destination is the *first* teleport after the click, and the sync's probe plays 15 ticks, so multi-step obstacles often look wrong when they aren't. Each was checked against where the player settled in the recordings:
 

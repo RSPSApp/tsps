@@ -1,0 +1,9 @@
+{
+  "item": "Combat, prayers & spellbooks/Accuracy & damage formulas",
+  "note": "2026-12-26, branch fix/hit-weapon: a weapon's effect that is decided as the hit lands follows the weapon the attack was made with, which every player's hit now records (PendingHit.getAttackWeapon). It covers Arclight and Emberlight on Skotizo's awakened altars, demonbane on the Abyssal Sire's respiratory systems, tormented demons and the Doom's shield and larvae, corpbane on the Corporeal Beast, the guaranteed maximum hits on araxytes, leaf-bladed weapons and broad ammunition on kurasks and turoths, melee poison and venom, the blackjacks' stun, the Barrows sets, and the league and Combat Achievement tasks that name a weapon. Damage that is no weapon's attack (a cannonball, a dragonfire shield's blast, a burn) has none of them; a burn lands whole through a tormented demon's fire shield (rsprox 227/1756) and on the Chambers' ice demon. The Wiki does not state the moment; recordings show it for a Doom larva (rsprox 241/900051) and a kurask (rsprox 227/1862), the others follow the same rule. The Slagilith still reads the weapon in hand as the damage lands, as the Wiki says. Verified by server/tests/attack-weapon-effects.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/hit/PendingHit.ts",
+    "server/plugins/combat/effects/AttackWeapon.js",
+    "server/tests/attack-weapon-effects.test.cjs"
+  ]
+}

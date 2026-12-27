@@ -5,7 +5,8 @@
  * offensive/defensive (o)/(d) variants share their base tier, and a zero hit never stuns.
  * The thieving knock-out (Lure/Knock-out) is a separate interaction, not a combat effect.
  */
-const { asPlayer, weaponName } = require("./GearChecks.EquipmentEffects");
+const { asPlayer } = require("./GearChecks.EquipmentEffects");
+const { attackWeaponName } = require("./AttackWeapon");
 
 let core, emit;
 
@@ -17,14 +18,14 @@ const STUN_TICKS = [
 
 const randomInt = (max) => Math.floor(Math.random() * (max + 1));
 
-function stunTicks(player) {
-  const name = weaponName(player);
+function stunTicks(player, hit = null) {
+  const name = attackWeaponName(hit, player);
   return STUN_TICKS.find(([prefix]) => name.startsWith(prefix))?.[1] ?? 0;
 }
 
 function stunOpponent({ attacker, target, hit }) {
   const player = asPlayer(attacker);
-  const ticks = player ? stunTicks(player) : 0;
+  const ticks = player ? stunTicks(player, hit) : 0;
   const damage = hit.getTotalDamage?.() ?? 0;
   if (!ticks || damage <= 0 || hit.getCombatType?.() !== core.CombatType.MELEE) return;
   if (randomInt(damage) > randomInt(target.getHitpoints())) {

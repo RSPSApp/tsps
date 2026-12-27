@@ -236,6 +236,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const STAGE_PICKPOCKET = 26;
   const STAGE_EVIDENCE = 27;
   const STAGE_ACCUSATIONS = 28;
+  const STAGE_ADALA_BEATEN = 32;
   const STAGE_ADALA_GONE = 33;
   const STAGE_ACCUSATION_DONE = 34;
   const STAGE_THEATRE = 36;
@@ -935,6 +936,27 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     GUEST_INFO.set(pickpocketId, GUEST_INFO.get(base));
   }
 
+  /** The line at which each guest counts as met, asked about Livius and questioned upstairs (rsprox.net 1695, f56c6e47712843e9a9e87cd26aec2db0 the same). */
+  const GUEST_NOTES = {
+    const: {
+      met: "For example, I've sponsored tonight's lead actor, Livius, for some time. He's done very well for himself, and for me, though he's almost too expensive for me these days.",
+      investigated: "I can only hope his understudy is capable of filling the gap that's going to be left. Livius always kept her in the shadows, though he did say that she was nearly ready for a leading role of her own...",
+      questioned: "Hmm...",
+    },
+    cozyac: {
+      investigated: "I'm an older man. I need a good early night to keep myself going. I am partial to a puzzle though, so solving this crime could keep me up all night!",
+      questioned: "Hmm... An outstanding debt could be considered motive for murder...",
+    },
+    xocotla: {
+      investigated: "I'm afraid I can't help you there. Good tip about the actors though. I'll have to visit the College of Bards next time I'm in Tempestus.",
+      questioned: "Hmm... I see...",
+    },
+    pavo: {
+      investigated: "Oh, that's a good point... In that case, I don't know...",
+      questioned: "That remains to be seen...",
+    },
+  };
+
   function selectGuestVariant(player, npcId) {
     const info = GUEST_INFO.get(npcId);
     if (!info) return null;
@@ -1084,8 +1106,6 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     if (!info) return false;
     const variant = selectGuestVariant(player, npcId);
     if (!variant) return false;
-    if (variant === info.investigate) setFlag(player, `investigated.${info.key}`);
-    if (variant === info.accuse) setFlag(player, `questioned.${info.key}`);
     return playVariant(player, npcId, variant);
   }
 
@@ -1190,8 +1210,6 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const variant = hasFlag(player, "body")
       ? "the-investigation-inspecting-livius-again"
       : "the-investigation-inspecting-livius";
-    setFlag(player, "body");
-    maybeClueStage(player);
     return playVariant(player, LIVIUS_NAMED, variant);
   }
 
@@ -1414,6 +1432,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     at('Stradius...', 20, 20, () => advance(21));
     // Set for the pair as Patzi answers "Are you blaming Livius for his own murder?" (rsprox 1695 t6437; the talk opens at t6429).
     at("Of course not! I'm just ruing a missed chance to try that wine...", STAGE_INTERROGATED, STAGE_ACCUSATIONS - 1, () => setFlag(player, 'investigated.patzi'));
+    at("What a convenient excuse...", STAGE_ACCUSATIONS, STAGE_ADALA_BEATEN - 1, () => setFlag(player, 'questioned.patzi'));
+    at('A few cuts and scrapes... No stab wound... Poison perhaps?', STAGE_INTERROGATED, STAGE_ACCUSATIONS - 1, () => { setFlag(player, 'body'); maybeClueStage(player); });
     at('What if they hired someone to do it for them?', 22, 22, () => { if (allClues(player)) advance(24); });
     at('Hutza!', 24, 24, () => advance(26));
     if (text.startsWith('Alright, [player name], just let us know when you want everyone gathered')) at(text, 26, 26, () => advance(27));
@@ -1433,7 +1453,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       if (id !== npcId) continue;
       const intro = require('../QuestRuntime').loadTranscripts(api)?.[PAGE]?.variants?.[info.intro] ?? [];
       const last = intro.filter(step => step.type === 'line').at(-1)?.text;
-      if (last) at(last, 14, 16, () => setFlag(player, `met.${info.key}`));
+      const { met = last, investigated, questioned } = GUEST_NOTES[info.key];
+      if (met) at(met, STAGE_ENTERED, STAGE_WINE_REQUEST, () => setFlag(player, `met.${info.key}`));
+      at(investigated, STAGE_INTERROGATED, STAGE_ACCUSATIONS - 1, () => setFlag(player, `investigated.${info.key}`));
+      at(questioned, STAGE_ACCUSATIONS, STAGE_ADALA_BEATEN - 1, () => setFlag(player, `questioned.${info.key}`));
     }
     at('But did you find anything that could tell us who did it?', 40, 40, () => setFlag(player, 'accusation.intro'));
     at("Well then we'll have to just speed things along a bit. I'm going out there!", 40, 40, () => advance(42));
@@ -1866,8 +1889,6 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       case "_txlA4":
         event.handled = true;
         event.box = { statement: true };
-        setFlag(player, "body");
-        maybeClueStage(player);
         return;
       case "FTSXlx":
         if (!hasItem(player, CHEST_KEY)) addItem(player, CHEST_KEY);

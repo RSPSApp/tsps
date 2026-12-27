@@ -242,3 +242,32 @@ for (const [name, faded] of [["at the line before the stage", false], ["during t
     });
   });
 }
+/** The line on screen as each of `flags` is set, reading a talk through. */
+async function notedAt(t, [who, open, picks], flags) {
+  const f = actor(t, who), noted = {};
+  await X.readThrough(f, open, [...picks], ({ text }) => { for (const name of flags) if (has(f, name)) noted[name] ??= text; });
+  return noted;
+}
+// 1695 t6058-6158, t6430-6470, t6555-6640 and the body at t6350; f56c6e47712843e9a9e87cd26aec2db0 the same.
+for (const [talk, flag, line] of [
+  ["Constantinius", "met.const", /^For example, I've sponsored tonight's lead actor, Livius/],
+  ["Constantinius and Livius", "investigated.const", /^I can only hope his understudy/],
+  ["Cozyac and Livius", "investigated.cozyac", /^I'm an older man\./],
+  ["Pavo and Livius", "investigated.pavo", /^Oh, that's a good point\.\.\. In that case, I don't know/],
+  ["Xocotla and Livius", "investigated.xocotla", /^I'm afraid I can't help you there\./],
+  ["Constantinius upstairs", "questioned.const", /^Hmm\.\.\.$/],
+  ["Cozyac upstairs", "questioned.cozyac", /^Hmm\.\.\. An outstanding debt/],
+  ["Pavo upstairs", "questioned.pavo", /^That remains to be seen/],
+  ["Xocotla upstairs", "questioned.xocotla", /^Hmm\.\.\. I see/],
+  ["Adala, not yet", "questioned.patzi", /^What a convenient excuse/],
+  ["the body", "body", /^A few cuts and scrapes/],
+]) test(`${talk}: ${flag} is noted at its line, not before`, async (t) => {
+  assert.match((await notedAt(t, X.TALKS[talk], [flag]))[flag] ?? "never", line);
+});
+
+test("the last guest questioned: the accusation is open at once", async (t) => {
+  const f = actor(t, { stage: 28, at: X.TOP, flags: X.ASKED.slice(0, 3) }), said = [];
+  await X.readThrough(f, X.toActor("Xocotla"), ["Yes."], ({ text }) => said.push(text));
+  assert.ok(said.some((text) => text.startsWith("Xocotla! I believe you were responsible")), said.join("|"));
+});
+

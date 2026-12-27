@@ -157,7 +157,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.line(p, N.PATZI, 'No, no. I think you\'re doing more than enough right now, thank you.');
   assert.equal(h.quest.getStage(p), 15, 'met Patzi');
   for (const [npcId, text] of [
-    [N.CONSTANTINIUS, "Anyway, perhaps you'll see him tonight on stage!"],
+    [N.CONSTANTINIUS, "For example, I've sponsored tonight's lead actor, Livius, for some time. He's done very well for himself, and for me, though he's almost too expensive for me these days."],
     [N.COZYAC, "I am, yes. Though I am far more excited for tonight's performance. Constantinius says he's hired some of the finest actors for this one!"],
     [N.PAVO, "Alcoholic? I'll have you know that I, Pavo, am most certainly not an alcoholic. Now scram."],
     [N.XOCOTLA, "I run something of a shipping company. If you need it moving, Xocotla's Got Ya!"],
@@ -184,6 +184,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 1);
   for (const objectId of [O.JUG, O.BROKEN_POTTERY, O.WINE_STORAGE, O.SMALL_BOX, O.BROKEN_STOOL_3]) h.object(p, objectId);
   h.npc(p, N.COL_00FFFF_LIVIUS_COL, 'Inspect');
+  h.line(p, N.COL_00FFFF_LIVIUS_COL, 'A few cuts and scrapes... No stab wound... Poison perhaps?');
   h.line(p, N.STRADIUS, 'What if they hired someone to do it for them?');
   assert.equal(h.quest.getStage(p), 24, 'clues reported');
   h.line(p, N.STRADIUS, 'Hutza!');

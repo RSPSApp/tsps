@@ -228,6 +228,24 @@ test('End session, closing the screen and the session running out all end it', a
   assert.equal(events.length, 0);
 });
 
+test('the screen closes once the changed name has ended its session, and not for End session alone', async t => {
+  const f = nativePlayer(t);
+  const screen = nameScreen(t, f);
+  const open = async () => {
+    await openNameChanger(f);
+    f.who.setInterfaceId(980);
+    await screen.ask('status');
+  };
+  await open();
+  await screen.ask('cancel');
+  assert.equal(f.who.getInterfaceId(), 980, 'End session goes back to the first panel');
+  await screen.ask('status');
+  await screen.ask('claim', 'Queen of Art');
+  assert.deepEqual([screen.last('claim')[0], f.who.getInterfaceId()], [200, 980], '"Name changed!" is shown first');
+  await screen.ask('cancel'); // sent by script10202 with it
+  assert.notEqual(f.who.getInterfaceId(), 980, 'not left on the spinner');
+});
+
 test('a locked Bank PIN comes before the Name Changer, ::displayname and a claim (Wiki: Bank_PIN)', async t => {
   const f = nativePlayer(t);
   const screen = nameScreen(t, f);

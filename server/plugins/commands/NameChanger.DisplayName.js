@@ -36,7 +36,7 @@ const UNAVAILABLE = 3;
 
 let api = null;
 let rules = null;
-/** Player -> { startedAt, used }: a name-check session from "Look up names" to its end. */
+/** Player -> { startedAt, used, changed }: a name-check session from "Look up names" to its end, and whether it changed the name. */
 const sessions = new WeakMap();
 
 /** The plugin's rules: { cleanName, problemOf(player, name, now) -> {kind, text}|null, cooldownLeft, change(player, name) -> boolean, daysText }. */
@@ -126,7 +126,8 @@ function check(player, raw, now) {
 
 function claim(player, raw, now) {
   const ended = (state, text) => [state, 0, text, 0];
-  if (!liveSession(player, "claim", now, ended)) return;
+  const session = liveSession(player, "claim", now, ended);
+  if (!session) return;
   const name = rules.cleanName(raw);
   const problem = rules.problemOf(player, name, now);
   if (problem?.kind === "cooldown") reply(player, "claim", [FORBIDDEN, REASON_NOT_ELIGIBLE_NOW, problem.text, 1]);
@@ -134,15 +135,24 @@ function claim(player, raw, now) {
   else if (problem) reply(player, "claim", [FORBIDDEN, REASON_INVALID, problem.text, 1]);
   // Only a claim sent without opening the screen gets here locked: opening it asks for the PIN.
   else if (pinLocked(player)) reply(player, "claim", [FORBIDDEN, REASON_NOT_ELIGIBLE_NOW, "", 1]);
-  else if (rules.change(player, name)) reply(player, "claim", [OK, 0, "", 0]);
+  else if (rules.change(player, name)) {
+    session.changed = true;
+    reply(player, "claim", [OK, 0, "", 0]);
+  }
   else reply(player, "claim", [OK, 0, "", 1]);
 }
 
+/**
+ * End session. After a changed name the screen asks for it itself (script10202) and from then on shows only its
+ * spinner (script10213, displayname_menu_changedname), which nothing but opening it again takes away: it is closed here.
+ */
 function cancel(player) {
+  const changed = sessions.get(player)?.changed === true;
   sessions.delete(player);
   reply(player, "cancel", [1, 0, ""]);
   reply(player, "status", [STATUS_NONE, 0, "", false, 0, 0]);
   reply(player, "cancel", [0, 0, ""]);
+  if (changed && player.getInterfaceId() === INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
 }
 
 function receiveRequest(event) {

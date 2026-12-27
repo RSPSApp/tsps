@@ -35,7 +35,7 @@ The historical run log below describes its original build.
 ## Open differences
 
 - Guest and body flags can still advance when a conversation opens. Matching the individual lines at F663 and F1227 remains open.
-- Returning private cast, aftermath at 32-33, retryable stage admission, prop ownership across the Butler stores, delayed sword checks and the wine stage recheck and the final Continue before the fall are outstanding. F2590-2607 and B5491-5497 show the final exchange.
+- Returning private cast, aftermath at 32-33, prop ownership across the Butler stores, delayed sword checks and the wine stage recheck and the final Continue before the fall are outstanding. F2590-2607 and B5491-5497 show the final exchange.
 - The Butler takes gear at fade-out here. F568/B3275 show it changing with the move three ticks later. A stale admission can still close Guide prices. The case file arrives without the room exit to 1438,2940 shown at F1115. Rechecking the uniform and held gear remains open.
 - Missing song overrides for the upstairs accusation (F1652-2009/B4497-4861) and admitted performance (F2494-2607/B5380-5497). The fight still lacks the recorded HUD, watcher movement and two calls, delayed surrender and its interruption handling (F1941-2016/B4800-4868).
 - Pickpockets always succeed here. The observed failures do not establish a rate. The reported level 99 run without failures in 1695 is unverified.

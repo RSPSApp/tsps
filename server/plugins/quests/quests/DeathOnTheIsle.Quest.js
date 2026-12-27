@@ -1924,6 +1924,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         event.handled = true;
         setFlag(player, "on.stage");
         wieldPropSword(player);
+        openStage(player); // The first way on may have been broken off before its scene opened.
         player.moveTo(STAGE_LANDING);
         Talk.carried(event);
         return;

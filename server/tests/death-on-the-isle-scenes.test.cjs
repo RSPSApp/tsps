@@ -159,3 +159,86 @@ for (const [stage, y] of [[4, 2966], [6, 2967]]) {
     });
   });
 }
+
+const GOING_OUT = "Well, then we'll have to just speed things along a bit. I'm going out there!";
+/** Names the killer and reads on to the line that sets stage 42. */
+async function toGoingOut(t) {
+  const [who, open, picks] = X.TALKS["the killer named"], f = actor(t, who);
+  await open(f);
+  await readUntil(f, GOING_OUT, [...picks]);
+  assert.equal(h.stage(f), 42);
+  return f;
+}
+const CAST = ["Naiatli", "Clodius", "Hutza", "Constantinius"]; // The players, the way off and the audience.
+const cast = (f) => CAST.filter((name) => X.ownActor(f, name));
+/** Back beside Stradius at the theatre, whatever else is open closed, and through his talk. A login there has him in the scene. */
+async function askStradius(f) {
+  await X.send(f, { type: "interface_close" });
+  tick(f, 2);
+  f.player.moveTo(new core.Location(...X.THEATRE));
+  tick(f, 2);
+  await X.readThrough(f, X.ownActor(f, "Stradius") ? X.toActor("Stradius") : X.talkTo("STRADIUS_THEATRE"), ["Yes."]);
+}
+/** On the stage with its cast and no relog; the performance then plays to the end of the quest. */
+async function performs(f, what) {
+  assert.deepEqual(at(f), [1470, 2931, 0], `${what}: on the stage`);
+  assert.deepEqual(cast(f), CAST, `${what}: the cast`);
+  for (let i = 0; i < 6 && h.stage(f) < 50; i++) await X.readThrough(f, X.toActor("Naiatli"), []);
+  assert.equal(h.stage(f), 50, `${what}: the quest goes on`);
+}
+const windows = Object.fromEntries(Object.entries(X.WINDOWS).map(([name, [open]]) => [name, open]));
+const talks = Object.fromEntries(X.KINDS.map((kind) => [kind, (f) => X.replaceTalk(f, kind)]));
+
+// Ours: no public recording breaks off the way onto the stage.
+for (const [name, leave] of Object.entries({ Escape: X.CLICKS.Escape, "a one-tile walk": X.CLICKS["a one-tile walk"], ...talks, ...windows, ...X.AWAY })) {
+  test(`${name} at the line before the stage: Stradius sends the player to the full cast`, async (t) => {
+    const f = await toGoingOut(t);
+    await leave(f);
+    tick(f, 14);
+    assert.equal(h.stage(f), 42);
+    assert.deepEqual(cast(f), [], "backstage, no scene");
+    await askStradius(f);
+    await performs(f, name);
+  });
+}
+
+for (const [name, leave] of Object.entries({ "a bank": windows["a bank"], "another dialogue": talks["another dialogue"], "a shove": (f) => X.force(f), ...X.AWAY })) {
+  test(`${name} during the fade to the stage: Stradius sends the player to the full cast`, async () => {
+    for (const wait of [0, 1, 2]) await X.each(async (t) => {
+      const f = await toGoingOut(t), what = `${name} at T+${wait}`;
+      await X.send(f, X.packetFor(f));
+      until(f, () => f.fades.some(({ out }) => out));
+      tick(f, wait);
+      await leave(f);
+      tick(f, 14);
+      assert.equal(h.stage(f), 42, what);
+      assert.deepEqual(cast(f), [], `${what}: no scene`);
+      await askStradius(f);
+      await performs(f, what);
+    });
+  });
+}
+
+for (const [name, faded] of [["at the line before the stage", false], ["during the fade to the stage", true]]) {
+  test(`a logout ${name}, there or after a teleport: Stradius sends the player to the full cast`, async () => {
+    for (const away of [false, true]) await X.each(async (t) => {
+      const f = await toGoingOut(t), what = `a logout ${name}${away ? ", away from the villa" : ""}`;
+      if (faded) {
+        await X.send(f, X.packetFor(f));
+        until(f, () => f.fades.some(({ out }) => out));
+        tick(f);
+      }
+      if (away) {
+        X.AWAY["a move by the server"](f);
+        tick(f, 2);
+      }
+      X.logout(f);
+      tick(f, 4);
+      const { [X.STAGE]: stage, ...attributes } = X.state(f);
+      assert.equal(stage, 42);
+      const back = actor(t, { stage, at: at(f), attributes }); // The saved player, logged in again.
+      await askStradius(back);
+      await performs(back, what);
+    });
+  });
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: a box the quest opens while its player is walking stays up while the steps already queued are walked, and after them; before, the next step closed it, and Complete on Radimus's notes stopped. A new walk click, a teleport, forced movement or death still ends the talk. Ours: an inventory click leaves the walk queue alone, as elsewhere on the server; no recording has a box of the quest opened on a walk. Verified by server/tests/legends-quest-exits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/Talk.LegendsQuest.js",
+    "server/tests/legends-quest-exits.test.cjs"
+  ]
+}

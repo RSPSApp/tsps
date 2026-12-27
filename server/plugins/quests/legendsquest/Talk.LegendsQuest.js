@@ -27,11 +27,39 @@ module.exports = function createTalks(api) {
   /** Dead, teleporting, out of the world, or in a forced move that has yet to land. */
   const gone = (player) => player.isRegistered() === false || taken(player) || player.getForceMovement() != null;
 
-  const origin = (player) => ({
-    serial: player.getTeleportSerial(), tile: player.getLocation().clone(), area: player.getPrivateArea(),
-  });
-  const left = (player, start) => gone(player) || player.getTeleportSerial() !== start.serial
-    || player.getPrivateArea() !== start.area || !start.tile.equals(player.getLocation());
+  /** A click that sets the player walking afresh, or to something. */
+  const WALKS = /^(move|movement_input|pathfind|teleport|world_map_click|(npc|object|player|world_entity)_option|ground_item_action|(item|spell)_on_\w+)$/;
+  const walks = (packet) => WALKS.test(packet?.type) || (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory");
+  /** Player -> how many of those clicks they have made. */
+  const clicks = new WeakMap();
+
+  /**
+   * Where a talk or a wait began. An item is used without stopping the walk under way, as everywhere (ItemActionPacketListener),
+   * so `walk` lets the steps of that walk go on: the tile that counts is the one it ends on. A new click ends that.
+   */
+  const origin = (player) => {
+    const queue = player.getMovementQueue();
+    return {
+      serial: player.getTeleportSerial(), tile: player.getLocation().clone(), area: player.getPrivateArea(),
+      walk: queue.hasPendingWork() ? clicks.get(player) ?? 0 : null, stepped: queue.getLastMoveCycle(),
+    };
+  };
+  /** Follows the walk that was under way at the start, for `left`. */
+  function follow(player, start) {
+    if (start.walk === null) return;
+    const queue = player.getMovementQueue(), stepped = queue.getLastMoveCycle();
+    if (start.walk !== (clicks.get(player) ?? 0)) {
+      start.walk = null;
+      return;
+    }
+    if (stepped !== start.stepped) Object.assign(start, { tile: player.getLocation().clone(), stepped });
+    if (!queue.hasPendingWork()) start.walk = null;
+  }
+  function left(player, start) {
+    if (gone(player) || player.getTeleportSerial() !== start.serial || player.getPrivateArea() !== start.area) return true;
+    follow(player, start);
+    return !start.tile.equals(player.getLocation());
+  }
 
   // The skillmulti selection closes its own menu before executing the action. Validate while still mounted.
   const choices = new WeakMap();
@@ -195,6 +223,7 @@ module.exports = function createTalks(api) {
   function beforeInput(input) {
     const { player, packet } = input;
     if (packet?.type !== "dialogue_continue") {
+      if (walks(packet)) clicks.set(player, (clicks.get(player) ?? 0) + 1);
       const held = talks.get(player);
       if (held?.waiting && (["interface_close", "move", "emote"].includes(packet?.type)
           || (packet?.type === "varp_transmit" && packet.varpId === 173))) end(player, held);

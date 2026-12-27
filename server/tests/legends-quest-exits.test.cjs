@@ -682,3 +682,115 @@ test("Radimus answers Talk-to at once over any chatbox but his open last line (f
     f.player.getPacketSender().sendInterfaceRemoval();
   }
 });
+
+/** Clear rows of the jungle and of the cave north of the flames, walked from the one tile to the other. */
+const PATH = [2776, 2932, 0], PATH_END = [2790, 2932, 0], FLAMES = [2783, 9335, 0], FLAMES_END = [2795, 9335, 0];
+
+/** Every item of the quest whose use opens a box: the stage, what is held, and the click. */
+const uses = (itemId, name, stage, ...more) => ({ stage, items: [itemId, ...more], use: (f) => option(f, itemId, name) });
+const WALKING = {
+  "the notes": uses(ITEM.RADIMUS_NOTES, "Read", STAGE.STARTED),
+  "the finished notes": uses(ITEM.RADIMUS_NOTES_COMPLETE, "Read", STAGE.MAPPED),
+  "the dark dagger": uses(ITEM.DARK_DAGGER, "Investigate", STAGE.DAGGER),
+  "Complete on the notes": uses(ITEM.RADIMUS_NOTES, "Complete", STAGE.STARTED, ITEM.PAPYRUS, ITEM.CHARCOAL),
+  "the sketch": uses(ITEM.SKETCH, "Look", STAGE.VESSEL),
+  "the seeds": uses(ITEM.YOMMI_SEEDS, "Look", STAGE.DEMON_FIRE),
+  "the germinated seeds": uses(ITEM.YOMMI_SEEDS_GERMINATED, "Look", STAGE.GERMINATED),
+  "the bravery potion": uses(ITEM.BRAVERY_POTION, "Drink", STAGE.SOURCE),
+  "the scrawled note": uses(ITEM.SCRAWLED_NOTE, "Read", STAGE.MET_UNGADULU),
+  "the scribbled note": uses(ITEM.SCRIBBLED_NOTE, "Read", STAGE.MET_UNGADULU),
+  "the scrumpled note": uses(ITEM.SCRUMPLED_NOTE, "Read", STAGE.MET_UNGADULU),
+  "the shaman's tome": uses(ITEM.SHAMANS_TOME, "Read", STAGE.MET_UNGADULU),
+  "the heart crystal": uses(ITEM.HEART_CRYSTAL, "Look-at", STAGE.HEART_CRYSTAL),
+  "the glowing heart crystal": uses(ITEM.HEART_CRYSTAL_GLOWING, "Look-at", STAGE.HEART_CRYSTAL),
+  "the seeds on the bowl": { stage: STAGE.DEMON_FIRE, items: [ITEM.YOMMI_SEEDS, ITEM.BLESSED_BOWL_PURE], use: (f) => useItems(f, ITEM.YOMMI_SEEDS, ITEM.BLESSED_BOWL_PURE) },
+};
+const at = (f) => { const tile = f.player.getLocation(); return [tile.getX(), tile.getY(), tile.getZ()]; };
+const walkTo = (f, [worldX, worldY]) => send(f, { type: "move", worldX, worldY, modifierFlags: 0, run: false });
+const walking = (f) => f.player.getMovementQueue().size() > 0;
+/** The item used two ticks into a walk from PATH to PATH_END, and its box up. */
+async function useWalking(f, { stage, items, use }) {
+  h.quest().setStage(f.player, stage);
+  f.player.setAttribute("quest.legends_quest.schema", 1);
+  for (const id of items) f.player.getInventory().add(new core.Item(id, id === ITEM.YOMMI_SEEDS ? 3 : 1), false);
+  await walkTo(f, PATH_END);
+  go(f, 2);
+  assert.ok(walking(f), "on the way");
+  await use(f);
+  go(f);
+  assert.ok(box(f), "the box is up");
+  assert.ok(walking(f), "still on the way");
+}
+
+test("an item's box opened on a walk stays up to the walk's end and after it, and a new walk ends it", async (t) => {
+  for (const [name, ours] of Object.entries(WALKING)) for (const next of ["on the way", "at the end"]) {
+    const f = actor(t, PATH), what = `${name}, a new walk ${next}`;
+    await useWalking(f, ours);
+    const shown = box(f);
+    go(f, next === "on the way" ? 1 : 12);
+    assert.deepEqual([box(f), active(f)], [shown, true], what);
+    if (next === "at the end") assert.deepEqual(at(f), PATH_END, what);
+    await walkTo(f, PATH);
+    go(f, 2);
+    assert.deepEqual([box(f), active(f), chatbox(f)], [null, false, -1], what);
+  }
+});
+
+test("the notes completed on a walk are mapped, from the option and from the Read menu; a new walk click stops the drawing", async (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  for (const from of ["Complete", "Read"]) for (const again of [null, PATH, PATH_END]) {
+    const f = actor(t, PATH), what = `${from}, ${again ? `a new walk to ${again}` : "the walk goes on"}`;
+    await useWalking(f, { ...WALKING["Complete on the notes"], use: (a) => option(a, ITEM.RADIMUS_NOTES, from) });
+    if (from === "Read") {
+      await goOn(f);
+      go(f);
+      assert.match(box(f), /Read Mission Briefing/, what);
+      await pickAt(f, 2);
+      go(f);
+    }
+    assert.match(box(f), /^You prepare/, what);
+    assert.ok(walking(f), what);
+    await goOn(f);
+    if (again) await walkTo(f, again);
+    go(f, 3);
+    assert.deepEqual([common.attr(f.player, ATTR.MAP), f.player.getInventory().getAmount(ITEM.PAPYRUS)], again ? [0, 1] : [1, 0], what);
+    if (again) continue;
+    const drawn = box(f);
+    assert.ok(drawn, what);
+    await goOn(f);
+    go(f, 3);
+    assert.ok(box(f) && box(f) !== drawn, `${what}: the status sheet`);
+    go(f, 12);
+    assert.deepEqual([at(f), active(f)], [PATH_END, true], what);
+  }
+});
+
+test("a box opened on a walk still ends for a player taken away on the way or after it", async (t) => {
+  for (const [how, leave] of Object.entries(LEFT)) for (const ended of [false, true]) {
+    // One tile on, on the tick of a step, cannot be told from the step.
+    if (how === "shifted directly" && !ended) continue;
+    const f = actor(t, PATH), what = `${how} ${ended ? "after the walk" : "on the way"}`;
+    await useWalking(f, WALKING["the notes"]);
+    if (ended) go(f, 12);
+    assert.ok(active(f), what);
+    leave(f);
+    go(f, 8);
+    assert.ok(!active(f), what);
+  }
+});
+
+test("Attack on Ungadulu from outside the flames, made on a walk, keeps its box to the walk's end", async (t) => {
+  const f = actor(t, FLAMES), npc = h.spawn(f, NPC.UNGADULU, [2792, 9327, 0]);
+  npc.getMovementQueue().setBlockMovement?.(true);
+  h.quest().setStage(f.player, STAGE.MET_UNGADULU);
+  await walkTo(f, FLAMES_END);
+  go(f, 2);
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf("Attack") + 1;
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType });
+  go(f);
+  const shown = box(f);
+  assert.ok(shown);
+  assert.ok(walking(f));
+  go(f, 10);
+  assert.deepEqual([box(f), at(f)], [shown, FLAMES_END]);
+});

@@ -75,8 +75,9 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   failure costs the one seed and leaves the soil, from LostCity's rebuild (quest_legends.rs2).
 - **fixed** (2026-12-27) A box, menu or line of the quest went on for a player moved away, dead or with another feature's box or
   window over it, and its end closed that window: the quest started, the totem was handed in and seeds were given that way.
-  Every chatbox is now the quest's own (`Talk.LegendsQuest.js`), as is what follows one a tick or more later. **Ours:** no
-  recording has a talk cut short.
+  Every chatbox is now the quest's own (`Talk.LegendsQuest.js`), as is what follows one a tick or more later. A box
+  opened on a walk stays up while the steps already queued are walked; a new walk click ends it. **Ours:** no recording has a talk
+  cut short, or a box opened on a walk.
 - **fixed** (2026-12-27) Echned did not see a glowing dagger the player wore, though live takes it from the hand, and it went
   with the box that says so instead of as Nezikchened comes, whose first line, "A terrible fear comes over you...", was
   missing ([rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t1356, worn slot 3 on Continue).

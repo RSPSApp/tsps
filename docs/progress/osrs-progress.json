@@ -62576,7 +62576,7 @@
                   "ref": "docs/quests/legends-quest/README.md",
                   "date": "2026-12-27"
                 },
-                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check the starting tile and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue."
+                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

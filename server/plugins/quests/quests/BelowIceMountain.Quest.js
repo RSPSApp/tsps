@@ -1964,11 +1964,15 @@ module.exports = function registerBelowIceMountainQuest(api) {
     return quest.isComplete(player) || memberState(player, MARLEY_ATTRIBUTE) >= 10;
   }
 
-  function makeSandwich(player, amount = 1) {
+  function makeSandwich(player, amount = 1, selected) {
     const inventory = player.getInventory();
     if (!knowsSandwich(player) || !held(player, KNIFE_ITEM_ID) || !held(player, BREAD_ITEM_ID) || !held(player, COOKED_MEAT_ITEM_ID)) return;
-    inventory.deleteNumber(BREAD_ITEM_ID, 1);
-    inventory.deleteNumber(COOKED_MEAT_ITEM_ID, 1);
+    // Direct use targets one ingredient. A make-menu batch has no selected slot.
+    if (selected && inventory.get(selected.slot)?.getId() !== selected.id) return;
+    for (const id of [BREAD_ITEM_ID, COOKED_MEAT_ITEM_ID]) {
+      if (selected?.id === id) inventory.deleteAtSlot(selected.slot, 1);
+      else inventory.deleteNumber(id, 1);
+    }
     inventory.adds(STEAK_SANDWICH_ITEM_ID, 1);
     setFlag(player, SANDWICH_MADE_ATTRIBUTE, true);
     player.performAnimation(new Animation(8938));
@@ -1985,8 +1989,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (!pair.has(KNIFE_ITEM_ID) || !pair.has(BREAD_ITEM_ID) && !pair.has(COOKED_MEAT_ITEM_ID)) return false;
     if (!held(player, KNIFE_ITEM_ID)) return false;
     event.handled = true;
+    const selected = usedItemId === KNIFE_ITEM_ID
+      ? { id: usedWithItemId, slot: event.usedWithItemSlot }
+      : { id: usedItemId, slot: event.usedItemSlot };
     if (pair.has(COOKED_MEAT_ITEM_ID)) {
-      makeSandwich(player);
+      makeSandwich(player, 1, selected);
       return true;
     }
     if (!held(player, BREAD_ITEM_ID)) return true;
@@ -2000,7 +2007,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         event.handled = false; // nothing to make: the ordinary knife-on-bread answer stands
         return false;
       }
-      makeSandwich(player);
+      makeSandwich(player, 1, selected);
       return true;
     }
     // Bread used on the knife preserves its ordinary breadcrumbs action.

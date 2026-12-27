@@ -591,6 +591,21 @@ test("the Avatar follows the gold ore carried at any time: blue and regenerating
   assert.ok(splats.reduce((a, b) => a + b, 0) < 60);
   H.ticks(f, 2);
 
+  // Hits resolved in the same tick are queued before any lands, and direct damage (a thrall, recoil, poison) never
+  // passes the hit hook: each splat is capped as it lands, so their sum can't kill an unharmable Avatar either.
+  const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+  const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+  let cycle = 1_000_000;
+  const sameTick = (...amounts) => {
+    const queue = avatar.getCombat().getHitQueue();
+    queue.addPendingDamage(amounts.map((amount) => new HitDamage(amount, HitMask.RED)));
+    queue.process(cycle++);
+  };
+  avatar.setHitpoints(avatar.getMaxHitpoints());
+  sameTick(avatar.getMaxHitpoints() - 50, avatar.getMaxHitpoints() - 50);
+  assert.ok(avatar.getHitpoints() >= 1, `blue: two same-tick hits leave it standing (${avatar.getHitpoints()})`);
+  H.ticks(f, 2);
+
   f.player.getInventory().add(new H.core.Item(ITEMS.goldOre, 3), false);
   H.ticks(f, 2);
   assert.equal(avatar.getId(), avatar.getRealId() + 1, "six ore carried: the same form's level-125 strength");
@@ -601,6 +616,9 @@ test("the Avatar follows the gold ore carried at any time: blue and regenerating
   assert.equal(avatar.getHitpoints(), 40, "with six ore carried the damage sticks");
 
   f.player.getInventory().deleteNumber(ITEMS.goldOre, 3);
+  // The ore has just left the pack and the Avatar is still in its level-125 form until the next tick's change.
+  sameTick(20, 20);
+  assert.ok(avatar.getHitpoints() >= 1, `level 125 with the ore just dropped: two hits of 20 on 40 leave it standing (${avatar.getHitpoints()})`);
   H.ticks(f, 2);
   assert.equal(avatar.getId(), avatar.getRealId(), "dropping under six turns it blue again");
   assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "and it is regenerating again");

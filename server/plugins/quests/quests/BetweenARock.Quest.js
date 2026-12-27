@@ -1370,6 +1370,16 @@ module.exports = function registerBetweenARockQuest(api) {
   }
 
   /**
+   * combat:damage-apply: each splat is capped again as it lands, where the Avatar's real hitpoints are known. Hits
+   * resolved in one tick are all queued before any lands, and direct damage (a thrall, recoil, poison) never passes
+   * avatarHit, so only this cap keeps their sum from killing an unharmable Avatar.
+   */
+  function avatarDamage({ target, hit }) {
+    if (!target?.isNpc?.() || !ARZINIAN_AVATAR_NPC_IDS.has(target.getId()) || !avatarUnharmable(target)) return;
+    hit.capTo(target.getHitpoints() - 1);
+  }
+
+  /**
    * Each tick of the fight: the Avatar takes the strength the gold carried now gives it ("fewer than six ores at any
    * time", Wiki), keeping its share of hitpoints (ours), and while blue it has them all back at once.
    */
@@ -1625,6 +1635,7 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onCustomEvent("mining:success", handleMiningSuccess);
   api.onNpcDeath(handleNpcDeath);
   api.onNpcHitModify(avatarHit);
+  api.onCustomEvent("combat:damage-apply", avatarDamage);
   api.onCustomEvent("npc-drops:context", handleDropContext);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

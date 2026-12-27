@@ -682,6 +682,24 @@ test('Red Reef journal is the recorded page at 40 and crosses out the recorded h
   assert.equal(h.quest.journalAsSent, true);
 });
 
+test('Red Reef seabed refuses the run orb with the recorded line; ashore it is left alone', () => {
+  const h = harness('RedReef'), p = player();
+  // The_Red_Reef capture tick 1946-1947: the run orb on the seabed at 2846,8940,1.
+  p.moveTo(new core.Location(2846, 8940, 1));
+  const on = { player: p, varpId: 173, value: 1, handled: false };
+  h.emit('player:varp-transmit', on);
+  assert.equal(on.handled, true);
+  assert.deepEqual(p.messages, ['The water prevents you from moving too fast.']);
+  assert.ok(p.log.some(([key]) => key === 'sendRunStatus'), 'the orb is sent back off');
+  const off = { player: p, varpId: 173, value: 0, handled: false };
+  h.emit('player:varp-transmit', off);
+  assert.equal(off.handled, false, 'turning run off is never refused');
+  p.moveTo(new core.Location(3210, 3220, 0));
+  const ashore = { player: p, varpId: 173, value: 1, handled: false };
+  h.emit('player:varp-transmit', ashore);
+  assert.equal(ashore.handled, false);
+});
+
 test('Scrambled whetstone and cart repairs use the real locs, take their time and hand over the axes', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 14);

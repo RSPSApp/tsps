@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Red Reef",
+  "note": "2026-12-27, branch fix/red-reef-seabed-run: turning run on while on the Red Reef seabed is now refused with \"The water prevents you from moving too fast.\" and the run orb is sent back off (The_Red_Reef capture ticks 1946-1947, at 2846,8940,1). Turning run off is still allowed. Before, a player could run on the seabed. Ours: the line is sent on the click's tick, not one tick later as in the recording; the seabed is the quest's existing seabed zone (2820-2900, 8880-8980, level 1). Not tested in game.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RedReef.Quest.js",
+    "server/tests/remaining-reef-scrambled-parity.test.cjs"
+  ]
+}

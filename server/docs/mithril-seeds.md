@@ -68,7 +68,8 @@ Pest Control's landers and the Void Knights' Outpost are not part of it.
 
 The Fire page says that several minigames allow neither fires nor mithril seeds and names the Duel Arena (today's PvP
 Arena) and Pest Control. For the Duel Arena recording 1604 says otherwise: a seed grows in a duel on tick 191, and by the
-arena on tick 45. Only in the room with the bank chests is one refused. Pest Control has nothing but that sentence.
+arena on tick 45. Only in the room with the bank chests is one refused on bare floor; the two of ticks 339 and 341 were on
+clipped floor decoration. Pest Control has nothing but that sentence.
 
 Not done: Ignisia, at Wintertodt's camp, objects to seeds planted near her: "I get hayfever. Please take those flowers
 away." ([transcript](https://oldschool.runescape.wiki/w/Transcript:Ignisia?oldid=14747653)). Here they grow without a

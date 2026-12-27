@@ -13,6 +13,7 @@ const BOOSTS = Object.freeze({
   magic: { skill: "magic", potions: ["Battlemage potion", "Super magic potion", "Magic potion"] },
 });
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
+const HEARTS = Object.freeze(["Saturated heart", "Imbued heart"]);
 /** What a brew takes off its own attacks, these give back. */
 const REVIVES = Object.freeze(["Super restore", "Sanfew serum"]);
 const BREWS = Object.freeze(["Saradomin brew"]);
@@ -124,7 +125,14 @@ function boost(sdk, style) {
   const wanted = BOOSTS[style];
   if (!wanted) return false;
   if (boosted(sdk, style)) return false;
-  return drink(sdk, wanted.potions);
+  return (style === "magic" && invigorate(sdk)) || drink(sdk, wanted.potions);
+}
+
+/** Uses the heart it carries once that has its power back, as its timer tells the client; true when it clicked. */
+function invigorate(sdk) {
+  const { read } = sdk.client;
+  if (read.getVarbit(sdk.data.cache.varbit("imbued_heart_timer")) > 0) return false;
+  return use(sdk, bag(sdk).findIndex((entry) => entry && HEARTS.includes(sdk.data.db.item(entry.id)?.name)));
 }
 
 /**

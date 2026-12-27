@@ -80,7 +80,7 @@ const BOSS_FIGHTS = [
   "bosses/moonsofperil/Facts.MoonsOfPeril",
   "bosses/hueycoatl/Facts.Hueycoatl",
   "bosses/godwars/Facts.GodWars",
-  "bosses/nex/Facts.Nex", "bosses/nightmare/Facts.Nightmare",
+  "bosses/nex/Facts.Nex", "bosses/nightmare/Facts.Nightmare", "bosses/yama/Facts.Yama",
   "bosses/corporealbeast/Facts.CorporealBeast",
   "bosses/wildernessbosses/Facts.WildernessBosses",
   "bosses/Zulrah.plugin.js",

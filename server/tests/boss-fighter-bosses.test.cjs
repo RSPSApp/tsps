@@ -68,6 +68,8 @@ const FIGHTS = {
   nex: { at: [2906, 5203], maxTicks: 1500, team: 8, world: freshPrison },
   // From beside her sleeping body: three shields, twelve totems and three waves of sleepwalkers.
   "the-nightmare": { at: [3808, 9757, 1], boss: 9460, maxTicks: 2000, team: 5, world: freshDream },
+  // From the Voice in the Chasm of Fire: his throne, three phases and the Judge twice.
+  yama: { at: [1439, 10077], boss: 7668, maxTicks: 2000 },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
@@ -240,6 +242,11 @@ test("a whole trip: a team from Falador by Trollheim and through the Ancient Pri
 
 test("a whole trip: a team from Darkmeyer over its wall and under Slepe to The Nightmare, and back", async (t) => {
   const food = await twoTrips(t, "the-nightmare", { at: [3604, 3366], minFood: 16, maxTicks: 5000, passes: [[3808, 9757, 1]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from Shayzien down the Chasm of Fire to Yama, out past his flames, and back", async (t) => {
+  const food = await twoTrips(t, "yama", { at: [1488, 3592], minFood: 18, maxTicks: 5000, passes: [[1439, 10077]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

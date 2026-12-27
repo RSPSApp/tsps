@@ -539,7 +539,20 @@
       "covers": [
         "Bosses/The Nightmare"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/nightmare-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-dream.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "nightmare-team (five expert bots) walked from Darkmeyer into the dream and killed The Nightmare on the first try with nobody dead."
+      },
+      "notes": "A team of five. Expert only: an average team runs out of food about half the time and a learner team does not win. Phosani's Nightmare is not played."
     },
     {
       "id": "obor",

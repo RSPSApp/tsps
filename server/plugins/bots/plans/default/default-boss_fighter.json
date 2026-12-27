@@ -12516,6 +12516,279 @@
                 "darkm_shortcut_outer": 1
               }
             }
+          },
+          {
+            "params": {
+              "boss": "yama",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "magic": 99,
+                "ranged": 99,
+                "agility": 83
+              },
+              "equipment": [
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 10000
+                  }
+                },
+                "Ancestral hat",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Confliction gauntlets",
+                "Avernic treads (max)",
+                "Magus ring"
+              ],
+              "inventory": [
+                "Emberlight",
+                "Saturated heart",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Anglerfish",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "yama:voice-progress": 2,
+                "yama:contract-offered": true,
+                "yama:contract-signed": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "chasm_voice_progress": 2,
+                "prayer_augury_unlocked": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "yama",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "defence": 85,
+                "hitpoints": 95,
+                "prayer": 85,
+                "magic": 95,
+                "ranged": 85,
+                "agility": 75
+              },
+              "equipment": [
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 10000
+                  }
+                },
+                "Ancestral hat",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Tormented bracelet",
+                "Eternal boots",
+                "Magus ring"
+              ],
+              "inventory": [
+                "Emberlight",
+                "Saturated heart",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Anglerfish",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "yama:voice-progress": 2,
+                "yama:contract-offered": true,
+                "yama:contract-signed": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "chasm_voice_progress": 2,
+                "prayer_augury_unlocked": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "yama",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 75,
+                "strength": 75,
+                "defence": 80,
+                "hitpoints": 85,
+                "prayer": 77,
+                "magic": 85,
+                "ranged": 75,
+                "agility": 70
+              },
+              "equipment": [
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 10000
+                  }
+                },
+                "Ahrim's hood",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ahrim's robetop",
+                "Ahrim's robeskirt",
+                "Barrows gloves",
+                "Infinity boots",
+                "Seers ring"
+              ],
+              "inventory": [
+                "Arclight",
+                "Imbued heart",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Antidote++(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Antidote++(4)",
+                  50
+                ],
+                [
+                  "Shark",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "yama:voice-progress": 2,
+                "yama:contract-offered": true,
+                "yama:contract-signed": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "chasm_voice_progress": 2,
+                "prayer_augury_unlocked": 1
+              }
+            }
           }
         ]
       }

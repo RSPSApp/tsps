@@ -122,7 +122,10 @@ function plan({ arena }, prey, me, { waits, cost, blocked, every = EVERY, worth 
   const beside = how.hits ?? ((x, y) => outside(x, prey.x, size) + outside(y, prey.y, size) === 1);
   const far = how.far ?? ((x, y) => Math.abs(outside(x, prey.x, size) + outside(y, prey.y, size) - 1));
   const tiles = [];
-  for (let x = arena.minX; x <= arena.maxX; x++) for (let y = arena.minY; y <= arena.maxY; y++) if (!blocked(x, y)) tiles.push([x, y]);
+  // Where it stands is always open, on top of something or not.
+  const stands = (x, y) => x === me.x && y === me.y;
+  for (let x = arena.minX; x <= arena.maxX; x++) for (let y = arena.minY; y <= arena.maxY; y++) if (stands(x, y) || !blocked(x, y)) tiles.push([x, y]);
+  if (!tiles.some(([x, y]) => stands(x, y))) tiles.push([me.x, me.y]);
   const open = new Set(tiles.map(([x, y]) => key(x, y)));
   const reached = new Map();
   const near = (x, y) => {

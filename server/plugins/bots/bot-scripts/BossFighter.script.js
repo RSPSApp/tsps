@@ -11,6 +11,7 @@ const Colosseum = require("./boss-fighter/Colosseum.BotScripts");
 const Coven = require("./boss-fighter/Coven.BotScripts");
 const Delve = require("./boss-fighter/Delve.BotScripts");
 const Dream = require("./boss-fighter/Dream.BotScripts");
+const Pact = require("./boss-fighter/Pact.BotScripts");
 const Brew = require("./boss-fighter/Brew.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
@@ -77,6 +78,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/the-whisperer.json"),
   require("./boss-fighter/data/nex.json"),
   require("./boss-fighter/data/the-nightmare.json"),
+  require("./boss-fighter/data/yama.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -514,6 +516,7 @@ const bossFighter = {
         else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.coven) Coven.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.dream) Dream.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.pact) Pact.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (Brew.sleeperOf(ctx.sdk, boss)) Brew.turn(ctx, boss, skillOf(ctx.params), Fight);
         else {

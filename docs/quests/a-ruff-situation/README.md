@@ -93,6 +93,8 @@ So a puppy's next line is six ticks after it is in the pack in A and seven in B.
 
 **Scene transitions still missing.** At A2523/B862 the server omits five zero-valued camera-shake channels, the player headbar removal and the player sequence reset. The headbar removal and sequence reset also differ on return at A2585/B922.
 At A3107/3240 and B1426/1527 the server omits five zero-valued camera-shake channels, player headbar removals and sequence resets. The headbar removal and sequence reset also differ on return at A3257/B1544.
+At shelter entry (A3305/B1593) the same five shake resets, headbar removal and sequence reset are missing. Headbar removal and sequence reset also differ at A3475/B1759. The server clears busy when it opens the scroll. B keeps it through the scroll until B1769.
+
 On an uninterrupted run after Chase's last line the client has the quest done at once, and the reward and scroll come two ticks after the light: six ticks after the
 line in A (t3473 to t3479), seven in B (t1757 to t1764). Live takes the quest off the list of recent quests in progress with that
 first varbit (A t3473, B t1757); here `Recent.QuestRuntime` sees the saved stage, which changes with the reward.
@@ -137,6 +139,8 @@ these on its own two outlaws and on no other NPC: for a maintainer to replace.
   A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
 - How often she barks for a player who stays away: every 12 ticks.
 - A full pack: the puppy stays, and the scene plays again.
+- At exactly stage 100, clicking the dog advances the save to 105. Normal rescue sets both stages together.
+- Picking up a real pet while the dog follows leaves varps 447 and 448 at -1 until the next stage change. The dog remains clickable.
 - A last scene cut short after the last line: the reward at once, and the scroll when nothing else is open.
 
 **Not sent:** clientscripts 5931 and 4871.

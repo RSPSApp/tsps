@@ -1,7 +1,0 @@
-{
-  "item": "Quests/A Ruff Situation",
-  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The stray dog holds the second outlaw off, barking every six ticks, until the player turns on him. The outlaws count however they die, a ring of recoil included. The fight is there only while its player is alive at the camp (ours, as is which of six lines comes and whether a bite does 0 or 1). No status change.",
-  "implementedIn": [
-    "server/plugins/quests/ruff/Fight.ARuffSituation.js"
-  ]
-}

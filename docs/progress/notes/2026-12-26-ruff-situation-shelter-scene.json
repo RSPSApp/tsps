@@ -1,5 +1,0 @@
-{
-  "item": "Quests/A Ruff Situation",
-  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The shelter returns to light after two ticks, matching A. B takes three. Normally the reward and scroll follow light by two ticks. Interruption after the last line awards early and defers the scroll for this session only. No status change.",
-  "implementedIn": []
-}

@@ -1,0 +1,44 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-29, branch review/ruff-situation-part3-r2: Both outlaws of the quest have the recorded 20 Hitpoints, swing (390), parry (388) and sounds (hit 3533, attack 2500, death 3532). The Hitpoints and animations are the quest's own until osrsreboxed-db has them. No status change.",
+  "implementedIn": [],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Outlaw swings, parries and sounds t3164-3238. Second target 20/20 at t3193."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3164&to=3238"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Outlaw combat t1483-1525. Second target 19/20 at t1505."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=1483&to=1525"
+          }
+        ],
+        "notes": "Both owned fighters use 20 HP, animations 390 and 388 and sounds 2500, 3533 and 3532.",
+        "uncovered": [
+          "The generated data for 16528 still has 13 HP. The quest overrides it locally."
+        ],
+        "removeUncovered": []
+      }
+    ]
+  }
+}

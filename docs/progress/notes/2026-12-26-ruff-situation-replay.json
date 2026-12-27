@@ -1,5 +1,0 @@
-{
-  "item": "Quests/A Ruff Situation",
-  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: A test plays the whole quest and compares every chat box with the recorded 255, the three talks the player closed and began again included. No status change.",
-  "implementedIn": []
-}

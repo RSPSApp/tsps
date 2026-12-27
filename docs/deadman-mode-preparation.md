@@ -102,7 +102,9 @@ Recorded on world 345 (rsprox 241/911423, 911424, 911426, 911427; ticks in the f
 
 ## Single-way spells (`deadman/Spells.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). Teleother, Tele Group (the caster, and each passenger standing in one), Energy Transfer and Vengeance Other are refused to a Deadman character outside multicombat, as in the single-way Wilderness (Wiki: Deadman Mode). The spell code asks `magic:single-way-restricted`, which only this unit answers. Not built: Energy Transfer's refusal on a player recently in combat (no source gives the length).
+Iterations: permanent Deadman (world 345) and Annihilation. Teleother, Tele Group (the caster, and each passenger standing in one), Energy Transfer and Vengeance Other are refused to a Deadman character outside multicombat, as in the single-way Wilderness (Wiki: Deadman Mode). The spell code asks `magic:single-way-restricted`, which only this unit answers.
+
+Energy Transfer is also refused, in multicombat too, on a Deadman character who was attacked or attacked anything in the last 25 ticks (Wiki: Deadman Mode, "cannot be cast on players who have recently been in combat"). The spell code asks `magic:recent-combat-restricted`. The length is the 15 seconds announced for PvP worlds on 2 November 2018 (Wiki: Update:Poll Blog: Bounty Hunter and PvP Changes); the update of 29 November 2018 applied the rule to the permanent world. The refusal line is ours, except for "on this world", which the Wiki's page quotes from a developer.
 
 ## Fixture source and verification limits
 

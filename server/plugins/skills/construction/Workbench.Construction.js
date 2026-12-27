@@ -158,6 +158,7 @@ function workAtStool(player, bench) {
     if (seats.get(player) !== target) return;
     player.performAnimation(new Animation(poses.work));
     target.empty = new GameObject(poses.empty, stool.getLocation().clone(), stool.getType(), stool.getFace(), null);
+    target.house.standIns.add(target.empty); // for whoever comes in, or a redraw, while they sit
     for (const occupant of target.house.getPlayers()) occupant.getPacketSender().sendObject(target.empty);
   }));
 }
@@ -186,6 +187,7 @@ function standUp(player) {
   const seat = seats.get(player);
   if (!seat) return;
   seats.delete(player);
+  seat.house.standIns.delete(seat.empty);
   if (player.getSkillAnimation() === seat.poses.ready) {
     player.setSkillAnimation(seat.previousAnimation);
     player.getUpdateFlag().flag(Flag.APPEARANCE);

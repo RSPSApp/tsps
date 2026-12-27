@@ -186,7 +186,9 @@ const at = ({ x, y, z }) => new core.Location(x, y, z);
 function workbench(f, buildable) {
   if (!f.bench) {
     const stool = new core.GameObject(core.CacheDefinitions.getLocId("poh_stool_2"), at(STOOL_AT), 10, 0, null);
-    const house = { furnitureObjects: [stool], getPlayers: () => [f.p] };
+    const { PlayerHouseInstance } = require("../plugins/skills/construction/Instance.Construction");
+    const house = Object.assign(Object.create(PlayerHouseInstance.prototype),
+      { furnitureObjects: [stool], extraObjects: [], standIns: new Set(), save: { rooms: [] }, allocation: { baseX: 0, baseY: 0 }, getPlayers: () => [f.p] });
     f.bench = { house, limit: 99, location: BENCH_AT, stool };
     f.p.setLocation(at(BESIDE_STOOL));
     f.t.mock.method(f.p, "getPrivateArea", () => house);
@@ -290,6 +292,26 @@ test("the seated player gets up when they walk away, or back off the stool when 
   assert.ok(f.p.getLocation().equals(at(BESIDE_STOOL)), "stepped back off the stool");
   assert.deepEqual(f.log, [["loc", core.CacheDefinitions.getLocId("poh_stool_2")], ["anim", seq("chair_get_up")]]);
   assert.equal(f.p.getSkillAnimation(), 0);
+});
+
+test("whoever comes in while the player sits, or is there for a redraw, is sent the empty stool after the furniture", (t) => {
+  const f = builder(t), visitor = builder(t);
+  workbench(f, flatpackWith(f, 0).buildable);
+  ticks(f, 1);
+  const { house } = f.bench;
+  const sent = [];
+  t.mock.method(visitor.p.getPacketSender(), "sendObject", (object) => { sent.push(object.getId()); return visitor.p.getPacketSender(); });
+  const [full, empty] = ["poh_stool_2", "poh_invisible_stool_2"].map((name) => core.CacheDefinitions.getLocId(name));
+  house.refreshFurniture(visitor.p);
+  assert.deepEqual(sent.splice(0), [full, empty]);
+  const drawn = house.furnitureObjects;
+  house.furnitureObjects = [new core.GameObject(full, at(BESIDE_STOOL), 10, 0, null)];
+  house.refreshFurniture(visitor.p);
+  assert.deepEqual(sent.splice(0), [full], "not once the stool is taken away");
+  house.furnitureObjects = drawn;
+  Workbench.standUp(f.p);
+  house.refreshFurniture(visitor.p);
+  assert.deepEqual(sent, [full], "nor once they are up");
 });
 
 test("a flatpack still on its way is handed over on logout, and cancelling the player's tasks doesn't lose it", (t) => {

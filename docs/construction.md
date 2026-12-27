@@ -91,7 +91,13 @@ that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
 stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
 too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
-or basement plot, stays a doorway.
+or basement plot, stays a doorway. A garden's door space facing an indoor wall is not drawn as a
+wall: that would sit a second wall in front of the room's solid wall. Outside building mode a
+chapel window space is the house style's window, or that style's wall when the room across it is
+indoors. That drawn window or wall blocks movement across the edge. Those drawn walls are taken
+down before the room templates rebuild collision, so switching to building mode or removing the
+chapel leaves the neighbouring room's wall closed. Built chapel glass replaces that loc. Deleting
+the window space left a hole in the wall.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -451,6 +457,13 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
   can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
   plant with neither); other furniture still asks for both.
+- **Hedging:** each formal-garden hedge draws three locs, end, corner and middle. The corner
+  hotspot `15372` draws the corner loc, the middle hotspot `15371` draws the middle loc, and the
+  end hotspot `15370` draws the end loc. The piece keeps the hotspot's rotation when the room
+  turns. A built fence stays on the same tile, as a wall shape beside the hedge. Live tall box
+  hedges match that layout and those rotations (rsprox 231/412 and 230/2857). The other six hedge
+  types use the same layout in rsprox 230/2855. A formal garden turned by 90 or 180 degrees keeps
+  each hedge's template face (rsprox 229/2568).
 - **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
   the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
   from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:

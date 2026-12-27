@@ -62,7 +62,8 @@
  *    Tullus and Augur Metzli) are scripted from rsprox recordings 3128 and 1162
  *    in ../finaldawn/, each keyed on its NPC ids rather than the quest stage.
  *  - The safe-house window/door sequence and purse/branch steps use the captured
- *    stages, objects and a private Janus trap scene; the potato sack, knife and
+ *    stages and objects, and Janus walks into the trap in
+ *    ../finaldawn/JanusTrap.TheFinalDawn.js; the potato sack, knife and
  *    purse are the captured ground pickups. The Enforcer patrol and detection
  *    are simulated from capture 3128; the Tonali agility shortcuts (stepping stone, log balance, ropes and
  *    the Mokhaiotl pillar) are in the shared agility/LocTeleports data.
@@ -756,7 +757,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_CHEST_FIGHT = "6XJh_e";
   const ACTION_SAFEHOUSE_ENTER = "y4Y42F";
   const ACTION_SACK_GIVEN = "pghDpt";
-  const ACTION_JANUS_CAPTURE = "XR0VTA";
   const ACTION_INTERROGATE_ARRIVE = "ZWqy3O";
   const ACTION_INTERROGATION_ENDS = "UUadRX";
   const ACTION_TRAVEL_CAM_TORUM = "U0zok7";
@@ -785,7 +785,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Per-player owner-only quest NPCs. */
   const trackedNpcs = new Map();
   const safehouseDoorNpcs = new WeakMap();
-  const safehouseTrapNpcs = new WeakMap();
   const safehouseTopObjects = new WeakMap();
   const teumoBarrels = new WeakMap();
   const teumoFireplace = new WeakMap();
@@ -799,7 +798,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // camera back: no other click may close one. The talk after the interrogation can be left as any other.
   holdSceneClicks(api, (player) => {
     const name = Scenes.get(player)?.name;
-    return name === "safehouse-trap" || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
+    return JanusTrap.holds(player) || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
   });
   let quest;
 
@@ -1685,29 +1684,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
     ensureSafehouseTopObjects(player);
   }
 
-  function openSafehouseScene(player) {
-    if (Scenes.get(player)?.name === "safehouse-trap") return;
-    clearSafehouseTopObjects(player);
-    if (Scenes.get(player)) Scenes.end(player, false);
-    const scene = Scenes.open(player, "safehouse-trap", [[1643, 1652, 3091, 3106, 0]], { beforeEnd: (owner, ending) => {
-      for (const npc of safehouseTrapNpcs.get(owner) ?? []) ending.area?.leave(npc, false);
-      safehouseTrapNpcs.delete(owner);
-    } });
-    Scenes.controls(player, true, true);
-    Scenes.fade(player, true);
-    // The capture's trap instance contains Vibia and the dog as well as Janus.
-    // Re-enter the tracked NPCs after the door scene detached them.
-    const attached = [];
-    for (const key of ["vibia-house", "guard-dog"]) {
-      const npc = tracked(player, key);
-      if (npc) { scene.area.enter(npc); attached.push(npc); }
-    }
-    safehouseTrapNpcs.set(player, attached);
-    Scenes.later(scene, 2, () => {
-      Scenes.actor(scene, 14241, [1648, 3104, 0], [1648, 3093]);
-      Scenes.camera(player, [1648, 3104, 500], [1648, 3103, 499]);
-      Scenes.fade(player, false);
-    });
+  function trapReady(player) {
+    return quest.getStage(player) === STAGE_TRAP && inSafehouseZone(player)
+      && hasBit(player, BIT_SACK_GIVEN) && held(player, MAKESHIFT_BLACKJACK_ITEM);
+  }
+
+  /** Janus is down: the blackjack goes as the stage comes (3128 tick 1143, 1162 tick 8744). */
+  function catchJanus(player) {
+    player.getInventory().deleteNumber(MAKESHIFT_BLACKJACK_ITEM, 1);
+    setBit(player, BIT_JANUS_CAPTURED);
+    setStage(player, STAGE_JANUS);
   }
 
   const TRAP_CONDITION_STEPS = new Set([COND_HAS_EMPTY_SACK, COND_HAS_BRANCH, COND_HAS_BLACKJACK]);
@@ -1861,7 +1847,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage >= STAGE_TRAP && stage < STAGE_JANUS) {
-      // The trap scene holds the player until Janus is caught, so it waits until they have what it takes.
       const blackjack = held(player, MAKESHIFT_BLACKJACK_ITEM);
       const newSack = !hasBit(player, BIT_SACK_GIVEN) && held(player, EMPTY_SACK_ITEM);
       if (!blackjack && !newSack && !held(player, BRANCH_ITEM)) {
@@ -1869,7 +1854,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
         play(player, npcId, "home-invasion-in-janus-safehouse-talking-to-vibia-again");
         return true;
       }
-      if (blackjack && (hasBit(player, BIT_SACK_GIVEN) || newSack)) openSafehouseScene(player);
       play(player, npcId, "home-invasion-talking-to-captain-vibia-2", selectTrapSteps(player, npcId),
         tracked(player, "vibia-house"));
       return true;
@@ -2651,7 +2635,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
    * The house's front doors, on the street, are locked (rsprox 243/923118 ticks 2110-2161 the left leaf, 243/975121
    * ticks 1037-1175 the right): the lock's sound and a message box together, on every Open. Both players had not started
    * the quest. Ours: the same answer at every stage and from inside. No recording has a player open them; they open only
-   * for Janus in his arrival scene (3128 ticks 1127-1130), which safehouse-trap doesn't show yet.
+   * for Janus as he comes home (JanusTrap.TheFinalDawn.js).
    */
   function rattleFrontDoors(player) {
     player.getPacketSender().sendSoundEffect(LOCKED_SOUND, 1, 0);
@@ -3667,12 +3651,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Captured stage changes that ride on the final archive dialogue lines. */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
-    if (player && quest.getStage(player) === STAGE_TRAP && VIBIA_IDS.has(npcId) && event.step?.speaker === "Guard Dog"
-      && event.pages?.some(page => page.page === PAGE && page.variants?.includes("home-invasion-talking-to-captain-vibia-2"))
-      && Scenes.get(player)?.name === "safehouse-trap") {
-      const actor = tracked(player, "guard-dog");
-      event.actors = actor ? [actor] : [];
-    }
     if (player && isEmissaryTempleNpc(npcId)) {
       handlePassphraseLine(event);
       handleSermonLine(event);
@@ -3860,15 +3838,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (!VIBIA_IDS.has(npcId)) return;
         if (held(player, EMPTY_SACK_ITEM)) player.getInventory().deleteNumber(EMPTY_SACK_ITEM, 1);
         setBit(player, BIT_SACK_GIVEN);
-        return;
-      case ACTION_JANUS_CAPTURE:
-        if (!VIBIA_IDS.has(npcId)) return;
-        Scenes.end(player, false);
-        cameraBeat(player, [1652, 3093, 330], [1651, 3093, 329], 30);
-        setBit(player, BIT_JANUS_CAPTURED);
-        setStage(player, STAGE_JANUS);
-        // Capture 3128 returns from the trap instance to the house with the door open.
-        ensureSafehouseDoorState(player);
         return;
       case ACTION_INTERROGATE_ARRIVE:
         if (npcId !== JANUS_UNCONSCIOUS_ID) return;
@@ -4193,6 +4162,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onObjectInteraction(handleGlowingSymbol);
   const CamTorumArrival = require("../finaldawn/CamTorumArrival.TheFinalDawn")(api, {
     Scenes, play, setStage, stages: { arrived: STAGE_ARRIVED, met: STAGE_CAM_TORUM },
+  });
+  const JanusTrap = require("../finaldawn/JanusTrap.TheFinalDawn")(api, {
+    Scenes, vibiaIds: VIBIA_IDS, ready: trapReady, caught: catchJanus, back: (player) => handleSafehouseZoneEnter({ player }),
   });
   require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);

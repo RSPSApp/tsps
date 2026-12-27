@@ -1191,8 +1191,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   /** Serum 207 placed in the sacred flame becomes serum 208: 20% needed, 5% a dose. */
   function sanctifySerumOnce(player) {
+    const inventory = player.getInventory();
     for (const [serumId, permanentId] of SERUM_207_TO_208) {
-      if (player.getInventory().getAmount(serumId) <= 0) continue;
+      const slot = inventory.getSlotForItemId(serumId);
+      if (slot < 0) continue;
       // Wiki (Serum 208): 15 Herblore, boostable. The words are ours.
       if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < SERUM_207_LEVEL) {
         player.sendMessage(`You need a Herblore level of ${SERUM_207_LEVEL} to make serum 208.`);
@@ -1203,8 +1205,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
         showBox(player, new api.core.StatementDialogue(0, SERUM_SANCTITY_MESSAGE));
         return "refused";
       }
-      player.getInventory().deleteNumber(serumId, 1);
-      player.getInventory().adds(permanentId, 1);
+      inventory.setItem(slot, new api.core.Item(permanentId, 1)).refreshItems();
       setSanctity(player, sanctityOf(player) - cost);
       player.setAttribute(MADE_PERM_SERUM_ATTRIBUTE, true);
       setMulti(player);
@@ -1218,12 +1219,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   /** Olive oil becomes sacred oil: 10% needed, 0.9% a dose. */
   function sanctifyOilOnce(player) {
+    const inventory = player.getInventory();
     for (const [oilId, sacredId] of OLIVE_TO_SACRED) {
-      if (player.getInventory().getAmount(oilId) <= 0) continue;
+      const slot = inventory.getSlotForItemId(oilId);
+      if (slot < 0) continue;
       const cost = doseCount(oilId, OLIVE_OIL_ITEM_IDS) * OIL_COST_TENTHS_PER_DOSE;
       if (sanctityOf(player) < Math.max(OIL_MIN_SANCTITY_TENTHS, cost)) return "sanctity";
-      player.getInventory().deleteNumber(oilId, 1);
-      player.getInventory().adds(sacredId, 1);
+      inventory.setItem(slot, new api.core.Item(sacredId, 1)).refreshItems();
       setSanctity(player, sanctityOf(player) - cost);
       pour(player);
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully sanctify the oil in the sacred flame.");

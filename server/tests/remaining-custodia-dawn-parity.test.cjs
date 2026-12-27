@@ -577,58 +577,6 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   p.moveTo(new core.Location(1651, 3094, 0));
   for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
   assert.ok(p.getArea()?.getNpcs().length > 0, 'zone re-entry restores owner door state + tracked NPCs');
-  h.quest.setStage(p, 22);
-  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  assert.ok(h.npcs.some(npc => npc.id === 14241 && !npc.removed), 'trap actor starts');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14241 && npc.getPrivateArea() === p.getArea()), 'trap bounds include Janus actor');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14303 && npc.getPrivateArea() === p.getArea()),
-    'trap bounds re-attach Vibia after the door scene detached her');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14236 || npc.id === 14238), 'trap bounds include the dog');
-  for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-});
-
-test('The Final Dawn stage-22 Vibia plays the sack and blackjack branches in one conversation', () => {
-  const h = harness('TheFinalDawn'), p = player();
-  p.getLocalNpcs = () => [...h.npcs, ...(p.getArea()?.entities ?? [])];
-  h.quest.setStage(p, 22);
-  p.items.set(I.EMPTY_SACK, 1);
-  p.items.set(I.MAKESHIFT_BLACKJACK, 1);
-  h.login(p);
-  assert.ok(h.npcs.some(npc => npc.id === 14303 && !npc.removed), 'login restores Vibia');
-
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  const area = p.getArea();
-  assert.ok(area?.entities.some(npc => npc.id === 14303), 'Vibia is present for the trap conversation');
-  assert.ok(area?.entities.some(npc => npc.id === 14241), 'Janus is present for the trap conversation');
-
-  advanceTranscript(h, p, () => h.quest.getStage(p) === 22);
-  assert.equal(h.quest.getStage(p), 23, 'the real XR0VTA action captures Janus');
-  assert.ok(p.messages.includes('You give the sack to Captain Vibia.'), 'sack condition played');
-  assert.ok(p.messages.includes('You show the makeshift blackjack to Captain Vibia.'),
-    'blackjack condition continues after the sack condition');
-  assert.equal(p.items.get(I.EMPTY_SACK) ?? 0, 0, 'the given sack leaves the inventory');
-  assert.equal(p.getArea(), null, 'the trap scene ends after capture');
-  assert.ok(!area.entities.some(npc => npc.id === 14241 && !npc.removed), 'Janus scene actor is cleaned up');
-  for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-});
-
-test('The Final Dawn stage-22 Vibia accepts a blackjack once the sack was already given', () => {
-  const h = harness('TheFinalDawn'), p = player();
-  p.getLocalNpcs = () => [...h.npcs, ...(p.getArea()?.entities ?? [])];
-  h.quest.setStage(p, 22);
-  p.attrs.set('quest.the_final_dawn.bits', 1 << 1); // BIT_SACK_GIVEN
-  p.items.set(I.MAKESHIFT_BLACKJACK, 1);
-  h.login(p);
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-
-  advanceTranscript(h, p, () => h.quest.getStage(p) === 22);
-  assert.equal(h.quest.getStage(p), 23, 'already-given sack plus blackjack reaches XR0VTA');
-  assert.ok(!p.messages.includes('You give the sack to Captain Vibia.'), 'the sack is not given twice');
-  assert.ok(p.messages.includes('You show the makeshift blackjack to Captain Vibia.'));
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 
@@ -656,15 +604,10 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   RegionManager.loadMapFiles(1649, 3093, true);
   const h = harness('TheFinalDawn'), p = player();
   p.getLocalNpcs = () => [...h.npcs, ...(p.getArea()?.entities ?? [])];
-  h.quest.setStage(p, 22);
-  p.attrs.set('quest.the_final_dawn.bits', 1 << 1); // BIT_SACK_GIVEN
-  p.items.set(I.MAKESHIFT_BLACKJACK, 1);
+  h.quest.setStage(p, 23);
+  p.attrs.set('quest.the_final_dawn.bits', (1 << 1) | (1 << 2)); // sack given + Janus captured
   p.moveTo(new core.Location(1650, 3093, 0));
   h.login(p);
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  advanceTranscript(h, p, () => h.quest.getStage(p) === 22);
-  assert.equal(h.quest.getStage(p), 23);
 
   const area = p.getArea();
   assert.ok(area, 'stage23 restores the owner private house area');
@@ -932,7 +875,7 @@ test('The Final Dawn safehouse stairs advance 18 to 19 on the normal Ladders cli
   assert.equal(h2.quest.getStage(p2), 18, 'the same staircase model elsewhere does not advance the quest');
 });
 
-test('The Final Dawn basement, archive and safe-house hooks emit captured camera/fade beats and clean actors', () => {
+test('The Final Dawn backroom opens on the captured camera', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 5);
   // The opening shot comes as the cutscene starts (3128 tick 468): move 1705,9706 at 1000, look 1707,9706 at 680,
@@ -941,18 +884,6 @@ test('The Final Dawn basement, archive and safe-house hooks emit captured camera
   const move = p.camera.find(packet => packet[0] === 'move'), look = p.camera.find(packet => packet[0] === 'look');
   assert.ok(move && look, JSON.stringify(p.camera));
   assert.deepEqual([look[1] - move[1], look[2] - move[2], move[3], look[3]], [2, 0, 1000, 680]);
-
-  h.quest.setStage(p, 22);
-  p.attrs.set('quest.the_final_dawn.last', 0);
-  p.manager.reset();
-  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  assert.ok(p.camera.some(packet => packet[0] === 'move' && packet[1] === 1648));
-  assert.ok(h.npcs.some(npc => npc.id === 14241 && !npc.removed));
-  h.action(p, 14303, 'XR0VTA');
-  assert.ok(p.camera.some(packet => packet[0] === 'reset'));
-  assert.equal(h.quest.getStage(p), 23);
 });
 
 test('The Final Dawn crypt uses six captured waves before Ennius', () => {
@@ -1581,18 +1512,6 @@ test('The Final Dawn safehouse loot is a ground pickup and the sack empties natu
   assert.equal(p.items.get(I.POTATO), 3);
 });
 
-
-test('The Final Dawn scene cleanup restores controls and camera on logout', () => {
-  const h = harness('TheFinalDawn'), p = player();
-  h.quest.setStage(p, 22);
-  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-  assert.equal(p.blocked, false);
-  assert.ok(p.camera.some(packet => packet[0] === 'reset'));
-  assert.equal(p.getArea(), null);
-});
 
 test('The Final Dawn keystone Locate uses the three captured tiles, varbit 16671 and ordered checkpoints', () => {
   const h = harness('TheFinalDawn'), p = player();

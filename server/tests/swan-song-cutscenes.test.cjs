@@ -1,13 +1,13 @@
 // Run after `yarn build`: node --test tests/swan-song-cutscenes.test.cjs
 //
-// Swan Song's two cutscenes, as RSProx 20261226T164607-dc3eca5 (revision 243) has them: Herman's tales of the Wise Old Man
-// (ticks 2715-2828) and the final battle (4603-4798).
+// Swan Song's two cutscenes and the queen's fight, as RSProx 20261226T164607-dc3eca5 (revision 243) has them: Herman's tales
+// of the Wise Old Man (ticks 2715-2828), the final battle (4603-4798) and the Sea Troll Queen (4798-4949).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const RECORDED = require("../plugins/quests/quests/data/swan-song-scenes.json");
 
-const HERMAN = 4291, QUEEN = 4315;
+const HERMAN = 4291, QUEEN = 4315, FLOORED_MAN = 4307;
 const SWANSONG = 2098;
 const OUTSIDE = [2345, 3650, 0], OFFICE = [2354, 3681, 0], SHORE = [2345, 3692, 0];
 
@@ -28,7 +28,8 @@ function turn(f) {
   h.tick(f);
   while (going.length) World.getNpcs().remove(going.shift());
   while (coming.length) World.getNpcs().add(coming.shift());
-  for (const npc of own(f)) npc.getMovementQueue().process();
+  for (const npc of own(f)) npc.process();
+  f.player.getCombat().getHitQueue().process(World.getProcessCycle());
 }
 
 /** Notes what the client is sent, by tick. */
@@ -120,13 +121,16 @@ function follow(f, seen, script, first, opens, last) {
   return says;
 }
 
-const free = (f) => {
+const loose = (f) => {
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free to walk");
   assert.equal(f.player.getNpcTransformationId(), -1, "their own form");
-  assert.equal(f.player.getPrivateArea(), null, "on the real map");
   for (const name of ["cutscene_status", "fov_clamp", "draw_distance_max_override", "minimap_state"]) {
     assert.equal(varbit(f, h.core.CacheDefinitions.getVarbitId(name)), 0, name);
   }
+};
+const free = (f) => {
+  loose(f);
+  assert.equal(f.player.getPrivateArea(), null, "on the real map");
 };
 const leavesTheWorld = (f) => {
   f.player.getArea()?.leave(f.player, true);
@@ -156,7 +160,47 @@ test("Herman's tales play as recorded, and the talk goes on after them", async (
   assert.equal(h.stage(f), 5);
 });
 
-test("the final battle plays as recorded, up to the Wise Old Man's last line, and leaves the player before the queen", async (t) => {
+/** Where something is in the copy the fight is in, in the map's own coordinates: the queen never leaves 2345,3702. */
+const queenOf = (f) => own(f).find((npc) => npc.getId() === QUEEN);
+const inCopy = (f, mobile = f.player) => {
+  const [x, y] = at(mobile), [queenX, queenY] = at(f.queen);
+  return [x - queenX + 2345, y - queenY + 3702];
+};
+const tileInCopy = (f, x, y) => f.queen.getLocation().transform(x - 2345, y - 3702);
+/** The player is free in the copy, in front of the queen, with the Wise Old Man on the ground. */
+function facesTheQueen(f, tile) {
+  loose(f);
+  f.queen = queenOf(f);
+  assert.ok(f.player.getPrivateArea(), "still in the copy");
+  assert.deepEqual(inCopy(f), tile);
+  assert.deepEqual(own(f).map((npc) => [npc.getId(), ...inCopy(f, npc)]).sort(), [[FLOORED_MAN, 2347, 3692], [QUEEN, 2345, 3702]]);
+}
+
+/** Straight to the queen, by Herman's other choice; `hitpoints` keeps the player alive for as long as the test needs. */
+async function meetTheQueen(t, { hitpoints = 5000 } = {}) {
+  const f = general(t, 140), { Skill } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.HITPOINTS, 99);
+  f.player.getSkillManager().setCurrentLevel(Skill.HITPOINTS, hitpoints, false);
+  f.player.getSkillManager().setMaxLevels(Skill.PRAYER, 99);
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 99, false);
+  f.player.getCombat().setAutoRetaliate?.(false);
+  f.player.setAutoRetaliate?.(false);
+  f.attacks = [];
+  await h.talk(f, h.spawn(f, HERMAN, f.herman));
+  for (let i = 0; i < 40 && !queenOf(f); i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, "No, I'm ready to move on with the quest.");
+    else if (line) await h.continueLine(f);
+    else turn(f);
+  }
+  f.queen = queenOf(f);
+  assert.ok(f.queen, JSON.stringify(f.said.slice(-3)));
+  const animate = f.queen.performAnimation.bind(f.queen);
+  f.queen.performAnimation = (animation) => { f.attacks.push({ tick: f.tick, id: animation.getId() }); return animate(animation); };
+  return f;
+}
+
+test("the final battle plays as recorded, and runs into the queen's fight in the same copy", async (t) => {
   const f = general(t), seen = watch(f);
   const first = await talkTo(f, seen, ["I'm ready. Let's fight!"]);
   assert.equal(h.stage(f), 140);
@@ -166,45 +210,217 @@ test("the final battle plays as recorded, up to the Wise Old Man's last line, an
     [[88, "The trolls are dead!"], [103, "Oh... dear..."], [171, "How did you do that?"]]);
   assert.equal(says.length, 29);
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231, "his line is up");
+  assert.equal(varbit(f), 170, "from that line on");
   turn(f);
-  assert.deepEqual(at(f.player), SHORE);
-  free(f);
-  assert.equal(varbit(f), 170);
-  turn(f);
+  facesTheQueen(f, [2345, 3692]);
   assert.equal(h.shown(f), null);
-  assert.deepEqual(own(f).map((npc) => [npc.getId(), ...at(npc)]), [[QUEEN, 2345, 3702, 0]]);
-  f.player.getMovementQueue().addCheckpoint(new h.core.Location(2346, 3694, 0));
-  for (let i = 0; i < 3; i++) turn(f);
-  assert.deepEqual(at(f.player), [2346, 3694, 0], "the player's first steps in the recording");
+  const from = seen.length;
+  f.player.getMovementQueue().addCheckpoint(tileInCopy(f, 2346, 3694));
+  turn(f);
+  assert.equal(f.tick - first, 196);
+  assert.equal(seen.slice(from).filter((c) => c.name === "sendProjectile").length, 1, "her first wave, a tick after the player is free");
+  for (let i = 0; i < 2; i++) turn(f);
+  assert.deepEqual(inCopy(f), [2346, 3694], "the player's first steps in the recording");
 });
 
 test("the battle can be seen again from Herman while the queen lives", async (t) => {
   const f = general(t, 140), seen = watch(f);
   await talkTo(f, seen, ["Yes, I missed it. Show me the battle again."]);
   for (let i = 0; i < 195; i++) turn(f);
-  assert.deepEqual(at(f.player), SHORE);
-  free(f);
+  facesTheQueen(f, [2345, 3692]);
   assert.equal(h.stage(f), 140);
 });
 
-// Ours: poison goes on hurting the queen while the battle is seen again.
-test("a queen who dies while the battle is seen again does not come back after it (ours)", async (t) => {
-  const f = general(t, 140), seen = watch(f);
-  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
-  turn(f);
-  const queens = () => own(f).filter((npc) => npc.getId() === QUEEN);
-  const [queen, ...others] = queens();
-  assert.ok(queen && !others.length, "she is there to fight");
-  await talkTo(f, seen, ["Yes, I missed it. Show me the battle again."]);
-  for (let i = 0; i < 60; i++) turn(f);
-  queen.getCombat().addDamage(f.player, queen.getHitpoints());
-  queen.setHitpoints(0);
-  for (let i = 0; i < 145; i++) turn(f);
-  free(f);
-  assert.equal(h.stage(f), 150);
-  assert.equal(varbit(f), 180);
-  assert.equal(queens().length, 0, "no second queen");
+const PRAYER = () => h.core.Skill.PRAYER;
+const pray = (f, prayer) => { h.core.PrayerHandler.activatePrayerPrayerId(f.player, h.core.PrayerHandler[prayer]); };
+const stand = (f, x, y) => f.player.moveTo(tileInCopy(f, x, y));
+const BLOW = 3991, CAST = 3992, FALL = 3993;
+
+/** Plays `ticks` and returns her attacks in them, each with what was sent with it. */
+function fightOn(f, seen, ticks) {
+  const from = f.attacks.length;
+  for (let i = 0; i < ticks; i++) turn(f);
+  return f.attacks.slice(from).filter(({ id }) => id === BLOW || id === CAST)
+    .map((attack) => ({ ...attack, sent: seen.filter((c) => c.tick === attack.tick) }));
+}
+/** The ticks on which the player lost hitpoints, and how many. */
+function losses(f) {
+  const lost = [], hit = f.player.setHitpoints.bind(f.player);
+  let before = f.player.getHitpoints();
+  f.player.setHitpoints = (to) => { if (to < before) lost.push({ tick: f.tick, by: before - to }); before = to; return hit(to); };
+  return lost;
+}
+
+test("out of her reach the queen casts every four ticks, and her wave takes as long as recorded", async (t) => {
+  const f = await meetTheQueen(t), seen = watch(f), lost = losses(f);
+  facesTheQueen(f, [2347, 3699]);
+  let most = 0;
+  for (const [y, end] of [[3699, 76], [3693, 136]]) {
+    stand(f, 2346, y);
+    fightOn(f, seen, 8); // what was in the air from the last tile
+    lost.length = 0;
+    const attacks = fightOn(f, seen, 80);
+    assert.equal(attacks.length, 20);
+    for (const [i, { tick, id, sent }] of attacks.entries()) {
+      assert.equal(id, CAST);
+      if (i) assert.equal(tick - attacks[i - 1].tick, 4);
+      const [shot] = sent.filter((c) => c.name === "sendProjectile"), [from, , , ends, wave, , , target, start, angle, progress] = shot.args;
+      assert.deepEqual([wave, start, ends, angle, progress, target], [162, 25, end, 16, 64, f.player]);
+      assert.deepEqual([from.getX() - f.queen.getLocation().getX(), from.getY() - f.queen.getLocation().getY()], [2, 0]);
+      const sounds = sent.filter((c) => c.name === "sendAreaSound").map(({ args }) => [args[0], args[5], args[6]]);
+      assert.deepEqual(sounds[0], [213, 0, 10]);
+      assert.ok([214, 227].includes(sounds[1][0]), "it hits or splashes");
+      assert.deepEqual(sounds[1].slice(1), [end, 10]);
+    }
+    const lands = Math.floor(end / 30), hits = new Set(attacks.filter(({ sent }) => sent.some((c) => c.args[0] === 214)).map(({ tick }) => tick + lands));
+    assert.ok(lost.length, "some of them hurt");
+    for (const { tick, by } of lost) {
+      if (tick >= attacks[0].tick + lands) assert.ok(hits.has(tick), `a hit at ${tick}`);
+      most = Math.max(most, by);
+    }
+    assert.deepEqual(inCopy(f, f.queen), [2345, 3702]);
+  }
+  assert.ok(most > 16 && most <= 37, `her wave hits harder than her blow: ${most}`);
+  stand(f, 2346, 3685);
+  assert.equal(fightOn(f, seen, 20).length, 0, "nothing from too far off (ours)");
+  stand(f, 2346, 3694);
+  assert.equal(fightOn(f, seen, 20).length, 5, "and on again when the player is back");
 });
+
+test("beside her she strikes or casts, and Protect from Magic stops the wave alone", async (t) => {
+  const f = await meetTheQueen(t), seen = watch(f), lost = losses(f);
+  stand(f, 2346, 3701);
+  fightOn(f, seen, 8);
+  pray(f, "PROTECT_FROM_MAGIC");
+  lost.length = 0;
+  const attacks = fightOn(f, seen, 400), blows = attacks.filter(({ id }) => id === BLOW);
+  assert.equal(attacks.length, 100);
+  assert.ok(blows.length > 20 && blows.length < 80, `${blows.length} blows`);
+  for (const { id, sent } of attacks) {
+    const shots = sent.filter((c) => c.name === "sendProjectile");
+    assert.deepEqual(shots.map(({ args }) => args[3]), id === BLOW ? [] : [56]);
+    if (id === BLOW) assert.equal(sent.filter((c) => c.name === "sendAreaSound").length, 0);
+  }
+  const struck = new Set(blows.map(({ tick }) => tick));
+  assert.ok(lost.length > 5);
+  assert.ok(lost.every(({ tick, by }) => struck.has(tick) && by <= 16), "only blows hurt, on their own tick");
+  assert.equal(f.player.getSkillManager().getCurrentLevel(PRAYER()), 99, "and none drains");
+});
+
+test("out of her reach she drains the points of one who prays overhead, at once and with no wave", async (t) => {
+  const f = await meetTheQueen(t), seen = watch(f), lost = losses(f), skills = f.player.getSkillManager();
+  const points = () => skills.getCurrentLevel(PRAYER()), said = [], graphics = [];
+  const message = f.player.getPacketSender().sendMessage.bind(f.player.getPacketSender()), graphic = f.player.performGraphic.bind(f.player);
+  f.player.getPacketSender().sendMessage = (text, ...rest) => { said.push({ tick: f.tick, text }); return message(text, ...rest); };
+  f.player.performGraphic = (shown) => { graphics.push({ tick: f.tick, id: shown.getId(), delay: shown.getDelay() }); return graphic(shown); };
+  /** Plays until her next drain and returns what was sent with it. */
+  const drain = () => {
+    const before = said.length;
+    for (let i = 0; i < 5 && said.length === before; i++) turn(f);
+    assert.equal(said.at(-1)?.text, "Your prayer got drained!");
+    assert.equal(said.length, before + 1);
+    return { tick: f.tick, sent: seen.filter((c) => c.tick === said.at(-1).tick) };
+  };
+  stand(f, 2346, 3693);
+  pray(f, "PIETY");
+  assert.ok(fightOn(f, seen, 40).length >= 10, "waves for a prayer that isn't overhead");
+  assert.equal(said.length, 0);
+  // Recorded (rsprox 243/976020): 65 to 42 at nine tiles, and 41 to 23 at three. The prayer's own drain is kept out of it.
+  for (const [prayer, y, from, to, end, loops] of [["PROTECT_FROM_MAGIC", 3693, 65, 42, 136, 6], ["PROTECT_FROM_MELEE", 3699, 41, 23, 76, 3]]) {
+    pray(f, prayer);
+    stand(f, 2346, y);
+    skills.setCurrentLevel(PRAYER(), from, false);
+    drain();
+    fightOn(f, seen, 3); // the last wave is down
+    skills.setCurrentLevel(PRAYER(), from, false);
+    lost.length = 0;
+    const casts = f.attacks.length, { tick, sent } = drain();
+    assert.equal(points(), to, "on the tick itself");
+    const [[at, , , ends, id, startHeight, endHeight, target, start, angle, progress], ...more] = sent.filter((c) => c.name === "sendProjectile").map((c) => c.args);
+    assert.deepEqual([id, start, ends, angle, progress, startHeight * 4, endHeight * 4], [171, 48, end, 16, 64, 144, 124]);
+    assert.deepEqual([at.getX(), at.getY(), target], [f.player.getLocation().getX(), f.player.getLocation().getY(), f.queen]);
+    assert.equal(more.length, 0, "no wave");
+    assert.deepEqual(sent.filter((c) => c.name === "sendAreaSound").map(({ args }) => [args[0], args[4], args[5], args[6]]), [[149, loops, 0, 10]]);
+    assert.deepEqual(graphics.filter((g) => g.tick === tick), [{ tick, id: 172, delay: 0 }]);
+    skills.setCurrentLevel(PRAYER(), 99, false);
+    assert.equal(drain().tick, tick + 4, "one every four ticks");
+    assert.equal(f.attacks.length, casts, "and she casts nothing");
+    assert.equal(lost.length, 0, "nor hurts the player");
+  }
+  skills.setCurrentLevel(PRAYER(), 5, false);
+  drain();
+  assert.equal(points(), 0, "never below zero");
+  h.core.PrayerHandler.processDrain(f.player); // the player's own tick, which `turn` leaves out
+  const before = said.length;
+  assert.ok(fightOn(f, seen, 12).some(({ id }) => id === CAST), "with no points left the prayer is off, and she casts again");
+  assert.equal(said.length, before);
+});
+
+test("she falls on the tick she is killed, and four ticks later the player is on the real map on the same tile", async (t) => {
+  const f = await meetTheQueen(t);
+  stand(f, 2346, 3701);
+  for (let i = 0; i < 6; i++) turn(f);
+  f.queen.getCombat().addDamage(f.player, f.queen.getHitpoints());
+  f.queen.setHitpoints(0);
+  assert.equal(f.attacks.at(-1).id, FALL);
+  assert.ok(f.calls.some((c) => c.tick === f.tick && c.name === "sendSoundEffect" && c.args[0] === 858), "and is heard");
+  assert.equal(varbit(f), 180);
+  assert.equal(h.stage(f), 150);
+  for (let i = 0; i < 3; i++) {
+    turn(f);
+    assert.deepEqual(inCopy(f), [2346, 3701]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "recorded: busy from her death on");
+  }
+  turn(f);
+  assert.deepEqual(at(f.player), [2346, 3701, 0]);
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.equal(own(f).length, 0, "she and the Wise Old Man are gone");
+  assert.equal(h.shown(f), null);
+  turn(f);
+  assert.equal(h.shown(f)?.text, "Now I've killed that THING, Herman's sure to reward me!");
+  free(f);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(varbit(f), 180);
+});
+
+// Ours: the recording stays until she is dead.
+const WAYS_OUT = {
+  async "the gate"(f) {
+    stand(f, 2344, 3663);
+    const gate = tileInCopy(f, 2344, 3662);
+    await h.dispatch(f, { type: "object_option", id: 12725, x: gate.getX(), y: gate.getY(), clickType: 1 });
+    for (let i = 0; i < 4; i++) turn(f);
+    assert.deepEqual(at(f.player), [2343, 3661, 0]);
+    free(f);
+  },
+  async "a teleport"(f) {
+    assert.notEqual(f.player.getPrivateArea().canTeleport(f.player), false);
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    for (let i = 0; i < 2; i++) turn(f);
+    assert.deepEqual(at(f.player), [3222, 3218, 0]);
+    free(f);
+  },
+  async "a logout"(f) {
+    leavesTheWorld(f);
+    assert.deepEqual(at(f.player), OFFICE);
+  },
+  async "a death"(f) {
+    f.player.setHitpoints(0);
+    for (let i = 0; i < 12; i++) turn(f);
+    assert.ok(f.player.getHitpoints() > 0);
+    free(f);
+  },
+};
+for (const [name, leave] of Object.entries(WAYS_OUT)) {
+  test(`${name} ends the fight, with the queen there to meet again (ours)`, async (t) => {
+    const f = await meetTheQueen(t);
+    for (let i = 0; i < 6; i++) turn(f);
+    await leave(f);
+    assert.equal(own(f).length, 0);
+    assert.equal(h.stage(f), 140);
+  });
+}
 
 // Ours: no recording leaves either scene early.
 for (const [name, ticks] of [["behind the first fade", 1], ["in the first shot", 8], ["as the Wise Old Man", 95]]) {
@@ -223,7 +439,7 @@ for (const [name, ticks] of [["behind the first fade", 1], ["in the first shot",
 for (const [name, ticks, form, last] of [
   ["behind the battle's first fade", 1, -1, "closeSubInterfaceMount"], ["out of the battle", 120, 2112, "sendCameraReset"],
 ]) {
-  test(`a player moved ${name} has their form, legs and screen back, and the queen to fight (ours)`, async (t) => {
+  test(`a player moved ${name} has their form, legs and screen back, and nobody is left (ours)`, async (t) => {
     const f = general(t), seen = watch(f);
     await talkTo(f, seen, ["I'm ready. Let's fight!"]);
     for (let i = 0; i < ticks; i++) turn(f);
@@ -234,7 +450,8 @@ for (const [name, ticks, form, last] of [
     free(f);
     assert.equal(seen.at(-1).name, last, "the fade or the camera is given back, and nothing follows");
     assert.equal(varbit(f), 170);
-    assert.deepEqual(own(f).map((npc) => npc.getId()), [QUEEN]);
+    assert.equal(own(f).length, 0);
+    assert.equal(h.stage(f), 140, "the queen is met from Herman");
   });
 }
 

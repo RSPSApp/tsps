@@ -69,9 +69,9 @@ on an ordinary, a league and a Grid Master world, so a new panel that ends it is
 
 Buttons that close nothing keep working: the settings tab's sliders and switches, the attack styles, the music. A window
 that was up before the scene can't be closed in it, so a scene that can begin under one closes it first
-(`sendInterfaceRemoval`). A click on the ground is refused in a recorded cutscene (rsprox 1703 tick 17316); the rest is
-ours, as no recording shows a player trying it there. Leave out the parts where the player is free, such as a fight or a
-menu that can be walked off.
+(`sendInterfaceRemoval`). A click on the ground is refused in a recorded cutscene (rsprox 1703, revision 226, world 367, an
+ordinary members' world, tick 17316); the rest is ours, as no recording shows a player trying it there. Leave out the parts
+where the player is free, such as a fight or a menu that can be walked off.
 
 A quest that keeps its own record of who is in a scene drops it on every way out, not only at the scene's last line, or the
 clicks stay held outside. `holdSceneClicks`' third argument, `died(player)`, runs when a player dies in the scene, and

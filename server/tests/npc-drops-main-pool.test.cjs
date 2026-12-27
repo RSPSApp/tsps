@@ -58,6 +58,15 @@ test("a dragon drops coins before Monkey Madness II, dragon javelin tips after i
   }
 });
 
+test("an ancient feral vyre drops vampyre dust only after The Blood Moon Rises, a vyrewatch always", () => {
+  const VAMPYRE_DUST = 3325;
+  const drops = (id) => rollTable(tableOf(id), player, npcAt(LUMBRIDGE)).filter((drop) => drop.itemId === VAMPYRE_DUST).length;
+  quests = { the_blood_moon_rises: false };
+  assert.deepEqual([drops("ancient_feral_vyre"), drops("vyrewatch")], [0, 1]);
+  quests = { the_blood_moon_rises: true };
+  assert.deepEqual([drops("ancient_feral_vyre"), drops("vyrewatch")], [1, 1]);
+});
+
 test("a brutal black dragon drops the spear until Otto has heard of the hasta", () => {
   quests = { monkey_madness_ii: true };
   smithing = false;

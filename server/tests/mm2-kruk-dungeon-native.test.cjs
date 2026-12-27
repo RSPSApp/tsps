@@ -315,7 +315,7 @@ async function crossing(f, [id, x, y, action], count) {
   return { last: moved.at(-1), paid };
 }
 
-// rsprox 1002451: 5 XP as the player is let go, or a tick before that on the pad. [name, start, click, ticks from the last move to the XP]
+// rsprox 241/900138: 5 XP as the player is let go, or a tick before that on the pad. [name, start, click, ticks from the last move to the XP]
 for (const [name, at, option, after] of [
   ["wall support", [2596, 9176, 1], [28756, 2599, 9176, "Climb"], 2], // ticks 16-18
   ["rocky ledge", [2515, 9135, 1], [28757, 2516, 9135, "Walk-across"], 2], // tick 34, with the last scrape
@@ -358,6 +358,28 @@ test("each jump from pillar to pillar pays, and stepping off one does not", asyn
   await input(f, { type: "move", worldX: 2529, worldY: 9140, modifierFlags: 0, run: false }, 6);
   assert.deepEqual(position(f), [2529, 9140, 1]);
   assert.equal(agilityXp(f) - start, 15);
+});
+
+// rsprox 241/900138 ticks 42-62 and 73-97: the jumps are 4 ticks apart however early the next click comes.
+test("clicking the next pillar on every free tick jumps every 4 ticks and pays once per jump", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  const jumps = [];
+  let xp = agilityXp(f);
+  const paid = [];
+  for (let tick = 1; tick <= 26; tick++) {
+    const x = position(f)[0];
+    const next = x === 2530 ? 2531 : 2530; // the two pillars, back and forth
+    const before = position(f).join();
+    await click(f, 28759, next, 9140, "Jump-on", 1);
+    if (position(f).join() !== before) jumps.push(tick);
+    if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
+    xp = agilityXp(f);
+  }
+  assert.ok(jumps.length >= 6, `jumps on ticks ${jumps}`);
+  assert.deepEqual(jumps.slice(1).map((tick, i) => tick - jumps[i]), jumps.slice(1).map(() => 4));
+  assert.deepEqual(paid.map(([tick]) => tick), jumps.map(tick => tick + 2).filter(tick => tick <= 26));
+  assert.ok(paid.every(([, gained]) => gained === 5));
 });
 
 test("the jump's pose is not cut off as the player is let go", async (t) => {

@@ -122,13 +122,16 @@ function register(api, common, talk) {
     common.run(player, [{ wait: ARIANWYN_SPEAKS }], { busyVarbit: true });
     // t4687-t4688: south-west, then west, beside the player.
     common.walkNpc(npc, [at.getX() + 2, at.getY() - 1], [at.getX() + 1, at.getY() - 1]);
-    common.later(player, ARIANWYN_SPEAKS, () => {
-      if (arianwyns.get(player) !== npc || stage(player) !== STAGE.SCROLL) return;
-      // Died or teleported while held: no chat at the respawn or in Varrock; the road brings her again.
-      if (!common.present(player, npc) || !onRoad(player.getLocation())) return removeArianwyn({ player });
+    const speak = () => {
+      if (arianwyns.get(player) !== npc) return;
+      if (stage(player) !== STAGE.SCROLL || !common.present(player, npc) || !onRoad(player.getLocation())
+          || !common.has(player, ITEM.IORWERTHS_MESSAGE)) return removeArianwyn({ player });
+      if (common.guard.talking(player)) return;
+      if (!common.guard.clear(player)) return common.later(player, 1, speak);
       npc.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.ARIANWYN, talk.V.ARIANWYN, npc);
-    });
+    };
+    common.later(player, ARIANWYN_SPEAKS, speak);
   }
   /** Her chat over (t4772): east along the road from the next tick (t4773), gone at t4781. */
   const leaving = new WeakSet();

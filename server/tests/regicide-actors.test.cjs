@@ -56,3 +56,29 @@ test("a second click while Idris dies cannot summon another pair of scouts", asy
     assert.equal(elves(f).length, 0);
   }
 });
+
+for (const exit of ["road", "message"]) test(`Arianwyn rechecks the ${exit} behind a make menu`, async (t) => {
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  const enter = () => f.connection.dispatch([{ type: "move", worldX: 2599, worldY: 3297, modifierFlags: 0, run: false }]);
+  h.tick(f);
+  await enter();
+  until(f, () => mine(f, NPC.ARIANWYN).length);
+  const [open, up] = COVER["a make menu"];
+  await open(f);
+  h.ticks(f, 40);
+  assert.ok(up(f));
+  if (exit === "road") move(f, AT.road);
+  else f.player.getInventory().deleteAtSlot(slot(f, ITEM.IORWERTHS_MESSAGE));
+  sender(f).sendInterfaceRemoval();
+  h.ticks(f, 5);
+  assert.equal(h.shown(f), null);
+  assert.equal(mine(f, NPC.ARIANWYN).length, 0);
+  assert.equal(h.stage(f), 13);
+  if (exit === "message") {
+    f.player.getInventory().add(new h.core.Item(ITEM.IORWERTHS_MESSAGE, 1), false);
+    move(f, AT.road);
+    h.ticks(f, 2);
+  }
+  await enter();
+  until(f, () => h.shown(f)?.npcId === NPC.ARIANWYN);
+});

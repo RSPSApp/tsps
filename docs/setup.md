@@ -45,6 +45,8 @@ The commands in this section require `yarn` on your PATH. Use Yarn 4.12.0, as pi
 npm install --global @yarnpkg/cli-dist@4.12.0
 ```
 
+If npm stops with `EEXIST`, an older Yarn is already installed: run `npm uninstall --global yarn`, then the command above again.
+
 Then start both:
 
 ```bash

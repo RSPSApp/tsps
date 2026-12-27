@@ -26426,6 +26426,7 @@
             "server/tests/eadgars-ruse-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26, fix/eadgar-chosen-ingredients: parrot bait, thistle drying and grinding, and the Troll potion use the selected ingredients. Normal rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=1253&to=1285#t1277 and ticks 2650-2661 show the recipes. https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=9856&to=9863#t9856 shows the dried thistle filling an earlier slot. Spare copies tested locally only. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=3766&to=3770#t3769 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/EadgarsRuse.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the patrolling-guard and goutweed-guard knockouts are not simulated; the stage-85 \"Did you get that parrot back?\" line and the generic Eadgar stew exchange are absent from the transcript dump; Trollheim Teleport is reward text only (no spell-unlock API); goutweed is exchanged for ranarr weed rather than the level-scaled herb table; Troll thistle NPC movement is not simulated.",

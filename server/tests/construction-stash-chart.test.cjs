@@ -93,7 +93,7 @@ test("the wall chart space lists the S.T.A.S.H chart fourth, at the cache's leve
 test("build menu names are the row names sentence-cased, as live sends them", () => {
   const [rack] = House.hotspotChoices("SPICE_RACK");
   assert.equal(rack.name, "Spice Rack"); // the furniture row's own name
-  assert.match(House.furnitureCreationText(rack), /^Spice rack\|/); // rec 271
+  assert.equal(House.furnitureCreationText(rack), "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose spice shaker<br>of each colour"); // rec 271
   const telescope = House.hotspotChoices("TELESCOPE").find((entry) => entry.menuRowId === 5791);
   assert.match(House.furnitureCreationText(telescope), /^Oak telescope\|/); // rec 2804
 });

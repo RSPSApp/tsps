@@ -354,7 +354,9 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
   ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
-  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
+  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804). Under it come the first four
+  materials. The spice rack has six, and live words its four spices as "4 dose spice shaker", "of each
+  colour" (rec 271): `menuMaterials` in `furniture.json`.
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
   battlestaffs cost 100 and mystic staffs 1,000 runes of the new element (Wiki).
 - **Bookcases:** `poh_bookcase` (910) lists enum 5210's books and shows the found ones from
@@ -1497,8 +1499,6 @@ currently allowed. Manual play confirmed the swarm.
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
-- The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
-  spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
   mahogany values).
 

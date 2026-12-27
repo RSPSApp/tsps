@@ -161,7 +161,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   const fenkCastleSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
   // rsprox 3050 ticks 381/383 and 3053 ticks 481/483: these map-door families use
   // A_DOOR_OPEN/A_DOOR_CLOSE as private synths when operated.
-  const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0) };
+  // Closing by themselves they are silent (docs/door-sounds.md).
+  const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0), silentTimedClose: true };
   // Neitiznot's palisade gate opens with synth 36 (rsprox 2722 tick 75; 3027 ticks 6880, 7466,
   // 8896, 10387); no recorded close was the player's own (docs/door-sounds.md).
   const palisadeSounds = { open: new Sound(36, 1, 0, 0) };
@@ -2770,7 +2771,7 @@ function autoCloseDoor(anchorKey) {
   forgetDoubleDoorRecords(doubleDoorRecordsFor(state));
   OPEN_OBJECT_STATES.delete(anchorKey);
   const closedSample = state.closed?.[0];
-  if (closedSample && !destroyed) {
+  if (closedSample && !destroyed && !DOOR_CLICK_SOUNDS?.get(closedSample.id)?.silentTimedClose) {
     core.Sounds.sendSound(objectFromSnapshot(closedSample), doorSound(closedSample.id, false));
   }
 }

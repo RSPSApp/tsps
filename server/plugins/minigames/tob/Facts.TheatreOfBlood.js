@@ -115,7 +115,7 @@ function bossFight({ CacheDefinitions: cache }) {
         },
         rewards: {
           box: { minX: 3210, maxX: 3264, minY: 4290, maxY: 4340, z: 0 }, on: { x: ROOMS.REWARDS.entrance.x, y: ROOMS.REWARDS.entrance.y },
-          chests: Rewards.CHESTS.map(({ id, varbit, x, y }) => ({ id, varbit, x, y })), mine: [2, 3],
+          chests: Rewards.CHESTS.map(({ id, varbit, x, y }) => ({ id, varbit, x, y })), opened: Object.values(Rewards.OPENED), mine: [2, 3],
           interface: Rewards.INTERFACE, bankAll: (Rewards.INTERFACE << 16) | Rewards.COMPONENT.BANK_ALL,
           crystal: OBJECT.TELEPORT_CRYSTAL, leave: "Leave the Theatre.",
         },

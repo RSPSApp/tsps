@@ -172,7 +172,8 @@ function go({ read, write }, visit, fight, ids, at, options, tick) {
     if (fight.clickDue(visit, "way", tick, 2)) write.walk(at.x, at.y, true);
     return;
   }
-  const option = options.find((name) => loc.options?.includes(name));
+  // One the theatre put there itself shows no options before it is clicked.
+  const option = loc.options?.length ? options.find((name) => loc.options.includes(name)) : options[0];
   if (option && fight.clickDue(visit, "pass", tick, PASS_TICKS)) write.interactLoc(loc.x, loc.y, loc.id, option);
 }
 
@@ -195,7 +196,7 @@ function collect(ctx, boss, fight, room, tick) {
   }
   const chest = room.chests.find(({ varbit }) => room.mine.includes(read.getVarbit(varbit)));
   if (chest && !visit.opened) {
-    go(sdk.client, visit, fight, [chest.id], chest, ["Open", "Search"], tick);
+    go(sdk.client, visit, fight, [chest.id, ...room.opened], chest, ["Open", "Search"], tick);
     return;
   }
   visit.leaving = ctx.params.kills > 0 && state.kills >= ctx.params.kills ? fight.DONE : fight.KILLED;

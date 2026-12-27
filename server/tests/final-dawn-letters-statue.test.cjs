@@ -216,3 +216,33 @@ test("a forced move out of the eavesdrop cutscene ends its lines without stage 3
   await h.clickObject(f, 56478, [1470, 9565]);
   await intoCopy(f, [1470, 9565]);
 });
+
+const FADE_UID = (161 << 16) | 1;
+const FADE_INTERFACE = 174;
+const blackedOut = (f) => f.player.getPacketSender().getSubInterfaceAt(FADE_UID)?.groupId === FADE_INTERFACE;
+
+/** Continues the scene's lines until `stage` is given, then moves the player out of the copy at once. */
+async function outAsItGoesBlack(f, stage, tile) {
+  for (let i = 0; i < 120 && h.stage(f) !== stage; i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(h.stage(f), stage, "the last line gives the stage");
+  assert.ok(blackedOut(f), "the screen is going black");
+  f.player.moveTo(new h.core.Location(...tile));
+  h.ticks(f, 8);
+}
+
+test("moved out of the backroom or eavesdrop copy as the screen goes black, the black fade is taken down", async (t) => {
+  const backroom = h.actor(t, { stage: 5, at: [1705, 9706, 0], done: ["the_heart_of_darkness"] });
+  await h.clickObject(backroom, 56528, [1706, 9706]);
+  await intoCopy(backroom, [1706, 9706]);
+  await outAsItGoesBlack(backroom, 6, [1700, 9706, 0]);
+  assert.ok(!blackedOut(backroom), "backroom: no black overlay left mounted");
+
+  const eavesdrop = h.actor(t, { stage: 34, at: [1469, 9566, 0], attributes: { "quest.the_final_dawn.bits": 1 << 3 }, done: ["the_heart_of_darkness"] });
+  await h.clickObject(eavesdrop, 56478, [1470, 9565]);
+  await intoCopy(eavesdrop, [1470, 9565]);
+  await outAsItGoesBlack(eavesdrop, 35, [1468, 9572, 0]);
+  assert.ok(!blackedOut(eavesdrop), "eavesdrop: no black overlay left mounted");
+});

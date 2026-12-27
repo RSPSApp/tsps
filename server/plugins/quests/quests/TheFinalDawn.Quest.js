@@ -2333,13 +2333,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /**
    * A scene's lines belong to it: moved out of its copy (a teleport, a forced move), the player loses the rest of them,
-   * so the line that ends it can't give its stage outside it.
+   * so the line that ends it can't give its stage outside it. Moved out while the screen is going black, the fade-in
+   * in the scene's own tasks never runs, so the black overlay is taken down here.
    */
   function sceneRules(player, owner) {
     return {
       afterEnd: (logout) => {
         if (logout || owner.scene?.done) return;
         dropSceneLines(player);
+        Scenes.closeFade(player);
       },
     };
   }

@@ -39,6 +39,7 @@
  * that way. The quest plays its talks itself for that (`play`, `talkTo`), through Guard.Regicide.js.
  */
 const { staying } = require("../../world/Landing");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const LINES = require("./data/lines.json").lines;
 
 const V = Object.freeze({
@@ -157,6 +158,8 @@ function register(api, common) {
   const otherQuest = (key) => getRegisteredQuests().find((entry) => entry.key === key);
   const undergroundPassDone = (player) => otherQuest("underground_pass")?.isComplete?.(player) === true;
   const ownsBomb = (player) => common.owns(player, ITEM.BOMB) || common.owns(player, ITEM.BOMB_FUSED);
+  /** Iorwerth replaces what is lost, not what is only out of the pack: banked, on the ground, in a grave or at Death's Office. */
+  const lost = (player, itemId) => !ownsAnywhere(api, player, itemId);
   /** The tracker's "Leave me be" after his first refusal (no varbit holds it; this login only). */
   const trackerRefused = new WeakSet();
   const regicide = (variant) => ({ page: PAGE, variant });
@@ -206,17 +209,18 @@ function register(api, common) {
     switch (s) {
       case STAGE.SCOUTS: return regicide(V.IORWERTH_FIRST);
       case STAGE.IORWERTH: return regicide(V.IORWERTH_AGAIN);
-      case STAGE.TRACKER_REFUSED: return regicide(V.IORWERTH_PENDANT);
+      // Ours: with the pendant still theirs he sends the player back to the tracker, as before the refusal.
+      case STAGE.TRACKER_REFUSED: return regicide(lost(player, ITEM.PENDANT) ? V.IORWERTH_PENDANT : V.IORWERTH_AGAIN);
       case STAGE.PENDANT_SHOWN: case STAGE.FOOTPRINTS: case STAGE.FOREST: case STAGE.GUARD:
         return regicide(V.IORWERTH_SEARCH);
       case STAGE.CAMP: return regicide(V.IORWERTH_BOOK);
       case STAGE.BOOK:
         if (ownsBomb(player)) return regicide(V.IORWERTH_BOMB);
-        if (!common.owns(player, ITEM.BOOK)) return regicide(V.IORWERTH_LOST_BOOK);
+        if (lost(player, ITEM.BOOK)) return regicide(V.IORWERTH_LOST_BOOK);
         return regicide(common.flag(player, "READ_BOOK") ? V.IORWERTH_INGREDIENTS : V.IORWERTH_UNREAD);
       case STAGE.TYRAS: return regicide(V.IORWERTH_REPORT);
       case STAGE.SCROLL: case STAGE.ARIANWYN:
-        return regicide(common.owns(player, ITEM.IORWERTHS_MESSAGE) ? V.IORWERTH_AFTER : V.IORWERTH_LOST_SCROLL);
+        return regicide(lost(player, ITEM.IORWERTHS_MESSAGE) ? V.IORWERTH_LOST_SCROLL : V.IORWERTH_AFTER);
       default: return null;
     }
   }

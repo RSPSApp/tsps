@@ -609,3 +609,53 @@ test("the catapult guard before stage 11 has his camp talk, not the post-war lin
   assert.equal(count(f, ITEM.RABBIT), 1);
   assert.equal(bit(f, 3), 0);
 });
+
+/** Where one of the quest's items may be when its owner asks Iorwerth for another. */
+const PLACES = {
+  "in the bank": (f, id) => f.player.getBank(0).add(new core.Item(id, 1), false),
+  "on the ground": (f, id) => core.ItemOnGroundManager.registerLocation(f.player, new core.Item(id, 1), new core.Location(2210, 3255, 0), null),
+  "in a grave": (f, id) => {
+    const inventory = f.player.getInventory();
+    inventory.add(new core.Item(id, 1), false);
+    for (let n = 0; n < 3; n++) inventory.add(new core.Item(core.ItemIdentifiers.RUNE_PLATEBODY, 1), false); // kept in its place
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.ticks(f, 15);
+    f.player.moveTo(new core.Location(2206, 3252, 0));
+    h.ticks(f, 2);
+  },
+};
+for (const [name, id, stage, given, bits] of [["pendant", ITEM.PENDANT, 5, /^Your scout refused/, 0], ["book", ITEM.BOOK, 11, /^I lost my copy/, 0],
+  ["scroll", ITEM.IORWERTHS_MESSAGE, 13, /I have lost the message/, 0]]) {
+  test(`Iorwerth gives another ${name} for a lost one, and none while the player still has it somewhere`, async (t) => {
+    const lost = actor(t, "iorwerth", { stage, bits, spawn: NPC.IORWERTH });
+    await h.talk(lost, lost.npc);
+    await finish(lost);
+    assert.ok(lost.said.some((line) => given.test(line.text)), JSON.stringify(lost.said));
+    assert.equal(count(lost, id), 1);
+    for (const [where, put] of Object.entries(PLACES)) {
+      const f = actor(t, "iorwerth", { stage, bits, spawn: NPC.IORWERTH });
+      put(f, id);
+      assert.equal(count(f, id), 0, where);
+      const from = f.said.length;
+      await h.talk(f, f.npc);
+      await finish(f);
+      assert.ok(f.said.length > from, `${where}: he answers`);
+      assert.ok(!f.said.slice(from).some((line) => given.test(line.text)), `${where}: ${JSON.stringify(f.said.slice(from))}`);
+      assert.equal(count(f, id), 0, `${where}: no second one`);
+    }
+    // A full pack: told so, nothing given or dropped, and the next talk gives it.
+    const full = actor(t, "iorwerth", { stage, bits, spawn: NPC.IORWERTH });
+    full.player.getInventory().add(new core.Item(1205, 28), false);
+    assert.equal(full.player.getInventory().getFreeSlots(), 0);
+    await h.talk(full, full.npc);
+    await finish(full);
+    assert.ok(full.said.some((line) => /don't have enough room for it/.test(line.text)), JSON.stringify(full.said));
+    assert.equal(count(full, id), 0);
+    assert.equal(core.ItemOnGroundManager.ownedBy(full.player.getUsername()).length, 0);
+    full.player.getInventory().delete(1205, 1);
+    await h.talk(full, full.npc);
+    await finish(full);
+    assert.equal(count(full, id), 1);
+  });
+}

@@ -39,9 +39,11 @@ The historical run log below describes its original build.
 
 - Meeting, asking and questioning a guest and examining the body count at one line of the talk
   (F605-746, F1227-1406, F1675-1907).
-- The Head Butler takes everything on the tick of the move (F568/B3275). The case file comes with the move to 1438,2940 (F1115).
-- Adala's fight has her bar, the four watchers who step back, and three ticks from her last
-  hitpoint to "Stop!" (F1941-2016/B4800-4868).
+- The Head Butler takes everything on the tick of the move (F568/B3275). The case file comes with the move to 1438,2940 (F1115). With a full pack it lies there (ours, no public recording).
+- Adala's fight has her bar and the four watchers who step back (F1941-2016/B4800-4868). The hit that
+  leaves her on 1 or 0 ends it, and "Stop!" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at
+  B4858, B4861). The watchers go back a tick after that (F2010/B4862).
+- One of her hits that leaves the player on 10 or less loses the fight at once (ours, no public recording).
 - Returning to the villa or theatre restores the private cast. Upstairs at 32-33 any guest can resume the aftermath. These recovery rules are our choice (no public recording).
 
 ## Open differences
@@ -51,6 +53,7 @@ The historical run log below describes its original build.
   progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.
 - Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.
 - When the watchers call out in Adala's fight is a guess. No public recording loses the fight.
+- Adala's fighting form goes on the tick of the last hit, live a tick later (F2007/B4859).
 - The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.
 - Not sent: the second song (774) under 810, Adala's form 13824 already at "Murder!" (ours at the fight's first tick), and the combat-mode varps with the prop sword.
 - The scenes use the world's own tiles in a private area; live uses an instance.

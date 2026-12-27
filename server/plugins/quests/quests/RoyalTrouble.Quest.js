@@ -1409,17 +1409,20 @@ module.exports = function registerRoyalTroubleQuest(api) {
     event.approachRange = FIRE_APPROACH_RANGE;
   }
 
-  /** The player's line (t21477), closed as live closes it the next tick (t21478); the walk on starts on that same tick. */
+  /**
+   * The player's line (t21477), closed as live closes it the next tick (t21478). The walk on is queued at once, as the
+   * click's own route, so a later click (a walk elsewhere, or a second Search) replaces it as any newer click does.
+   */
   function noticeFire(player, object) {
     fireApproach.set(player, FIRE_REWALK);
+    player.getMovementQueue().walkToObject(object, { execute: () => searchApproachedFire(player, object) }, 1);
     startTranscript(api, player, DONAL_NPC_ID, PAGE, V_FIRE_APPROACH);
     const line = player.getDialogueManager().getCurrent();
     const session = player.getSession();
     nextTick(() => {
       // The ownerless task outlives a logout only as a no-op: a relogin is a new session object.
-      if (player.getSession() !== session || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
+      if (player.getSession() !== session || player.isRegistered?.() === false) return;
       if (line != null && player.getDialogueManager().getCurrent() === line) player.getPacketSender().sendInterfaceRemoval();
-      player.getMovementQueue().walkToObject(object, { execute: () => searchApproachedFire(player, object) }, 1);
     });
   }
 

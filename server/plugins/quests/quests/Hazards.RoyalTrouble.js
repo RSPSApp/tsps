@@ -7,12 +7,14 @@
  * on the cliff (15122) can fall and deal 9, with the transcript's "Rocks tumble from the cave walls as you walk under
  * them!". The 15122 loc tiles themselves are blocked cave wall, so the trigger is each one's walkable neighbour across
  * its wall edge (from the map's collision: exactly one neighbour of each is walkable), which is the tile under the cliff
- * the Wiki and its map pins name. Capture 91 crosses the vent at 2554,10272 between run steps and ends ticks on two
- * rockfall tiles unhurt (t21548, t21552), so a rockfall is not a sure hit.
+ * the Wiki and its map pins name. Capture 91 (rsprox-91-rev227, rev 227, a Leagues V world) crosses the vent at
+ * 2554,10272 between run steps and ends ticks on two rockfall tiles unhurt (t21548, t21552), so a rockfall is not a
+ * sure hit, although the Wiki's "Miscellania and Etceteria dungeon" page says "Don't walk directly under them, or you'll
+ * be hit by them."
  *
  * Ours: a rockfall is a chance, rolled once each time a player steps under it (not per tick standing there): 1 in 3, as
- * no source gives a rate. The quest guide's "depending on your Hitpoints level" is not followed, as both object pages
- * give 9.
+ * no source gives a rate; the recording's two unhurt passes rule out a sure hit. The quest guide's "depending on your
+ * Hitpoints level" is not followed, as both object pages give 9.
  */
 const { taken } = require("../../world/Landing");
 

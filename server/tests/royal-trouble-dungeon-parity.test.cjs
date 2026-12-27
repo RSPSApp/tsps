@@ -197,6 +197,36 @@ test("approaching the first fire remains plays the player's line, then the searc
   assert.equal(a.p.getAttribute("royal-trouble:chapters"), 1);
 });
 
+const nearFire = ([x, y]) => Math.max(Math.abs(x - FIRST_FIRE_TILE[0]), Math.abs(y - FIRST_FIRE_TILE[1])) <= 2;
+
+test("a double Search on the fire remains still walks to them before the diary", (t) => {
+  const a = actor(t, [2545, 10299]);
+  click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+  click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+  let found = null;
+  for (let i = 0; i < 20 && found == null; i++) {
+    a.process();
+    if (messages(a).includes("You find a burnt diary with one page in the embers.")) found = a.tile();
+  }
+  assert.notEqual(found, null, "the diary is found");
+  assert.ok(nearFire(found), `found beside the remains, not from afar: at ${found}`);
+});
+
+test("a walk click as the fire line shows replaces the walk to the remains", (t) => {
+  const a = actor(t, [2545, 10299]);
+  click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+  play(a, () => a.p.getDialogueManager().getCurrent() instanceof core.PlayerDialogue, 3);
+  assert.ok(a.p.getDialogueManager().getCurrent() instanceof core.PlayerDialogue, "the line shows");
+  const away = a.tile();
+  // A walk click, as the connection runs MOVE_GAMECLICK (NetworkBuilder walk): combat reset, then requestWalk.
+  a.p.getCombat().reset();
+  a.p.getMovementQueue().requestWalk(new core.Location(away[0] - 2, away[1], 0), false);
+  play(a, () => false, 20);
+  assert.deepEqual(messages(a), [], "no search");
+  assert.equal(a.p.getInventory().getAmount(BURNT_DIARY), 0);
+  assert.ok(!nearFire(a.tile()), `not taken to the remains: at ${a.tile()}`);
+});
+
 test("steam vents hit 9 every tick; a rockfall rolls once per step under it, 9 on a hit (Wiki)", (t) => {
   const vent = actor(t, VENT_APPROACH);
   vent.p.setRunning(false);

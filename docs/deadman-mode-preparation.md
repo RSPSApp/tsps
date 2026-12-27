@@ -183,7 +183,9 @@ Also: a kill in a single-combat zone gives the killer 1 minute (100 ticks) in wh
 
 Nobody can attack another player inside a raid (the Chambers of Xeric, the Theatre of Blood, the Tombs of Amascut, The Fractured Archive) or a Barbarian Assault game: the Wiki calls "the Barbarian Assault active minigame area and the raid dungeons" the only places outside guarded areas without PvP. Their lobbies and entrances stay open to attack.
 
-Not done: the 500,000 risk near a Deadman chest (chest slice), guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
+Not done: the 500,000 risk near a Deadman chest (chest slice), Wizguard damage (the Wiki gives none) and multicombat zones. The town's patrolling guards don't join in against a skulled player: one guard and one Wizguard spawn next to the player instead.
+
+**The patrolling guards** stand in the spawns of every world, but have a form (and an Attack option) only while the client's `deadman_guarded_mode` (varbit 12425) is 1. Each login of a Deadman character sends it, on the iterations with guarded towns: permanent and Annihilation. All eleven Deadman recordings have it at login (rsprox 223/1403, 236/3915, 241/911399, 911400, 911420, 911421 and 911423 to 911427) and no other recording does; no client script reads it. Attacking one of these guards is refused with "You probably don't want to do that." (241/911400 ticks 93 and 94, 911423 ticks 6279 and 16433), unless the player is skulled and inside the guarded town (Wiki: Guard (Deadman Mode)).
 
 ## Small rules (`deadman/Rules.DeadmanMode.js`)
 
@@ -269,5 +271,5 @@ Two places could only be left with the quest's help, so a login there moves the 
 
 Every varp and varbit of the two first logins, compared with ours. The completed quest and miniquest counts are the same in both. Left out below: settings, clocks, minimum and maximum counts, and the inner steps of quests that are complete. None of these is built:
 
-- Both: guarded mode (`deadman_guarded_mode`), blighted items allowed outside the Wilderness (`blighted_items_allowed`), Sailing closed (`content_restrict_sailing_serverside`), `bank_chest_access` and `slayer_unlock_wildy_extratasks`.
+- Both: blighted items allowed outside the Wilderness (`blighted_items_allowed`), Sailing closed (`content_restrict_sailing_serverside`), `bank_chest_access` and `slayer_unlock_wildy_extratasks`.
 - Annihilation: 205 Skull Points, where ours starts with the 30 of the diary tasks; no Defence level for Chivalry, Rigour and Augury (`deadman_remove_prayer_def_req`, here on the permanent world only); the Slayer helmet unlock (`slayer_helm_unlocked`); Varlamore visited (`varlamore_visited`); 20 destinations already in the fairy ring travel log; Mahogany Homes contracts discussed (`con_contract_discussed`); and the tutors' items, where the varbits name the greegree, a dramen staff, the M'speak amulet and the ghostspeak amulet.

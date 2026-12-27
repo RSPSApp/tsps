@@ -217,6 +217,40 @@ test("a skulled player in a guarded town is hit by a guard and frozen by a Wizgu
   assert.equal(require("../plugins/modes/deadman/Safezones.DeadmanMode")._test.states.has(p), false, "the guards stop as they leave");
 });
 
+test("a login shows the towns' own guards, which only a skulled player inside the town can attack", (t) => {
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const p = fighter(t, VARROCK_SQUARE);
+  const guard = new NPC(6708, new core.Location(VARROCK_SQUARE[0] + 1, VARROCK_SQUARE[1], 0)); // deadman_guard_varrock
+  core.World.getNpcs().add(guard);
+  t.after(() => core.World.getNpcs().remove(guard));
+  const option = () => guard.getCurrentDefinition(p)?.getActions?.()?.[1] ?? null;
+  assert.equal(option(), null, "no guard is there while the varbit is 0");
+
+  PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  assert.equal(p.getPacketSender().getVarbit(12425), 1);
+  assert.equal(option(), "Attack");
+  const messages = [];
+  t.mock.method(p, "sendMessage", (text) => { messages.push(String(text)); return p; });
+  /** The real Attack click, and the combat tick that follows it. */
+  const attack = () => {
+    messages.length = 0;
+    p.getCombat().reset();
+    new NPCOptionPacketListener().executeOption(p, guard.getIndex(), 2);
+    core.World.processCycle++; // one combat pass a tick
+    p.getCombat().preMovementProcess();
+    const fighting = p.getCombat().getTarget() === guard;
+    p.getCombat().reset();
+    return { fighting, refused: messages.includes("You probably don't want to do that.") };
+  };
+  assert.deepEqual(attack(), { fighting: false, refused: true }, "unskulled");
+  CombatFactory.skull(p, require("../dist/game/model/SkullType").SkullType.WHITE_SKULL, 300);
+  assert.deepEqual(attack(), { fighting: true, refused: false }, "skulled, in the town");
+  p.setLocation(new core.Location(...OPEN_GROUND, 0));
+  guard.setLocation(new core.Location(OPEN_GROUND[0] + 1, OPEN_GROUND[1], 0));
+  assert.deepEqual(attack(), { fighting: false, refused: true }, "skulled, outside it");
+});
+
 test("a kill in single combat gives the killer 1 minute grace; attacking, dying or logging out ends it", (t) => {
   const killer = fighter(t, OPEN_GROUND), victim = fighter(t, OPEN_GROUND), third = fighter(t, OPEN_GROUND);
   PM.emitPlayerDeath({ player: victim, killer, handled: false });

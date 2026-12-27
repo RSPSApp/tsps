@@ -180,6 +180,8 @@ async function enter(name, password = PASSWORD) {
   actors.add(result.player);
   assert.equal(result.player.getProfile(), profile);
   assert.equal(result.player.isRegistered(), true);
+  const GUARDED_MODE = 12425; // deadman_guarded_mode, 1 at every recorded Deadman login
+  assert.equal(result.player.getPacketSender().getVarbit(GUARDED_MODE), profile === "deadman" ? 1 : 0, "guarded mode");
   return result.player;
 }
 

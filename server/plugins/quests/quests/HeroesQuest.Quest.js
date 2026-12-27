@@ -107,6 +107,7 @@ module.exports = function registerHeroesQuest(api) {
 
   const { buildJournal: journalLines } = require("./Journal.HeroesQuest");
   const talks = require("./Talk.HeroesQuest")(api, { page: PAGE });
+  const setHead = require("./ChatHeads.HeroesQuest")(PAGE, (player) => quest.isComplete(player));
 
   /** The treasure room's chest (shutcandlechest / opencandlechest); Chests.plugin.js opens and shuts it. */
   const CANDLESTICK_CHEST_OPEN = CacheDefinitions.getLocId("opencandlechest");
@@ -1166,6 +1167,7 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("npc-dialogue:action", receiveGripKey);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setHead);
   api.onNpcInteraction("Gerrant", { "Talk-to": handleGerrant });
   api.onNpcInteraction("Katrine", { "Talk-to": replaceArmband });
   api.onItemOnItem(handleSlimeOnPotion);

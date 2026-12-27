@@ -706,3 +706,109 @@ test("a raw lava eel has no Cook in the pack, and is cooked on a range (41b t999
   assert.deepEqual([count(f, I.LAVA_EEL), xp() - before], [1, 30]);
   assert.ok(f.messages.some((m) => m.text === "You successfully cook a lava eel."));
 });
+
+/** The chat animation, speaker and words of every chatbox of the recorded talks, in order, read off the recordings' own packets. */
+const RECORDED_TALKS = {
+  "2f8 t152-182": ["ACHIETTIES", 0, [], ["Yes.", "I'll start looking for all those things then."], [
+    [588, "npc", "Greetings. Welcome to the Heroes' Guild."],
+    [589, "npc", "Only the greatest heroes of this land may gain entrance to this guild."],
+    [554, "player", "I'm a hero. May I apply to join?"],
+    [590, "npc", "Well, you seem to meet our initial requirements, so you may now begin the tasks to earn membership in the Heroes' Guild."],
+    [590, "npc", "The three items required for entrance are: An Entranan Firebird feather, a Master Thieves' armband, and a cooked Lava Eel."],
+    [588, "player", "I'll start looking for all those things then."],
+    [588, "npc", "Good luck with that."],
+  ]],
+  "138 t223-244": ["STRAVEN", 1, [], [], [
+    [555, "player", "How would I go about getting a Master Thief armband?"],
+    [588, "npc", "Ooh... tricky stuff. Took me YEARS to get that rank."],
+    [591, "npc", "Well, what some of the more aspiring thieves in our gang are working on right now is to steal some very valuable candlesticks from Scarface Pete - the pirate leader on Karamja."],
+    [589, "npc", "His security is excellent, and the target very valuable so that might be enough to get you the rank."],
+    [589, "npc", "Go talk to our man Alfonse, the waiter in the Shrimp and Parrot."],
+    [588, "npc", "Use the secret word 'gherkin' to show you're one of us."],
+  ]],
+  "138 t366-377": ["ALFONSE", 2, [], ["Do you sell Gherkins?"], [
+    [589, "npc", "Welcome to the Shrimp and Parrot. Would you like to order, sir?"],
+    [554, "player", "Do you sell Gherkins?"],
+    [568, "npc", "Hmmmm Gherkins eh? Ask Charlie the cook, round the back. He may have some 'gherkins' for you!"],
+  ]],
+  "138 t441-487": ["CHARLIE", 3, [], ["I'm looking for a gherkin...", "I want to steal Scarface Pete's candlesticks."], [
+    [614, "npc", "Hey! What are you doing back here?"],
+    [588, "player", "I'm looking for a gherkin..."],
+    [568, "npc", "Aaaaaah... a fellow Phoenix! So, tell me compadre... what brings you to sunny Brimhaven?"],
+    [588, "player", "I want to steal Scarface Pete's candlesticks."],
+    [591, "npc", "Ah yes, of course. The candlesticks. Well, I have to be honest with you compadre, we haven't made much progress in that task ourselves so far. We can however offer"],
+    [591, "npc", "a little assistance. The setting up of this restaurant was the start of things; we have a secret door out the back of here that leads through the back of Mr Olbors' garden."],
+    [591, "npc", "Now, at the other side of Mr Olbors' garden, is an old side entrance to Scarface Pete's mansion. It seems to have been blocked off from the rest of the mansion some years ago"],
+    [591, "npc", "and we can't seem to find a way through. We're positive this is the key to entering the house undetected however, and I promise to let you know if we find anything there."],
+    [554, "player", "Mind if I check it out for myself?"],
+    [568, "npc", "Not at all! The more minds we have working on the problem, the quicker we get that loot!"],
+  ]],
+  "138 t738-760": ["STRAVEN", 5, ["PETES_CANDLESTICK"], [], [
+    [567, "player", "I have retrieved a candlestick!"],
+    [589, "npc", "Hmmm. Not bad, not bad. Let's see it, make sure it's genuine."],
+    [554, "player", "So is this enough to get me a Master Thief armband?"],
+    [588, "npc", "Hmm..."],
+    [588, "npc", "I dunno..."],
+    [589, "npc", "Aww, go on then. I suppose I'm in a generous mood today."],
+  ]],
+  "41b t567-593": ["GERRANT", 1, [], ["I want to find out how to catch a lava eel."], [
+    [589, "npc", "Welcome! You can buy fishing equipment at my store. We'll also buy anything you catch off you."],
+    [588, "player", "I want to find out how to catch a lava eel."],
+    [557, "npc", "Lava eels eh? That's a tricky one that is, you'll need a lava-proof fishing line. The method for making this would be to take an ordinary fishing rod, and then cover it with the fire-proof Blamish Oil."],
+    [590, "npc", "You know... thinking about it... I may have a jar of Blamish Slime around here somewhere... Now where did I put it?"],
+    [569, "npc", "Aha! Here it is! Take this slime, mix it with some Harralander and water and you'll have the Blamish Oil you need for treating your fishing rod."],
+  ]],
+  "41b t1900-1923": ["ACHIETTIES", 6, ["FIRE_FEATHER", "LAVA_EEL", "THIEVES_ARMBAND"], [], [
+    [588, "npc", "Greetings. Welcome to the Heroes' Guild."],
+    [588, "npc", "How goes thy quest adventurer?"],
+    [567, "player", "I have all the required items."],
+    [590, "npc", "I see that you have. Well done; Now, to complete the quest, and gain entry to the Heroes' Guild in your final task all that you have to do is..."],
+    [571, "player", "W-what? What do you mean? There's MORE???"],
+    [590, "npc", "I'm sorry, I was just having a little fun with you. Just a little Heroes' Guild humour there. What I really meant was"],
+    [569, "npc", "Congratulations! You have completed the Heroes' Guild entry requirements! You will find the door now open for you! Enter, Hero! And take this reward!"],
+  ]],
+};
+/** Plays a talk; the animation, speaker and words of each chatbox sent, in order. */
+async function headsOf(f, npc, picks = []) {
+  const sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation, sent = [];
+  sender.sendInterfaceAnimation = function (widget, id) {
+    if ([217, 231].includes(widget >>> 16)) sent.push([id, widget >>> 16 === 217 ? "player" : "npc"]);
+    return animate.call(this, widget, id);
+  };
+  const said = await h.converse(f, () => h.talk(f, npc), picks);
+  sender.sendInterfaceAnimation = animate;
+  const lines = said.filter((line) => !line.startsWith("MENU") && !/^(Item)?Statement/.test(line)).map((line) => line.slice(line.indexOf(": ") + 2));
+  assert.equal(sent.length, lines.length);
+  return sent.map((head, i) => [...head, lines[i]]);
+}
+
+for (const [ticks, [who, stage, items, picks, heads]] of Object.entries(RECORDED_TALKS)) {
+  test(`the heads of ${who}'s talk (${ticks})`, async (t) => {
+    const f = actor(t, { at: beside(NPC[who]), stage, items: items.map((name) => I[name]) });
+    assert.deepEqual(await headsOf(f, h.spawn(f, ...NPC[who]), picks), heads);
+  });
+}
+
+test("the table of heads holds every recorded line, each by its speaker, and no other", () => {
+  const { $comment, ...table } = require("../plugins/quests/data/heroes-quest-chatheads.json");
+  const recorded = {};
+  for (const [who, , , , heads] of Object.values(RECORDED_TALKS)) {
+    const met = core.NpcDefinition.forId(NPC[who][0]).getName();
+    recorded[met] ??= { npc: {}, player: {} };
+    for (const [animation, speaker, words] of heads) recorded[met][speaker][words] = animation;
+  }
+  assert.deepEqual(table, recorded);
+  assert.equal(Object.values(table).flatMap(({ npc, player }) => [...Object.keys(npc), ...Object.keys(player)]).length, 43);
+});
+
+test("no recorded head for another person who says the words, nor for any talk once the quest is done", async (t) => {
+  const DEFAULT = 589;
+  for (const stage of [0, 1, 2, 5, 6, 15]) {
+    const f = actor(t, { at: beside(NPC.CHARLIE), stage });
+    const heads = await headsOf(f, h.spawn(f, ...NPC.CHARLIE));
+    assert.ok(heads.length > 0);
+    assert.ok(heads.every(([id]) => id === DEFAULT), `Charlie at stage ${stage}: ${JSON.stringify(heads)}`);
+  }
+  const f = actor(t, { at: beside(NPC.ACHIETTIES), stage: 15 });
+  assert.deepEqual(await headsOf(f, h.spawn(f, ...NPC.ACHIETTIES)), [[DEFAULT, "npc", "Greetings. Welcome to the Heroes' Guild."]]);
+});

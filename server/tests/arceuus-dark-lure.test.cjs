@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/arceuus-dark-lure.test.cjs
 // Dark Lure's refusals: a second cast within its cooldown, with the line live sends (rsprox 227/00137, 227/00519, 227/01791),
-// and one on a monster it is still active on (Wiki, Dark Lure), with live's line while someone else is fighting it (227/00137
-// tick 46). Every plugin loaded, a real Player, real spell packets.
+// and one on a monster it is still active on (Wiki, Dark Lure), after whatever the combat check itself refuses, such as a
+// monster someone else is fighting (227/00137 tick 46). Every plugin loaded, a real Player, real spell packets.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
@@ -12,18 +12,20 @@ const LURED_UNTIL = "arceuus:dark-lure-until";
 const TOO_SOON = "You can only cast Dark Lure every 10 seconds.";
 const STILL_ACTIVE = "Dark Lure is already active on this target.";
 const FOUGHT = "Someone else is fighting that.";
+const SLAYER_LEVEL = "You need a higher Slayer level to know how to wound this monster.";
+const UNDER_ATTACK = "I'm already under attack.";
 const AT = [3222, 3218, 0];
 
 before(async () => {
   h.key = "a_kingdom_divided";
-  await h.setup([[3222, 3218]], { definitions: true });
+  await h.setup([[3222, 3218], [4059, 4410]], { definitions: true });
   // The spell needs A Kingdom Divided.
   h.PM.createApi("DarkLureTest").onCustomEvent("quest:is-complete", (request) => { request.complete = true; });
 });
 after(h.teardown);
 
-function caster(t) {
-  const f = h.actor(t, { stage: 0, at: AT, done: [], attributes: { "account:onboarded": true } });
+function caster(t, at = AT) {
+  const f = h.actor(t, { stage: 0, at, done: [], attributes: { "account:onboarded": true } });
   const { core } = h, { Skill, ItemIdentifiers: I } = core;
   f.player.setSpellbook(core.MagicSpellbook.ARCEUUS);
   f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99, false).setCurrentLevels(Skill.MAGIC, 99, false);
@@ -36,11 +38,11 @@ function caster(t) {
 }
 const ticks = (count) => { for (let i = 0; i < count; i++) h.core.World.process(); };
 const runes = (f) => f.player.getInventory().getAmount(h.core.ItemIdentifiers.DEATH_RUNE);
-const refusals = (f) => f.messages.map(({ text }) => text).filter((text) => [TOO_SOON, STILL_ACTIVE, FOUGHT].includes(text));
+const refusals = (f) => f.messages.map(({ text }) => text).filter((text) => [TOO_SOON, STILL_ACTIVE, FOUGHT, SLAYER_LEVEL, UNDER_ATTACK].includes(text));
 
-/** A goblin that stands still and does not die. */
-function target(f, x) {
-  const npc = h.spawn(f, h.core.NpcIdentifiers.GOBLIN_2, [x, AT[1] + 3, 0]);
+/** A goblin, or another monster, that does not die. */
+function target(f, x, id = h.core.NpcIdentifiers.GOBLIN_2, y = AT[1] + 3) {
+  const npc = h.spawn(f, id, [x, y, 0]);
   npc.setMaxHitpoints(500);
   npc.setHitpoints(500);
   return npc;
@@ -101,4 +103,58 @@ test("while another player is fighting the lured monster, live's line for that c
   await refusedOnce([FOUGHT]);
   ticks(COOLDOWN); // the first player does nothing more, so the monster is free again
   await refusedOnce([FOUGHT, STILL_ACTIVE]);
+});
+
+/** Casts until the lure lands: it can splash. */
+async function lure(f, npc) {
+  for (let i = 0; i < 30 && !npc.getAttribute(LURED_UNTIL); i++) {
+    if (i > 0) ticks(COOLDOWN);
+    f.player.setHitpoints(99);
+    f.player.getInventory().adds(h.core.ItemIdentifiers.DEATH_RUNE, 1).adds(h.core.ItemIdentifiers.NATURE_RUNE, 1);
+    assert.equal(await cast(f, npc), true);
+    ticks(5);
+  }
+  assert.ok(npc.getAttribute(LURED_UNTIL) > 0, "the lure landed");
+}
+
+test("whatever else stops the attack is said instead, once: another player's tormented demon, a Slayer level, an attacker", async (t) => {
+  const refused = async (who, npc, line) => {
+    const left = runes(who), ends = npc.getAttribute(LURED_UNTIL);
+    assert.equal(await cast(who, npc), false);
+    ticks(3);
+    assert.deepEqual(refusals(who), [line]);
+    assert.deepEqual([runes(who), npc.getAttribute(LURED_UNTIL)], [left, ends], "no runes, and the lure isn't started over");
+  };
+  const { NpcIdentifiers: N } = h.core;
+  // The temple's own rule holds the demon for the first player and says so itself.
+  const holder = caster(t, [4059, 4408, 0]), other = caster(t, [4061, 4408, 0]), demon = target(holder, 4059, N.TORMENTED_DEMON, 4411);
+  ticks(2);
+  await lure(holder, demon);
+  await refused(other, demon, FOUGHT);
+
+  const slayer = caster(t), novice = caster(t), banshee = target(slayer, AT[0], N.BANSHEE);
+  slayer.player.getSkillManager().setMaxLevels(h.core.Skill.SLAYER, 99, false).setCurrentLevels(h.core.Skill.SLAYER, 99, false);
+  await lure(slayer, banshee);
+  ticks(COOLDOWN);
+  await refused(novice, banshee, SLAYER_LEVEL);
+  h.core.World.getNpcs().remove(banshee);
+
+  const first = caster(t), second = caster(t, [AT[0] + 2, AT[1], 0]), lured = target(first, AT[0]), attacker = target(second, AT[0] + 3, N.GOBLIN_2, AT[1] + 1);
+  attacker.getCombat().attack(second.player);
+  ticks(4);
+  await lure(first, lured);
+  await refused(second, lured, UNDER_ATTACK);
+});
+
+test("a caster too far away walks up first, and is refused when the cast is due", async (t) => {
+  const f = caster(t), far = caster(t, [AT[0], AT[1] + 16, 0]), npc = target(f, AT[0]);
+  await lure(f, npc);
+  ticks(COOLDOWN);
+  const left = runes(far), near = () => far.player.getLocation().isWithinDistance(npc.getLocation(), 10);
+  assert.equal(near(), false);
+  assert.equal(await cast(far, npc), false);
+  assert.equal(near(), true, "walked up");
+  ticks(3);
+  assert.deepEqual(refusals(far), [STILL_ACTIVE]);
+  assert.equal(runes(far), left);
 });

@@ -129,7 +129,7 @@ const LEDGE_INTO = 753; // human_into_sidestepl
 const LEDGE_SOUND = 2451;
 const LOG_SOUND = 2470;
 // Recorded in rsprox 241/900138: the wall, ledge, pillars and log pay it two ticks after the last move, and let the player
-// go then (a pillar jump a tick later); a pad pays it a tick after the dive, one tick before the player is let go.
+// go then; a pad pays it a tick after the dive, one tick before the player is let go.
 // The squeeze and a walk off a pillar pay nothing. Not recorded, so none is given: the vines, the gaps and a failed crossing.
 const CROSSING_XP = 5;
 const SQUEEZE_IN = 746; // human_pipesqueeze
@@ -176,9 +176,11 @@ function pillarSteps(to) {
   ];
 }
 
-// A jump onto a pillar pays two ticks after the landing and holds the player one tick more, as padSteps does: jumps
-// are 4 ticks apart however early the next click comes (rsprox 241/900138 ticks 42-62 and 73-97).
-const pillarJumpSteps = (to) => [...pillarSteps(to), { wait: 2 }, { xp: CROSSING_XP }, { wait: 1 }];
+// A jump onto a pillar pays two ticks after the landing and lets the player go then (a walk click on that tick steps on the
+// next one), but the next jump starts no earlier than 4 ticks after the last, whenever it is clicked (rsprox 241/900138 ticks
+// 42-62 and 73-97: a click on the experience tick and one a tick later both jump on the 4th tick). See jumpPillar.
+const PILLAR_JUMP_TICKS = 4;
+const pillarJumpSteps = (to) => [...pillarSteps(to), { wait: 2 }, { xp: CROSSING_XP }];
 
 // ticks 7-16: a step onto the support, then one exact move every 2 ticks facing the wall.
 function wallSteps(from, to, { face }) {
@@ -405,6 +407,9 @@ function attach(api, { hasAccess, entry }) {
     attempt(player, from, route.steps(from, to, loc), route);
   }
 
+  // The tick of each player's last pillar jump (or of the jump now waiting); never saved.
+  const lastPillarJump = new WeakMap();
+
   function jumpPillar({ player, object }) {
     const from = coords(player.getLocation());
     const to = coords(object.getLocation());
@@ -413,7 +418,11 @@ function attach(api, { hasAccess, entry }) {
       player.sendMessage("You are too far away to jump to that pillar.");
       return;
     }
-    attempt(player, from, pillarJumpSteps(to), { branch: branches.get(to.slice(0, 2).join(",")), keepAnimation: true });
+    const now = api.core.World.getProcessCycle();
+    const wait = Math.max(0, (lastPillarJump.get(player) ?? -Infinity) + PILLAR_JUMP_TICKS - now);
+    lastPillarJump.set(player, now + wait);
+    const jump = pillarJumpSteps(to);
+    attempt(player, from, wait > 0 ? [{ wait }, ...jump] : jump, { branch: branches.get(to.slice(0, 2).join(",")), keepAnimation: true });
   }
 
   function stepOffPillar(event) {

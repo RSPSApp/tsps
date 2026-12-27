@@ -360,28 +360,94 @@ test("each jump from pillar to pillar pays, and stepping off one does not", asyn
   assert.equal(agilityXp(f) - start, 15);
 });
 
-// rsprox 241/900138 ticks 42-62 and 73-97: the jumps are 4 ticks apart however early the next click comes.
-test("clicking the next pillar on every free tick jumps every 4 ticks and pays once per jump", async (t) => {
-  const f = actor(t, [2529, 9140, 1]);
+/**
+ * Plays `count` ticks from a jump onto the pillar at 2530 on tick 1, and does `at[tick]` before each later tick is
+ * processed (`jump` clicks the other pillar, `walk` steps off). In the recording (rsprox 241/900138) the experience
+ * tick is the jump's third: its click, logged that tick, is handled by the server on the next, so here it is made on tick 4.
+ */
+async function pillarTimeline(t, at, count, start = [2529, 9140, 1]) {
+  const f = actor(t, start);
   t.mock.method(Math, "random", () => 0.5);
-  const jumps = [];
-  let xp = agilityXp(f);
-  const paid = [];
-  for (let tick = 1; tick <= 26; tick++) {
+  const jumps = [], steps = [], paid = [];
+  let tile = position(f).join(), xp = agilityXp(f);
+  for (let tick = 1; tick <= count; tick++) {
+    const first = tick === 1 ? "jump" : at[tick];
     const x = position(f)[0];
-    const next = x === 2530 ? 2531 : 2530; // the two pillars, back and forth
-    const before = position(f).join();
-    await click(f, 28759, next, 9140, "Jump-on", 1);
-    if (position(f).join() !== before) jumps.push(tick);
+    if (first === "jump") await click(f, 28759, x === 2530 ? 2531 : 2530, 9140, "Jump-on", 1);
+    else if (first === "walk") await input(f, { type: "move", worldX: x - 1, worldY: 9140, modifierFlags: 0, run: false }, 1);
+    else ticks(1);
+    if (position(f).join() !== tile) (first === "walk" ? steps : jumps).push(tick);
     if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
+    tile = position(f).join();
     xp = agilityXp(f);
   }
-  assert.ok(jumps.length >= 6, `jumps on ticks ${jumps}`);
-  assert.deepEqual(jumps.slice(1).map((tick, i) => tick - jumps[i]), jumps.slice(1).map(() => 4));
-  assert.deepEqual(paid.map(([tick]) => tick), jumps.map(tick => tick + 2).filter(tick => tick <= 26));
+  return { f, jumps, steps, paid };
+}
+
+// rsprox 241/900138 ticks 42-62 and 73-97: the jumps are 4 ticks apart however early the next click comes.
+test("clicking the next pillar on every free tick jumps every 4 ticks and pays once per jump", async (t) => {
+  const every = Object.fromEntries(Array.from({ length: 26 }, (_, i) => [i + 2, "jump"]));
+  const { jumps, paid } = await pillarTimeline(t, every, 26);
+  assert.deepEqual(jumps, [1, 5, 9, 13, 17, 21, 25]);
+  assert.deepEqual(paid.map(([tick]) => tick), [3, 7, 11, 15, 19, 23]);
   assert.ok(paid.every(([, gained]) => gained === 5));
 });
 
+// Recorded: the click logged on the experience tick (56) jumped on 58, as one a tick later (45 -> 46 after 44) does.
+for (const [name, click] of [["on the experience tick", 4], ["a tick later", 5]]) {
+  test(`one click on the next pillar ${name} jumps on the 4th tick after the last jump`, async (t) => {
+    const { jumps, paid } = await pillarTimeline(t, { [click]: "jump" }, 12);
+    assert.deepEqual(jumps, [1, 5]);
+    assert.deepEqual(paid, [[3, 5], [7, 5]]);
+  });
+}
+
+test("a walk off the pillar clicked on the experience tick steps on the next tick, as recorded", async (t) => {
+  const { jumps, steps, paid } = await pillarTimeline(t, { 4: "walk" }, 8);
+  assert.deepEqual(jumps, [1]);
+  assert.deepEqual(steps, [4]);
+  assert.deepEqual(paid, [[3, 5]]);
+});
+
+test("the first jump from the ledge is not delayed", async (t) => {
+  const f = actor(t, [2515, 9135, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28757, 2516, 9135, "Walk-across", 14);
+  assert.deepEqual(position(f), [2520, 9135, 1]);
+  await input(f, { type: "move", worldX: 2529, worldY: 9140, modifierFlags: 0, run: true }, 8);
+  assert.deepEqual(position(f), [2529, 9140, 1]);
+  const before = agilityXp(f);
+  await click(f, 28759, 2530, 9140, "Jump-on", 1);
+  assert.deepEqual(position(f), [2530, 9140, 1]);
+  ticks(2);
+  assert.equal(agilityXp(f) - before, 5);
+});
+
+test("a teleport while the next jump waits cancels it", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 3);
+  const start = agilityXp(f);
+  await click(f, 28759, 2531, 9140, "Jump-on", 1); // on tick 4: waits for tick 5
+  assert.deepEqual(position(f), [2530, 9140, 1]);
+  f.player.moveTo(new h.core.Location(2529, 9140, 1));
+  ticks(8);
+  assert.deepEqual(position(f), [2529, 9140, 1]);
+  assert.equal(agilityXp(f), start);
+});
+
+test("a logout while the next jump waits lands on that pillar and pays once", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 3);
+  const start = agilityXp(f);
+  await click(f, 28759, 2531, 9140, "Jump-on", 1); // on tick 4: waits for tick 5
+  require("../plugins/skills/agility/ObstacleRunner.Agility").completeNow(f.player);
+  assert.deepEqual(position(f), [2531, 9140, 1]);
+  ticks(8);
+  assert.deepEqual(position(f), [2531, 9140, 1]);
+  assert.equal(agilityXp(f) - start, 5);
+});
 test("the jump's pose is not cut off as the player is let go", async (t) => {
   const f = actor(t, [2529, 9140, 1]);
   t.mock.method(Math, "random", () => 0.5);

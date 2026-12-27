@@ -32,8 +32,8 @@ Two animations go with it, both on the monster itself:
   gets there. The client delay is 180 at 708 2464 and 210 at 708 3150, which is 30 for each tile up to
   the last one within one square of them (the 6th and the 7th). Only these two stuns of bubbles are
   recorded, so that rule rests on them. An emerged monster gets no animation at the roll.
-- `fossil_npc_lavabeast_despawn` (7676): 20 ticks after the stun, two before it is bubbles again, in all
-  five recorded stuns (708 2491, 3175, 3184; 709 111; 710 455). Nothing more is sent when it turns back.
+- `fossil_npc_lavabeast_despawn` (7676): two ticks before it is bubbles again, in all five recorded stuns
+  (708 2491, 3175, 3184; 709 111; 710 455). That is 20 ticks after the stun, 21 in the one that lasted 23. Nothing more is sent when it turns back.
 
 The snake is on its Nth tile on tick 2N - 1, and catches a monster whose own (south-west) tile is within
 one square of it. That gives all five recorded stuns:

@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
   h, setup, LUMBRIDGE, RIFT, OWED, LOC, RACK, OTHER_TEXT, AWAY, CLICKS, OTHER_BOXES, OTHER_CONTINUES, WINDOWS, forcedMove, at, near, inside, source, varbit, mounted, visitor, standing,
-  send, climbDown, click, tick, watchTick, watch, assertFree, equipped, box, logout, queuedLogout, each,
+  send, climbDown, click, queueSwing, tick, watchTick, watch, assertFree, equipped, box, logout, queuedLogout, each,
 } = require("./helpers/souls-bane-scenes.cjs");
 
 before(setup);
@@ -80,9 +80,7 @@ function enrage(f) {
   const unicorn = standing(f, 1061)[0];
   f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(RACK.SWORD, 1));
   for (let i = 0; i < 60 && varbit(f, 2036) < 1500; i++) {
-    let damage = 9;
-    const splat = { getDamage: () => damage, setDamage: (value) => { damage = value; } };
-    h.PM.emitCustomEvent("combat:hit-queued", { player: f.player, target: unicorn, hit: { getHits: () => [splat], updateTotalDamage() {}, getTotalDamage: () => damage } });
+    queueSwing(f, unicorn);
   }
 }
 

@@ -107,7 +107,7 @@ const TRIPS = {
   "stronghold from Crash Island": { npc: [1446, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", picks: [/return|kingdom/], to: [2395, 3500, 0] },
   "stronghold from Crash Island, during the quest": { npc: [1446, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", stages: { monkey_madness_i: 6 }, attributes: { "quest.monkey_madness_i.waydar-crash": true }, picks: ["Can you take me back to your kingdom?"], to: [2395, 3500, 0] },
   "Ape Atoll": { npc: [1454, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", picks: [/./], to: [2802, 2707, 0] },
-  "Lithkren": { npc: [8102, 3658, 3849, 0], at: [3659, 3850, 0], op: "Talk-to", stages: { dragon_slayer_ii: 6 }, attributes: { "dragon-slayer-ii:lithkren-rowboat-built": true }, picks: ["I'm ready."], to: [3559, 4004, 0] },
+  "Lithkren": { npc: [8102, 3658, 3849, 0], at: [3659, 3850, 0], op: "Talk-to", stages: { dragon_slayer_ii: 6 }, attributes: { "dragon-slayer-ii:lithkren-rowboat-built": true }, picks: ["I'm ready."], to: [3583, 3973, 0] },
   "Karamja by glider": { npc: [6091, 2464, 3501, 3], at: [2464, 3500, 3], op: "Talk-to", stages: { grand_tree: 80 }, picks: [/^Take me/] },
   "Abyss, one time": { npc: [2581, 3106, 3558, 0], at: [3106, 3557, 0], op: "Talk-to", stages: { temple_of_the_eye: 20 }, items: [EYE_AMULET, WATER], picks: [/./, /./, /./], to: [3040, 4838, 0], random: [1, 2] },
   "Wizards' Tower, one time": { npc: [11436, 3284, 3231, 0], at: [3284, 3230, 0], op: "Talk-to", stages: { temple_of_the_eye: 60 }, items: [INCANTATION], picks: [/^Yes/, /^Yes/], to: [3114, 3169, 0], random: [2, 1] },

@@ -192,7 +192,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_JUDGE_DEAD = 24;
   const STAGE_FULLORE_OUTSIDE = 25;
   const STAGE_ARCHIVE = 30;
-  const STAGE_ARCHIVE_KEY = 32;
   const STAGE_DIARY = 34;
   const STAGE_NOTE = 35;
   const STAGE_NOTE_READ = 36;
@@ -3576,7 +3575,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return [
         "<str>Rose's diary is on display in the Library Historical Archive.</str>",
         "",
-        stage >= STAGE_ARCHIVE_KEY ? "I should use Istoria's key on the display case."
+        held(player, BLUISH_KEY_ITEM_ID) ? "I should use Istoria's key on the display case."
           : "I should pickpocket <col=800000>Istoria</col> for the case key.",
       ];
     }

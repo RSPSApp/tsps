@@ -94,6 +94,15 @@ test("a lost key is stolen again until the case is open, one key at a time", asy
   assert.equal(has(f, KEY), 1, "a key in the bank doesn't open the case, so she has another");
 });
 
+test("the journal sends the player to the case with the key in hand, and to Istoria without it", (t) => {
+  for (const stage of [30, 32]) {
+    for (const [items, next] of [[[KEY], /use Istoria's key on the display case/], [[], /pickpocket .*Istoria/]]) {
+      const f = visitor(t, stage, AT_ISTORIA, items);
+      assert.match(h.quest().buildJournal(f.player, h.quest()).join(" "), next, `stage ${stage}, ${items.length} key`);
+    }
+  }
+});
+
 test("a full inventory leaves the key in her pocket", async (t) => {
   const f = visitor(t, 30, AT_ISTORIA);
   fill(f);

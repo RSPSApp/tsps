@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-27, branch fix/royal-trouble-burnt-diary-book: Read on the burnt diary opens the book \"Armod's Burnt Diary\" (interface 392) instead of 21 chat boxes. The words are the Wiki's Transcript:Burnt diary. The layout follows recording 91 tick 21560 (a Leagues V world; its text matches the Wiki). The cover is alone on page 1, then the entries flow from page to page, as Ghrim's book does in the same recording (tick 19979): each entry is its day, a blank line and its text. Lines are wrapped at 200 pixels in font 497, which reproduces every recorded line break of both books. That makes five spreads, as the Wiki's gallery (pages 1-2 to 9-10) has. Still ours: spreads 2-5 and their blank lines are not recorded, and every entry and the one title show whatever number of pages has been found (what fewer pages show, and the Wiki's other titles, are not recorded). Verification: see PR.",
+  "implementedIn": [
+    "server/tests/royal-trouble-burnt-diary.test.cjs"
+  ]
+}

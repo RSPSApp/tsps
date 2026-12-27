@@ -96,13 +96,12 @@ const TALKS = {
   },
   "the crucible full": async (t) => {
     const lines = await talk(inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED, tutorial: 25 }));
-    return Object.assign(lines.slice(0, 1), { name: lines.name });
+    return Object.assign(lines.slice(0, 3), { name: lines.name });
   },
-  "the crucible full, on to the mould": (t) => talk(inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED, tutorial: 25 })),
   "what a mould is": async (t) => {
     const lines = await talk(inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED, tutorial: 25 }));
     const texts = lines.map(({ text }) => text);
-    return Object.assign(lines.slice(texts.indexOf("What's a mould used for?"), texts.indexOf("Right... I think I'm with you.") + 1), { name: lines.name });
+    return Object.assign(lines.slice(texts.indexOf("What's a mould used for?")), { name: lines.name });
   },
   "the mould checked": (t) => talk(inside(t, MOULD_SET, { bits: REPAIRED | BRIEFED | 16, tutorial: 35 })),
   "the wrong tool": async (t) => {

@@ -626,4 +626,4 @@ module.exports = function registerXarpus(api) {
   Raid.registerRoom("XARPUS", XarpusRoom);
 };
 
-Object.assign(module.exports, { passedOver, XarpusRoom, QUADRANTS, EXHUMED, ringTiles });
+Object.assign(module.exports, { passedOver, XarpusRoom, NPC, SPAWN, OBJECT, ARENA, CENTRE, GRAPHIC, COUNTER, QUADRANTS, EXHUMED, ringTiles });

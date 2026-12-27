@@ -12811,6 +12811,134 @@
                 "prayer_augury_unlocked": 1
               }
             }
+          },
+          {
+            "params": {
+              "boss": "theatre-of-blood",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "ranged": 99,
+                "magic": 99,
+                "agility": 80
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Torva full helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                {
+                  "item": "Dragon arrow(p++)",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 20000
+                  }
+                },
+                "Dual macuahuitl",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Necklace of anguish",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow(p++)",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "tob:met-stranger": true,
+                "tob:used-notice-board": true,
+                "tob:default-party-mode": "normal",
+                "tob:death-warning": true,
+                "tob:no-crystal-prompt": true,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "6573": 1
+              }
+            }
           }
         ]
       }

@@ -44,9 +44,26 @@ function specialRecord(core, special, weaponId) {
   });
 }
 
+const firedAs = new WeakMap();
+
+/** What fires as each ammunition, by RangedData's own lookup: the arrow itself, and its poisoned, lit and seeking kind. */
+function itemsFiredAs(core, ammunition) {
+  if (!firedAs.has(core)) {
+    const items = new Map();
+    const count = core.CacheDefinitions.getCounts?.().items ?? 0;
+    for (let id = 0; id < count; id++) {
+      const fired = core.Ammunition.getForItem(id);
+      if (!fired || core.ItemDefinition.forId(id)?.getEquipmentType?.()?.getSlot?.() !== core.Equipment.AMMUNITION_SLOT) continue;
+      items.set(fired, [...(items.get(fired) ?? []), id]);
+    }
+    firedAs.set(core, items);
+  }
+  return firedAs.get(core).get(ammunition) ?? [];
+}
+
 /**
- * A ranged weapon as the wiki describes it: `ammo`, the distinct ids of the ammunition it fires (RangedData, the table ranged combat
- * fires from; empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes); `distance` and `longRange`,
+ * A ranged weapon as the wiki describes it: `ammo`, the distinct ids of the ammunition it fires, the
+ * poisoned kinds too (RangedData, the table ranged combat fires from; empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes); `distance` and `longRange`,
  * its attack range in tiles on the other styles and on Longrange, as combat works it out for the wielder (WeaponProfiles: the
  * item's profile, the cache's attack range, its weapon type; Longrange adds 2, capped at 10, only for a weapon that has a Longrange
  * style: a salamander reaches 1 on every style). Null for an item that is not one, and for an id that cannot be wielded (a noted
@@ -61,7 +78,7 @@ function rangedRecord(core, itemId) {
   const distance = core.WeaponProfiles.itemAttackDistance(itemId, weaponInterface, 6);
   return Object.freeze({
     // Several RangedWeapon entries share a bolt list (the dragon-tier crossbows), so an id can repeat: each is listed once.
-    ammo: Object.freeze([...new Set((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id)))]),
+    ammo: Object.freeze([...new Set((weapon.getAmmunitionData?.() ?? []).flatMap((ammo) => [ammo.getItemId(), ...itemsFiredAs(core, ammo)]).filter((id) => Number.isInteger(id)))]),
     selfAmmo: Boolean(core.RangedWeapon.getSelfAmmo?.(itemId)),
     distance,
     longRange: core.WeaponProfiles.itemLongRangeDistance(itemId, weaponInterface, distance),

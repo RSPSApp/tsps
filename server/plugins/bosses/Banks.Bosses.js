@@ -36,4 +36,5 @@ module.exports = Object.freeze({
   SHANTAY_PASS: [3308, 3120, 0],
   TAL_TEKLAN: [1244, 3120, 0],
   VARROCK_EAST: [3253, 3420, 0],
+  VER_SINHAZA: [3650, 3209, 0],
 });

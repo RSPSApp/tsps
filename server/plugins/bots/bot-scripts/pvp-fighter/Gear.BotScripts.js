@@ -129,6 +129,20 @@ function equipStyleGear(sdk, style) {
   return changed;
 }
 
+/** Whether what a weapon fires is worn beside it: a thrown one is its own ammunition, and a blowpipe is loaded with its darts. */
+const firesFromSlot = (def) => !!def.ranged && !def.ranged.selfAmmo && def.weaponInterface !== "BLOWPIPE";
+
+/** The weapons in the bag it can fight with in a style, a powered staff for magic; not one with nothing to fire. */
+function weaponsFor(sdk, style) {
+  const me = self(sdk);
+  const carried = [...sdk.client.read.inventory(me), ...sdk.client.read.equipment(me)].map((entry) => entry?.id);
+  return sdk.client.read.inventory(me).map((entry) => item(sdk, entry?.id)).filter((def) => {
+    if ((def?.weaponInterface === "POWERED_STAFF" ? "magic" : styleOfInterface(def?.weaponInterface)) !== style) return false;
+    const ammo = firesFromSlot(def) ? def.ranged.ammo ?? [] : [];
+    return (!ammo.length || ammo.some((id) => carried.includes(id))) && sdk.client.queries.canWear(me, def.id);
+  });
+}
+
 /**
  * A weapon in the bag to fight with in place of the one it holds (a staff out of runes, a melee weapon out of reach): `{ id, style }`,
  * one that is not a special attack weapon first; not another staff, one it cannot wield or one with nothing to fire. Null with none.
@@ -140,7 +154,7 @@ function otherWeapon(sdk, combat = null, styles = ["melee", "ranged"]) {
     const def = item(sdk, entry?.id);
     const style = styleOfInterface(def?.weaponInterface);
     if (!styles.includes(style)) return null;
-    const ammo = def.ranged && !def.ranged.selfAmmo ? def.ranged.ammo ?? [] : null;
+    const ammo = firesFromSlot(def) ? def.ranged.ammo ?? [] : null;
     if (ammo?.length && !ammo.some((id) => carried.includes(id))) return null;
     return sdk.client.queries.canWear(me, entry.id) ? { id: entry.id, style } : null;
   }).filter(Boolean);
@@ -203,6 +217,6 @@ function rememberMainWeapon(sdk, state, combat) {
 }
 
 module.exports = {
-  combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, otherWeapon, offensiveSpell,
+  combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, weaponsFor, otherWeapon, offensiveSpell,
   specWeaponCarried, heavyWeaponCarried, draw, rememberMainWeapon, BOW_INTERFACES, CROSSBOW_INTERFACES, RANGED_INTERFACES, STAFF_INTERFACES,
 };

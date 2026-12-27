@@ -70,7 +70,7 @@ async function relog(t, { player }) {
   connection.enterWorld(0, 0);
   const f = { t, player: connection.player, connection, tick: 0, said: [], calls: [], messages: [] };
   t.after(() => World.removeNow(f.player));
-  assert.notEqual(f.player, player);
+  assert.equal(f.player === player, false);
   f.player.needsPlacement = false;
   world(f, 3);
   return f;
@@ -357,7 +357,7 @@ async function typeEvery(f, what) {
     }
   }
   // Those of worlds with other plugins or events on.
-  for (const base of ["presets", "kits", "bestiary", "grid", "rares"]) {
+  for (const base of ["shops", "presets", "kits", "bestiary", "grid", "rares"]) {
     const told = f.messages.length;
     assert.ok(h.PM.emitCommand({ player: f.player, raw: `::${base}`, base, parts: [base], handled: false }), `${what}, ::${base}`);
     assert.equal(f.messages.length, told, `${what}, ::${base} does nothing`);

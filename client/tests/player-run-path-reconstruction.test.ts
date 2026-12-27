@@ -502,6 +502,7 @@ function checkFreeMovement() {
         for (let i = 0; i < 8; i++) tick();
         assert.deepEqual([ecs.getX(index), ecs.getY(index)], frozen, "server mobility restrictions stop sub-tile movement too");
         mobile = true;
+        for (let i = 0; i < 3; i++) tick();
         // The key stays down through a scene: the client hears of the hold a round trip after it, and stands still from then on.
         const ROUND_TRIP = 5, onTheWay: any[][] = [], steps: number[] = [];
         heldByScene = delayReplies = true;

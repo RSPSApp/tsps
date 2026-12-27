@@ -165,15 +165,21 @@ const INVENTORY = 149, WORN_ITEMS = 387, FIRST_WORN_SLOT = 15;
  * clan pages, grouping). The other tabs' buttons, among them the settings' sliders and switches, close nothing.
  */
 const CHAT_CLOSING_TABS = new Set([149, 387, 541, 77, 218, 216, 399, 712, 259, 109, 7, 701, 702, 76]);
-/** Where the channels tab, and a Group Ironman's, mounts what stands in for one of those pages, such as a raid's party. */
-const CHANNEL_PAGES = [(707 << 16) | 7, (727 << 16) | 8];
+/**
+ * Where the journal, the channels tab and a Group Ironman's mount the page they show. Whatever stands there is held: also a page that only
+ * some players or worlds have, such as Adventure Paths, a league's panel or a raid's party.
+ */
+const SIDE_PAGES = [(629 << 16) | 43, (707 << 16) | 7, (727 << 16) | 8];
 /**
  * Buttons beside those tabs that do the same: All Settings and the bonds, the minimap's orbs, which each client layout has its own of, and, in
  * windows that can be up from before, a skill guide's View-journal, the adviser's quest, the log's Combat Achievements and three crosses.
  */
 const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
   "cr_ui:quests_journal_buttons", "collection:combat_achievements", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
-  ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops"].map((name) => `${orbs}:${name}`))];
+  ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops"].map((name) => `${orbs}:${name}`)),
+  "orbs:triggers"]; // the grid's orb on a Grid Master world
+/** The journal's button for Adventure Paths shows their page; its other option, Disable, asks a question in the line's place. */
+const PATHS_BUTTON = "side_journal:adventurepath_list", SHOW_PAGE_OP = 1;
 /**
  * What a player can type that asks something in the line's place, after which the scene doesn't go on, or opens a window over it.
  * Not `::home`: where a scene lets it, which few do, it is a way out for a player who wants to leave.
@@ -203,9 +209,9 @@ function holdSceneClicks(api, inScene, died = null) {
   function closesChat(player, widgetId, option) {
     const groupId = widgetId >>> 16;
     if (option === EXAMINE_OP && (groupId === INVENTORY || (groupId === WORN_ITEMS && (widgetId & 0xffff) >= FIRST_WORN_SLOT))) return false;
-    const sender = player.getPacketSender();
-    return CHAT_CLOSING_TABS.has(groupId) || CHANNEL_PAGES.some((page) => sender.getSubInterfaceAt?.(page)?.groupId === groupId)
-      || CHAT_CLOSING_BUTTONS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId);
+    const sender = player.getPacketSender(), is = (name) => api.core.CacheDefinitions.getComponentId(name) === widgetId;
+    return CHAT_CLOSING_TABS.has(groupId) || SIDE_PAGES.some((page) => sender.getSubInterfaceAt?.(page)?.groupId === groupId)
+      || CHAT_CLOSING_BUTTONS.some(is) || (is(PATHS_BUTTON) && option !== SHOW_PAGE_OP);
   }
   function holdButtons(event) {
     const { type, widgetId, buttonNum } = event?.packet ?? {};

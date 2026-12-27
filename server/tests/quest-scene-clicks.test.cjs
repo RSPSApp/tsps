@@ -416,3 +416,71 @@ test("The Hand in the Sand: Escape at the bell does not keep Zavistic's next lin
   await send(f, CLICKS.Escape());
   assert.equal(h.shown(f), null, "and can be closed again");
 });
+
+// ---- The side panels of every kind of world ---------------------------------------------------------------------------------------
+
+const JOURNAL = 629, ORBS = [160, 895, 897, 898], TABS = [JOURNAL, 116, 162, 182, 239, 320, 429, 593, 707, 727];
+/** Where the journal, the channels tab and a Group Ironman's show their page, and the middle of the screen. */
+const PAGES = [(JOURNAL << 16) | 43, (707 << 16) | 7, (727 << 16) | 8], MIDDLE = (161 << 16) | 16;
+/** What still opens over a scene, with a cross of its own that works there: the skill guide, the world map, the Activity Adviser and the report window. */
+const OWN_CROSS = [860, 595, 372, 875];
+/** What such a button may bring up beside the line: friends and ignore, the house's options, the orbs, the XP tracker, the notices. */
+const SIDE = [429, 432, 370, 160, 729, 660];
+const WORLDS = {
+  "an ordinary world, a new player's Adventure Paths": { attributes: { "tutorial-island:experience": "new", "tutorial-island:progress": 1000 }, page: 644, tabs: TABS },
+  "a world with the custom character summary": { plugin: ["interface/CustomCharacterSummary", { plugins: { CustomCharacterSummary: true } }], page: 30015 },
+  "Shattered Relics": { profile: "league", attributes: { "league:type": 3 }, page: 736 },
+  "Raging Echoes": { profile: "league", attributes: { "league:type": 5 }, page: 656 },
+  "Demonic Pacts": { profile: "league", attributes: { "league:type": 6 }, page: 656 },
+  "a Grid Master world": { plugin: ["modes/GridMaster", { pluginConfig: { "GridMaster:enabled": true } }], profile: "gridmaster" },
+};
+for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb takes a line away or opens a window over it: ${name}`, async (t) => {
+  const { CacheDefinitions, WorldDefinition, World } = h.core, scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");
+  if (world.plugin) {
+    const [file, config] = world.plugin, read = WorldDefinition.readWorldConfig(), plugin = require(`../plugins/${file}.plugin`);
+    t.mock.method(WorldDefinition, "readWorldConfig", () => ({ ...read, plugins: { ...read?.plugins, ...config.plugins } }));
+    const setting = h.PM.getPluginConfig.bind(h.PM);
+    t.mock.method(h.PM, "getPluginConfig", (key, fallback) => config.pluginConfig?.[key] ?? setting(key, fallback));
+    plugin.register(h.PM.createApi(plugin.name));
+  }
+  const parts = new Map([...CacheDefinitions.getGamevals().allInterfaces()].map(([group, { components }]) => [group, Math.max(...components.keys()) + 1]));
+  const over = [], seen = new Map(), queue = [...(world.tabs ?? [JOURNAL]), ...ORBS];
+  let f, page = null;
+  async function anew() {
+    if (f) World.removeNow(f.player);
+    f = await begin(t, { ...scene, attributes: { ...world.attributes, "gridmaster:tutorial": { stage: 4, kitDelivered: true } }, start: () => {} });
+    if (world.profile) f.player.setProfile(world.profile);
+    await scene.start(f);
+    for (let i = 0; i < 100 && !(inScene(f) && waiting(f)); i++) await step(f, scene);
+    assert.ok(inScene(f) && waiting(f), "a line that the scene waits on");
+    if (page) show(...page);
+  }
+  const sender = () => f.player.getPacketSender();
+  /** The page stands where its stone puts it: the client has no buttons of a page that isn't up. */
+  function show(group, target) {
+    page = [group, target];
+    sender().sendSubInterface(target, group);
+    if (target === PAGES[0]) api.emitCustomEvent("side-journal:mounted", { player: f.player, groupId: group, tabIndex: 0 });
+  }
+  await anew();
+  for (const group of queue) {
+    if (seen.has(group)) show(group, seen.get(group));
+    for (let child = 0; child < (parts.get(group) ?? 60); child++) for (const op of [1, 2, 3, 4, 10, 0]) for (const slot of op ? [-1, 0, 1, 2, 3, 4, 5, 6, 7] : [-1, 0]) {
+      const line = f.player.getDialogueManager().getCurrent(), open = new Set(sender().subInterfaceTargets.keys());
+      // Option 0 is a click that the cache's own script sends.
+      await send(f, op ? widget(group, child, op, { slot }) : { type: "local_trigger", widgetId: (group << 16) | child, childIndex: slot, itemId: -1, opcodeParam: 0, argsData: Buffer.alloc(0) });
+      for (const target of PAGES) {
+        const brought = sender().getSubInterfaceAt(target)?.groupId;
+        if (brought === undefined || queue.includes(brought)) continue;
+        seen.set(brought, target);
+        queue.push(brought);
+      }
+      const fresh = [...sender().subInterfaceTargets.keys()].filter((id) => !open.has(id) && !seen.has(id) && !SIDE.includes(id) && !OWN_CROSS.includes(id));
+      if (f.player.getDialogueManager().getCurrent() === line && h.shown(f)?.who !== "menu" && sender().getSubInterfaceAt(MIDDLE) === undefined && !fresh.length) continue;
+      over.push(`${group}:${child} option ${op} slot ${slot} [${fresh}]`);
+      await anew();
+    }
+  }
+  assert.deepEqual(over, []);
+  if (world.page) assert.ok(seen.has(world.page), "its own page was up");
+});

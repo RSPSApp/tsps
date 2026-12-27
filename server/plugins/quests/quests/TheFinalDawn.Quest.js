@@ -687,6 +687,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FINAL_RANUL_VARBIT = 16696; // vmq4_final_chamber_ranul_inspect
   const FINAL_TABLET_VARBIT = 16697; // vmq4_final_chamber_tablet_inspect
   const FINAL_DOOR_VARBIT = 16717; // vmq4_final_chamber_door_inspect
+  // Set as the first Sun Chamber talk's last line shows (1162 tick 9986, 3128 tick 3285).
+  const SUN_INTRO_VARBIT = 16706; // vmq4_itzla_puzzle_initial_chat
+  const BETWEEN_CHAMBERS_TALK = "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers";
+  // Live's last line of that talk (1162 tick 9986, 3128 tick 3285); the Wiki's ends "Let's have a look around...".
+  const SUN_INTRO_LAST_LINE = {
+    type: "line",
+    speaker: "Prince Itzla Arkan",
+    text: "Anyway, there hasn't been any sign of Metzli or Furia, but they must have come this way. I wonder if this room might play a role in finding a way forward...",
+    speaker_ids: [SUN_PUZZLE_ITZLA_ID],
+  };
+  const SUN_INTRO_HEADS = [568, 576, 570, 569]; // chathap2, chatcon2, chathap4, chathap3 (1162 ticks 9982-9986)
   const SERVIUS_DOWNSTAIRS_VARBIT = 16668; // vmq4_servius_palace_vis: 1 shows him on the palace's ground floor (14054)
   const WAVE_ATTRIBUTE = "the-final-dawn:wave";
   const SAFEHOUSE_ATTRIBUTE = "quest.the_final_dawn.safehouse-talked";
@@ -704,6 +715,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BIT_HOLE_SEEN = 1 << 9;
   const BIT_DOOR = 1 << 10;
   const BIT_SUN_STATUE_READ = 1 << 11;
+  const BIT_SUN_INTRO = 1 << 12;
   const EXPLORE_BITS = BIT_TABLET_ONE | BIT_TABLET_TWO | BIT_RALOS | BIT_RANUL | BIT_DOOR;
 
   // Condition step ids (page "The Final Dawn").
@@ -1251,6 +1263,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     sender.sendVarbit(FINAL_RANUL_VARBIT, flags & BIT_RANUL ? 1 : 0);
     sender.sendVarbit(FINAL_TABLET_VARBIT, flags & BIT_TABLET_ONE ? 1 : 0);
     sender.sendVarbit(FINAL_DOOR_VARBIT, flags & BIT_DOOR ? 1 : 0);
+    sender.sendVarbit(SUN_INTRO_VARBIT, hasBit(player, BIT_SUN_INTRO) ? 1 : 0);
     sender.sendVarbit(LIFT_ACTIVATED_VARBIT, liftActivated(player) ? 1 : 0);
   }
 
@@ -1426,7 +1439,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     const stage = quest.getStage(player);
     if (stage === STAGE_CAVERN && inSunRoom(player)) {
-      play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla");
+      play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla",
+        hasBit(player, BIT_SUN_INTRO) ? undefined : (steps) => [...sunChamberIntro(), ...steps.filter((step) => step.type === "choice")]);
       return true;
     }
     if (stage >= STAGE_ENNIUS && stage <= STAGE_LOWER_CRYPT) {
@@ -1434,7 +1448,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage === STAGE_CAVERN || stage === STAGE_PUZZLES_DONE) {
-      play(player, npcId, "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers");
+      play(player, npcId, BETWEEN_CHAMBERS_TALK);
       return true;
     }
     if (stage === STAGE_METZLI_DEAD) {
@@ -1456,6 +1470,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     return false;
+  }
+
+  /**
+   * The first talk in the Sun Chamber (1162 ticks 9982-9987, 3128 ticks 3279-3286, both at stage 55): the Wiki's
+   * between-chambers opening, ending on live's own last line, then straight to the chamber's menu, with the captured
+   * heads. The Wiki's "This room is fascinating..." is left for the talks after it (neither capture has one).
+   */
+  function sunChamberIntro() {
+    const opening = loadTranscripts(api)[PAGE].variants[BETWEEN_CHAMBERS_TALK].slice(0, 3);
+    return [...opening, SUN_INTRO_LAST_LINE].map((step, index) => ({ ...step, expression: SUN_INTRO_HEADS[index] }));
   }
 
   /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
@@ -3666,6 +3690,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
+    if (line === SUN_INTRO_LAST_LINE.text && quest.getStage(player) === STAGE_CAVERN) {
+      setBit(player, BIT_SUN_INTRO);
+      player.getPacketSender().sendVarbit(SUN_INTRO_VARBIT, 1);
+    }
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
       setStage(player, STAGE_ARCHIVE);
     }

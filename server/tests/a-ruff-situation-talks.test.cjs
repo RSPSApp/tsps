@@ -107,6 +107,26 @@ test("a click elsewhere at a talk's first two lines either leaves it up, to go o
   assert.deepEqual(closes, { "a one-tile walk": true, Escape: true, "the run orb": true, "an emote": true, "a side tab": false, "a logout": true });
 });
 
+test("each thing in the den is a box, and marked as the second box shows", async (t) => {
+  const f = actor(t, { stage: 25, at: X.DEN });
+  for (const [id, tile, flag, first, second] of [
+    [62489, [3195, 3413], 15893, "You inspect the crate...", "You notice some chew marks on the corner."],
+    [62486, [3197, 3413], 15891, "You inspect the scraps on the floor...", "They've been ripped up by something with small teeth."],
+    [62483, [3195, 3416], 15890, "You inspect the bed...", "You notice a large indentation and three smaller ones."],
+  ]) {
+    await clickLoc(f, id, tile);
+    assert.equal(text(f), first);
+    tick(f, 10);
+    assert.deepEqual([text(f), varbit(f, flag)], [first, 0], "it waits for its Continue");
+    await goOn(f);
+    assert.deepEqual([text(f), varbit(f, flag)], [second, 1]);
+    assert.equal(h.stage(f), 25);
+    await goOn(f);
+  }
+  assert.equal(h.stage(f), 30);
+  assert.equal(text(f), "I think I'm starting to understand what's got you so upset.");
+});
+
 test("the stuffed dog is made with its recorded sound, and the needle and thread are kept", async (t) => {
   const f = actor(t, { stage: 60, at: X.GOBLINS, items: [I.GRAIN, I.BEAR_FUR, I.NEEDLE, I.THREAD] });
   await combine(f, I.GRAIN, I.BEAR_FUR);

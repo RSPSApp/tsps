@@ -45,6 +45,8 @@ steps until it is mended there.
 a variant neither recording plays has the transcript's words and the default presentation, but a whole sentence of four words or more
 that one of them also has, by the same side.
 
+**The den.** Each thing is one box, and what it shows a second one, which sets its flag (A t2327 to t2360, B t666 to t697).
+
 **Ours, with no public recording:**
 
 - Every way out of a talk but a walk and another click. It ends when its player dies, teleports, is moved or is in a forced move, or when

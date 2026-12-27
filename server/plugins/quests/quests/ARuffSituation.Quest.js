@@ -154,6 +154,8 @@ module.exports = function registerARuffSituationQuest(api) {
   const BIT_CHEWED_BOX = 1 << 1;
   const BIT_BEDDING = 1 << 2;
   const ALL_INSPECTED = BIT_NEWSPAPER | BIT_CHEWED_BOX | BIT_BEDDING;
+  /** The second box of each thing in the den: what it marks as seen. */
+  const FOUND_STEPS = { ST1dCN: BIT_NEWSPAPER, JPuMxr: BIT_CHEWED_BOX, "9QtVrU": BIT_BEDDING };
   const OUTLAW_BITS = new Map([
     [OUTLAW_23_NPC_ID, 1 << 0],
     [OUTLAW_22_NPC_ID, 1 << 1],
@@ -902,43 +904,39 @@ module.exports = function registerARuffSituationQuest(api) {
   // Den objects
   // ==========================================================================
 
-  function inspectDenObject(event, bit) {
+  /** The quest's page, for a talk that goes on into another of its variants. */
+  const transcript = () => require("../QuestRuntime").loadTranscripts(api)[PAGE].variants;
+
+  /** Each thing in the den: a box, and once that is continued what it shows, which is marked then. The third one ends in the talk about it. */
+  function inspectDenObject(event, variant) {
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_DOG || actionKeys.has(player)) return false;
+    if (quest.getStage(player) !== STAGE_DOG) return false;
     event.handled = true;
-    const descriptions = {
-      [BIT_NEWSPAPER]: ["You inspect the scraps on the floor...", "They've been ripped up by something with small teeth.", 4, 15891],
-      [BIT_CHEWED_BOX]: ["You inspect the crate...", "You notice some chew marks on the corner.", 2, 15893],
-      [BIT_BEDDING]: ["You inspect the bed...", "You notice a large indentation and three smaller ones.", 2, 15890],
-    };
-    const [first, second, ticks, flag] = descriptions[bit], key = {};
-    actionKeys.set(player, key); StatementDialogue.send(player, first, false);
-    later(key, ticks, () => {
-      actionKeys.delete(player);
-      const mask = inspectedMask(player) | bit; player.setAttribute(INSPECTED_ATTRIBUTE, mask);
-      player.getPacketSender().sendVarbit(flag, 1);
-      const chain = new DialogueChainBuilder().add(new StatementDialogue(0, second));
-      chain.add(new ActionDialogue(1, { execute: () => {
-        if (mask === ALL_INSPECTED) {
-          setStage(player, STAGE_INSPECTED);
-          startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, "at-the-dog-s-house-after-inspecting-all-three-objects");
-        } else player.getPacketSender().sendInterfaceRemoval();
-      } })); player.getDialogueManager().startDialogues(chain);
-    });
+    say(player, STRAY_DOG_NPC_ID, `at-the-dog-s-house-inspecting-the-${variant}`, { add: [{ type: "play", play: () => {
+      if (inspectedMask(player) !== ALL_INSPECTED || quest.getStage(player) !== STAGE_DOG) return [];
+      setStage(player, STAGE_INSPECTED);
+      const next = "at-the-dog-s-house-after-inspecting-all-three-objects";
+      return recordedSteps(next, transcript()[next]);
+    } }] });
+  }
+
+  function markInspected(player, bit) {
+    player.setAttribute(INSPECTED_ATTRIBUTE, inspectedMask(player) | bit);
+    syncFlags(player);
   }
 
   function inspectNewspaper(event) {
-    return inspectDenObject(event, BIT_NEWSPAPER);
+    return inspectDenObject(event, "torn-newspaper");
   }
 
   function inspectChewedBox(event) {
-    return inspectDenObject(event, BIT_CHEWED_BOX);
+    return inspectDenObject(event, "chewed-box");
   }
 
   function inspectRoughBedding(event) {
     // The placed loc, not its varbit variant: a map laid over Varrock for an event may bring plain beds of its own.
     if ((event.object?.getId() ?? event.objectId) !== api.core.CacheDefinitions.getLocId("dogq_den_bed_multi")) return false;
-    return inspectDenObject(event, BIT_BEDDING);
+    return inspectDenObject(event, "rough-bedding");
   }
 
   // ==========================================================================
@@ -1028,6 +1026,7 @@ module.exports = function registerARuffSituationQuest(api) {
     if (!isQuestPage(event.pages)) return;
     const { player, stepId } = event, scene = scenes.get(player);
     if (event.kind === "message") event.box = { statement: true };
+    if (Object.hasOwn(FOUND_STEPS, stepId)) return markInspected(player, FOUND_STEPS[stepId]);
     switch (stepId) {
       case PUPPY_APPEARS_STEP:
         event.handled = true; scene?.actors.get("puppy")?.forceChat("Yelp!");

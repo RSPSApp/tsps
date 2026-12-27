@@ -214,7 +214,7 @@ function driveRuff(h, p) {
     if (h.quest.getStage(p) === 25) return;
   }
 }
-test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three delayed inspection flags', async () => {
+test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three inspection flags behind their Continue', async () => {
   const h = harness('ARuffSituation'), p = player();
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'gertrudes_cat') event.complete = true; });
   h.namedNpcs.get('Talia')['Talk-to']({ player: p, npcId: 16486 });
@@ -228,9 +228,9 @@ test('Ruff uses native5/10/15/20/25 stages, parent den scenery, and all three de
   assert.deepEqual(h.objects,[]); h.hooks.onPlayerLogin[0]({player:p}); assert.deepEqual(h.objects,[]);
   const { getTemplateRegion } = require('../dist/game/collision/TemplateRegionData');
   assert.deepEqual(getTemplateRegion((49<<8)|53).chunks.flat().filter(o=>[62483,62486,62489].includes(o.id)).map(o=>o.id).sort(),[62483,62486,62489]);
-  h.namedObjects.get('Chewed box').Inspect({player:p,objectId:62489}); assert.notEqual(p.varbits.get(15893),1); h.tick(2); assert.equal(p.varbits.get(15893),1); p.manager.advance();
-  h.namedObjects.get('Torn newspaper').Inspect({player:p,objectId:62486}); h.tick(3); assert.notEqual(p.varbits.get(15891),1); h.tick(1); assert.equal(p.varbits.get(15891),1); p.manager.advance();
-  h.namedObjects.get('Rough bedding').Inspect({player:p,objectId:62483}); h.tick(2); p.manager.advance(); assert.equal(h.quest.getStage(p),30);
+  h.namedObjects.get('Chewed box').Inspect({player:p,objectId:62489}); assert.notEqual(p.varbits.get(15893),1); p.manager.advance(); assert.equal(p.varbits.get(15893),1); p.manager.advance();
+  h.namedObjects.get('Torn newspaper').Inspect({player:p,objectId:62486}); h.tick(6); assert.notEqual(p.varbits.get(15891),1); p.manager.advance(); assert.equal(p.varbits.get(15891),1); p.manager.advance();
+  h.namedObjects.get('Rough bedding').Inspect({player:p,objectId:62483}); p.manager.advance(); p.manager.advance(); assert.equal(h.quest.getStage(p),30);
   assert.equal(p.varbits.get(15890),1); h.continueUntil(p,()=>p.text === "What's wrong? Have you caught their scent?"); assert.equal(h.quest.getStage(p),35);
 });
 

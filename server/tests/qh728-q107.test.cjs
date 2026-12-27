@@ -222,7 +222,7 @@ test('post-quest talk selects the canonical after-Song-of-the-Elves variant for 
     'the ordinary merchant Edmond page is not hijacked');
 });
 
-test('Elena prison chemical: cabinet choice grants the selected liquid and handover consumes it and the acid', () => {
+test('Elena prison chemical: cabinet choice grants the selected liquid and handover consumes it, not the Theatre\'s acid', () => {
   const h = harness();
   const p = makePlayer();
   p.setStage(30); // chapter 2, freeing Elena
@@ -234,7 +234,7 @@ test('Elena prison chemical: cabinet choice grants the selected liquid and hando
   p.items.set(core.ItemIdentifiers.SULPHURIC_ACID, 1);
   h.dispatch('npc-dialogue:action', { player: p, stepId: 'PZ3EOG', kind: 'action' });
   assert.equal(p.amount(core.ItemIdentifiers.CLEAR_LIQUID), 0);
-  assert.equal(p.amount(core.ItemIdentifiers.SULPHURIC_ACID), 0);
+  assert.equal(p.amount(core.ItemIdentifiers.SULPHURIC_ACID), 1, "A Night at the Theatre's item stays");
   assert.equal(p.getAttribute('song-of-the-elves:elena-escape-progress'), 26);
 });
 

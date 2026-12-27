@@ -196,7 +196,6 @@ module.exports = function registerSongOfTheElves(api) {
     [2607,9911,0],[2607,9913,0],[2607,9909,0],
   ];
   const CHEMICALS = [ItemIdentifiers.BLUE_LIQUID, ItemIdentifiers.GREEN_POWDER, ItemIdentifiers.CLEAR_LIQUID, ItemIdentifiers.RED_POWDER];
-  const SULPHURIC_ACID = ItemIdentifiers.SULPHURIC_ACID;
   const ELENA_CABINET = ObjectIdentifiers.CABINET_23; // sote_chemical_cabinet
   /** A game message on the tick of the search (rsprox 242/900272, a normal world, tick 398: before Biohazard). */
   const ELENA_CABINET_NOTHING = "You search the cabinet but find nothing of interest.";
@@ -967,9 +966,11 @@ module.exports = function registerSongOfTheElves(api) {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 24);
         player.getPacketSender().sendVarbit(9016, 24);
       }
+    } else if (event.stepId === "UKZF0V") {
+      event.box = { items: [chemicalShown(player)] }; // rsprox 236/911323, tick 1591; the box for a wrong chemical is ours
     } else if (event.stepId === "PZ3EOG") {
+      event.box = { items: [chemicalShown(player)] }; // tick 1597
       inventory.deleteNumber(ItemIdentifiers.CLEAR_LIQUID, 1);
-      inventory.deleteNumber(SULPHURIC_ACID, 1);
       player.setAttribute(ELENA_ESCAPE_PROGRESS, 26);
       player.getPacketSender().sendVarbit(9016, 26);
     }
@@ -1800,14 +1801,14 @@ module.exports = function registerSongOfTheElves(api) {
     }
     if (npcName === "elena" && currentChapter(player) === 2) {
       if (Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 26) {
-        return startTranscript(api, player, event.npcId, PAGE, "freeing-elena-returning-to-elena", elenaEscapeReminder);
+        return startTranscript(api, player, event.npcId, PAGE, ELENA_HAND_OVER, elenaEscapeReminder);
       }
       const inventory = player.getInventory();
-      const hasChemical = CHEMICALS.some((id) => inventory.getAmount(id) > 0) || inventory.getAmount(SULPHURIC_ACID) > 0;
+      const hasChemical = CHEMICALS.some((id) => inventory.getAmount(id) > 0);
+      if (hasChemical) return startTranscript(api, player, event.npcId, PAGE, ELENA_HAND_OVER, elenaHandOverSteps);
       return startTranscript(api, player, event.npcId, PAGE,
-        hasChemical ? "freeing-elena-returning-to-elena"
-          : Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) >= 22
-            ? "freeing-elena-talking-to-elena-again" : "freeing-elena-talking-to-elena");
+        Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) >= 22
+          ? "freeing-elena-talking-to-elena-again" : "freeing-elena-talking-to-elena");
     }
     if(currentChapter(player)===11 && npcName==="lady tangwen trahaearn" && player.getAttribute(TRAHAEARN_REPAIRED)===true && !(Number(player.getAttribute(PREPARATION_ELDERS))&2))return startTranscript(api,player,event.npcId,PAGE,"preparing-to-enter-prifddinas-finding-lady-trahaearn-repairing-the-exoskeleton",steps=>steps.slice(1));
     if(currentChapter(player)===11 && ["elena","arianwyn","baxtorian","eluned"].includes(npcName))return talkPreparation(event,npcName);
@@ -2118,6 +2119,15 @@ module.exports = function registerSongOfTheElves(api) {
     addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`, event);
   }
 
+  /** A chemical from the cabinet that isn't the acid Elena asked for, if the player holds one. */
+  function wrongChemical(player) {
+    return CHEMICALS.find((id) => id !== ItemIdentifiers.CLEAR_LIQUID && player.getInventory().getAmount(id) > 0);
+  }
+  /** What Elena is shown: a wrong chemical first, as her answer judges it first. */
+  function chemicalShown(player) {
+    return wrongChemical(player) ?? ItemIdentifiers.CLEAR_LIQUID;
+  }
+
   function disguiseCondition(event) {
     if (event.stepId === "H43Lmv") return wearingDisguise(event.player);
     if (event.stepId === "H5jIPU") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) >= 5;
@@ -2126,12 +2136,10 @@ module.exports = function registerSongOfTheElves(api) {
       return event.player.getAttribute(TABARD_PAID) === true || hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
     }
     if (event.stepId === "Ne_wSN") {
-      return event.player.getInventory().getAmount(ItemIdentifiers.CLEAR_LIQUID) > 0 ||
-        event.player.getInventory().getAmount(SULPHURIC_ACID) > 0;
+      // Not A Night at the Theatre's "Sulphuric acid", which is another quest's item.
+      return event.player.getInventory().getAmount(ItemIdentifiers.CLEAR_LIQUID) > 0;
     }
-    if (event.stepId === "IqvKw7") {
-      return CHEMICALS.some((id) => id !== ItemIdentifiers.CLEAR_LIQUID && event.player.getInventory().getAmount(id) > 0);
-    }
+    if (event.stepId === "IqvKw7") return wrongChemical(event.player) !== undefined;
     if (event.stepId === "3T9hP1") {
       return CHEMICALS.every((id) => event.player.getInventory().getAmount(id) === 0);
     }
@@ -4070,6 +4078,24 @@ module.exports = function registerSongOfTheElves(api) {
     }
     return value;
   }
+  const ELENA_HAND_OVER = "freeing-elena-returning-to-elena";
+  const CHATQUIZ1 = 554, CHATHAP1 = 567, CHATHAP2 = 568, CHATNEU1 = 588, CHATANG1 = 614; // chathead animations
+  /** The heads of the hand-over talk (rsprox 236/911323, ticks 1587-1599). Her other answers aren't recorded and keep the default. */
+  const HAND_OVER_HEADS = {
+    "What do you want?": CHATANG1,
+    "It's okay Elena, it's me again.": CHATNEU1,
+    "Ah [player name], thank goodness. How's it going?": CHATQUIZ1,
+    "Is this what you needed?": CHATQUIZ1,
+    "Yes that's it! Hand it over please.": CHATHAP1,
+    "Here you go.": CHATHAP1,
+    "Right, probably best you're not here when I escape. You should head back to my father.": CHATHAP2,
+    "Will do. Good luck Elena. I'll see you soon.": CHATHAP1,
+  };
+  /** Elena's hand-over menu, titled as live (rsprox 236/911323, tick 1594). */
+  function elenaHandOverSteps(steps) {
+    return steps.map((step) => step.id !== "Ne_wSN" ? step : { ...step,
+      steps: step.steps.map((inner) => inner.type === "choice" ? { ...inner, prompt: "Give Elena the chemical?" } : inner) });
+  }
   function elenaEscapeReminder(steps) {
     const correctChemical = steps.find(step => step.id === "Ne_wSN");
     const handover = correctChemical.steps.find(step => step.type === "choice").options.find(option => option.text === "Yes.");
@@ -4078,6 +4104,9 @@ module.exports = function registerSongOfTheElves(api) {
   function finishElenaPrisonLine(event) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 2 || ![PRISON_ELENA_BASE, NpcIdentifiers.ELENA_2, NpcIdentifiers.ELENA_4].includes(event.npcId)) return;
+    if (event.playing?.variant === ELENA_HAND_OVER) {
+      event.expression = HAND_OVER_HEADS[event.step.player ?? event.step.text] ?? event.expression;
+    }
     if (event.text === "Okay, I'll be back soon." && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 20) {
       event.after = () => {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 22);

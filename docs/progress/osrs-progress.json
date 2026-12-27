@@ -60160,7 +60160,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live keeps varp 359 at 10 once the heir is won and moves to 20, 30, 40 and 50 at t1289, t1428, t1577 and t1722; ours moves to 20 as the ring is taken and one step ahead of live up to 50.",
                   "Ours moves the stages of Queen Sigrid's first two talks as they open; live with their last lines (t1289, t1577).",
                   "Live changes the stage with the player's last answer to King Vargas (t1428); ours with the next click, as the heirs' menu opens.",
                   "Stage 60 is sent with Ghrim's line (t1759) but saved with the anthem as the talk closes, so a player who leaves before that is put back to 50: ours (no public recording).",

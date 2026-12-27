@@ -9,7 +9,8 @@
  * support phase and the final ceremony.
  *
  * Stages (varp 359, "misc_quest" in the cache varp dump; the wiki publishes no
- * per-stage values; these are recording 91's, and Quest Helper's
+ * per-stage values; these are those of recordings 91 and rsprox.com f239706f
+ * (rev 243, a normal world, ticks 674 to 2257), and Quest Helper's
  * VarPlayerID.MISC_QUEST steps agree): 10 started (court the chosen heir; once
  * won, varbit 14606 is set, the stage stays 10 and Queen Sigrid is next), 20
  * Sigrid asks for recognition (report to King Vargas), 30 Vargas wants the
@@ -1263,10 +1264,13 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       return;
     }
     if ((isBrand(npcId)) && line.includes("Here's a copy, you can keep it")) {
-      if (!held(player, AWFUL_ANTHEM_ITEM_ID) && !held(player, GOOD_ANTHEM_ITEM_ID)) {
-        player.getInventory().adds(AWFUL_ANTHEM_ITEM_ID, 1);
-      }
-      if (quest.getStage(player) === STAGE_ANTHEM_WANTED) advanceStage(player, STAGE_AWFUL_ANTHEM);
+      // Both come with this line (f239706f 1722).
+      event.before = () => {
+        if (!held(player, AWFUL_ANTHEM_ITEM_ID) && !held(player, GOOD_ANTHEM_ITEM_ID)) {
+          player.getInventory().adds(AWFUL_ANTHEM_ITEM_ID, 1);
+        }
+        if (quest.getStage(player) === STAGE_ANTHEM_WANTED) advanceStage(player, STAGE_AWFUL_ANTHEM);
+      };
       return;
     }
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {

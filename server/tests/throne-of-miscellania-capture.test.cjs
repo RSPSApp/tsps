@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
-  h, AWAY, CLICKS, queuedLogout, each, send, widget, actor, start, begin, answer, step, play, shownStage, varbit, slots, items, progress, TALKS, BIT, UP_TO, AFFECTION, NATIVE_APPROVAL,
+  h, AWAY, CLICKS, queuedLogout, each, send, widget, actor, start, begin, answer, step, play, shownStage, varbit, slots, items, progress, TALKS, MORE_TALKS, BIT, UP_TO, AFFECTION, NATIVE_APPROVAL,
   APPROVAL, AFFECTION_VARBIT, AUDIENCE, TRUSTED, ASTRID, COURT, FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING, IRON_BAR,
   LOBSTER, AWFUL_ANTHEM, GOOD_ANTHEM, TREATY, NIB, PEN,
 } = require("./helpers/throne-of-miscellania.cjs");
@@ -197,6 +197,50 @@ for (const [emote, slot, bits, id, answers] of [
     assert.deepEqual([h.shown(elsewhere), varbit(elsewhere, id)], [null, 0]);
   });
 }
+
+/** f239706f 1068 to 1722: the heir won leaves the stage at 10, and each of these talks moves it on by one step. */
+test("from the heir won to the awful anthem: Sigrid 20, the king 30, Sigrid 40, Brand 50", async (t) => {
+  const f = await begin(t, MORE_TALKS["Sigrid, for peace"]), stages = [];
+  assert.equal(varbit(f, TRUSTED), 1);
+  for (const [name, words] of [
+    ["Sigrid, for peace", "peace"], ["Vargas, her terms", "recogni"], ["Sigrid, the old anthem", "anthem"], ["Brand, a new anthem", "anthem"],
+  ]) {
+    if (stages.length) {
+      f.player.moveTo(new h.core.Location(...MORE_TALKS[name].at));
+      h.ticks(f, 3);
+      await start(f, MORE_TALKS[name]);
+    }
+    const shown = await play(f);
+    assert.ok(shown.some(({ text }) => text.includes(words)), `${name}: ${shown.map(({ text }) => text).join(" / ")}`);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.tick(f);
+    stages.push(h.stage(f));
+  }
+  assert.deepEqual(stages, [20, 30, 40, 50]);
+  assert.equal(has(f, AWFUL_ANTHEM), 1);
+});
+
+const COPY = "Here's a copy, you can keep it";
+/** f239706f 1722: the awful anthem and stage 50 come with Prince Brand's line, not as his talk opens. */
+test("Brand, a new anthem: the anthem and the stage come with his line, and leaving before it gives neither", async (t) => {
+  const talk = MORE_TALKS["Brand, a new anthem"], look = (f) => [h.stage(f), has(f, AWFUL_ANTHEM)];
+  const f = await begin(t, talk), shown = await play(f, look), index = shown.findIndex(({ text }) => text.includes(COPY));
+  assert.ok(index > 0);
+  shown.forEach(({ text, saw }, i) => assert.deepEqual(saw, i < index ? [40, 0] : [50, 1], text));
+  for (let i = 0; i < index; i++) await each(async (t) => {
+    const f = await begin(t, talk);
+    for (let n = 0; n < i; n++) await step(f);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 5);
+    assert.deepEqual(look(f), [40, 0], `left at box ${i + 1}`);
+  });
+});
+
+test("Brand writes a lost copy again at stage 50", async (t) => {
+  const f = await begin(t, { ...MORE_TALKS["Brand, a new anthem"], stage: 50 });
+  await play(f);
+  assert.deepEqual([h.stage(f), has(f, AWFUL_ANTHEM)], [50, 1]);
+});
 
 /** f239706f 2160 and 2257: the change comes with its line. */
 for (const [name, line, given, received, stages] of [

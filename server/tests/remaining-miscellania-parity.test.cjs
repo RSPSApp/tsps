@@ -369,13 +369,13 @@ test('Throne of Miscellania: anthem, treaty, giant pen, support and one completi
   assert.equal(h.quest.getStage(p), 40);
 
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /to-ask-for-a-new-anthem$/);
-  h.line(p, N.PRINCE_BRAND, "Here's a copy, you can keep it!");
+  h.show(p, N.PRINCE_BRAND, "Here's a copy, you can keep it!");
   assert.equal(p.items.get(I.AWFUL_ANTHEM), 1);
   assert.equal(h.quest.getStage(p), 50);
   // A lost copy is written again.
   p.items.set(I.AWFUL_ANTHEM, 0);
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /to-ask-for-a-new-anthem$/);
-  h.line(p, N.PRINCE_BRAND, "Here's a copy, you can keep it!");
+  h.show(p, N.PRINCE_BRAND, "Here's a copy, you can keep it!");
   assert.equal(p.items.get(I.AWFUL_ANTHEM), 1);
   assert.equal(h.quest.getStage(p), 50);
   assert.match(h.variant(N.ADVISOR_GHRIM, p).variant, /with-the-awful-anthem$/);

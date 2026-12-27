@@ -54,8 +54,8 @@ import type { PrivateArea } from "../game/model/areas/impl/PrivateArea";
 
 /** A finished area track fades out into silence. */
 const MUSIC_END_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 20, fadeInDelay: 0, fadeInSpeed: 0 };
-/** An area whose own music is silence fades the last track out (rsprox 227/00563, 228/02189, 234/03284). */
-const SILENT_AREA_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
+/** Silence fades the last song out, in a silent area or from a plugin (rsprox 227/00563, 228/02189, 234/03284, 227/910640). */
+const SILENCE_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
 const NO_TRACKS: readonly number[] = [];
 
 const mapSquare = (tile: Location): number => ((tile.getX() >> 6) << 8) | (tile.getY() >> 6);
@@ -187,7 +187,7 @@ export class PlayerSession {
   /** The music area the player was last in, as its track list; undefined before the first flush. */
   private lastMusicArea?: readonly number[];
   private lastMusicTrack = -1;
-  /** The last song sent to the client, from the area or a plugin; silence before the first. */
+  /** The last song sent to the client, from the area, a plugin or a jingle; silence before the first. */
   private lastSongSent: number = Music.SILENCE_TRACK;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
@@ -229,9 +229,6 @@ export class PlayerSession {
 
   /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
-    // Live fades a song in only over another one: after silence, or as the first song, it starts at once.
-    if (track === Music.SILENCE_TRACK) fades ??= SILENT_AREA_FADES;
-    else if (this.lastSongSent === Music.SILENCE_TRACK) fades = SONG_NO_FADES;
     this.silencedSquare = -1;
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
@@ -239,7 +236,7 @@ export class PlayerSession {
     this.musicTrackEndsAt = this.areaTrackEnd(track);
     this.startingAreaTrack = true;
     try {
-      player.getPacketSender().sendSong(track, fades);
+      player.getPacketSender().sendSong(track, fades ?? this.songFades(track));
     } finally {
       this.startingAreaTrack = false;
     }
@@ -265,6 +262,20 @@ export class PlayerSession {
   private areaTrackEnd(track: number): number {
     const length = Music.lengthTicks(track);
     return length === undefined ? -1 : this.musicTick + length + 1;
+  }
+
+  /**
+   * The fades of a song sent without its own; undefined for the usual ones. Live fades a song in only over another
+   * one: after silence, or as the first song, it starts at once (rsprox 227/00553, 227/00100).
+   */
+  public songFades(track: number): SongFades | undefined {
+    if (track === Music.SILENCE_TRACK) return SILENCE_FADES;
+    return this.lastSongSent === Music.SILENCE_TRACK ? SONG_NO_FADES : undefined;
+  }
+
+  /** The track a jingle was sent over, which the client goes back to; when that track ends does not change. */
+  public noteJingleTrack(track: number): void {
+    this.lastSongSent = track;
   }
 
   /**

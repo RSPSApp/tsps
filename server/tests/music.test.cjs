@@ -1323,7 +1323,6 @@ test('the mode buttons set the mode with the live line; selection follows the ma
   ]);
 });
 
-
 test('login starts in Area mode unless "Default to area music mode on login" is off', async t => {
   const { player } = await musicSession(t, 'musiclogin', new Location(3222, 3218, 0));
   player.setAudioSetting(18, 1);
@@ -1808,7 +1807,8 @@ test('Leagues VI Yama lair entry unlocks and plays Sign Here through the registe
   }
 });
 
-test('area music fades as recorded: none after silence, a short fade out into a silent area, the usual one between songs', async t => {
+/** A real player and session in an area whose track the test sets; `songs(tick)` flushes and reads the song packets. */
+async function songFadeSession(t, name) {
   await setup();
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const core = PluginManager.getCoreApi();
@@ -1816,36 +1816,89 @@ test('area music fades as recorded: none after silence, a short fade out into a 
   const session = new PlayerSession({ isOpen: () => true, send: () => true });
   const player = new Player(session);
   session.setPlayer(player);
-  player.setUsername('musicfades');
+  player.setUsername(name);
   assert.equal(core.World.getPlayers().add(player), true);
   t.after(() => core.World.getPlayers().remove(player));
   player.setLocation(new Location(3222, 3218, 0));
   player.setNeedsPlacement(false);
-  let areaTrack = null;
-  const area = { getName: () => 'MusicFades', getMusicTrack: () => areaTrack, leave() {} };
+  const f = { player, session, core, areaTrack: null };
+  const area = { getName: () => 'MusicFades', getMusicTrack: () => f.areaTrack, leave() {} };
   t.mock.method(player, 'getArea', () => area);
   t.mock.method(Math, 'random', () => 0);
-  const songs = async tick => {
-    session.flush(tick);
+  f.sent = async () => {
     const frames = [...session.pendingPackets];
     await Promise.resolve();
     return frames.filter(frame => frame[0] === 133)
       .map(frame => [10, 8, 6, 4, 2].map(back => frame.readUInt16BE(frame.length - back)));
   };
-  const [LUMBRIDGE] = core.Music.tracksAt(3222, 3218, 0), SILENCE = 147, FIGHT = 663, OTHER = 742, BOSS = 750;
+  f.songs = tick => { session.flush(tick); return f.sent(); };
+  return f;
+}
+const SILENCE = 147, FIGHT = 663, OTHER = 742, BOSS = 750;
+
+test('area music fades as recorded: none after silence, a short fade out into a silent area, the usual one between songs', async t => {
+  const f = await songFadeSession(t, 'musicfades');
+  const { player, songs } = f;
+  const [LUMBRIDGE] = f.core.Music.tracksAt(3222, 3218, 0);
   assert.deepEqual(await songs(10), [[LUMBRIDGE, 0, 0, 0, 0]], 'the first song of a session');
-  areaTrack = OTHER;
+  f.areaTrack = OTHER;
   assert.deepEqual(await songs(11), [[OTHER, 0, 60, 60, 0]], 'from one song to another');
-  areaTrack = SILENCE;
+  f.areaTrack = SILENCE;
   assert.deepEqual(await songs(12), [[SILENCE, 0, 50, 0, 0]], "a boss area that is silent before its fight");
-  areaTrack = FIGHT;
+  f.areaTrack = FIGHT;
   assert.deepEqual(await songs(13), [[FIGHT, 0, 0, 0, 0]], 'the fight, out of that silence');
   player.getPacketSender().sendSong(BOSS);
   await Promise.resolve();
-  areaTrack = OTHER;
+  f.areaTrack = OTHER;
   assert.deepEqual(await songs(14), [[OTHER, 0, 60, 60, 0]], "after a plugin's own song");
   player.getPacketSender().sendSong(SILENCE);
   await Promise.resolve();
-  areaTrack = FIGHT;
+  f.areaTrack = FIGHT;
   assert.deepEqual(await songs(15), [[FIGHT, 0, 0, 0, 0]], "after a plugin's silence");
+});
+
+test("the next song after a scene's silence and jingle starts at once", async t => {
+  const f = await songFadeSession(t, 'jinglesilence');
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  // As rsprox 224/01434, which sends 147 and jingle 172 at tick 2541, and song 92 without fades at 2553.
+  f.session.setCurrentMusicTrack(SILENCE);
+  f.player.getPacketSender().sendJingle(172);
+  assert.deepEqual(await f.sent(), [[SILENCE, 0, 0, 0, 0]], 'the jingle goes out over silence');
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(11), [[FIGHT, 0, 0, 0, 0]]);
+});
+
+test('a jingle puts the area track back after a plugin\'s silence: the next song fades over it, and it ends when it would have', async t => {
+  const f = await songFadeSession(t, 'jingletrack');
+  const sender = f.player.getPacketSender();
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  const endsAt = f.session.musicTrackEndsAt;
+  assert.ok(endsAt > 20, 'the area track has an end time');
+  assert.deepEqual(await f.songs(20), []);
+  sender.sendJingle(172);
+  assert.equal(f.session.musicTrackEndsAt, endsAt, 'a jingle leaves it alone');
+  await f.sent();
+  sender.sendSong(SILENCE).sendJingle(172);
+  assert.deepEqual(await f.sent(), [[SILENCE, 0, 50, 0, 0], [OTHER, 0, 0, 0, 0]], 'the client goes back to the area track');
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(21), [[FIGHT, 0, 60, 60, 0]]);
+});
+
+test("a plugin's song without fades of its own takes the recorded ones into and out of silence", async t => {
+  const f = await songFadeSession(t, 'pluginfades');
+  const sender = f.player.getPacketSender();
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  // Nex's chamber, rsprox 227/910640: silence at tick 355, her song at 374.
+  sender.sendSong(SILENCE);
+  assert.deepEqual(await f.sent(), [[SILENCE, 0, 50, 0, 0]], 'into silence');
+  sender.sendSong(FIGHT);
+  assert.deepEqual(await f.sent(), [[FIGHT, 0, 0, 0, 0]], 'out of silence');
+  sender.sendSong(BOSS);
+  assert.deepEqual(await f.sent(), [[BOSS, 0, 60, 60, 0]], 'from song to song');
+  sender.sendSong(SILENCE, { fadeOutDelay: 0, fadeOutSpeed: 20, fadeInDelay: 0, fadeInSpeed: 0 });
+  sender.sendSong(FIGHT, { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 30 });
+  assert.deepEqual(await f.sent(), [[SILENCE, 0, 20, 0, 0], [FIGHT, 0, 0, 0, 30]], 'fades a plugin names stay');
 });

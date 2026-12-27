@@ -280,9 +280,10 @@ export class PacketSender {
     return this.sendSoundEffect(soundId, 1, delay, volume);
   }
 
+  /** A song or silence (147). Without `fades`, the session picks them from the song before it. */
   sendSong(id: number, fades?: SongFades): this {
     const session = this.player.getSession();
-    if (session.sendClientPacket(encodePlaySong(id, fades))) {
+    if (session.sendClientPacket(encodePlaySong(id, fades ?? session.songFades?.(id)))) {
       session.noteSongSent?.(id);
       const { PluginManager } = require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager");
       PluginManager.emitCustomEvent("audio:play-song", { player: this.player, trackId: id });
@@ -298,7 +299,7 @@ export class PacketSender {
   sendJingle(id: number, delay = 0): this {
     const session = this.player.getSession();
     const track = session.getCurrentMusicTrack?.() ?? -1;
-    if (track >= 0) session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES));
+    if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;
   }

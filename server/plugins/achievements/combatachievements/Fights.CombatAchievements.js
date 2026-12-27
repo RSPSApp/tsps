@@ -359,8 +359,8 @@ function judge(npc, byPlayer, list, event, loweredBy) {
   }
 }
 
-/** An Echo boss's fight, or a quest's own (Kills.CombatAchievements.js), finishes no task here. */
-const uncounted = (npc) => !!npc?.getAttribute?.("echo-boss:encounter") || npc?.getAttribute?.("combat-achievements:quest-kill") === true;
+/** An Echo boss's fight finishes no task here. */
+const uncounted = (npc) => !!npc?.getAttribute?.("echo-boss:encounter");
 
 /** "combat-achievements:felled" { npc }: it has had its killing hit, and its death is still to come (onNpcDeath). */
 function felledNpc({ npc } = {}) {

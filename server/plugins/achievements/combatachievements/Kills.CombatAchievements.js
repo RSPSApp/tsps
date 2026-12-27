@@ -21,8 +21,8 @@
  * the monster's kill-count varp (data/bosses.json).
  *
  * A quest's own kill of Desert Treasure II's bosses is in the kill count but not in the tasks (rsprox 1703;
- * Wiki): its plugin adds `quest: true` to the request, or sets QUEST_KILL on the boss it leaves to be counted
- * here. Those kills are saved beside the counts, so a later kill or login doesn't count them either.
+ * Wiki): its plugin adds `quest: true` to the request. Those kills are saved beside the counts, so a later kill or
+ * login doesn't count them either.
  *
  * Counts are saved by monster name: the cache's monster keys (enum 3970) are alphabetical and move
  * when a monster is added. Saves keyed by number are from before, and read through the keys of
@@ -36,8 +36,6 @@ const LEGACY_KEYS = require("./data/legacy-monster-keys.json").names;
 const KILLS_ATTRIBUTE = "combat-achievements:kills";
 /** The kills among them, by monster name, that no task counts. */
 const QUEST_KILLS_ATTRIBUTE = "combat-achievements:quest-kills";
-/** Set on an NPC: this boss is a quest's, so no Combat Achievement counts its fight. */
-const QUEST_KILL = "combat-achievements:quest-kill";
 
 let pluginApi;
 
@@ -132,7 +130,7 @@ function onNpcDeath(event) {
   if (!player?.isPlayer?.() && !player?.getPacketSender) return;
   const monster = Data.monsterForNpc(npcName(event.npc) ?? "");
   if (!monster || monster.byEvent) return;
-  addKill(player, monster, { quest: event.npc.getAttribute?.(QUEST_KILL) === true });
+  addKill(player, monster);
 }
 
 function onKill(request) {
@@ -304,4 +302,4 @@ module.exports = function attachKills(api) {
   api.onCustomEvent("collection-log:category-count", onCollectionLogCount);
 };
 
-Object.assign(module.exports, { KILLS_ATTRIBUTE, QUEST_KILLS_ATTRIBUTE, QUEST_KILL, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onEchoStatistics, ECHO_MONSTERS, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });
+Object.assign(module.exports, { KILLS_ATTRIBUTE, QUEST_KILLS_ATTRIBUTE, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onEchoStatistics, ECHO_MONSTERS, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });

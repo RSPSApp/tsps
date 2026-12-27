@@ -141,10 +141,10 @@ test('grill requires attempted opening before accepting one rope and publishes n
  // The pre-attempt branch starts the existing transcript; isolate the actual opening and accepted handover here.
  named.get('Grill').Open({player,objectId:11422,location});
  ticks(1);assert.equal(vars.get(1786),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),8);
+ itemOnObject({player,itemId:I.ROPE,itemSlot:0,objectId:11422,location});assert.equal(quest.getStage(player),8);
  ticks(3);
  assert.equal(quest.getStage(player),9);assert.equal(inv.getAmount(I.ROPE),0);assert.equal(vars.get(1787),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),9);
+ itemOnObject({player,itemId:I.ROPE,itemSlot:0,objectId:11422,location});assert.equal(quest.getStage(player),9);
  // The pull is Edmond's scene now (capture ticks 268-301); the stage moves at its end.
  const pull={player,npcId:core.NpcIdentifiers.EDMOND_2,stepId:'oCU2uO',handled:false};
  action(pull);assert.equal(pull.handled,true);assert.equal(pull.end,true);assert.equal(quest.getStage(player),9);

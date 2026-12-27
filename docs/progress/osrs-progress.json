@@ -16987,6 +16987,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/plague-city-grill.test.cjs) Tying the grill uses the selected rope after stepping back. If that slot no longer holds rope, the player can retry without losing a spare. Normal world https://rsprox.com/recordings/ff5de9cad3df470bb9277e9d9d091ce1/?from=702&to=713#t709 shows slot 3 selected at t709, cleared with stage 9 at t711 and the box at t712. Spares and rearrangement tested locally only. Live clients unchecked.",
             "Plague City uses the selected water bucket and both selected ingredients for each step of Bravek's cure. Normal worlds: https://rsprox.com/recordings/ff5de9cad3df470bb9277e9d9d091ce1/?from=634&to=689#t635 (four pours, slots 6-9), https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=20389&to=20401#t20391 (milk and dust in 5 and 11, product in 4), https://rsprox.com/recordings/3e1b1cf9b3ea405c996e730b19cb059a/?from=15899&to=15911#t15901 (both mixes). Earlier spare copies tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/4d03aefa18874e2e89b6fca6b576a56e/?from=1473&to=1474#t1473 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/PlagueCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",

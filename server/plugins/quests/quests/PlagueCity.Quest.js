@@ -1074,12 +1074,12 @@ module.exports = function registerPlagueCityQuest(api) {
    * Six public recordings (ff5de9ca t709-712): the player turns to the grill, steps back a tile, ties the rope with the
    * sound and the stage a tick after that, and gets the rope at the grill and its box a tick later still.
    */
-  function tieRope(player) {
+  function tieRope(player, slot) {
     if (!player.getAttribute(GRILL_CHECKED_ATTRIBUTE)) {
       startTranscript(api, player, EDMOND_NPC_ID, PAGE, "starting-the-quest-interacting-with-the-pipe-using-rope-on-the-grill-before-trying-to-open-it-first");
       return;
     }
-    if (tying.has(player) || !held(player, ItemIdentifiers.ROPE)) return;
+    if (tying.has(player) || player.getInventory().get(slot)?.getId() !== ItemIdentifiers.ROPE) return;
     tying.add(player);
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
@@ -1090,17 +1090,17 @@ module.exports = function registerPlagueCityQuest(api) {
         return;
       }
       player.getMovementQueue().addSteps(tile(GRILL_SCENE.at));
-      Scenes.later(player, 1, () => knotRope(player));
+      Scenes.later(player, 1, () => knotRope(player, slot));
     });
   }
 
-  function knotRope(player) {
+  function knotRope(player, slot) {
     if (!present(player) || !at(player.getLocation(), ...GRILL_SCENE.at) || quest.getStage(player) !== STAGE_TUNNEL_OPEN
-      || !held(player, ItemIdentifiers.ROPE)) {
+      || player.getInventory().get(slot)?.getId() !== ItemIdentifiers.ROPE) {
       tying.delete(player);
       return;
     }
-    player.getInventory().deleteNumber(ItemIdentifiers.ROPE, 1);
+    player.getInventory().deleteAtSlot(slot, 1);
     Scenes.face(player, PIPE_FOOT);
     player.performAnimation(new Animation(ROPE_TIE_ANIMATION));
     sound(player, ROPE_ATTACH_SOUND);
@@ -1126,7 +1126,7 @@ module.exports = function registerPlagueCityQuest(api) {
     }
     if (itemId === ItemIdentifiers.ROPE && GRILL_IDS.includes(objectId) && at(location, 2514, 9739) && quest.getStage(player) === STAGE_TUNNEL_OPEN) {
       event.handled = true;
-      tieRope(player);
+      tieRope(player, event.itemSlot);
       return;
     }
     if (itemId === SMALL_KEY_ITEM_ID && objectId === ELENA_GATE_ID && at(location, 2539, 9672) && held(player, SMALL_KEY_ITEM_ID)) {

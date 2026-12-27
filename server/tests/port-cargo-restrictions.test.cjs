@@ -506,6 +506,8 @@ test('Take-cargo with crates of two held tasks here asks which, in slot order, a
   assert.deepEqual(common.slots(p).slice(0, 2).map(slot => slot.taken), [0, 1]);
   assert.deepEqual(seen.seqs, [832]);
   assert.deepEqual(seen.sounds, [2739]);
+  assert.deepEqual(seen.typed, [], 'the box comes a tick later');
+  core.TaskManager.process();
   assert.deepEqual(seen.typed, [[core.ChatType.MESBOX, `You pick up a ${common.crateName(second.crate)}.`]], 'the box is echoed to chat');
 });
 

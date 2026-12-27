@@ -213,6 +213,7 @@ test('the mapped ledger updates the same progress sent when the log reopens', t 
   PluginManager.emitObjectInteraction({ player: f.player, object: ledger, objectId: ledger.getId(),
     definition: deliveryDefinition, clickType: deliveryOp,
     location: { x: destination.getX(), y: destination.getY(), z: 0 }, handled: false });
+  core.TaskManager.process();
   assert.equal(common.slots(f.player)[0], null);
   assert.equal(common.heldCrate(f.player), undefined);
   read(f);

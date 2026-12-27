@@ -84,8 +84,6 @@ module.exports = function registerPryingTimesQuest(api) {
   const REDBERRY_PIE_ITEM_ID = ItemIdentifiers.REDBERRY_PIE; // 2325
 
   // Objects (cache ids; ObjectIdentifiers comments).
-  const PORT_SARIM_LEDGER_ID = ObjectIdentifiers.LEDGER_TABLE_2; // 60320 Take-cargo
-  const PANDEMONIUM_LEDGER_ID = ObjectIdentifiers.LEDGER_TABLE_3; // 60321 Deposit-cargo
   const GROG_CRATE_ID = ObjectIdentifiers.SEALED_CRATE_2; // 59283 Pry-open, sea charting's drink crate
   const STEVE_SEALED_CRATE_ID = ObjectIdentifiers.SEALED_CRATE; // 58405 Open
   const CROWBAR_CRATE_ID = ObjectIdentifiers.CRATE_OF_CROWBARS; // 58406 Take-from
@@ -610,37 +608,12 @@ module.exports = function registerPryingTimesQuest(api) {
   function handleObjectInteraction(event) {
     const { player } = event;
     const resolved = event.definition?.id;
-    const objectId = resolved === PORT_SARIM_LEDGER_ID || resolved === PANDEMONIUM_LEDGER_ID
-      || STEVE_CRATE_RESOLVED_IDS.has(resolved)
-      ? resolved : event.objectId;
+    const objectId = STEVE_CRATE_RESOLVED_IDS.has(resolved) ? resolved : event.objectId;
     if (STEVE_CRATE_RESOLVED_IDS.has(objectId)
       && event.location?.x === STEVE_CRATE_TILE.x
       && event.location?.y === STEVE_CRATE_TILE.y) {
       if (quest.isComplete(player)) takeCrowbar(event);
       else openFinalCrate(event);
-      return;
-    }
-    switch (objectId) {
-      // The ledger tables are ordinary port-task ledgers: the sailing plugin's
-      // "Ledger table" hooks take and deposit the crate. This generic hook runs
-      // before them, so a deposit is confirmed a tick later (capture 3455: 5 -> 10).
-      case PORT_SARIM_LEDGER_ID:
-      case PANDEMONIUM_LEDGER_ID:
-        if (quest.getStage(player) !== STAGE_ACCEPTED) return;
-        if (portTasks.heldCrate(player) !== portTasks.taskById(DELIVERY_TASK_ID)?.crate) return;
-        // This generic hook is registered before the sailing plugin's named
-        // "Ledger table" hook, so on a deposit the task row is cleared after we
-        // return. Re-check a tick later, where capture 3455 has the 5 -> 10 move.
-        {
-          const { CountdownTask, TaskManager } = api.core;
-          TaskManager.submit(new CountdownTask(player, 1, () => {
-            if (quest.getStage(player) === STAGE_ACCEPTED && deliveryDone(player)) {
-              quest.setStage(player, STAGE_DELIVERED);
-            }
-          }));
-        }
-        return;
-      default:
     }
   }
 
@@ -893,9 +866,8 @@ module.exports = function registerPryingTimesQuest(api) {
   api.onNpcInteraction("Thurgo", { "Talk-to": thurgoTalkTo });
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  // Optional shared hook from Ledger.PortTasks.complete (see the shared report):
-  // removes the one-tick re-check after a deposit.
-  api.onCustomEvent("sailing:port-task-completed", ({ player, task }) => {
+  // The stage comes with the delivery's pay, a tick after the crate is set down (rsprox 235/03455: 5 -> 10).
+  api.onCustomEvent("port-tasks:task-completed", ({ player, task }) => {
     if (player && task?.id === DELIVERY_TASK_ID && quest.getStage(player) === STAGE_ACCEPTED) {
       quest.setStage(player, STAGE_DELIVERED);
     }

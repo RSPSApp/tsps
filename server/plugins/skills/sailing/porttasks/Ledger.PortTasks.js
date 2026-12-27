@@ -48,6 +48,21 @@ function pickupFeedback(player) {
   player.getPacketSender().sendSoundEffect(SOUND_PICKUP, 1, 15);
 }
 
+/**
+ * The box for a crate taken or set down, and what a last crate pays, come a tick after the animation and sound (rsprox
+ * 235/03449 t300; the same in every recorded one). The key is its own, so walking off does not cancel it. A player gone by then has it at the next login (`login`).
+ */
+function nextTick(player, run) {
+  const { Task, TaskManager } = common.core();
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, {}, false); }
+    execute() {
+      this.stop();
+      if (player.isRegistered?.() !== false) run();
+    }
+  })());
+}
+
 /** "There is one more crate of this type to collect." for the crates still to go. */
 function moreToGo(left, verb) {
   if (left <= 0) return "";
@@ -140,7 +155,7 @@ function take(player, dock, [index, , task]) {
   common.core().PluginManager.emitCustomEvent("port-tasks:cargo-taken", pickup);
   const more = moreToGo(left, "collect");
   const text = pickup.helped > 0 && more ? `${more.slice(0, -1)}${CREW_HELP}` : more;
-  itemBox(player, task.crate, `You pick up a ${common.crateName(task.crate)}.${text}`);
+  nextTick(player, () => itemBox(player, task.crate, `You pick up a ${common.crateName(task.crate)}.${text}`));
 }
 
 function takeCargoOp({ player, location }) {
@@ -247,7 +262,7 @@ function returnToSource(player, crate, dock) {
   common.setSlots(player, held);
   common.putDown(player);
   pickupFeedback(player);
-  itemBox(player, crate, `You deposit the ${common.crateName(crate)}.`);
+  nextTick(player, () => itemBox(player, crate, `You deposit the ${common.crateName(crate)}.`));
 }
 
 /**
@@ -316,18 +331,31 @@ function depositCargo({ player, location }) {
   held[index] = { ...held[index], delivered: held[index].delivered + 1 };
   pickupFeedback(player);
   common.putDown(player);
-  if (held[index].delivered < task.amount) {
-    common.setSlots(player, held);
-    itemBox(player, crate, `You deliver the ${common.crateName(crate)}.${moreToGo(task.amount - held[index].delivered, "deliver")}`);
-    return;
-  }
-  complete(player, index, task);
+  common.setSlots(player, held);
+  const left = task.amount - held[index].delivered;
+  nextTick(player, () => {
+    if (left <= 0) finish(player, index);
+    else itemBox(player, crate, `You deliver the ${common.crateName(crate)}.${moreToGo(left, "deliver")}`);
+  });
+}
+
+/** Pays for the slot's courier task if its last crate is in. */
+function finish(player, index) {
+  const slot = common.slots(player)[index];
+  const task = slot && common.taskById(slot.id);
+  if (task?.type === "courier" && slot.delivered >= task.amount) complete(player, index, task);
+}
+
+/** A last crate handed in on the tick the player left is paid for now. */
+function login({ player }) {
+  common.slots(player).forEach((_, index) => finish(player, index));
 }
 
 function attach(api) {
   common.init(api);
   api.persistAttribute(common.UNCLAIMED_ATTRIBUTE);
   api.persistAttribute(common.COMPLETED_ATTRIBUTE);
+  api.onPlayerLogin(login);
   api.onObjectInteraction("Ledger table", {
     "Take-cargo": takeCargoOp,
     "Take-last-cargo": takeLastCargo,

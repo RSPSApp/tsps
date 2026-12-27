@@ -133,3 +133,75 @@ test("another feature's box, or the bank, over a talk ends it and stays; a Conti
   assert.ok(banker.player.getInterfaceId() > 0, "the bank is open");
   assert.deepEqual([stage(banker), count(banker, TROWEL), box(banker)], [1, 0, null]);
 });
+
+test("the quest and its message start on Alvijar's answer, not on the Yes (70d t491-502, f46 t416-427)", async (t) => {
+  for (const name of ["Ur-tag's start", "Alvijar's start"]) {
+    const talk = TALKS[name], f = await begin(t, talk);
+    const boxes = [];
+    for (const picks = [...talk.picks]; box(f) || pending(f);) {
+      boxes.push([box(f), stage(f), f.messages.filter(({ text }) => /new quest/.test(text)).length]);
+      await goOn(f, pending(f) ? picks.shift() : undefined);
+      go(f);
+    }
+    assert.deepEqual(boxes.slice(-3), [
+      ["I'd love to help!", 0, 0],
+      ["Splendid! The path to the train tunnel is in the south-west of the city.", 0, 0],
+      ["Perhaps now we can get this finished quickly and get on with laying the tracks.", 1, 1],
+    ]);
+  }
+});
+
+const TABLE = [2513, 5558], SPOT = [23290, 2513, 5563], ARTEFACT = 11049, SHARD = 11048;
+const useOnLoc = (f, itemId, objectId, [x, y], slot = f.player.getInventory().getSlotForItemId(itemId)) =>
+  send(f, { type: "item_on_object", objectId, x, y, itemId, slot, widgetId: 149 << 16 });
+
+test("brushing requires the original find and a brush at the last tick", async (t) => {
+  for (const change of ["replace", "lose brush"]) {
+    const f = actor(t, { at: [2513, 5560, 0], stage: 2, items: [TROWEL, BRUSH, ARTEFACT, ARTEFACT], attributes: { spots: 1 } });
+    await useOnLoc(f, ARTEFACT, 23305, TABLE, 2);
+    until(f, () => f.animations.some(({ id }) => id === 6217), "the brush");
+    go(f, 9);
+    const pack = f.player.getInventory();
+    if (change === "replace") pack.swap(2, 3);
+    else pack.deleteAtSlot(1, 1);
+    go(f, 2);
+    assert.deepEqual([count(f, ARTEFACT), count(f, SHARD)], [2, 0], change);
+  }
+});
+
+test("a find is brushed for ten ticks before the clean one takes its place (70d t651-661, f46 t596-606)", async (t) => {
+  const brushed = (f) => f.animations.filter(({ id }) => id === 6217);
+  const brushing = async () => {
+    const f = actor(t, { at: [2513, 5560, 0], stage: 2, items: [TROWEL, BRUSH, ARTEFACT], attributes: { spots: 1 } });
+    await useOnLoc(f, ARTEFACT, 23305, TABLE);
+    until(f, () => brushed(f).length, "the brush");
+    return f;
+  };
+  const f = await brushing(), from = brushed(f)[0].tick;
+  assert.ok(f.messages.some(({ tick, text }) => tick === from && text === "You clean the find with your brush."));
+  await useOnLoc(f, ARTEFACT, 23305, TABLE);
+  go(f, 9);
+  assert.deepEqual([count(f, ARTEFACT), count(f, SHARD)], [1, 0]);
+  go(f);
+  assert.deepEqual([f.tick - from, count(f, ARTEFACT), count(f, SHARD), brushed(f).length], [10, 0, 1, 1]);
+  assert.equal(f.player.getInventory().getItems()[2].getId(), SHARD, "in the find's own slot");
+
+  const away = await brushing();
+  teleTo(away, FAR);
+  const walked = await brushing();
+  await send(walked, { type: "move", worldX: 2513, worldY: 5562, modifierFlags: 0, run: false });
+  const moved = await brushing(), items = moved.player.getInventory().getItems();
+  [items[2], items[5]] = [items[5], items[2]];
+  const dead = await brushing();
+  dead.player.setHitpoints(0);
+  dead.player.appendDeath();
+  for (const [what, player] of Object.entries({ teleported: away, "swapped away": moved, dead })) {
+    go(player, 14);
+    assert.equal(count(player, SHARD), 0, what);
+  }
+  assert.equal(count(walked, SHARD), 0, "walked off");
+  assert.equal(count(walked, ARTEFACT), 1);
+  await useOnLoc(walked, ARTEFACT, 23305, TABLE);
+  go(walked, 20);
+  assert.equal(count(walked, SHARD), 1, "and can be brushed again");
+});

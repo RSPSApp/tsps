@@ -13,7 +13,7 @@
  *
  * Stage varbit: 3550 "slice_quest" (varp 997, bits 0-10). The cache keys NPC multilocs to it, and the rsprox recording AnotherSliceOfHAM.bin
  * (rev 243.1, private: docs/quests/another-slice-of-ham/README.md) shows each change:
- *   1 started, 2 Tegdak's tools in hand, 3 all six artefacts handed in, 4 the scribe sent us to the goblin generals,
+ *   1 started (on Alvijar's line, rsprox.com 70d75f90 t502), 2 Tegdak's tools in hand, 3 all six artefacts handed in, 4 the scribe sent us to the goblin generals,
  *   5 on the way to the Goblin Village, 6 the village is attacked, 7 both snipers dead, 8 Zanik kidnapped and the mace
  *   in hand, 9 the sergeants are coming along, 10 Sigmund defeated (untie Zanik), 11 complete.
  * 3551-3556 "slice_artifact_1..6": 0 in the ground, 1 dug up, 2 handed to Tegdak. 3557 "slice_zanik_at_dig" puts Zanik
@@ -37,16 +37,19 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     Animation,
     Equipment,
     Graphic,
+    Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { giveReward, registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { giveReward, questStartMessage, registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const { staying } = require("../../world/Landing");
 
-  const START_HOOK = "quest:another-slice-of-h-a-m:start";
+  /** Alvijar's answer to "I'd love to help!": the quest starts as he gives it. */
+  const START_LINE = "Perhaps now we can get this finished";
 
   // ==========================================================================
   // Varbits / stages / attribute keys
@@ -219,6 +222,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const CLIMB_ANIM = 828;
   const HOLE_TICKS = 3;
   const DIG_TICKS = 4;
+  /** From the brush to the clean find (rsprox.com 70d75f90 t651-661, f46dc501 t596-606). */
+  const CLEAN_TICKS = 10;
 
   // ==========================================================================
   // Condition / action / message step ids (transcript page)
@@ -682,14 +687,13 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   // Transcript action / line hooks
   // ==========================================================================
 
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (hook !== START_HOOK) return;
-    if (!UR_TAG_NPC_IDS.has(npcId) && npcId !== AMBASSADOR_ALVIJAR_NPC_ID) return;
+  /** The message and the stage come with Alvijar's line, not with the "Yes." two lines before it (rsprox.com 70d75f90 t502, f46dc501 t427). */
+  function startQuest(player) {
     if (!meetsRequirements(player) || stageOf(player) !== 0) return;
     setStage(player, STAGE.STARTED);
     player.setAttribute(TRAIN_AGREEMENT_ATTRIBUTE, true);
     zanik.syncDig(player);
+    player.sendMessage(questStartMessage(player, quest.name));
   }
 
   function handleAction(event) {
@@ -734,6 +738,10 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const { player, npcId } = event;
     if (event.playing?.page !== talks.PAGE) return;
     const line = String(event.text ?? "");
+    if (line.startsWith(START_LINE)) {
+      event.before = () => startQuest(player);
+      return;
+    }
     if (npcId === TEGDAK_NPC_ID && line.startsWith("Here, take this trowel")) {
       event.before = () => {
         if (stageOf(player) !== STAGE.STARTED) return;
@@ -784,17 +792,33 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     scenes.Scenes.later(player, DIG_TICKS, () => syncQuestVarbits(player));
   }
 
-  function cleanArtefact(player, spot) {
-    if (stageOf(player) < STAGE.DIGGING || !hasItem(player, spot.dirty)) return;
+  /** The players at the table -> the find they are brushing. */
+  const cleaning = new WeakMap();
+
+  /**
+   * The clean find takes the dirty one's place in the pack once it is brushed. Ours: a player who has left the table by then,
+   * or no longer has the find where it was, has it uncleaned; the recorded players stood still.
+   */
+  function cleanArtefact(player, spot, slot) {
+    if (stageOf(player) < STAGE.DIGGING || !hasItem(player, spot.dirty) || cleaning.has(player)) return;
     if (!hasBrush(player)) {
       talks.play(player, TEGDAK_NPC_ID, "the-archaeological-dig-attempting-to-clean-an-artefact-without-a-brush");
       return;
     }
     act(player, CLEAN_ANIM, CLEAN_SOUND);
     player.performGraphic(new Graphic(CLEAN_SPOTANIM));
-    player.getInventory().deleteNumber(spot.dirty, 1);
-    addItem(player, spot.clean);
     talks.play(player, TEGDAK_NPC_ID, "the-archaeological-dig-cleaning-an-artefact-on-the-specimen-table");
+    const find = player.getInventory().getItems()[slot];
+    const table = player.getLocation().clone();
+    const there = staying(player);
+    cleaning.set(player, spot);
+    scenes.Scenes.later(player, CLEAN_TICKS, () => {
+      cleaning.delete(player);
+      const inventory = player.getInventory();
+      if (!there() || player.getForceMovement() || !table.equals(player.getLocation()) || !hasBrush(player)
+        || inventory.getItems()[slot] !== find || find?.getId() !== spot.dirty) return;
+      inventory.setItem(slot, new Item(spot.clean, 1)).refreshItems();
+    });
   }
 
   function handleItemOnObject(event) {
@@ -810,7 +834,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const spot = DIG_SPOT_BY_DIRTY.get(itemId);
     if (!spot) return;
     event.handled = true;
-    cleanArtefact(player, spot);
+    cleanArtefact(player, spot, event.itemSlot ?? player.getInventory().getSlotForItemId(itemId));
   }
 
   function handleItemOnNpc(event) {
@@ -1021,7 +1045,6 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   });
 
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:line", handleLine);

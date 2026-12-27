@@ -143,7 +143,7 @@ test("the dig: a find is dug, cleaned, dropped back into the ground and dug agai
   assert.equal(held(f, dirty), 1);
   assert.equal(varbit(f, 3551), 1);
   assert.equal(useOn(f, dirty, 23305).handled, true);
-  ticks(f, 8);
+  ticks(f, 12);
   assert.deepEqual([held(f, dirty), held(f, clean)], [0, 1]);
   const slot = f.player.getInventory().getSlotForItemId(clean);
   const drop = { player: f.player, interfaceId: 3214, item: f.player.getInventory().getItems()[slot], itemId: clean, slot, handled: false, dropToGround: true };

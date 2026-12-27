@@ -21,12 +21,14 @@ const Data = require("../plugins/modes/gridmaster/Data.GridMaster");
 const Grid = require("../plugins/modes/gridmaster/Grid.GridMaster");
 const Shared = require("../plugins/minigames/wintertodt/Shared.Wintertodt");
 const Round = require("../plugins/minigames/wintertodt/Round.Wintertodt");
+const Fletching = require("../plugins/skills/fletching/Shared.Fletching");
 const TomeCommon = require("../plugins/items/elementaltomes/Common.ElementalTomes");
 const Trident = require("../plugins/items/Trident.plugin");
 const CaProgress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
 const CaData = require("../plugins/achievements/combatachievements/Data.CombatAchievements");
 
 let grid;
+let nextPlayer = 0;
 before(async () => {
   await CachePipeline.initialize(process.cwd());
   // The mode loads only on a world whose pluginConfig switches it on (the cache the production read uses).
@@ -41,6 +43,7 @@ after(() => PluginManager.emitServerShutdown({}));
 function character(t, ...names) {
   const p = new Player(null);
   p.setRegistered(true);
+  p.setUsername(`gridperk${++nextPlayer}`);
   p.setProfile(PLAYER_PROFILES.gridmaster ?? "gridmaster");
   const claimed = {};
   for (const name of names) {
@@ -50,7 +53,7 @@ function character(t, ...names) {
   }
   p.setAttribute(Grid.STATE_ATTRIBUTE, { claimed, progress: {} });
   const out = [];
-  t.mock.method(p, "getSession", () => ({ sendClientPacket: () => true }));
+  t.mock.method(p, "getSession", () => ({ sendClientPacket: () => true, write: () => true }));
   t.mock.method(p, "sendMessage", (m) => out.push(`game: ${m}`));
   t.mock.method(p, "performAnimation", () => {});
   const sender = p.getPacketSender();
@@ -123,6 +126,45 @@ test("Rune Saviour: a charged trident keeps its charge, a plain one spends it", 
     assert.equal(method.canAttack(f.p, target), true);
     assert.equal(charges(f), left, perk ?? "no perk");
   }
+});
+
+test("Production Prodigy: Grid Master's unlock batches headless arrows, arrows, bolts, darts and javelins ten sets an action", (t) => {
+  const core = PluginManager.getCoreApi();
+  const I = core.ItemIdentifiers;
+  const f = character(t, "Production Prodigy");
+  const actions = (kind, who = f) => {
+    const query = { player: who.p, skill: core.Skill.FLETCHING, kind, actions: 1 };
+    PluginManager.emitCustomEvent("skills:actions-per-cycle", query);
+    return query.actions;
+  };
+  for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) assert.equal(actions(kind), 10, kind);
+  assert.equal(actions("logs"), 28, "the rest of the relic's list is still all at once");
+  const plain = character(t);
+  for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) assert.equal(actions(kind, plain), 1, `without the perk: ${kind}`);
+
+  f.p.getSkillManager().setMaxLevels(core.Skill.FLETCHING, 99, false).setCurrentLevels(core.Skill.FLETCHING, 99, false);
+  const make = (first, second, output, name) => {
+    const expected = { arrows: 150, bolts: 100, darts: 100, javelins: 150 }[name];
+    f.p.getInventory().resetItems();
+    f.p.setCreationMenu(null);
+    f.p.getInventory().adds(first, expected).adds(second, expected);
+    Fletching.handlePair(f.p, first, second);
+    let menu = f.p.getCreationMenu();
+    if (menu) {
+      menu.execute(output, 28);
+      f.p.setCreationMenu(null);
+    }
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+    assert.equal(f.p.getInventory().getAmount(output), expected, `${name}: ten batches in one action`);
+    assert.equal(f.p.getInventory().getAmount(first), 0, `${name}: all materials used`);
+    assert.equal(f.p.getInventory().getAmount(second), 0, `${name}: all materials used`);
+  };
+  make(I.ARROW_SHAFT, I.FEATHER, I.HEADLESS_ARROW, "arrows");
+  make(I.HEADLESS_ARROW, I.BRONZE_ARROWTIPS, I.BRONZE_ARROW, "arrows");
+  make(I.BRONZE_BOLTS_UNF_, I.FEATHER, I.BRONZE_BOLTS, "bolts");
+  make(I.BRONZE_BOLTS, I.OPAL_BOLT_TIPS, I.OPAL_BOLTS, "bolts");
+  make(I.BRONZE_DART_TIP, I.FEATHER, I.BRONZE_DART, "darts");
+  make(I.JAVELIN_SHAFT, I.BRONZE_JAVELIN_TIPS, I.BRONZE_JAVELIN, "javelins");
 });
 
 test("Combat Achievements: complete-all completes every task silently through the real listener", (t) => {

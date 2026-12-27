@@ -1233,7 +1233,11 @@ Animal Wrangler's Hunter and cooking ones) do not.
   list. Jugs of wine are made all at once too (kind `wine`). The pheasant costume (kind
   `pheasant`) is not on the Wiki's list, so it is not batched, but the 25% extra product still
   applies. Guardians of the Rift's essence is not a Crafting loop here, so the Wiki's exclusion
-  holds.
+  holds. Grid Master's own Production Prodigy (the cache reward, not Trailblazer Reloaded's)
+  also makes headless arrows, regular arrows, bolts and gem-tipped bolts, darts and javelins,
+  capped at 10 times the usual a cycle (kinds `arrows`, `bolts`, `tipped`, `darts`, `javelins`;
+  `leagueBatch["5"]`, Grid Master's effect league); Trailblazer Reloaded's own batches no
+  ammunition.
 - **Production Master** (Raging Echoes tier 5): the same list all at once, plus arrow shafts,
   headless arrows, arrows, bolts and gem-tipped bolts, and darts (10 times the usual a cycle,
   Wiki; darts and bolts by default fletch in one click, and that click makes 10 too), and amethyst

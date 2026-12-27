@@ -296,4 +296,4 @@ function tick(now) {
   }
 }
 
-module.exports = { init, spawnAll, mineVein, stopMining, tick, veins, miners, VEIN_IDS, LIFESPAN, RESPAWN, _test: { awardPayDirt } };
+module.exports = { init, spawnAll, mineVein, stopMining, tick, wallAnimation, veins, miners, VEIN_IDS, LIFESPAN, RESPAWN, _test: { awardPayDirt } };

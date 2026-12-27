@@ -683,18 +683,27 @@ function modifyHit({ npc, hit }) {
 }
 
 /**
- * "combat:locked-damage": damage a player deals her outside an attack that counts as theirs (a Flask of Fervour's
- * explosion: 237/01156 ticks 29567 and 29569, 9 off her last hitpoints each) passes no hit hook, so it is counted here.
+ * "combat:locked-damage": damage a player deals her outside an attack of their own passes no hit hook, so it is counted
+ * here: what counts as theirs (a Flask of Fervour's explosion: 237/01156 ticks 29567 and 29569, 9 off her last hitpoints
+ * each) and the attacks of a thrall, a Leagues Guardian or a Minion, which have a style. Those come off her shield (227/00555
+ * ticks 417-419, 618-619; Wiki, her page: immunethrall = No; Minion: "will deal damage to targets which are immune to
+ * thralls") and charge the totems, magic such as a ghostly thrall's twice as fast (Wiki, The Nightmare/Strategies;
+ * 227/00555 ticks 448-462, by 4 and 6). She is immune to recoil and Vengeance (docs/vengeance.md).
  */
 function directDamage({ target, hit }) {
   const fight = fightOf(target);
-  if (!fight || target !== fight.boss || !hit.creditsItsSource() || hit.isReflected()) return;
-  fight.hitBoss({
+  const style = hit.getAttackStyle();
+  const attack = style !== undefined;
+  if (!fight || hit.isReflected() || !(attack || hit.creditsItsSource())) return;
+  const pending = {
     getAttacker: () => hit.getSource(),
     getHits: () => [hit],
     getTotalDamage: () => hit.getDamage(),
+    getCombatType: () => style,
     updateTotalDamage() {},
-  }, false);
+  };
+  if (target === fight.boss) fight.hitBoss(pending, false);
+  else if (attack && Number.isInteger(target.__nightmareTotem)) Totems.hit(fight, target, pending);
 }
 
 /** Phosani's perfection task allows damage from husks and weakened parasites. */

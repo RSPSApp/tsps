@@ -41,9 +41,9 @@ function stage(ctx, room, known, { skill, fight, safeHitpoints }) {
   };
 }
 
-/** Prays, eats and drinks for a tick of the fight; `style` is what it fights with here and `target` (an NPC id) whom. */
-function keepUp({ sdk, state, me, fight, skill, hurt, own, tick }, { protect, style = own, target = null }) {
-  fight.pray(sdk, state, { style: protect, fighting: true }, own, skill);
+/** Prays, eats and drinks for a tick of the fight; `style` is what it fights with here and `target` (an NPC id) whom. `boost`: with the prayer that adds to its blows, too. */
+function keepUp({ sdk, state, me, fight, skill, hurt, own, tick }, { protect, style = own, target = null, boost = true }) {
+  fight.pray(sdk, state, { style: protect, fighting: boost }, own, skill);
   if (!Supplies.curePoison(sdk)) Supplies.sustain(sdk, style, hurt, hurt && me.hitpoints <= me.maxHitpoints * DIRE_RATIO);
   Supplies.keepRunning(sdk);
   Supplies.dropVial(sdk);
@@ -67,7 +67,7 @@ function arm({ sdk, read, own }, style, fast) {
  */
 function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, fast = false, chase = false }) {
   const { sdk, read, write, queries, visit, fight, tick, me, own, reach } = stage;
-  const armed = own !== null && (style === own && stage.keeps ? true : arm(stage, style, fast));
+  const armed = own !== null && arm(stage, style, fast);
   if (chase && target && armed) {
     if (fight.attackDue(sdk, visit, me, target, tick)) write.interactNpc(target.index, "Attack");
     return;

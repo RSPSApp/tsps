@@ -56,7 +56,7 @@ function turn(stage) {
   known.at = target?.index ?? null;
   known.style = target ? room.styles[target.id] : null;
   const rushers = npcs.filter((npc) => room.aggressive.includes(npc.id) && npc.interactingPlayer && npc.interactingIndex === me.index);
-  keepUp(stage, { protect: rushers.length ? room.styles[rushers.sort((a, b) => b.size - a.size)[0].id] : null, target: target?.id });
+  keepUp(stage, { protect: rushers.length ? room.styles[rushers.sort((a, b) => b.size - a.size)[0].id] : null, target: target?.id, boost: false });
   act(stage, {
     target, style: known.style ?? mine, fast: true, chase: true, floor: room.floor,
     far: target ? undefined : (x, y) => Math.max(Math.abs(x - room.middle.x), Math.abs(y - room.middle.y)),

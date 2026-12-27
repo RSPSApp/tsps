@@ -28,7 +28,7 @@ const CHAT_LINES = 60;
 const GATHER_TILES = 3;
 const BAG_SLOTS = 28;
 const SHOP_TICKS = 60;
-const LEAST_RESTORES = 4;
+const LEAST_RESTORES = 9;
 
 const plain = (text) => String(text).replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ").trim();
 const rowsOf = ({ box }, at) => at.z === box.z && Stage.inside(box, at);
@@ -232,7 +232,6 @@ function turn(ctx, boss, skill, fight) {
     fight.pray(sdk, state, { style: null, fighting: false }, "melee", skill);
     if (answer(sdk.client, theatre)) return;
     if (room.chest && !within && !known.shopped && buys(ctx, fight, theatre.supplies, known, tick)) return;
-    if (room.skeleton && !within && takesStaff(ctx, fight, room.skeleton, tick)) return;
     if (within && room.gate) go(sdk.client, visit, fight, [theatre.barrier], room.out, ["Pass"], tick);
     else go(sdk.client, visit, fight, theatre.passages, room.on, ["Quick-Enter", "Quick-enter", "Enter"], tick);
     return;
@@ -290,20 +289,6 @@ function buys({ sdk, state: { visit } }, fight, supplies, known, tick) {
     const chest = read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === supplies.open || id === supplies.closed);
     if (!chest) return false;
     if (fight.clickDue(visit, "chest", tick, PASS_TICKS)) write.interactLoc(chest.x, chest.y, chest.id, chest.id === supplies.open ? "Search" : "Open");
-  }
-  return true;
-}
-
-/** The first of the party takes the staff the skeleton holds; true while it is at that. */
-function takesStaff({ sdk: { client }, state: { visit } }, fight, { id, item }, tick) {
-  const { read, write } = client;
-  const has = read.getInventory().some((held) => held.id === item);
-  const skeleton = read.getNearbyLocs({ radius: SIGHT }).find((loc) => loc.id === id);
-  const first = read.getNearbyPlayers({ radius: SIGHT }).every(({ index }) => index > read.getPlayer().index);
-  if (has || !first || !skeleton || (visit.searches ?? 0) >= 4) return false;
-  if (fight.clickDue(visit, "skeleton", tick, PASS_TICKS)) {
-    visit.searches = (visit.searches ?? 0) + 1;
-    write.interactLoc(skeleton.x, skeleton.y, skeleton.id, "Search");
   }
   return true;
 }

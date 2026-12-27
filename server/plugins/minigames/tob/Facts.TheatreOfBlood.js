@@ -86,8 +86,9 @@ function bossFight({ CacheDefinitions: cache }) {
           box: { minX: 3150, maxX: 3190, minY: 4370, maxY: 4405, z: 1 }, gate: { x: 3170, y: 4378 }, out: { x: 3170, y: 4394 }, on: { x: 3170, y: 4399 },
           feeding: Xarpus.NPC.normal.FEEDING, fighting: Xarpus.NPC.normal.FIGHTING, waiting: Xarpus.NPC.normal.WAITING, floor: Xarpus.ARENA, centre: Xarpus.CENTRE,
           exhumed: Xarpus.OBJECT.EXHUMED, pool: Xarpus.OBJECT.MIASMA, spit: Xarpus.GRAPHIC.SPIT,
+          // Between two of its spits, and how long before one it picks the tile: a pool stays there for good.
+          spits: { animation: Xarpus.ANIMATION.SPIT, every: Xarpus.POISON.every, aims: 1 },
           stare: { says: "Xarpus begins to stare intently.", first: Xarpus.COUNTER.firstLook, every: Xarpus.COUNTER.turnTicks },
-          skeleton: { id: Verzik.OBJECT.SKELETON, item: ITEM.DAWNBRINGER },
         },
         verzik: {
           box: { minX: 3140, maxX: 3200, minY: 4300, maxY: 4335, z: 0 }, on: { x: 3168, y: 4322 },
@@ -104,7 +105,6 @@ function bossFight({ CacheDefinitions: cache }) {
               every: Verzik.P3.every, faster: { under: Verzik.P3.enrageBelow, every: Verzik.P3.enraged },
             },
           },
-          dawnbringer: ITEM.DAWNBRINGER,
           urn: Verzik.GRAPHIC.URN, purple: Verzik.GRAPHIC.PURPLE, blood: Verzik.GRAPHIC.BLOOD,
           call: { animation: Verzik.ANIMATION.P2_HEAL, ticks: Verzik.P2.shieldTicks },
           nylos: { [normal.NYLOS.melee]: "melee", [normal.NYLOS.ranged]: "ranged", [normal.NYLOS.magic]: "magic" },

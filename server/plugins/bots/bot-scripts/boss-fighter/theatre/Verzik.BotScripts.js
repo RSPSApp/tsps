@@ -1,14 +1,15 @@
 "use strict";
 
-// Verzik Vitur. On her throne: behind a pillar for every blast, at her with the Dawnbringer and whatever cuts deepest in between. In the
+// Verzik Vitur. On her throne: behind a pillar for every blast, slashed at in between. In the
 // air and as a spider: slashed between two of her attacks and a step away for each, out of her urns, her exploding nylocas shot down and the red ones killed before they heal her. As a
 // spider also: prayed against as she draws, on a yellow spot each for her blast and together for the green ball.
 
-const Gear = require("../../pvp-fighter/Gear.BotScripts");
 const { act, from, gap, inside, keepUp, key, rank, shareOut } = require("./Stage.BotScripts");
 
 const BLAST_COST = 70;
 const PILLAR_COST = 60;
+/** What comes down is a tile wider than what stood, and hurts whoever is beside that. */
+const RUBBLE_REACH = 2;
 const BODY_COST = 45;
 const URN_COST = 20;
 const BURST_COST = [45, 45, 18];
@@ -25,7 +26,6 @@ const PURPLE_TICKS = 6;
 const WEB_TICKS = 24;
 const GREEN_TICKS = 26;
 const SHOWN_TICKS = 5;
-const SPECIAL_ENERGY = 35;
 const POISONERS = 2;
 /** She walks a tile a tick after whoever she is at; so far ahead that is reckoned with. */
 const CHASE_TICKS = 4;
@@ -44,7 +44,7 @@ function sheltered({ size: width }, pillars, body, x, y) {
 }
 
 function onThrone(stage, body) {
-  const { room, known, npcs, tick, me, read, write, visit, fight, own } = stage;
+  const { room, known, npcs, tick } = stage;
   const { blast } = room;
   known.throneAt ??= tick;
   const last = body.animation === blast.animation ? body.animationTick : known.blastAt;
@@ -62,20 +62,11 @@ function onThrone(stage, body) {
     const after = now - known.blastAt - blast.after;
     // Before the first one there is only her throne's own clock to go by.
     const strikes = after >= 0 && after % blast.every <= 1;
-    return (strikes && !safe(x, y) ? BLAST_COST : 0) + (breaking.some((pillar) => from({ x, y }, pillar) <= 1) ? PILLAR_COST : 0);
+    return (strikes && !safe(x, y) ? BLAST_COST : 0) + (breaking.some((pillar) => from({ x, y }, pillar) <= RUBBLE_REACH) ? PILLAR_COST : 0);
   };
-  const staff = read.getInventory().find(({ id }) => id === room.dawnbringer);
-  const holds = !!staff || read.getEquipment().some(({ id }) => id === room.dawnbringer);
-  if (staff) Gear.equip(stage.sdk, staff.id);
-  else if (holds && read.specialEnergy(read.self()) >= SPECIAL_ENERGY && !read.specialActive(read.self()) && fight.clickDue(visit, "special", tick)) write.specialAttack();
-  const dropped = !holds && read.getGroundItems({ radius: 16 }).find(({ id }) => id === room.dawnbringer);
-  keepUp(stage, { protect: "magic", style: "melee", target: body.id });
-  if (dropped && rank(stage) === 0 && fight.clickDue(visit, "staff", tick)) {
-    write.pickup(dropped.x, dropped.y, dropped.id);
-    return;
-  }
-  stage.keeps = holds;
-  act(stage, { target: body, style: holds ? own : "melee", floor: room.floor, cost });
+  // No blow does more than her shield lets through, however strong.
+  keepUp(stage, { protect: "magic", style: "melee", target: body.id, boost: false });
+  act(stage, { target: body, style: "melee", floor: room.floor, cost });
 }
 
 /** Whether she attacks on a tick, as far as her last animation tells: always, until she has shown one. */
@@ -211,11 +202,11 @@ function turn(stage) {
   else if (body.id === forms.spider && body.hitpoints > 0) spider(stage, body);
   else if (body.id !== forms.waiting) {
     // Between two forms: away from the pillars, that all come down with her throne, and from where she lands.
-    keepUp(stage, { protect: "ranged", style: "ranged" });
+    keepUp(stage, { protect: "ranged", style: "melee", boost: false });
     const pillars = [...room.pillars.tiles.map((tile) => ({ ...tile, size: room.pillars.size }))];
-    const cost = (ahead, x, y) => (body.id !== forms.dead && !known.calledAt && pillars.some((pillar) => from({ x, y }, pillar) <= 1) ? PILLAR_COST : 0)
+    const cost = (ahead, x, y) => (body.id !== forms.dead && !known.calledAt && pillars.some((pillar) => from({ x, y }, pillar) <= RUBBLE_REACH) ? PILLAR_COST : 0)
       + (from({ x, y }, { ...room.landing, size: 3 }) <= 1 ? BODY_COST : 0);
-    act(stage, { style: "ranged", floor: room.floor, cost });
+    act(stage, { style: "melee", floor: room.floor, cost });
   }
 }
 

@@ -124,6 +124,13 @@ test("Royal Trouble enforces later skill requirements without trapping players",
   sender.sendCameraLookAt = function (...args) { cameras++; return originalLook.apply(this, args); };
   try { click(firstScene, 15194, 2585, 10259, 0); } finally { sender.sendCameraMoveTo = originalMove; sender.sendCameraLookAt = originalLook; }
   assert.deepEqual(snapshot(firstScene), sceneBefore); assert.equal(cameras, 0, "a refused entry does not start the scene");
+  // Let in, the scene plays Meddling Kids, which unlocks it (243/975876 tick 3901).
+  const meddling = 508;
+  const watcher = actor("royalwatcher", 40, 40, 40, 40), songs = [];
+  watcher.setAttribute("royal-trouble:kids-cutscene", false); at(watcher, 2585, 10259, 0);
+  t.mock.method(watcher.getPacketSender(), "sendSong", (id) => songs.push(id));
+  click(watcher, 15194, 2585, 10259, 0);
+  assert.deepEqual(pos(watcher), [2571, 10276, 0]); assert.deepEqual(songs, [meddling]);
   const snake = NPC.create(1101, new Location(2733, 3415, 0)); npcs.push(snake); snake.setScriptedMovement(true);
   assert.equal(World.getNpcs().add(snake), true); snake.needsPlacement = false;
   assert.equal(snake.getCurrentDefinition().getName(), "Giant Sea Snake"); assert.ok(snake.getHitpoints() > 0);

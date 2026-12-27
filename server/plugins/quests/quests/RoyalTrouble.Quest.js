@@ -321,6 +321,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   // Capture 91's meddling-kids scene: camera over the kids, then the player
   // returns to the path at (2580, 10268).
   const KIDS_SCENE_TILE = { x: 2571, y: 10276, z: 0 };
+  const MEDDLING_KIDS = 508; // music track
   const KIDS_EXIT_TILE = { x: 2580, y: 10268, z: 0 };
   const KIDS_CAMERA_MOVE = { x: 2571, y: 10273, height: 350, rate: 100 };
   const KIDS_CAMERA_LOOK = { x: 2571, y: 10277, height: 300, rate: 100 };
@@ -1346,6 +1347,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
       movePlayer(player, KIDS_SCENE_TILE);
       awardPassageExperience(player);
       const sender = player.getPacketSender();
+      // Live starts it as the teenagers appear, six ticks after the move (227/00091 ticks 21570-21576); ours are there at once.
+      sender.sendSong(MEDDLING_KIDS);
       sender.sendCameraMoveTo(KIDS_CAMERA_MOVE.x, KIDS_CAMERA_MOVE.y, KIDS_CAMERA_MOVE.height,
         { rate: KIDS_CAMERA_MOVE.rate, rate2: 0 });
       sender.sendCameraLookAt(KIDS_CAMERA_LOOK.x, KIDS_CAMERA_LOOK.y, KIDS_CAMERA_LOOK.height,

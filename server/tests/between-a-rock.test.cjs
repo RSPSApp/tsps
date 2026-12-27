@@ -526,6 +526,14 @@ test("the helmet off mid-leap: the player stays out and takes no fire damage", a
   assert.equal(H.callsNamed(f, "sendVarbit").filter((call) => call.args[0] === 12393).at(-1)?.args[1], 0, "not left busy");
 });
 
+test("In Between plays in Dondakan's mine after the quest, and not before (its cache hint)", async (t) => {
+  for (const [stage, track] of [[90, null], [100, 370]]) {
+    const f = H.actor(t, { stage, worn: [ITEMS.helmet], at: [2420, 4965, 0] });
+    H.tick(f);
+    assert.equal(f.player.getArea().getMusicTrack(f.player), track, `stage ${stage}`);
+  }
+});
+
 test("after the quest the helmet off leaves the mine; a login inside it, or in the cannon's cutscene area, is outside", async (t) => {
   const f = H.actor(t, { stage: 100, worn: [ITEMS.helmet], at: [2420, 4965, 0] });
   H.tick(f);

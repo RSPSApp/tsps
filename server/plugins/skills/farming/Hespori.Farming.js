@@ -55,6 +55,8 @@ let api = null;
 class HesporiArea extends core.PrivateArea {
     constructor() { super([new core.Boundary(1216, 1279, 10048, 10111, 0)]); }
     isMulti() { return true; }
+    /** The fight's track; before and after it the cave keeps the Farming Guild's (234/03282 ticks 160, 217, 268). */
+    getMusicTrack(player) { return fightTrack(player); }
     process(mobile) { if (mobile.isPlayer?.()) hesporiProcess({ player: mobile.getAsPlayer() }); }
     postLeave(mobile, logout) {
         if (logout && mobile.isPlayer?.() && ECHO_FIGHTS.has(mobile.getAsPlayer())) mobile.setLocation(EXIT.clone());
@@ -141,6 +143,9 @@ function flowers(fight) {
     fight.phase++;
     Achievements.flowersAppeared(fight);
 }
+const fightTrack = (player) => (FIGHTS.has(player) ? FIGHT_TRACK : null);
+/** "hespori:quest-music" { player, trackId }: the wild Hespori's island asks what it plays (227/00101 ticks 24661, 24732). */
+function answerQuestMusic(request) { request.trackId = fightTrack(request.player); }
 // The wild quest Hespori shares the farming boss's attacks and flower shields.
 function challengeHespori(event) {
     if (FIGHTS.has(event.player)) { event.handled = true; return; }
@@ -157,6 +162,7 @@ function challengeHespori(event) {
 // the patch, the fight's sound playing; a defeated Hespori's patch is dug clear with the loot.
 const HARVEST_TILE = new core.Location(1246, 10085, 0);
 const HARVEST_SOUND = 4059;
+const FIGHT_TRACK = 601; // A Thorn in My Side
 function harvestHespori(player, patch) {
     const state = Patches.stateFor(player, patch);
     if (state.hesporiLoot) {
@@ -877,4 +883,4 @@ const attachAchievements = (pluginApi) => Achievements.attach(pluginApi, fightOf
 
 Object.assign(module.exports, { attachAchievements, attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
-Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, questHesporiClaim, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });
+Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, questHesporiClaim, answerQuestMusic, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

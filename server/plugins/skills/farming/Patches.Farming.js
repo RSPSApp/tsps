@@ -1786,6 +1786,7 @@ function attach(api) {
     api.onCustomEvent("item-retrieval:items", retrievalItems);
     api.onCustomEvent("items-kept-on-death:notice", deathNotice);
     api.onCustomEvent("group-ironman:wipe-tradeables", Hespori.wipeForGroupIronman);
+    api.onCustomEvent("hespori:quest-music", Hespori.answerQuestMusic);
     api.onCustomEvent("hespori:quest-process", Hespori.hesporiProcess);
     api.onCustomEvent("hespori:quest-can-attack", Hespori.hesporiCanAttack);
     api.onCustomEvent("hespori:quest-leave", Hespori.hesporiLogout);

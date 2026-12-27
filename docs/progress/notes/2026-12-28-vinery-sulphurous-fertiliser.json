@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Farming",
+  "note": "2026-12-28, branch fix/vinery-sulphurous-fertiliser: the Hosidius Vinery's vine patches follow rsprox 4223 (rev 238, world 367). Sulphurous fertiliser (bucket 33437) used on a vine is poured with compost's animation and sound and named two ticks later, once per vine, and the vine then loses a pick's life 1/1.2 as often (Wiki: 20% more grapes; ours: how the 20% is applied); it did nothing. Dig on an empty untreated vine digs saltpetre in with the trowel animation and sound, the patch treated five ticks later, or shows the saltpetre-and-trowel box; it was silent. Inspect gives live's grapevine lines and planting names the grapevine patch. Not covered: making sulphurous fertiliser and supercompost from saltpetre and compost, which no recipe offers yet. Verification: see PR. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/farming/Patches.Farming.js",
+    "server/tests/farming-capture-lines.test.cjs"
+  ]
+}

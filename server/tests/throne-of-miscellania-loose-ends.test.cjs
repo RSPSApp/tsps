@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
   h, setup, actor, start, begin, step, play, varbit, slots, items, progress, BIT, UP_TO, AFFECTION, AFFECTION_VARBIT, TRUSTED,
-  VARGAS, ASTRID, SIGRID, BRAND, GOLD_RING, TREATY,
+  VARGAS, ASTRID, SIGRID, BRAND, GOLD_RING, TREATY, FLOWERS, BITS: BITS_KEY,
 } = require("./helpers/throne-of-miscellania.cjs");
 
 before(setup);
@@ -103,6 +103,42 @@ test("an answer to the new heir counts after a ring talk with the first one was 
     assert.equal(slots(f)[0], GOLD_RING);
   }
 });
+
+/** A ring talk left at its first menu ("Yes"/"Goodbye.") or at the proposal ("Yes"/"No") ends as another talk begins. */
+const LEFT_AT = [["the gift menu", []], ["the proposal menu", ["Yes"]]];
+const ANSWERS = { 0: "Archery is a noble art!", 1: "Be still, my heart." };
+
+for (const heir of HEIRS) for (const [menu, picks] of LEFT_AT) {
+  const { name, partner, place } = heir;
+  test(`${name}'s ring talk left at ${menu}: the first right answer of the next talk counts`, async (t) => {
+    const f = await begin(t, { ...place, stage: 10, bits: UP_TO.kiss, items: [GOLD_RING], use: 0, attributes: { [PARTNER]: partner }, picks });
+    await play(f);
+    assert.equal(h.shown(f).who, "menu", "left open");
+    f.player.setAttribute(BITS_KEY, BIT.MET | 0b110);
+    await goTo(f, { ...place, picks: [ANSWERS[partner]] });
+    const before = of(f, AFFECTION);
+    await play(f);
+    assert.equal(of(f, AFFECTION) - before, 1);
+    assert.deepEqual([of(f, TRUST), of(f, MARRIED), slots(f).filter((id) => id === GOLD_RING).length], [0, 0, 1], "the ring is still held");
+  });
+
+  for (const [between, then] of [
+    ["nothing", null],
+    ["the king's talk", { ...VARGAS, picks: ["Never mind."] }],
+    ["the other heir's talk", { ...HEIRS[1 - partner].place, picks: [] }],
+  ]) test(`${name}'s ring talk left at ${menu}, then ${between}: a "Yes" of the flowers talk is not the proposal`, async (t) => {
+    const f = await begin(t, { ...place, stage: 10, bits: UP_TO.kiss, items: [GOLD_RING], use: 0, attributes: { [PARTNER]: partner }, picks });
+    await play(f);
+    if (then) { await goTo(f, then); await play(f); }
+    // The flowers are due again, as in the Wiki's first set of talks.
+    f.player.setAttribute(BITS_KEY, UP_TO.first);
+    f.player.getInventory().adds(FLOWERS, 1);
+    const slot = slots(f).indexOf(FLOWERS);
+    await goTo(f, { ...place, items: Array(slot).fill(0).concat([FLOWERS]), use: slot, picks: ["Yes"] });
+    await play(f);
+    assert.deepEqual([of(f, TRUST), of(f, MARRIED), slots(f).filter((id) => id === GOLD_RING).length, slots(f).includes(FLOWERS)], [0, 0, 1, false], "gift taken, ring kept, not engaged");
+  });
+}
 
 /** The Wiki's talks after the ring is taken without a proposal, before and after the quest: the heir agrees to marry. */
 for (const heir of HEIRS) for (const stage of [null, 80, 100]) {

@@ -686,6 +686,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   /** Talk-to while the quest is unfinished; the regent's talks are the page's own, as are those with nothing to say of it. */
   function talkTo(event) {
     const { player, npc, npcId } = event;
+    proposalStage.delete(player);
     if (quest.getStage(player) >= STAGE_COMPLETE || !OWN_NPC_IDS.has(npcId)) return false;
     const chosen = selectVariant(event);
     if (!chosen) return false;
@@ -1378,6 +1379,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const { player, itemId } = event;
     const npcId = event.npcId ?? event.target?.getId?.();
     if (!player || !Number.isInteger(itemId)) return;
+    // A ring talk left open ends as another talk begins; the ring below starts its own.
+    proposalStage.delete(player);
     if (npcId === FISHERMAN_FRODI_NPC_ID) {
       if (itemId !== RAW_LOBSTER_ITEM_ID || quest.getStage(player) !== STAGE_SUPPORT) return;
       if (!held(player, RAW_LOBSTER_ITEM_ID) || approval(player) >= APPROVAL_MAX) return;

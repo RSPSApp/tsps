@@ -165,9 +165,9 @@ test("Energy Transfer is refused in single-way Wilderness, for the caster or the
   assert.deepEqual([player.hp, target.special], [89, 100], "both in multi: it works");
 });
 
-// Wiki (Energy Transfer, 22 November 2018): not "on targets who have recently been in combat on PvP worlds". The 16 ticks
-// are the PvP worlds' own combat window (ours).
-test("on a PvP world Energy Transfer is refused for 16 ticks after the target was attacked or attacked someone", (t) => {
+// Wiki (Energy Transfer, 22 November 2018): not "on targets who have recently been in combat on PvP worlds". The length is
+// the announced one: "out of combat for 15 seconds" (Update:Poll Blog: Bounty Hunter and PvP Changes, 2 November 2018).
+test("on a PvP world Energy Transfer is refused for 25 ticks after the target was attacked or attacked someone", (t) => {
   const { World } = require("../dist/game/World");
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const { Location } = require("../dist/game/model/Location");
@@ -189,11 +189,11 @@ test("on a PvP world Energy Transfer is refused for 16 ticks after the target wa
     cycle = 5000;
     const now = cast(combat);
     assert.deepEqual(now.state, refused, `${who}: nothing paid or given`);
-    assert.deepEqual(now.messages, ["That player has been in combat too recently."]);
-    cycle = 5015;
-    assert.deepEqual(cast(combat).state, refused, `${who}: still on the 15th tick`);
-    cycle = 5016;
-    assert.deepEqual(cast(combat).state, given, `${who}: 16 ticks later`);
+    assert.deepEqual(now.messages, ["You can't cast that on someone who has recently been in combat on this world."]);
+    cycle = 5024;
+    assert.deepEqual(cast(combat).state, refused, `${who}: still on the 24th tick`);
+    cycle = 5025;
+    assert.deepEqual(cast(combat).state, given, `${who}: 25 ticks later`);
   }
   cycle = 5000;
   assert.deepEqual(cast(real().getCombat(), { getCombat: () => attacker.getCombat() }).state, given, "the caster's own fight does not count");

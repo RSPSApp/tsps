@@ -78,6 +78,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { page } = require("../JournalPage");
+  const { awfulAnthemPage, treatyPage } = require("../throneofmiscellania/Journal.ThroneOfMiscellania");
   // Every talk before the quest is complete ends with the player taken out of it.
   const talks = require("../throneofmiscellania/Talk.ThroneOfMiscellania")(api);
 
@@ -1505,63 +1507,49 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I gained the trust of the heir and negotiated peace with</str>",
-        "<str>Etceteria, then won the support of the Miscellanians.</str>",
-        "<str>King Vargas named me regent of Miscellania.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_SUPPORT) {
-      return [
-        "The treaty is signed; I must win the support of the people.",
-        `Current support: <col=800000>${approvalPercent(player)}%</col> (75% needed).`,
-        "Mine coal, chop maples, fish or rake the patches on the islands.",
-      ];
-    }
+    if (stage >= STAGE_SUPPORT) return treatyPage(stage >= STAGE_COMPLETE, partner(player) === PARTNER_BRAND);
     if (stage >= STAGE_PEN) {
-      return ["King Vargas needs a giant pen to sign the treaty.", "Derrik can make a nib; I need an iron bar and logs."];
+      return page(["{King Vargas needs a giant pen to sign the treaty.", "{Derrik can make a nib; I need an iron bar and logs."]);
     }
     if (stage >= STAGE_TREATY) {
-      return ["Queen Sigrid signed the treaty.", "I should show it to <col=800000>King Vargas</col>."];
+      return page(["{Queen Sigrid signed the treaty.", "{I should show it to [King Vargas{."]);
     }
     if (stage >= STAGE_GOOD_ANTHEM) {
-      return ["Advisor Ghrim improved the anthem.", "I should show the good anthem to <col=800000>Queen Sigrid</col>."];
+      return page(["{Advisor Ghrim improved the anthem.", "{I should show the good anthem to [Queen Sigrid{."]);
     }
+    if (stage === STAGE_AWFUL_ANTHEM) return awfulAnthemPage(partner(player) === PARTNER_BRAND);
     if (stage >= STAGE_ANTHEM_WANTED) {
-      return [
-        "Queen Sigrid wants a new Etceterian anthem.",
-        "Prince Brand can write one; Advisor Ghrim can improve it.",
-      ];
+      return page([
+        "{Queen Sigrid wants a new Etceterian anthem.",
+        "{Prince Brand can write one; Advisor Ghrim can improve it.",
+      ]);
     }
     if (stage >= STAGE_ANTHEM) {
-      return ["King Vargas wants the Etceterian anthem changed.", "I should tell <col=800000>Queen Sigrid</col>."];
+      return page(["{King Vargas wants the Etceterian anthem changed.", "{I should tell [Queen Sigrid{."]);
     }
     if (stage >= STAGE_RECOGNISE) {
-      return ["Queen Sigrid wants Etceteria recognised as a sovereign nation.", "I should tell <col=800000>King Vargas</col>."];
+      return page(["{Queen Sigrid wants Etceteria recognised as a sovereign nation.", "{I should tell [King Vargas{."]);
     }
     if (heirWon(player)) {
-      return ["I have gained the trust of the heir.", "I should negotiate peace with <col=800000>Queen Sigrid</col> in Etceteria."];
+      return page(["{I have gained the trust of the heir.", "{I should negotiate peace with [Queen Sigrid{ in Etceteria."]);
     }
     if (stage >= STAGE_STARTED) {
       const brand = partner(player) === PARTNER_BRAND;
       const name = brand ? "Prince Brand" : "Princess Astrid";
       const value = bits(player);
       let progress;
-      if ((value & S1_ALL) !== S1_ALL) progress = "I should talk to them until I have impressed them.";
-      else if ((value & BIT_S1_GIVE) === 0) progress = "I should give them some flowers.";
-      else if ((value & S2_ALL) !== S2_ALL) progress = "I should keep talking to them.";
-      else if ((value & BIT_S2_GIVE) === 0) progress = brand ? "I should give them a cake." : "I should give them a bow.";
-      else if ((value & S3_ALL) !== S3_ALL) progress = "I should keep talking to them.";
-      else progress = "I should get down on one knee with a ring.";
-      return [`I must gain the trust of <col=800000>${name}</col>.`, progress];
+      if ((value & S1_ALL) !== S1_ALL) progress = "{I should talk to them until I have impressed them.";
+      else if ((value & BIT_S1_GIVE) === 0) progress = "{I should give them some flowers.";
+      else if ((value & S2_ALL) !== S2_ALL) progress = "{I should keep talking to them.";
+      else if ((value & BIT_S2_GIVE) === 0) progress = brand ? "{I should give them a cake." : "{I should give them a bow.";
+      else if ((value & S3_ALL) !== S3_ALL) progress = "{I should keep talking to them.";
+      else progress = "{I should get down on one knee with a ring.";
+      return page([`{I must gain the trust of [${name}{.`, progress]);
     }
-    return [
-      "I can start this quest by talking to <col=800000>King Vargas</col> in Miscellania Castle.",
-      "It requires The Fremennik Trials and Heroes' Quest.",
-    ];
+    return page([
+      "{I can start this quest by talking to [King Vargas{ in Miscellania Castle.",
+      "{It requires The Fremennik Trials and Heroes' Quest.",
+    ]);
   }
 
   function handleLogin({ player }) {
@@ -1593,6 +1581,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     xpRewards: THRONE_XP.map(([skill, amount]) => ({ skillId: skill.getIndex(), amount, label: skill.getName() })),
     otherRewards: ["Access to Managing Miscellania", "10,000 coins in the Miscellania coffers"],
     buildJournal,
+    journalAsSent: true,
     onReward: (player) => {
       for (const [skill, amount] of THRONE_XP) player.getSkillManager().addExperiences(skill, amount);
     },

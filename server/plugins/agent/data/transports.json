@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "209f8d27746a6f0f6341f748abb5bd6c246f8492ca3dbb1668e4fc733e304e07"
+      "sha256": "cf99efedcb5e5e56541ffd79dc9b78f09254efa5347b673c1d8896de86fecce8"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -8178,7 +8178,7 @@
       [[3047,4699,3],[3047,4696,3],"Jump Gap",10859,"30 Agility",null,null,null,null,4],
       [[3045,4696,3],[3364,2830,0],"Enter Doorway",10855,"30 Agility"],
       [[2485,2898,0],[2489,2898,0],"Climb-down Rocks",31759,"30 Agility",null,null,null,"176=10"],
-      [[2489,2898,0],[2485,2898,0],"Climb-down Rocks",31758,"30 Agility",null,null,"6076=1","176=10"],
+      [[2489,2898,0],[2485,2898,0],"Climb-up Rocks",31758,"30 Agility",null,null,"6076=1","176=10"],
       [[2925,2951,0],[2925,2950,0],"Cross Stepping stones",23645,"30 Agility",null,null,null,null,2],
       [[2925,2949,0],[2925,2950,0],"Cross Stepping stones",23645,"30 Agility",null,null,null,null,2],
       [[2925,2950,0],[2925,2949,0],"Cross Stepping stones",23646,"30 Agility",null,null,null,null,2],

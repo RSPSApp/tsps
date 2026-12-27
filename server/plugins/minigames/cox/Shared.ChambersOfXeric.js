@@ -154,6 +154,8 @@ const EVENT = { OP1: 1 << 1, OP2: 1 << 2, OP3: 1 << 3, OP4: 1 << 4, OP5: 1 << 5,
 
 /** Items that only exist inside the chambers and are dropped on leaving (unverified ranges). */
 function isRaidItem(id) {
+  // Weak, regular and strong raid antipoisons, all doses (shared storage enum 1666).
+  if (id >= 25754 && id <= 25765) return true;
   if (id === 20899) return false; // the dark journal is kept
   return (id >= 20799 && id <= 20801) || (id >= 20853 && id <= 20996) || (id >= 21036 && id <= 21042);
 }

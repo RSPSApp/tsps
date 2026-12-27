@@ -4770,6 +4770,23 @@
       "id": 3944,
       "expectedVarps": null,
       "varps": "328>12"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2489, 2898, 0],
+      "to": [2485, 2898, 0],
+      "menu": "Climb-down Rocks",
+      "id": 31758,
+      "expectedVarbits": null,
+      "varbits": "6076=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2489, 2898, 0],
+      "to": [2485, 2898, 0],
+      "menu": "Climb-down Rocks",
+      "id": 31758,
+      "newMenu": "Climb-up Rocks"
     }
   ]
 }

@@ -1051,6 +1051,7 @@
       "object": 31758,
       "level": 30,
       "xp": 2,
+      "route": [2489,2898,0],
       "requires": [
         {
           "skills": {"agility":30},
@@ -1058,14 +1059,21 @@
         }
       ],
       "steps": [
-        {"use":"crawlUp","args":[[2485,2898]]}
-      ]
+        {"wait":1},
+        {"faceDir":"west"},
+        {"wait":1},
+        {"msg":{"spam":"You climb up the rocks."}},
+        {"sound":2454,"loops":6,"delay":12},
+        {"move":[2485,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+      ],
+      "note": "rsprox capture 355 (rev 230, normal world) ticks 5529-5536"
     },
     {
       "name": "Rocks (Corsair Cove Resource Area, down)",
       "object": 31759,
       "level": 30,
       "xp": 2,
+      "route": [2485,2898,0],
       "requires": [
         {
           "skills": {"agility":30},
@@ -1073,8 +1081,14 @@
         }
       ],
       "steps": [
-        {"use":"crawlDown","args":[[2483,2898],[2489,2898],"west"]}
-      ]
+        {"wait":1},
+        {"faceDir":"west"},
+        {"wait":1},
+        {"msg":{"spam":"You climb down the rocks."}},
+        {"sound":2454,"loops":6,"delay":12},
+        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+      ],
+      "note": "rsprox capture 355 (rev 230, normal world) ticks 5204-5212"
     },
     {
       "name": "Rocks (Corsair Cove)",

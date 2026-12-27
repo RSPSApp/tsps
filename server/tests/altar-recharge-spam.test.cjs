@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/altar-recharge-spam.test.cjs
 //
-// Praying at an altar: "You recharge your Prayer Points." goes on the spam (filtered) channel, as in all 56 recorded
-// recharges (rsprox_transcripts/233/03242.txt:5471, a normal world); "You already have full Prayer Points." is a game
+// Praying at an altar: "You recharge your Prayer points." goes on the spam (filtered) channel, as in all 56 recorded
+// recharges (rsprox_transcripts/233/03242.txt:5471, a normal world); "You already have full Prayer points." is a game
 // message (230/02850.txt:7450). Live wrote "Prayer points" up to revision 237, "Prayer Points" since 240 (241/900065). The real plugin's Pray-at handler, a real Player.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");

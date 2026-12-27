@@ -3,7 +3,7 @@
 // The Darkmeyer statue (loc darkm_altar, 39234): Pray-at restores all Prayer for a blood sacrifice of 1-3 Hitpoints,
 // which can kill (the Wiki: Darkmeyer, Statue (Darkmeyer)). rsprox 3050 (rev 231): t61 the pray animation, synth 2674
 // and "The statue takes a blood sacrifice from you as you recharge your Prayer points." (spam), then a tick later the
-// hit with synth 518 (delay 20); t43 at full Prayer, "You already have full Prayer Points." (game message).
+// hit with synth 518 (delay 20); t43 at full Prayer, "You already have full Prayer points." (game message; altars write "Points" since revision 240).
 // The real plugin's Pray-at handler, a real Player and the real task queue.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");

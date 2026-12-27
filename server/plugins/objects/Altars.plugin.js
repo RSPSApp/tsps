@@ -92,7 +92,7 @@ function handlePrayerAltar(player) {
   // Wiki: Prayer (5 April 2023) - praying at an altar resets the timer on Prayer point draining effects.
   player.setPrayerPointDrain(0);
   // Spam (filtered) chat: all 56 recorded recharges, revisions 227 to 237 (rsprox_transcripts/233/03242.txt:5471, a
-  // normal world, after oploc1 on chaosaltar). "You already have full Prayer Points." stays a game message (230/02850).
+  // normal world, after oploc1 on chaosaltar). "You already have full Prayer points." stays a game message (230/02850).
   // Live wrote "Prayer points" in both up to revision 237 and writes "Prayer Points" since 240 (240/911348, 241/900065).
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You recharge your Prayer Points.");
   return true;

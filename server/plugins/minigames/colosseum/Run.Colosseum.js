@@ -30,6 +30,7 @@ const { ModifierSet, byKey } = require("./Modifiers.Colosseum");
 const CombatAchievements = require("./CombatAchievements.Colosseum");
 const Scoreboard = require("./Scoreboard.Colosseum");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const ATTR_RUN = "colosseum:run";
 const WAVE_START_DELAY = 5;
@@ -645,14 +646,17 @@ class ColosseumRun {
 
   /**
    * Damage dealt by the run rather than through a combat blow: sky javelins, swarms, sand,
-   * explosions, and Sol Heredit's attacks. `fromEnemy` costs the wave's no-damage Glory.
+   * explosions, and Sol Heredit's attacks. `fromEnemy` costs the wave's no-damage Glory. All of it is
+   * a monster's hit (HitDamage.markMonsterHit) but the swarms' poison.
    */
   hurt(amount, mask = "RED", fromEnemy = false) {
     const { HitDamage, HitMask } = Shared.core();
     // A dying player takes nothing more: a hit queued during the death animation landed after the respawn, in the lobby.
     if (amount <= 0 || this.stage === "ended" || this.dying) return;
-    this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask[mask])]);
-    Effects.damageTaken(this, amount, fromEnemy);
+    const hit = new HitDamage(amount, HitMask[mask]);
+    if (mask !== "GREEN") hit.markMonsterHit();
+    this.player.getCombat().getHitQueue().addPendingDamage([hit]);
+    Effects.damageTaken(this, blockNow(this.player, hit).getDamage(), fromEnemy);
   }
 
   completeWave() {

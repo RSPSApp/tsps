@@ -252,10 +252,14 @@ class XarpusRoom extends Raid.Room {
     }
   }
 
-  /** All that hurts here is Xarpus' own: both no-damage tasks go. Wording in the captures' voice. */
-  hurt(player, amount, mask, reason) {
+  /**
+   * All that hurts here is Xarpus' own: both no-damage tasks go. Wording in the captures' voice.
+   * `bossHit: false`: the poison left on the floor.
+   */
+  hurt(player, amount, mask, reason, { bossHit = true } = {}) {
     if (!this.isStarted() || !this.fighters().includes(player)) return;
-    Shared.damage(player, amount, mask);
+    if (bossHit) Shared.bossHit(player, amount, mask);
+    else Shared.damage(player, amount, mask);
     const line = `${Shared.displayName(player)} ${reason}`;
     this.raid.failTask(TASKS.PERFECT, line);
     this.raid.failTask(TASKS.HARDER, line);
@@ -448,10 +452,10 @@ class XarpusRoom extends Raid.Room {
       const at = Shared.tileOf(player);
       const crossed = this.crossed.get(player);
       this.crossed.delete(player);
-      if (this.pools.has(key(at))) this.hurt(player, this.poolDamage(), "GREEN", "stood in Xarpus' poison.");
+      if (this.pools.has(key(at))) this.hurt(player, this.poolDamage(), "GREEN", "stood in Xarpus' poison.", { bossHit: false });
       else if (crossed && this.pools.has(key(crossed))) {
         // Wiki: running over a pool hurts a tick late.
-        this.later(1, () => this.hurt(player, this.poolDamage(), "GREEN", "stood in Xarpus' poison."));
+        this.later(1, () => this.hurt(player, this.poolDamage(), "GREEN", "stood in Xarpus' poison.", { bossHit: false }));
       }
       if (this.phase !== "recovery" && Shared.covers(npc, at)) {
         Shared.projectile(this.area, npc, player, GRAPHIC.PEBBLES, PROJECTILE.GUANO);

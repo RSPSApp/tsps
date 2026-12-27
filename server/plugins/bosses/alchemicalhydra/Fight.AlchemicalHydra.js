@@ -51,8 +51,8 @@ function newLife() {
 }
 
 /** Hits a player with one of its specials ("acid", "lightning" or "fire"), noting it for the tasks. */
-function hurtBy(life, kind, player, amount, poison = false) {
-  const damage = Common.hurtPlayer(player, amount, poison);
+function hurtBy(life, kind, player, amount, poison = false, landing = false) {
+  const damage = Common.hurtPlayer(player, amount, poison, landing);
   const hits = life.hits[kind];
   hits.set(player, (hits.get(player) ?? 0) + 1);
   life.damage.set(player, (life.damage.get(player) ?? 0) + damage);
@@ -337,7 +337,7 @@ class Fight {
     if (aimedAt) Common.areaSound(players, "poisonLanding", centre);
     for (const player of players) {
       if (chebyshev(player.getLocation(), centre) > 1) continue;
-      hurtBy(this.life, "acid", player, Common.randomInt(0, poison.splashMax), true);
+      hurtBy(this.life, "acid", player, Common.randomInt(0, poison.splashMax), true, true);
       // Severity, hit x 5: the Wiki's hits are 6 on the target and 4 beside it (Alchemical Hydra/Strategies).
       Common.core.CombatFactory.poisonEntity(player, (player === aimedAt ? poison.poisonTargeted : poison.poisonNear) * 5);
       // Its poison ticks are damage the hit log never sees; an antipoison keeps them off.

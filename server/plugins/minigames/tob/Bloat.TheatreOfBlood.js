@@ -270,7 +270,7 @@ class BloatRoom extends Raid.Room {
     Shared.areaSound(this.area, player, Shared.randomOf(SOUND.FLIES));
     this.later(Math.max(0, ticks - 1), () => {
       if (player.getHitpoints() <= 0) return;
-      Shared.damage(player, Shared.isProtected(player, "ranged") ? Math.floor(damage * flies.protected) : damage);
+      Shared.bossHit(player, Shared.isProtected(player, "ranged") ? Math.floor(damage * flies.protected) : damage);
       this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} was attacked by some flies.`);
     });
   }
@@ -299,7 +299,7 @@ class BloatRoom extends Raid.Room {
       Shared.areaSound(this.area, { x: at.x + CENTRE_OFFSET, y: at.y + CENTRE_OFFSET, z: at.z }, SOUND.STOMP);
       for (const player of this.fighters()) {
         if (!Shared.lineOfSight(this.bloat, player, this.area)) continue;
-        Shared.damage(player, Shared.random(sleep.min, sleep.max));
+        Shared.bossHit(player, Shared.random(sleep.min, sleep.max));
         this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} was hit by The Pestilent Bloat's stomp attack.`);
       }
       Shared.restoreDefence(this.bloat);
@@ -342,7 +342,7 @@ class BloatRoom extends Raid.Room {
       const at = Shared.tileOf(player);
       if (tiles.some((tile) => Math.max(Math.abs(tile.x - at.x), Math.abs(tile.y - at.y)) <= HAND_SOUND_RADIUS)) Shared.sound(player, SOUND.HAND_LANDED);
       if (!tiles.some((tile) => tile.x === at.x && tile.y === at.y)) continue;
-      Shared.damage(player, Shared.random(damage.min, damage.max));
+      Shared.bossHit(player, Shared.random(damage.min, damage.max));
       player.performGraphic(Shared.gfx(GRAPHIC.STUNNED, { height: STUN_GRAPHIC_HEIGHT }));
       player.getTimers?.().registers?.(TimerKey.STUN, HANDS.stun);
       player.getMovementQueue().reset();

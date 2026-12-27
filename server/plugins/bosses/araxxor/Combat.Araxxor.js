@@ -16,6 +16,7 @@
 const Shared = require("./Shared.Araxxor");
 const Specials = require("./Specials.Araxxor");
 const CombatAchievements = require("./CombatAchievements.Araxxor");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const BOSS_ANIMATIONS = Object.freeze({ melee: 11480, magic: 11479, ranged: 11493, cleave: 11487, enrage: 11488, enraged: 11489 });
 /** Captured: the cleave's hit and its pools land two ticks after the swing. */
@@ -183,9 +184,10 @@ function startCleave(npc, target) {
         // Captured: the message arrives with the blow, two ticks after the swing, and no hit lands.
         const negated = araneaNegates(target, Shared.ARANEA_CLEAVE_ATTRIBUTE, Shared.ARANEA_CLEAVE_COOLDOWN_TICKS, damage);
         if (damage > 0 && !negated) {
-          target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
+          const hit = blockNow(target, new core.HitDamage(damage, core.HitMask.RED).markAttack());
+          target.getCombat().getHitQueue().addPendingDamage([hit]);
           // Perfect Araxxor forbids melee taken off prayer; the cleave is her melee.
-          if (!protect && target.isPlayer?.()) CombatAchievements.avoidableDamage(target.getAsPlayer(), damage);
+          if (!protect && target.isPlayer?.()) CombatAchievements.avoidableDamage(target.getAsPlayer(), hit.getDamage());
         }
       }
     }

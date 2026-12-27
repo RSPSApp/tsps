@@ -2,6 +2,7 @@
 const { died, landing, onTheWay, staying, taken } = require("../../world/Landing");
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { attackBonusType } = require("../../combat/effects/AttackWeapon");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 module.exports = function registerDesertTreasureII(api) {
   const MAX_STACK_AMOUNT = 0x7fffffff;
@@ -582,7 +583,8 @@ module.exports = function registerDesertTreasureII(api) {
   }
   function kasondePoolDamage(p, orange, direct) {
     const damage = orange ? 10 + Math.floor(Math.random() * 11) : direct ? 35 + Math.floor(Math.random() * 6) : 6;
-    p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack()]);
+    // Block on Dinh's bulwark cuts what he throws, not the pool of venom it leaves.
+    p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack().markMonsterHit(direct || orange)]);
     if (orange) {
       // rsprox 1703 [4002]/[4008]: prayers drop, then a filterable red message.
       const active = p.getPrayerActive?.();
@@ -1804,7 +1806,9 @@ module.exports = function registerDesertTreasureII(api) {
     player.getPacketSender?.().sendGraphic?.(new api.core.Graphic(id), tile);
   }
   function finalWightDamage(player, amount, mask = api.core.HitMask.RED) {
-    player.getCombat?.().getHitQueue?.().addPendingDamage?.([new api.core.HitDamage(amount, mask).markAttack()]);
+    const hit = blockNow(player, new api.core.HitDamage(amount, mask).markAttack());
+    player.getCombat?.().getHitQueue?.().addPendingDamage?.([hit]);
+    return hit.getDamage();
   }
   function removeFinalWightObject(object) {
     if (!object) return;
@@ -2132,8 +2136,7 @@ module.exports = function registerDesertTreasureII(api) {
             area.detach?.(clone);
             boss.__dt2FinalWightActors = boss.__dt2FinalWightActors.filter(actor => actor !== clone);
           } else {
-            const damage = Math.min(40, Math.max(0, player.getHitpoints?.() ?? 40));
-            finalWightDamage(player, 40);
+            const damage = Math.min(finalWightDamage(player, 40), Math.max(0, player.getHitpoints?.() ?? 40));
             // The OSRS Wiki notes that an unblocked charged shot heals Ketla by damage dealt.
             boss.setHitpoints?.(Math.min(boss.getMaxHitpoints?.() ?? 200, boss.getHitpoints() + damage));
           }

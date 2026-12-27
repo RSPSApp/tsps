@@ -533,7 +533,7 @@ class WardenRoomBase extends Raid.Room {
   /** Unblockable tile damage: a scaled roll between two base values. */
   tileHit(player, [low, high], source) {
     this.avoidable(player, source);
-    Shared.damage(player, Shared.random(this.maxHit(low), this.maxHit(high)));
+    Shared.bossHit(player, Shared.random(this.maxHit(low), this.maxHit(high)));
   }
 
   /**
@@ -782,7 +782,7 @@ class WardensRoom extends WardenRoomBase {
       // one tile off is inside the block instead, so the orb appears and bursts where it is.
       const onTile = this.challengePlayers().find((player) => standingOn(player, origin));
       if (onTile) {
-        Shared.damage(onTile, ORB_DAMAGE);
+        Shared.bossHit(onTile, ORB_DAMAGE);
         continue;
       }
       const npc = this.spawnFixed(CHARGING_ORB, { ...ORB_SPAWNS[key], z: Z }, { scale: false, points: 0, face: key === "elidinis" ? 3 : 4 });
@@ -812,7 +812,7 @@ class WardensRoom extends WardenRoomBase {
     const { Animation } = Shared.core();
     orb.burst = true;
     orb.npc.performAnimation(new Animation(ANIMATION.ORB_CHARGE));
-    Shared.damage(victim, ORB_DAMAGE);
+    Shared.bossHit(victim, ORB_DAMAGE);
   }
 
   moveOrbs() {
@@ -971,10 +971,10 @@ class WardensRoom extends WardenRoomBase {
       const near = targets.filter((other) => other !== player && chebyshev(other.getLocation(), player.getLocation()) <= 1).length;
       if (warden.key === "elidinis") {
         const base = this.maxHit(solo ? BALL.elidinis.SOLO : BALL.elidinis.PARTY);
-        for (let splat = 0; splat <= near; splat++) Shared.damage(player, base);
+        for (let splat = 0; splat <= near; splat++) Shared.bossHit(player, base);
       } else {
         const pool = this.maxHit(BALL.tumeken.SOLO) * (1 + BALL.tumeken.PER_EXTRA * (this.raid.original.size - 1));
-        Shared.damage(player, Math.floor(pool / BALL.tumeken.SPLIT ** near));
+        Shared.bossHit(player, Math.floor(pool / BALL.tumeken.SPLIT ** near));
       }
     }
   }
@@ -1211,11 +1211,11 @@ class WardensRoom extends WardenRoomBase {
         // Prayed against, nothing lands - but for Quiet Prayers' share: 227/01844 takes 4, 4 and 3 four ticks after the
         // line (3934, 3969, 4033), where those hit in full take 32 to 53.
         if (Shared.isProtected(player, kind.style)) {
-          Shared.damage(player, damage * this.throughPrayer());
+          Shared.bossHit(player, damage * this.throughPrayer());
           continue;
         }
         this.avoidable(player, "the Warden's attack");
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
       }
     });
   }
@@ -2156,7 +2156,7 @@ class WardensFinalRoom extends WardenRoomBase {
         const at = player.getLocation();
         if (!wave.has(`${at.getX()},${at.getY()}`)) continue;
         this.avoidable(player, "the Warden's skull attack");
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
       }
     });
     this.later(3, () => this.warden?.setNpcTransformationId(this.tumeken ? I.TUMEKENS_WARDEN_7 : I.ELIDINIS_WARDEN_7));
@@ -2338,7 +2338,7 @@ class WardensFinalRoom extends WardenRoomBase {
             if (!standingOn(player, location)) continue;
             this.avoidable(player, "Kephri's Phantom");
             const damage = Shared.random(Math.floor(top * 0.75), Math.floor(top));
-            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
+            Shared.bossHit(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
           }
         }
       });

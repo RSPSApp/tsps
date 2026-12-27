@@ -252,7 +252,7 @@ class SotetsegRoom extends Raid.Room {
   /** Blocked by the right prayer; otherwise it hits and turns protection prayers off. */
   ballLands(player, style) {
     if (Shared.isProtected(player, style)) return;
-    Shared.damage(player, Shared.random(1, Shared.byMode(this.raid, BALL.max)));
+    Shared.bossHit(player, Shared.random(1, Shared.byMode(this.raid, BALL.max)));
     this.noteHit(player, style, 1);
     const { PrayerHandler } = Shared.core();
     for (const prayer of [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MELEE]) {
@@ -282,7 +282,7 @@ class SotetsegRoom extends Raid.Room {
       const each = Math.ceil(total / Math.max(1, sharing.length));
       for (const player of sharing) {
         player.performGraphic(Shared.gfx(GRAPHIC.BIG_IMPACT));
-        Shared.damage(player, each);
+        Shared.bossHit(player, each);
       }
       if (sharing.length > 1) {
         const reason = "The ball was split between at least two team members.";

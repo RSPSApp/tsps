@@ -22,6 +22,7 @@ const Shared = require("./Shared.Zulrah");
 const CombatAchievements = require("./CombatAchievements.Zulrah");
 const { PhaseCursor } = require("./Rotations.Zulrah");
 const { Hazards, envenom } = require("./Hazards.Zulrah");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const MAX_HIT = 41;
 const STEP_TICKS = 3;
@@ -538,16 +539,16 @@ class ZulrahFight {
     player.performAnimation(new Animation(ANIM.KNOCKBACK));
     player.setMobileInteraction?.(this.zulrah);
     CombatFactory.stun(player, TAIL.stunSeconds, true);
-    const roll = Shared.randomInt(this.random, ...TAIL.damage);
-    const damage = Math.min(roll, player.getHitpoints());
-    const hit = new HitDamage(damage, HitMask.RED);
+    const hit = new HitDamage(Shared.randomInt(this.random, ...TAIL.damage), HitMask.RED).markMonsterHit();
+    hit.capTo(player.getHitpoints());
+    blockNow(player, hit);
     const combat = player.getCombat();
     // It skips the ordinary hit path, so it starts the logout timer itself.
     hit.onApplied(() => combat.markHeldHit(this.zulrah));
     combat.getHitQueue().addPendingDamage([hit]);
     // Not cut to the player's hitpoints (Wiki, Vengeance: changed on 19 September 2013).
-    if (player.hasVengeanceReturn?.()) CombatFactory.handleVengeance(player, this.zulrah, roll);
-    CombatAchievements.avoidableDamage(this, damage);
+    if (player.hasVengeanceReturn?.()) CombatFactory.handleVengeance(player, this.zulrah, hit.getUncappedDamage());
+    CombatAchievements.avoidableDamage(this, hit.getDamage());
     CombatFactory.poisonEntity(player, 6, 2);
   }
 

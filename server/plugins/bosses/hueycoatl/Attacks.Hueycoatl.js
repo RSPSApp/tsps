@@ -17,6 +17,7 @@
  */
 const Shared = require("./Shared.Hueycoatl");
 const CombatAchievements = require("./CombatAchievements.Hueycoatl");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const STYLES = Object.freeze(["melee", "missiles", "magic"]);
 const FEATHER_DELAY_TICKS = 4;
@@ -41,8 +42,11 @@ const PROTECTION = () => ({
   magic: PrayerHandler.PROTECT_FROM_MAGIC,
 });
 
+/** Returns what it deals. */
 function hit(player, damage) {
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
+  const dealt = blockNow(player, new core.HitDamage(damage, core.HitMask.RED).markAttack());
+  player.getCombat().getHitQueue().addPendingDamage([dealt]);
+  return dealt.getDamage();
 }
 
 let FeatherMethod = null;
@@ -164,8 +168,7 @@ function symbols(session, players) {
     for (const player of session.arenaPlayers()) {
       const [x, y] = session.authored(player.getLocation());
       if (!lit.has(`${x},${y}`) || !Shared.alive(player)) continue;
-      hit(player, Shared.randomBetween(1, Shared.LIGHTNING_MAX));
-      CombatAchievements.avoidable(player);
+      if (hit(player, Shared.randomBetween(1, Shared.LIGHTNING_MAX)) > 0) CombatAchievements.avoidable(player);
     }
   });
 }

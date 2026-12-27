@@ -33,8 +33,8 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(LOBBY.x, LOBBY.y, true);
   PM.emitServerStartup({});
-  const { damage } = TombsShared;
-  TombsShared.damage = (player, amount) => { player.fireLog?.hits.push(now()); return damage(player, amount); };
+  const { bossHit } = TombsShared;
+  TombsShared.bossHit = (player, amount) => { player.fireLog?.hits.push(now()); return bossHit(player, amount); };
 });
 
 const now = () => World.getProcessCycle();

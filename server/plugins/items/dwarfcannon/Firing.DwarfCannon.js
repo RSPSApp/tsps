@@ -71,7 +71,8 @@ function tick(cannon) {
     return;
   }
   const kind = Cannon.KINDS[cannon.kind];
-  const target = targetFor(cannon, owner);
+  const aimed = targetFor(cannon, owner);
+  const target = aimed && mayFire(owner, aimed) ? aimed : null;
   if (target) {
     Cannon.animate(cannon, kind.fire + cannon.direction);
     Cannon.areaSound(cannon.sw, Data.SOUND.FIRE);
@@ -100,6 +101,13 @@ function ammoNotification(owner, balls) {
     text = "Your cannon is low on ammo.";
   }
   if (text) Cannon.api?.emitCustomEvent("notification:show", { player: owner, title: NOTIFICATION_TITLE, text });
+}
+
+/** Whether anything its owner wears or does holds this shot back ("dwarf-cannon:before-shot"). */
+function mayFire(owner, target) {
+  const event = { player: owner, target, allow: true };
+  Cannon.api?.emitCustomEvent("dwarf-cannon:before-shot", event);
+  return event.allow;
 }
 
 /** Whether the cannon may shoot `npc` for `owner` (Wiki: singles only at what attacks you). */

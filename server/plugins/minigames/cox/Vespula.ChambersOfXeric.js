@@ -245,7 +245,7 @@ class VespulaRoom extends Raid.Room {
         const skills = player.getSkillManager();
         const prayer = skills.getCurrentLevel(Skill.PRAYER);
         if (prayer > 0) skills.setCurrentLevel(Skill.PRAYER, Math.max(0, prayer - PORTAL.DRAIN), true);
-        else Shared.damage(player, PORTAL.DRAIN);
+        else Shared.bossHit(player, PORTAL.DRAIN);
       }
     });
   }
@@ -321,7 +321,7 @@ class VespulaRoom extends Raid.Room {
     for (const player of this.raiders()) {
       const x = player.getLocation().getX() - at.getX();
       const y = player.getLocation().getY() - at.getY();
-      if (x >= 0 && x < 5 && y >= 0 && y < 5) Shared.damage(player, Shared.random(2, 8));
+      if (x >= 0 && x < 5 && y >= 0 && y < 5) Shared.bossHit(player, Shared.random(2, 8));
     }
     if (form !== NPC.ENRAGED) {
       vespula.getCombat().reset();
@@ -356,7 +356,7 @@ class VespulaRoom extends Raid.Room {
     Shared.later(this.raid, 1, () => {
       if (this.completed) return;
       for (const player of this.raiders()) {
-        if (player.getLocation().equals(tile)) Shared.damage(player, Shared.random(5, 20));
+        if (player.getLocation().equals(tile)) Shared.bossHit(player, Shared.random(5, 20));
       }
     });
   }
@@ -370,7 +370,7 @@ class VespulaRoom extends Raid.Room {
     Shared.graphicAt(this.raiders(), 1368, at);
     for (const player of this.raiders()) {
       Shared.sound(player, 1021);
-      if (player.getLocation().getDistance(at) <= 3) Shared.damage(player, Shared.random(15, 30));
+      if (player.getLocation().getDistance(at) <= 3) Shared.bossHit(player, Shared.random(15, 30));
     }
     this.removeNpc(soldier);
   }

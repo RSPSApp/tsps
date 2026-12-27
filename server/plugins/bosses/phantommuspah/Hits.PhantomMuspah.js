@@ -4,6 +4,7 @@
  * fight allows), typeless damage from the arena, its heals and the projectiles its attacks draw.
  */
 const Common = require("./Common.PhantomMuspah");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const styleMethods = new Map();
 
@@ -56,8 +57,9 @@ function strike(npc, player, style, maxHit, delay, { throughPrayer = 0 } = {}) {
 function damage(player, amount) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
-  return value;
+  const hit = blockNow(player, new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 /** The Muspah heals, with the heal hitsplat (capped at its full hitpoints). */

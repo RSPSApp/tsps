@@ -446,6 +446,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_WINDOW_OBJECT = 56498;
   const SAFEHOUSE_DOOR_OBJECT = 56513;
   const SAFEHOUSE_DOOR_OPEN = 56514; // vmq4_janus_house_puzzle_door_open at (1648,3093) face3
+  const SAFEHOUSE_FRONT_DOORS = new Set(["left", "right"].map((leaf) => api.core.CacheDefinitions.getLocId(`vmq4_janus_house_front_door_${leaf}`)));
+  const FRONT_DOORS_LOCKED = "The doors are securely locked.";
+  const LOCKED_SOUND = 2402; // locked
   const SAFEHOUSE_TRAPDOOR_OBJECT = 56512; // vmq4_janus_basement_entry, at 1643,3092
   const SAFEHOUSE_BASEMENT_STAIRS_OBJECT = 56511; // vmq4_janus_basement_stairs, at 1641,9492
   // No recording climbs either way, so these are the free tiles in front of each.
@@ -2644,6 +2647,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Object interactions
   // ==========================================================================
 
+  /**
+   * The house's front doors, on the street, are locked (rsprox 243/1003032 ticks 2110-2161 the left leaf, 243/2007595
+   * ticks 1037-1175 the right): the lock's sound and a message box together, on every Open. Both players had not started
+   * the quest. Ours: the same answer at every stage and from inside, as no recording opens them.
+   */
+  function rattleFrontDoors(player) {
+    player.getPacketSender().sendSoundEffect(LOCKED_SOUND, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, FRONT_DOORS_LOCKED)));
+  }
+
   function handleObject(event) {
     const { player, objectId } = event;
     const stage = quest.getStage(player);
@@ -2659,6 +2672,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
+      return;
+    }
+
+    if (SAFEHOUSE_FRONT_DOORS.has(objectId)) {
+      event.handled = true;
+      rattleFrontDoors(player);
       return;
     }
 

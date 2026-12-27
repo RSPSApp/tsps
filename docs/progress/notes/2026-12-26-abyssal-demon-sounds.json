@@ -1,0 +1,10 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-26, branch fix/npc-sound-table-check: abyssal demons (415), the Catacombs' (7241) and the greater abyssal demon (7410) are heard dying (277, in 420 of 420, 123 of 123 and 6 of 6 of the recording player's kills), and the Catacombs' are heard attacking (276, 41 of 41). rsprox.net 96, 97, 446, 1143, 1152, 1156, 1885, 3313, 3314, 3329 and 4099; 446 is a normal world. The Wilderness Slayer Cave's (11239) is still silent when it dies: none is recorded dying.",
+  "implementedIn": [
+    "server/scripts/mine-npc-combat-sounds.mjs",
+    "server/scripts/npc-recorded-sounds.json",
+    "server/data/definitions/npc-combat-sounds.json",
+    "server/tests/npc-recorded-sounds.test.cjs"
+  ]
+}

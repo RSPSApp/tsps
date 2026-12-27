@@ -679,7 +679,7 @@ module.exports = function registerHeroesQuest(api) {
       ? new Location(event.location.x, event.location.y, event.location.z)
       : event.npc?.getLocation?.()?.clone?.();
     if (at && !api.core.Bank.owns(player, KEYRING)) {
-      api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at);
+      api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at, event.npc?.getPrivateArea?.());
     }
     if (!phoenix) return;
     if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);
@@ -1120,6 +1120,9 @@ module.exports = function registerHeroesQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    scrollTitle: "You have completed the Heroes' Quest!",
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
     xpRewards: [
       { skillId: Skill.ATTACK.getIndex(), amount: 3075, label: "Attack" },
       { skillId: Skill.DEFENCE.getIndex(), amount: 3075, label: "Defence" },

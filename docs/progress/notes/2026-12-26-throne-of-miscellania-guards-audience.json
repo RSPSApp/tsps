@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: the throne room guard's audience, and varbit 77 (misc_grantedaudience), come as the player names the Heroes' Guild (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), tick 567), not as the talk opens. Verified by server/tests/throne-of-miscellania-capture.test.cjs and server/tests/throne-of-miscellania-door.test.cjs."
+}

@@ -59,15 +59,17 @@ const prompts = [];
 const realRandom = Math.random;
 
 /** Use the production registration wrapper: named pairs and noted filters are part of the API. */
-function itemUseHandlers(...args) {
-  const start = PluginManager.itemOnItemHooks.length;
+function productionHandlers(method, registered, args) {
+  const start = registered.length;
   try {
-    PluginManager.createApi("LeagueRelicFixture").onItemOnItem(...args);
-    return PluginManager.itemOnItemHooks.slice(start).map(hook => hook.handler);
+    PluginManager.createApi("LeagueRelicFixture")[method](...args);
+    return registered.slice(start).map(hook => hook.handler);
   } finally {
-    PluginManager.itemOnItemHooks.length = start;
+    registered.length = start;
   }
 }
+const itemUseHandlers = (...args) => productionHandlers("onItemOnItem", PluginManager.itemOnItemHooks, args);
+const itemOnObjectHandlers = (...args) => productionHandlers("onItemOnObject", PluginManager.itemOnObjectHooks, args);
 function materializeUsedItems(event) {
   event.usedItem ??= new core.Item(event.usedItemId, 1);
   event.usedWithItem ??= new core.Item(event.usedWithItemId, 1);
@@ -391,6 +393,42 @@ test("Barbarian Gathering: a second 50% chance, 10% Strength and Agility XP, and
   }
 });
 
+test("Abundance: coins past the bank's full stack go to the inventory", () => {
+  const { relic } = cases(ABUNDANCE);
+  toggle(relic, "league_relic_abundance_toggle_coins_inv"); // the bank first
+  relic.getBank(0).add(new core.Item(I.COINS, 2147483647 - 5), false);
+  emit("skills:experience-gained", { player: relic, skill: Skill.COOKING, experience: 10.5, multiplied: true });
+  assert.deepEqual([banked(relic, I.COINS), relic.getInventory().getAmount(I.COINS)], [2147483647 - 5, 21]);
+});
+
+// Nothing the relic pays may vanish: what neither the bank nor the inventory takes lands on the floor for the owner.
+test("Abundance: coins neither the bank nor the inventory can take fall to the floor, exactly what is left", (t) => {
+  const MAX = 2147483647;
+  const ground = [];
+  let owner = null;
+  t.mock.method(core.ItemOnGroundManager, "registers", (player, item) => ground.push([player === owner, item.getId(), item.getAmount()]));
+  const pay = (relic) => emit("skills:experience-gained", { player: relic, skill: Skill.COOKING, experience: 10.5, multiplied: true });
+  const total = (relic) => banked(relic, I.COINS) + relic.getInventory().getAmount(I.COINS);
+
+  // A full inventory with no coin stack, and a bank at the limit: all 21 fall.
+  const full = cases(ABUNDANCE).relic;
+  owner = full;
+  toggle(full, "league_relic_abundance_toggle_coins_inv");
+  full.getBank(0).add(new core.Item(I.COINS, MAX), false);
+  while (full.getInventory().getFreeSlots() > 0) full.getInventory().add(new core.Item(1205, 1), false);
+  pay(full);
+  assert.deepEqual([total(full), ground], [MAX, [[true, I.COINS, 21]]]);
+
+  // An inventory stack near the limit takes part of them: 5 stack, 16 fall, none twice.
+  ground.length = 0;
+  const near = cases(ABUNDANCE).relic;
+  owner = near;
+  toggle(near, "league_relic_abundance_toggle_coins_inv");
+  near.getBank(0).add(new core.Item(I.COINS, MAX), false);
+  near.getInventory().add(new core.Item(I.COINS, MAX - 5), false);
+  pay(near);
+  assert.deepEqual([near.getInventory().getAmount(I.COINS), ground], [MAX, [[true, I.COINS, 16]]]);
+});
 test("Abundance: a visible +10 to non-combat skills, 2 more XP a drop, and 2 coins an XP to the inventory (the bank when toggled)", () => {
   const who = cases(ABUNDANCE);
   const skills = (player) => player.getSkillManager();
@@ -1004,7 +1042,7 @@ function runecrafting() {
   const api = new Proxy({
     core,
     onObjectInteraction: (name, actions) => (altars[name] = { ...altars[name], ...actions }),
-    onItemOnObject: (hook) => itemOnObject.push(hook),
+    onItemOnObject: (...args) => itemOnObject.push(...itemOnObjectHandlers(...args)),
     emitCustomEvent: emit,
   }, { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/skills/Runecrafting.plugin").register(api);
@@ -1061,7 +1099,9 @@ test("Soul Harvest: soul shards make combination runes as pure essence does", ()
   const combine = (player) => {
     const inventory = ready(player, [I.SOUL_SHARD, 5], [I.PURE_ESSENCE, 1], [I.WATER_RUNE, 10], [I.WATER_TALISMAN, 1]);
     // Water runes on the air altar make mist runes.
-    const event = { player, objectId: core.ObjectIdentifiers.ALTAR_33, itemId: I.WATER_RUNE, handled: false };
+    const objectId = core.ObjectIdentifiers.ALTAR_33;
+    const object = new core.GameObject(objectId, player.getLocation(), 10, 0, null);
+    const event = { player, object, objectId, itemId: I.WATER_RUNE, handled: false };
     for (const hook of itemOnObject) hook(event);
     assert.equal(event.handled, true);
     return inventory;
@@ -3139,7 +3179,7 @@ test("Minion: fights its owner's NPC every 3 ticks for 3 to its max, in the targ
   const target = {
     isNpc: () => true, isRegistered: () => true, isUntargetable: () => false, getHitpoints: () => 50,
     getDefinition: () => ({ getName: () => name }),
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }), sameFight: () => () => true }),
   };
   let resets = 0;
   t.mock.method(player, "getCombat", () => ({ getTarget: () => target }));

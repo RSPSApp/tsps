@@ -22,6 +22,7 @@ const api = new Proxy({
     else hooks[name]?.(payload);
   },
   onCustomEvent: (name, handler) => { hooks[name] = handler; },
+  onNpcHitModify: (handler) => { hooks.npcHitModify = handler; },
 }, { get: (target, key) => target[key] ?? (() => {}) });
 Fight.attach(api);
 CombatAchievements.attach(api);
@@ -88,8 +89,10 @@ test("the public Scurrius gives neither Perfect Scurrius nor Sit Rat", () => {
 const bossWithHp = (id, hp) => ({ getId: () => id, hp, getHitpoints() { return this.hp; } });
 function damage(boss, source, amount) {
   const lost = Math.min(boss.hp, amount);
+  const splat = { getSource: () => source, getHealthLost: () => lost };
+  hooks.npcHitModify({ npc: boss, hit: { getAttacker: () => source, getHits: () => [splat] } });
   boss.hp -= lost;
-  if (lost > 0) api.emitCustomEvent("combat:damage-applied", { target: boss, hit: { getSource: () => source, getHealthLost: () => lost } });
+  if (lost > 0) api.emitCustomEvent("combat:damage-applied", { target: boss, hit: splat });
 }
 
 test("Sit Rat: the killing blow with a ratbane weapon in a private instance, on that hit", () => {

@@ -379,7 +379,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `commands:disableAll` | boolean | `false` | **Disable player-level commands.** When on, the player-level custom ::commands (for example ::home, ::ge, ::store) are refused as unknown. Staff commands, ::bank and any commands:permissions rank are unchanged. |
+| `commands:disableAll` | boolean | `false` | **Disable player-level commands.** When on, the player-level custom ::commands (for example ::home, ::ge, ::players) are refused as unknown. Staff commands, ::bank and any commands:permissions rank are unchanged. |
 | `commands:permissions` | json | `{}` | **Command permissions.** Lowest rank that may run each command, e.g. { "items": "NONE", "teleports": "OWNER" }. Ranks: NONE, MODERATOR, ADMINISTRATOR, OWNER, DEVELOPER. |
 
 #### Plugin area `accounts` (`pluginConfig`)
@@ -426,6 +426,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `DisplayName:cooldownDays` | number (>= 0) | `28` | **Display name change cooldown (days).** Days a player waits between display name changes. 0 lets them change at any time. |
 | `DisplayName:holdDays` | number (>= 0) | `35` | **Old display name hold (days).** Days a name a player gave up stays held for its old owner. |
+| `DisplayName:newAccountScreen` | boolean | `true` | **New accounts set a display name.** New accounts pick their display name on the Set display name screen before designing their character. Off, they show their login name. |
 | `DisplayName:sessionMinutes` | number (>= 1) | `10` | **Name changer session (minutes).** How long a Name Changer session lasts after Look up names, before it has to be started again. |
 
 #### Plugin area `events` (`pluginConfig`)
@@ -566,7 +567,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `EdgevilleMonastery` | EdgevilleMonastery | areas | yes | Edgeville Monastery's order: joining it with Abbot Langley at 31 Prayer, and the ladders only its members climb. |
 | `EnchantedValley` | EnchantedValley | areas | yes | Enchanted Valley's trees: chopping wakes a level-scaled tree spirit instead of cutting the tree. (members only) |
 | `FeroxEnclave` | FeroxEnclave | areas | yes | Ferox Enclave: its barriers and safe ground, the Pools of Refreshment and the Clan Wars free-for-all arena behind the white portal. |
-| `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the one-way east Temple Door. (members only) |
+| `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the Temple Doors, which the temple key unlocks for good. (members only) |
 | `ForthosTempleKey` | ForthosTempleKey | areas | yes | Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith, ashes and the key. (members only) |
 | `FossilBoneMachine` | FossilBoneMachine | areas | yes | Feed enriched bones into Fossil Island's strange machine for Prayer experience. (members only) |
 | `FossilCollector` | FossilCollector | areas | yes | The Fossil Collector at the Museum Camp trades numulites for Fossil Island fossils. (members only) |
@@ -597,7 +598,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MythsGuild` | MythsGuild | areas | yes | The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges, its three guild portals and Primula's super antifire lesson. (members only) |
 | `MythsGuildBarrier` | MythsGuildBarrier | areas | yes | The Myths' Guild magical barriers (bridge and basement) and the Lithkren Vault barriers: open after Dragon Slayer II. (members only) |
 | `ParamayaInn` | ParamayaInn | areas | yes | Kaleb Paramaya's drinks and dormitory tickets, bought through his dialogue, and the tickets spent at the dormitory ladder. (members only) |
-| `PoisonWasteDungeon` | PoisonWasteDungeon | areas | yes | The Poison Waste Dungeon's sticky tar: running over it switches run off. (members only) |
+| `PoisonWasteDungeon` | PoisonWasteDungeon | areas | yes | The Poison Waste Dungeon's sticky tar, which switches run off, and its gas jets, which hurt whoever stands on one as they blow. (members only) |
 | `PortPhasmatysBarrier` | PortPhasmatysBarrier | areas | yes | Port Phasmatys energy barriers and Ghost guards: a 2 ecto-token toll before Ghosts Ahoy, free passage after. (members only) |
 | `PortPhasmatysGhosts` | PortPhasmatysGhosts | areas | yes | Port Phasmatys ghosts: understood only through ghostspeak; the ghost bankers' quick-bank (and collect) without it. (members only) |
 | `RangingGuild` | RangingGuild | areas | yes | Lets players through the Ranging Guild door only with 40 Ranged, the doorman turning others away. (members only) |
@@ -695,7 +696,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Disease` | Disease | combat | yes | Disease: the disease varp, its skill drain every 18 seconds, its immunity, and the cures that end it. (members only) |
 | `ElementalSpells` | Elemental Spells | combat | yes | Elemental combat spells: strike to wave casting, elemental weaknesses and the fragment effects. |
 | `EnchantedBolts` | EnchantedBolts | combat | yes | Enchanted crossbow bolt effects: gem proc chances, graphics, sounds, poison, drains and leech, plus a ::boltproc testing command. (members only) |
-| `EquipmentEffects` | EquipmentEffects | combat | yes | Worn-gear combat effects: Dharok's, obsidian, Inquisitor's, Justiciar, the Salve amulet, dragon hunter, demonbane and golembane gear, the confliction gauntlets, the smoke staves' standard-spellbook bonus, the Virtus robes' Ancient Magicks damage, the bloodbark armour's Blood spell healing, the Aquanite hopper's second crossbow shot, and similar sets. |
+| `EquipmentEffects` | EquipmentEffects | combat | yes | Worn-gear combat effects: Dharok's, obsidian, Inquisitor's, Justiciar, the Salve amulet, dragon hunter, demonbane and golembane gear, the confliction gauntlets, the smoke staves' standard-spellbook bonus, the Virtus robes' Ancient Magicks damage, the bloodbark armour's Blood spell healing, the Aquanite hopper's second crossbow shot, Dinh's bulwark's Pummel and Block, and similar sets. |
 | `FlatArmour` | FlatArmour | combat | yes | NPC flat armour from the Wiki: each landed melee or ranged hitsplat a player deals to a listed monster loses its flat armour (to no less than 0), or gains it when the value is negative; magic, thralls and recoil are unaffected. |
 | `Freezes` | Freezes | combat | yes | Freeze aftermath: red messages for ice spells, expiry warnings, and releasing a player-applied freeze when the two stray over 10 tiles apart. |
 | `Frostweaver` | Frostweaver | combat | yes | Blue Moon set effect: binding and ice casts sometimes add an instant spear attack. (members only) |
@@ -711,7 +712,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Retribution` | Retribution | combat | yes | The Retribution prayer: when its user dies, nearby enemies take damage up to a quarter of their Prayer level, with its graphic and sound. |
 | `SkullPrevention` | SkullPrevention | combat | yes | The PK Skull Prevention setting, which refuses attacks that would skull the player. |
 | `SpecialAttacks` | SpecialAttacks | combat | yes | Weapon special attacks, one handler per weapon from the dragon dagger to the Osmumten's fang, each with its own combat method and drain. |
-| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells. (members only) |
+| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells and the amulet of blood fury. (members only) |
 | `SpellTeleports` | SpellTeleports | combat | yes | Teleport tablets and spell teleports, including house tablets and redirected scrolls, from the teleport-tablets data file. |
 | `StandardBindings` | Standard Bindings | combat | yes | Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour. |
 | `StandardCurses` | Standard Curses | combat | yes | Standard-spellbook Confuse, Weaken and Curse, Vulnerability, Enfeeble and Stun stat drains. |
@@ -720,7 +721,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ThrallPlaces` | ThrallPlaces | combat | yes | The places where thralls can't be resurrected. (members only) |
 | `AdminCommands` | AdminCommands | commands | yes | Staff commands: teleporting, items and spawns, levels, kicks, mutes and bans, reloading data, and logging and debug tools. |
 | `ClickTeleport` | ClickTeleport | commands | yes | Lets staff teleport to a clicked tile with Ctrl+Shift click; for everyone else the click is a plain Ctrl-click walk. |
-| `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules. |
+| `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules, and a new account's Set display name screen. |
 | `ExactMoveCommand` | ExactMoveCommand | commands | yes | Developer ::exactmove command that makes a spawned NPC glide across tiles, to test exact moves. |
 | `HeadbarColourCommands` | HeadbarColourCommands | commands | yes | Developer commands ::headbar and ::ifcolour, to try NPC headbars and recolour interface components. |
 | `MaxGear` | MaxGear | commands | yes | Developer ::maxgear command that banks worn gear and equips best-in-slot melee, ranged or magic sets for boss testing. |
@@ -921,7 +922,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `NaturesReprisal` | NaturesReprisal | items | yes | Adds Nature's reprisal (Raging Echoes): Melee, Ranged and Magic styles from 7 tiles, charged with nature and earth runes. (members only) |
 | `NecklaceOfFaith` | NecklaceOfFaith | items | yes | Makes a worn Necklace of faith restore 25% of Prayer and crumble when a hit leaves the wearer below 20% Hitpoints. (members only) |
 | `NeitiznotFaceguard` | NeitiznotFaceguard | items | yes | Handles the Basilisk jaw: Olaf the Bard's story, then attaching it to a Helm of Neitiznot to make the faceguard, and dismantling it again. (members only) |
-| `NeverKeptOnDeath` | NeverKeptOnDeath | items | yes | Destroys the items that are never kept on death (the clue box, League trophies, the Chronicle, items with no ground state) on an unsafe death, instead of keeping, dropping or graving them. (members only) |
+| `NeverKeptOnDeath` | NeverKeptOnDeath | items | yes | Destroys the items that are never kept on death (the clue box, League trophies, the Chronicle, items with no ground state) on an unsafe death, instead of keeping, dropping or graving them. Ancient artefacts, Larran's keys and zombie pirate keys, and in the Wilderness revenant ether, are never kept either, but are lost as other items are. (members only) |
 | `NightmareStaffOrbs` | NightmareStaffOrbs | items | yes | Adds the Harmonised, Eldritch and Volatile orbs to the Nightmare staff, and dismantles the Eldritch and Volatile staves back into the staff and orb. (members only) |
 | `NoveltyUses` | NoveltyUses | items | yes | Consuming Saradomin's light, a gold ring in the Volcanic Forge, a herring on the Grand Tree and pulling a swamp toad's legs off. |
 | `NoxiousHalberd` | NoxiousHalberd | items | yes | Combine the noxious point, blade, and pommel into the noxious halberd. (members only) |
@@ -1039,13 +1040,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `Inferno` | Inferno | minigames | yes | Adds the Inferno: entry through the cave, the wave run, Zuk and the supports, saved progress, and a developer ::infernowave command. (members only) |
 | `KnightWaves` | KnightWaves | minigames | yes | Adds the Knight Waves Training Ground: eight Round Table knights, melee-only, and the Chivalry/Piety unlock. (members only) |
 | `LastManStanding` | LastManStanding | minigames | yes | Adds Last Man Standing in Casual, Competitive and High Stakes modes, with ranks, load-outs, stashed belongings and Lisa's supply chest. |
-| `MageArena` | MageArena | minigames | yes | Adds the Mage Arena: battle mages, levers and pools, the god statues' capes, the 100-cast charging for each god spell, Kolodion and the Mage Arena II miniquest. (members only) |
+| `MageArena` | MageArena | minigames | yes | Adds the Mage Arena: battle mages, levers and pools, the god statues' capes, the 100-cast charging for each god spell, Kolodion, the Mage Arena II miniquest, and god staves and capes of different gods refusing to be worn together. (members only) |
 | `MageTrainingArena` | MageTrainingArena | minigames | yes | Adds the Mage Training Arena: the entrance hall, Pizazz Points and the Telekinetic, Enchanting, Alchemists' and Creature Graveyard rooms. (members only) |
 | `MasteringMixology` | MasteringMixology | minigames | yes | Adds Mastering Mixology, the Herblore minigame in the Alchemical Society's lab under Aldarin. (members only) |
 | `NightmareZone` | Nightmare Zone | minigames | yes | Adds the Nightmare Zone: Dominic's dream menus and coffer, the dream arena and bosses, absorption and overload potions, and power-ups. (members only) |
 | `PartyRoom` | PartyRoom | minigames | yes | Adds the Falador Party Room: the party chest, its offer interface, the balloon drops, the barmaids' beer and dances, Falador's shouts about a party, and the staircases to the Old School Museum. |
 | `PestControl` | PestControl | minigames | yes | Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the Dodgy Squire's Void kit buy-back, the outpost's score board of wins per lander and the Void seal's Rub. (members only) |
-| `PeteKayersChallenges` | PeteKayersChallenges | minigames | yes | Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo Eating and Taste Vengeance challenges, and his crate. (members only) |
+| `PeteKayersChallenges` | PeteKayersChallenges | minigames | yes | Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo Eating and Taste Vengeance challenges, the two fights with him, the load-out menu, and his crate. (members only) |
 | `PyramidPlunder` | PyramidPlunder | minigames | yes | Adds Pyramid Plunder in Sophanem: eight timed rooms of urns and chests, the Pharaoh's sceptre and Simon Templeton buying artefacts. (members only) |
 | `RatPits` | RatPits | minigames | yes | Adds the Rat Pits cat-vs-rat minigame: four quest-gated pits, player challenges, betting, cat tactics, matches, rewards and cleanup. (members only) |
 | `RoguesDen` | RoguesDen | minigames | yes | Adds Rogues' Den in Burthorpe: its traps and agility obstacles, the wall and lobby safes and the equipment crate rewards. (members only) |
@@ -1098,7 +1099,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Caique` | Caique | npcs | yes | Lets players pet the sitting caiques of Kastori and the Tlati Rainforest, which peck back for 1 damage with the captured animations. (members only) |
 | `CamdozaalGolems` | CamdozaalGolems | npcs | yes | Lets players Awaken golem rubble in the Ruins of Camdozaal into Flawed, Mind, Body or (members) Chaos golems, which disintegrate if left behind. |
 | `CandleSeller` | CandleSeller | npcs | yes | The Candle seller by the Lumbridge Swamp Caves sells a lit candle for 1,000 coins through his Talk-to dialogue. (members only) |
-| `CanifisCitizens` | CanifisCitizens | npcs | yes | Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health. (members only) |
+| `CanifisCitizens` | CanifisCitizens | npcs | yes | Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health, and back into humans after five minutes. (members only) |
 | `Catablepon` | Catablepon | npcs | yes | Catablepons cast their weakening glare (Weaken) on players until 8% + 3 of their Strength is drained. |
 | `ChaosDruid` | ChaosDruid | npcs | yes | Chaos druids punch and cast their Bind-and-Confuse spell, holding the player for a tick and lowering their Attack, with the captured animations, projectile and sounds. (members only) |
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
@@ -1138,15 +1139,18 @@ This table lists bundled plugins that have a description. The world config page 
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery. |
+| `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, and unlock Halloween skins; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
 | `MartinThwait` | MartinThwait | npcs | yes | Martin Thwait's Lost and Found needs 50 Thieving and 50 Agility, or 99 Thieving, on Talk-to and Trade. |
 | `MistagOre` | MistagOre | npcs | yes | Mistag buys unnoted iron and silver ore at 80% of their value. (members only) |
 | `Mogre` | Mogre | npcs | yes | Lets players throw fishing explosives at Ominous Fishing Spots at Mudskipper Point to lure out a Mogre that attacks them. (members only) |
 | `MonkeySpeak` | MonkeySpeak | npcs | yes | Lets monkeys with an M'speak amulet section talk in words to a player wearing the amulet or past Monkey Madness II. |
+| `MossGuardian` | MossGuardian | npcs | yes | The Moss Guardian's melee, and its second try against Magic defence when that misses, which protection prayers don't stop. (members only) |
 | `NavigationTools` | NavigationTools | npcs | yes | The Observatory professor's chart and Murphy's sextant, handed over in their dialogue and replaced when lost. (members only) |
 | `Nechryael` | Nechryael | npcs | yes | Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute, and the superior nechryarch three chaotic death spawns at once, one of each combat style. (members only) |
 | `NoteExchange` | NoteExchange | npcs | yes | Banknote exchange merchants such as Phials: use a banknote on them to swap it for the real items for a fee per note. |
+| `NothingInteresting` | NothingInteresting | npcs | yes | Some NPCs answer an item they have no use for on the game's chat channel instead of the engine's. |
 | `NpcChatter` | NpcChatter | npcs | yes | NPCs say their ambient overhead lines (ducks, sheep, GE experts, town criers, Goblin Village soldiers) with live timing. |
 | `NpcDialogues` | NpcDialogues | npcs | yes | Plays Talk-to dialogue transcripts for NPCs from the generated dialogue data, with hooks so quests can alter lines, choices and conditions. |
 | `NpcDrops` | NpcDrops | npcs | yes | Rolls NPC drop tables from the Wiki-derived drop data, with subtables, tertiary drops and hand-edited overrides. |
@@ -1181,6 +1185,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `StrayDogs` | StrayDogs | npcs | yes | Petting, shooing and feeding for stray dogs and Varlamore's Molossus, Xolo, Chiribaya and Techichi, with Wiki transcripts and captured animations. |
 | `SulphurNagua` | SulphurNagua | npcs | yes | Sulphur Nagua melee: each attack lands as two hitsplats on the same tick that share one damage roll; every sixth attack raises its weapon to drain 5 prayer from a player still beside it 3 ticks later. (members only) |
 | `SuperiorSlayerMonsters` | SuperiorSlayerMonsters | npcs | yes | The marble gargoyle's melee, ranged and stone ball, the greater abyssal demon's four teleports and the night beast's magic and three-volley special. (members only) |
+| `Suqah` | Suqah | npcs | yes | The shield-bearing Suqah of Lunar Isle casts an ice barrage in one attack of eight: 10 damage and an 8-tick freeze. (members only) |
 | `Tanning` | Tanning | npcs | yes | Opens the tanning interface from Ellis, Tanner, Sbott, Chouani, Eodan and the Leatherworker, with per-tanner price overrides. |
 | `Taxidermist` | Taxidermist | npcs | yes | The Canifis Taxidermist stuffs monster heads and big fish for the coins her transcript names, and stuffed trophies can be unstuffed from the inventory. (members only) |
 | `TheGuns` | TheGuns | npcs | yes | 'The Guns' counts his lifts aloud by the Tower of Life. (members only) |
@@ -1198,7 +1203,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Wyson` | Wyson | npcs | yes | Wyson the gardener sells woad leaves through his dialogue (15 coins for one leaf, 20 coins for two) and trades mole claws and skins for bird nests, with nest boxes when they do not fit. |
 | `Zahur` | Zahur | npcs | yes | Zahur in Nardah makes unfinished potions from clean herbs and vials of water or blood for 200 coins each, after the hard Desert Diary or with a Herblore cape. (members only) |
 | `Zogres` | Zogres | npcs | yes | Zogres, skogres and Slash Bash take a quarter of most damage, half from Crumble Undead and full from brutal arrows, and their attacks can disease. (members only) |
-| `ZombiePirates` | ZombiePirates | npcs | yes | Registers Chaos Temple pirate/druid hostility and selects the Medium Wilderness Diary pirate drop table. (members only) |
+| `ZombiePirates` | ZombiePirates | npcs | yes | Registers Chaos Temple pirate/druid hostility and selects the Medium Wilderness Diary pirate drop table. An Ironman other players helped keeps their share of a pirate's loot. (members only) |
 | `Zygomites` | Zygomites | npcs | yes | Zygomite combat: a magic-based blow or a puff of spores beside the player, spores from up to five tiles away, each with its own max hit. (members only) |
 | `AlKharidGate` | AlKharidGate | objects | yes | Al Kharid toll gate: Border Guard dialogue and a 10 coin toll before Prince Ali Rescue, free passage after it. |
 | `AldarinCauldron` | AldarinCauldron | objects | yes | Answers Drink-from on the Aldarin cauldron with the player's recorded line. (members only) |
@@ -1229,7 +1234,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `RottenTomatoCrate` | RottenTomatoCrate | objects | yes | Opens Pelters' Veg Stall, the rotten tomato shop, from the crates by the pillories in Varrock, Seers' Village, Yanille and Hosidius. (members only) |
 | `SandPiles` | SandPiles | objects | yes | Look on a sand pile says whether it is large, medium or small. |
 | `ScenerySearch` | ScenerySearch | objects | yes | Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, crates that hold something (Armadyl's Eyrie, Land's End, Ape Atoll and others), Wydin's potato, cabbage and raw chicken crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade. |
-| `SceneryTake` | SceneryTake | objects | yes | Taking small fishing nets, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena. |
+| `SceneryTake` | SceneryTake | objects | yes | Taking small fishing nets and Molch Island's king worm, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena. |
 | `Signposts` | Signposts | objects | yes | Reading the guide signposts near Lumbridge, Draynor and Falador, opening the compass interface and moving the camera as the client expects. |
 | `StreakInfo` | StreakInfo | objects | yes | Reading Edgeville's Streak info noticeboard opens the Target World streaks board, with no hunter or rogue streak as there are no Target Worlds. |
 | `SwampBubbles` | SwampBubbles | objects | yes | Lets players Suck on swamp bubbles to fill their ogre bellows with swamp gas, as in Big Chompy Bird Hunting. (members only) |
@@ -1303,7 +1308,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CrossFloor` | CrossFloor | world | no | See nearby players, NPCs, ground items and temporary objects on lower floors. |
 | `CustomAnimations` | CustomAnimations | world | yes | Loads the cache editor's animation and graphic assets as custom animations and graphics, and sends them to players at login. |
 | `CustomSprites` | CustomSprites | world | yes | Serves the world's own sprites (data/sprites) to the browser client over the content API. |
-| `Darkness` | Darkness | world | yes | Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon and the genie's cavern near Nardah dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there. |
+| `Darkness` | Darkness | world | yes | Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah and the Sophanem Dungeon dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there. |
 | `DateMinutes` | DateMinutes | world | yes | Sends the client the current minute since 1970 on login and each new minute, so home and minigame teleport cooldown timers can display. |
 | `DefinitionArchives` | DefinitionArchives | world | yes | Installs bundled item, NPC and object definition changes at runtime, sends them (and the additions every world has on top of the cache) to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway. |
 | `DesertTreasureScoreboards` | DesertTreasureScoreboards | world | yes | Unlocks the Desert Treasure II post-quest scoreboards for players who completed the quest, setting the shared scoreboard varbit on login and completion. (members only) |

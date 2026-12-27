@@ -34,7 +34,7 @@ test("the last line opens the scroll with live's jingle, orange and lines", asyn
   assert.match(lines.at(-1), /true hero/);
   assert.equal(h.stage(f), 32);
   assert.equal(f.player.getInterfaceId(), SCROLL, "the scroll is up");
-  assert.equal(sent(encodePlayJingle(154, 0)), 1, "jingle 154");
+  assert.equal(sent(encodePlayJingle(154, 5869)), 1, "jingle 154");
   assert.equal(sent(encodeWidgetSetItem(component(MODEL), h.core.ItemIdentifiers.ORANGE, 400)), 1, "the orange at zoom 400");
   assert.equal(sent(encodeWidgetSetPosition(component(MODEL), 78, 128)), 1, "placed at 78,128");
   const expected = ["You are awarded:", "1 Quest Point", "Access to a new Hardwood", "Farming Patch", "2,000 Woodcutting XP", "", "", ""];

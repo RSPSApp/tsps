@@ -16,6 +16,8 @@ const BANDIT = 12347;
 const VISIBLE_VARBIT = 15151, MET_VARBIT = 15143;
 const RING_NOT_BROUGHT = "5SaTEj", RING_BROUGHT = "ZicU9h";
 
+const { decodeShopOpen } = require("./helpers/shop-open-packet.cjs");
+
 let core;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -181,6 +183,35 @@ test("'Azzanadra offered me a ring...' shows only when completion had no room fo
   assert.equal(handout.handled, false, "the transcript's own line still shows");
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.RING_OF_SHADOWS_UNCHARGED_), 1);
   assert.equal(f.condition(p, "Aq6SKx"), false, "handed over once");
+});
+
+test("'I need another ring.' opens his ring shop under dt2_vault_shop, where one ring always stands", (t) => {
+  const f = finale();
+  const p = player();
+  const { ShopManager, ItemIdentifiers: I, Item } = core;
+  const packets = [], scripts = [];
+  t.mock.method(p.getSession(), "sendClientPacket", (packet) => packets.push(Buffer.from(packet)) > 0);
+  const sender = p.getPacketSender(), script = sender.sendInterfaceScript;
+  t.mock.method(sender, "sendInterfaceScript", function (id, args, ...rest) { scripts.push([id, args]); return script.call(this, id, args, ...rest); });
+  const stock = () => packets.map((packet) => { try { return decodeShopOpen(packet); } catch { return null; } })
+    .filter((shop) => shop?.stock?.some((entry) => entry.itemId === I.RING_OF_SHADOWS_UNCHARGED_)).at(-1);
+
+  const action = { player: p, npcId: BANDIT, stepId: "zNvs5S" };
+  f.emit("npc-dialogue:action", action);
+  action.wait();
+  t.after(() => ShopManager.close(p));
+  // rsprox 232/03168 t13638: shop_main_init dt2_vault_shop, no Buy 50, one uncharged ring.
+  assert.deepEqual(scripts.find(([id]) => id === 1074)[1], [core.CacheDefinitions.getInventoryId("dt2_vault_shop"), "Mysterious Bandit", -1, 0, 0]);
+  assert.equal(stock().inventoryId, 816);
+  assert.deepEqual(stock().stock.map(({ itemId, quantity }) => [itemId, quantity]), [[I.RING_OF_SHADOWS_UNCHARGED_, 1]]);
+
+  p.getInventory().add(new Item(I.COINS, 160_000), false);
+  for (const rings of [1, 2]) { // 03168 t13994: still one after a purchase
+    ShopManager.handleWidgetAction(p, { groupId: 300, childId: 16, buttonNum: 2, slot: 1, itemId: I.RING_OF_SHADOWS_UNCHARGED_ });
+    assert.equal(p.getInventory().getAmount(I.RING_OF_SHADOWS_UNCHARGED_), rings);
+    assert.equal(p.getInventory().getAmount(I.COINS), 160_000 - rings * 75_000);
+    assert.equal(stock().stock[0].quantity, 1);
+  }
 });
 
 test("an owed ring keeps his first talk, keeps a slot from the lamps, and a full pack ends the chat", () => {

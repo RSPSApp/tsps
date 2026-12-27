@@ -40,6 +40,17 @@ function widgetTexts(player, looksOf) {
   return widgets;
 }
 
+/**
+ * What an NPC faces, as the guide decodes `interactingIndex`: an NPC's index below 65536, this player as 65536 + index.
+ * NPCs and players are numbered apart, so the index alone does not say which. The bridge refuses a snapshot that names an
+ * actor it does not hold, so an NPC out of view and another player are both nothing.
+ */
+function facedActor(npc, held, me) {
+  const index = npc.interactingIndex ?? -1;
+  if (npc.interactingPlayer) return index === me ? 65536 + index : -1;
+  return held.has(index) ? index : -1;
+}
+
 /** The 4 x 13 x 13 palette the client holds as `instanceTemplateChunks` inside a template instance. */
 function instanceTemplateChunks(player, x, y) {
   const area = player.getPrivateArea?.();
@@ -60,6 +71,8 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
     throw new Error(`Quest Helper scene base ${baseX},${baseY} does not contain ${x},${y}`);
   }
   const scene = nearby(player, radius);
+  const held = new Set(scene.npcs.map((npc) => npc.index));
+  const me = player.getIndex();
   const containers = (container) => items(container).map((item) => ({ id: item.id, quantity: item.amount, slot: item.slot }));
   return {
     hintArrowNpcIndex: -1,
@@ -69,7 +82,12 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
     questStates: {},
     inventory: containers(player.getInventory()),
     equipment: containers(player.getEquipment()),
-    localPlayer: { index: player.getIndex(), name: player.getUsername(), x, y, plane },
+    // gender (0 male, 1 female) and combatLevel are read by steps and requirements (Lunar Diplomacy, Dream Mentor).
+    localPlayer: {
+      index: player.getIndex(), name: player.getUsername(), x, y, plane,
+      gender: player.getAppearance?.()?.getLook?.()?.[0] === 1 ? 1 : 0,
+      combatLevel: player.getSkillManager?.()?.getCombatLevel?.() ?? 3,
+    },
     skills: skills(player),
     npcs: scene.npcs.map((npc) => ({
       index: npc.index,
@@ -83,7 +101,7 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
       animation: npc.animation ?? -1,
       orientation: npc.orientation ?? 0,
       combatLevel: npc.combatLevel ?? 0,
-      interactingIndex: npc.interactingIndex ?? -1,
+      interactingIndex: facedActor(npc, held, me),
     })),
     objects: scene.objects.map((object) => ({
       id: object.id,

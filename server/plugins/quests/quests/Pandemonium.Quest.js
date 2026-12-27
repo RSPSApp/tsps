@@ -2508,6 +2508,7 @@ module.exports = function registerPandemoniumQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [77, 127],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
     onReset(player) {

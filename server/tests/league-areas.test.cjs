@@ -1162,12 +1162,16 @@ test("Demonic Pacts' League Home Teleport: Civitas with the league's cast and it
     assert.ok(Math.abs(landed.getX() - 1666) <= 1 && Math.abs(landed.getY() - 3136) <= 1, `Civitas: ${landed.getX()}, ${landed.getY()}`);
 
     graphics.length = 0;
-    cast(2);
+    const announced = [];
+    const announce = core.TeleportHandler.announceDestination;
+    core.TeleportHandler.announceDestination = (_player, tile) => announced.push(tile);
+    try { cast(2); } finally { core.TeleportHandler.announceDestination = announce; }
     assert.deepEqual(graphics[0].slice(0, 1), [3274], "the portal opens under the caster");
     assert.equal(homer.sent.varbits.get(12393), 1, "busy");
     for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
     const lair = homer.getLocation();
     assert.ok(Math.abs(lair.getX() - 1502) <= 1 && Math.abs(lair.getY() - 5592) <= 1, `Yama's Lair: ${lair.getX()}, ${lair.getY()}`);
+    assert.ok(announced.length === 1 && announced[0].equals(lair), "the client is told once where it lands, as the portal opens");
     assert.equal(homer.getAnimation()?.getId(), 12152, "human_yama_portal_fall_on_face");
     assert.equal(homer.sent.varbits.get(12393), 0);
   } finally {

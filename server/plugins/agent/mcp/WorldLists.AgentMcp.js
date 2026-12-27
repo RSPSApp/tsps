@@ -8,6 +8,10 @@ const { groundItemsSeen } = require("../../player-sdk/client/mirror/ClientView.P
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
+/** An NPC's five menu options as this player's client shows them; null in a slot that is empty or switched off (NPC.setEnabledOps). */
+const npcOptions = (p, npc) => (npc.getCurrentDefinition(p)?.getActions() ?? [])
+  .map((action, slot) => (action && npc.isOptionEnabled?.(slot + 1) !== false ? action : null));
+
 /** The scene around the player: `{ npcs, objects, groundItems, players }`. */
 function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = true } = {}) {
   const { World, MapObjects, ObjectDefinition, RegionManager, BoatManager } = core;
@@ -120,12 +124,15 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
   const npcs = [];
   for (const npc of withNpcs ? npcsByIndex.values() : []) {
     const definition = npc.getCurrentDefinition(p);
+    const faced = npc.getInteractingMobile?.();
     npcs.push({
       index: npc.getIndex(), id: npc.getContentId?.(p) ?? definition?.getId?.() ?? npc.getId(), name: definition?.getName(),
       hitpoints: npc.getHitpoints(), maxHitpoints: npc.getMaxHitpoints(), headIcon: npc.getHeadIcon?.() ?? -1,
-      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: npc.getInteractingMobile?.()?.getIndex?.() ?? -1,
+      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: faced?.getIndex?.() ?? -1,
+      // Players and NPCs are numbered apart, so the index alone does not say which it is.
+      interactingPlayer: faced?.isPlayer?.() === true,
       animation: npc.getAnimation?.()?.getId?.() ?? null, chat: npc.forcedChat ?? null,
-      options: (definition?.getActions() ?? []).filter(Boolean), ...tile(npc.getLocation()),
+      options: npcOptions(p, npc).filter(Boolean), ...tile(npc.getLocation()),
       spawnedBy: npc.getSpawnLineage?.()?.owner ?? null,
     });
   }
@@ -176,4 +183,4 @@ function players(core, p, radius) {
   return out;
 }
 
-module.exports = { scene, players, tile };
+module.exports = { scene, players, tile, npcOptions };

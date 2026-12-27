@@ -61,6 +61,7 @@ function harness(name) {
       else namedObjects.set(target, actions);
     },
     onNpcInteraction: (name, actions) => {
+      if (typeof name === 'function') { (hooks.onNpcInteraction ??= []).push(name); return; }
       namedNpcs.set(name, actions);
       for (const [action, fn] of Object.entries(actions)) npcHandlers.push({ name, action, fn });
     },

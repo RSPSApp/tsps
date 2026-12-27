@@ -44,6 +44,7 @@
  */
 
 const Shared = require("./Shared.DoomOfMokhaiotl");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const LARVA = {
   hp: 2, crawlTicks: 2, spawnGfx: 3417, spawnAnim: 12458, impactGfx: 3426,
@@ -103,11 +104,10 @@ const EARTH = {
   ],
 };
 
-function isDemonbane(player) {
-  const { Equipment } = Shared.core();
-  const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
-  if (DEMONBANE.has(weapon)) return true;
-  const spell = player.getCombat().getSelectedSpell?.() ?? player.getCombat().getCastSpell?.();
+/** Whether the player's attack is demonbane; for a `hit` landing, by the weapon and the spell it was made with. */
+function isDemonbane(player, hit = null) {
+  if (DEMONBANE.has(attackWeaponId(hit, player))) return true;
+  const spell = hit?.getSpell ? hit.getSpell() : player.getCombat().getSelectedSpell?.() ?? player.getCombat().getCastSpell?.();
   return spell?.demonbane === true;
 }
 
@@ -401,7 +401,7 @@ class HazardSet {
     // Coloured larvae take only their colour's style (they pray the other two).
     const blocked = (protect && CombatType[protect.toUpperCase()] === style)
       || (needs && CombatType[needs.toUpperCase()] !== style);
-    const full = attacker?.isPlayer?.() && isDemonbane(attacker);
+    const full = attacker?.isPlayer?.() && isDemonbane(attacker, hit);
     for (const part of hit.getHits()) {
       if (blocked) part.setDamage(0);
       else if (!full) part.setDamage(Math.min(1, part.getDamage()));

@@ -134,7 +134,29 @@ for (const [name, tool, ingredient, output, line, animation, sound] of [
     assert.equal(h.shown(f), null, "no chatbox line");
     assert.equal(f.player.getInventory().getAmount(I[output]), 1);
   });
+
+  test(`Pirate Pete uses the selected copy of ${name}`, async (t) => {
+    const f = actor(t, { items: [I[ingredient], I[tool], I[ingredient]] });
+    h.quest("recipe_for_disaster").setStage(f.player, 4);
+    const food = { itemId: I[ingredient], slot: 2 };
+    const utensil = { itemId: I[tool], slot: 1 };
+    const foodFirst = ingredient === "KELP" || ingredient === "BREAD";
+    await h.dispatch(f, { type: "inventory_use_on", ...(foodFirst ? food : utensil),
+      target: { kind: "inventory", ...(foodFirst ? utensil : food) } });
+    assert.deepEqual(f.player.getInventory().getItems().slice(0, 3).map(item => item.getId()),
+      [I[ingredient], I[tool], I[output]]);
+  });
 }
+
+test("Pirate Pete mixes the selected kelp and crumbs with one of each other ingredient", async (t) => {
+  const f = actor(t, { items: [I.GROUND_KELP, I.BREADCRUMBS, I.GROUND_KELP, I.BREADCRUMBS, I.GROUND_COD, I.GROUND_GIANT_CRAB_MEAT] });
+  h.quest("recipe_for_disaster").setStage(f.player, 4);
+  f.player.setAttribute("recipe-for-disaster:pirate-stage", 100);
+  await h.dispatch(f, { type: "inventory_use_on", itemId: I.GROUND_KELP, slot: 2,
+    target: { kind: "inventory", itemId: I.BREADCRUMBS, slot: 3 } });
+  assert.deepEqual(f.player.getInventory().getItems().slice(0, 6).map(item => item.getId()),
+    [I.GROUND_KELP, I.BREADCRUMBS, I.RAW_FISHCAKE, -1, -1, -1]);
+});
 
 test("the Giants' Foundry storage, Store-preform with nothing held or stored (97b98755 t202)", async (t) => {
   const f = actor(t, { at: [3369, 11499, 0] });

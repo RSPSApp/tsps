@@ -3,8 +3,7 @@
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
 the session every challenge runs in, Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo
-Eating, Taste Vengeance, and the rewards. The two fights are not, so nothing in the game completes the final
-challenge or hands out vouchers yet.
+Eating, Taste Vengeance, the load-out menu, the two fights with Pete, and the rewards.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
 the reviewer of #9101; they are not on rsprox.net). So do 22 on rsprox.com, found by his cache name. None of them shows
@@ -31,23 +30,28 @@ message box.
 ## The menu
 
 Pete (16576, at 3139,3630 beside his crate) opens interface 970 on Challenges, or from what he says. The client draws all of it:
-the pages, ticks and padlocks come from the completion varbits. The server answers one button,
-`tutorial_btn_start`, whose sub is the challenge's index in enum 6013. The server repeats the client's
-padlock rule, and Start on a challenge that isn't built does nothing. During combat with another player Start is refused with
-"You can't do that while you're under attack!" (ours; `server/plugins/combat/EnteringInCombat.js`).
+the pages, ticks and padlocks come from the completion varbits. The server answers two buttons,
+`tutorial_btn_loadout` (see Load-outs) and `tutorial_btn_start`, whose sub is the challenge's index in enum 6013. The
+server repeats the client's padlock rule. During combat with another player Start is refused with "You can't do that
+while you're under attack!" (ours; `server/plugins/combat/EnteringInCombat.js`).
 
 ## A challenge
 
 `server/plugins/minigames/petekayer/Session.PeteKayer.js`. The player is moved to a private copy of the
-arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
-December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
-ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook,
-attack styles, energy, timers, poison and unused Vengeance are held by
+arena, the walled yard on map 41,92 (2651-2670, 5922-5939), or for a fight with Pete the room on map 43,92
+(2777-2789, 5913-5925), with the exit portals behind its side walls. Both came into the cache between 30 September and 9
+December 2026. The yard is built from the enclave's ruins and has the ivy, broken armour, blood and arrows of the Wiki's
+picture of the second challenge, and trees to hide behind. The player's items, combat stats, spellbook,
+autocast spell, attack styles, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
 prayer levels and shows the scoreboard (972) from it. The scoreboard is mounted in `overlay_hud`, like the other
 minigames' overlays: `pvp_icons` is as wide as the window, which puts it behind the minimap.
+
+Every prayer the levels allow can be used in a challenge, learnt or not, with Zeal in Piety's place. That is the
+client's own rule: cs2 10157 answers 2 while varp 5850 is set in an instance, 10195 then reads the prayer's param 2775,
+which is 2 for all of them, and 10194 draws it as learnt. Last Man Standing's param (2679) works the same way.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
@@ -57,7 +61,8 @@ inside), and nothing in one can be alched. No bank, deposit box or other deposit
 
 A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
 the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
-bank when the inventory has no room.
+bank when the inventory has no room. An Ultimate Ironman has no bank: theirs comes back at the login instead, as after
+a logout (ours).
 
 What Pete and the opponents say is Transcript:Pete Kayer's Challenges, in the data file (`Talk.PeteKayer.js`). A
 challenge waits while something is being said in the chat box, until it is read or walked away from; a round of Combo
@@ -95,11 +100,37 @@ there. One Ice Barrage can catch both partners, as in multicombat, because Pete 
 them both. A player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
 completion gives 100 blighted ancient ice sacks and 100 blighted entangle sacks.
 
+## Load-outs
+
+`Loadouts.PeteKayer.js`, interface 971. Three tabs: Expert for the final fight, Intermediate for the one before it, and
+Combo Eating. It opens from Load-outs beside Start in Pete's menu, on that challenge's tab, from "Can I customise my
+load-outs?", from Load-outs on his crate, and from Load-out on Combo Eating's supply crate.
+
+The client draws a tab from the `pvptut_loadout_*` varbits, where a slot holds an item's place in the tab's list (enums
+6002 to 6004). It moves things in its own copy before it tells the server, so the server follows the same rules as its
+scripts: a click in the list adds to the first free slot, a click on something held discards it, a drag swaps two slots
+if both things fit, and one onto a full slot from the list goes to the next free one. A two-handed weapon has no worn
+slot in the cache, so it is only ever carried. Until the player changes a tab it holds the Wiki's kit for it (Equipment,
+"Account build loadouts"). The cache has kits of its own, in the challenges' rows and enum 6008, with the same things laid
+out differently: Expert wears the Virtus robes and carries the Masori armour there. Its fights also have 11 and 12 sharks,
+over the menu's own limit of ten, where the Wiki has an anglerfish, and in Intermediate mithril seeds too. I found no
+recording of this menu on rsprox.net or rsprox.com, so what live starts with isn't checked.
+
+The limits are the cache's (enums 5999 and 6000): 10 sharks, 3 Saradomin brews, 2 super restores and 2 karambwan for the
+fights, 9 of each food for Combo Eating, and one of anything else. The menu takes more than that, marks it and asks for it
+to be discarded; the challenge leaves it out. A load-out is saved with the player, by item id, once a click or
+a drag has changed it. A saved tab that isn't a whole load-out counts as one never changed.
+
+The Expert tab shows the spellbook in `pvptut_loadout_c_spellbook`, which by its name is Combo Eating's, so the server
+sends it there as well. Combo Eating's own tab always says Ancient Magicks, and its list does nothing. The client reads
+0 as a spellbook not picked yet, and calls it Ancient Magicks; it writes Standard Spellbook only for a value it has no
+name for, so the server sends 4 for that one.
+
 ## Combo Eating
 
-`Combo.PeteKayer.js`. The kit is the client's own (enum 6008): nine rows of shark, Saradomin brew and
-karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink begins a stage;
-Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
+`Combo.PeteKayer.js`. The kit is the player's load-out, which starts as the Wiki's: nine each of
+shark, Saradomin brew and karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink
+begins a stage; Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
 out the same way. Each stage is a list of ticks in the data file.
 
 | Stage | Opponents | Survived by |
@@ -122,8 +153,7 @@ do the fuller brews its doses pour into.
 ## Special Attacks
 
 `Special.PeteKayer.js`. Stage 1 has the row's own kit, an Armadyl godsword and a granite maul. After it the player
-carries the client's list for this challenge (enum 6015) with nothing wielded, less its rune pouch (see Not done).
-Special energy costs nothing here.
+carries the client's list for this challenge (enum 6015) with nothing wielded. Special energy costs nothing here.
 
 | Stage | Opponents | Ends with |
 | --- | --- | --- |
@@ -135,15 +165,33 @@ From stage 2 an opponent prays against the weapon the player holds, by what its 
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
 the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
 monster's would block the hit. In stages 1 and 2 a special that does what is asked always beats its opponent, and
-nothing else does. Nobody here strikes the player, but one who does reach 0 hitpoints is filled up and goes on,
-since the server takes no clicks from a player at 0. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
+nothing else does. Nobody strikes the player in the three stages, but one who does reach 0 hitpoints is filled up and
+goes on, since the server takes no clicks from a player at 0. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
 dropped or used up some of it.
 
-Then Kevin can be practised on. Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
+Then comes the extended training. Kevin can be practised on: Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
 Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past a prayer he had
 up, and keeps the best. Talking to Pete offers more of it or the way out. A player who has completed the challenge can
 ask him in any stage to start this extended training straight away. The first completion gives 20 blighted super
 restores.
+
+Vengeance can be used in the extended training, against Larry and Joe (`Fighters.PeteKayer.js`): the update of 25
+November 2026 brought both, in the cache as in the Wiki's changes. The Lunar spellbook is lent when the training begins.
+The kit's rune pouch pays for Vengeance, as long as it is carried, and the cooldown is the ordinary 30 seconds, since the
+5 seconds are Taste Vengeance's. Neither the Wiki nor the client asks for Taste Vengeance to be complete, as they do for
+the two fights with Pete.
+
+| | Wields | Hitpoints | Attack speed | Strikes back with |
+| --- | --- | --- | --- | --- |
+| Larry | an Armadyl godsword | 99 | 6 ticks | three ordinary blows of up to 25, then the godsword's special for 45 to 55 |
+| Joe | a Voidwaker and an Avernic defender | 99 | 4 ticks | three ordinary blows of up to 25, then the Voidwaker's special for 45 to 60 |
+
+What they wield, their hitpoints, speed and defences (200 against stab, slash and crush, none against magic and ranged)
+are the cache's; so is the Kevin of the extended training (16985), who is the same but for his number. No source says how
+the two fight, so that is ours: they strike back at a player who attacks them, one at a time, come after them, and leave
+off when the player turns to another, hasn't attacked for 16 ticks, or falls. Then they walk home and are whole again.
+Their hitpoints are real and they don't pray, so any blow can beat them; they come back after a moment, and it doesn't
+count on the scoreboard.
 
 ## Gear Switching
 
@@ -197,6 +245,47 @@ scoreboard calls it "Free for all". The first completion gives 100 blighted veng
 
 `magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
 
+## The fights with Pete
+
+`Fight.PeteKayer.js` is the course of both, `Rival.PeteKayer.js` how Pete fights. Pete's Penultimate Challenge lends the
+Intermediate load-out, Pete's Final Challenge the Expert one, each with the spellbook picked for it.
+
+Pete stands in the room to be talked to. "I am ready to fight." or his Fight option starts it: "Get Ready...", then
+"Start!". Winning or losing brings him back, with the player's levels, load-out and special energy as they were at the
+start, and planted flowers and dropped supplies gone. The box counts the damage dealt; his own healing doesn't lower
+it. Beating him takes about 650 damage, or about 1,000 at full strength (Wiki), and that is what sizes his food. If both
+fall together the player has won (Wiki). A portal, reached from the tile beside the wall, is the way out at any time.
+
+| He | Penultimate | Final |
+| --- | --- | --- |
+| Strikes with | abyssal tentacle, dragon crossbow, Ice and Blood Barrage, dragon claws' special | halberd, Voidwaker and its special, Zaryte crossbow, Ice and Blood Barrage |
+| Changes outfit | 2 ticks before a blow, by way of a half-changed one | 1 tick before; the rest of the time he wears his tank gear. Now and then he gets it wrong |
+| Prays against a weapon | after 3 ticks | after 3 |
+| Waits between blows, besides the weapon's own speed | up to 4 ticks | 4 to 12 |
+| Can't strike after a meal for | 3 ticks | 5 (Wiki) |
+| Once the player is frozen | stays near | walks under them, and steps out to strike (Wiki) |
+
+His outfits are the cache's own NPCs (`pvptut_medium_boss_*`, `pvptut_expert_boss_*`), and what they add to his attack and
+defence is in their params. His levels stay those of a player with potions and prayers up, and Magic stays 99 (Mod Goblin,
+quoted by the Wiki). His hits are the engine's own, so protection prayers take 40% off and Vengeance answers them. He prays
+against the weapon in the player's hand: a staff is feared for magic, and a weapon's special only while there is energy
+for it. Frozen beside the player, at full strength he may plant a mithril seed to step away. The server's monster data
+(`monsters-complete.json`) calls all his forms aggressive, so the arena's `npcAggression` keeps the engine from attacking
+for him as well.
+
+Ice Barrage and Blood Barrage cost no runes in a fight, and Vengeance none once Taste Vengeance is complete (Wiki).
+A mithril seed can be planted with Pete on the same tile: `mithril-seeds:npc-on-tile` { player, npc, allow } is the seeds'
+hook for that. Elsewhere an NPC on the tile is still in the way. The room's whole floor is decoration without clipping,
+which no longer stops a seed anywhere, as it doesn't stop a fire. On live, two rsprox.net recordings each have a seed
+planted on such decoration: 468 (revision 233, normal members' world 367, tick 4455, tile 2954,3224) and 1604 (revision
+225, world 479, PvP Arena (Legacy Duels), tick 191). In 1604 the game also put a clipped one under the player, and at
+ticks 339 and 341 refused the seed with "You can't plant your flowers here.", though the walls it put round the duellists
+may be the reason as well. Along this room's walls no seed takes, the player's or
+Pete's: a wall on the tile is scenery like any other.
+
+Each win earns 2 of Pete's vouchers, or 5 for the Final, up to 25 in all. He hands them over when asked about rewards, with
+one ancient fabric for the first Final win; his crate has the rest.
+
 ## The kits
 
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
@@ -245,6 +334,10 @@ at 1; Justine and the crate read the same varbit on the server.
 - Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
   stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
   way to the list in stage 2.
+- All of how Larry and Joe fight, where they stand, that they don't pray, and that they come back when beaten. Also that
+  the Lunar spellbook comes with the extended training, and that the rune pouch pays for Vengeance alone and only there.
+  Larry's examine text on the live game is "Likes to be in a corner.", which may say where he stands there, or be a joke
+  on a name. Here he stands in the open, beside Kevin and Joe.
 - Kevin's practice: his answers to the four options, how he moves, and what scores. That Pete is the one to ask for it
   straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
 - Gear Switching's ticks (how long there is for each attack, and how far the partner can be sped up or slowed down),
@@ -259,10 +352,23 @@ at 1; Justine and the crate read the same varbit on the server.
   that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
   only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
   fights in the extended training.
+- How Pete fights, but for what the table and the text above it name as the Wiki's: when he picks which weapon, how
+  long he waits between blows, that he does so in his tank gear in the Final, how fast he answers a weapon with a prayer, how often he notices the player's, when and
+  what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he
+  gets an outfit wrong or plants a seed. The numbers were tried against simulated players, so that a careful one can win.
+- That prayers and a special made ready go out when a fight ends, won or lost, and that no seed takes along the room's
+  walls. I found no recording of a seed planted beside a wall. Also that a seed refused for an NPC on the tile gets the
+  recorded line for scenery; the one for flowers is the Wiki's.
+- Which damage gets which of Pete's words after a loss, the ticks of "Get Ready..." and of his fall, and where the two
+  stand at the start.
+- That a win's vouchers and the first ancient fabric are handed over with the other rewards, vouchers for several wins in
+  one go.
 - That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence. In the
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
+- That what is over an item's limit in a load-out stays behind; the value that shows Standard Spellbook; the sound of
+  a click that discards (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
@@ -271,8 +377,6 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Both fights, and the load-out menu (971), which the supply
-  crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
@@ -281,7 +385,4 @@ at 1; Justine and the crate read the same varbit on the server.
   granite maul specials, Adam (16621) uses a dragon claws special into a granite maul special on Kimmie (16622), she a
   dark bow special into a dragon thrownaxe special on him, and Jack (16623) and Kate (16624) an abyssal whip into a
   dragon dagger special on each other.
-- Vengeance in Special Attacks' extended training, against Larry (16986) and Joe (16987): the update of 25 November 2026
-  added both. The rune pouch in the client's list of weapons waits for it, as nothing else there takes runes.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.
-- The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

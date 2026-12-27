@@ -66,14 +66,14 @@ assert.equal(clicks.pick(10, 90), undefined);
 // Build menu (458): a number key picks the option of that number through the cache's own key
 // listeners. Other keys, numbers without an option, and digits in a started message still type.
 {
-    let chat = "";
+    let chat = "", keyboardsClosed = 0;
     const picked: number[] = [];
     const options = ["1:", "2:", undefined].map((text, i) => ({
         uid: (458 << 16) | (4 + i), children: [{ childIndex: 6, text }], eventHandlers: text ? { onKey: {} } : {},
     }));
     const deps: any = {
         getVarManager: () => ({ getVarcString: () => chat, setVarcString: (_id: number, text: string) => { chat = text; } }),
-        getCs2Vm: () => ({ invokeEventHandler: (_w: unknown, type: string, event: any) => {
+        getCs2Vm: () => ({ context: { hideMobileKeyboard: () => { keyboardsClosed++; } }, invokeEventHandler: (_w: unknown, type: string, event: any) => {
             assert.equal(type, "onKey");
             picked.push(event.keyPressed);
         } }),
@@ -94,6 +94,8 @@ assert.equal(clicks.pick(10, 90), undefined);
     chat = "";
     type("h");
     assert.deepEqual([picked, chat], [[50], "h"]);
+    processConstructionKeyboardInput(deps, { keyEvents: [{ keyTyped: 84, keyPressed: -1 }] } as any, menu);
+    assert.deepEqual([chat, keyboardsClosed], ["", 1], "Enter sends the message and closes a phone's keyboard with it");
 }
 
 console.log("menu targets, clipped hover, build menu keys and entered amounts passed");

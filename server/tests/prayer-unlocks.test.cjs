@@ -9,6 +9,9 @@ const { PrayerData, PrayerHandler } = require("../dist/game/content/PrayerHandle
 const { ItemIds } = require("../dist/util/IdEnums");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Skill } = require("../dist/game/model/Skill");
+const { DialogueChainBuilder } = require("../dist/game/model/dialogues/builders/DialogueChainBuilder");
+const { ItemStatementDialogue } = require("../dist/game/model/dialogues/entries/impl/ItemStatementDialogue");
+const { ActionDialogue } = require("../dist/game/model/dialogues/entries/impl/ActionDialogue");
 
 const plugin = require("../plugins/skills/PrayerUnlocks.plugin");
 
@@ -23,7 +26,7 @@ let bypassHook = null;
 let knightWaves = null;
 
 plugin.register({
-  core: { PrayerData, PrayerHandler, ItemIdentifiers: ItemIds },
+  core: { PrayerData, PrayerHandler, ItemIdentifiers: ItemIds, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue },
   persistAttribute(key, value) { defaultAttributes.push([key, value]); },
   onPlayerLogin(handler) { loginHook = handler; },
   onPrayerDisabled(handler) { prayerDisabledHook = handler; },
@@ -51,7 +54,10 @@ function player({ attributes = {}, items = [] } = {}) {
   const varbits = [];
   const messages = [];
   const inventory = items.slice();
+  const dialogues = [];
   return {
+    dialogues,
+    getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push([...chain.getDialogues().values()]) }),
     attrs,
     varbits,
     messages,
@@ -103,6 +109,25 @@ function read(name, p, itemId) {
   const action = itemActions.get(name)?.Read;
   assert.ok(action, `${name} has a Read action`);
   assert.equal(action({ player: p, itemId }), true);
+}
+
+/** Continues the intro box a readable scroll opens, which shows the menu. */
+function continueIntro(p, itemId) {
+  const [intro, ask] = p.dialogues.at(-1);
+  assert.equal(intro.getItemId(), itemId, "the box shows the scroll");
+  assert.equal(intro.getText(), "You can make out some faded words on the ancient parchment. "
+    + "It appears to be an archaic invocation of the gods! Would you like to absorb its power?");
+  assert.equal(prompt, null, "the menu waits for the box");
+  ask.send(p);
+  assert.equal(prompt.title, "This will consume the scroll.");
+}
+
+/** The last thing shown is one box of the scroll with the text; the box itself logs the chat line. */
+function assertBox(p, itemId, text) {
+  const box = p.dialogues.at(-1);
+  assert.ok(box?.[0] instanceof ItemStatementDialogue, "a box");
+  assert.deepEqual([box.length, box[0].getItemId(), box[0].getText()], [1, itemId, text]);
+  assert.deepEqual(p.messages, [], "no second chat line");
 }
 
 test("the five prayers are locked until their own unlock is earned", () => {
@@ -166,9 +191,9 @@ test("an unlearnt scroll prayer gets the recorded requirement messagebox", () =>
 
 test("reading a dexterous scroll unlocks Rigour, consumes it and syncs the varbit", () => {
   const p = player({ items: [ItemIds.DEXTEROUS_PRAYER_SCROLL, ItemIds.SHARK] });
+  prompt = null;
   read("Dexterous prayer scroll", p, ItemIds.DEXTEROUS_PRAYER_SCROLL);
-
-  assert.match(prompt.title, /archaic invocation of the gods/);
+  continueIntro(p, ItemIds.DEXTEROUS_PRAYER_SCROLL);
   const learn = prompt.options.find((option) => option.text === "Learn Rigour");
   assert.ok(learn);
   assert.equal(denied("RIGOUR", p).disabled, true, "not unlocked until the prompt is answered");
@@ -177,20 +202,26 @@ test("reading a dexterous scroll unlocks Rigour, consumes it and syncs the varbi
   assert.equal(p.getAttribute("prayer:rigour-unlocked"), true);
   assert.deepEqual(p.inventory, [ItemIds.SHARK], "the scroll is consumed");
   assert.deepEqual(p.varbits, [[5451, 1]]);
-  assert.deepEqual(p.messages, ["You study the scroll and learn a new prayer: Rigour"]);
+  assertBox(p, ItemIds.DEXTEROUS_PRAYER_SCROLL, "You study the scroll and learn a new prayer: <col=7f0000>Rigour</col>");
   assert.notEqual(denied("RIGOUR", p).disabled, true);
 });
 
 test("the arcane and torn scrolls unlock Augury and Preserve", () => {
-  for (const [name, item, attribute, varbit, prayer] of [
-    ["Arcane prayer scroll", ItemIds.ARCANE_PRAYER_SCROLL, "prayer:augury-unlocked", 5452, "AUGURY"],
-    ["Torn prayer scroll", ItemIds.TORN_PRAYER_SCROLL, "prayer:preserve-unlocked", 5453, "PRESERVE"],
+  // The option texts are the Wiki transcripts' (Arcane prayer scroll, Torn prayer scroll).
+  for (const [name, item, attribute, varbit, prayer, learn] of [
+    ["Arcane prayer scroll", ItemIds.ARCANE_PRAYER_SCROLL, "prayer:augury-unlocked", 5452, "AUGURY", "Learn Augury"],
+    ["Torn prayer scroll", ItemIds.TORN_PRAYER_SCROLL, "prayer:preserve-unlocked", 5453, "PRESERVE", "Learn to Preserve"],
   ]) {
     const p = player({ items: [item] });
+    prompt = null;
     read(name, p, item);
-    prompt.options.find((option) => option.text.startsWith("Learn ")).callback(p);
+    continueIntro(p, item);
+    assert.deepEqual(prompt.options.map((option) => option.text), [learn, "Cancel"], name);
+    prompt.options[0].callback(p);
     assert.equal(p.getAttribute(attribute), true, name);
     assert.deepEqual(p.varbits, [[varbit, 1]], name);
+    // Transcript pages; rsprox 227/910486 [7959] shows Augury's.
+    assertBox(p, item, `You study the scroll and learn a new prayer: <col=7f0000>${learn.split(" ").at(-1)}</col>`);
     assert.notEqual(denied(prayer, p).disabled, true, name);
   }
 });
@@ -344,17 +375,32 @@ test("a scroll does not open its prompt while the player is busy", () => {
   p.busy = () => true;
   assert.equal(itemActions.get("Dexterous prayer scroll").Read({ player: p, itemId: ItemIds.DEXTEROUS_PRAYER_SCROLL }), true);
   assert.equal(prompt, null, "no prompt");
+  assert.equal(p.dialogues.length, 0, "no box");
   assert.deepEqual(p.messages, ["You cannot do that right now."]);
   assert.deepEqual(p.inventory, [ItemIds.DEXTEROUS_PRAYER_SCROLL], "the scroll stays");
 });
 
-test("a learned scroll is not consumed again", () => {
-  prompt = null;
-  const p = player({ attributes: { "prayer:preserve-unlocked": true }, items: [ItemIds.TORN_PRAYER_SCROLL] });
-  read("Torn prayer scroll", p, ItemIds.TORN_PRAYER_SCROLL);
-  assert.equal(prompt, null, "no prompt");
-  assert.equal(p.inventory.length, 1, "the scroll stays");
-  assert.match(p.messages.at(-1), /nothing more for you to learn/);
+test("a learned scroll is not consumed again: one box says there is nothing more to learn", () => {
+  // Transcript pages of the torn, arcane and Mystic vigour scrolls; rsprox 227/910547 [4136] for the dexterous one.
+  const words = "You can make out some faded words on the ancient parchment.";
+  for (const [name, itemId, attribute, text] of [
+    ["Torn prayer scroll", ItemIds.TORN_PRAYER_SCROLL, "prayer:preserve-unlocked",
+      `${words} It's an archaic invocation of the gods. However there's nothing more for you to learn.`],
+    ["Dexterous prayer scroll", ItemIds.DEXTEROUS_PRAYER_SCROLL, "prayer:rigour-unlocked",
+      `${words} It's an archaic invocation of the gods. However there's nothing more for you to learn.`],
+    ["Arcane prayer scroll", ItemIds.ARCANE_PRAYER_SCROLL, "prayer:augury-unlocked",
+      `${words} It appears to be an archaic invocation of the gods. However there's nothing more for you to learn.`],
+    ["Mystic vigour prayer scroll", ItemIds.MYSTIC_VIGOUR_PRAYER_SCROLL, "prayer:mystic-vigour-unlocked",
+      `${words} It's archaic invocation of the gods. There is nothing more you can learn from this.`],
+  ]) {
+    prompt = null;
+    const p = player({ attributes: { [attribute]: true }, items: [itemId] });
+    read(name, p, itemId);
+    assert.equal(prompt, null, `${name}: no prompt`);
+    assert.equal(p.dialogues.length, 1, name);
+    assertBox(p, itemId, text);
+    assert.deepEqual(p.inventory, [itemId], `${name}: the scroll stays`);
+  }
 });
 
 test("logging in sends the unlock varbits, including the Knight Waves state", () => {

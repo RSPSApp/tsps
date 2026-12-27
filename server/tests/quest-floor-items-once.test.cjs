@@ -179,7 +179,8 @@ test("Royal Trouble: a box in its owner's grave is not lost either", async () =>
 test("Royal Trouble: a box that has gone from the floor lies there again on the next visit", async () => {
   const f = await killer();
   await squeeze(f, false);
-  until(() => boxes().length === 0, "the box goes in time", LIFETIME + 5);
+  // The snake may have poisoned them, and the poison must not kill them on the way.
+  until(() => { f.player.setHitpoints(99); return boxes().length === 0; }, "the box goes in time", LIFETIME + 5);
   await squeeze(f, true);
   assert.equal(boxes().length, 1);
 });

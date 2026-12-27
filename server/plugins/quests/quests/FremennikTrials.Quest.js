@@ -224,6 +224,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
     scrollItemZoom: 400, // rsprox.com b1a6e22d t6374, 6cbc3414 t2742, 0a959fc5 t5389, 04622a96 t5736
     rewardText: SCROLL_LINES,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     buildJournal: (player, handle) => ctx.buildJournal(player, handle),
     onReward: grantReward,
   });

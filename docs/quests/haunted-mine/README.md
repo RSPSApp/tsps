@@ -13,60 +13,72 @@ travel: manual
 
 # Haunted Mine
 
-Played from the Zealot to completion against a full rev 243 RSProx run and captures 1768 and
-1846. The levers, the points-panel cart runs (success, sinking, back to the start), the valve
-and ghost, the first lift descent, the key scene, the crystal door and outcrop, the post-quest
-Zealot and his key all match the captures. Treus Dayth was killed in game with a magic
-shortbow.
+The quest follows three public normal-world recordings of revision 243, tick by tick. Treus Dayth's fight has
+[its own page](../../haunted-mine-treus-dayth.md).
 
-## Findings
+## Recordings
 
-- **fixed** Treus Dayth couldn't be attacked: "I can't reach that!" from every tile. He spawns at
-  2788,4458 inside walls 15789 and inviswalls 38848 and only glided away once hit. The capture
-  (ticks 1484-1497) has him fade out 7 ticks after the summon and glide to open floor unprompted.
-- **fixed** At low HP no ranged or magic hit could land on Treus. His visible window fell to
-  2 ticks, and hits landing on the fade-out tick were dropped. The capture's windows never go
-  below 5 ticks (7, 5, 5 at 14, 10, 6 of 30 health bar), and its hits on the fade-out tick
-  (1611, 1632, 1653) count.
-- **fixed** (review) The crystal door stood open after a stage-9 player's opening, so a second
-  stage-9 player could walk through without setting stage 10 and couldn't cut the outcrop. It
-  is now a pass-through gate (ticks 1791-1796) and a stage-9 player with the key can cut anyway.
-- **fixed** (review) The ghost came back after the first descent, and a running player could
-  step over its one-row trigger. It now stays away once the lift has been used (Wiki, capture
-  3063) and the trigger is two rows deep.
-- **fixed** (review) Turning the open valve opened it again; it now says "The valve is already
-  open." (3063). Searching an empty cart says "The cart is empty." (1768).
-- **fixed** (review) A cart run went on after its player teleported away or started dying.
-- **open** Only one derailment (H, sink 37_47) is captured. The other sinks are placed by the
-  Wiki track diagram, and the run back to the start uses the Wiki's message.
-- **fixed** Start on the points panel showed no carts moving (issue 6075 item 1).
-- **fixed** Searching the moved cart played "I wonder if that cart is anywhere useful now?"
-  before the choice (issue 6075 item 2).
-- **fixed** The cart by the tunnel could never be climbed: the handler threw on every click
-  (issue 6075 item 4).
-- **fixed** Stage 3 came from any entrance, stage 7 never set (the stairs went through the ladder
-  hook), stage 10 came from taking the key instead of opening the crystal door.
-- **fixed** The Zealot's key was used up on the valve; the ghost ran on a timer instead of
-  waiting for the corridor; lever pulls printed twice; the key scene printed its stage
-  directions and showed the voice line as a chat message.
-- **fixed** No post-quest Zealot dialogue, key return or pickpocket refusals; later shard cuts
-  repeated the completion message.
+| | Recording | Date | What it shows |
+| --- | --- | --- | --- |
+| 73c0ea1a | [73c0ea1a269647479dd50a5ad3b60340](https://rsprox.com/recordings/73c0ea1a269647479dd50a5ad3b60340/?from=632&to=2012) | 2026-12-14 | the whole quest, t632-2012 |
+| ade3a5a1 | [ade3a5a12aca403ab74dbdf39e8e4061](https://rsprox.com/recordings/ade3a5a12aca403ab74dbdf39e8e4061/?from=495&to=1590) | 2026-12-13 | the start to Treus's fight, left by a teleport, t495-1585 |
+| 8904ca58 | [8904ca5819b044e3a71bbc038469772a](https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=2800&to=21840) | 2026-12-14 | fourteen trips to Treus and the end of the quest, t2804-21840 |
 
-- **fixed** (issue 7610) The cart level's four mine carts stood still. They patrol their recorded
-  runs (2727,4491-4509; 2697-2711,4498; 2715,4516-4530; 2739,4528-4531: rsprox 3062, 3063, 1846
-  and the rev 243 run) a tile a tick with a 2-tick stand at each end (3 at 2739,4528), and shove a
-  player they roll onto down the route: exact move cycles 25 to 45, the stumble, a hit of 0-2 on
-  about two shoves in three with `cart_hit` (ticks 714-731 and 988-991). The Wiki says only
-  "periodically taking minor damage": the chance and the 0-2 range are ours, from 14 hits in 22
-  recorded shoves.
-- **fixed** (issue 7610) The mischievous ghost was drawn on its spawn tick only, as it was
-  teleported each tick. It now moves without the jump flag and fades out at +3, +11, +16 and +26
-  and in at +9, +13 and +18 of its spawn; the valve shuts at +24 and the ghost is gone at +28.
-- **fixed** (issue 7610) Reaching for the innocent-looking key plays human_pickuptable and
-  ghast_appear, and the key hops a tile north and back (ticks 1475-1476). Its spawn row has
-  `wanderRadius` 0 like the carts and cranes around it.
-- **fixed** (issue 7610) Treus's chamber: carts shove, cranes miss their corners, the arrow
-  follows his glide (see [the encounter notes](../../haunted-mine-treus-dayth.md)).
+Earlier work also used rsprox.net 1768 and 1846 (both Leagues V), 3062, 3063 and 3064, and 923562, 923328, 923508 and 930069 for the
+crane-room door.
+
+## As recorded
+
+- **The Zealot.** The first talk opens with "Hello there." and has the recorded head on every line. The quest starts as the
+  line that ends the mines' history is continued (73c0ea1a t711, ade3a5a1 t587). `hauntedmine_heardaboutkey` (2397) is set as
+  his line about the key is continued (t726, t604), and his pocket can be picked from then on.
+- **Ladders** lead from the tile they are climbed on to the same tile of the next level (t793-1301).
+- **The points panel** draws the way the cart went when it comes back, one hidden layer of the interface for each outcome,
+  and hides it on Start and on every close (t1002-1021, ade3a5a1 t853-873). The player is held during a run.
+- **The level's carts** hit for 0 to 2 on 116 of 139 shoves in these runs. Normal-world 3062 adds 23 of 32,
+  bringing the total to 139 of 171 (81.3%).
+- **The valve and the ghost.** The key opens the valve and stays. The ghost comes in the corridor and shuts the valve 24
+  ticks later, 25 and unheard for a player who has caught the lift (t1349-1374, ade3a5a1 t1208-1233).
+- **The lift.** Each descent swims the player ashore: 2725,4456 to 2725,4452, landing at +5. The second line comes at +2.
+  Later descents say "The lift descends further into the mines..." (8904ca58 t2843).
+- **The key.** The player reaches for it, it hops off the crate, the camera turns to it, and four ticks later comes
+  "What the... ?" (t1430-1451). The player is held from the reach until the camera comes back. With Treus gone the key is
+  taken with 832 and an item box a tick later, while the crate is empty for a tick (t1895-1897).
+- **The fungus** turns to ashes on the tick its player lands outside (t2019, 8904ca58 t3217, ade3a5a1 t1585).
+- **The end:** the first cut now gives the shard and completes the quest on the same tick, without another Continue.
+  Main (#10516) supplies jingle 152 (6,325 ms) and the salve amulet (4081) at zoom 400 at 78,128.
+  The scroll lists 2 Quest Points, 22,000 Strength XP and "Access to
+  Tarn's Lair" (t2008, 8904ca58 t21840).
+
+Normal-world 3063 (revision 231.1, after completion) shows the missing chisel and full pack messages at t110,
+t197 and t4513, lift descents without fungus at t2488, t2780 and t3261, and the Zealot's heads at t5798-6480.
+The head table covers the lines present in the transcript. Two lines from the lost-key exchange are absent.
+
+## From the Wiki, or ours
+
+These details include estimates and cases without normal-world evidence.
+
+- Priest in Peril is asked for at the start; 35 Crafting only at the outcrop (Wiki).
+- Unrecorded Zealot branches use the Wiki and default heads. His pocket is refused before he has
+  told of the key, and after it went back to him (Wiki).
+- Cart runs other than the one that gets across. The panel's layers draw where each goes; the sink at 37_47 appears in
+  rsprox.net 1846 (Leagues V, t5033-5048). A cart that comes to a junction from one of its legs goes through, however it is set: that is
+  how the layers draw it, and the Wiki has the cart plunge there. The line for the run back to the start is the Wiki's.
+- A run ends, with nothing moved, when its player dies, is moved, teleports or opens another window (ours).
+- The Zealot's key and the crystal-mine key count as lost only when they are nowhere (ours). The crystal-mine key is taken
+  from the crate again, also after the quest (Wiki).
+- The soaked tinderbox and warning text follow the Wiki. The warning belongs at stairs 4971
+  (1846, Leagues V, t5393, t5465 and t5543). The water requirement before the first descent remains unverified.
+- Fungus that is dropped, or carried out by a tunnel, also leaves its ashes in the pack (ours).
+  We apply the same daylight rule on bank withdrawal and grave or Death's Office reclaim.
+- The chance of a hit from the level's carts, 5 in 6 (ours).
+
+## Not built
+
+- `busy` (varbit 12393) during ordinary talks, ladders, tunnels and the crystal-mine key pickup.
+- Live sends script 4871 at start and completion, plus 917 (here 2524), 5931 and the varp 456 pulse at completion.
+- The older post-quest light-source message in 3063 is absent in the newer runs.
+- The delay of 20 cycles on the tunnel's crawl animation (844): `LocTeleports` has no setting for it.
 
 ## Runs
 
@@ -127,7 +139,7 @@ two ticks later, so nobody else walks through an opening. The crystal doors 4963
 
 Source: rev 243 normal-world recordings 923562 ticks 1413–1418 (Open from the east, crossing west) and 1918–1922 (Open from the west,
 crossing east), 923328 ticks 1268–1272 (from the east); 923508 and 930069 show the same swap. The earlier Leagues V
-recording 1768 (no swap) no longer decides it. Checks in
+recording 1768 (Leagues V, no swap) no longer decides it. Checks in
 `server/tests/haunted-mine-crystal-door.test.cjs` send real ClientConnection Open packets and cover
 approach timing in both directions, the swap and restore, a blocked opener, another player, a
 replayed Open and the borrowed-permission lifecycle.

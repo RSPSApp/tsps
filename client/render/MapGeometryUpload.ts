@@ -1,6 +1,7 @@
 import type { SdMapData } from "./loader/SdMapData";
 import { ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
 import { VertexBuffer } from "./buffer/VertexBuffer";
+import { getPerformancePolicy } from "../game/performance/PerformancePolicy";
 
 type GeometrySource = { data: Uint8Array | Int32Array; stride: number; index: boolean };
 
@@ -18,9 +19,23 @@ export function mapGeometrySources(data: Partial<SdMapData>, npcs = false): Geom
     return sources;
 }
 
+/** What one frame may spend on new squares: bytes and time per square's copy, and time over all of them. */
+export type MapUploadBudget = { bytes: number; copyMs: number; applyMs: number };
+
+/**
+ * A frame that draws the scene copies little, so that walking stays smooth. While the last scene is
+ * held after a teleport (SceneFrameHold) nothing moves, and the copy is all the player waits for.
+ */
+export function mapUploadBudget(sceneHeld: boolean): MapUploadBudget {
+    return sceneHeld
+        ? { bytes: getPerformancePolicy().heldMapUploadBytes, copyMs: 12, applyMs: 16 }
+        : MapGeometryUpload.DRAWN_FRAME;
+}
+
 export class MapGeometryUpload<T> {
     static readonly CHUNK_BYTES = 256 * 1024;
     static readonly FRAME_BYTES = 2 * 1024 * 1024;
+    static readonly DRAWN_FRAME: MapUploadBudget = { bytes: MapGeometryUpload.FRAME_BYTES, copyMs: 2, applyMs: 4 };
     private sourceIndex = 0;
     private offset = 0;
     private readonly buffers = new Map<ArrayBufferView, T>();
@@ -32,11 +47,11 @@ export class MapGeometryUpload<T> {
         private readonly release: (buffer: T) => void,
     ) {}
 
-    step(): boolean {
+    step(budget: MapUploadBudget = MapGeometryUpload.DRAWN_FRAME): boolean {
         const start = performance.now();
         let copied = 0;
         while (this.sourceIndex < this.sources.length) {
-            const remaining = Math.floor((MapGeometryUpload.FRAME_BYTES - copied) / 4) * 4;
+            const remaining = Math.floor((budget.bytes - copied) / 4) * 4;
             if (remaining === 0) break;
             const source = this.sources[this.sourceIndex];
             let buffer = this.buffers.get(source.data);
@@ -52,7 +67,7 @@ export class MapGeometryUpload<T> {
                 this.sourceIndex++;
                 this.offset = 0;
             }
-            if (copied >= MapGeometryUpload.FRAME_BYTES || performance.now() - start >= 2) break;
+            if (copied >= budget.bytes || performance.now() - start >= budget.copyMs) break;
         }
         return this.sourceIndex === this.sources.length;
     }

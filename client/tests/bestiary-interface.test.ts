@@ -25,7 +25,7 @@ function fixture(entries?: any[]) {
         runWidgetScopedClientScript() {}, fetchContent: async () => ({}) });
     runtime.onInterfaceOpened(GROUP_ID);
     const rows = entries ?? Array.from({ length: 3862 }, (_, index) => ({ id: index + 1, name: `Creature ${index}`,
-        npc: index, animation: 808, detail: '50', terms: String(index), panel: { stats: `NPC ID ${index}` } }));
+        npc: index, animation: 808, detail: '(Level-50)', terms: String(index), panel: { stats: `NPC ID ${index}` } }));
     DATA_COMPONENTS.forEach((component: number, i: number) => runtime.handleSetText(uid(component), JSON.stringify(i === 0 ? rows : [])));
     const layout = () => {
         for (const { uid } of Layout.DEFINITION.widgets) wm.ensureLayout(wm.getWidgetByUid(uid)!);
@@ -169,6 +169,13 @@ test('the card stays highlighted across its thumbnail, text and buttons, and red
     clicks.onPointerMove(-1, -1); dirty.length = 0; overlay.invalidateHoverVisuals(f.wm);
     assert.ok(dirty.includes(card.uid), 'leaving the card clears its previous highlight');
     assert.deepEqual(draw(), [0x28 / 255, 0x22 / 255, 0x1b / 255]);
+    f.runtime.onInterfaceClosed(GROUP_ID);
+});
+
+test('a creature with no combat level is titled by its name alone', () => {
+    const { groupedEntries } = require('../../server/plugins/interface/bestiary/Catalog.Bestiary');
+    const f = fixture(groupedEntries([{ id: 1, name: 'Portal', level: 0, hp: 200 }], () => -1));
+    assert.equal(f.widget(C.NAME).text.replace(/<[^>]*>/g, '').trim(), 'Portal');
     f.runtime.onInterfaceClosed(GROUP_ID);
 });
 

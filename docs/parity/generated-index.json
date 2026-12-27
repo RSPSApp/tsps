@@ -1158,7 +1158,7 @@
       }
     },
     "Quests/Rag and Bone Man I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_I",
         "revid": 15432885,
@@ -1166,13 +1166,13 @@
         "latestChangeDate": "2026-11-18"
       },
       "publicArchive": {
-        "query": "text:Rag and Bone Man I",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:Rag and Bone Man I OR varp:714 OR npc:1259 OR npc:1260",
+        "totalHits": 85,
+        "qualifyingHits": 58,
+        "newestQualifyingId": "4260",
+        "newestQualifyingDate": "2026-06-27",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Recruitment Drive": {
@@ -1716,7 +1716,7 @@
       }
     },
     "Quests/The Feud": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Feud",
         "revid": 15376145,
@@ -1724,13 +1724,13 @@
         "latestChangeDate": "2022-04-27"
       },
       "publicArchive": {
-        "query": "text:The Feud",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:334 OR npc:3533 OR npc:11888 OR loc:6276",
+        "totalHits": 23,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "3174",
+        "newestQualifyingDate": "2025-08-22",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Fight Arena": {
@@ -1968,7 +1968,7 @@
       }
     },
     "Quests/Horror from the Deep": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Horror_from_the_Deep",
         "revid": 15437798,
@@ -1976,13 +1976,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Horror from the Deep",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "1512",
-        "newestQualifyingDate": "2024-09-02",
-        "newestQualifyingRevision": 224,
-        "newestQualifyingWorldActivity": "1500 skill total"
+        "query": "varp:351 OR varbit:34 OR varbit:39 OR npc:979 OR npc:983 OR npc:4424 OR npc:4425 OR text:Horror from the Deep",
+        "totalHits": 8,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "4255",
+        "newestQualifyingDate": "2026-06-24",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Icthlarin's Little Helper": {
@@ -3012,17 +3012,17 @@
       }
     },
     "Quests/Haunted Mine": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-26",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Haunted_Mine",
-        "revid": 15423529,
-        "pageTimestamp": "2026-12-04T01:21:10Z",
+        "revid": 15438585,
+        "pageTimestamp": "2026-12-20T22:16:16Z",
         "latestChangeDate": "2019-07-25"
       },
       "publicArchive": {
-        "query": "text:Haunted Mine",
-        "totalHits": 7,
-        "qualifyingHits": 4,
+        "query": "npc:3611 OR npc:3616",
+        "totalHits": 9,
+        "qualifyingHits": 3,
         "newestQualifyingId": "3064",
         "newestQualifyingDate": "2025-07-20",
         "newestQualifyingRevision": 231,

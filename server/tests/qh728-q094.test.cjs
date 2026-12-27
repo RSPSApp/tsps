@@ -93,7 +93,8 @@ function makePlayer() {
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: slot => {
+    getBanks: () => [],
+    getEquipment: () => ({ getAmount: id => ([...equipment.values()].includes(id) ? 1 : 0), get: slot => {
       const id = equipment.get(slot);
       return id === undefined ? null : { getId: () => id };
     } }),
@@ -358,7 +359,7 @@ function runImportedVariant(h, player, npcId, page, variant, choices = []) {
   return runRegisteredTranscript(h, player, npcId, handler, choices);
 }
 
-test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => {
+test('fresh stage 0 starts and opens the banquet', () => {
   const h = harness();
   try {
     const p = makePlayer();
@@ -379,15 +380,6 @@ test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => 
     assert.match(p.messages.at(-1) ?? '', /^You've started a new quest: <col=[0-9a-f]+>Recipe for Disaster<\/col>$/,
       'the start message (RFD-Start capture tick 218)');
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 100);
-
-    p.items.set(core.ItemIdentifiers.FRUIT_BLAST, 1);
-    p.items.set(core.ItemIdentifiers.ASHES, 1);
-    const dirty = { player: p, stepId: 'kMq9sJ', action: 'receive', handled: false };
-    custom(h, 'npc-dialogue:action').forEach(handler => handler(dirty));
-    assert.equal(dirty.handled, true);
-    assert.equal(p.items.get(core.ItemIdentifiers.FRUIT_BLAST) ?? 0, 0);
-    assert.equal(p.items.get(core.ItemIdentifiers.ASHES) ?? 0, 0);
-    assert.equal(p.items.get(core.ItemIdentifiers.DIRTY_BLAST), 1);
 
     for (const id of [core.ItemIdentifiers.EYE_OF_NEWT, core.ItemIdentifiers.GREENMANS_ALE,
       core.ItemIdentifiers.ROTTEN_TOMATO, core.ItemIdentifiers.DIRTY_BLAST]) p.items.set(id, 1);

@@ -171,7 +171,7 @@ function removeDead(player, npc) {
   const location = npc.getLocation().clone();
   const drops = [];
   api.emitCustomEvent("npc-drops:roll-table", { player, npcId, npc, drops });
-  api.emitCustomEvent("npc-drops:place", { player, drops, location, npcId });
+  api.emitCustomEvent("npc-drops:place", { player, npc, drops, location, npcId });
   api.emitCustomEvent("slayer:credit-kill", { player, npc, npcId });
   const request = { player, npc, outcome: "dies", handled: false };
   api.emitCustomEvent("vampyres:guthix-balance", request);

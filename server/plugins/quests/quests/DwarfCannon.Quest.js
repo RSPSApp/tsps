@@ -907,6 +907,8 @@ module.exports = function registerDwarfCannonQuest(api) {
     startedValue: STAGE_FIX_RAILINGS,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 750, label: "Crafting" }],
     // Captured scroll (1001565 tick 5895): the toolkit, and these four lines.
     scrollItemId: I.TOOLKIT,

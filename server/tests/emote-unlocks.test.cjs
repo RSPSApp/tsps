@@ -236,7 +236,9 @@ test('content stalls preserve longer full stalls, expire by game tick and clear 
   assert.equal(combat.isAnimationStalled(), false);
 });
 
-// Locked-emote texts as the live game sent them (emotes.txt recording, one click per slot).
+// Locked-emote texts. Recorded: Drill Demon (rsprox 228/910841 t1477), Party (232/3147 t932),
+// Relic unlock (228/910841 t1490, 229/00688 t1568) and Fortis Salute (228/910841 t1482). No indexed recording
+// shows the others in these words: they came from a contributor's own recording.
 for (const [slot, text] of [
   [34, 'This emote can be unlocked by doing a Halloween seasonal event.'],
   [35, 'This emote can be unlocked by doing an Easter seasonal event.'],

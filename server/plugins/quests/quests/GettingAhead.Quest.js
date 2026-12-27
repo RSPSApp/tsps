@@ -1,6 +1,7 @@
 /** Getting Ahead: recorded dialogue boundaries, crafting, encounter and final inspection.
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { aboard, died } = require("../../world/Landing");
 const CHATHEADS = require("../data/getting-ahead-chatheads.json");
 
@@ -8,6 +9,7 @@ module.exports = function registerGettingAheadQuest(api) {
   const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { cinematicState, closeSideTabs, reopenSideTabs, standsIn } = require("../QuestScenes");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const PAGE = "Getting Ahead";
   const GORDON_PAGE = "Gordon";
   const MARY_PAGE = "Mary (Kebos Lowlands)";
@@ -780,7 +782,7 @@ module.exports = function registerGettingAheadQuest(api) {
         if (!active()) return;
         sender.sendGraphic(Graphic.delayed(STOMP.rock, STOMP.rockDelay), tile);
         sender.sendAreaSound(STOMP.landSound, tile.getX(), tile.getY(), tile.getZ(), 1, STOMP.landDelay, STOMP.landRange);
-        for (const axis of STOMP.shakeAxes) sender.sendCameraShake(axis, between(STOMP.shake));
+        for (const axis of STOMP.shakeAxes) CameraShake.send(sender, "combat", axis, between(STOMP.shake));
         sender.sendSoundEffect(STOMP.rumble, STOMP.rumbleLoops, 0);
       });
       later(key, STOMP.landTicks, () => {
@@ -1219,6 +1221,8 @@ module.exports = function registerGettingAheadQuest(api) {
     if (head !== undefined) request.expression = head;
   }
 
+  /** Where the inspection leaves the player, in Gordon's house. */
+  const INSPECTION_LANDING = new Location(1249, 3684, 0);
   class Inspection extends TemplatedInstanceArea {
     constructor(player) {
       super(4, 3);
@@ -1253,7 +1257,9 @@ module.exports = function registerGettingAheadQuest(api) {
         actor.setUntargetable(false);
         actor.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FLOATER_UID);
         reopenSideTabs(actor);
-        if (!logout) inspectionScreen(actor, false);
+        // The area is left before the logout hooks run, so they no longer find the scene.
+        if (logout) actor.moveTo(INSPECTION_LANDING.clone());
+        else inspectionScreen(actor, false);
       }
       super.postLeave(actor, logout);
     }
@@ -1319,7 +1325,7 @@ module.exports = function registerGettingAheadQuest(api) {
     later(scene, 19, () => {
       // Leave cancels the scene tasks; the captured return fade/reward use a new key.
       scene.leave(player, false);
-      player.moveTo(new Location(1249, 3684, 0));
+      player.moveTo(INSPECTION_LANDING.clone());
       player.setPositionToFace(new Location(1259, 3674, 0)); // south-east, as recorded
       const token = {};
       actions.set(player, token);
@@ -1343,8 +1349,17 @@ module.exports = function registerGettingAheadQuest(api) {
     const scene = scenes.get(player);
     if (scene) {
       scene.leave(player, true);
-      player.moveTo(new Location(1249, 3684, 0));
+      player.moveTo(INSPECTION_LANDING.clone());
     }
+  }
+
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them, the reward still to come. */
+  function leaveInspectionAtShutdown(player) {
+    const scene = scenes.get(player);
+    if (!scene || player.getArea() !== scene) return;
+    scene.leave(player, false);
+    player.moveTo(INSPECTION_LANDING.clone());
+    player.getPacketSender().sendInterfaceRemoval();
   }
   api.persistAttribute(MET_GORDON_ATTRIBUTE);
   api.persistAttribute(COINS_PENDING_ATTRIBUTE);
@@ -1370,6 +1385,7 @@ module.exports = function registerGettingAheadQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 154,
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "3,000 Coins",
     otherRewards: ["Kebos Tannery Access"],
     buildJournal,
@@ -1401,4 +1417,5 @@ module.exports = function registerGettingAheadQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, leaveInspectionAtShutdown);
 };

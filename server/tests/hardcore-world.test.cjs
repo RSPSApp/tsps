@@ -229,6 +229,28 @@ test('a new character designs itself in Death\'s Office, and Death greets it onc
   assert.equal(said('deaths-office:talk').length, 1, 'once');
 });
 
+test('Death also waits for the display name screen before the designer, a relog on it included', () => {
+  for (const isNewAccount of [true, false]) {
+    events = [];
+    const p = player();
+    let naming = true;
+    handlers['account:creation-pending'] = [(query) => { if (query.player === p && naming) query.pending = true; }];
+    if (!isNewAccount) p.setAttribute(Common.ARRIVAL_ATTRIBUTE, 1);
+    handlers.login[0]({ player: p, isNewAccount });
+    p.interfaces.push(558);
+    tick(5);
+    const greeting = { player: p, context: { login: true }, handled: false };
+    for (const handler of handlers['deaths-office:greet']) handler(greeting);
+    naming = false;
+    p.interfaces.push(679); // the name is set: the designer follows
+    for (const handler of handlers['account:creation-complete']) handler({ player: p });
+    tick(5);
+    assert.equal(said('deaths-office:talk').length, 0, `new account ${isNewAccount}: still waiting`);
+    for (const handler of handlers['interface:closed']) handler({ player: p, interfaceId: 679 });
+    assert.equal(said('deaths-office:talk').length, 1, `new account ${isNewAccount}`);
+  }
+});
+
 test('without a designer Death greets as the character reaches him', () => {
   const p = player();
   handlers.login[0]({ player: p, isNewAccount: true });

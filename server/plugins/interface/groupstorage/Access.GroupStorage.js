@@ -277,8 +277,12 @@ function interfaceClosed({ player, interfaceId }) {
   if (interfaceId === View.MAIN()) Session.end(player);
 }
 
-/** "player:bootstrap-complete": what their save doesn't hold is settled. */
-function login({ player }) {
+/**
+ * "player:bootstrap-complete": what their save doesn't hold is settled. Not for a bot that only shares its name with an
+ * account (`ownAccount` false): the entries are that account's, and the bot has no save to judge them by.
+ */
+function login({ player, ownAccount }) {
+  if (ownAccount === false) return;
   Journal.recover(player);
 }
 

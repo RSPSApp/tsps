@@ -1,4 +1,5 @@
 import { SceneFrameHold } from "../render/SceneFrameHold";
+import { EarlySceneLoads } from "../render/EarlySceneLoads";
 import { recorder } from "../common/debug/FrameRecorder";
 import { getClientCycle } from "../network/serverConnection/timing";
 import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
@@ -88,6 +89,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     uiHidden: boolean = false;
     /** Presents the last scene while the player's square builds. */
     readonly sceneFrameHold = new SceneFrameHold();
+    readonly earlyScene = new EarlySceneLoads();
     widgetsOverlay?: WidgetsOverlay;
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();
@@ -443,6 +445,27 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             resolveMapLoadingPadding(client, MapManager.getSceneryPadding(distance)),
             distance,
         );
+    }
+
+    /** The server started a teleport of this player to the tile: build its squares before they land. */
+    prepareTeleport(tileX: number, tileY: number, level: number): void {
+        const client = this.osrsClient;
+        if (!getPerformancePolicy().prepareTeleports || !client.loadedCache || !client.isLoggedIn()) return;
+        const range = this.resolveEffectiveRenderDistanceTiles(this.stats.frameCount);
+        const inputs = this.mapManager.squaresToPrepare(tileX + 0.5, tileY + 0.5, range)
+            .map(({ mapX, mapY }) => this.earlySquareInput(mapX, mapY, level))
+            .filter((input): input is SdMapLoaderInput => input !== undefined);
+        this.earlyScene.start(inputs, (input, signal) =>
+            client.workerPool.queueLoad<SdMapLoaderInput, SdMapData | undefined, any>(this.getMapDataLoader(), input, signal));
+    }
+
+    /** What this renderer would ask the workers for if the player already stood at the destination. */
+    protected earlySquareInput(_mapX: number, _mapY: number, _level: number): SdMapLoaderInput | undefined {
+        return undefined;
+    }
+
+    protected getMapDataLoader(): unknown {
+        return undefined;
     }
 
     /**

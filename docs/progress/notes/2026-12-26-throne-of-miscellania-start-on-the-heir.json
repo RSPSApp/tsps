@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: the quest starts as the player chooses which heir to win, not with the \"Yes.\" twelve boxes before (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), ticks 618 and 674). Prince Brand's choice starts it too, inferred from Princess Astrid's. Verified by server/tests/throne-of-miscellania-capture.test.cjs.",
+  "implementedIn": [
+    "server/tests/throne-of-miscellania-capture.test.cjs"
+  ]
+}

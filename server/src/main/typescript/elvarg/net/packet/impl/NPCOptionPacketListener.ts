@@ -28,7 +28,7 @@ export class NPCOptionPacketListener {
     if (!player || clickType < 1 || clickType > 5) { trace("DROPPED: clickType"); return; }
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
-    const dropped = NPCOptionPacketListener.clickDropReason(player, npc);
+    const dropped = NPCOptionPacketListener.clickDropReason(player, npc, clickType);
     if (dropped) { trace(`DROPPED: ${dropped}`, npc); return; }
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
@@ -62,8 +62,8 @@ export class NPCOptionPacketListener {
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
       // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
-      // the option, as clickDropReason refuses the click itself.
-      if (player.busy()) return;
+      // the option, as clickDropReason refuses the click itself. So does the option being switched off meanwhile.
+      if (player.busy() || npc.isOptionEnabled?.(clickType) === false) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
@@ -87,10 +87,13 @@ export class NPCOptionPacketListener {
    * Why a click on this NPC is dropped before anything is done with it, or null when it gets to the
    * NPC: an option on it, or an item or a spell used on it. Only a click that gets to the NPC makes
    * it the one the player last interacted with (Player.getLastInteractedNpc), reached or not.
+   * `clickType` is the menu option clicked: one this NPC has switched off (NPC.setEnabledOps) isn't in the
+   * client's menu. Items and spells don't depend on the options.
    */
-  public static clickDropReason(player: any, npc: any): string | null {
+  public static clickDropReason(player: any, npc: any, clickType?: number): string | null {
     if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return "busy/hp";
     if (!npc) return "npc slot empty";
+    if (clickType !== undefined && npc.isOptionEnabled?.(clickType) === false) return "option switched off";
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) return "foreign owner";
     if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
@@ -218,6 +221,18 @@ export class NPCOptionPacketListener {
     return true;
   }
 
+  /**
+   * A sight line to the NPC's south-west tile, or for a large one to its tile nearest the player: the ice over Enakhra's
+   * fountain is two tiles wide and is hit from the east (rsprox.com 7471478c65284343bc2a59e9b52ddf2f tick 5035). The size
+   * is that of the form this player sees: a multi NPC's own can be smaller.
+   */
+  private static seesNpc(player: any, npc: any): boolean {
+    if (RegionManager.canProjectileAttackTarget(player, npc)) return true;
+    const size = npc.getCurrentDefinition?.(player)?.getSize?.() ?? 1;
+    return size > 1 && RegionManager.withProjectileActors([player, npc], () => RegionManager.canProjectileAttackBounds(
+      player.getLocation(), npc.getLocation(), 1, 1, size, size, player.getPrivateArea()));
+  }
+
   private static castSpellOnScriptedNpc(player: any, index: number, npc: any, spell: any, approached = false): boolean {
     const targetLocation = npc.getLocation();
     const playerLocation = player.getLocation();
@@ -233,7 +248,7 @@ export class NPCOptionPacketListener {
         (npcBoat && npcBoat !== playerBoat) ||
         !spell.canCastOnTarget(player, npc) || !spell.canCast(player, false)) return false;
     const inApproachDistance = playerLocation.isWithinDistance(targetLocation, 10) &&
-        (!needsLineOfSight || RegionManager.canProjectileAttackTarget(player, npc));
+        (!needsLineOfSight || NPCOptionPacketListener.seesNpc(player, npc));
     if (!inApproachDistance) {
       // A spell on an NPC is an approach-distance op (LostCity apnpct, live: Wind Strike on
       // the Draynor tree): out of 10 tiles or out of sight, the player walks in and the cast
@@ -250,6 +265,8 @@ export class NPCOptionPacketListener {
         !needsLineOfSight,
         false,
         1,
+        false,
+        () => NPCOptionPacketListener.seesNpc(player, npc),
       );
       return false;
     }

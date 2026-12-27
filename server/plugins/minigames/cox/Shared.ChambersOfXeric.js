@@ -11,6 +11,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/Chambers_of_Xeric
  */
 
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -436,11 +438,23 @@ function graphicAt(viewers, id, location, options) {
   for (const viewer of viewers) viewer.getPacketSender().sendGlobalGraphic(gfx(id, options), location);
 }
 
-/** Unblockable damage. */
+/** Unblockable damage: a puzzle's, a trap's, a pool's of poison. A boss's hit is `bossHit`. */
 function damage(target, amount) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask.RED)]);
+}
+
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is.
+ */
+function bossHit(target, amount) {
+  const { HitDamage, HitMask } = core();
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
+  const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask.RED).markMonsterHit());
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 function isProtected(player, style) {
@@ -482,6 +496,16 @@ function walkStraight(npc, location) {
   movement.setBlockMovement?.(false);
   movement.reset();
   movement.addSteps(location);
+}
+
+/**
+ * A boss its room walks and attacks for (Tekton, Vasa). Hitting it gives it no target: with one, the core
+ * combat clears its walk on every tick that target is in reach. It walks over whoever stands in its way
+ * (820: Tekton onto raiders' tiles, as at t2790, t2919 and t3019; 3285: Vasa at t15772 and t15781).
+ */
+function ownWalk(npc) {
+  npc?.setFlag("combat:no-retaliate");
+  npc?.setFlag(core().NPC.WALK_THROUGH_ENTITIES_FLAG);
 }
 
 const styleMethods = new Map();
@@ -613,6 +637,6 @@ module.exports = {
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
   LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
-  balanceWalk, crossFire, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
+  balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,
 };

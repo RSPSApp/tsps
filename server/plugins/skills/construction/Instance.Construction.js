@@ -400,8 +400,10 @@ class PlayerHouseInstance extends PrivateArea {
     return keys.length ? this.findRoom(position => keys.includes(this.getRoom(position).roomKey)) : null;
   }
 
+  /** Builds a room. `built` counts up through the house's rooms, so the save knows which was built last. */
   placeRoom(position, room, rotation = 0) {
-    this.save.rooms[position.plane][position.x][position.y] = { roomKey: room.key, rotation: rotation & 3, furniture: {} };
+    const built = Math.max(0, ...this.save.rooms.flat(2).map(other => other?.built ?? 0)) + 1;
+    this.save.rooms[position.plane][position.x][position.y] = { roomKey: room.key, rotation: rotation & 3, furniture: {}, built };
   }
 
   rotateRoom(position, rotation) {

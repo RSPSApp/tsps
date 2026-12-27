@@ -1036,7 +1036,7 @@ test("the completion scroll has live's medallion and lines", async (t) => {
   sender.sendJingle = function (...args) { jingles.push(args); return jingle.apply(this, args); };
   await talk(f, steve(f), PUB);
   await read(f);
-  assert.deepEqual(jingles, [[152, 0]], "\"quest complete 1\", as in all nine recordings");
+  assert.deepEqual(jingles, [[152, 6325]], "quest complete 1, ef724086 t1860");
   const at = (child) => (153 << 16) | child;
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === at(5)).map(({ args }) => args.slice(1)), [[31337, 400]]);
   assert.deepEqual(placed, [[at(5), 77, 127]]);

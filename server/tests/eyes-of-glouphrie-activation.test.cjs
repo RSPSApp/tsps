@@ -53,7 +53,7 @@ async function start(t) {
   for (const [name, note] of [
     ["sendCameraMoveTo", (x, y, height, rates) => ["move", height, rates.rate, rates.rate2]],
     ["sendCameraLookAt", (x, y, height, rates) => ["look", height, rates.rate, rates.rate2]],
-    ["sendJingle", (id) => ["jingle", id]],
+    ["sendJingle", (id, length = 0) => ["jingle", id, length]],
     ["sendGraphic", (graphic) => ["graphic", graphic.id]],
     ["sendObjectAnimation", (object, animation) => ["loc", object.getId(), animation.getId()]],
   ]) {
@@ -157,8 +157,8 @@ test("the camera and the jingles", async (t) => {
   const f = await start(t);
   await playTo(f);
   assert.deepEqual(f.cut.map(([, ...what]) => what).filter(([kind]) => kind !== "loc" && kind !== "graphic"), [
-    ["jingle", 218], ["move", 275, 100, 100], ["look", 225, 50, 175], ["move", 300, 100, 100], ["look", 300, 100, 100],
-    ["jingle", 219], ["move", 125, 1, 1], ["look", 100, 1, 1], ["move", 125, 1, 1], ["look", 25, 1, 1],
+    ["jingle", 218, 107000], ["move", 275, 100, 100], ["look", 225, 50, 175], ["move", 300, 100, 100], ["look", 300, 100, 100],
+    ["jingle", 219, 13000], ["move", 125, 1, 1], ["look", 100, 1, 1], ["move", 125, 1, 1], ["look", 25, 1, 1],
   ]);
 });
 

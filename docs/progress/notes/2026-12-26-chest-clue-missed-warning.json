@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-26, branch fix/chest-clue-missed-warning: when the chest rolls an elite clue the player can hold no more of, the elite clue scroll warning (when it is on) now says so, as the raids' chests do. No recording of the Barrows chest itself shows the line. Verified by server/tests/clue-sources-shared.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/Barrows.plugin.js",
+    "server/tests/clue-sources-shared.test.cjs"
+  ]
+}

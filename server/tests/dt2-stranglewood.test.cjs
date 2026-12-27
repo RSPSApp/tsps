@@ -48,7 +48,7 @@ function rig() {
   };
   const sender = new Proxy({}, {
     get: (_t, name) => name === "sendSoundEffect" ? (id, _loops, delay) => sounds.push([id, delay])
-      : name === "sendSubInterface" ? (_uid, _group, _type, opts) => scripts.push(opts?.postScripts?.[0]?.args)
+      : name === "mountSubInterface" ? (_uid, _group, _type, opts) => scripts.push(opts?.postScripts?.[0]?.args)
         : () => {},
   });
   const attrs = new Map([["desert-treasure-ii:vardorvis-progress", 9], ["city", true]]);

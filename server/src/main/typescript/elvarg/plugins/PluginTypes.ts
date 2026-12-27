@@ -507,7 +507,7 @@ export interface PluginSpecialAttackDisabledEvent {
 export interface PluginCanLogoutEvent {
   player: any;
   allow: boolean | null;
-  /** Shown to the player when allow is false. */
+  /** Shown to the player when allow is false. An empty string refuses with no message. */
   reason?: string;
 }
 
@@ -970,6 +970,8 @@ export interface PluginItemOnGroundItemEvent {
   player: any;
   inventoryItem: any;
   inventoryItemId: number;
+  /** The stack that was clicked. Act on this one: another of its id can lie on the same tile. */
+  groundItem: any;
   groundItemId: number;
   location: { x: number; y: number; z: number };
   handled: boolean;

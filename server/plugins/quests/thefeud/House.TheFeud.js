@@ -3,6 +3,7 @@
  * picture. Ticks are recording 243/930113's (revision 243); the bed was never searched there, so its note is the Wiki's.
  */
 const { giveReward } = require("../QuestRuntime");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { STAGE, VARBIT } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
 
@@ -10,7 +11,6 @@ const { statement, run } = S;
 
 const CACTUS_TILE = Object.freeze({ x: 3363, y: 2967 });
 const DOOR = Object.freeze({ x: 3370, ys: [2970, 2971] });
-const HIDE_TICKS = 3; // t2665 to t2668
 const COMBINATION = Object.freeze([1, 1, 2, 3, 5, 8]);
 /** A digit pressed sooner after the last accepted one than this is ignored (t2747 and 2749 were, 2748 and 2751 not). */
 const TURN_TICKS = 3;
@@ -23,7 +23,7 @@ const NUMBERS_NOTE = Object.freeze([
 ]);
 const SAFE_MODEL = 1, SAFE_DIAL = 2, FIRST_DIGIT = 3, RESET = 12;
 
-module.exports = function createHouse(api, ids, state, script, scenes) {
+module.exports = function createHouse(api, ids, state, script, scenes, stay) {
   const { core } = api;
   const { ITEM, LOC, NPC, SEQ, SOUND, INTERFACE } = ids;
   const { Equipment } = core;
@@ -35,8 +35,6 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
   const worn = (player, slot) => player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
   const free = (player) => player.getInventory().getFreeSlots();
-  /** Still beside `tile` when a delay ends: a teleport in between ends the act. */
-  const beside = (player, x, y) => player.getHitpoints() > 0 && player.getLocation().isWithinDistance(new core.Location(x, y, 0), 5);
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
 
   // ------------------------------------------------------------------------------------------- The stake-out
@@ -64,13 +62,12 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
       return void boxes(player, statement("I need something to disguise my head before I stake out the house. Somebody might spot me."));
     }
     player.setPositionToFace(new core.Location(CACTUS_TILE.x, CACTUS_TILE.y, 0));
-    scenes.later(player, HIDE_TICKS, () => {
-      if (!beside(player, CACTUS_TILE.x, CACTUS_TILE.y)) return;
-      player.forceChat("I better be careful, this cactus is prickly!");
-      player.performAnimation(new core.Animation(SEQ.CACTUS));
-    });
-    scenes.later(player, HIDE_TICKS + 1, () => {
-      if (!beside(player, CACTUS_TILE.x, CACTUS_TILE.y)) return;
+    const hiding = stay.act(player);
+    // As they get there, and the box on the next tick (rsprox.com 32902c15, t31404).
+    player.forceChat("I better be careful, this cactus is prickly!");
+    player.performAnimation(new core.Animation(SEQ.CACTUS));
+    scenes.later(player, 1, () => {
+      if (!hiding()) return;
       state.advance(player, STAGE.BURGLARY, STAGE.STAKED_OUT);
       boxes(player, statement("The coast is clear, nobody's home."));
     });
@@ -103,7 +100,8 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     }
     player.sendMessage("You hear a satisfying click as the door unlocks.");
     state.set(player, "mayorsDoor", 1);
-    scenes.later(player, 1, () => api.emitCustomEvent("door:open", { player, object, handled: false })); // t2690
+    const there = stay.act(player);
+    scenes.later(player, 1, () => { if (there()) api.emitCustomEvent("door:open", { player, object, handled: false }); }); // t2690
   }
 
   // ---------------------------------------------------------------------------------------------- The notes
@@ -145,14 +143,17 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
   // ------------------------------------------------------------------------------------------------ The safe
 
   const nothingLeft = (player) => state.get(player, "givenJewels") || state.getStage(player) > STAGE.JEWELS
-    || core.Bank.owns(player, ITEM.JEWELS);
+    || ownsAnywhere(api, player, ITEM.JEWELS);
 
   function searchPicture(event) {
     if (event.objectId !== LOC.LANDSCAPE) return false;
     event.handled = true;
     boxes(event.player,
       statement("On the wall hangs a rather nondescript picture. On closer inspection you notice that it's covering something: a safe."),
-      run((player) => scenes.later(player, 1, () => openSafe(player)))); // the box closes the main interface with itself
+      S.wait((player) => { // as the box closes (rsprox.com 32902c15, t31447), which ends the talk
+        player.getDialogueManager().reset();
+        openSafe(player);
+      }));
   }
 
   function sendDial(player, dial) {
@@ -161,12 +162,19 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
   }
 
   function openSafe(player) {
-    dials.set(player, { digits: [], turnedAt: -Infinity, busy: false });
+    const dial = { there: stay.act(player, { boxes: false }) };
+    dials.set(player, dial);
+    showDial(player, dial);
+    player.getPacketSender().sendInterface(INTERFACE.SAFE);
+  }
+
+  /** The safe shut, with no digit turned. */
+  function showDial(player, dial) {
+    Object.assign(dial, { digits: [], turnedAt: -Infinity, busy: false });
     sendDial(player, null);
     const packets = player.getPacketSender();
     packets.sendInterfaceAnimation(uid(SAFE_MODEL), -1);
     packets.sendInterfaceDisplayState(uid(SAFE_DIAL), false);
-    packets.sendInterface(INTERFACE.SAFE);
   }
 
   const now = () => core.World.getProcessCycle();
@@ -175,6 +183,7 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     const dial = dials.get(player);
     const component = (event.buttonId ?? event.uid) & 0xffff;
     if (!dial || dial.busy) return true;
+    if (!dial.there()) return player.getPacketSender().closeInterface(INTERFACE.SAFE), true; // moved away with it open
     if (component === RESET) {
       dial.digits = [];
       dial.turnedAt = -Infinity;
@@ -197,18 +206,32 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     return true;
   }
 
-  /** A seventh turn after six wrong ones. */
+  /** Another box or window than the safe up, or a prompt for an amount or a name. */
+  const covered = (packets) => packets.hasModalInterface(INTERFACE.SAFE) || packets.hasInputPrompt();
+
+  /** A seventh turn after six wrong ones. Another box or window up by then stays, and the dial starts again. */
   function jam(player, dial) {
-    dial.boxed = true;
+    const packets = player.getPacketSender();
     sound(player, SOUND.SAFE_CLANK);
-    player.getPacketSender().sendInterfaceRemoval();
+    if (covered(packets)) return showDial(player, dial);
+    dial.boxed = true;
+    packets.closeInterface(INTERFACE.SAFE);
     boxes(player, statement("A rather loud clank reverberates from the safe. It sounds as if you've gotten the combination wrong. You wonder how many more attempts you have before the safe permanently locks itself."),
       run((who) => sendDial(who, null)));
   }
 
   function solved(player, dial) {
     dial.busy = true;
-    const open = () => dials.get(player) === dial; // closing the dial leaves the safe shut
+    // Closing the dial leaves the safe shut, and so does being moved away with it open. Another box or window stays, and the dial
+    // starts again.
+    const open = () => {
+      const packets = player.getPacketSender();
+      if (dials.get(player) !== dial || !dial.busy) return false;
+      if (covered(packets)) showDial(player, dial);
+      else if (dial.there()) return true;
+      else packets.closeInterface(INTERFACE.SAFE);
+      return false;
+    };
     scenes.later(player, OPENS_TICKS, () => {
       if (!open()) return;
       const packets = player.getPacketSender();
@@ -219,7 +242,7 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     scenes.later(player, EMPTIED_TICKS, () => {
       if (!open()) return;
       dial.boxed = true;
-      player.getPacketSender().sendInterfaceRemoval();
+      player.getPacketSender().closeInterface(INTERFACE.SAFE);
       const reset = run((who) => sendDial(who, null));
       if (nothingLeft(player)) {
         return void boxes(player, statement("There's nothing left in the safe, I'd better get out of here before I get caught."), reset);

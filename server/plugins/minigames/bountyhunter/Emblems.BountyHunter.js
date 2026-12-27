@@ -56,8 +56,8 @@ function upgradedTier(tier, killerSkulled) {
 }
 
 // Best-guess messages: no capture of them exists.
-function targetKilled({ killer, killerSkulled, penalised }) {
-  if (penalised) return;
+function targetKilled({ killer, victim, killerSkulled, penalised }) {
+  if (penalised || core.PlayerDeathTask.costsNothing(victim)) return;
   const emblem = carriedEmblem(killer);
   if (emblem) {
     const tier = upgradedTier(emblem.tier, killerSkulled);
@@ -71,6 +71,7 @@ function targetKilled({ killer, killerSkulled, penalised }) {
 }
 
 function died({ player }) {
+  if (core.PlayerDeathTask.costsNothing(player)) return;
   const emblem = carriedEmblem(player);
   if (!emblem) return;
   setTier(player, emblem.slot, emblem.tier - 1);

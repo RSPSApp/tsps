@@ -32,7 +32,8 @@
  *
  * Requirements per the OSRS Wiki: The Fremennik Trials and Heroes' Quest
  * complete, both gated with quest:is-complete on the "Yes." start hook (the
- * dump has no "lacks the requirements" condition). There are no hard skill
+ * dump has no "lacks the requirements" condition) and as the heir is chosen,
+ * which is what starts the quest (rsprox.com recording f239706f, tick 674). There are no hard skill
  * requirements; the wiki's Woodcutting/Mining/Fishing/Farming levels only
  * unlock the optional support-gaining methods. Rewards per the wiki: 1 Quest
  * point, access to Managing Miscellania (10,000 coins inside the coffers,
@@ -52,7 +53,8 @@
  *    teleport is not quest-gated (separate plugin).
  *  - Public support starts at native 32 (25%) when the pen is signed, matching
  *    capture 91's varbit; each mining/woodcutting/fishing success or raw lobster
- *    handed to Fisherman Frodi adds one native point. Quest Helper requires
+ *    handed to Fisherman Frodi adds one native point, a lobster fished beside
+ *    him half the time. Quest Helper requires
  *    native 96 for 75% (floor(96*100/127) = 75). Raking the flax or
  *    the herbs adds one a weed too ("miscellania:tended"); capture 91 support came
  *    from lobster fishing, which this server reaches through the Frodi hand-in.
@@ -61,22 +63,25 @@
  *    native value so the displayed percentage (and progress) is unchanged.
  *  - The wiki's "[number]%" and "[Fremennik name]" blanks are filled from
  *    state and the player name; "{{...}}" annotations are stripped from lines.
- *  - If the player declines at the start, the transcript's acceptance lines
- *    are dropped but its heir-choice menu still shows; the quest simply does
- *    not start.
+ *  - Without the requirements the transcript's acceptance lines are dropped
+ *    but its heir-choice menu still shows; the quest simply does not start.
  *  - The throne-room guard turns away anyone without Heroes' Quest; once he
  *    lets the player pass, the Throne Room Doors walk them through.
- *  - Gifts are consumed as their hand-over dialogue starts (declining the
- *    "Yes"/marriage prompt still loses them), and items granted with a full
- *    inventory are not dropped to the ground as the wiki annotations say.
+ *  - Brand's flowers and cake are consumed as their hand-over dialogue starts
+ *    ("No" still loses them); Astrid takes hers as she thanks the player.
+ *  - Items granted with a full inventory are not dropped to the ground as the
+ *    wiki annotations say.
  */
 module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const { ItemIdentifiers, NpcIdentifiers, Skill, World } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  // Every talk before the quest is complete ends with the player taken out of it.
+  const talks = require("../throneofmiscellania/Talk.ThroneOfMiscellania")(api);
 
   const THRONE_ROOM_DOOR = "Throne Room Door";
+  const WRITING_SOUND = 1856; // "writing", as the king signs the treaty
   /** Synth 46, played as the throne room door lets the player through. */
   const THRONE_ROOM_DOOR_SOUND = 46;
   /** The guard stands beside the south door. */
@@ -116,6 +121,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const VARBIT_PARTNER = 14607; // misc_partner_multivar, varp 363 bit 29
   // Courtship varbits (cache names); Quest Helper reads these, so mirror them
   // instead of only keeping the private bitfield.
+  const VARBIT_GRANTED_AUDIENCE = 77; // misc_grantedaudience
   const VARBIT_S1_D1 = 85;
   const VARBIT_S1_D2 = 86;
   const VARBIT_S1_D3 = 87;
@@ -426,7 +432,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   ]);
   const RANDOM_CONDITION_BITS = new Map([...BRAND_RANDOM_CONDITIONS, ...ASTRID_RANDOM_CONDITIONS]);
 
-  // The correct answers to the random courtship dialogues: text -> [bit, affection].
+  // Brand's correct answers to the random courtship dialogues: text -> [bit, affection].
   const BRAND_ANSWERS = new Map([
     ["Be still, my heart.", [BIT_S1_D1, 1]],
     ["They don't understand your poetry as I do.", [BIT_S1_D2, 1]],
@@ -438,25 +444,13 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     ["I wouldn't presume to have the skill...", [BIT_S3_D2, 1]],
     ["I'm glad to hear it.", [BIT_S3_D3, 1]],
   ]);
-  const ASTRID_ANSWERS = new Map([
-    ["Archery is a noble art!", [BIT_S1_D1, 1]],
-    ["Hahahaha!", [BIT_S1_D2, 1]],
-    ["He's been very helpful.", [BIT_S1_D3, 1]],
-    ["That sounds like a good idea.", [BIT_S2_D1, 1]],
-    ["What happened next?", [BIT_S2_D2, 1]],
-    ["I'm quite fond of it myself.", [BIT_S2_D3, 1]],
-    ["It's a lovely little country.", [BIT_S3_D1, 1]],
-    ["And what a great bard he makes!", [BIT_S3_D2, 1]],
-    ["I suppose you don't have much opportunity to.", [BIT_S3_D3, 1]],
-  ]);
-  const RANDOM_COURT_VARIANTS = new Set([
-    V_BRAND_S1,
-    V_BRAND_S2,
-    V_BRAND_S3,
-    V_ASTRID_S1,
-    V_ASTRID_S2,
-    V_ASTRID_S3,
-  ]);
+  const RANDOM_COURT_VARIANTS = new Set([V_BRAND_S1, V_BRAND_S2, V_BRAND_S3]);
+  /**
+   * The bits behind varbits 88-93 with Princess Astrid, in that order: her own numbering, not the transcript's
+   * (f239706f: archery 88, ruling 89, history 90; brother 91, battle 92, Miscellania 93). Brand's are unrecorded.
+   */
+  const ASTRID_VARBIT_BITS = [BIT_S2_D3, BIT_S2_D1, BIT_S2_D2, BIT_S3_D2, BIT_S3_D3, BIT_S3_D1];
+  const BRAND_VARBIT_BITS = [BIT_S2_D1, BIT_S2_D2, BIT_S2_D3, BIT_S3_D1, BIT_S3_D2, BIT_S3_D3];
 
   // Action / message step ids.
   const ACTION_CHANGE_HEIRS_AFTER_TRUST = "jIyvWM";
@@ -501,6 +495,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const APPROVAL_THRESHOLD = 96;
   const APPROVAL_PER_ACTION = 1;
   const APPROVAL_START = 32;
+  /** A lobster fished for Frodi: 65 of the 121 catches in f239706f and d98bfe20 raised approval, each with his "Thanks!". */
+  const LOBSTER_APPROVAL_CHANCE = 0.5;
 
   const FISHERMAN_FRODI_NPC_ID = NpcIdentifiers.FISHERMAN_FRODI; // 3655
   const RAW_LOBSTER_ITEM_ID = ItemIdentifiers.RAW_LOBSTER; // 377
@@ -624,15 +620,13 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     sender.sendVarbit(VARBIT_AFFECTION, affection(player));
     sender.sendVarbit(VARBIT_ACCEPTED_TO_RULE, trusted(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_PARTNER, partner(player));
+    sender.sendVarbit(VARBIT_GRANTED_AUDIENCE, flag(BIT_GUARD_GREETED));
     sender.sendVarbit(VARBIT_S1_D1, flag(BIT_S1_D1));
     sender.sendVarbit(VARBIT_S1_D2, flag(BIT_S1_D2));
     sender.sendVarbit(VARBIT_S1_D3, flag(BIT_S1_D3));
-    sender.sendVarbit(VARBIT_S2_D1, flag(BIT_S2_D1));
-    sender.sendVarbit(VARBIT_S2_D2, flag(BIT_S2_D2));
-    sender.sendVarbit(VARBIT_S2_D3, flag(BIT_S2_D3));
-    sender.sendVarbit(VARBIT_S3_D1, flag(BIT_S3_D1));
-    sender.sendVarbit(VARBIT_S3_D2, flag(BIT_S3_D2));
-    sender.sendVarbit(VARBIT_S3_D3, flag(BIT_S3_D3));
+    const topics = partner(player) === PARTNER_BRAND ? BRAND_VARBIT_BITS : ASTRID_VARBIT_BITS;
+    [VARBIT_S2_D1, VARBIT_S2_D2, VARBIT_S2_D3, VARBIT_S3_D1, VARBIT_S3_D2, VARBIT_S3_D3]
+      .forEach((varbit, index) => sender.sendVarbit(varbit, flag(topics[index])));
     sender.sendVarbit(VARBIT_S1_GIVE, flag(BIT_S1_GIVE));
     sender.sendVarbit(VARBIT_S2_GIVE, flag(BIT_S2_GIVE));
     sender.sendVarbit(VARBIT_S1_EMOTE, flag(BIT_S1_EMOTE));
@@ -672,6 +666,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   }
 
   function consumeOneOf(player, itemIds) {
+    if (astrid.isOffered(player, itemIds)) return astrid.take(player);
     for (const itemId of itemIds) {
       if (held(player, itemId)) {
         player.getInventory().deleteNumber(itemId, 1);
@@ -681,25 +676,18 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     return undefined;
   }
 
-  /** Plays a named variant through NpcDialogues; falls back to the runtime replay. */
-  function playVariant(player, npcId, variant) {
-    const request = { player, npcId, variant, handled: false };
-    api.emitCustomEvent("npc-dialogue:start", request);
-    if (!request.handled) startTranscript(api, player, npcId, PAGE, variant);
+  function playVariant(player, npcId, variant, npc = null) {
+    talks.play(player, npcId, PAGE, variant, { npc });
   }
 
-  function replayNextTick(player, action) {
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) {
-      action();
-      return;
-    }
-    TaskManager.submit(
-      new CountdownTask({}, 1, () => {
-        if (player.isRegistered?.() === false) return;
-        action();
-      })
-    );
+  /** Talk-to while the quest is unfinished; the regent's talks are the page's own, as are those with nothing to say of it. */
+  function talkTo(event) {
+    const { player, npc, npcId } = event;
+    if (quest.getStage(player) >= STAGE_COMPLETE || !OWN_NPC_IDS.has(npcId)) return false;
+    const chosen = selectVariant(event);
+    if (!chosen) return false;
+    talks.play(player, npcId, chosen.page, chosen.variant, { npc });
+    return true;
   }
 
   // ==========================================================================
@@ -708,31 +696,34 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   /**
    * The talk variant for the courted heir at a given progress point. Selecting
-   * the intro / formal introduction / gift reaction / kiss greeting also
-   * records that step. The dance/clap and blow-kiss emotes are real gates, as
-   * Quest Helper's route has them.
+   * Brand's intro / formal introduction / gift reaction also records that step;
+   * Astrid's are recorded as their lines are shown. The dance/clap and blow-kiss
+   * emotes are real gates, as Quest Helper's route has them.
    */
   function courtTalkVariant(player, brand) {
     const value = bits(player);
     if ((value & BIT_MET_PARTNER) === 0) {
+      if (!brand) return V_ASTRID_INTRO;
       setBits(player, value | BIT_MET_PARTNER);
       if (affection(player) === 0) addAffection(player, 10);
-      return brand ? V_BRAND_INTRO : V_ASTRID_INTRO;
+      return V_BRAND_INTRO;
     }
     if ((value & S1_ALL) !== S1_ALL) return brand ? V_BRAND_S1 : V_ASTRID_S1;
     if ((value & BIT_S1_GIVE) === 0) return brand ? V_BRAND_S1_DONE : V_ASTRID_S1_DONE;
     if ((value & BIT_S1_EMOTE) === 0) return brand ? V_BRAND_S1_DONE : V_ASTRID_S1_DONE;
     if ((value & BIT_FORMAL) === 0) {
+      if (!brand) return V_ASTRID_FORMAL;
       setBits(player, value | BIT_FORMAL);
       addAffection(player, 5);
-      return brand ? V_BRAND_FORMAL : V_ASTRID_FORMAL;
+      return V_BRAND_FORMAL;
     }
     if ((value & S2_ALL) !== S2_ALL) return brand ? V_BRAND_S2 : V_ASTRID_S2;
     if ((value & BIT_S2_GIVE) === 0) return brand ? V_BRAND_S2_DONE : V_ASTRID_S2_DONE;
     if ((value & BIT_GIFT_TALK) === 0) {
+      if (!brand) return V_ASTRID_BOW_TALK;
       setBits(player, value | BIT_GIFT_TALK);
       addAffection(player, 6);
-      return brand ? V_BRAND_CAKE_TALK : V_ASTRID_BOW_TALK;
+      return V_BRAND_CAKE_TALK;
     }
     if ((value & S3_ALL) !== S3_ALL) return brand ? V_BRAND_S3 : V_ASTRID_S3;
     if ((value & BIT_KISS) === 0) return brand ? V_BRAND_S3_DONE : V_ASTRID_S3_DONE;
@@ -743,6 +734,36 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     return brand ? V_BRAND_S3_DONE : V_ASTRID_S3_DONE;
   }
 
+  /** Notes a courtship step once, with the affection it is worth. */
+  function creditCourtship(player, bit, affectionGain) {
+    if (hasBit(player, bit)) return;
+    setBits(player, bits(player) | bit);
+    addAffection(player, affectionGain);
+  }
+
+  const astrid = require("../throneofmiscellania/Astrid.ThroneOfMiscellania")(api, {
+    talks,
+    bits: {
+      MET: BIT_MET_PARTNER, FORMAL: BIT_FORMAL, GIFT_TALK: BIT_GIFT_TALK, S1_GIVE: BIT_S1_GIVE, S2_GIVE: BIT_S2_GIVE,
+      S1_D1: BIT_S1_D1, S1_D2: BIT_S1_D2, S1_D3: BIT_S1_D3,
+      S2_D1: BIT_S2_D1, S2_D2: BIT_S2_D2, S2_D3: BIT_S2_D3,
+      S3_D1: BIT_S3_D1, S3_D2: BIT_S3_D2, S3_D3: BIT_S3_D3,
+    },
+    courted: (player) => courted(player, false),
+    credit: creditCourtship,
+    accept: acceptProposal,
+  });
+
+  /** Princess Astrid's yes: the proposal's own answer, held back until she gives it. */
+  function acceptProposal(player, npcId) {
+    handleChoice({ player, npcId, option: "Yes", replied: true });
+    return trusted(player);
+  }
+
+  function handleMenu(menu) {
+    if (isAstrid(menu.npcId)) astrid.fillMenu(menu);
+  }
+
   function selectVargas(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return { page: PAGE, variant: V_VARGAS_POST };
@@ -750,11 +771,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       return { page: PAGE, variant: approval(player) >= APPROVAL_THRESHOLD ? V_VARGAS_SUPPORT_DONE : V_VARGAS_SIGNED };
     }
     if (stage >= STAGE_PEN) {
-      if (held(player, GIANT_PEN_ITEM_ID)) {
-        player.getInventory().deleteNumber(GIANT_PEN_ITEM_ID, 1);
-        advanceStage(player, STAGE_SUPPORT);
-        return { page: PAGE, variant: V_VARGAS_PEN_GIVEN };
-      }
+      if (held(player, GIANT_PEN_ITEM_ID)) return { page: PAGE, variant: V_VARGAS_PEN_GIVEN };
       return { page: PAGE, variant: V_VARGAS_PEN };
     }
     if (stage >= STAGE_TREATY) return { page: PAGE, variant: V_VARGAS_TREATY };
@@ -851,9 +868,14 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     }
     const hero = questComplete(player, "heroes_quest");
     if (hero && hasBit(player, BIT_GUARD_GREETED)) return { page: PAGE, variant: V_GUARD_AGAIN };
-    // The guard grants the audience ("Then you may pass.") only to a member of the Heroes' Guild.
-    if (hero) setBits(player, bits(player) | BIT_GUARD_GREETED);
     return { page: PAGE, variant: V_GUARD_FIRST };
+  }
+
+  /** The guard grants the audience as a member of the Heroes' Guild names themselves one (f239706f, tick 567). */
+  function grantAudience(player) {
+    if (!questComplete(player, "heroes_quest")) return;
+    setBits(player, bits(player) | BIT_GUARD_GREETED);
+    sendSideVarbits(player);
   }
 
   /** The guard has let them through, or they are already at court. */
@@ -890,9 +912,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (entering && !grantedAudience(player)) {
       const guard = nearestThroneRoomGuard(object);
       if (guard) player.setPositionToFace?.(guard.getLocation());
-      api.emitCustomEvent("npc-dialogue:start", {
-        player, npc: guard, npcId: GUARD_NPC_ID, variant: selectGuard(player), handled: false,
-      });
+      const { page, variant } = selectGuard(player);
+      talks.play(player, GUARD_NPC_ID, page, variant, { npc: guard });
       return true;
     }
     // A player beside the doorway steps onto its approach tile first, then across.
@@ -954,15 +975,13 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const value = bits(player);
     const firstSetEmote = brand ? EMOTE_SLOT_CLAP : EMOTE_SLOT_DANCE;
     if ((value & BIT_S1_GIVE) !== 0 && (value & BIT_S1_EMOTE) === 0 && slot === firstSetEmote) {
-      setBits(player, value | BIT_S1_EMOTE);
-      addAffection(player, 1);
-      sendSideVarbits(player);
+      creditCourtship(player, BIT_S1_EMOTE, 1);
+      if (!brand) astrid.answerEmote(player, "dance");
       return;
     }
     if ((value & S3_ALL) === S3_ALL && (value & BIT_KISS) === 0 && slot === EMOTE_SLOT_BLOW_KISS) {
-      setBits(player, value | BIT_KISS);
-      addAffection(player, 1);
-      sendSideVarbits(player);
+      creditCourtship(player, BIT_KISS, 1);
+      if (!brand) astrid.answerEmote(player, "kiss");
     }
   }
 
@@ -1046,8 +1065,21 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   // ==========================================================================
 
   function resetCourtship(player) {
+    astrid.forget(player);
     setBits(player, bits(player) & BIT_GUARD_GREETED);
     player.setAttribute(AFFECTION_ATTRIBUTE, 0);
+    sendSideVarbits(player);
+  }
+
+  function meetsRequirements(player) {
+    return questComplete(player, "fremennik_trials") && questComplete(player, "heroes_quest");
+  }
+
+  /** The quest starts as the heir is chosen, not with the "Yes." before it. */
+  function startWithHeir(player, value) {
+    if (!meetsRequirements(player)) return;
+    setPartner(player, value);
+    quest.setStage(player, STAGE_STARTED);
     sendSideVarbits(player);
   }
 
@@ -1063,8 +1095,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
-    if (!player || typeof option !== "string") return;
+    if (!player || typeof option !== "string" || event.end) return;
     if (npcId === KING_VARGAS_NPC_ID) {
+      if (quest.getStage(player) === 0 && option.startsWith("I want to earn ")) {
+        startWithHeir(player, option.includes("Prince Brand") ? PARTNER_BRAND : PARTNER_ASTRID);
+        return;
+      }
       if (option.startsWith("I want to earn Prince Brand")) {
         switchHeir(player, PARTNER_BRAND);
         return;
@@ -1082,6 +1118,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         return;
       }
     }
+    if (isAstrid(npcId) && proposalStage.get(player) === 2 && option === "Yes" && !event.replied) return;
     const proposal = proposalStage.get(player);
     if (proposal && (isBrand(npcId) || isAstrid(npcId))) {
       if (proposal === 1) {
@@ -1112,35 +1149,27 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       return;
     }
     if (option === "[Random option]") {
-      const brand = isBrand(npcId);
-      if (!(brand || isAstrid(npcId)) || !courted(player, brand)) return;
-      const variant = courtTalkVariant(player, brand);
+      if (!isBrand(npcId) || !courted(player, true)) return;
+      const variant = courtTalkVariant(player, true);
       if (RANDOM_COURT_VARIANTS.has(variant)) {
-        replayNextTick(player, () => playVariant(player, npcId, variant));
+        event.end = true;
+        talks.follow(player, npcId, PAGE, variant, { npc: event.npc });
       }
       return;
     }
-    if (!(isBrand(npcId) || isAstrid(npcId)) || !courted(player, isBrand(npcId))) return;
-    const answers = isBrand(npcId) ? BRAND_ANSWERS : ASTRID_ANSWERS;
-    const answer = answers.get(option);
-    if (!answer) return;
-    const [bit, affectionGain] = answer;
-    if (hasBit(player, bit)) return;
-    setBits(player, bits(player) | bit);
-    addAffection(player, affectionGain);
+    if (!isBrand(npcId) || !courted(player, true)) return;
+    const answer = BRAND_ANSWERS.get(option);
+    if (answer) creditCourtship(player, ...answer);
   }
 
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
-    if (!player || npcId !== KING_VARGAS_NPC_ID || hook !== START_HOOK) return;
+    if (!player || npcId !== KING_VARGAS_NPC_ID || hook !== START_HOOK || event.end) return;
     if (quest.getStage(player) !== 0) return;
-    if (!questComplete(player, "fremennik_trials") || !questComplete(player, "heroes_quest")) {
+    if (!meetsRequirements(player)) {
       refusingStart.add(player);
       player.sendMessage("You must complete The Fremennik Trials and Heroes' Quest before you can help King Vargas.");
-      return;
     }
-    quest.setStage(player, STAGE_STARTED);
-    sendSideVarbits(player);
   }
 
   /** The Fremennik name from The Fremennik Trials (its "fremennik-trials:name" event), else the display name. */
@@ -1148,6 +1177,40 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const request = { player, name: null };
     api.emitCustomEvent("fremennik-trials:name", request);
     return request.name ?? player.getDisplayName?.() ?? "";
+  }
+
+  /** One quest item given up for the next, and the stage that comes with it; nothing without the item. Whether it was. */
+  function exchange(player, givenId, receivedId, stage) {
+    if (!held(player, givenId)) return false;
+    player.getInventory().deleteNumber(givenId, 1);
+    if (receivedId !== undefined && !held(player, receivedId)) player.getInventory().adds(receivedId, 1);
+    if (stage !== undefined) advanceStage(player, stage);
+    return true;
+  }
+
+  /**
+   * An item that changes hands as the talk closes, with its stage: Ghrim's corrected anthem (f239706f, tick 1775) and Queen Sigrid's
+   * treaty (1934). `shown`: the stage the client already has with the line (60 with Ghrim's, 1759). It is saved with the item alone, so
+   * a player who leaves the talk before has neither, and can have it again.
+   */
+  function exchangeAtClose(player, givenId, receivedId, stage, shown) {
+    const showStage = (value) => player.getPacketSender().sendConfig(VARP_THRONE, value);
+    if (shown !== undefined) showStage(shown);
+    const undone = () => { if (shown !== undefined) showStage(quest.getStage(player)); };
+    talks.atClose(player, () => { if (!exchange(player, givenId, receivedId, stage)) undone(); }, undone);
+  }
+
+  /** What the player is about to hand over or show: without it the talk ends there. Whether they have it. */
+  function stillHolds(player, itemId) {
+    if (held(player, itemId)) return true;
+    talks.end(player);
+    return false;
+  }
+
+  function signTreaty(player) {
+    if (!stillHolds(player, GIANT_PEN_ITEM_ID)) return;
+    exchange(player, GIANT_PEN_ITEM_ID, undefined, STAGE_SUPPORT);
+    player.getPacketSender().sendSound(WRITING_SOUND, 1, 0);
   }
 
   function handleDialogueLine(event) {
@@ -1164,9 +1227,17 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (event.text.includes("[number]%")) {
       event.text = event.text.replace("[number]%", `${approvalPercent(player)}%`);
     }
+    // The heir, not the player: "with my daughter" and "She will, your Majesty." to a man (RSProx 91 ticks 19017-19018).
+    const brandIsHeir = partner(player) === PARTNER_BRAND;
+    event.text = event.text.replace("[son/daughter]", brandIsHeir ? "son" : "daughter")
+      .replace("[He/She] will, your Majesty.", `${brandIsHeir ? "He" : "She"} will, your Majesty.`)
+      // His own Wiki page has the same line with "darling".
+      .replace("my [darling/dear], you've made me", "my darling, you've made me");
     if (event.text.includes("{{")) {
       event.text = event.text.replace(/\{\{[^}]*\}\}/g, "").trimEnd();
     }
+    if (npcId === GUARD_NPC_ID && text.startsWith("I am a member of the Heroes' Guild")) event.before = () => grantAudience(player);
+    if (isAstrid(npcId)) astrid.noteLine(event);
     const line = event.text;
     if (npcId === DERRIK_NPC_ID && quest.getStage(player) === STAGE_PEN) {
       const hasBar = held(player, IRON_BAR_ITEM_ID);
@@ -1179,9 +1250,16 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         return;
       }
       if (line.includes("One giant pen nib") && hasBar && !hasNib) {
-        player.getInventory().deleteNumber(IRON_BAR_ITEM_ID, 1);
-        player.getInventory().adds(GIANT_NIB_ITEM_ID, 1);
+        event.before = () => stillHolds(player, IRON_BAR_ITEM_ID) && exchange(player, IRON_BAR_ITEM_ID, GIANT_NIB_ITEM_ID);
       }
+      return;
+    }
+    if (npcId === KING_VARGAS_NPC_ID && line.startsWith("Excellent! And now, with a flourish")) {
+      event.before = () => signTreaty(player);
+      return;
+    }
+    if (npcId === KING_VARGAS_NPC_ID && line === "I have here a treaty awaiting your signature.") {
+      event.before = () => stillHolds(player, TREATY_ITEM_ID);
       return;
     }
     if ((isBrand(npcId)) && line.includes("Here's a copy, you can keep it")) {
@@ -1193,16 +1271,17 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     }
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {
       if (line.includes("There you go") && held(player, AWFUL_ANTHEM_ITEM_ID)) {
-        player.getInventory().deleteNumber(AWFUL_ANTHEM_ITEM_ID, 1);
-        player.getInventory().adds(GOOD_ANTHEM_ITEM_ID, 1);
-        advanceStage(player, STAGE_GOOD_ANTHEM);
+        event.before = () => {
+          if (!stillHolds(player, AWFUL_ANTHEM_ITEM_ID)) return;
+          exchangeAtClose(player, AWFUL_ANTHEM_ITEM_ID, GOOD_ANTHEM_ITEM_ID, STAGE_GOOD_ANTHEM, STAGE_GOOD_ANTHEM);
+        };
       }
       return;
     }
     if (npcId === QUEEN_SIGRID_NPC_ID && line.includes("Here is a treaty declaring")) {
-      if (held(player, GOOD_ANTHEM_ITEM_ID)) player.getInventory().deleteNumber(GOOD_ANTHEM_ITEM_ID, 1);
-      if (!held(player, TREATY_ITEM_ID)) player.getInventory().adds(TREATY_ITEM_ID, 1);
-      advanceStage(player, STAGE_TREATY);
+      event.before = () => {
+        if (stillHolds(player, GOOD_ANTHEM_ITEM_ID)) exchangeAtClose(player, GOOD_ANTHEM_ITEM_ID, TREATY_ITEM_ID, STAGE_TREATY);
+      };
     }
   }
 
@@ -1220,6 +1299,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (stepId === ACTION_COMPLETE) {
       event.handled = true;
       event.end = true;
+      // His last box closes by itself: the scroll that follows is not the talk's.
+      if (!talks.finish(player)) return;
       if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_SUPPORT && approval(player) >= APPROVAL_THRESHOLD) {
         quest.complete(player);
       }
@@ -1241,7 +1322,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       event.handled = true;
       event.end = true;
       advanceStage(player, STAGE_SUPPORT);
-      replayNextTick(player, () => playVariant(player, npcId, V_VARGAS_SIGNED));
+      talks.follow(player, npcId, PAGE, V_VARGAS_SIGNED, { npc: event.npc });
       return;
     }
     if (
@@ -1257,11 +1338,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       event.end = true;
       if (stepId === ACTION_VARGAS_RECOGNISE) advanceStage(player, STAGE_ANTHEM);
       if (stepId === ACTION_VARGAS_TREATY) {
-        if (held(player, TREATY_ITEM_ID)) player.getInventory().deleteNumber(TREATY_ITEM_ID, 1);
-        advanceStage(player, STAGE_PEN);
+        if (!stillHolds(player, TREATY_ITEM_ID)) return;
+        exchange(player, TREATY_ITEM_ID, undefined, STAGE_PEN);
       }
       if (stepId === ACTION_VARGAS_SIGNED_TREATY) advanceStage(player, STAGE_SUPPORT);
-      replayNextTick(player, () => playVariant(player, npcId, V_VARGAS_CHANGE_HEIRS));
+      // Live draws the heirs' menu with the click that leaves his last line.
+      talks.follow(player, npcId, PAGE, V_VARGAS_CHANGE_HEIRS, { npc: event.npc });
     }
   }
 
@@ -1288,8 +1370,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (!player || !Number.isInteger(itemId)) return;
     if (npcId === FISHERMAN_FRODI_NPC_ID) {
       if (itemId !== RAW_LOBSTER_ITEM_ID || quest.getStage(player) !== STAGE_SUPPORT) return;
-      event.handled = true;
       if (!held(player, RAW_LOBSTER_ITEM_ID) || approval(player) >= APPROVAL_MAX) return;
+      event.handled = true;
       player.getInventory().deleteNumber(RAW_LOBSTER_ITEM_ID, 1);
       setApproval(player, approval(player) + APPROVAL_PER_ACTION);
       notifyApprovalWork(player);
@@ -1311,10 +1393,11 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         playVariant(player, npcId, targetBrand ? V_BRAND_FLOWERS2 : V_ASTRID_FLOWERS2);
         return;
       }
+      if (targetAstrid) return astrid.offer(event, V_ASTRID_FLOWERS);
       player.getInventory().deleteNumber(itemId, 1);
       setBits(player, bits(player) | BIT_S1_GIVE);
       addAffection(player, 1);
-      playVariant(player, npcId, targetBrand ? V_BRAND_FLOWERS : V_ASTRID_FLOWERS);
+      playVariant(player, npcId, V_BRAND_FLOWERS);
       return;
     }
     if (RING_ITEM_IDS.has(itemId)) {
@@ -1329,7 +1412,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
       // Keep the ring until the proposal is accepted, so a logout before the
       // answer cannot consume it with no pending state to resume.
       proposalStage.set(player, 1);
-      playVariant(player, npcId, targetBrand ? V_BRAND_RING : V_ASTRID_RING);
+      if (targetAstrid) return astrid.offer(event, V_ASTRID_RING);
+      playVariant(player, npcId, V_BRAND_RING);
       return;
     }
     if (targetAstrid && BOW_ITEM_IDS.has(itemId)) {
@@ -1341,10 +1425,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         );
         return;
       }
-      player.getInventory().deleteNumber(itemId, 1);
-      setBits(player, bits(player) | BIT_S2_GIVE);
-      addAffection(player, 1);
-      playVariant(player, npcId, V_ASTRID_BOW);
+      astrid.offer(event, V_ASTRID_BOW);
       return;
     }
     if (targetBrand && CAKE_ITEM_IDS.has(itemId)) {
@@ -1381,13 +1462,17 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     const before = approval(player);
     if (before >= APPROVAL_MAX) return;
     // Capture 91: a lobster catch beside Frodi is handed straight to him.
-    if (itemId === RAW_LOBSTER_ITEM_ID && held(player, RAW_LOBSTER_ITEM_ID) && nearFrodi(player)) {
+    const forFrodi = itemId === RAW_LOBSTER_ITEM_ID && held(player, RAW_LOBSTER_ITEM_ID) && nearFrodi(player);
+    if (forFrodi) {
       player.getInventory().deleteNumber(RAW_LOBSTER_ITEM_ID, 1);
-      player.sendMessage("You catch a lobster and give it to Fisherman Frodi.");
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You catch a lobster and give it to Fisherman Frodi.");
+      if (Math.random() >= LOBSTER_APPROVAL_CHANCE) return;
+      player.getLocalNpcs().find((npc) => npc.getId() === FISHERMAN_FRODI_NPC_ID)?.forceChat("Thanks!");
     }
     setApproval(player, before + APPROVAL_PER_ACTION);
     notifyApprovalWork(player);
-    if (before < APPROVAL_THRESHOLD && approval(player) >= APPROVAL_THRESHOLD) {
+    // Nothing is said of it for a lobster (d98bfe20, tick 827: 96 of 127).
+    if (!forFrodi && before < APPROVAL_THRESHOLD && approval(player) >= APPROVAL_THRESHOLD) {
       player.sendMessage("You have gained enough support to become regent. Speak to King Vargas.");
     }
   }
@@ -1491,11 +1576,19 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     },
   });
 
+  talks.register();
+  for (const name of ["King Vargas", "Queen Sigrid", "Prince Brand", "Princess Astrid", "Advisor Ghrim", "Guard", "Derrik"]) {
+    api.onNpcInteraction(name, { "Talk-to": talkTo });
+  }
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  require("../throneofmiscellania/ChatHeads.ThroneOfMiscellania").attach(api, {
+    underWay: (player) => quest.getStage(player) < STAGE_COMPLETE, fremennikName,
+  });
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("player:emote", handleEmote);
   api.onItemOnNpc(handleItemOnNpc, { noted: false });

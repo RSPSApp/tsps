@@ -1142,6 +1142,8 @@ function string(value: string): Buffer {
 /** Chatbox channels a game message can go to (the cache's chat types, as rsprox names them). */
 export const ChatType = {
   GAME: 0,
+  /** The engine's own answers, such as "Nothing interesting happens." (rsprox `type=engine`; RuneLite ENGINE). */
+  ENGINE: 4,
   /** Autochat: a phrase the sender's client repeats; the chatbox colours it as "Auto chat". */
   AUTOTYPER: 90,
   /** Autochat from a player with a mod crown. */

@@ -360,8 +360,25 @@ test("crossing the bronze door without visiting the hole sends a failed vine bac
   assert.deepEqual(position(f), [2607, 9189, 1]);
 });
 
-test("a failed squeeze back from the northern corridor leads to hole 4", async (t) => {
-  const f = actor(t, [2607, 9189, 1]);
+test("a failed squeeze back from the northern corridor returns an agility route player to hole 3", async (t) => {
+  const f = actor(t, [2589, 9251, 1]);
+  let roll = 0.5; // the squeeze at 2589,9252 is the open way of the three
+  t.mock.method(Math, "random", () => roll);
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9254, 1]);
+  f.player.moveTo(new h.core.Location(2595, 9265, 1));
+  ticks(2);
+  await click(f, 28764, 2595, 9266, "Squeeze-through");
+  assert.deepEqual(position(f), [2595, 9268, 1], "in the corridor");
+  roll = 0.001;
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  assert.deepEqual(position(f), [2414, 9193, 1]);
+  await click(f, 28775, 2414, 9188, "Climb-up", 20);
+  assert.deepEqual(position(f), [2607, 9189, 1]);
+});
+
+test("a player of the tank route, who came past hole 4, returns to it", async (t) => {
+  const f = actor(t, [2607, 9270, 1]); // in hole 4's pocket
   f.player.moveTo(new h.core.Location(2595, 9268, 1));
   ticks(2);
   t.mock.method(Math, "random", () => 0.001);
@@ -371,6 +388,105 @@ test("a failed squeeze back from the northern corridor leads to hole 4", async (
   assert.deepEqual(position(f), [2607, 9269, 1]);
 });
 
+// The hole passed last decides where a failed squeeze out of the northern corridor returns (Wiki: "the last hole they
+// passed"): hole 3's room, reached by its rope, and hole 4's pocket, reached by its rope, set it as the player stands there.
+const LAST_HOLE = "monkey-madness-ii:last-hole";
+async function passHole(f, hole) {
+  const [at, rope, lands] = hole === 3 ? [[2414, 9193], [2414, 9188], [2607, 9189]] : [[2416, 9271], [2415, 9267], [2607, 9269]];
+  f.player.moveTo(new h.core.Location(at[0], at[1], 1));
+  ticks(2);
+  await click(f, 28775, rope[0], rope[1], "Climb-up", 20);
+  assert.deepEqual(position(f), [lands[0], lands[1], 1]);
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE), hole);
+}
+/** The squeeze at 2595,9267 fails from the corridor; where the player lands. */
+async function failSqueeze(t, f, route) {
+  if (route !== undefined) f.player.setAttribute("monkey-madness-ii:agility-route", route);
+  f.player.moveTo(new h.core.Location(2595, 9268, 1));
+  ticks(2);
+  const roll = t.mock.method(Math, "random", () => 0.001);
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  roll.mock.restore();
+  return position(f);
+}
+const HOLE_3_LANDING = [2414, 9193, 1], HOLE_4_LANDING = [2416, 9271, 1];
+
+test("the last hole passed decides the return: Agility route only, tank route only, an old save", async (t) => {
+  const agility = actor(t, [2607, 9189, 1]);
+  await passHole(agility, 3);
+  assert.deepEqual(await failSqueeze(t, agility, { northFloor: 1 }), HOLE_3_LANDING);
+  const tank = actor(t, [2607, 9189, 1]);
+  await passHole(tank, 4);
+  assert.deepEqual(await failSqueeze(t, tank), HOLE_4_LANDING);
+  const old = actor(t, [2589, 9251, 1]);
+  assert.equal(old.player.getAttribute(LAST_HOLE) ?? 0, 0, "no record");
+  assert.deepEqual(await failSqueeze(t, old, { northFloor: 1 }), HOLE_3_LANDING, "a save with only northFloor");
+  const neither = actor(t, [2589, 9251, 1]);
+  assert.deepEqual(await failSqueeze(t, neither, null), HOLE_4_LANDING, "no route, no record");
+});
+
+test("hole 4 passed after hole 3 returns to hole 4, and hole 3 passed after hole 4 returns to hole 3", async (t) => {
+  const f = actor(t, [2607, 9189, 1]);
+  await passHole(f, 3);
+  await passHole(f, 4);
+  assert.deepEqual(await failSqueeze(t, f, { northFloor: 1 }), HOLE_4_LANDING);
+  await click(f, 28775, 2415, 9267, "Climb-up", 20);
+  await passHole(f, 3);
+  assert.deepEqual(await failSqueeze(t, f), HOLE_3_LANDING, "also without a recorded branch");
+});
+
+test("crossing the last fork both ways after hole 4 still returns to hole 4", async (t) => {
+  const f = actor(t, [2589, 9251, 1]);
+  f.player.setAttribute("monkey-madness-ii:agility-route", { northFloor: 1 });
+  await passHole(f, 4);
+  f.player.moveTo(new h.core.Location(2589, 9254, 1));
+  ticks(2);
+  t.mock.method(Math, "random", () => 0.5); // the squeeze at 2589,9252 is the open way of the three
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9251, 1]);
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9254, 1]);
+  assert.equal(f.player.getAttribute(LAST_HOLE), 4, "the fork changes nothing");
+  mock.restoreAll();
+  assert.deepEqual(await failSqueeze(t, f), HOLE_4_LANDING);
+});
+// Hole 4 is the one hole a player can walk past, so once it was passed it is the last hole passed for every fall in hole
+// 3's section and in the corridor, not only the squeeze out of the corridor (Wiki: "the last hole they passed").
+const CROSSINGS_AFTER_THE_FORK = [
+  ["the squeeze going north", [2595, 9265], (O) => [28764, 2595, 9266, "Squeeze-through"]],
+  ["the gap", [2599, 9261], (O) => [O.GAP_43, 2600, 9261, "Jump-across"]],
+  ["a pillar", [2600, 9261], (O) => [O.PILLAR_64, 2602, 9261, "Jump-on"]],
+];
+for (const [start, at, landing] of [
+  ["hole 4 passed", [2607, 9270, 1], HOLE_4_LANDING],
+  ["hole 3 passed", [2607, 9189, 1], HOLE_3_LANDING],
+  ["no hole recorded", [2589, 9254, 1], HOLE_3_LANDING],
+]) {
+  test(`after the fork with ${start}, a failed crossing returns to hole ${landing === HOLE_4_LANDING ? 4 : 3}`, async (t) => {
+    for (const [name, from, click_] of CROSSINGS_AFTER_THE_FORK) {
+      const f = actor(t, at);
+      f.player.moveTo(new h.core.Location(from[0], from[1], 1));
+      ticks(2);
+      const [id, x, y, action] = click_(h.core.ObjectIdentifiers);
+      const roll = t.mock.method(Math, "random", () => 0.001);
+      await click(f, id, x, y, action, 12);
+      roll.mock.restore();
+      assert.deepEqual(position(f), landing, name);
+    }
+  });
+}
+
+test("back at the entrance the last visit's hole no longer applies", async (t) => {
+  const f = actor(t, [2607, 9270, 1]);
+  assert.equal(f.player.getAttribute(LAST_HOLE), 4);
+  f.player.moveTo(new h.core.Location(2515, 9173, 1)); // the way back to the entrance, also the shortcut's
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE) ?? 0, 0);
+  f.player.moveTo(new h.core.Location(2579, 9194, 1)); // before hole 3's room
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE) ?? 0, 0, "nothing before the room is passed");
+});
 test("both reachable first pillars share the route opposite the final ledge", async (t) => {
   const f = actor(t, [2554, 9257, 1]);
   t.mock.method(Math, "random", () => 0.25);
@@ -604,7 +720,8 @@ for (const { name, id, count, stage, items, meet, at } of [
   { name: "the lab's gorillas", id: 7095, count: 3, stage: 83, items: [19525], meet: 7098, at: [2207, 5450, 0] },
   { name: "the Stronghold's gorillas", id: 7097, count: 4, stage: 140, items: [], meet: 7108, at: [2434, 3520, 0] },
 ]) {
-  test(`${name} and Awowogei leave with the player who logs out, and only theirs`, async (t) => {
+  // Awowogei is the throne object (4771): logging in at these stages spawns no owned mm2_awowogei (6812) stand-in.
+  test(`${name} leave with the player who logs out, and only theirs; no Awowogei stand-in is spawned`, async (t) => {
     h.core.RegionManager.loadMapFiles(at[0], at[1]);
     const players = [0, 1].map(() => actor(t, [at[0], at[1] - 1, at[2]], [], stage));
     for (const f of players) {
@@ -614,14 +731,14 @@ for (const { name, id, count, stage, items, meet, at } of [
       await input(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 }, 4);
       h.core.World.getNpcs().remove(npc);
       assert.equal(ownNpcs(f, id).length, count);
-      assert.equal(ownNpcs(f, 6812).length, 1);
+      assert.equal(ownNpcs(f, 6812).length, 0);
     }
     const [f, other] = players;
     h.core.World.getRemovePlayerQueue().push(f.player);
     ticks(3);
     assert.equal(f.player.isRegistered(), false);
     assert.deepEqual([ownNpcs(f, id).length, ownNpcs(f, 6812).length], [0, 0]);
-    assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 1]);
+    assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 0]);
   });
 }
 

@@ -106,7 +106,7 @@ The client draws everything from varbits; the server keeps them right.
 - Every fifth tick, sound 5603 plays at (3367, 11497) and `giants_foundry_hammer01` (9446) plays on the trip hammer and its belt system (44763).
 - The loc animations that appear around each station are all this one loop.
 
-**Login** re-sends every foundry varbit and varp 3436, wherever the player logs in. The state persists: a stored preform keeps its temperature between sessions.
+**Login** re-sends every foundry varbit and varp 3436, wherever the player logs in. The state persists: a stored preform keeps its temperature between sessions. A preform still worn at login goes into the storage, as at a logout: a server stop saves players without one (ours).
 
 **Preform storage** (recording 101)
 - Store-preform:

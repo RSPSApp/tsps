@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Item drops",
+  "note": "2026-12-26, branch fix/loot-stays-with-the-monster: what a monster of the open world leaves lies where it fell also for a killer who has gone into an instance before it finished dying (a house tablet broken before the last hit). It lay in the killer's house, at the monster's coordinates and out of reach, and was gone with the house. NpcDrops' tables and Slayer keys, revenants, Wilderness bosses, Scurrius' shares, a Zalcano golem's tephra, a juvenile killed with Guthix balance, the Kalphite Queen's tattered head, a trail's next clue and the items sixteen quests put down themselves. Loot of a monster in an instance is unchanged. Tests: loot-stays-with-the-monster.test.cjs. Existing task statuses are unchanged."
+}

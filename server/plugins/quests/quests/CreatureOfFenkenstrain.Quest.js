@@ -94,13 +94,15 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
   }
 
   function publish({ player, key }) {
-    if (key !== undefined && key !== KEY) return;
+    // The Great Brain Robbery takes the doctor away, and both of his values move with it.
+    if (key === "great_brain_robbery") player.getPacketSender().sendVarbit(VARBIT_QUEST_LIST, state.questListValue(state.stage(player), player));
+    else if (key !== undefined && key !== KEY) return;
     state.publish(player);
   }
 
   /** Quest Helper keys on varp 399 (and the parts' varbits in varp 400): give a headless guide both. */
   function projectHelperState(request) {
-    request.varps[state.VARP_FENK_QUEST] = state.questVarp(state.stage(request.player));
+    request.varps[state.VARP_FENK_QUEST] = state.questVarp(state.stage(request.player), request.player);
     request.varps[state.VARP_FENK_STATE] = state.stateValue(request.player);
   }
 
@@ -133,6 +135,7 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     scrollItemZoom: SCROLL_RING_ZOOM,
     scrollItemPosition: SCROLL_RING_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
   });
 

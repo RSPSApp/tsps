@@ -169,6 +169,8 @@ Near-Reality's tables were checked against the Wiki and corrected:
 
 ## A kill
 
+**Floor items.** What a kill leaves on the room's floor, tradeable or not, lasts 18,000 ticks, a scroll box 200 (rsprox 234/00820), through the room's `groundItemDespawnDelay`. What the player drops by hand lasts the ordinary 300. The usual 200 or 300 ticks apply everywhere else, and a pile that is moved out of the room takes them there, its age starting again.
+
 **On the kill:**
 - Zulrah dies with anim 5804.
 - Its snakelings die and its clouds clear (Wiki).

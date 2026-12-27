@@ -290,7 +290,7 @@ function fire(gunner, { npc, ship, onShipHit } = {}) {
   if (npc) {
     npc.performGraphic(new Graphic(Effects.impactGraphic(ammo.ball), cycles, impactHeight));
     CombatFactory.addPendingHit(new PendingHit(gunner.captain, npc, cannonMethod(), {
-      delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, handleAfterHitEffects: false, damage,
+      delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, noWeapon: true, handleAfterHitEffects: false, damage,
     }));
     later(gunner.captain, hitTicks, () => {
       playSound(gunner.captain, SOUND_IMPACT);
@@ -418,6 +418,11 @@ function disengage(player, { message = false, reset = true } = {}) {
 function handsTaken({ player, by = player, hotspot }) {
   const gunner = mannedBy(by);
   if (gunner && gunner.hotspot !== hotspot) disengage(by, { reset: false });
+}
+
+/** Their teleport takes the gunner off the cannon as it starts. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") disengage(player, { reset: false });
 }
 
 /** A crewmate takes a cannon (crew/Cannon.Crew.js): they fire by the captain's orders. */
@@ -689,6 +694,7 @@ function attach(api) {
   api.onCustomEvent("sailing:left", onLeft);
   api.onCustomEvent("sailing:cargo-changed", onCargoChanged);
   for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
   api.onPlayerLogout(onLogout);
   startTicking(api);
 }

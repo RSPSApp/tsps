@@ -628,6 +628,7 @@ module.exports = function registerTrollRomanceQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: QUEST_COMPLETE_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

@@ -46,7 +46,7 @@ test("Denulth's last line opens the scroll with live's words, claws and jingle",
   ["1 Quest Point", "3,000 Attack XP", "Some Steel Claws", "Ability to make Claws"].forEach((text, index) => {
     assert.equal(carries(text, uid(FIRST_REWARD + index)), 1, `${text} on reward line ${index + 1}`);
   });
-  assert.equal(sent(encodePlayJingle(152, 0)), 1, "jingle 152");
+  assert.equal(sent(encodePlayJingle(152, 6325)), 1, "jingle 152");
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.ATTACK) - attack, 3000);
   assert.equal(f.player.getInventory().getAmount(I.STEEL_CLAWS), 1);
 });

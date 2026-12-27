@@ -83,7 +83,7 @@ function actor(t, x, y, z = 0) {
   wrap("sendMessage", (text) => ["message", text]);
   wrap("sendVarbit", (id, value) => ["varbit", id, value]);
   wrap("sendSound", (id) => ["sound", id]);
-  wrap("sendJingle", (id) => ["jingle", id]);
+  wrap("sendJingle", (id, length) => ["jingle", id, length]);
   wrap("sendItemOnInterfaces", (_uid, id) => ["item", id]);
   wrap("sendObjectAnimation", (object, animation) => ["locanim", animation?.getId?.() ?? animation?.id]);
   wrap("sendTypedMessage", (type, text) => (type === 114 ? ["line", String(text).split("|").slice(1).join("|")] : ["box", text]));
@@ -440,7 +440,7 @@ test("The Hand in the Sand plays as the revision 242 run, stage 0 to 160", async
     "I've brought what you wanted, what are you going to do?",
     "Ahh excellent, let's have those! Watch and learn...",
   ]);
-  assert.ok(rows.some(([kind, id]) => kind === "jingle" && id === 114));
+  assert.deepEqual(rows.filter(([kind, id]) => kind === "jingle" && id === 114), [["jingle", 114, 21102]]);
   assert.ok(rows.some(([kind, id]) => kind === "locanim" && id === 3037));
   assert.ok(rows.some(([kind, id]) => kind === "sound" && id === 1591));
   const firstBox = indexOf(rows, ([kind, text]) => kind === "box" && text.startsWith("The Wizard chants"));
@@ -499,7 +499,7 @@ test("The Hand in the Sand plays as the revision 242 run, stage 0 to 160", async
   assert.equal(stage(f), 160);
   assert.equal(varbit(f, 1535), 2);
   assert.equal(varbit(f, 1536), 1);
-  assert.ok(rows.some(([kind, id]) => kind === "jingle" && id === 152));
+  assert.deepEqual(rows.filter(([kind, id]) => kind === "jingle" && id === 152), [["jingle", 152, 6325]]);
   assert.equal(amount(f, ITEM.HEAD), 0);
 });
 

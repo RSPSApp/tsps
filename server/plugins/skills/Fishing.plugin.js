@@ -1128,8 +1128,8 @@ function inventoryBlocks(player, tool) {
 /**
  * Rada's blessing and spirit flakes: a chance to double a catch, with no experience or bait. They
  * stack (Wiki: Fishing enhancers), so one roll covers both: the flakes' 50% first, then the
- * blessing's chance on top. The Wiki (Rada's blessing 4) shows "Rada's blessing enabled you to catch
- * an extra fish." for the blessing; the flakes have no message. An infernal harpoon gives the extra
+ * blessing's chance on top. Credit only the source that landed the
+ * extra fish, after it is cooked or stored. An infernal harpoon gives the extra
  * its own chance to be cooked (Wiki: Infernal harpoon), which gives Cooking XP and uses an infernal
  * charge. That the extra uses no crystal harpoon charge is inferred, not Wiki.
  * Wiki (Spirit flakes): non-fish catches and tertiary items are eligible for the flakes' double
@@ -1139,16 +1139,17 @@ function inventoryBlocks(player, tool) {
 function landExtra(player, tool, variant, fish, amount, flaked, after = undefined) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
-  const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
+  const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : SpiritFlakes.EXTRA_FISH_MESSAGE;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
     countFish(player, amount);
-    if (message) spam(player, message);
+    spam(player, message);
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool, after);
-  countFish(player, amount);
-  if (message) spam(player, message);
+  const { credited } = giveCatch(player, fish.id, amount, 0, tool, after);
+  if (credited <= 0) return;
+  countFish(player, credited);
+  spam(player, message);
 }
 
 function landCatch(player, tool, variant, caught, spotId = null) {
@@ -1473,6 +1474,11 @@ function interruptFishingForInteraction({ player }) {
   stopFishing(activeSessionsRef, player, false);
 }
 
+/** The long home teleport can't be cast while fishing, and the fishing goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (isFishingActive(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces fishing while keeping the emote's animation. */
 function interruptFishingForEmote({ player }) {
   stopFishing(activeSessionsRef, player, false);
@@ -1526,6 +1532,7 @@ module.exports = {
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
 
     // Returning false leaves spots this plugin doesn't fish (aerial...) to others.

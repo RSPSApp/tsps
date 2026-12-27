@@ -41,7 +41,7 @@ const MONSTERS = [
   { name: "Muttadile (Small)", ids: [7562], hp: 250, stats: [150, 150, 138, 150, 1, 71, 48, 0, 0, 83, -5, 72, 50, 60, 0], maxHit: 28 },
   { name: "Scavenger beast", ids: [7548, 7549], hp: 30, stats: [120, 120, 45, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], maxHit: 13 },
   { name: "Skeletal Mystic", ids: [7604, 7605, 7606], hp: 160, stats: [140, 140, 187, 1, 140, 85, 50, 40, 0, 0, 155, 155, 75, 140, 115], maxHit: 0 },
-  { name: "Tekton (Normal)", ids: [7540, 7541, 7542, 7545], hp: 300, stats: [390, 390, 205, 1, 205, 64, 20, 0, 0, 0, 155, 165, 105, 0, 0], maxHit: 52 },
+  { name: "Tekton (Normal)", ids: [7540, 7541, 7542, 7545], hp: 300, stats: [390, 390, 205, 1, 205, 64, 20, 0, 0, 0, 155, 165, 105, 0, 0], maxHit: 52, maxHitChallenge: 78 },
   { name: "Tekton (Enraged)", ids: [7543, 7544], hp: 300, stats: [390, 390, 205, 1, 205, 64, 30, 0, 0, 0, 280, 290, 180, 0, 0], maxHit: 59 },
   { name: "Vanguard (Magic)", ids: [7529], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 40, 0, 0, 315, 340, 400, 110, 50], maxHit: 22, maxHitChallenge: 33 },
   { name: "Vanguard (Melee)", ids: [7527, 7525, 7526], hp: 180, stats: [150, 150, 160, 150, 150, 20, 10, 0, 0, 0, 150, 150, 150, 20, 400], maxHit: 18, maxHitChallenge: 27 },

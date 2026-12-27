@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Firemaking",
+  "note": "2026-12-26, branch fix/pyre-spirit: a player whose ferocious barbarian spirit is still alive can't start another pyre ship (Wiki, Barbarian Training); killing it, its despawn after about three minutes, the builder's death or a logout frees them. The refusal line is ours: no recording tries it. Checked by server/tests/barbarian-pyre-ship.test.cjs. Task statuses unchanged."
+}

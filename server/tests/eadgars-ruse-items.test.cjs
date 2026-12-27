@@ -472,7 +472,7 @@ test("the reward: jingle 152, the goutweed at zoom 400 and its place, and the th
   await play(f, ["?Ask general questions."]);
   const SCROLL = 153;
   const text = (child) => f.watch.of("sendString").findLast(({ args }) => args[1] === ((SCROLL << 16) | child))?.args[0];
-  assert.deepEqual(f.watch.of("sendJingle").map(({ args }) => args[0]), [152]);
+  assert.deepEqual(f.watch.of("sendJingle").map(({ args }) => args), [[152, 6325]]);
   assert.deepEqual(f.watch.of("sendItemOnInterfaces").at(-1).args.slice(0, 3), [(SCROLL << 16) | 5, id("GOUTWEED"), 400]);
   assert.deepEqual(f.watch.of("sendInterfacePosition").at(-1).args, [(SCROLL << 16) | 5, 78, 128]);
   assert.equal(text(4), "You have completed Eadgar's Ruse!");

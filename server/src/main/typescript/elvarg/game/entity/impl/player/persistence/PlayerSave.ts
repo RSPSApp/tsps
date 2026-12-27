@@ -872,10 +872,21 @@ export class PlayerSave {
             }
         }
     }
+    /** States saved instead of the player as they are now (`saveAs`). */
+    private static readonly savedAs = new WeakMap<Player, PlayerSave>();
+
+    /** Every save of `player` from now on stores `save`, until this is called with null: a death that a server stop could not finish (ShutdownDeaths). */
+    static saveAs(player: Player, save: PlayerSave | null): void {
+        if (save) PlayerSave.savedAs.set(player, save);
+        else PlayerSave.savedAs.delete(player);
+    }
+
     static fromPlayer(player: Player): PlayerSave {
         if (!player) {
             return new PlayerSave();
         }
+        const instead = PlayerSave.savedAs.get(player);
+        if (instead) return instead;
         let playerSave = new PlayerSave();
 
         playerSave.displayName = player.getUsername();

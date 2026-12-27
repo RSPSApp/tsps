@@ -400,6 +400,26 @@ test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4
   assert.equal(Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player).length, 0, "t4781: she has gone");
 });
 
+test("Talk-to on Arianwyn with the letter open goes on from it, and not from the start again (8085 t6124-t6125)", async (t) => {
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  f.player.moveTo(new core.Location(2603, 3297, 0));
+  h.tick(f);
+  await h.dispatch(f, { type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false });
+  for (let i = 0; i < 14 && !h.shown(f); i++) h.tick(f);
+  await until(f, "You show the message to the elf");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), 463);
+  const from = f.said.length;
+  const her = Array.from(core.World.getNpcs()).find((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player);
+  await h.talk(f, her);
+  h.ticks(f, 6);
+  assert.equal(h.shown(f)?.text, "I had no idea! Why would the king do this?");
+  assert.ok(!f.said.slice(from).some((line) => /Are you the human/.test(line.text)), JSON.stringify(f.said.slice(from)));
+  await finish(f);
+  assert.equal(h.stage(f), 14);
+});
+
 // Audit of #7551: her line four ticks on checked the stage only, so a death or teleport while held opened it at the
 // respawn or in Varrock. Either drops her; the road brings her again.
 for (const [how, leave] of Object.entries({

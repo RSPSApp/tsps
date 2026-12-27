@@ -472,6 +472,9 @@ function register(api, common) {
     [STEP.HAND_OVER, { items: [ITEM.IORWERTHS_MESSAGE] }],
   ]);
 
+  /** Each Arianwyn whose letter has been read. */
+  const read = new WeakSet();
+  const afterLetter = (list) => list.slice(list.findIndex((step) => step.id === STEP.OPENS_MESSAGE) + 1);
   /**
    * t4723-t4736: the letter opens once the box is continued; Arianwyn carries on when it is closed. Ours: with something else
    * opened in the letter's place she waits to be talked to.
@@ -491,11 +494,9 @@ function register(api, common) {
     // A teleport closes the window before it takes the player, so they are looked at once the click is done with.
     player.getPacketSender().afterInterfaceRemoval(() => {
       if (stage(player) !== STAGE.SCROLL || !here()) return;
+      if (npc) read.add(npc);
       if (!guard.clear(player)) return;
-      play(player, NPC.ARIANWYN, V.ARIANWYN, npc, (list) => {
-        const index = list.findIndex((step) => step.id === STEP.OPENS_MESSAGE);
-        return index >= 0 ? list.slice(index + 1) : [];
-      });
+      play(player, NPC.ARIANWYN, V.ARIANWYN, npc, afterLetter);
     });
   }
 
@@ -576,10 +577,11 @@ function register(api, common) {
     const s = stage(player);
     if (GROUP.get(npc.getId?.()) === "IORWERTH" && s > STAGE.CAMP && s < STAGE.COMPLETE) common.takeEverywhere(player, ITEM.PENDANT);
     // Stage 13: Talk-to on the player's own Arianwyn after her chat was closed early plays it again (Mourning's
-    // End Part I's handler for 3432 would otherwise answer first).
+    // End Part I's handler for 3432 would otherwise answer first). Talk-to with the letter open closes it and goes on
+    // from there (rsprox.com 8085 t6124-t6125), as it does once the letter has been read (ours).
     if (npc.getId?.() === NPC.ARIANWYN && stage(player) === STAGE.SCROLL && npc.getOwner?.() === player) {
       event.handled = true;
-      if (common.has(player, ITEM.IORWERTHS_MESSAGE)) play(player, NPC.ARIANWYN, V.ARIANWYN, npc);
+      if (common.has(player, ITEM.IORWERTHS_MESSAGE)) play(player, NPC.ARIANWYN, V.ARIANWYN, npc, read.has(npc) ? afterLetter : undefined);
       else common.message(player, "Nothing interesting happens.");
       return;
     }

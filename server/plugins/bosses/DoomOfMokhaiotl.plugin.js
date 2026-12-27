@@ -10,7 +10,10 @@ function describeEncounters({ npcIds }) {
   for (const id of Object.values(Shared.NPC)) npcIds.add(id);
 }
 
+const { bossFight } = require("./doom/Facts.DoomOfMokhaiotl");
+
 module.exports = {
+  bossFight,
   name: "DoomOfMokhaiotl",
   description: "The Doom of Mokhaiotl: the ruins' entrance, the lobby and the delves.",
   register(api) {

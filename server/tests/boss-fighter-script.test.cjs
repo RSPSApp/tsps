@@ -37,7 +37,7 @@ test("the boss table names the game's own ids, tiles and minions", () => {
 });
 
 test("a boss's own file holds only the player's choices: what the boss does is sdk.data's", () => {
-  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves", "keepFood"]);
+  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves", "keepFood", "delves"]);
   for (const boss of Object.values(BOSSES)) {
     assert.deepEqual(Object.keys(boss).filter((key) => !choices.has(key)), [], boss.id);
     const fight = DataServer.bossFight(boss.npc);

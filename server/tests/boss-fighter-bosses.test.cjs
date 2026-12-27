@@ -43,6 +43,8 @@ const FIGHTS = {
   "tztok-jad": { at: [2440, 5170], maxTicks: 6500 },
   // All 12 waves of the Fortis Colosseum, with a modifier chosen before each, from its lobby.
   "sol-heredit": { at: [1809, 9507], maxTicks: 7000, passes: [[1805, 9508]] },
+  // All eight delves of the Doom of Mokhaiotl and what they won, from its lobby.
+  "doom-of-mokhaiotl": { at: [1311, 9556], maxTicks: 4000 },
   // All 69 waves of the Inferno and TzKal-Zuk, from outside it.
   "tzkal-zuk": { at: [2496, 5115], maxTicks: 24000 },
   vardorvis: { at: [1115, 3428], maxTicks: 1500 },
@@ -486,6 +488,22 @@ test("the Whisperer: from Edgeville by ring and on foot through Lassar, home by 
 test("the Leviathan: from Edgeville by ring and boat, home by an ancient teleport, packed again and back", async (t) => {
   const food = await twoTrips(t, "leviathan", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("the Doom of Mokhaiotl: from Tal Teklan's bank by lift and through the crypt and the ruins, a delve down, and to the bank between two", async (t) => {
+  const params = { boss: "doom-of-mokhaiotl", skill: "expert", delves: 1, kills: 2, minFood: 4, mistakePercent: 0 };
+  const s = await bossScenario(t, { at: [1244, 3120], seed: 3, params });
+  let banked = 0, away = false;
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 2500, until: (sdk) => {
+    const me = sdk.client.read.getPlayer();
+    const near = Math.max(Math.abs(me.x - 1244), Math.abs(me.y - 3120)) <= 3;
+    if (near && away) banked += 1;
+    away = !near;
+    return false;
+  } });
+  assert.equal(run.status, "finished", run.error);
+  assert.deepEqual(run.logs.map(String), ["Delve 1 done", "Kill 1: the Doom of Mokhaiotl", "Delve 1 done", "Kill 2: the Doom of Mokhaiotl"]);
+  assert.equal(banked, 1, "packed again before the second");
 });
 
 test("the Moons of Peril: from Cam Torum's bank through the three arenas to the Lunar Chest, all of it to the bank, and round again", async (t) => {

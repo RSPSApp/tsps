@@ -11539,6 +11539,348 @@
               },
               "spellbook": "ancient"
             }
+          },
+          {
+            "params": {
+              "boss": "doom-of-mokhaiotl",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "defence": 99,
+                "attack": 99,
+                "strength": 99,
+                "agility": 80,
+                "prayer": 99,
+                "hitpoints": 99,
+                "magic": 99
+              },
+              "equipment": [
+                "Scorching bow",
+                [
+                  "Dragon arrow",
+                  4000
+                ],
+                "Masori mask (f)",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Lightbearer"
+              ],
+              "inventory": [
+                "Emberlight",
+                [
+                  "Fire rune",
+                  3000
+                ],
+                [
+                  "Soul rune",
+                  500
+                ],
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Anti-venom+(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Anglerfish",
+                  500
+                ],
+                [
+                  "Dragon arrow",
+                  10000
+                ],
+                [
+                  "Fire rune",
+                  20000
+                ],
+                [
+                  "Soul rune",
+                  4000
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true
+              },
+              "quests": {
+                "all": "complete"
+              },
+              "spellbook": "arceuus",
+              "varbits": {
+                "5451": 1,
+                "16694": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "doom-of-mokhaiotl",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 88,
+                "defence": 85,
+                "attack": 80,
+                "strength": 80,
+                "agility": 70,
+                "prayer": 77,
+                "hitpoints": 90,
+                "magic": 80
+              },
+              "equipment": [
+                "Scorching bow",
+                [
+                  "Amethyst arrow",
+                  4000
+                ],
+                "Karil's coif",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Karil's leathertop",
+                "Karil's leatherskirt",
+                "Pegasian boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Emberlight",
+                [
+                  "Fire rune",
+                  3000
+                ],
+                [
+                  "Soul rune",
+                  500
+                ],
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Anti-venom+(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Saradomin brew(4)",
+                  300
+                ],
+                [
+                  "Super restore(4)",
+                  300
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Amethyst arrow",
+                  10000
+                ],
+                [
+                  "Fire rune",
+                  20000
+                ],
+                [
+                  "Soul rune",
+                  4000
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ]
+              ],
+              "quests": {
+                "all": "complete"
+              },
+              "spellbook": "arceuus",
+              "varbits": {
+                "16694": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "doom-of-mokhaiotl",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 80,
+                "defence": 75,
+                "attack": 77,
+                "strength": 75,
+                "agility": 60,
+                "prayer": 70,
+                "hitpoints": 80,
+                "magic": 60
+              },
+              "equipment": [
+                "Scorching bow",
+                [
+                  "Rune arrow",
+                  4000
+                ],
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring"
+              ],
+              "inventory": [
+                "Emberlight",
+                [
+                  "Fire rune",
+                  3000
+                ],
+                [
+                  "Soul rune",
+                  500
+                ],
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  300
+                ],
+                [
+                  "Shark",
+                  500
+                ],
+                [
+                  "Rune arrow",
+                  10000
+                ],
+                [
+                  "Fire rune",
+                  20000
+                ],
+                [
+                  "Soul rune",
+                  4000
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ]
+              ],
+              "quests": {
+                "all": "complete"
+              },
+              "spellbook": "arceuus",
+              "varbits": {
+                "16694": 1
+              }
+            }
           }
         ]
       }

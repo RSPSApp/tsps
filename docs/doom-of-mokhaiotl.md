@@ -283,6 +283,21 @@ Where the sources leave it open, here:
 - **Shockwaves:** at delves 1–4, a repeat 100 ticks after the last.
 - **Not done:** the collection log (the server tracks none yet).
 
+## Bots
+
+`boss_fighter` with `boss: "doom-of-mokhaiotl"` goes down by the facts in `Facts.DoomOfMokhaiotl.js`
+(`sdk.data.server.bossFight("Doom of Mokhaiotl")`, its turns under `delve`), played by `Delve.BotScripts.js`: a learner one
+delve, an average player four, an expert all eight (`delves` sets another depth), and then it claims what it won.
+
+It thinks some ticks ahead, tile by tile (the planner it shares with Sol Heredit). It prays by what flies, and a rock tells it the
+orbs are coming. Of the volatile earth it breaks a pair that lets the shield walk through all the shocks, and walks along inside
+it. The shielded form it shoots with a demonbane bow and lets larvae burst on; the charge it cuts short with the blade. When the
+Doom burrows, it stands where the run leaves a rock to hide behind at the slam, and those after it.
+
+It banks at Tal Teklan and goes by the lift, the crypt and the ruins: The Final Dawn and 75 Agility (the pillar) are needed. A
+descent is a whole trip, so it packs again before the next. The expert kit clears all eight delves in about 1,450
+to 1,950 ticks.
+
 ## Developer commands
 
 | Command | What it does |

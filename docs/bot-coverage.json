@@ -252,7 +252,8 @@
       "covers": [
         "Bosses/Doom of Mokhaiotl"
       ],
-      "status": "todo"
+      "status": "doing",
+      "notes": "Expert clears all eight delves in 10 of 10 seeds, average four delves 10 of 10, learner one delve 9 of 10 (tests boss-fighter-delve and boss-fighter-bosses). Needs fix/gliding-npc-takes-hits. A live run is to do."
     },
     {
       "id": "elvarg",
@@ -278,8 +279,20 @@
       "covers": [
         "Bosses/The Forgotten Four"
       ],
-      "status": "doing",
-      "notes": "Vardorvis done (expert 10 of 10 seeds, tests in boss-fighter-bosses and boss-fighter-forgotten-four); Duke Sucellus, the Leviathan and the Whisperer to do. The row covers all four."
+      "status": "done",
+      "notes": "The row covers all four. Expert kits over ten seeds: Vardorvis, Duke Sucellus and the Whisperer 10 of 10, the Leviathan 9 of 10.",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-forgotten-four.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Four expert bots, one a boss, in one and a half hours: Vardorvis killed 13 times and Duke Sucellus 10 times without a death, the Leviathan at least 7 times (one death, after 4 kills) and the Whisperer 10 times (one death, after the tenth). All of them left for supplies, packed again and went back"
+      }
     },
     {
       "id": "gemstone-crab",
@@ -1034,7 +1047,20 @@
       "covers": [
         "Minigames/Fortis Colosseum"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-colosseum.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Two expert bots each cleared all 12 waves and Sol Heredit, banked the chest, packed again and went back in"
+      },
+      "notes": "boss_fighter with boss sol-heredit; the expert kit clears waves 1 to 12 in 10 of 10 seeds."
     },
     {
       "id": "inferno",

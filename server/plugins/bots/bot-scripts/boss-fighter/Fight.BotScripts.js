@@ -90,8 +90,11 @@ const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.
 const mapTile = (sdk) => sdk.client.read.getTemplateTile() ?? sdk.client.read.getPlayer();
 
 /** The same for a boss with a second lair under the first (`realm`), tile for tile: the one of the first it lies under. */
-function lairTile(sdk, { realm }) {
+function lairTile(sdk, { realm, delve, lair }) {
   const map = mapTile(sdk);
+  // Or one further down, on another square.
+  const up = delve && !within(lair, map) && { ...map, x: map.x - delve.deeper.x, y: map.y - delve.deeper.y };
+  if (up && within(lair, up)) return up;
   return realm && sdk.client.read.getVarbit(realm.varbit) === 1 ? { ...map, x: map.x - realm.offset } : map;
 }
 
@@ -116,6 +119,7 @@ function placed(sdk, boss) {
     aura: boss.aura && { ...boss.aura, round: bounds(boss.aura.round) },
     brew: boss.brew && { ...boss.brew, floor: bounds(boss.brew.floor) },
     exit: boss.exit && { ...boss.exit, tile: tile(boss.exit.tile) },
+    delve: boss.delve && { ...boss.delve, burrowed: { ...boss.delve.burrowed, stays: bounds(boss.delve.burrowed.stays) } },
   };
 }
 /**

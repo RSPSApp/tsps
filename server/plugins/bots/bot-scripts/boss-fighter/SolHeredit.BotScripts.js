@@ -91,13 +91,45 @@ function dangers(memory, sol, tick) {
   };
 }
 
-/** The next tick's move against `prey`: `{ attack: true }`, or the tile to run to (its own to stay). */
-function plan({ arena }, prey, me, { waits, cost, blocked }) {
+/** Where one tick's run gets to from a tile, `{ x, y, steps }`: at most two steps, none of them through or past the corner of what is in the way. */
+function strides(open, fromX, fromY) {
+  const found = new Map([[key(fromX, fromY), { x: fromX, y: fromY, steps: 0 }]]);
+  let edge = [found.values().next().value];
+  for (let steps = 1; steps <= STRIDE; steps++) {
+    const next = [];
+    for (const at of edge) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const to = { x: at.x + dx, y: at.y + dy, steps };
+          const id = key(to.x, to.y);
+          if (found.has(id) || !open.has(id) || (dx && dy && !(open.has(key(at.x + dx, at.y)) && open.has(key(at.x, at.y + dy))))) continue;
+          found.set(id, to);
+          next.push(to);
+        }
+      }
+    }
+    edge = next;
+  }
+  return [...found.values()];
+}
+
+/**
+ * The next tick's move against `prey`: `{ attack: true }`, or the tile to run to (its own to stay). `hits`: from where a blow reaches it (beside
+ * it), `far`: how many tiles short of that a tile is, `every` and `worth`: the ticks between two blows and what one is worth.
+ */
+function plan({ arena }, prey, me, { waits, cost, blocked, every = EVERY, worth = BLOW_WORTH, late = 0, ...how }) {
   const { size } = prey;
-  const beside = (x, y) => outside(x, prey.x, size) + outside(y, prey.y, size) === 1;
-  const far = (x, y) => Math.abs(outside(x, prey.x, size) + outside(y, prey.y, size) - 1);
+  const beside = how.hits ?? ((x, y) => outside(x, prey.x, size) + outside(y, prey.y, size) === 1);
+  const far = how.far ?? ((x, y) => Math.abs(outside(x, prey.x, size) + outside(y, prey.y, size) - 1));
   const tiles = [];
   for (let x = arena.minX; x <= arena.maxX; x++) for (let y = arena.minY; y <= arena.maxY; y++) if (!blocked(x, y)) tiles.push([x, y]);
+  const open = new Set(tiles.map(([x, y]) => key(x, y)));
+  const reached = new Map();
+  const near = (x, y) => {
+    const id = key(x, y);
+    if (!reached.has(id)) reached.set(id, strides(open, x, y));
+    return reached.get(id);
+  };
   let row = new Map([[key(me.x, me.y) * 8 + Math.min(waits, 7), { x: me.x, y: me.y, waits, total: 0, first: null }]]);
   for (let ahead = 1; ahead <= PLAN_TICKS; ahead++) {
     const next = new Map();
@@ -109,20 +141,17 @@ function plan({ arena }, prey, me, { waits, cost, blocked }) {
     };
     for (const at of row.values()) {
       const left = Math.max(0, at.waits - 1);
-      if (at.waits <= 0 && beside(at.x, at.y)) put({ x: at.x, y: at.y, waits: EVERY - 1, total: at.total + (costs.get(key(at.x, at.y)) ?? 0) - BLOW_WORTH, first: at.first ?? { attack: true } });
-      for (let dx = -STRIDE; dx <= STRIDE; dx++) {
-        for (let dy = -STRIDE; dy <= STRIDE; dy++) {
-          const x = at.x + dx, y = at.y + dy;
-          const there = costs.get(key(x, y));
-          if (there === undefined) continue;
-          put({ x, y, waits: left, total: at.total + there + Math.max(Math.abs(dx), Math.abs(dy)) * STEP_COST, first: at.first ?? { x, y } });
-        }
+      if (at.waits <= 0 && beside(at.x, at.y)) put({ x: at.x, y: at.y, waits: every - 1, total: at.total + (costs.get(key(at.x, at.y)) ?? 0) - worth, first: at.first ?? { attack: true } });
+      for (const { x, y, steps } of near(at.x, at.y)) {
+        put({ x, y, waits: left, total: at.total + costs.get(key(x, y)) + steps * STEP_COST, first: at.first ?? { x, y } });
       }
     }
     row = next;
   }
   let best = null;
-  for (const state of row.values()) if (!best || state.total < best.total) best = state;
+  // A blow put off is one less in the end (`late`: what each tick of waiting left over costs).
+  const over = (state) => state.total + state.waits * late;
+  for (const state of row.values()) if (!best || over(state) < over(best)) best = state;
   return best.first;
 }
 

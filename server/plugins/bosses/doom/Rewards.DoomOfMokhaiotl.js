@@ -239,6 +239,6 @@ module.exports = function registerDoomRewards(api) {
 };
 
 Object.assign(module.exports, {
-  INTERFACE, INVENTORY, COMPONENT, openHole, openClaim, unclaimed, takeAll,
+  INTERFACE, INVENTORY, COMPONENT, POPUP, openHole, openClaim, unclaimed, takeAll,
   clickClaim, clickDescend, askToDescend, clickLeave, clickTakeAll, clickBankAll, lookInChest,
 });

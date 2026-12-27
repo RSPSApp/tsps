@@ -2281,6 +2281,46 @@
     },
     {
       "table": "transports",
+      "from": [1311, 9467, 2],
+      "to": [1311, 9474, 1],
+      "menu": "Pass-through Door",
+      "id": 56642,
+      "added": { "varbits": "16663>60", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1311, 9531, 1],
+      "to": [1311, 9540, 0],
+      "menu": "Pass-through Entrance",
+      "id": 56616,
+      "added": { "varbits": "16663=68", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1311, 9540, 0],
+      "to": [1311, 9531, 1],
+      "menu": "Pass-through Exit",
+      "id": 56618,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [1311, 9506, 1],
+      "to": [1311, 9509, 1],
+      "menu": "Jump-to Pillar",
+      "id": 56608,
+      "added": { "skills": "75 Agility", "ticks": 2 }
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [1311, 9509, 1],
+      "to": [1311, 9506, 1],
+      "menu": "Jump-to Pillar",
+      "id": 56609,
+      "added": { "skills": "75 Agility", "ticks": 2 }
+    },
+    {
+      "table": "transports",
       "from": [1312, 9346, 2],
       "to": [1306, 3036, 0],
       "menu": "Exit Passageway",

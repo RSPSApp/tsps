@@ -22,6 +22,11 @@ function noticedAt(tick, skill, random) {
   return random() * 100 < skill.mistakePercent ? Infinity : tick + delay;
 }
 
+/** What is awaited, not only seen: it may be missed, but it is not noticed late. */
+const awaited = (skill) => ({ ...skill, reactionTicks: [0, 0] });
+/** Whether the wind-up that tells of an attack was seen a moment ago. */
+const foretold = (memory, { foretold: sign }, tick) => !!sign && tick - (memory.wound?.get(sign.animation) ?? -Infinity) <= sign.within;
+
 const aimedAt = (projectile, myIndex) => projectile.target?.index === undefined || projectile.target.index === myIndex;
 
 /** The ticks a projectile flies: the table's, else as long as the client draws it (30 client cycles a tick). */
@@ -135,6 +140,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     }
     for (const tile of tiles) showers.get(key).tiles.add(tile);
   };
+  for (const body of bodies) (memory.wound ??= new Map()).set(body.animation, body.animationTick);
   for (const projectile of projectiles) {
     const attack = boss.projectiles[projectile.id];
     // It bursts where it lands (`area`: how far): step out of it. Else it follows a player: protect from it.
@@ -154,8 +160,8 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (attack?.immuneFor && aimedAt(projectile, myIndex) && firstSight(`i${projectile.id}@${projectile.tick}`)) {
       memory.immune = { from: tick + randomBetween(skill.reactionTicks, random), until: projectile.tick + attack.immuneFor };
     }
-    if (!attack?.style || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}`)) continue;
-    memory.attacks.push({ style: attack.style, hits: attack.hits, begunAt: projectile.tick, landsAt: projectile.tick + flightTicks(projectile, attack), noticedAt: noticedAt(tick, skill, random) });
+    if (!attack?.style || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}+${flightTicks(projectile, attack)}`)) continue;
+    memory.attacks.push({ style: attack.style, hits: attack.hits, begunAt: projectile.tick, landsAt: projectile.tick + flightTicks(projectile, attack), noticedAt: noticedAt(tick, foretold(memory, attack, tick) ? awaited(skill) : skill, random) });
   }
   for (const graphic of graphics) {
     const orb = boss.orbs?.[graphic.id];

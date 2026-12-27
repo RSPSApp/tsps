@@ -18,6 +18,7 @@ const BOSS_FIGHTS = [
   "bosses/DukeSucellus.plugin",
   "bosses/Leviathan.plugin",
   "bosses/Whisperer.plugin",
+  "bosses/DoomOfMokhaiotl.plugin",
   "minigames/Barrows.plugin",
   "minigames/TzhaarFightCaves.plugin",
   "minigames/TzHaarKetRak.plugin",

@@ -768,6 +768,22 @@ module.exports = function registerHeroesQuest(api) {
 
   // The Entrana firebird and the Ice Queen drop the feather and the gloves to the ground through their drop tables.
 
+  /**
+   * How long the quest's two drops lie, and only for the killer: the feather (41b tick 1842) and the gloves (41b tick 1399,
+   * 49e tick 15938, e97 tick 19818).
+   */
+  const OWN_DROPS = new Map([
+    [FIRE_FEATHER, { npcId: FIREBIRD_NPC_ID, ground: Object.freeze({ goesGlobal: false, despawnDelay: 100 }) }],
+    [ICE_GLOVES, { npcId: ICE_QUEEN_NPC_ID, ground: Object.freeze({ goesGlobal: false, despawnDelay: 200 }) }],
+  ]);
+
+  function keepDropsOwn({ npc, npcId = npc?.getId?.(), drops }) {
+    for (const drop of drops ?? []) {
+      const own = OWN_DROPS.get(drop.itemId);
+      if (own && own.npcId === npcId) drop.ground = own.ground;
+    }
+  }
+
   /** Worn ice gloves, or smiths gloves (i) (Wiki: Heroes' Quest; Quest Helper). */
   function wearingIceGloves(player) {
     const id = player.getEquipment().get(Equipment.HANDS_SLOT)?.getId?.();
@@ -1167,6 +1183,7 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("ground-items:take", handleFeatherTransfer);
   api.onCustomEvent("magic:can-telekinetic-grab", handleFeatherTelegrab);
   api.onCustomEvent("npc-drops:context", withholdFireFeather);
+  api.onCustomEvent("npc-drops:roll", keepDropsOwn);
   api.onItemOnObject(handleKeyOnDoor, { noted: false });
   api.onCustomEvent("npc-dialogue:action", receiveCabinetWhisky);
   api.onObjectInteraction("Chest", { Search: searchCandlestickChest });

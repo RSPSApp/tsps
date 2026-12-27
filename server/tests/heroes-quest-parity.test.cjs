@@ -478,7 +478,7 @@ test("a shop opened from a talk stays open: Gerrant's and Alfonse's", async (t) 
   }
 });
 
-// --- Scarface Pete's mansion with a partner -------------------------------------------------------------
+// --- Scarface Pete's mansion -------------------------------------------------------------
 
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const locsAt = (x, y) => MapObjects.getObjectsAt(new core.Location(x, y, 0), null).map((o) => [o.getId(), o.getFace()]);
@@ -550,3 +550,67 @@ for (const [name, id, [x, y], inside, items] of [
     }
   });
 }
+
+/** The world's tick on which the NPC's death animation plays. */
+function deathBegins(npc, sequence) {
+  const seen = { at: null }, animate = npc.performAnimation.bind(npc);
+  npc.performAnimation = (animation) => {
+    if (animation.getId() === sequence) seen.at ??= core.World.getProcessCycle();
+    return animate(animation);
+  };
+  return seen;
+}
+
+const floor = (id) => [...core.World.getItems()].filter((item) => item.getItem().getId() === id && !item.isPendingRemoval());
+
+// --- The feather, the gloves and what is heard ----------------------------------------------------------
+
+const equip = (f, bow = true) => {
+  if (bow) {
+    f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.SHORTBOW, 1));
+    f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.BRONZE_ARROW, 100));
+    core.WeaponInterfaceManager.assign(f.player);
+  }
+  f.player.getSkillManager().setMaxLevels(core.Skill.RANGED, 99).setCurrentLevel(core.Skill.RANGED, 99, false);
+};
+
+for (const [name, id, tile, from, drop, lasts, sequence, deathTicks] of [
+  ["the Entrana firebird's feather (41b t1837-1842)", 4927, [2851, 3377, 0], [2847, 3377, 0], "FIRE_FEATHER", 100, 6812, 5],
+  ["the Ice Queen's gloves (41b t1397-1399, 49e t15936-15938, e97 t19816-19818)", 4922, [2864, 9962, 0], [2860, 9962, 0], "ICE_GLOVES", 200, 836, 2],
+]) {
+  test(`${name}: on the floor that many ticks after the death began, the killer's alone, for ${lasts} ticks`, async (t) => {
+    core.RegionManager.loadMapFiles(tile[0], tile[1]);
+    const f = actor(t, { at: from, stage: 1 });
+    settle(f);
+    equip(f);
+    const npc = h.spawn(f, id, tile);
+    npc.setHitpoints(1);
+    await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]);
+    const dying = deathBegins(npc, sequence);
+    let fell = null;
+    for (let i = 0; i < 90 && fell === null; i++) {
+      together(f);
+      if (floor(I[drop]).length) fell = core.World.getProcessCycle();
+    }
+    assert.equal(fell - dying.at, deathTicks);
+    const [item] = floor(I[drop]);
+    assert.deepEqual([item.getOwner(), item.getgoesGlobal(), item.getDespawnDelay()], [f.player.getUsername(), false, lasts]);
+    for (let i = 0; i < 101 && floor(I[drop]).length; i++) together(f);
+    assert.equal(floor(I[drop]).length, lasts === 100 ? 0 : 1);
+    if (lasts > 100) assert.equal(item.getState(), core.GroundItemState.SEEN_BY_PLAYER, "never anyone else's");
+    for (const left of floor(I[drop])) core.ItemOnGroundManager.deregister(left);
+  });
+}
+
+test("the firebird's hits and attacks, the Ice Queen's punches and Grip's hits are heard (41b t1339-1396, t1828-1836; 138 t575-586)", () => {
+  const table = require("../data/definitions/npc-combat-sounds.json").npcs;
+  assert.deepEqual([table[4927].hit, table[4927].attack, table[4922].attack, table[4919].hit], [[[834, 0]], [[832, 0]], [[2566, 0]], [[22, 0]]]);
+});
+
+test("loot that is not the quest's is left as it is, with no monster named too", () => {
+  for (const [event, itemId] of [[{}, I.UNCUT_RUBY], [{ npcId: 1 }, I.FIRE_FEATHER], [{}, I.FIRE_FEATHER], [{ npcId: 4927 }, I.ICE_GLOVES]]) {
+    const drop = { itemId, amount: 1 };
+    h.PM.emitCustomEvent("npc-drops:roll", { player: null, ...event, drops: [drop], collectionLog: false });
+    assert.equal(drop.ground, undefined);
+  }
+});

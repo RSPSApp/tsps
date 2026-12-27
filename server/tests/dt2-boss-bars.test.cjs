@@ -164,12 +164,12 @@ async function followed(f, boss, id, maximum, heals) {
 
 test("the Duke's bar follows the player's hits, and goes 8 ticks after his death animation", async (t) => {
   const f = await awake(t), boss = duke(f);
-  await followed(f, boss, AWAKE, 330, false);
+  await followed(f, boss, AWAKE, 360, false); // rsprox 1703 [10935]: 360 of 360
   // rsprox 1703 [11231] his death animation, [11235] the kill count, [11239] the bar cleared.
   until(f, () => boss.getId() !== AWAKE, 3, "his death animation");
   for (let tick = 1; tick <= 7; tick++) {
     world(f);
-    assert.deepEqual(bar(f), [1, AWAKE, 0, 330], `${tick} ticks after it`);
+    assert.deepEqual(bar(f), [1, AWAKE, 0, 360], `${tick} ticks after it`);
     assert.equal(quest(f, "sucellus-defeated") === true, tick >= 4, `the kill, ${tick} ticks after it`);
   }
   for (let tick = 8; tick < 20; tick++) { world(f); assert.deepEqual(bar(f), NO_BAR, `${tick} ticks after it`); }

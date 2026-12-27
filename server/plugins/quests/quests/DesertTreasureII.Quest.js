@@ -2720,6 +2720,9 @@ module.exports = function registerDesertTreasureII(api) {
     for (const npcId of npcIds) api.emitCustomEvent("boss-hud:hide", { player: p, npcId, fade: false, afterTicks: 0 });
   }
 
+  /** rsprox 1703: his bar shows 360 of 360 as he wakes [10935], and every hit goes down from there to 0 [11230]. The Wiki's quest form has 330. */
+  const DUKE_HITPOINTS = 360;
+
   /** "Duke Sucellus awakens...": anim 10179, 12195, the HP bar (1703, 219579). */
   function wakeSucellus(p, boss, animate = true) {
     p.setAttribute(SUCELLUS_ENCOUNTER_STARTED, true);
@@ -2729,7 +2732,7 @@ module.exports = function registerDesertTreasureII(api) {
     boss.setNpcTransformationId?.(N.DUKE_SUCELLUS_7);
     boss.setDisplayedHealth?.(null);
     if (animate) boss.performAnimation?.(new api.core.Animation(DUKE.animations.wake));
-    api.emitCustomEvent("boss-hud:show", { player: p, npcId: N.DUKE_SUCELLUS_7, current: boss.getHitpoints?.() ?? 330, maximum: 330 });
+    api.emitCustomEvent("boss-hud:show", { player: p, npcId: N.DUKE_SUCELLUS_7, current: boss.getHitpoints?.() ?? DUKE_HITPOINTS, maximum: DUKE_HITPOINTS });
     boss.getCombat?.()?.attack?.(p);
   }
 
@@ -6734,8 +6737,8 @@ module.exports = function registerDesertTreasureII(api) {
       npc.setOwnerOnly?.(true);
       npc.setScriptedMovement?.(true);
       npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_6);
-      npc.setMaxHitpoints?.(330);
-      npc.setHitpoints?.(330);
+      npc.setMaxHitpoints?.(DUKE_HITPOINTS);
+      npc.setHitpoints?.(DUKE_HITPOINTS);
       npc.__dt2Sucellus = true;
       npc.__dt2SucellusAwake = false;
       npc.__skipDefaultRespawn = true;

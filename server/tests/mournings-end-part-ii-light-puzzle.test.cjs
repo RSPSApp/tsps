@@ -45,6 +45,11 @@ const standing = (f, pillar) => f.player.getAttribute(STATE)?.pillars?.[pillar];
 const loc = (f, x, y, z) => new h.core.Location(x, y, z);
 const xyz = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
 const said = (f) => f.messages.map(({ text }) => text);
+/** A recorded mesbox line: the message box's text, logged to chat as a mesbox line. */
+const boxed = (f, text) => f.messages.some((message) => message.text === text && message.type === h.core.ChatType.MESBOX);
+/** A game message, not a box. */
+const game = (f, text) => f.messages.some((message) => message.text === text && message.type === undefined);
+const varbitId = (name) => [...h.core.CacheDefinitions.getVarbitNames()].find(([, n]) => n === name)[0];
 
 function objectEvent(f, id, [x, y, z], extra) {
   const location = loc(f, x, y, z);
@@ -114,7 +119,7 @@ test("the dispenser hands out the first set and opens nothing by itself", async 
   assert.equal(amount(f, MIRROR), 4);
   assert.equal(amount(f, YELLOW), 1);
   assert.equal(varbit(f, TRAY_MIRRORS), 0);
-  assert.ok(said(f).includes("You take 4 mirrors and 1 crystal from the tray."), said(f).join(" | "));
+  assert.ok(boxed(f, "You take 5 items from the tray."), said(f).join(" | "));
   // Pulling the lever resets the beams, crossings included, and puts the placed pieces back in the tray.
   // 2_9's picture 5 turns the light north (tick 1105); 2_11 turning it east sends it across the broken pillar at 2_12.
   await placeMirror(f, "2_9", 5);
@@ -129,7 +134,7 @@ test("the dispenser hands out the first set and opens nothing by itself", async 
   await h.choose(f, "Pull the lever.");
   assert.equal(h.shown(f).title, "Pulling the lever will reset the light maze.");
   await h.choose(f, "Pull it.");
-  assert.ok(said(f).includes("You pull the lever."));
+  assert.ok(boxed(f, "You pull the lever."));
   for (const pillar of ["2_9", "2_7", "2_6", "2_11"]) assert.equal(standing(f, pillar), undefined, pillar);
   assert.equal(varbit(f, BEAM_2_7_9) || 0, 0);
   assert.equal(varbit(f, CROSS_2_12) || 0, 0, "the crossing goes out with its beam");
@@ -148,6 +153,27 @@ test("the tray gives what fits in the pack and says what is left", async (t) => 
   assert.equal(amount(f, MIRROR), 10);
   assert.ok(said(f).includes("You take 10 mirrors from the tray. There are 3 mirrors left in the tray."), said(f).join(" | "));
   assert.equal(varbit(f, TRAY_MIRRORS), 3);
+});
+
+test("taking both kinds counts items, and what is left too (ticks 1082, 3740)", async (t) => {
+  const f = actor(t, { stage: 5, items: Array(18).fill(0).map(() => h.core.ItemIdentifiers.BRONZE_BAR),
+    attributes: { [STATE]: { pillars: {}, opened: ALL_CHESTS, rope: false, seeded: true } } });
+  collectTray(f);
+  await h.choose(f, "Take everything.");
+  assert.ok(boxed(f, "You take 10 items from the tray. There are 8 items left in the tray."), said(f).join(" | "));
+});
+
+test("the temple's mirrors and crystals stay out of the bank, so the tray cannot hand out more", async (t) => {
+  const f = actor(t, { stage: 5 });
+  collectTray(f);
+  await h.choose(f, "Take everything.");
+  const inventory = f.player.getInventory();
+  for (const id of [MIRROR, YELLOW]) h.core.Bank.deposit(f.player, id, inventory.getSlotForItemId(id), 4, true);
+  assert.equal(amount(f, MIRROR), 4);
+  assert.equal(amount(f, YELLOW), 1);
+  assert.equal(f.player.getBank(0).getAmount(MIRROR), 0);
+  assert.ok(said(f).includes("A magical force prevents you from banking this item!"));
+  assert.equal(collectTray(f).title, "There is nothing in the tray...");
 });
 
 test("the dispenser works from the temple found; solving early counts once Eluned's crystal is made", async (t) => {
@@ -174,7 +200,7 @@ test("the solved setting lights the altar door, passes it, and stays per player"
   assert.equal(PM.emitObjectInteraction(objectEvent(f, 9788, [1865, 4639, 0], { clickType: 1, option: "Pass-through" })), true);
   h.tick(f);
   assert.equal(f.player.getLocation().getX(), 1864);
-  assert.ok(said(f).includes("You step through the white light."));
+  assert.ok(game(f, "You step through the white light."));
   assert.equal(varbit(f, LIGHT_DOOR_PASSED), 1);
   // Turning the central mirror east (Quest Helper's "turn the pillar's mirror east") sends the red light to the
   // cyan door instead: it opens, the altar door goes out, and the final beam shows the two arms left (ticks 4089, 4167).
@@ -197,6 +223,13 @@ test("a save at the puzzle stage gets the door from the stairs open, turns the c
   assert.equal(varbit(f, DOOR_1_B), 1, "the door from the stairs is open");
   assert.equal(varbit(f, DOOR_1_C), 0);
   assert.equal(varbit(f, PARTS_2), 1);
+  // The cyan door says white light too: every light door does (20 passes in the recording).
+  const [x, y] = doorTile(9787);
+  f.player.setLocation(loc(f, x + 1, y, 0));
+  f.messages.length = 0;
+  assert.equal(PM.emitObjectInteraction(objectEvent(f, 9787, [x, y, 0], { clickType: 1, option: "Pass-through" })), true);
+  assert.equal(f.player.getLocation().getX(), x - 1);
+  assert.deepEqual(said(f), ["You step through the white light."]);
   search(f, "1_b");
   await press(f, ROTATE);
   assert.equal(standing(f, "1_b"), 6);
@@ -223,23 +256,50 @@ test("the beams follow the recording: fractured crystals each split one axis, an
   assert.equal(door("door_2_4_south"), 0, "tick 1702");
 });
 
+test("the final pillar joins its arms by the stronger part, and a lone white arm lights nothing (ticks 3498-4648)", () => {
+  const BEAM = varbitId("mourning_light_temple_1_d_west");
+  const westOf = (contents) => beams.trace(contents).beams.find(({ varbit: id }) => id === BEAM)?.value ?? 0;
+  const without = (...pillars) => Object.fromEntries(Object.entries(SOLVED_PILLARS).filter(([p]) => !pillars.includes(p)));
+  // SOLVED_PILLARS: blue from the south (3_5's crystal), green from the north (2_10's), red from the east (1_b west).
+  assert.equal(westOf(SOLVED_PILLARS), WHITE, "blue + green + red (4281)");
+  assert.equal(westOf({ ...SOLVED_PILLARS, "1_b": 4 }), CYAN_LIGHT, "blue + green (4167)");
+  assert.equal(westOf({ ...without("3_5"), "1_b": 4 }), 3, "white + green: green (4138)");
+  assert.equal(westOf({ ...without("3_5", "3_10"), "1_b": 4 }), 0, "white alone: nothing (3498)");
+  assert.equal(beams.trace(without("3_5")).solved, false, "white + green + red is not white");
+});
+
+test("the roof and the middle floor's broken pillars show no light going up; 3_4 and 3_14 show their north-south beam", () => {
+  const lit = (contents, name) => beams.trace(contents).beams.find(({ varbit: id }) => id === varbitId(name))?.value ?? 0;
+  // The solved setting sends light up through 1_12 into the broken pillar 2_12 and on to 3_12; without 3_10's mirror
+  // the light from 2_10 rises into the roof.
+  const settings = [SOLVED_PILLARS, Object.fromEntries(Object.entries(SOLVED_PILLARS).filter(([p]) => p !== "3_10")), {}];
+  const never = [...h.core.CacheDefinitions.getVarbitNames().values()]
+    .filter((name) => /^mourning_light_temple_(3_\d+|2_1|2_12|2_13|2_14)_up$/.test(name));
+  assert.ok(never.length >= 15, never.join());
+  for (const contents of settings) for (const name of never) assert.equal(lit(contents, name), 0, `${JSON.stringify(contents)}: ${name}`);
+  assert.equal(lit(settings[0], "mourning_light_temple_2_10_up"), 3, "the light still rises through 2_10");
+  assert.equal(lit({ ...SOLVED_PILLARS, "3_10": 3 }, "mourning_pillar_light_cross_3_14"), 3, "green from 3_10 south (4085)");
+  assert.equal(lit({ ...SOLVED_PILLARS, "3_11": 2, "3_12": 4, "3_15": 1, "3_16": 2 }, "mourning_pillar_light_cross_3_4"), WHITE,
+    "white from 3_16 north (3545)");
+});
+
 test("pillars: nothing in it, something already in it, and a crystal comes straight out", async (t) => {
   const f = actor(t, { stage: 5, items: [MIRROR, YELLOW] });
   search(f, "2_7");
-  assert.ok(said(f).includes("There is nothing in the pillar."));
+  assert.ok(boxed(f, "There is nothing in the pillar."));
   placeCrystal(f, "2_10", YELLOW);
-  assert.ok(said(f).includes("There's already something in this pillar."));
+  assert.ok(boxed(f, "There's already something in this pillar."));
   assert.equal(amount(f, YELLOW), 1);
   placeCrystal(f, "2_11", YELLOW);
   assert.equal(standing(f, "2_11"), "yellow");
   search(f, "2_11");
   assert.equal(standing(f, "2_11"), undefined);
   assert.equal(amount(f, YELLOW), 1);
-  assert.ok(said(f).includes("You take the yellow crystal from the pillar."));
+  assert.ok(boxed(f, "You take the yellow crystal from the pillar."));
   await placeMirror(f, "2_7", 1);
   await press(f, REMOVE);
   assert.equal(amount(f, MIRROR), 1);
-  assert.ok(said(f).includes("You take the mirror from the pillar."));
+  assert.ok(boxed(f, "You take the mirror from the pillar."));
 });
 
 test("a chest of light parts gives its contents once", async (t) => {
@@ -249,44 +309,67 @@ test("a chest of light parts gives its contents once", async (t) => {
   assert.equal(amount(f, MIRROR), 2);
   assert.equal(amount(f, CYAN), 1);
   assert.equal(varbit(f, PARTS_2), 1);
-  assert.ok(said(f).includes("You find a cyan crystal and two mirrors."));
+  assert.ok(boxed(f, "You find a cyan crystal and two mirrors."));
   assert.equal(PM.emitObjectInteraction(objectEvent(f, 9754, [1917, 4613, 1], { clickType: 1, option: "Open" })), true);
   h.tick(f);
   assert.equal(amount(f, MIRROR), 2);
   assert.equal(amount(f, CYAN), 1);
-  assert.equal(said(f).at(-1), "The chest is empty.");
+  assert.ok(boxed(f, "The chest is empty."));
 });
 
 test("searching the blackened crystal says it needs chipping off (tick 756)", async (t) => {
   const f = actor(t, { stage: 3, at: [1908, 4639, 2] });
   assert.equal(PM.emitObjectInteraction(objectEvent(f, 9750, [1908, 4638, 2], { clickType: 1, option: "Search" })), true);
   h.tick(f);
-  assert.ok(said(f).includes("There are many blackened crystal shards here. They are firmly attached. You'll need something suitable to chip one off."));
+  assert.ok(boxed(f, "There are many blackened crystal shards here. They are firmly attached. You'll need something suitable to chip one off."));
 });
 
-test("the rope needs securing to the rocks, then leads down and back up (ticks 2305-2368)", async (t) => {
+test("the rope is secured on one click and climbed on the next (ticks 2305-2368)", async (t) => {
   const f = actor(t, { stage: 5, at: [1876, 4621, 1] });
   const climbDown = () => PM.emitObjectInteraction(objectEvent(f, 10036, [1876, 4620, 1], { clickType: 1, option: "Climb-down" }));
   assert.equal(climbDown(), true);
-  assert.ok(said(f).includes("You need to secure a rope here before you can climb down."));
+  assert.ok(boxed(f, "You need to secure a rope here before you can climb down."));
   assert.deepEqual(xyz(f), [1876, 4621, 1]);
   f.player.getInventory().add(new h.core.Item(ROPE, 1), false);
   climbDown();
   assert.equal(h.shown(f).title, "Do you want to secure a rope here?");
   await h.choose(f, "Yes.");
-  assert.deepEqual(xyz(f), [1878, 4620, 0]);
+  assert.equal(h.shown(f)?.text, "You secure some rope to the rock.");
+  assert.deepEqual(xyz(f), [1876, 4621, 1], "securing it does not climb down");
   assert.equal(amount(f, ROPE), 0);
   assert.equal(varbit(f, ROPE_VARBIT), 1);
+  f.player.getDialogueManager().reset();
+  climbDown();
+  h.ticks(f, 3);
+  assert.deepEqual(xyz(f), [1878, 4620, 0]);
+  assert.ok(f.animations.some(({ id }) => id === 827));
+  assert.ok(game(f, "You climb down the rope."));
   assert.equal(PM.emitObjectInteraction(objectEvent(f, 10040, [1877, 4620, 0], { clickType: 1, option: "Climb-up" })), true);
+  h.ticks(f, 3);
   assert.deepEqual(xyz(f), [1876, 4619, 1]);
+  assert.ok(f.animations.some(({ id }) => id === 828));
+  assert.ok(game(f, "You climb up the rope."));
 });
 
-test("the low wall crosses between 1884 and 1882 (ticks 2297, 2374)", async (t) => {
+test("using a rope on the rocks secures it in the same box", (t) => {
+  const f = actor(t, { stage: 5, at: [1876, 4621, 1], items: [ROPE] });
+  assert.equal(PM.emitItemOnObject(objectEvent(f, 10036, [1876, 4620, 1], { itemId: ROPE, item: f.player.getInventory().getItems()[0],
+    itemSlot: 0, interfaceType: 0 })), true);
+  assert.equal(h.shown(f)?.text, "You secure some rope to the rock.");
+  assert.equal(varbit(f, ROPE_VARBIT), 1);
+  assert.deepEqual(xyz(f), [1876, 4621, 1]);
+});
+
+test("the low wall is an exact move between 1884 and 1882 (ticks 2297, 2374)", async (t) => {
   const f = actor(t, { stage: 5, at: [1884, 4620, 1] });
   const over = () => PM.emitObjectInteraction(objectEvent(f, 10035, [1883, 4620, 1], { clickType: 1, option: "Climb-over" }));
   assert.equal(over(), true);
+  h.ticks(f, 4);
   assert.deepEqual(xyz(f), [1882, 4620, 1]);
+  assert.ok(f.animations.some(({ id }) => id === 839));
+  assert.ok(game(f, "You climb over the wall."));
   over();
+  h.ticks(f, 4);
   assert.deepEqual(xyz(f), [1884, 4620, 1]);
 });
 
@@ -300,6 +383,9 @@ test("the wall supports move a handhold every two ticks, and a fall lands under 
   assert.ok(part[0] > 1901 && part[0] < 1911 && part[1] === 4612 && part[2] === 1, `part way along: ${part}`);
   h.ticks(strong, 24);
   assert.deepEqual(xyz(strong), [1911, 4612, 1]);
+  const played = strong.animations.map(({ id }) => id);
+  assert.deepEqual([played.filter((id) => id === 1121).length, played.filter((id) => id === 1122).length,
+    played.filter((id) => id === 1124).length], [1, 8, 1], "first, middle and last handholds");
 
   const weak = actor(t, { stage: 5, at: [1901, 4613, 1] });
   weak.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 20);
@@ -311,6 +397,15 @@ test("the wall supports move a handhold every two ticks, and a fall lands under 
   } finally { Math.random = roll; }
   h.ticks(weak, 10);
   assert.deepEqual(xyz(weak), [1902, 4612, 0], "the first leap fails: down under the first handhold");
+  assert.ok(weak.animations.some(({ id }) => id === 1123), "the fall");
   weak.player.getCombat().getHitQueue().process();
   assert.equal(weak.player.getHitpoints(), 15);
 });
+
+/** The tile of a light door's loc on the ground floor. */
+function doorTile(id) {
+  for (let x = 1850; x <= 1920; x++) for (let y = 4605; y <= 4675; y++) {
+    if (h.core.MapObjects.getObjectsAt(new h.core.Location(x, y, 0), null).some((o) => o.getId() === id)) return [x, y];
+  }
+  throw new Error(`no loc ${id}`);
+}

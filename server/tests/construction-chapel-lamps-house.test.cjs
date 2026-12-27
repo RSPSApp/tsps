@@ -76,7 +76,7 @@ function guestIn(t, owner, house) {
   guest.setNeedsPlacement(false);
   assert.equal(House.canVisitHouse(guest, house), true);
   House.visitHouse(guest, owner.getUsername(), 1);
-  assert.equal(House.houseFor(guest), house);
+  assert.ok(House.houseFor(guest) === house);
   return guest;
 }
 
@@ -126,7 +126,7 @@ test("two houses burn on their own clocks", (t) => {
   const a = ownerWith(t, [[4, 6, "STEEL_TORCHES"]]);
   cycle += 100;
   const b = ownerWith(t, [[4, 6, "STEEL_TORCHES"]]);
-  assert.notEqual(a.house, b.house);
+  assert.ok(a.house !== b.house);
   lightAll(a.owner, a.house, STEEL_TORCH);
   tick(a.house, a.owner, 100);
   lightAll(b.owner, b.house, STEEL_TORCH);
@@ -145,7 +145,7 @@ test("building mode puts the torches a guest lit out, and the next lighting burn
   assert.equal(house.buildingMode, false, "refused with a guest inside");
   assert.equal(drawn(house, STEEL_TORCH_LIT).length, 2, "and nothing is put out by the refusal");
   House.releaseHouse(guest, true);
-  assert.equal(House.houseFor(guest), null);
+  assert.ok(House.houseFor(guest) === null);
   toggleBuildingMode(owner, true);
   assert.equal(house.buildingMode, true);
   assert.equal(drawn(house, STEEL_TORCH_LIT).length, 0, "no lit torch is drawn in building mode");

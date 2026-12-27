@@ -29,7 +29,8 @@
  *   capture walks there without permission; the cache has no loc on varbit 6076), so the
  *   turn-back is ours.
  * The Agility rocks from the Feldip hunter area keep their own Dragon Slayer I requirement
- * (agility-shortcuts.json); nothing says they need Haris too.
+ * (agility-shortcuts.json). The Wiki (Rocks (Corsair Cove Resource Area)) says they need Haris's
+ * permission too; what live answers without it is not recorded, so they don't ask for it.
  */
 
 const QUEST = "Dragon Slayer I";

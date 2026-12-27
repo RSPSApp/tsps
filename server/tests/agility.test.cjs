@@ -938,6 +938,65 @@ test("native Lizardman Canyon handholds enter and leave both crossings at level 
   }
 });
 
+test("the Corsair Cove Resource Area rocks are climbed as recorded, both ways (rsprox 230/00355 ticks 5204-5212, 5529-5536)", () => {
+  const { RegionManager, MapObjects } = PluginManager.getCoreApi();
+  RegionManager.init();
+  RegionManager.loadMapFiles(2487, 2898);
+  const WEST = 3; // ForceMovement direction 3 is exactmove angle 512
+  const TOP = [2485, 2898, 0];
+  const BOTTOM = [2489, 2898, 0];
+  for (const [gameval, id, at, option, from, to, message] of [
+    ["ds2_corsair_shortcut_bottom", 31758, [2488, 2898, 0], "Climb-up", BOTTOM, TOP, "You climb up the rocks."],
+    ["ds2_corsair_shortcut_top", 31759, [2486, 2898, 0], "Climb-down", TOP, BOTTOM, "You climb down the rocks."],
+  ]) {
+    const object = MapObjects.get(id, new Location(...at), null);
+    assert.equal(object?.getDefinition().getActions()[0], option, `${gameval} is on the map at ${at}`);
+    for (const tile of [from, to]) assert.equal(RegionManager.blocked(new Location(...tile), null), false, `${tile} is open floor`);
+    const player = createPlayer(...from, 30);
+    const route = { player, object, objectId: id, clickType: 1, destination: null };
+    hooks.route.forEach(handler => handler(route));
+    const log = [];
+    const startTick = ticksPlayed;
+    const stamp = (...entry) => log.push([ticksPlayed - startTick, ...entry]);
+    const { setForceMovement, performAnimation, getPacketSender, setPositionToFace } = player;
+    player.setPositionToFace = (tile) => { stamp("face", tile.getX() - player.getLocation().getX(), tile.getY() - player.getLocation().getY()); return setPositionToFace(tile); };
+    player.performAnimation = (animation) => { stamp("anim", animation.getId()); return performAnimation(animation); };
+    player.setForceMovement = (value) => {
+      if (value) stamp("move", value.getEnd().getX(), value.getEnd().getY(), value.getSpeed(), value.getReverseSpeed(), value.getDirection());
+      return setForceMovement(value);
+    };
+    player.getPacketSender = () => {
+      const sender = getPacketSender();
+      const { sendTypedMessage, sendSoundEffect } = sender;
+      sender.sendTypedMessage = (type, text) => { stamp("message", text); return sendTypedMessage(type, text); };
+      sender.sendSoundEffect = (...sound) => { stamp("sound", ...sound); return sendSoundEffect(...sound); };
+      return sender;
+    };
+    assert.notEqual(operate(player, id, at), false);
+    const climb = CacheDefinitions.getSeqId("death_human_climbing_down");
+    assert.deepEqual(log, [
+      // Tick 0 turns them to the rock they clicked (the object click's own turn); then west, whichever way they climb.
+      [1, "face", -1, 0],
+      [2, "message", message],
+      [2, "sound", 2454, 6, 12],
+      [2, "anim", climb],
+      [2, "move", to[0] - from[0], 0, 0, 120, WEST],
+      [6, "anim", 0xffff], // the reset, on landing
+    ], option);
+    assert.deepEqual(player.state.spam, [message], "a spam message, and no other");
+    assert.deepEqual(player.state.messages, [message]);
+    assert.deepEqual(tileOf(player), to);
+    assert.equal(player.state.xp, 2, "2 Agility XP each way");
+    assert.equal(player.state.renders, undefined, "no climbing walk");
+    assert.equal(player.state.blocked, false, "landing releases movement");
+    assert.deepEqual(route.destination, { x: from[0], y: from[1], z: 0 }, "the player walks to the near end");
+    const low = createPlayer(...from, 29);
+    operate(low, id, at);
+    assert.deepEqual(tileOf(low), from, "29 Agility is not enough");
+    assert.equal(low.state.xp, 0);
+  }
+});
+
 test("the native Draynor underwall tunnel crosses both ways in one click (rsprox 4001)", () => {
   const core = PluginManager.getCoreApi();
   core.RegionManager.init();

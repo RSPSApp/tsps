@@ -386,7 +386,7 @@ function onRaidRelocation({ player, location }) {
   if (!leaving && !player.getForceMovement?.()) return;
   const raid = leaving ?? Raid.raidOf(player);
   if (!raid?.map || raid.map.contains(location)) return;
-  if (leaving?.destroyed) leaving.keepRaidItems(player);
+  leaving?.keepRaidItems(player);
   // Tasks run before area processing. Stop a Guardian push even during an exit fade.
   raid.stopMovement(player);
 }

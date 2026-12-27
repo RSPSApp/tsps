@@ -815,6 +815,23 @@ class Raid {
     player.setAttribute(Shared.ATTR.INSIDE, null);
   }
 
+  /** Let go on the raid's map: until they are off it, a save still has the login put them out without its supplies. */
+  markUntilOut(player) {
+    if (this.map?.contains?.(player.getLocation())) player.setAttribute(Shared.ATTR.INSIDE, true);
+  }
+
+  /** The fade's move out to Mount Quidamortem, unless something else has moved them off the map; whether it did. */
+  putOut(player) {
+    this.keepRaidItems(player);
+    movedOut(player);
+    this.stopMovement(player);
+    this.hideRaidHud(player);
+    if (!this.map?.contains?.(player.getLocation())) return false;
+    this.map.leave(player, false);
+    player.moveTo(Shared.loc(Shared.OUTSIDE));
+    return true;
+  }
+
   /**
    * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
    * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
@@ -826,12 +843,9 @@ class Raid {
     if (logout) {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
     } else {
+      this.markUntilOut(player);
       Shared.fadeMove(player, () => {
-        movedOut(player);
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
-        Shared.sound(player, LEAVE_SOUND);
-        this.hideRaidHud(player);
+        if (this.putOut(player)) Shared.sound(player, LEAVE_SOUND);
       });
     }
     this.afterSomeoneLeft(player, logout);
@@ -854,7 +868,9 @@ class Raid {
     this.stopMovement(player);
     if (!this.players.has(player)) {
       // Let go by the raid but not yet moved out (the fade): a logout saves them outside, not on the map.
-      if (leaving.delete(player) && logout && this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
+      if (!leaving.delete(player)) return;
+      if (!logout) this.keepRaidItems(player);
+      else if (this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
       return;
     }
     // Before the raid begins anyone can walk in again, but only its leader can begin it: they are put back as well.
@@ -942,17 +958,8 @@ class Raid {
     for (const player of [...this.players]) {
       if (reason === "no-leader") player.sendMessage("As there is no one else eligible to kick players from this channel, the raid has been destroyed.");
       this.removePlayer(player, false);
-      // A shutdown here must still recover the raider and their supplies at login.
-      if (this.map?.contains?.(player.getLocation())) player.setAttribute(Shared.ATTR.INSIDE, true);
-      Shared.fadeMove(player, () => {
-        this.keepRaidItems(player);
-        movedOut(player);
-        this.stopMovement(player);
-        this.hideRaidHud(player);
-        if (!this.map?.contains?.(player.getLocation())) return;
-        this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
-      });
+      this.markUntilOut(player);
+      Shared.fadeMove(player, () => this.putOut(player));
     }
     for (const room of this.rooms) room.cleanup();
     Shared.later(this, BUILD_DELAY, () => {

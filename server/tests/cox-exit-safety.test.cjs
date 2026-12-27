@@ -293,3 +293,147 @@ test("a forced movement begun after being moved away lands there", async (t) => 
     assert.deepEqual([cox.at(leader), marked(leader)], [[3214, 3424, 0], false], `${wait} ticks after the answer`);
   }
 });
+
+// ---------------------------------------------------------------- a raider's own way out
+
+const leaveChannel = ({ connection }) => connection.dispatch([{ type: "friends_chat_action", action: { action: "leave" } }]);
+const WAYS_OUT = {
+  steps: async ({ raid }, client) => {
+    const [steps] = cox.room(raid, "RAID_START").templateObjects(STEPS);
+    cox.place(client, cox.beside(raid, steps));
+    await cox.clickObject(client, steps, "Climb");
+    cox.until(() => client.player.getPacketSender().isChatboxInterface(OPTIONS));
+    await answer(client);
+  },
+  channel: (_made, client) => leaveChannel(client),
+  kick: async ({ party, clients: [leader] }, client) => {
+    cox.Shared.api().emitCustomEvent("friends-chat:system-channel", {
+      key: party.channelKey,
+      channel: { ownerName: party.channelKey, channelName: "Raid", kickRank: 5, rankOf: (player) => (player === leader.player ? 7 : 0) },
+    });
+    await leader.connection.dispatch([{ type: "friends_chat_action", action: { action: "kick", name: client.name } }]);
+  },
+  // It goes off within a tick, as a hit lands.
+  crystal: (_made, { player }) => cox.Shared.later({}, 1, () => {
+    cox.Shared.api().emitCustomEvent("escape-crystal:escape", { player, handled: false });
+  }),
+};
+
+/** A raider let go in a raid that has begun, a raid supply taken up in the tick before they are moved out. `who`: 0 leads it. */
+async function goingOut(t, way, size, who) {
+  const made = await cox.party(t, size);
+  for (const { player } of made.clients) player.setAttribute("account:onboarded", true);
+  const client = made.clients[who];
+  cox.ticks(12);
+  cox.give(client, WHIP);
+  cox.give(client, RAID_ITEM);
+  // The leader first, so that a kick has let the other go before their own click.
+  t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
+  World.playerProcessOrder = [...new Set([...made.clients.map(({ player }) => player), ...World.playerProcessOrder])];
+  World.nextPlayerOrderShuffleCycle = Infinity;
+  await WAYS_OUT[way](made, client);
+  const [x, y] = cox.at(client);
+  await client.connection.dispatch([{ type: "ground_item_action", itemId: RAID_ITEM, x, y, option: "Take" }]);
+  cox.ticks(1);
+  assert.deepEqual([made.raid.players.has(client.player), made.raid.map.contains(client.player.getLocation()), cox.amount(client, RAID_ITEM)],
+    [false, true, 1], "let go, not out yet");
+  return { ...made, client };
+}
+const holds = (client) => [cox.amount(client, WHIP), cox.amount(client, RAID_ITEM)];
+
+for (const [way, size, who, ends] of [
+  ["steps", 1, 0, true], ["steps", 2, 1, false], ["channel", 2, 0, true], ["channel", 2, 1, false], ["kick", 2, 1, false], ["crystal", 2, 1, false],
+]) {
+  const name = `${way}, ${who === 0 ? "the leader" : "another raider"}, the raid ${ends ? "ends" : "goes on"}`;
+  test(`supplies are checked again as a raider who leaves is moved out (${name})`, async (t) => {
+    const { raid, client } = await goingOut(t, way, size, who);
+    cox.ticks(6);
+    assert.deepEqual([outside(client), marked(client), client.player.getPrivateArea() == null, ...holds(client)], [true, false, true, 1, 0]);
+    assert.equal(raid.destroyed, ends);
+    if (!ends) assert.equal(raid.players.size, 1);
+  });
+
+  test(`a save as a raider leaves brings them back on the mountain with their own things (${name})`, async (t) => {
+    const { client } = await goingOut(t, way, size, who);
+    let back = await shutdown(client);
+    for (let login = 1; login <= 2; login++) {
+      assert.deepEqual([outside(back), marked(back), ...holds(back)], [true, false, 1, 0], `login ${login}`);
+      if (login === 1) {
+        await cox.logout(back);
+        back = cox.comeBack(back);
+      }
+    }
+  });
+}
+
+test("a logout as a raider leaves brings them back on the mountain with their own things", async (t) => {
+  const { raid, client } = await goingOut(t, "steps", 2, 1);
+  await cox.logout(client);
+  const back = cox.comeBack(client);
+  assert.deepEqual([outside(back), marked(back), raid.players.has(back.player), ...holds(back)], [true, false, false, 1, 0]);
+});
+
+test("a death as a raider leaves gets up on the mountain with their own things", async (t) => {
+  const { client } = await goingOut(t, "steps", 2, 1);
+  client.player.setHitpoints(0);
+  client.player.appendDeath();
+  cox.ticks(1);
+  cox.until(() => client.player.getHitpoints() > 0 && !client.player.isFinishingDeath());
+  assert.deepEqual([outside(client), marked(client), ...holds(client)], [true, false, 1, 0]);
+});
+
+for (const [how, move] of [
+  ["their tile", ({ player }, _raid, to) => player.moveTo(to)],
+  ["the raid's map, then their tile", ({ player }, raid, to) => { raid.map.leave(player, false); player.moveTo(to); }],
+]) {
+  for (const save of [false, true]) {
+    test(`a raider moved elsewhere as they leave stays there (${how} changed${save ? ", saved at once" : ""})`, async (t) => {
+      const { raid, client } = await goingOut(t, "steps", 2, 1);
+      const varrock = new cox.core.Location(3213, 3424, 0);
+      move(client, raid, varrock);
+      assert.deepEqual([marked(client), ...holds(client)].slice(1), [1, 0], "supplies stay in the raid");
+      const out = save ? await shutdown(client) : client;
+      cox.ticks(6);
+      assert.deepEqual([cox.at(out), marked(out), ...holds(out)], [[3213, 3424, 0], false, 1, 0]);
+    });
+  }
+}
+
+test("everything of their own in Guide prices beside a full pack comes back to a raider who leaves", async (t) => {
+  for (const save of [false, true]) {
+    const { client } = await goingOut(t, "steps", 2, 1);
+    await client.connection.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 3, groupId: 387, childId: 3, buttonNum: 1, slot: -1, itemId: -1 }]);
+    client.connection.processTurnPackets();
+    await client.connection.dispatch([{ type: "widget_action", widgetId: (464 << 16) | 10, groupId: 464, childId: 10, buttonNum: 1, slot: -1, itemId: -1 }]);
+    client.connection.processTurnPackets();
+    const checker = client.player.__priceCheckerContainer;
+    assert.deepEqual([WHIP, RAID_ITEM].map((id) => checker?.getAmount(id)), [1, 1], "both in the window");
+    cox.give(client, WHIP, 28);
+    let out = client;
+    if (save) {
+      out = await shutdown(client);
+    } else {
+      cox.ticks(3);
+      client.player.getPacketSender().sendInterfaceRemoval();
+      cox.ticks(3);
+    }
+    const mine = [...World.getItems()].filter((item) => item.getOwner() === client.name && item.getItem().getId() === WHIP && !item.isPendingRemoval());
+    // The whip that finds no room lies where they stand; the old session's own logout leaves its copy there too.
+    assert.deepEqual(holds(out), [28, 0]);
+    assert.ok(mine.length >= 1 && mine.every((item) => cox.Shared.inBox(item.getPosition(), cox.Shared.MOUNT_QUIDAMORTEM)));
+    assert.equal(mine.length, save ? 2 : 1);
+  }
+});
+
+test("a raid entered right after leaving one keeps its raider, its mark and its supplies", async (t) => {
+  const { raid: old, party, client } = await goingOut(t, "steps", 1, 0);
+  cox.until(() => outside(client));
+  const raid = party.raid = new cox.RaidState.Raid(party);
+  raid.enter(client.player);
+  cox.until(() => raid.players.has(client.player) && raid.map.contains(client.player.getLocation()));
+  raid.start();
+  cox.give(client, RAID_ITEM);
+  cox.ticks(8);
+  assert.equal(old.map.isDestroyed(), true);
+  assert.deepEqual([raid.map.contains(client.player.getLocation()), client.player.getAttribute(cox.Shared.ATTR.INSIDE), ...holds(client)], [true, true, 1, 1]);
+});

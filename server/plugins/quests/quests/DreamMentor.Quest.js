@@ -68,8 +68,9 @@
  *    right set, so each place always gets that line; it has none for wrong boots,
  *    which get the legs' (ours).
  *  - In the dream (975051, see the constants) the multi-combat marker shows,
- *    the Inadequacy roars every 10 ticks and summons a walking A Doubt (3477)
- *    about 4 ticks later, at most 4 at once; every remaining Doubt vanishes when
+ *    the Inadequacy roars 10 ticks after the courage bar opens and then every 10
+ *    ticks while fewer than 4 Doubts stand, each roar summoning a walking A Doubt
+ *    (3477) about 4 ticks later; at 4 he is silent; every remaining Doubt vanishes when
  *    the Inadequacy dies (Wiki: The Inadequacy, A Doubt). Doubts never advance
  *    the boss order.
  *  - Cyrisus stands in the dream in his battle form (3462/3463/3464 by combat
@@ -78,7 +79,7 @@
  *    empties. While it fills he speaks the not-full random overhead lines,
  *    casts Vengeance Other ("Have vengeance!"), heals 3 ("Hope you're okay,
  *    <name>") and teleports round the arena ("You shall never get me!") per the
- *    transcript's overhead section. Ours: the first roar, the Doubts' walk
+ *    transcript's overhead section. Ours: the Doubts' walk
  *    radius, his line and special cadences, the bar's slot, and respawning him
  *    if he falls (no source has him die). His lines come from the overhead
  *    variants by forceChat on the spawned NPC, never without him present.
@@ -290,11 +291,12 @@ module.exports = function registerDreamMentorQuest(api) {
   ];
 
   // Fight values from rsprox_transcripts/243/975051.txt (members, revision 243, 24 December 2026; values as quoted in
-  // PR #10642's review, the transcript is not available to us): a roar every 10 ticks with a Doubt about 4 after each,
-  // at most 4 Doubts walking the arena; Cyrisus's courage fills with 250 damage, he strikes once and it empties; he
-  // teleports, heals 3 and casts Vengeance while it fills. Ours: the first roar, the Doubts' walk radius, the ally's
-  // line and special cadences and the courage bar's slot.
-  const FIRST_ROAR_TICKS = 2;
+  // PR #10642's reviews, the transcript is not available to us): the first roar 10 ticks after the courage bar opens
+  // (t3881, t3891), then a roar every 10 ticks while fewer than 4 Doubts stand, each with a Doubt about 4 after it
+  // (t3891-3925), and none at 4 (t3921 to the boss's death at t3966); Cyrisus's courage fills with 250 damage, he
+  // strikes once and it empties; he teleports, heals 3 and casts Vengeance while it fills. Ours: the Doubts' walk
+  // radius, the ally's line and special cadences and the courage bar's slot.
+  const FIRST_ROAR_TICKS = 10;
   const ROAR_EVERY_TICKS = 10;
   const DOUBT_AFTER_ROAR_TICKS = 4;
   const MAX_DOUBTS = 4;
@@ -1329,16 +1331,24 @@ module.exports = function registerDreamMentorQuest(api) {
       && player.getHitpoints?.() > 0 && stageOf(player) === STAGE_DREAM && inArena(player);
     const after = (ticks, run) => TaskManager.submit(new CountdownTask(player, ticks, run));
 
+    /** Doubts of this fight still standing; the dead ones are dropped from the set. */
+    const standing = () => {
+      const living = doubts.get(player);
+      if (living) for (const npc of [...living]) if (!aliveNpc(npc)) living.delete(npc);
+      return living?.size ?? 0;
+    };
+
+    // The roar is the summons: at the cap he stays silent and looks again ten ticks on.
     const roar = () => {
       const boss = bosses.get(player);
       if (!running() || !aliveNpc(boss) || boss.getId?.() !== INADEQUACY_NPC_ID) return;
-      sayOverhead(boss, OVERHEAD.inadequacy, player);
-      after(DOUBT_AFTER_ROAR_TICKS, () => {
-        if (!running() || bosses.get(player) !== boss || !aliveNpc(boss)) return;
-        const living = doubts.get(player);
-        if (living) for (const npc of [...living]) if (!aliveNpc(npc)) living.delete(npc);
-        if ((living?.size ?? 0) < MAX_DOUBTS) spawnDoubt(player, boss);
-      });
+      if (standing() < MAX_DOUBTS) {
+        sayOverhead(boss, OVERHEAD.inadequacy, player);
+        after(DOUBT_AFTER_ROAR_TICKS, () => {
+          if (!running() || bosses.get(player) !== boss || !aliveNpc(boss)) return;
+          if (standing() < MAX_DOUBTS) spawnDoubt(player, boss);
+        });
+      }
       after(ROAR_EVERY_TICKS, roar);
     };
 

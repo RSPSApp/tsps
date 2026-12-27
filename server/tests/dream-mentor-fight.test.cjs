@@ -2,7 +2,7 @@
 //
 // Dream Mentor's courage fight (Wiki: Dream Mentor walkthrough; Transcript:
 // Dream Mentor, "Cyrisus' Courage" overhead section; Wiki: The Inadequacy,
-// A Doubt): The Inadequacy roars overhead as it spawns, summons Doubts while
+// A Doubt): The Inadequacy roars overhead 10 ticks into the fight, summons Doubts while
 // it lives, every Doubt vanishes when it dies, battle-form Cyrisus stands in
 // the arena with the dreamer, and every exit (kill order, lectern, death,
 // logout, relog) leaves no owned fight NPC behind. Real plugins, map and
@@ -50,7 +50,7 @@ function slay(f, npc) {
   h.ticks(f, 3);
 }
 
-test("the Inadequacy spawns roaring, summons Doubts, and they vanish with it; Cyrisus stands by", async (t) => {
+test("the Inadequacy roars, summons Doubts, and they vanish with it; Cyrisus stands by", async (t) => {
   const f = dreamer(t);
   // Record overhead speech on any NPC from here on.
   const chats = [];
@@ -63,9 +63,11 @@ test("the Inadequacy spawns roaring, summons Doubts, and they vanish with it; Cy
     h.ticks(f, 3);
     const boss = owned(f, INADEQUACY);
     assert.equal(boss.length, 1, "the Inadequacy is spawned for the dreamer");
-    assert.ok(chats.includes("Graaaaarrr!"), `its spawn roar is overhead: ${JSON.stringify(chats)}`);
+    assert.ok(!chats.includes("Graaaaarrr!"), `no roar before ten ticks (975051: the bar at t3881, the roar at t3891): ${JSON.stringify(chats)}`);
     assert.equal(owned(f, BATTLE_CYRISUS_MELEE).length, 1, "battle-form Cyrisus (melee) stands in the dream");
     assert.equal(owned(f, A_DOUBT).length, 0, "no Doubt yet");
+    h.ticks(f, 8);
+    assert.ok(chats.includes("Graaaaarrr!"), `its roar is overhead: ${JSON.stringify(chats)}`);
 
     h.ticks(f, 45);
     assert.ok(owned(f, A_DOUBT).length >= 1, "a Doubt is summoned while the Inadequacy lives");
@@ -127,7 +129,9 @@ const blow = (attacker, target, damage) => h.PM.emitCombatHitResolved({ attacker
   getCombatMethod: () => null, getHandleAfterHitEffects: () => false, getHits: () => [],
 } });
 
-test("the arena is multi-combat, and roars ten ticks apart bring at most four walking Doubts", (t) => {
+// 975051: roars at t3891, 3901, 3911 and 3921, each with a Doubt 4 to 5 ticks later; with four Doubts standing,
+// none from t3921 to the boss's death at t3966.
+test("the arena is multi-combat; roars ten ticks apart bring four walking Doubts, then he is silent", (t) => {
   const f = dreamer(t);
   const roars = [];
   const npcProto = h.core.NPC.prototype;
@@ -136,13 +140,21 @@ test("the arena is multi-combat, and roars ten ticks apart bring at most four wa
   t.after(() => { npcProto.forceChat = original; });
 
   login(f);
-  endure(f, 70);
+  const start = f.tick;
+  endure(f, 90);
   assert.equal(f.player.getArea()?.isMulti(f.player), true, "multi-combat in the dream");
-  assert.ok(roars.length >= 6, `roars keep coming: ${roars}`);
-  assert.deepEqual(roars.slice(1, 6).map((at, i) => at - roars[i]), [10, 10, 10, 10, 10]);
+  assert.equal(roars.length, 4, `four roars, one for each Doubt: ${roars}`);
+  assert.equal(roars[0] - start, 10, `the first ten ticks into the fight: ${roars}`);
+  assert.deepEqual(roars.slice(1).map((at, i) => at - roars[i]), [10, 10, 10]);
   const summoned = owned(f, A_DOUBT);
-  assert.equal(summoned.length, 4, "no more than four Doubts");
+  assert.equal(summoned.length, 4, "four Doubts");
   assert.ok(summoned.every((npc) => npc.getWalkingDistance?.() !== 0), "the Doubts walk");
+
+  // One Doubt falls: the next ten-tick check roars again and brings one more.
+  summoned[0].setHitpoints(0);
+  const before = roars.length;
+  endure(f, 20);
+  assert.equal(roars.length, before + 1, `one roar for the one missing Doubt: ${roars}`);
 });
 
 test("250 damage fills his courage; he walks to the boss, strikes once, and it empties", (t) => {

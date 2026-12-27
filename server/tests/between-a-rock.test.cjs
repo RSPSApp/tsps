@@ -579,6 +579,18 @@ test("the Avatar follows the gold ore carried at any time: blue and regenerating
   H.ticks(f, 2);
   assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "under six ore every hit regenerates at once");
 
+  // A multi-splat hit on the blue Avatar: each splat is cut to what is left, a miss stays 0, and the sum never kills it.
+  const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  avatar.setHitpoints(60);
+  const hit = new PendingHit(f.player, avatar, CombatFactory.MELEE_COMBAT, { delay: 0, hitAmount: 4, damage: 1, rollAccuracy: false });
+  [30, 30, 0, 20].forEach((damage, i) => hit.getHits()[i].setDamage(damage));
+  hit.updateTotalDamage();
+  const splats = avatar.manipulateHit(hit).getHits().map((splat) => splat.getDamage());
+  assert.deepEqual(splats, [30, 29, 0, 0], "cut splat by splat to 59, the miss still a miss");
+  assert.ok(splats.reduce((a, b) => a + b, 0) < 60);
+  H.ticks(f, 2);
+
   f.player.getInventory().add(new H.core.Item(ITEMS.goldOre, 3), false);
   H.ticks(f, 2);
   assert.equal(avatar.getId(), avatar.getRealId() + 1, "six ore carried: the same form's level-125 strength");

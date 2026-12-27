@@ -1359,7 +1359,14 @@ module.exports = function registerBetweenARockQuest(api) {
   /** onNpcHitModify: a hit on an unharmable Avatar never takes its last hitpoint, the refill follows. */
   function avatarHit({ npc, hit }) {
     if (!ARZINIAN_AVATAR_NPC_IDS.has(npc.getId()) || !avatarUnharmable(npc)) return;
-    hit.setTotalDamage(Math.min(hit.getTotalDamage(), npc.getHitpoints() - 1));
+    // Each splat is cut to what is left, so a multi-splat hit can't add up past the Avatar's hitpoints
+    // (setTotalDamage would set every splat to the cap, turning misses into hits).
+    let left = npc.getHitpoints() - 1;
+    for (const splat of hit.getHits()) {
+      splat.setDamage(Math.max(0, Math.min(splat.getDamage(), left)));
+      left -= splat.getDamage();
+    }
+    hit.updateTotalDamage();
   }
 
   /**

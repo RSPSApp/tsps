@@ -21,6 +21,8 @@ module.exports = function ruins(shared) {
   const URN_SOUND = 5581, URN_XP = 5; // RSProx 1695 ticks 4616, 4676, 4683 (Thieving XP and sound with the box)
   const STATUES = [54459, 54465, 54471, 54477], ELEMENTS = ['fire', 'water', 'air', 'earth'];
   const STATUE_VARBITS = [11124, 11127, 11125, 11126];
+  // vmq3_ruin_statue_1_check to _4_check: which statue was touched first to fourth, in STATUES order below (1695 ticks 4720-4737).
+  const TOUCHED_VARBITS = [11161, 11162, 11163, 11164], TOUCHED_VALUES = [2, 3, 4, 1];
   const STATUE_TILES = [[1605,9627,2],[1608,9624,3],[1608,9638,2],[1605,9635,3]];
   const PLATFORM = 54539, PLATFORM_LEDGE = 54538, HIGH_LEDGE = 54531, LOW_LEDGE = 54541, ICY_LEDGES = [54533,54534];
   const PLATFORM_TILES = [[1698,9655],[1696,9655],[1694,9655],[1694,9657],[1694,9659],[1692,9659]];
@@ -81,6 +83,7 @@ module.exports = function ruins(shared) {
     LEVERS.forEach((_, i) => sender.sendVarbit(11136 + i, (data.levers >> i) & 1));
     // A touched statue glows until the fourth touch; once their power has gone into the door they hold their icons again.
     STATUES.forEach((_, i) => sender.sendVarbit(STATUE_VARBITS[i], stage(player) >= S.DOOR_OPEN ? SPENT : allRepaired(player) ? (data.touches.includes(i) ? GLOWING : 2) : (data.repaired & (1 << i)) || data.intact === i ? 1 : 0));
+    TOUCHED_VARBITS.forEach((varbit, n) => sender.sendVarbit(varbit, stage(player) < S.DOOR_OPEN && n in data.touches ? TOUCHED_VALUES[data.touches[n]] : 0));
     sender.sendVarbit(11174, data.shortcut ? 1 : 0);
     sender.sendVarbit(11181, data.stepping ? 1 : 0);
   }
@@ -344,9 +347,11 @@ module.exports = function ruins(shared) {
       }
       cleanupHostiles(player);
       sender.sendVarbit(STATUE_VARBITS[index], GLOWING);
+      TOUCHED_VARBITS.forEach((varbit, n) => sender.sendVarbit(varbit, TOUCHED_VALUES[touches[n]]));
       heldStatement(player, SHAKE_MESSAGE);
       sender.sendSound(GLOW_SOUND, 255, 0); shake(player, 4); sender.sendSound(SHAKE_SOUND, 255, 0);
       later(3, () => {
+        for (const varbit of TOUCHED_VARBITS) sender.sendVarbit(varbit, 0);
         for (const varbit of STATUE_VARBITS) sender.sendVarbit(varbit, SPENT);
         for (const [id, [fx, fy], [tx, ty]] of SURGES) sender.sendProjectile(new Location(fx, fy, 0), new Location(tx, ty, 0), 0, 90, id, 75, 45, null, 0, 20, 0);
         sender.sendSound(WAVE_SOUND, 255, 90);

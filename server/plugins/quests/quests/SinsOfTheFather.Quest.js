@@ -1340,6 +1340,14 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       else flailMissing(player);
       return;
     }
+    // In the quest's talk with Hameln this option runs on into his own page's talk for after starting the quest
+    // (rsprox 227/910303); the quest's page has no lines for it.
+    if (HAMELN_IDS.has(npcId) && option === "You don't look like locals." && hamelnChoice(player)) {
+      event.end = true;
+      startTranscript(api, player, npcId, "Hameln the Jester", "standard-dialogue-after-starting-sins-of-the-father",
+        (steps) => steps.find((step) => step.type === "choice").options.find((entry) => entry.text === option).steps);
+      return;
+    }
     if (VELIAF_IDS.has(npcId) && flailJustBought.delete(player) && option === "Let's go.") {
       event.end = true;
       castle.resume(player);

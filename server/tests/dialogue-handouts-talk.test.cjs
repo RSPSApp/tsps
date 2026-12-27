@@ -320,3 +320,47 @@ test("Hameln's later talks are the ones for after the quest starts and after it 
   assert.ok(lines.some((line) => /parchment I gave you earlier/.test(line)), JSON.stringify(lines));
   assert.equal(later.player.getInventory().getAmount(BURIED_ALIVE), 0);
 });
+
+test("\"You don't look like locals.\" in his quest talk runs on to the sanctuary and the scroll", async (t) => {
+  const { BURIED_ALIVE, LOGS } = core.ItemIdentifiers;
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Sins of the Father");
+  const sanctuary = async (f, picks) => {
+    const lines = await f.talk(picks);
+    assert.ok(lines.some((line) => /tattooed guy outside/.test(line)), JSON.stringify(lines));
+    assert.ok(options(f).includes("Tell me more about the sanctuary."), JSON.stringify(options(f)));
+    await choose(f, "Tell me more about the sanctuary.");
+    let box = null;
+    for (let i = 0; i < 10 && f.player.getDialogueManager().getCurrent(); i++) {
+      const page = f.player.getDialogueManager().getCurrent();
+      if (/old piece of parchment/.test(page.getText?.())) box = page.getItemId?.();
+      lines.push(page.getText?.());
+      await resume(f);
+    }
+    return { lines, box };
+  };
+
+  // Before and after asking how he fell ill (the recorded order), and at the last stage the quest talks with him.
+  for (const [stage, picks] of [[2, [/like locals/]], [6, [/like locals/]], [10, [/like locals/]], [2, [/fell ill/, /like locals/]]]) {
+    const f = hameln(t, stage), inventory = f.player.getInventory();
+    const { lines, box } = await sanctuary(f, picks);
+    assert.equal(box, BURIED_ALIVE, JSON.stringify(lines));
+    assert.equal(inventory.getAmount(BURIED_ALIVE), 1, JSON.stringify(lines));
+    // Asking how he fell ill is what takes the quest to 6.
+    assert.equal(quest.getStage(f.player), picks.length > 1 ? 6 : stage);
+  }
+
+  const again = hameln(t, 10);
+  await sanctuary(again, [/like locals/]);
+  await sanctuary(again, [/like locals/]);
+  // The Wiki's talk for after the start has no check for a scroll already held.
+  assert.equal(again.player.getInventory().getAmount(BURIED_ALIVE), 2);
+  assert.equal(quest.getStage(again.player), 10);
+
+  const full = hameln(t, 6);
+  for (let slot = 0; slot < 28; slot++) full.player.getInventory().setItem(slot, new core.Item(LOGS, 1));
+  const { lines, box } = await sanctuary(full, [/like locals/]);
+  assert.equal(box, null, JSON.stringify(lines));
+  assert.equal(full.player.getInventory().getAmount(BURIED_ALIVE), 0);
+  assert.ok(!lines.some((line) => /give it a read/.test(line)), JSON.stringify(lines));
+  assert.equal(quest.getStage(full.player), 6);
+});

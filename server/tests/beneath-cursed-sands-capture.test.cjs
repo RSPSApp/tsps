@@ -1497,7 +1497,10 @@ test("the head guard down: stage 20 three ticks after his fall, the aftermath's 
   const [guard] = npcsNear(f, C.NPC.HEADGUARD);
   landHit(f.player, guard, guard.getHitpoints());
   await drive(f, 80, () => lineTick(f, /^Nice job keeping things low profile/) !== undefined);
-  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH).tick;
+  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === 9101)?.tick;
+  assert.ok(fell, "he falls with human_death_loop (t929)");
+  assert.ok(!f.npcAnims.some((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH), "not with the ordinary death");
+  assert.equal(firstCall(f, (c) => c.name === "sendSoundEffect" && c.args[0] === 512, fell), fell, "with sound 512");
   const stage = stageTick(f, C.STAGE.GUARD_DEFEATED);
   assert.equal(stage - fell, 3, "t929 fall, t932 stage 20");
   const jumps = f.trail.filter((p, i) => i > 0 && p.tick > stage

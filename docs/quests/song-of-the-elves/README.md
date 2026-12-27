@@ -24,6 +24,11 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   chemical comes with an item box, and a first chemical no longer also plays the line about returning
   another one (rsprox 236/911323, world 514, ticks 1503-1511).
   Another clear liquid taken after Elena has hers no longer sets the escape back from 26 to 24.
+- **fixed** (2026-12-27) Elena in her cell, brought a chemical. "You show Elena the chemical you found." and
+  "You give Elena the chemical." come in an item box of the chemical, where ours were game messages, and
+  the menu's title is "Give Elena the chemical?", not "Select an option". The acid leaves the pack, and
+  varbit 9016 goes from 24 to 26, on the tick of the second box, as before (rsprox 236/911323, world 514,
+  ticks 1587-1600). Only the clear liquid is recorded: a wrong chemical in the first box is ours.
 
 ## Runs
 

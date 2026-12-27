@@ -1029,19 +1029,6 @@ module.exports = function registerHeroesQuest(api) {
     return true;
   }
 
-  /** Cook a raw lava eel (the eel itself is obtained elsewhere). */
-  function handleItemAction(event) {
-    if (event.itemId !== RAW_LAVA_EEL) return;
-    if (!/cook/i.test(String(event.option ?? ""))) return;
-    const { player } = event;
-    if (player.getSkillManager().getCurrentLevel(Skill.COOKING) < 53) return;
-    take(player, RAW_LAVA_EEL);
-    give(player, COOKED_LAVA_EEL);
-    player.getSkillManager().addExperiences(Skill.COOKING, 140);
-    player.sendMessage("You cook the lava eel.");
-    event.handled = true;
-  }
-
   function handleLogin({ player }) {
     refreshQuestList(player);
   }
@@ -1196,7 +1183,6 @@ module.exports = function registerHeroesQuest(api) {
   api.onObjectInteraction("Wall", { Push: pushKitchenPanel });
   api.onNpcInteraction("Achietties", { "Talk-to": talkToAchietties });
   for (const name of TALKERS) api.onNpcInteraction(name, { "Talk-to": talkTo });
-  api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
   // The generic Doors plugin asks door:toggle before opening any door, as the Champions' Guild's does.
   api.onCustomEvent("door:toggle", guardGuildDoor);

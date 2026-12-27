@@ -2836,15 +2836,13 @@ test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes 
 
   interact('Amitire plant', 2982, 7679, 0);
   interact('Shelves', 3159, 7824);
-  const itemOnObject = handlers.itemOnObject.find(handler => handler.name === 'handlePrepItemOnObject');
-  itemOnObject({ player, itemId: ids.BOWL, objectId: 62097, location: { x: 3156, y: 7824, z: 1 } });
   interact('Cupboard', 3155, 7832); choose(3); assert.equal(inventory.contains(ids.POTATO), false, 'Nothing does not award ingredients');
   interact('Cupboard', 3155, 7832); choose(1);
-  use(ids.BOWL_OF_WATER, ids.POTATO);
   interact('Cupboard', 3155, 7832); choose(2);
-  interact('Range', 3160, 7826);
-  use(ids.INCOMPLETE_STEW, ids.COOKED_MEAT);
-  interact('Range', 3160, 7826);
+  // The water, potato, meat and cooking are Cooking's (tests/blood-moon-stew.test.cjs); the quest adds the leaves.
+  assert.equal(use(ids.BOWL_OF_WATER, ids.POTATO).handled, false, 'the potato is left to Cooking');
+  inventory.deleteNumber(ids.BOWL, 1); inventory.deleteNumber(ids.POTATO, 1); inventory.deleteNumber(ids.RAW_IMPALER_MEAT, 1);
+  inventory.adds(ids.STEW, 1);
   use(ids.STEW, ids.AMITIRE_LEAVES);
   assert.equal(inventory.contains(ids.AMITIRE_STEW), true, 'the ordered ingredients create the quest stew');
   const feeding = { player, target: { getName: () => 'Safalaan Hallow' }, npcId: api.core.NpcIdentifiers.SAFALAAN_HALLOW, itemId: ids.AMITIRE_STEW, handled: false };

@@ -914,8 +914,9 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
 * **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
-  friends chat, clans, Group Ironman, private messages, which content sends raw) is decoded from the frame (`Frames.decodeChat`), as types
-  `channel`, `clan`, `private`, `private_out`, `game` or `typed`. The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
+  friends chat, clans, Group Ironman, private messages, trade and duel requests, which content sends raw) is decoded from the frame
+  (`Frames.decodeChat`), as types `channel`, `clan`, `public`, `private`, `private_out`, `request`, `game` or `typed` (a game line on
+  another chat type). The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
   `CLAN_CHANNEL_FULL` / `_DELTA`) are decoded into the mirror's clans (`Frames.applyClan`).
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for

@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch cursor/poh-hedge-pieces-ace1: a formal-garden hedge draws its end loc on the end hotspot, its corner loc on the corner hotspot, and its middle loc on the middle hotspot. The straight pieces were swapped, so a middle tile drew an end and an end tile drew a middle. Verified by server/tests/construction-hedges.test.cjs against cache loc names and the tall box hedge layout in rsprox 412 and 2857. The other six hedge types use the same hotspots and loc order; no local recording draws them. Not watched in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Instance.Construction.js",
+    "server/tests/construction-hedges.test.cjs",
+    "docs/construction.md"
+  ]
+}

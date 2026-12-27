@@ -65,6 +65,16 @@ function createTestHouseSave() {
 /** Home Sweet Home, the music of every player-owned house. */
 const HOME_SWEET_HOME_TRACK = 454;
 
+/**
+ * Which of a hedge's three locs a hedging tile draws. Each hedge lists them end, corner, middle
+ * (cache names `poh_hedgeendN`, `poh_hedgecornerN`, `poh_hedgemiddleN`). The hotspot list is
+ * middle, corner, end (`poh_posh_garden_5mid` 15371, `5cor` 15372, `5end` 15370), so the shared
+ * hotspot index would draw an end on a middle tile and a middle on an end tile. Live tall box
+ * hedges use the corner loc on the corner tiles, the middle loc on the straight tiles, and the
+ * end loc beside each gap (rsprox 412 and 2857).
+ */
+const HEDGE_PIECE_BY_HOTSPOT = new Map([[15370, 0], [15372, 1], [15371, 2]]);
+
 /** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room. */
 function furnitureFacing(furniture, roomRotation) {
   const league = require("./LeagueHall.Construction").facing(furniture, roomRotation);
@@ -943,7 +953,9 @@ class PlayerHouseInstance extends PrivateArea {
   furnitureObjectId(room, furniture, buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey)) {
     if (!buildable) return -1;
     const hotspot = Data.HOTSPOT_BY_KEY.get(furniture.hotspotKey) ?? Data.hotspotIn(room.roomKey, furniture.sourceObjectId);
-    const variant = hotspot ? hotspot.objectIds.indexOf(furniture.sourceObjectId) : -1;
+    const variant = hotspot?.key === "HEDGING"
+      ? (HEDGE_PIECE_BY_HOTSPOT.get(furniture.sourceObjectId) ?? -1)
+      : hotspot ? hotspot.objectIds.indexOf(furniture.sourceObjectId) : -1;
     // Wiki (Heraldic crest): wall decorations and heraldic shields show the owner's family crest.
     const heraldic = require("./Heraldry.Construction").drawnLoc(this, buildable.key);
     if (heraldic != null) return furniture.displayObjectId ?? heraldic;

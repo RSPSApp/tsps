@@ -1008,6 +1008,8 @@ test("Overgrown: a vine patch with saltpetre is harvested into the bank and repl
   for (const id of [saltpetre, Data.itemId("Gardening trowel")]) player.getInventory().add(new Item(id), false);
   farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
     itemId: saltpetre, itemSlot: player.getInventory().getSlotForItemId(saltpetre) });
+  // The trowel digs the saltpetre in five ticks later (rsprox 4223 ticks 2176-2183).
+  for (let i = 0; i < 5; i++) Patches.tick();
   assert.equal(state.compost, 1, "the real saltpetre action");
   plant(player, patch, seed);
   assert.equal(state.status, "growing", "manual seed planting completed");

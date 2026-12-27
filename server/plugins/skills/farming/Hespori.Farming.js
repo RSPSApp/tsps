@@ -601,6 +601,11 @@ function finishQuestHespori(fight) {
     FIGHTS.delete(fight.player);
     core.PluginManager.emitCustomEvent("hespori:quest-defeated", { player: fight.player });
 }
+/** "npc-drops:claim": the quest Hespori pays no loot, so its death rolls nothing, a Deadman sigil included. */
+function questHesporiClaim(claim) {
+    const fight = NPC_FIGHTS.get(claim.npc);
+    if (fight?.quest && fight.boss === claim.npc) claim.handled = true;
+}
 function questHesporiDeath({ npc }) {
     const fight = NPC_FIGHTS.get(npc);
     if (fight?.quest && fight.boss === npc) finishQuestHespori(fight);
@@ -872,4 +877,4 @@ const attachAchievements = (pluginApi) => Achievements.attach(pluginApi, fightOf
 
 Object.assign(module.exports, { attachAchievements, attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
-Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });
+Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, questHesporiClaim, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

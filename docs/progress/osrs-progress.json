@@ -23981,6 +23981,7 @@
             "server/tests/own-scene-side-tabs.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/own-scene-side-tabs.test.cjs) The sabotage throw takes the selected cabbage and leaves earlier spares. Normal world https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9617&to=9635#t9629 shows slot 2 selected at t9629 and cleared with animation 4553 at t9632. Duplicate cabbages tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9778&to=9782#t9780 shows completion model 9591 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Implemented in server/plugins/quests/quests/BlackKnightsFortress.Quest.js with QuestRuntime.registerQuest; stage attribute quest.black_knights_fortress.stage mirrors varp 130.",
             "Dialogue comes from the 'Black Knights' Fortress' page in npc-dialogues.json (17 variants); the selector/hook/action slugs are enumerated in the plugin header.",

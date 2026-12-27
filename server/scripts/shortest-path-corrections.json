@@ -4374,6 +4374,24 @@
       "to": [2604, 9901, 0],
       "menu": "Open Door",
       "id": 2002,
+      "expectedItems": null,
+      "items": "298=1"
+    },
+    {
+      "table": "transports",
+      "from": [2568, 9894, 0],
+      "to": [2568, 9893, 0],
+      "menu": "Open Door",
+      "id": 2002,
+      "expectedItems": null,
+      "items": "298=1"
+    },
+    {
+      "table": "transports",
+      "from": [2566, 9901, 0],
+      "to": [2604, 9901, 0],
+      "menu": "Open Door",
+      "id": 2002,
       "expectedTicks": 1,
       "ticks": 5
     },

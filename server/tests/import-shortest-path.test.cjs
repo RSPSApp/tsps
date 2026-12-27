@@ -732,6 +732,15 @@ test('varp corrections set only the matched row\'s varps (the Waterfall door int
   assert.deepEqual([row.to, row.varps, row.ticks], [[2604, 9901, 0], '65>7', 5]);
 });
 
+test('the Waterfall dungeon\'s locked door asks for its key from either side, the raised room\'s exit does not', () => {
+  // WaterfallQuest openBaxtorianDoor: "The door is locked." without item 298, at any stage.
+  const { indexTransports, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const rows = indexTransports(require('../plugins/agent/data/transports.json'));
+  const items = (x, y) => (rows.get(key(x, y, 0)) ?? []).find((t) => t.id === 2002).items ?? null;
+  assert.deepEqual([items(2568, 9893), items(2568, 9894), items(2566, 9901), items(2604, 9901)],
+    ['298=1', '298=1', '298=1', null]);
+});
+
 test('varp corrections reject stale, malformed and mixed inputs', () => {
   const stale = varpRows();
   stale.transports[0][8] = '65=8';

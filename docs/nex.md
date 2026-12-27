@@ -226,6 +226,5 @@ Her kill count goes through `combat-achievements:kill` (Nex Veteran and Nex Mast
 
 ## Not done
 
-- Ashuelot Reis's barrier check: capture 806 shows the player saying "I should probably talk to Ashuelot first." at the barrier until she has been spoken to in the safe room (varbit 13182 below 2); not done, because the barrier is in `Chamber.Nex.js`. Her conversations and varbit 13182 are in the Frozen Door quest plugin.
 - The scoreboard's interface (ours is a message box).
 - Nex's examine and her pet's metamorphosis.

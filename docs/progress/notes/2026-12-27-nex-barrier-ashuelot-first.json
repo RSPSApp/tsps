@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/Nex",
+  "note": "2026-12-27, branch fix/nex-barrier-ashuelot-first: The Ancient Barrier turns a player back with the recorded line until Ashuelot Reis has been spoken to in the safe room (rsprox 234/806). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/nex/Chamber.Nex.js",
+    "server/plugins/bosses/nex/Instance.Nex.js",
+    "server/plugins/quests/quests/FrozenDoor.Quest.js",
+    "server/tests/frozen-door.test.cjs"
+  ]
+}

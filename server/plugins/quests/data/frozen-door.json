@@ -78,6 +78,14 @@
       "type": "end"
     }
   ],
+  "barrier-blocked": [
+    {
+      "player": "I should probably talk to Ashuelot first."
+    },
+    {
+      "type": "end"
+    }
+  ],
   "ashuelot-safe-intro": [
     {
       "npc": "You made it?"

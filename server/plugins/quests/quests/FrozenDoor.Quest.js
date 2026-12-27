@@ -19,7 +19,8 @@
  * varbit is 0 until she has departed (the quest completes), 1 until she has been spoken to in the safe room, then 2.
  *
  * The Nex plugin already owned the key and the door; it now announces both (`nex:frozen-key-assembled`,
- * `nex:frozen-door-unsealed`) and asks this plugin before the prison's outer door opens (`nex:prison-door`).
+ * `nex:frozen-door-unsealed`) and asks this plugin before the prison's outer door opens (`nex:prison-door`)
+ * and before the barrier lets anyone through (`nex:barrier`).
  */
 module.exports = function registerFrozenDoorQuest(api) {
   const { CacheDefinitions, NpcDefinition } = api.core;
@@ -317,6 +318,14 @@ module.exports = function registerFrozenDoorQuest(api) {
     playAshuelot(player, null, DATA["ashuelot-blocked"]);
   }
 
+  /** The barrier to her chamber: closed until Ashuelot has been spoken to in the safe room (rsprox 234/806 t49). */
+  function barrier(request) {
+    const { player } = request;
+    if (!player || story(player) >= STORY_BANKING) return;
+    request.blocked = true;
+    playAshuelot(player, null, DATA["barrier-blocked"]);
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId, action } = event;
     if (!player) return;
@@ -418,6 +427,7 @@ module.exports = function registerFrozenDoorQuest(api) {
   api.onCustomEvent("nex:frozen-key-assembled", keyAssembled);
   api.onCustomEvent("nex:frozen-door-unsealed", doorUnsealed);
   api.onCustomEvent("nex:prison-door", prisonDoor);
+  api.onCustomEvent("nex:barrier", barrier);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(({ player }) => dismiss(player));
 };

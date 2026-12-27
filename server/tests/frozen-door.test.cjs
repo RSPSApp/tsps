@@ -392,6 +392,30 @@ test("the outer prison door (Prison.outerDoor) asks Ashuelot's leave: 'I can't l
   assert.equal(request.blocked, true);
 });
 
+// rsprox 234/806: Pass (private) at t39, the menu at t43, "Start a private fight" and the line at t49, then her intro.
+test('the barrier turns a player back until Ashuelot has been spoken to in the safe room', (t) => {
+  const Instance = require('../plugins/bosses/nex/Instance.Nex');
+  const Chamber = require('../plugins/bosses/nex/Chamber.Nex');
+  const LINE = 'I should probably talk to Ashuelot first.';
+  const player = makePlayer(t, { stage: COMPLETE, story: 1, unlocked: true });
+  for (const pick of [1, 2]) {
+    Instance.passPrivate({ player });
+    const result = play(player, [pick]);
+    assert.equal(result.menus[0].length, 3, 'the menu comes first');
+    assert.deepEqual(result.lines, [LINE]);
+  }
+  Chamber.pass({ player });
+  assert.deepEqual(play(player).lines, [LINE]);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2856, 5227], 'still outside');
+
+  talk(player, ASHUELOT);
+  play(player, [4]);
+  Instance.passPrivate({ player });
+  const spoken = play(player, [1]);
+  assert.ok(!spoken.lines.includes(LINE));
+  assert.ok(spoken.lines.length > 0, 'the private fight answers for itself');
+});
+
 test('a player who unsealed the door before the quest existed completes it at Ashuelot, the same way', (t) => {
   const tasks = captureTasks(t);
   const player = makePlayer(t, { stage: 0, unlocked: true, story: 0 });

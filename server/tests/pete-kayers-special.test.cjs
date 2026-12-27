@@ -530,6 +530,9 @@ test("Kevin practises only once it is done, and does what his options say", asyn
   assert.equal(kevin.getLocation().equals(stood), true);
   assert.equal((await press(MOVEMENT)).includes(practice.movement[0]), true);
   const home = session.area.at(special.stages[2].foes[0][1]);
+  // From the middle: he may stand in the corner between walls and Pete by now, and the player is put in his way out.
+  kevin.setLocation(home.clone());
+  beside(f, kevin);
   const seen = new Set();
   for (let i = 0; i < practice.roam.everyTicks * 30; i++) {
     await tick(f, session);

@@ -207,7 +207,10 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
     // A unique's collection log line comes with its notification, a tick after the kill (234/00806 t1922).
     for (const drop of entry.uniques) drop.logAnnounceAfter = kill.uniqueDelay;
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false, ownNotices: true };
+    // One Deadman sigil roll a kill, the MVP's, as any kill's is the top damager's.
+    if (entry.mvp) Common.api.emitCustomEvent("sigils:kill-drops", request);
     Common.api.emitCustomEvent("npc-drops:roll", request);
+    Common.api.emitCustomEvent("sigils:dropped", request);
     player.sendMessage(dropped);
     const put = (spot, area) => {
       for (const drop of request.drops) {

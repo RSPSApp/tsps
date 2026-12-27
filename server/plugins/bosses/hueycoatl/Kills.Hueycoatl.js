@@ -240,6 +240,8 @@ function ironmanKeeps(request) {
 function giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp }) {
   const { fight } = session;
   const { drops, dropped, main, uniques } = lootFor(player, fight.head, damage, team.length, mvp);
+  // One Deadman sigil roll a kill, the MVP's, as any kill's is the top damager's.
+  if (mvp) api.emitCustomEvent("sigils:kill-drops", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops });
   // Collection log, Ironman and saves hear each share as the player's own roll.
   if (fight.head) rewarding.set(fight.head, new Set([player]));
   try {
@@ -247,6 +249,7 @@ function giveLoot(player, session, { damage, team, fighters, location, lootTile,
   } finally {
     if (fight.head) rewarding.delete(fight.head);
   }
+  api.emitCustomEvent("sigils:dropped", { drops });
   placeDrops(player, session, drops, location);
   session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
   // The whole roll, then the player's share of it (rsprox 237/04052 t192: 425 nature runes dropped, 20 received).

@@ -387,7 +387,6 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     potato: ItemIdentifiers.POTATO,
     incompleteStew: ItemIdentifiers.INCOMPLETE_STEW,
     rawMeat: ItemIdentifiers.RAW_IMPALER_MEAT,
-    cookedMeat: ItemIdentifiers.COOKED_MEAT,
     uncookedStew: ItemIdentifiers.UNCOOKED_STEW,
     cookedStew: ItemIdentifiers.STEW,
     hammer: ItemIdentifiers.HAMMER,
@@ -8800,10 +8799,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       prepObjectAt(event, 3175, 7836, 1)) {
       changed = takeOne(player, PREP.diamondTablet);
       variant = "hallowed-preparations-searching-the-workshop-s-western-chest";
-    } else if (name.includes("range") && prepObjectAt(event, 3160, 7826, 1) && inventory.contains(PREP.rawMeat)) {
-      changed = replaceItems(player, [PREP.rawMeat], [PREP.rawMeat], [[PREP.cookedMeat, 1]]);
-    } else if (name.includes("range") && prepObjectAt(event, 3160, 7826, 1) && inventory.contains(PREP.uncookedStew)) {
-      changed = replaceItems(player, [PREP.uncookedStew], [PREP.uncookedStew], [[PREP.cookedStew, 1]]);
     } else if (name === "anvil" && prepObjectAt(event, 3179, 7842, 1) && inventory.contains(PREP.enhancedSickle) && inventory.contains(PREP.marks) &&
       inventory.contains(PREP.blisterwoodFlail) && inventory.contains(PREP.hammer) &&
       player.getSkillManager().getMaxLevel(Skill.SMITHING) >= 72) {
@@ -8829,18 +8824,17 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     else player.sendMessage(`You ${option === "search" ? "search" : "use"} the ${name}.`);
   }
 
-  function handlePrepItemOnObject(event) {
-    const player = event?.player;
-    if (!player || stage(player) !== STAGE.PREPARATIONS) return;
-    let result;
-    if (event.objectId === ObjectIdentifiers.SINK_40 && prepObjectAt(event, 3156, 7824, 1) && event.itemId === PREP.bowl) result = PREP.bowlWater;
-    if (event.objectId === ObjectIdentifiers.RANGE_24 && prepObjectAt(event, 3160, 7826, 1)) {
-      if (event.itemId === PREP.rawMeat) result = PREP.cookedMeat;
-      if (event.itemId === PREP.uncookedStew) result = PREP.cookedStew;
+  /**
+   * The stew's wrong orders (rsprox_transcripts/239/4288.txt ticks 21756-21851). Filling the bowl, the potato, the
+   * meat and cooking are Cooking's own (plugins/world/WaterSources, plugins/skills/cooking), with Cooking's lines.
+   */
+  function prepStewRefusal(pair) {
+    if (pair.has(PREP.rawMeat) && (pair.has(PREP.bowl) || pair.has(PREP.bowlWater) || pair.has(PREP.incompleteStew))) {
+      return "You need to precook the meat.";
     }
-    if (!result || !replaceItems(player, [event.itemId], [event.itemId], [[result, 1]])) return;
-    event.handled = true;
-    player.sendMessage(result === PREP.bowlWater ? 'You fill the bowl with water.' : 'You cook the ingredient for Safalaan’s stew.');
+    if (pair.has(PREP.leaves) && pair.has(PREP.incompleteStew)) return "You need to finish the stew first.";
+    if (pair.has(PREP.leaves) && pair.has(PREP.uncookedStew)) return "You need to cook the stew first.";
+    return null;
   }
 
   function handlePrepItemOnItem(event) {
@@ -8857,11 +8851,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (currentStage >= STAGE.SIEGE && !stakesRecipe) return;
     const inventory = player.getInventory();
     let recipe = null;
-    if (pair.has(PREP.bowlWater) && pair.has(PREP.potato)) {
-      recipe = [[PREP.bowlWater, PREP.potato], [PREP.bowlWater, PREP.potato], [[PREP.incompleteStew, 1]]];
-    } else if (pair.has(PREP.incompleteStew) && pair.has(PREP.cookedMeat)) {
-      recipe = [[PREP.incompleteStew, PREP.cookedMeat], [PREP.incompleteStew, PREP.cookedMeat], [[PREP.uncookedStew, 1]]];
-    } else if (pair.has(PREP.cookedStew) && pair.has(PREP.leaves)) {
+    const refusal = currentStage === STAGE.PREPARATIONS ? prepStewRefusal(pair) : null;
+    if (refusal) {
+      event.handled = true;
+      player.sendMessage(refusal);
+      return;
+    }
+    if (pair.has(PREP.cookedStew) && pair.has(PREP.leaves)) {
       recipe = [[PREP.cookedStew, PREP.leaves], [PREP.cookedStew, PREP.leaves], [[PREP.stew, 1]]];
     } else if (pair.has(PREP.diamondSickle) && pair.has(PREP.diamondTablet)) {
       recipe = [[PREP.diamondSickle, PREP.diamondTablet], [PREP.diamondSickle, PREP.diamondTablet], [[PREP.enchantedSickle, 1]]];
@@ -9138,7 +9134,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.registerArea(bloodHuntPursuitArea);
   api.onObjectInteraction(handleBloodHuntObjects);
   api.onObjectRoute(routeBloodHuntObjects);
-  api.onItemOnObject(handlePrepItemOnObject, { noted: false });
   api.onItemOnObject(handleBasinPotion, { noted: false });
   api.onItemOnObject(handleMountShield, { noted: false });
   api.onItemOnObject(handleSymbolOnMount, { noted: false });

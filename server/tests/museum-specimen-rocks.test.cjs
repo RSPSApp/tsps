@@ -1,9 +1,9 @@
 // Run after `yarn build`: node --test tests/museum-specimen-rocks.test.cjs
 //
 // Take on the Varrock Museum's specimen rocks, tick by tick, as rsprox recordings show it:
-// local 1003041 and 1002900 (rev 243, normal worlds; one click fills the pack), 2003045 (rev 243, a minigame world;
-// clicks during a run), local 1000335 (rev 227, a Leagues V world, the only kind that shows it; a full pack),
-// rec 3230 (rev 232; the pile at the Digsite itself).
+// rsprox 243/923136 and 243/921773 (rev 243, normal worlds; one click fills the pack), 243/923498 (rev 243, a minigame world;
+// clicks during a run), rsprox 227/910368 (rev 227, a Leagues V world, the only kind that shows it; a full pack),
+// rsprox 232/3230 (rev 232; the pile at the Digsite itself).
 // Real packets, every plugin, the server's own turn.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -64,7 +64,7 @@ test("after a walk the first find comes a tick later, and the second 3 ticks aft
   const f = actor(t, [3263, 3442, 0]);
   await click(f, PILES[0]);
   h.ticks(f, 20);
-  assert.equal(f.taken[0] - f.stepped, 2, "1003041: arrival, the op, the find");
+  assert.equal(f.taken[0] - f.stepped, 2, "243/923136: arrival, the op, the find");
   assert.deepEqual(gaps(f).slice(0, 3), [3, 4, 4]);
 });
 

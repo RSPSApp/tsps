@@ -1208,7 +1208,7 @@ test("cleaning results come 5 ticks after the first swing then every 6, with the
   assert.ok(!player.spam.includes("You find a shiny coin."));
 });
 
-test("specimen rocks play the recorded pickup animation, line and sound on a Take (local 1003041)", () => {
+test("specimen rocks play the recorded pickup animation, line and sound on a Take (rsprox 243/923136)", () => {
   const world = makeApi(questFixtures()), player = cleaner();
   objectAction(world, "Dig Site specimen rocks", "Take", player, ROCKS, 3261, 3440);
   assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);

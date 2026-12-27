@@ -456,9 +456,9 @@ function sendReportVarbits(player, key) {
 
 /**
  * Take on the specimen rocks: a find at once, then one every 4 ticks until the pack is full or the player does
- * something else (local 1003041 ticks 685-779 and 1002900 ticks 18736-18831, rev 243, normal worlds; the Wiki's
+ * something else (rsprox 243/923136 ticks 685-779 and 243/921773 ticks 18736-18831, rev 243, normal worlds; the Wiki's
  * 14 March 2019 change). A new click takes one straight away, so clicking is faster. The pile at the Digsite
- * itself has the same loc but no finds (rec 3230 tick 504; Wiki, Dig Site specimen rocks).
+ * itself has the same loc but no finds (rsprox 232/3230 tick 504; Wiki, Dig Site specimen rocks).
  */
 function takeFind({ player, objectId, location }) {
   if (!OBJECT.SPECIMEN_ROCKS.has(objectId)) return false;
@@ -484,7 +484,7 @@ function startTaking(player) {
     return;
   }
   player.getSkillManager().stopSkillable();
-  // The arrive delay holds back the first find only: the next comes 4 ticks after the op began (1003041 ticks 688, 691, 695).
+  // The arrive delay holds back the first find only: the next comes 4 ticks after the op began (243/923136 ticks 688, 691, 695).
   const walkedUp = ArriveDelay.isDelayed(api.core, player);
   const valid = () => !inventory.isFull();
   if (!takenNow) giveFind(player);
@@ -500,7 +500,7 @@ function giveFind(player) {
   player.getPacketSender().sendSoundEffect(TAKE_SOUND, 1, 0, 1);
 }
 
-/** The item box of a click with a full pack (local 1000335 tick 32344, rev 227, a Leagues V world; no normal-world recording). */
+/** The item box of a click with a full pack (rsprox 227/910368 tick 32344, rev 227, a Leagues V world; no normal-world recording). */
 function showFullPack(player) {
   const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, ITEM.UNCLEANED_FIND,

@@ -614,8 +614,18 @@ function register(api, common, talk) {
     const { x, y } = event.sourceLocation;
     const [along, across, low] = alongY ? [y, x, wireAt.getY()] : [x, y, wireAt.getX()];
     if (across === (alongY ? wireAt.getX() : wireAt.getY())) return;
-    const end = along <= low ? low - 1 : low + span;
-    event.destination = alongY ? { x: wireAt.getX(), y: end, z } : { x: end, y: wireAt.getY(), z };
+    // Both ends are tried and the one the player reaches first is taken: from a dead-end alcove only one of them can be walked
+    // to (the row or column alone would pick the other, "I can't reach that!"), as when the wire itself is clicked. A tie goes
+    // to the end on the player's own row or column; when neither can be reached the click says so.
+    const ends = (along <= low ? [low - 1, low + span] : [low + span, low - 1])
+      .map((end) => (alongY ? { x: wireAt.getX(), y: end, z } : { x: end, y: wireAt.getY(), z }));
+    const standing = ends.find((end) => end.x === x && end.y === y);
+    const player = event.player;
+    const steps = standing || !player ? 0 : api.core.PathFinder.calculateRouteToAny(player, ends.map((end) => new Location(end.x, end.y, end.z)));
+    const queue = player?.getMovementQueue?.();
+    // The route it built ends at the end it chose; the walk below starts afresh.
+    const picked = standing ?? (steps > 0 ? ends.find((end) => end.x === queue.lastDestX && end.y === queue.lastDestY) : null);
+    event.destination = picked ?? ends[0];
   }
 
   function stepOverWire(event) {

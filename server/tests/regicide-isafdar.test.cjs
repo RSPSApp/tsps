@@ -211,6 +211,36 @@ test("a post clicked from off the wire's line never has the step go through the 
   }
 });
 
+// From a dead-end alcove only one end of the wire can be walked to; the post click crosses as the wire click does.
+test("a post clicked from an alcove that reaches only one end of the wire crosses like the wire click", async (t) => {
+  for (const [post, wire, from, end] of [
+    [[2221, 3153], [2220, 3153], [2225, 3155], "2220,3155"],
+    [[2219, 3153], [2220, 3153], [2225, 3158], "2220,3155"],
+    [[2293, 3243], [2294, 3243], [2289, 3244], "2294,3245"],
+    [[2216, 3154], [2215, 3154], [2220, 3154], "2215,3153"],
+  ]) {
+    const ends = [];
+    for (const [id, at] of [[3920, post], [3921, wire]]) {
+      const f = h.actor(t, { stage: 8, at: [...from, 0], done: ["underground_pass"], attributes: { [BITS]: 0 } });
+      t.mock.method(Math, "random", () => 0.999);
+      const fired = new Set();
+      const sender = f.player.getPacketSender();
+      const send = sender.sendObjectAnimation.bind(sender);
+      t.mock.method(sender, "sendObjectAnimation", (object, animation) => {
+        fired.add(`${object.getLocation().getX()},${object.getLocation().getY()}`);
+        return send(object, animation);
+      });
+      await h.dispatch(f, { type: "object_option", id, x: at[0], y: at[1], clickType: 1 });
+      for (let i = 0; i < 24; i++) h.tick(f);
+      t.mock.restoreAll();
+      ends.push(tile(f).join(","));
+      assert.equal(fired.size, 4, `${id} from ${from}: ${texts(f).join(" | ")}`);
+      assert.ok(!texts(f).includes("I can't reach that!"), `${id} from ${from}`);
+    }
+    assert.deepEqual(ends, [end, end], `post and wire from ${from}`);
+  }
+});
+
 test("a post whose wire end cannot be reached from where the player stands says so and does not move", async (t) => {
   const f = h.actor(t, { stage: 8, at: [2296, 3244, 0], done: ["underground_pass"], attributes: { [BITS]: 0 } });
   t.mock.method(Math, "random", () => 0.999);

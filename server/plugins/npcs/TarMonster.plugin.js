@@ -16,6 +16,11 @@ const ATTACK_ANIMATION = 7678; // fossil_npc_lavabeast_attack
 const BOMB = { id: 1404, start: 35, landing: 46, perSquare: 5, startHeight: 80, endHeight: 64, angle: 15, progress: 32 };
 const FIRE_SOUND = 1649;
 const IMPACT_SOUND = 2285;
+/**
+ * 24 of the 113 recorded shots splash as they land, three of those on a hit of 0: a graphic on the player's tile and mud over
+ * their screen. The message comes with 16 of them: never within 19 ticks of the last one, always from 23 on.
+ */
+const SPLAT = { oneIn: 5, graphic: 1405, script: 2003, value: 135, messageEvery: 20 };
 const RANGE = 10;
 const MAX_HIT = 9; // Wiki
 /** The 64x64 map squares of the Tar Swamp. */
@@ -26,6 +31,8 @@ let core = null;
 const watched = new Set();
 /** Monsters rising or out -> { target, rising (ticks left), left (ticks left out) }. */
 const awake = new Map();
+/** Player -> the tick they were last told of the tar. */
+const mired = new WeakMap();
 
 /** Squares from the bubbles (one tile, unlike the monster) to the player. */
 function gap(npc, player) {
@@ -114,6 +121,15 @@ function landingCycle(npc, target) {
   return BOMB.landing + BOMB.perSquare * npc.getLocation().getDistance(target.getLocation());
 }
 
+function splat(player) {
+  const now = core.World.getProcessCycle();
+  player.getPacketSender().sendGlobalGraphic(new core.Graphic(SPLAT.graphic), player.getLocation().clone())
+    .sendClientScript(SPLAT.script, SPLAT.value);
+  if (now - (mired.get(player) ?? -Infinity) < SPLAT.messageEvery) return;
+  mired.set(player, now);
+  player.sendMessage("You feel yourself mired in tar and your movements slowed.");
+}
+
 function combatMethod() {
   const { Animation, CombatFactory, CombatMethod, CombatType, PendingHit, Projectile, Sound, Sounds } = core;
   return class TarMonsterCombatMethod extends CombatMethod {
@@ -154,6 +170,11 @@ function combatMethod() {
       // Typeless: Protect from Missiles does not block it (Wiki).
       CombatFactory.applyStyleDamage(hit, MAX_HIT, { bypassProtectionPrayer: true });
       return [hit];
+    }
+
+    handleAfterHitEffects(hit) {
+      const target = hit.getTarget();
+      if (target.isPlayer() && core.Misc.randomInclusive(1, SPLAT.oneIn) === 1) splat(target.getAsPlayer());
     }
   };
 }

@@ -98,6 +98,34 @@ test("a hit that lands as it goes under does not kill the bubbles, and its poiso
   assert.ok(npc.getHitpoints() <= 185, "and can be hurt");
 });
 
+test("about one shot in five splashes as it lands: a graphic, mud on the screen, and the message once in 20 ticks", async (t) => {
+  const { v, core, player, shots, now } = await swamp(t, [3676, 3767]);
+  const sender = player.getPacketSender(), graphics = [], scripts = [];
+  const graphic = sender.sendGlobalGraphic.bind(sender), script = sender.sendClientScript.bind(sender);
+  sender.sendGlobalGraphic = (g, at, ...rest) => {
+    if (g.getId() === 1405) graphics.push([now(), at.getX(), at.getY()]);
+    return graphic(g, at, ...rest);
+  };
+  sender.sendClientScript = (id, ...args) => {
+    if (id === 2003) scripts.push([now(), ...args]);
+    return script(id, ...args);
+  };
+  v.ticks(800);
+  assert.ok(shots.length > 100, `${shots.length} shots`);
+  const share = graphics.length / shots.length;
+  assert.ok(share > 0.1 && share < 0.35, `${graphics.length} of ${shots.length}`);
+  assert.deepEqual(graphics, scripts.map(([tick]) => [tick, 3676, 3767]));
+  assert.ok(scripts.every(([, value]) => value === 135));
+  assert.ok(graphics.every(([tick]) => shots.includes(tick - 1)), "two squares away it lands the tick after");
+  const told = v.lines.filter(({ text }) => text === "You feel yourself mired in tar and your movements slowed.").map(({ tick }) => tick);
+  const expected = graphics.map(([tick]) => tick).filter((tick, i, all) => {
+    if (i === 0 || tick - all.last >= 20) all.last = tick;
+    return all.last === tick;
+  });
+  assert.deepEqual(told, expected);
+  assert.ok(told.length < graphics.length, "not with every one");
+});
+
 test("Protect from Missiles does not stop its tar, and killed while out it leaves nothing blocked", async (t) => {
   const { v, core, npc, shots } = await swamp(t, [3676, 3767]);
   v.pray(core.PrayerHandler.PROTECT_FROM_MISSILES, true);

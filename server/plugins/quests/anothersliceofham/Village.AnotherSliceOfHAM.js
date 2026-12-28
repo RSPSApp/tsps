@@ -510,7 +510,14 @@ module.exports = function createSliceVillage(api, stage, hooks) {
       talks.stop(event);
       stage.fade(state, true);
       stage.later(state, 3, () => {
-        stage.leaveFaded(state, VILLAGE_EXIT);
+        state.restoreView = () => villageView(state, false);
+        stage.leaveFaded(state, VILLAGE_EXIT, () => {
+          // The client reapplies the restored distance two ticks later (feb24 t6000).
+          const serial = player.getTeleportSerial();
+          stage.Scenes.later(player, 2, () => {
+            if (!stage.stateOf(player) && serial === player.getTeleportSerial()) player.getPacketSender().sendInterfaceScript(SET_DRAW_DISTANCE_SCRIPT);
+          });
+        });
         hooks.receiveMace(player, true);
       });
     },
@@ -594,7 +601,7 @@ module.exports = function createSliceVillage(api, stage, hooks) {
   }
 
   function onEnd(state, logout) {
-    villageView(state, false);
+    if (!state.keepsHold) villageView(state, false);
     // The view's fade takes its place at the scene's own end (t1664).
     if (state.flash && !logout) state.player.getPacketSender().closeSubInterfaceMount(state.flash);
     for (const name of Object.keys(state.actors)) delete state.actors[name];

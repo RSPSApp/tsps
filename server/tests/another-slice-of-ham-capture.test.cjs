@@ -599,11 +599,20 @@ test("the kidnapping: Sigmund and Zanik trade blows, the flashbang goes off behi
   go(f);
   const left = f.tick;
   go(f, 3);
+  assert.deepEqual(viewOf(f), [1, 1, 25, 1]);
   assert.deepEqual([place(f), f.player.getMovementQueue().isMovementBlocked()], [[2957, 3507, 0], true]);
   await send(f, { type: "interface_close" });
-  go(f, 5);
+  go(f, 4);
+  assert.deepEqual(viewOf(f), [1, 1, 25, 1]);
+  go(f);
+  assert.deepEqual(viewOf(f), [0, 0, 0, 0]);
+  assert.deepEqual(sentAt(f, "draw distance"), [from, left + 8]);
+  assert.equal(sentAt(f, "camera back").at(-1), left + 8);
   assert.deepEqual([sentAt(f, "mount", 174).at(-1) - left, sentAt(f, "ops hidden", false).at(-1) - left], [8, 8]);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  go(f, 2);
+  assert.deepEqual(sentAt(f, "draw distance"), [from, left + 8, left + 10]);
+  assert.deepEqual(drawChanges(f), [[1, 1, 25, 1], [0, 0, 0, 0], [0, 0, 0, 0]]);
 });
 
 test("a cutscene holds Escape, a tab's click and a walk, and a logout or a real death in the fight lets go of everything", async (t) => {
@@ -1036,6 +1045,7 @@ for (const [scene, enter] of Object.entries(SCENES)) {
       leave(f);
       go(f, 30);
       const { player } = f, sender = player.getPacketSender();
+      if (scene === "the way back to the real village") assert.deepEqual(viewOf(f), [0, 0, 0, 0], how);
       if (how === "being moved") assert.deepEqual(place(f), FAR, how);
       assert.equal(Boolean(copy(f)), false, how);
       assert.equal(player.getMovementQueue().isMovementBlocked(), false, `${how}: free to walk`);

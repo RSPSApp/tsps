@@ -47,7 +47,7 @@ module.exports = function createSliceStage(api, talks) {
   /** player -> the state of the copy they are in. */
   const states = new Map();
   /** Players out of a copy whose view is still dark. */
-  const leaving = new WeakSet();
+  const leaving = new WeakMap();
 
   function stateOf(player) {
     return states.get(player) ?? null;
@@ -60,6 +60,7 @@ module.exports = function createSliceStage(api, talks) {
 
   /** Puts the player in a copy; `spec` is { kind, source, size, bounds, at, exit, music, dark, canAttack, canTeleport, onTick, onEnd }; `dark`: the view is out already. */
   function open(player, spec) {
+    finishView(player);
     const state = { player, ...spec, scene: null, actors: {}, cutscene: false, hidden: false, talk: null, tick: 0 };
     const rules = {
       beforeEnd: cancelCopyMove,
@@ -145,18 +146,31 @@ module.exports = function createSliceStage(api, talks) {
     if (states.get(player) !== state) return;
     state.keepsHold = true;
     Scenes.end(player, false, { release: false });
-    leaving.add(player);
+    leaving.set(player, state);
     player.getMovementQueue().reset().setBlockMovement(true);
     player.moveTo(new api.core.Location(...to));
     const there = onTheWay(player);
     Scenes.later(player, MAP_TICKS, () => {
-      leaving.delete(player);
+      if (leaving.get(player) !== state) return;
+      finishView(player);
       if (states.has(player)) return;
       if (staged) release(player);
       else player.getMovementQueue().setBlockMovement(false);
       Scenes.fade(player, false);
       if (there()) done?.();
     });
+  }
+
+  // Player-keyed timers do not run after logout. Restore overrides there too.
+  function finishView(player) {
+    const state = leaving.get(player);
+    if (!state) return;
+    leaving.delete(player);
+    state.restoreView?.();
+  }
+
+  function loggedOut({ player }) {
+    finishView(player);
   }
 
   function release(player) {
@@ -432,6 +446,7 @@ module.exports = function createSliceStage(api, talks) {
   }
 
   ObstacleRunner.init(api);
+  api.onPlayerLogout(loggedOut);
   api.core.Mobile.onBeforeTeleport(beforeMove);
   holdSceneClicks(api, held);
   api.onCustomEvent("npc-dialogue:line", handleLine);

@@ -233,9 +233,17 @@ function combatClass(api) {
   return ChaosFanaticCombatMethod;
 }
 
+const Banks = require("./Banks.Bosses");
+
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: "Chaos Fanatic",
+  restingStyle: "magic",
+  bank: Banks.EDGEVILLE,
+  // Ours: it stands in the open, so these are the ground the fight stays on, where to wait for it and the way up to it.
+  lair: { minX: 2966, maxX: 2994, minY: 3834, maxY: 3860, z: 0 },
+  centre: [2979, 3841, 0],
+  entrance: { tile: [2979, 3828, 0], inside: [2979, 3840, 0] },
   projectiles: {
     [MAGIC_PROJECTILE]: { style: "magic" },
     [SPECIAL_PROJECTILE]: { area: 0, landsAfter: SPECIAL_LANDING_TICKS },

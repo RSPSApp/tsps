@@ -289,9 +289,17 @@ function attachCombat(api) {
   );
 }
 
+const Banks = require("./Banks.Bosses");
+
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: "Crazy archaeologist",
+  restingStyle: "melee",
+  bank: Banks.EDGEVILLE,
+  // Ours: it stands in the open, so these are the ground the fight stays on, where to wait for it and the way up to it.
+  lair: { minX: 2962, maxX: 2992, minY: 3688, maxY: 3716, z: 0 },
+  centre: [2977, 3697, 0],
+  entrance: { tile: [2977, 3682, 0], inside: [2977, 3696, 0] },
   projectiles: {
     [BOOK_PROJECTILE]: { style: "ranged" },
     [SPECIAL_PROJECTILE]: { area: BLAST_RADIUS, landsAfter: SPECIAL_IMPACT_TICKS },

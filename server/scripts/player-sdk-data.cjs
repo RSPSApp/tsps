@@ -82,8 +82,13 @@ async function build() {
 
   // Each boss plugin's own `bossFight`, with its NPC and object ids as the names a client shows.
   const npcName = (npc) => (typeof npc === "string" ? npc : core.CacheDefinitions.getNpc(npc).name);
-  const way = (at) => at && { ...at, object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name };
   const tile = ([x, y, z]) => ({ x, y, z });
+  const way = (at) => at && {
+    ...at,
+    ...(at.object && { object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name }),
+    ...(at.tile && { tile: tile(at.tile) }),
+    ...(at.inside && { inside: tile(at.inside) }),
+  };
   const bossFights = Object.fromEntries(BOSS_FIGHTS.map((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
     ...(fight.minions && { minions: fight.minions.map(npcName) }),

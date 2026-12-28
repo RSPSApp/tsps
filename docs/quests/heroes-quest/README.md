@@ -42,10 +42,12 @@ No rsprox.net recording was decoded here.
   cannot reach the keyring from the side room. At stages 4 and 5 only, the kill supplies a
   stand-in candlestick if the killer owns none. A copy carried, worn or banked already counted.
   The check now also includes personal ground items, a grave, Death's Office and item retrieval.
-  When the killer has no keyring in their pack, equipment or bank, a Phoenix kill at stage 4 or 5
-  now leaves an ownerless keyring on Grip's tile for 199 ticks. Anyone can take it. Recording 138
+  When the killer has no keyring in their pack, equipment or bank, a Phoenix kill at any stage from
+  4 to completion now leaves an ownerless keyring on Grip's tile for 199 ticks. Anyone can take it. Recording 138
   shows the death at 587, the drop and stage change at 589 and removal at 593, without identifying
-  the picker. We apply the same drop to a finished Phoenix helper (Wiki Trivia, no public recording).
+  the picker. We apply the same drop at stage 5, at stage 6 (the armband is already in hand, and the
+  partner may still need the keyring) and to a finished Phoenix helper (Wiki Trivia). No public
+  recording shows those three. From stage 6 on the kill gives no candlestick and moves no stage.
   A Black Arm kill still leaves a private keyring. Grip's death sound 512 and loot tracker script
   7191 remain missing.
 

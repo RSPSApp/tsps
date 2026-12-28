@@ -55975,7 +55975,7 @@
             "searchHints": [
               "text:Heroes' Quest"
             ],
-            "verifiedCommit": "1795c76abbccd4435a4d14dff38402e9f5fe287b",
+            "verifiedCommit": "403163de94b441610901219bed33a76dece85313",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -56177,7 +56177,7 @@
                   "The Black Arm member's own side of the mansion, who takes the keyring, the keyring used on the treasure room's door, the chest, the hideout, and the feather without ice gloves: no public recording.",
                   "Whether the lava eel's waiting animation is the cast throughout: 41b shows it at t961, t963 and t967, among the player's own clicks.",
                   "The item-on-player hand-over itself remains open (138 t407-409 and t663-666). Ordinary trade remains available where allowed. No shared candlestick limit, so a pair can have the solo substitute plus both chest rewards.",
-                  "The t593 picker is unknown. Applying the same drop to a completed Phoenix helper follows Wiki Trivia with no public recording. The existing keyring inventory, equipment and bank check remains. Black Arm kills stay private. Loot tracker script 7191 at t589 is missing.",
+                  "The t593 picker is unknown. Applying the same drop at stages 5 and 6 is our inference, and to a completed Phoenix helper it follows Wiki Trivia, with no public recording of any of the three. The existing keyring inventory, equipment and bank check remains. Black Arm kills stay private. Loot tracker script 7191 at t589 is missing.",
                   "Solo exception: at stages 4 and 5 a Phoenix killer with no candlestick gets one. A personal ground copy, grave, Death's Office or retrieval storage also prevents replacement. Black Arm can take two from the chest."
                 ],
                 "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops including the public Phoenix keyring at 138 t589, oil slots and eel packets. The solo route remains available."

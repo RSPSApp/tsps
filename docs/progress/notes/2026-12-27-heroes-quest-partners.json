@@ -1,6 +1,6 @@
 {
   "item": "Quests/Heroes' Quest",
-  "note": "2026-12-27, branch fix/heroes-quest-partner-rsprox-parity: A Phoenix kill at stages 4, 5 or completion can leave Grip's keyring for anyone for 199 ticks. See docs/quests/heroes-quest/README.md, recording 138 ticks 587-593 and the paired and solo packet playthroughs. The item-on-player hand-over remains open. Ordinary trade and solo rewards are unchanged. Task statuses unchanged.",
+  "note": "2026-12-27, branch fix/heroes-quest-partner-rsprox-parity: A Phoenix kill at any stage from 4 to completion, stage 6 (armband in hand) included, can leave Grip's keyring for anyone for 199 ticks. See docs/quests/heroes-quest/README.md, recording 138 ticks 587-593 and the paired and solo packet playthroughs. The item-on-player hand-over remains open. Ordinary trade and solo rewards are unchanged. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/heroes-quest-playthrough.test.cjs"
   ]

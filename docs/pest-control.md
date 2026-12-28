@@ -47,7 +47,9 @@ one stage a click (rsprox.net recordings 4014, 4020, 4023, 4025, rev 237):
 - No hammer: "You'll need a hammer to make any repairs!" (click at recording 4020 tick 99). No logs:
   "You'll need some logs to make any repairs!" (click at recording 4014 tick 570). Nothing changes.
 - Open or Close on a destroyed gate: "It's been totally destroyed!", and the gate stays as
-  it is (clicks at recording 4025 ticks 251 and 257).
+  it is (clicks at recording 4025 ticks 251 and 257). At damage 2 (`_damaged_2`) the gate
+  cannot be moved either: "It's too damaged to be moved!" (4025 tick 264); only damage 0
+  and 1 gates open and close.
 - Ours: the refusals answer on arrival, as the repair does; the captures show them a tick
   after it.
 

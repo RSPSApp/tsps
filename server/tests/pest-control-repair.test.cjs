@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/pest-control-repair.test.cjs
 // Repairing a Pest Control barricade or gate as live does (rsprox captures 4014/4020/4023/4025,
 // docs/pest-control.md): the refusal lines, pest_repair with synth 1728, one log and one stage
-// per click, 5 Crafting XP and 8 activity; a destroyed gate's Open/Close says it is destroyed.
+// per click, 5 Crafting XP and 8 activity; a destroyed gate's Open/Close says it is destroyed,
+// and at damage 2 (rsprox-4025) it cannot be moved: "It's too damaged to be moved!".
 // Opened and destroyed gates and destroyed barricades let the player walk through, whatever their damage.
 "use strict";
 const assert = require("node:assert/strict");
@@ -144,6 +145,24 @@ test("each Repair click takes one log, plays pest_repair and synth 1728, and lif
   }
 });
 
+test("Open or Close on a gate at damage 2 says it is too damaged to be moved (rsprox-4025)", () => {
+  const { player, sent, match } = startMatch();
+  try {
+    const gate = structure(match, "gate");
+    gate.damage = gate.maxDamage - 1;
+    match.replaceStructure(gate);
+    for (const open of [false, true]) {
+      gate.open = open;
+      sent.length = 0;
+      assert.equal(match.handleObject(player, gate.object, 1), true, "handled, not left to a default door");
+      assert.equal(gate.open, open, "the gate does not move either way");
+      assert.deepEqual(messages(sent), ["It's too damaged to be moved!"]);
+    }
+  } finally {
+    if (!match.ended) match.finish(false, "test over");
+  }
+});
+
 test("Open or Close on a destroyed gate says it has been totally destroyed", () => {
   const { player, sent, match } = startMatch();
   try {
@@ -206,21 +225,25 @@ for (const side of ["west", "south", "east"]) {
       click();
       free(true, "open");
       click();
-      for (const amount of [1, 2]) {
-        damage(amount);
-        free(false, `shut at damage ${amount}`);
-        click();
-        free(true, `open at damage ${amount}`);
-        click();
-        free(false, `shut again at damage ${amount}`);
-      }
+      damage(1);
+      free(false, "shut at damage 1");
+      click();
+      free(true, "open at damage 1");
+      click();
+      free(false, "shut again at damage 1");
+      damage(2);
+      free(false, "shut at damage 2");
+      click();
+      free(false, "still shut at damage 2: too damaged to be moved");
       damage(3);
       free(true, "destroyed");
       for (const leaf of gate) repairOnce(match, player, leaf);
-      free(false, "shut, repaired from destroyed");
+      free(false, "shut at damage 2, repaired from destroyed");
       click();
+      free(false, "still shut at damage 2: too damaged to be moved");
       for (const leaf of gate) repairOnce(match, player, leaf);
-      free(true, "open, repaired");
+      click();
+      free(true, "open, repaired to damage 1");
       click();
       for (const leaf of gate) repairOnce(match, player, leaf);
       assert.equal(gate[0].object.getId(), gate[0].fullId);

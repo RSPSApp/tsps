@@ -87,7 +87,7 @@ class SdkReadSession {
     const scene = require("../mirror/ClientScene.PlayerSdk").clientScene(this.core, p);
     const me = scene.self;
     const level = (skill) => view.skills.get(skill.getIndex()) ?? { level: 0, max: 0 };
-    const attacker = scene.players.concat(scene.npcs).find((entry) => entry !== me && entry.faces === p);
+    const { attackerIndex } = scene;
     return {
       name: p.getDisplayName?.() ?? p.getUsername(), index: me.index,
       x: me.x, y: me.y, z: me.z,
@@ -97,9 +97,9 @@ class SdkReadSession {
       runEnergy: view.runEnergy, running: view.running === true, weightKg: view.weightKg ?? 0,
       specialEnergy: view.specialEnergy ?? null, specialActive: view.specialActive === true,
       skulled: (me.skull ?? -1) >= 0, autoRetaliate: (view.widgets.vars.varps[172] ?? 1) === 0,
-      inCombat: !!me.bar || !!me.faces || !!attacker,
+      inCombat: !!me.bar || !!me.faces || attackerIndex >= 0,
       targetIndex: me.faces?.getIndex?.() ?? -1,
-      attackerIndex: attacker?.index ?? -1,
+      attackerIndex,
       animation: me.anim?.id ?? null, // the animation its own update block last played
       area: this._area(p),
       busy: this._activity(p),

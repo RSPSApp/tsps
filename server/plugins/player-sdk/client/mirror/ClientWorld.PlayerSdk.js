@@ -13,13 +13,16 @@ const Scene = require("./Scene.PlayerSdk");
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
 /**
- * The locs on the tiles within `radius` of `center` (`{ x, y, z }`), by `x,y,z,layer`: the map's, then the loc frames over them.
+ * The locs on the tiles within `radius` of `center` (`{ x, y, z }`), one a layer: the map's, then the loc frames over them (a Map: read its values).
  * `region` is the palette scene the tiles are in (an instance, a deck), or null for the main world's map.
  */
 function locsAround(core, decoded, center, radius, region) {
   const { MapObjects, RegionManager } = core;
   const found = new Map();
-  const put = (x, y, z, type, id, face) => found.set(`${x},${y},${z},${Scene.layerOf(type)}`, { id, x, y, z, type, face });
+  // A number, not text: hundreds of players read thousands of tiles a tick.
+  const span = 2 * radius + 1;
+  const keyOf = (x, y, type) => ((x - center.x + radius) * span + (y - center.y + radius)) * 4 + Scene.layerOf(type);
+  const put = (x, y, z, type, id, face) => found.set(keyOf(x, y, type), { id, x, y, z, type, face });
   if (!region) {
     for (let x = center.x - radius; x <= center.x + radius; x += 64 - (x & 63)) {
       for (let y = center.y - radius; y <= center.y + radius; y += 64 - (y & 63)) RegionManager?.loadMapFiles?.(x, y, false);
@@ -37,8 +40,9 @@ function locsAround(core, decoded, center, radius, region) {
       }
     }
   }
-  for (const [key, loc] of decoded.locs) {
+  for (const loc of decoded.locs.values()) {
     if (loc.z !== center.z || Math.abs(loc.x - center.x) > radius || Math.abs(loc.y - center.y) > radius) continue;
+    const key = keyOf(loc.x, loc.y, loc.shape);
     if (loc.id < 0) found.delete(key);
     else found.set(key, { id: loc.id, x: loc.x, y: loc.y, z: loc.z, type: loc.shape, face: loc.rotation, sent: true });
   }

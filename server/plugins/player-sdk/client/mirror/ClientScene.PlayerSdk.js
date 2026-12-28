@@ -134,6 +134,14 @@ function facedBy(core, decoded, raw) {
   return (kind === "player" ? decoded.players : decoded.npcs).has(index) ? actorOf(core, kind, index) : null;
 }
 
+/** The index of whoever in view faces the client itself (players first), or -1. */
+function facingSelf(decoded) {
+  const self = decoded.localIndex + PLAYER_INTERACTION_OFFSET;
+  for (const record of decoded.players.values()) if (record.faces === self && record.index !== decoded.localIndex) return record.index;
+  for (const record of decoded.npcs.values()) if (record.faces === self) return record.index;
+  return -1;
+}
+
 /** Everyone the client has in view, `self` first among the players. */
 function inView(core, decoded, own, self, now, clock) {
   const entry = (record) => Object.assign(entryOf(core, record, now, clock), { faces: facedBy(core, decoded, record.faces) });
@@ -178,6 +186,7 @@ function clientScene(core, observer) {
     tick, self, steps: steps.get(observer) ?? [],
     get players() { return seen().players; },
     get npcs() { return seen().npcs; },
+    get attackerIndex() { return facingSelf(decoded); },
     of: (actor) => (self && actor === self.actor ? self : seen().byActor.get(actor) ?? null),
   };
   cache.set(observer, { tick, decoded, syncs: decoded.syncs, scene });

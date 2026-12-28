@@ -35,3 +35,20 @@ test("who the client faces is the entry in view", async (t) => {
   assert.equal(scene.self.faces, target);
   assert.equal({ ...scene.self }.faces, target, "a copy of the entry has it too");
 });
+
+test("the player's own state says who attacks it without working out everyone in view", async (t) => {
+  const { core, player, sdk, ticks } = await scenario(t, { at: [3222, 3218] });
+  await ticks(2);
+  const list = core.World.getNpcs();
+  const { get } = list;
+  let looked = 0;
+  list.get = function counted(index) { looked++; return get.call(this, index); };
+  t.after(() => { delete list.get; });
+  assert.deepEqual([sdk.client.read.getPlayer().attackerIndex, looked], [-1, 0]);
+  const npc = clientScene(core, player).npcs[0].actor;
+  npc.setMobileInteraction(player);
+  await ticks(1);
+  const me = sdk.client.read.getPlayer();
+  assert.equal(me.attackerIndex, npc.getIndex());
+  assert.equal(me.inCombat, true);
+});

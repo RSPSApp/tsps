@@ -523,7 +523,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   outfit sets varbit 11757 so Relic unlock works, including on login. Removing the hall while
   the Trailblazer rug is built is refused
   (688 tick 3093). A filled pedestal, banner stand or outfit stand must be emptied before
-  the piece or the room can be removed. Spin-globe and statue Inspect are still unbuilt.
+  the piece or the room can be removed. Inspect on the two statues and the Trailblazer globe shows live's box, and
+  Spin-globe turns the globe with "Oh... It spins!" (rsprox 229/701 ticks 248, 542, 640 and 852).
 - **Trophies:** the head and fishing spaces take teak/mahogany/gilded and oak/teak/mahogany
   displays (upgrades keep the trophy). Combat room and achievement gallery have no head stand;
   stuffed heads go on the skill hall Head trophy space displays (loc 56110 teak, Trophies op).
@@ -1500,7 +1501,6 @@ currently allowed. Manual play confirmed the swarm.
 
 ## Not done yet
 
-- League hall Spin-globe and statue Inspect.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
   mahogany values).
 

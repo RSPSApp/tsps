@@ -576,9 +576,9 @@
         {"sound":2462},
         {"wait":1},
         {"anim":"LAND"},
-        {"tele":[3033,3390,0]}
+        {"tele":[3033,3391,0]}
       ],
-      "note": "rsprox capture 349 (rev 230): leap 2586 with synth 2462, landing 2588 the tick after"
+      "note": "rsprox captures 349 (rev 230) and 4001 (rev 237): leap 2586 with synth 2462, landing 2588 the tick after, two tiles out from where the player stood"
     },
     {
       "name": "Falador (jump down)",
@@ -590,9 +590,9 @@
         {"sound":2462},
         {"wait":1},
         {"anim":"LAND"},
-        {"tele":[3032,3388,0]}
+        {"tele":[3032,3387,0]}
       ],
-      "note": "rsprox capture 349 (rev 230): leap 2586 with synth 2462, landing 2588 the tick after"
+      "note": "rsprox captures 349 (rev 230) and 4001 (rev 237): leap 2586 with synth 2462, landing 2588 the tick after, two tiles out from where the player stood"
     },
     {
       "name": "Yanille (jump down)",

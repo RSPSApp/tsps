@@ -416,6 +416,24 @@ test('a challenge won, tick by tick: the lines and the dark at 5, outside at 8, 
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+for (const [number, before, after, attributes = {}] of [
+  [1, [], ["TzHaar-Ket-Rak's Speed-Trialist"]],
+  [2, ['Facing Jad Head-on III'], ['The II Jad Challenge']],
+  [3, ["Supplies? Who Needs 'em?"], ["TzHaar-Ket-Rak's Speed-Chaser"]],
+  [6, ["It Wasn't a Fluke"], ['The VI Jad Challenge'], { 'tzhaar-ket-rak:last-completed': 5 }],
+]) {
+  test(`challenge ${number} won: the tasks for how it was fought before its lines, those for the completion and its time after (rsprox 237/01141 t12916, 237/01161 t23735)`, (t) => {
+    const f = h.actor(t, { items: [], at: [...OUTSIDE, 0], attributes: { ...attributes, 'inferno:completions': 1, [`tzhaar-ket-rak:challenge-${number - 1}-completions`]: 1 } });
+    const challenge = Challenge.start(f.player, number);
+    for (let i = 0; i < 30 && challenge.jads.length === 0; i++) h.tick(f);
+    for (const { npc } of challenge.jads) npc.setHitpoints(0);
+    h.ticks(f, 9);
+    const lines = f.messages.map((m) => m.text).filter((text) => /combat task|completion count|Challenge duration/.test(text))
+      .map((text) => (/completion count/.test(text) ? 'count' : /duration/.test(text) ? 'duration' : /<col=\w+>(.*?)<\/col>/.exec(text)[1]));
+    assert.deepEqual(lines, [...before, 'count', 'duration', ...after]);
+  });
+}
+
 for (const when of [2, 6, 9]) {
   test(`a logout ${when} ticks after the last Jad's death: the win and its TokKul once, nothing left dark or held`, async (t) => {
     const f = await win(t);

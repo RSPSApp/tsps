@@ -51,14 +51,14 @@ function bestTimes(player) {
   return times && typeof times === "object" ? { ...times } : {};
 }
 
-/** The tasks a completion meets (Wiki task list; times in game ticks). */
-function tasksFor(player, challenge) {
+/**
+ * The tasks a completion meets for how it was fought (Wiki task list), told before the challenge's own lines: all 11
+ * recorded (rsprox 227/00550 ticks 24605-27068, 237/01141 tick 12916, 237/01151 tick 451, 237/01161 tick 23735).
+ */
+function fightTasks(player, challenge) {
   const { ca } = Common.data;
   const n = String(challenge.number);
   const tasks = [];
-  if (ca.killCount[n]) tasks.push(ca.killCount[n]);
-  const speed = ca.speed[n];
-  if (speed && challenge.elapsedTicks() * SECONDS_PER_TICK < speed[1]) tasks.push(speed[0]);
   if (ca.meleeOnly[n] && !challenge.nonMelee) tasks.push(ca.meleeOnly[n]);
   if (ca.emptyInventory[n] && challenge.emptyInventory) tasks.push(ca.emptyInventory[n]);
   if (ca.multiStyle[n]) {
@@ -74,11 +74,22 @@ function tasksFor(player, challenge) {
   return tasks;
 }
 
+/** Those for the completion and its time (in game ticks), told after the lines: all 18 recorded (227/00091, 237/01161 tick 23258). */
+function completionTasks(challenge) {
+  const { ca } = Common.data;
+  const n = String(challenge.number);
+  const tasks = [];
+  if (ca.killCount[n]) tasks.push(ca.killCount[n]);
+  const speed = ca.speed[n];
+  if (speed && challenge.elapsedTicks() * SECONDS_PER_TICK < speed[1]) tasks.push(speed[0]);
+  return tasks;
+}
+
 /** The last Jad down: the completion counted, its lines kept for `announce` and the reward for the way out. */
 function lastJadDown(player, challenge) {
   const { api, data } = Common;
   const number = challenge.number;
-  const tasks = tasksFor(player, challenge);
+  const tasks = { fight: fightTasks(player, challenge), completion: completionTasks(challenge) };
   const firstSixth = number === Common.SIX && player.getAttribute(Common.PET_UNLOCK_ATTRIBUTE) !== true;
   const count = Common.completions(player, number) + 1;
   player.setAttribute(Common.completionsAttribute(number), count);
@@ -124,20 +135,29 @@ function lastJadDown(player, challenge) {
 /** The completion told: its lines, the counts' varps and the tasks it meets. */
 function announce(player, challenge) {
   const { result } = challenge;
+  tellTasks(player, result.tasks.fight);
   sendCounts(player);
   for (const line of result.lines) player.sendMessage(line);
   // Busy from here until his talk outside is over (rsprox 237/01151 ticks 451-461).
   Common.setBusy(player, true);
   Common.refreshInterface(player);
-  // After the challenge's own lines.
   completeTasks(player, challenge);
 }
 
-/** The win's Combat Achievements and league task, once: with its lines, or before the save of a server stop ahead of them. */
+/** Each is told once. */
+function tellTasks(player, tasks) {
+  for (const task of tasks.splice(0)) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
+}
+
+/**
+ * What is still to be told of the win's Combat Achievements and its league task: after its lines, or all of it before the
+ * save of a server stop ahead of them.
+ */
 function completeTasks(player, { number, result }) {
-  if (result.tasksDone) return;
-  result.tasksDone = true;
-  for (const task of result.tasks) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
+  tellTasks(player, result.tasks.fight);
+  tellTasks(player, result.tasks.completion);
+  if (result.leagueTaskTold) return;
+  result.leagueTaskTold = true;
   // `tzhaar-ket-rak:challenge-completed` { player, number }: 1-6 (a league's "Complete TzHaar-Ket-Rak's first challenge").
   Common.api.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player, number });
 }
@@ -274,4 +294,4 @@ function attach(api) {
   api.onCustomEvent("persistence:window-items", savedUnpaid);
 }
 
-module.exports = { attach, lastJadDown, announce, completeTasks, completed, failed, owed, refused, tasksFor, give };
+module.exports = { attach, lastJadDown, announce, completeTasks, completed, failed, owed, refused, fightTasks, completionTasks, give };

@@ -666,6 +666,7 @@ test('a failure with kills: how many fell, and the TokKul of the challenge with 
   assert.deepEqual(said(), []);
 });
 
+const tasksFor = (player, challenge) => [...Rewards.fightTasks(player, challenge), ...Rewards.completionTasks(challenge)];
 test('Combat Achievements: kill counts, speed, melee only, empty inventory, one style a Jad, back to back', () => {
   const player = fakePlayer({ zuk: true });
   const make = (number, elapsedTicks) => {
@@ -674,29 +675,29 @@ test('Combat Achievements: kill counts, speed, melee only, empty inventory, one 
     challenge.destroy();
     return challenge;
   };
-  assert.deepEqual(Rewards.tasksFor(player, make(1, 74)), ["TzHaar-Ket-Rak's Speed-Trialist"], '44.4 s');
-  assert.deepEqual(Rewards.tasksFor(player, make(1, 75)), [], '45 s is not less than 45');
+  assert.deepEqual(tasksFor(player, make(1, 74)), ["TzHaar-Ket-Rak's Speed-Trialist"], '44.4 s');
+  assert.deepEqual(tasksFor(player, make(1, 75)), [], '45 s is not less than 45');
 
   const second = make(2, 999);
-  assert.deepEqual(Rewards.tasksFor(player, second), ['The II Jad Challenge', 'Facing Jad Head-on III']);
+  assert.deepEqual(tasksFor(player, second), ['Facing Jad Head-on III', 'The II Jad Challenge']);
   second.nonMelee = true;
-  assert.deepEqual(Rewards.tasksFor(player, second), ['The II Jad Challenge']);
+  assert.deepEqual(tasksFor(player, second), ['The II Jad Challenge']);
 
   const third = make(3, 299);
   third.nonMelee = true;
   const jads = [{}, {}, {}];
   ['MELEE', 'RANGED', 'MAGIC'].forEach((style, i) => third.styles.set(jads[i], new Set([style])));
-  assert.deepEqual(Rewards.tasksFor(player, third).sort(), ["Multi-Style Specialist", "Supplies? Who Needs 'em?", "TzHaar-Ket-Rak's Speed-Chaser"].sort());
+  assert.deepEqual(tasksFor(player, third).sort(), ["Multi-Style Specialist", "Supplies? Who Needs 'em?", "TzHaar-Ket-Rak's Speed-Chaser"].sort());
   third.styles.get(jads[0]).add('RANGED');
   third.emptyInventory = false;
-  assert.deepEqual(Rewards.tasksFor(player, third), ["TzHaar-Ket-Rak's Speed-Chaser"]);
+  assert.deepEqual(tasksFor(player, third), ["TzHaar-Ket-Rak's Speed-Chaser"]);
 
   const sixth = make(6, 9999);
   sixth.nonMelee = true;
   player.attributes[Common.LAST_COMPLETED_ATTRIBUTE] = 5;
-  assert.deepEqual(Rewards.tasksFor(player, sixth), ['The VI Jad Challenge', "It Wasn't a Fluke"]);
+  assert.deepEqual(tasksFor(player, sixth), ["It Wasn't a Fluke", 'The VI Jad Challenge']);
   Rewards.failed(player, sixth, { logout: true });
-  assert.deepEqual(Rewards.tasksFor(player, sixth), ['The VI Jad Challenge'], 'a failure in between breaks it');
+  assert.deepEqual(tasksFor(player, sixth), ['The VI Jad Challenge'], 'a failure in between breaks it');
 });
 
 test('damage dealt is recorded by style, per Jad; an item picked up spoils the empty inventory', () => {

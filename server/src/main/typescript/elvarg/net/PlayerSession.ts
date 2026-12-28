@@ -380,7 +380,7 @@ export class PlayerSession {
    * next area change; the area track sent again from its start (the volume restart) runs anew (`sentTrackEnd`).
    */
   public noteSongSent(track: number, fades?: SongFades): void {
-    this.sentSongEndsAt = this.sentTrackEnd(track, fades);
+    this.sentSongEndsAt = track === Music.SILENCE_TRACK ? -1 : this.sentTrackEnd(track, fades); // silence has no length
     this.jingleEndsAt = -1;
     this.lastSongSent = track;
     this.noteSent(track);

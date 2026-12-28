@@ -76,11 +76,8 @@ const STUMP_REGROWN = "You are too late - the tree has already regrown.";
 /** settings_farming_dig_disable_warning: All Settings "Warning on digging up a farming patch" off. */
 const DIG_WARNING_DISABLED_VARBIT = 17797;
 const COMPOST_NAMES = ["", "compost", "supercompost", "ultracompost"];
-/**
- * Wiki (Sulphurous fertiliser, re-added 3 June 2026): a vine patch treated with it yields 20% more grapes. Ours: as 20% more
- * picks, each life spent 1/1.2 as often, so a pick is still one grape for one blessing and its XP.
- */
-const SULPHUROUS_YIELD = 1.2;
+/** Farming XP for each bucket of sulphurous fertiliser on a vine (rsprox 4223 rev 238, world 367, ticks 2227, 2455, 2480). */
+const SULPHUROUS_XP = 22;
 /** The vine's lines ask for saltpetre and a trowel together (rsprox 4223 rev 238, world 367, tick 2113). */
 const VINE_NEEDS_SALTPETRE = "You can treat the patch by digging saltpetre into it with<br>a trowel.";
 const RENDERED = new WeakMap();
@@ -525,7 +522,9 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
     if (state.weeds) { player.sendMessage("This patch needs weeding first."); return; }
     if (!crop) { player.sendMessage("That cannot be planted in this patch."); return; }
     if (crop.type !== patch.type) {
-        player.sendMessage(`You can only plant ${crop.sapling ? saplingNoun(crop) : seedNoun(crop)}s in ${article(PATCH_NOUNS[crop.type] ?? "patch")}.`); return;
+        // Wiki (Grape seed, Changes, 31 October 2019) quotes live's grape seed line with "a vine patch", not the grapevine noun.
+        const noun = crop.type === "GRAPES" ? "vine patch" : PATCH_NOUNS[crop.type] ?? "patch";
+        player.sendMessage(`You can only plant ${crop.sapling ? saplingNoun(crop) : seedNoun(crop)}s in ${article(noun)}.`); return;
     }
     if (patch === TROLL_HERB_PATCH && crop.key === "GOUTWEED") { player.sendMessage("Regular goutweed cannot grow in this patch."); return; }
     if (!hasLevel(player, crop.level, "plant", `You need level ${crop.level} Farming to plant that.`)) return;
@@ -977,8 +976,8 @@ function saveLifeChance(player, patch, crop, level, attas) {
     const diary = crop.type !== "HERB" ? 0 : patch.x === 2813 && patch.y === 3463
         ? vars.getVarbit(4478) ? 25 : vars.getVarbit(4477) ? 17 : vars.getVarbit(4476) ? 10 : 0
         : [1738, 1238].includes(patch.x) && vars.getVarbit(7927) ? 10 : 0;
-    const chance = Model.saveLifeChance(crop, level, hasTool(player, "Magic secateurs"), cape, diary, attas);
-    return crop.type === "GRAPES" && stateFor(player, patch).sulphurous ? 1 - (1 - chance) / SULPHUROUS_YIELD : chance;
+    const sulphurous = crop.type === "GRAPES" && stateFor(player, patch).sulphurous === true;
+    return Model.saveLifeChance(crop, level, hasTool(player, "Magic secateurs"), cape, diary, attas, sulphurous);
 }
 function dig(player, patch) {
     const state = stateFor(player, patch);
@@ -1058,10 +1057,11 @@ function vineInspectLine(state) {
     return `This is a grapevine patch. ${growth}${fertiliser}<br>These patches are automatically protected.`;
 }
 /**
- * Saltpetre dug into an empty vine patch, by its Dig option or the saltpetre used on it (rsprox 4223 rev 238, world 367,
- * ticks 2176-2183 and 2462-2464): the trowel digs with its sound as the player arrives, and five ticks later the saltpetre
- * is gone and the patch treated, with no line or XP. Without a trowel the patch shows how in a box with both (tick 2113;
- * ours: the same box without saltpetre).
+ * Saltpetre dug into an empty vine patch by its Dig option (rsprox 4223 rev 238, world 367: ticks 2176-2183 walking up,
+ * 2462-2469 already standing there), or by analogy the saltpetre used on it: the trowel digs with its sound two ticks after
+ * the click (after arriving when walking), and seven ticks after it the saltpetre is gone and the patch treated, with no
+ * line or XP. Both are queued at the click, so a logout still completes them. Without a trowel the patch shows how in a
+ * box with both on the click (tick 2113; ours: the same box without saltpetre).
  */
 function digSaltpetre(player, patch) {
     const state = stateFor(player, patch);
@@ -1071,10 +1071,14 @@ function digSaltpetre(player, patch) {
             .add(new core.DoubleItemStatementDialogue(0, Data.itemId("Gardening trowel"), saltpetre, VINE_NEEDS_SALTPETRE)));
         return;
     }
-    animate(player, ANIM.TROWEL_DIG);
-    sound(player, SOUND.SALTPETRE);
-    after(player, 5, () => {
-        if (stateFor(player, patch) !== state || state.crop || state.compost || !player.getInventory().contains(saltpetre)) return;
+    const untreated = () => stateFor(player, patch) === state && !state.crop && !state.compost;
+    after(player, 2, () => {
+        if (!untreated()) return;
+        animate(player, ANIM.TROWEL_DIG);
+        sound(player, SOUND.SALTPETRE);
+    });
+    after(player, 7, () => {
+        if (!untreated() || !player.getInventory().contains(saltpetre)) return;
         player.getInventory().deleteNumber(saltpetre, 1);
         state.compost = 1;
         syncPatch(player, patch);
@@ -1082,8 +1086,8 @@ function digSaltpetre(player, patch) {
 }
 /**
  * Sulphurous fertiliser on a vine patch, empty, treated or growing (rsprox 4223 rev 238, world 367, ticks 2225-2227,
- * 2451-2455, 2478-2480): poured with compost's animation and sound, and two ticks later the bucket is empty and the patch
- * named, with no XP. A second bucket is refused on the click (tick 2355).
+ * 2451-2455, 2478-2480): poured with compost's animation and sound, and two ticks later the bucket is empty, the patch
+ * named and 22 Farming XP given. A second bucket is refused on the click (tick 2355).
  */
 function pourFertiliser(player, patch, id) {
     const state = stateFor(player, patch);
@@ -1094,6 +1098,7 @@ function pourFertiliser(player, patch, id) {
         if (stateFor(player, patch) !== state || state.sulphurous || !useTreatmentItem(player, patch, id, "Bucket", "sulphurous-fertiliser")) return;
         state.sulphurous = true;
         player.sendMessage(`You treat the ${patchNoun(patch)} with sulphurous fertiliser.`);
+        award(player, SULPHUROUS_XP, patch);
     });
 }
 function fillPlantPot(player, patch, state, id) {

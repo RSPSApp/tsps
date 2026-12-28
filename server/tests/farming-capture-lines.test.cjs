@@ -563,7 +563,7 @@ test("Otto's Farming tasks as recorded: the varbits and the line as the seed tak
 // The Hosidius Vinery: rsprox 4223 (rev 238, world 367).
 const fertiliser = () => core.ItemIdentifiers.SULPHUROUS_FERTILISER_3;
 const VINE_PROTECTED = '<br>These patches are automatically protected.';
-test('Dig on an empty vine shows the saltpetre box without a trowel, and with one digs it in five ticks later (t2113, t2176-2186)', t => {
+test('Dig on an empty vine shows the saltpetre box without a trowel, and with one digs two ticks after the click, the patch treated seven after (t2113, t2462-2469)', t => {
     const f = fixture(t, 'GRAPES', ['Saltpetre']);
     f.click('Dig');
     const box = f.player.getDialogueManager().getCurrent();
@@ -573,14 +573,38 @@ test('Dig on an empty vine shows the saltpetre box without a trowel, and with on
     assert.deepEqual([f.anims, f.state.compost], [[], 0]);
     f.player.getInventory().add(new core.Item(Data.itemId('Gardening trowel')), false);
     f.click('Dig');
-    assert.deepEqual([f.anims, f.sounds], [[2272], [2433]]);
-    ticks(4);
-    assert.deepEqual([f.state.compost, f.player.getInventory().getAmount(Data.itemId('Saltpetre'))], [0, 1]);
+    const saltpetre = () => f.player.getInventory().getAmount(Data.itemId('Saltpetre'));
+    assert.deepEqual([f.anims, f.sounds], [[], []], 'nothing on the click (t2462)');
     ticks(1);
-    assert.deepEqual([f.state.compost, f.player.getInventory().getAmount(Data.itemId('Saltpetre'))], [1, 0]);
+    assert.deepEqual([f.anims, f.sounds], [[], []]);
+    ticks(1);
+    assert.deepEqual([f.anims, f.sounds], [[2272], [2433]], 'the trowel two ticks after the click (t2464)');
+    ticks(4);
+    assert.deepEqual([f.state.compost, saltpetre()], [0, 1]);
+    ticks(1);
+    assert.deepEqual([f.state.compost, saltpetre()], [1, 0], 'treated seven ticks after the click (t2469)');
     f.click('Inspect');
     assert.deepEqual(f.said.filter(([channel]) => channel === 'game'),
         [['game', `This is a grapevine patch. The patch has been treated with saltpetre.${VINE_PROTECTED}`]]);
+});
+
+test('saltpetre used on an empty vine digs on the same ticks as Dig (by analogy with t2462-2469)', t => {
+    const f = fixture(t, 'GRAPES', ['Saltpetre', 'Gardening trowel']);
+    f.use('Saltpetre');
+    assert.deepEqual(f.anims, []);
+    ticks(2);
+    assert.deepEqual([f.anims, f.sounds], [[2272], [2433]]);
+    ticks(4);
+    assert.equal(f.state.compost, 0);
+    ticks(1);
+    assert.deepEqual([f.state.compost, f.player.getInventory().getAmount(Data.itemId('Saltpetre'))], [1, 0]);
+});
+
+test('a grape seed on another patch is for "a vine patch", as the Wiki quotes live (Grape seed, Changes, 31 October 2019)', t => {
+    const f = fixture(t, 'HERB', ['Seed dibber', 'Grape seed']);
+    f.use('Grape seed');
+    assert.deepEqual(f.said, [['game', 'You can only plant grape seeds in a vine patch.']]);
+    assert.equal(f.player.getInventory().getAmount(Data.itemId('Grape seed')), 1);
 });
 
 test('a grape seed is planted in "the grapevine patch" (t2212-2215)', t => {
@@ -592,40 +616,56 @@ test('a grape seed is planted in "the grapevine patch" (t2212-2215)', t => {
     assert.deepEqual(f.said, [['spam', 'You plant a grape seed in the grapevine patch.']]);
 });
 
-test('sulphurous fertiliser is poured like compost, named two ticks later and refused a second time (t2225-2230, t2355)', t => {
+test('sulphurous fertiliser is poured like compost, named with 22 Farming XP two ticks later and refused a second time (t2225-2230, t2355)', t => {
     const f = fixture(t, 'GRAPES');
+    const xp = [];
+    t.mock.method(f.player.getSkillManager(), 'addExperiences', (skill, amount) => xp.push([skill, amount]));
     for (let i = 0; i < 2; i++) f.player.getInventory().add(new core.Item(fertiliser()), false);
     Object.assign(f.state, { compost: 1, crop: 'GRAPE', stage: 1, status: 'growing' });
     f.use(fertiliser());
     assert.deepEqual([f.anims, f.sounds], [[2283], [2427]]);
     ticks(1);
-    assert.equal(f.state.sulphurous, undefined);
+    assert.deepEqual([f.state.sulphurous, xp], [undefined, []]);
     ticks(1);
     const held = id => f.player.getInventory().getAmount(id);
     assert.deepEqual([f.state.sulphurous, held(fertiliser()), held(Data.itemId('Bucket'))], [true, 1, 1]);
+    assert.deepEqual(xp, [[core.Skill.FARMING, 22]], 'update_stat_v2 farming +22 with the line (t2227)');
     f.use(fertiliser());
     ticks(2);
     f.click('Inspect');
     assert.deepEqual(f.said, [['game', 'You treat the grapevine patch with sulphurous fertiliser.'],
         ['game', 'This grapevine patch has already been treated with sulphurous fertiliser.'],
         ['game', `This is a grapevine patch. The patch has something growing in it. The soil has been treated with sulphurous fertiliser.${VINE_PROTECTED}`]]);
-    assert.deepEqual([f.anims, held(fertiliser())], [[2283], 1]);
+    assert.deepEqual([f.anims, held(fertiliser()), xp.length], [[2283], 1, 1]);
 });
 
-test('an untreated empty vine takes the fertiliser too, and says so with the patch empty (t2478-2487)', t => {
+test('an untreated empty vine takes the fertiliser too, with its 22 XP, and says so with the patch empty (t2478-2487)', t => {
     const f = fixture(t, 'GRAPES');
+    const xp = [];
+    t.mock.method(f.player.getSkillManager(), 'addExperiences', (skill, amount) => xp.push(amount));
     f.player.getInventory().add(new core.Item(fertiliser()), false);
     f.use(fertiliser());
     ticks(2);
     f.click('Inspect');
-    assert.deepEqual([f.state.compost, f.said.at(-1)], [0,
+    assert.deepEqual([f.state.compost, xp, f.said.at(-1)], [0, [22],
         ['game', `This is a grapevine patch. The patch is empty. The soil has been treated with sulphurous fertiliser.${VINE_PROTECTED}`]]);
 });
 
-test('a fertilised vine keeps a pick\'s life on a roll that ends an untreated vine (Wiki: 20% more grapes)', t => {
+test('sulphurous fertiliser multiplies only a vine\'s upper chance-to-save value by 1.2, floored after the boosts (Wiki: Grape seed charts)', () => {
+    const grape = Data.CROPS.get('GRAPE');
+    const fertilised = (level, secateurs = false, attas = false) => Model.saveLifeChance(grape, level, secateurs, false, 0, attas, true);
+    // Our upper value 180 becomes 216; with secateurs and Attas, floor(floor(198 * 1.05) * 1.2) = 248.
+    assert.deepEqual([Model.saveLifeChance(grape, 99), fertilised(99)], [181 / 256, 217 / 256]);
+    assert.equal(fertilised(99, true, true), 249 / 256);
+    // The lower value -50 is unchanged: level 36 interpolates (-50 * 63 + 216 * 35) / 98 = 45.
+    assert.deepEqual([Model.saveLifeChance(grape, 36), fertilised(36)], [33 / 256, 46 / 256]);
+    assert.equal(Model.saveLifeChance(Data.CROPS.get('RANARR'), 99, false, false, 0, false, true), 81 / 256, 'only a vine');
+});
+
+test('a fertilised vine keeps a pick\'s life on a roll that ends an untreated vine', t => {
     const crop = Data.CROPS.get('GRAPE');
-    const untreated = Model.saveLifeChance(crop, 99);
-    const roll = (untreated + 1 - (1 - untreated) / 1.2) / 2;
+    // Between the untreated 181/256 and the fertilised 217/256 at level 99.
+    const roll = 200 / 256;
     for (const sulphurous of [false, true]) {
         const f = fixture(t, 'GRAPES');
         Object.assign(f.state, { compost: 1, crop: crop.key, stage: crop.stages, status: 'grown', checked: true, lives: 1,

@@ -80,7 +80,10 @@ test("the diary's pages start where recording 227/910508's do", async (t) => {
   const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [BURNT_DIARY_5] });
   const pages = await readAllPages(f);
   assertLivePageStarts(pages);
-  assert.ok(pages[5].includes("married the king's daughter."), "day 93 ends with the king's daughter");
+  // Not married to Brand: "marry the daughter of the king!" takes two lines, so the last sentence wraps before "daughter.".
+  assert.deepEqual(pages[5].slice(0, 8), ["an adventurer had recently", "made peace, by promising to", "marry the daughter of the",
+    "king! Why does this always", "happen to us? If we'd just", "been a little earlier, I could", "have married the king's",
+    "daughter."], "day 93 ends with the king's daughter");
 });
 
 test("married to Brand, day 93 reads the son of the king but still the king's daughter, page for page as live", async (t) => {

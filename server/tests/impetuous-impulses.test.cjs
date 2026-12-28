@@ -489,6 +489,7 @@ test("Elnock equipment exchanges require and consume all three jar stacks", () =
     const items = Object.fromEntries(payment.map(([id, amount]) => [id, amount + 1]));
     const p = player({ items });
     assert.equal(plugin._test.trade(p, key), true);
+    assert.ok(!p.packets.some(([name, id]) => name === "sendSoundEffect" && id === 2266), `${key}: no synth 2266 (only the recorded jars trade has one)`);
     for (const [id] of payment) assert.equal(p.getInventory().getAmount(id), 1, "exact payment leaves each surplus");
     assert.equal(p.getInventory().getAmount(reward), 1);
     assert.equal(plugin._test.trade(p, key), false, "remaining surplus cannot buy another reward");

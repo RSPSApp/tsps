@@ -23,7 +23,9 @@ player's hand *is* the step. For each step it resolves:
   `Catalogue.matchesTrailItem` asks `ornament-kits:plain-form` for that plain id, so Rune
   crossbow (or) counts for a listed Rune crossbow and Dagon'hai hat (or) for Dagon'hai hat,
   while an exact item list still rejects another item of the same clue item group (a Guthix stole
-  does not count for Zamorak's);
+  does not count for Zamorak's). The blue mystic (or) pieces (Wiki: STASH, "other variants cannot
+  be used") and the Imbued ancient cape (Zarosian, not Zamorak's) never count as their plain
+  items;
 - the challenge, if any: its question and answer come from the same `cluehelper_challenge_question`
   row, and its "Challenge scroll (<tier>)" item points back at the step's row;
 - the emote slot and the STASH loc;

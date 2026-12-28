@@ -50,4 +50,22 @@ test("clue items match a listed plain item through the ornamented form, without 
   assert.equal(Falo.isAnswer(song, 26486), true, "Falo accepts Rune crossbow (or)");
   const commonSong = { answer: { anyOf: zamorak } };
   assert.equal(Falo.isAnswer(commonSong, 10472), false, "Falo rejects a Guthix stole for Zamorak's items");
+
+  // Wiki (STASH): the blue mystic (or) pieces cannot be used instead of the plain pieces.
+  const api = PM.createApi("CatalogueTest");
+  const viaCatalogue = (itemId) => Catalogue.plainFormOf(api, itemId);
+  for (const [orId, plainId, name] of [
+    [26531, plainOf(26531), "Mystic hat (or)"],
+    [26533, plainOf(26533), "Mystic robe top (or)"],
+    [26535, plainOf(26535), "Mystic robe bottom (or)"],
+    [26537, plainOf(26537), "Mystic gloves (or)"],
+  ]) {
+    assert.notEqual(plainId, null, `${name} has a plain form in the ornament table`);
+    assert.equal(viaCatalogue(orId), null, `${name} is excluded from clue matching`);
+    assert.equal(Catalogue.matchesTrailItem(core, orId, { anyOf: [plainId] }, viaCatalogue), false, `${name} does not count as its plain piece`);
+  }
+  // Wiki (Imbued ancient cape): Zarosian, not an imbued Zamorak cape.
+  assert.equal(viaCatalogue(34633), null, "Imbued ancient cape is excluded from clue matching");
+  assert.equal(Catalogue.matchesTrailItem(core, 34633, { anyOf: [21791, 21793, 21795] }, viaCatalogue), false, "Imbued ancient cape does not count for a god's imbued cape");
+  assert.equal(Falo.isAnswer({ answer: { anyOf: [21791, 21793, 21795] } }, 34633), false, "Falo refuses the Imbued ancient cape");
 });

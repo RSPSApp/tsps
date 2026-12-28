@@ -245,8 +245,16 @@ function matchesTrailItem(core, itemId, requirement, plainOf = null) {
   return ids.some((id) => groupOf(id) != null && groupOf(id) === requirement.group);
 }
 
+/**
+ * Variants that do NOT count as their plain item for clues. Wiki (STASH): the four blue mystic (or) pieces
+ * "other variants cannot be used". Wiki (Imbued ancient cape): it is Zarosian, not an imbued Zamorak cape,
+ * although the ornament table builds it from any god's imbued cape.
+ */
+const NO_PLAIN_FORM_TRAIL_ITEMS = new Set([26531, 26533, 26535, 26537, 34633]);
+
 /** The plain item an ornamented or recoloured item came from (`ornament-kits:plain-form`), or null. */
 function plainFormOf(api, itemId) {
+  if (NO_PLAIN_FORM_TRAIL_ITEMS.has(Number(itemId))) return null;
   const query = { itemId, plainId: null };
   api?.emitCustomEvent?.("ornament-kits:plain-form", query);
   return query.plainId;

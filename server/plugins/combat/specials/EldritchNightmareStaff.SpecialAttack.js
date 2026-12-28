@@ -19,7 +19,8 @@ module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
   const potentialDamage = new WeakMap();
   // Wiki: Invocate on a player-owned house combat dummy "will not result in any prayer points restored".
   // (Its double damage to the Nightmare's totems is the totems' own rule for magic: Totems.Nightmare.js.)
-  const COMBAT_DUMMIES = ["poh_combat_dummy_npc", "poh_combat_dummy_undeadslayer_npc"];
+  const COMBAT_DUMMIES = ["", "_undeadslayer", ...["", "_undeadslayer", "_ether", "_kq", "_kurask", "_vampire", "_vorkath"].map((kind) => `_upgraded${kind}`)]
+    .map((kind) => `poh_combat_dummy${kind}_npc`);
   const isCombatDummy = (npc) => npc?.isNpc?.() === true &&
     COMBAT_DUMMIES.some((name) => CacheDefinitions.getNpcId(name) === npc.getId());
 

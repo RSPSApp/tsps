@@ -1,0 +1,37 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-28, fix/annihilation-world-flag: on a permanent Deadman world the PvP overlay is up everywhere instead of on Wilderness ground only: \"Guarded\" with the crossed skull in a guarded town, \"No PvP\" on Tutorial Island, \"Deadman\" elsewhere (script 1137: 1, 2, 0), and a skulled player sees the skull's time left (deadman_skullduration, half minutes by cache script 1182). Sources: rsprox 241/911399 ticks 8-85, 241/911426 ticks 146-501. No recording has a skulled Deadman player. Annihilation still isn't sent the Deadman flag: its 3-60 brackets, Sigils button and journal tab are not built. Task statuses unchanged. Verification: see PR.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "annihilation-world-flag",
+        "name": "Deadman overlay on a permanent Deadman world",
+        "rsprox": [
+          {
+            "id": "241/911399",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "Deadman - Permanent",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Deadman PvP overlay is up outside the Wilderness (t8-t85)."
+            ]
+          },
+          {
+            "id": "241/911426",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "Deadman - Permanent",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The overlay changes between a guarded town and elsewhere (t146-t501)."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": []
+}

@@ -121,10 +121,16 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     setAttribute: (k, v) => { player.attributes[k] = v; },
     getSkillManager: () => ({ getMaxLevel: (skill) => levels[skill.getName()] ?? 1 }),
     getInterfaceId: () => player.interface,
+    getWeapon: () => null,
+    getEquipment: () => ({ refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 1151 }),
     getPacketSender: () => ({
       sendConfig(id, v) { player.varps[id] = v; return this; },
       sendVarbit: (id, v) => { player.varbits[id] = v; },
       sendString: () => {},
+      getChatboxGroupId: () => -1,
+      sendTabInterface() { return this; },
+      sendGameframeTabSetup() { return this; },
       sendInterfaceRemoval: () => { player.interface = -1; },
       sendInterface: (id) => { player.interface = id; },
       sendClientScript: (...args) => player.scripts.push(args),
@@ -147,6 +153,7 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     isDyingReturn: () => player.dying === true,
     getInventory: () => ({
       getItems: () => inventory.map((item) => item ?? new core.Item(-1, 0)),
+      refreshItems() {},
       contains: (id) => inventory.some((item) => item?.getId() === id),
       getFreeSlots: () => inventory.filter((item) => !item).length,
       forceAdd: (owner, item) => {

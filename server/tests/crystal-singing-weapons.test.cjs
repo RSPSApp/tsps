@@ -6,8 +6,11 @@
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const World = require('./helpers/boss-world.cjs');
+const Ring = require('../plugins/skills/shootingstars/CelestialRing.ShootingStars.js');
 
 const BOWL = { id: 36552, x: 3239, y: 6066 };
+const BRIMSTAIL_BOWL = { id: 17239, x: 2388, y: 9813, beside: [2388, 9814, 0] };
+const STOREROOM_BOWL = { id: 49910, x: 2793, y: 4256, beside: [2793, 4255, 0] };
 const BESIDE_BOWL = [3238, 6065, 0];
 const SONG_TICKS = 5;
 const PRICE_COLOUR = '<col=ef1020>';
@@ -19,7 +22,7 @@ const BLADE_KEY = 'blade-of-saeldor:charges';
 let core, api, I, Skill, C;
 
 before(async () => {
-  ({ core, api } = await World.start([[BOWL.x, BOWL.y], [3295, 6045]]));
+  ({ core, api } = await World.start([[BOWL.x, BOWL.y], [3295, 6045], [BRIMSTAIL_BOWL.x, BRIMSTAIL_BOWL.y], [STOREROOM_BOWL.x, STOREROOM_BOWL.y]]));
   I = core.ItemIdentifiers;
   Skill = core.Skill;
   C = { blade: core.CacheDefinitions.getObjId('blade_of_saeldor_infinite'), bow: core.CacheDefinitions.getObjId('bow_of_faerdhinen_infinite') };
@@ -49,8 +52,8 @@ const box = (it) => it.getDialogueManager().getCurrent();
 const textOf = (it) => box(it)?.getText?.();
 const question = (it) => core.MultiChatboxPrompt.getPending(it);
 
-async function singCrystal(it) {
-  await World.send(it, { type: 'object_option', id: BOWL.id, x: BOWL.x, y: BOWL.y, clickType: 1 });
+async function singCrystal(it, bowl = BOWL, clickType = 1) {
+  await World.send(it, { type: 'object_option', id: bowl.id, x: bowl.x, y: bowl.y, clickType });
   World.until(() => it.getCreationMenu() || it.getDialogueManager().isActive(), 10);
   return it.getCreationMenu();
 }
@@ -363,4 +366,97 @@ test('Reese corrupts for half the full price more, and reverts for 375', async (
   assert.equal(textOf(it), 'A crystal item.');
   await next(it);
   assert.deepEqual(held(it), [[C.bow, 1], [I.ENHANCED_CRYSTAL_WEAPON_SEED, 1]]);
+});
+
+test('Conwenna sings the celestial signet for 150 shards without the levels, and the ring keeps its stardust', async (t) => {
+  const it = singer(t, [[I.CELESTIAL_RING_UNCHARGED_], [I.ELVEN_SIGNET], [I.STARDUST, 1000], [I.CRYSTAL_SHARD, 149]], { level: 1 });
+  const before = xp(it);
+  const conwenna = spawn(t, CONWENNA, [3238, 6066]);
+  const heard = await talk(it, conwenna, [...SONG_ASK]);
+  assert.equal(heard.at(-1), NOTHING, '149 shards are one short');
+  await next(it);
+  const ring = it.getInventory().getItems()[0];
+  Ring.addCharges(it, ring, 20);
+  const [dust, charges] = [it.getInventory().getAmount(I.STARDUST), Ring.charges(ring)];
+  assert.ok(charges > 0);
+  it.getInventory().adds(I.STARDUST, 1000 - dust);
+  it.getInventory().adds(I.CRYSTAL_SHARD, 1);
+  await talk(it, conwenna, [], 3);
+  assert.deepEqual(it.getCreationMenu().getItems(), [I.CELESTIAL_SIGNET]);
+  await pick(it, I.CELESTIAL_SIGNET);
+  assert.equal(textOf(it), 'A crystal item.');
+  await next(it);
+  assert.equal(textOf(it).replace(/<br>/g, ' '), 'Conwenna sings a beautiful song, transforming the crystals and creating a crystal item.');
+  assert.deepEqual(held(it), [[I.CELESTIAL_SIGNET, 1]]);
+  assert.equal(Ring.charges(it.getInventory().getItems().find((item) => item?.getId() === I.CELESTIAL_SIGNET)), charges);
+  assert.deepEqual(xp(it), before, 'she sang it');
+  await next(it);
+  assert.equal(textOf(it), 'Thank you!');
+});
+
+test('Brimstail\'s bowl says when there is nothing to sing, and sings the crystal saw (rsprox 310, ticks 1769-1779)', async (t) => {
+  const it = singer(t, [[I.CRYSTAL_SAW]], { level: 1, at: [2388, 9817, 0] });
+  it.getPacketSender().sendVarbit(2503, 1); // eyeglo_crystal_bridge: Oaknock's machine runs
+  const at = () => [it.getLocation().getX(), it.getLocation().getY()];
+  await World.send(it, { type: 'object_option', id: 17269, x: 2388, y: 9816, clickType: 1 });
+  World.tick(5);
+  assert.deepEqual(at(), [2388, 9814], 'over the bridge to the bowl');
+  const made = [], before = xp(it);
+  api.onCustomEvent('crystal-saw:made', ({ player }) => player === it && made.push(true));
+  await singCrystal(it, BRIMSTAIL_BOWL, 3);
+  assert.equal(textOf(it), NOTHING, 'a saw is nothing to sing');
+  await next(it);
+  await World.send(it, { type: 'item_on_object', widgetId: 149 << 16, itemId: I.CRYSTAL_SAW, slot: 0, objectId: BRIMSTAIL_BOWL.id,
+    x: BRIMSTAIL_BOWL.x, y: BRIMSTAIL_BOWL.y });
+  World.tick(2);
+  assert.equal(textOf(it), NOTHING, 'nor used on it (tick 1484)');
+  await next(it);
+  it.getInventory().setItem(0, new core.Item(I.CRYSTAL_SAW_SEED, 1));
+  const menu = await singCrystal(it, BRIMSTAIL_BOWL, 3);
+  assert.deepEqual(menu.getItems(), [I.CRYSTAL_SAW]);
+  assert.equal(menu.getTitle(), 'How many would you like to make?');
+  const animations = [];
+  const perform = it.performAnimation.bind(it);
+  it.performAnimation = (animation) => { animations.push(animation.getId()); return perform(animation); };
+  await pick(it, I.CRYSTAL_SAW);
+  assert.deepEqual(held(it), [[I.CRYSTAL_SAW, 1]]);
+  assert.ok(animations.includes(core.CacheDefinitions.getSeqId('eyeglo_singing_bowl_human')));
+  assert.ok(it.sounds.includes(8));
+  assert.ok(World.until(() => box(it), 7), 'the song has its box');
+  assert.equal(textOf(it), 'With the help of the crystal bowl, you sing a beautiful<br>song and shape the crystals.');
+  assert.deepEqual(made, [true], 'the saw starts charged, and the diary counts it');
+  assert.deepEqual(xp(it), before, 'for no experience');
+  await next(it);
+  await World.send(it, { type: 'object_option', id: 17270, x: 2388, y: 9815, clickType: 1 });
+  World.tick(5);
+  assert.deepEqual(at(), [2388, 9817], 'and back');
+});
+
+test('the other two bowls sing what Prifddinas\' do (Wiki: Singing bowl), the elves no saw', async (t) => {
+  for (const [bowl, op] of [[BRIMSTAIL_BOWL, 3], [STOREROOM_BOWL, 1]]) {
+    const it = singer(t, [[I.CRYSTAL_ARMOUR_SEED, 1], [I.CRYSTAL_SHARD, 50]], { at: bowl.beside });
+    it.getPacketSender().sendVarbit(15289, 1); // the storeroom's bowl, once looked at
+    assert.deepEqual((await singCrystal(it, bowl, op))?.getItems(), [I.CRYSTAL_HELM], `bowl ${bowl.id}`);
+  }
+  const it = singer(t, [[I.CRYSTAL_SAW_SEED, 1]]);
+  const heard = await talk(it, spawn(t, CONWENNA, [3238, 6066]), [...SONG_ASK]);
+  assert.equal(heard.at(-1), NOTHING);
+});
+
+test('a crystal chime seed is sung at the storeroom bowl before anything else, and only there (rsprox 226/1694, ticks 3027-3032)', async (t) => {
+  const it = singer(t, [[I.CRYSTAL_SAW_SEED], [I.CRYSTAL_CHIME_SEED]], { level: 1, at: STOREROOM_BOWL.beside });
+  it.getPacketSender().sendVarbit(15289, 1); // looked at, so its option is Sing-crystal
+  const menu = await singCrystal(it, STOREROOM_BOWL);
+  assert.deepEqual(menu?.getItems() ?? [], [], 'the chime has no menu');
+  assert.deepEqual(held(it), [[I.CRYSTAL_SAW_SEED, 1], [I.CRYSTAL_CHIME, 1]], 'in the seed\'s own slot');
+  assert.ok(World.until(() => box(it), 7), 'the song has its box');
+  assert.equal(textOf(it), 'With the help of the crystal bowl, you sing a beautiful song and shape the crystals.');
+  await next(it);
+  assert.deepEqual((await singCrystal(it, STOREROOM_BOWL))?.getItems(), [I.CRYSTAL_SAW], 'then the ordinary menu');
+  for (const [bowl, op] of [[BOWL, 1], [BRIMSTAIL_BOWL, 3]]) {
+    const other = singer(t, [[I.CRYSTAL_CHIME_SEED]], { at: bowl.beside ?? BESIDE_BOWL });
+    await singCrystal(other, bowl, op);
+    assert.equal(textOf(other), NOTHING, `bowl ${bowl.id}`);
+    assert.deepEqual(held(other), [[I.CRYSTAL_CHIME_SEED, 1]]);
+  }
 });

@@ -42,6 +42,8 @@ async function openMenu(t, { items = [], mode = AREA, precise = false } = {}) {
   sender.sendVarbit(h.core.CacheDefinitions.getVarbitId('jad_challenge_master_met'), 1);
   const close = sender.closeSubInterface.bind(sender);
   sender.closeSubInterface = (uid, ...rest) => { f.calls.push({ tick: f.tick, name: 'closeSubInterface', args: [uid] }); return close(uid, ...rest); };
+  const tab = sender.sendTabInterface.bind(sender);
+  sender.sendTabInterface = (...args) => { f.calls.push({ tick: f.tick, name: 'sendTabInterface', args }); return tab(...args); };
   if (precise) sender.sendVarbit(h.core.CacheDefinitions.getVarbitId('option_precise_timing'), 1);
   if (mode !== AREA) f.player.setAudioSetting(h.core.Music.MODE_VARP, mode);
   f.varbits = [];
@@ -157,7 +159,11 @@ for (const [how, leave] of INTERRUPTS) for (const when of [2, 4, 9]) {
     assert.equal(Challenge.challengeOf(f.player), null);
     h.ticks(f, 20);
     assert.deepEqual(changes(f, minimap), [2, 0]);
-    assert.deepEqual(changes(f, busy), [1, 0]);
+    // His talk outside is busy too, until it is answered.
+    const talked = h.shown(f) !== null;
+    if (talked) await h.continueLine(f);
+    h.tick(f);
+    assert.deepEqual(changes(f, busy), talked ? [1, 0, 1, 0] : [1, 0]);
     assert.notEqual(changes(f, inInferno).at(-1), 1);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
     assert.equal(overlay(f).at(-1)[1], 'close');
@@ -316,6 +322,44 @@ for (const [precise, time] of [[true, '0:03.00'], [false, '0:03.0']]) {
     assert.deepEqual(f.said.filter((s) => s.tick >= f.pick).map((s) => [s.tick - f.pick, s.text]), [[out + 1, 'Failure. Maybe the challenge is not for you.']]);
   });
 }
+
+/** The side tabs mounted, by group, with the PvP icons, from `from` on: [tick, group]. */
+const mounts = (f, from) => f.calls.filter((c) => c.tick - f.pick >= from && ['sendTabInterface', 'sendSubInterface'].includes(c.name))
+  .map((c) => [c.tick - f.pick, c.args[1]]).filter(([, group]) => [90, 320, 629, 387, 541, 1151, 116, 216].includes(group));
+const TABS = [90, 320, 629, 387, 541, 1151, 116, 216]; // 1151: the standard spellbook, which the sender opens as 218
+
+test('out by the exit: the side tabs and PvP icons sent again, busy from his talk to its end (rsprox 235/03886 t159-167)', async (t) => {
+  const f = await enter(t);
+  to(f, 13);
+  await click(f, 2);
+  for (let i = 0; i < 30 && Challenge.challengeOf(f.player); i++) h.tick(f);
+  const out = f.tick - f.pick;
+  assert.deepEqual([...new Set(mounts(f, 14).map(String))].sort(), TABS.map((group) => String([out, group])).sort());
+  h.ticks(f, 4);
+  assert.deepEqual(sent(f, busy), [[0, 1], [13, 0], [out + 1, 1]], 'busy with his talk up');
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(changes(f, busy), [1, 0, 1, 0]);
+});
+
+test('a challenge won: the tabs again and busy with the completion lines, until his talk is over (rsprox 237/01151 t451-461)', async (t) => {
+  const f = await enter(t);
+  to(f, 19);
+  Challenge.challengeOf(f.player).jads[0].npc.setHitpoints(0);
+  for (let i = 0; i < 5 && !f.messages.some((m) => m.text.startsWith('Your completion count')); i++) h.tick(f);
+  const won = f.tick - f.pick;
+  assert.deepEqual([...new Set(mounts(f, 14).map(String))].sort(), TABS.map((group) => String([won, group])).sort());
+  assert.deepEqual(sent(f, busy), [[0, 1], [13, 0], [won, 1]]);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  for (let i = 0; i < 4 && h.shown(f); i++) {
+    assert.deepEqual(changes(f, busy), [1, 0, 1], 'busy through his talk');
+    await h.continueLine(f);
+    h.tick(f);
+  }
+  h.ticks(f, 2);
+  assert.deepEqual(changes(f, busy), [1, 0, 1, 0]);
+});
 
 test('gone from the world on the tick after leaving: no line, no talk', async (t) => {
   const f = await enter(t);

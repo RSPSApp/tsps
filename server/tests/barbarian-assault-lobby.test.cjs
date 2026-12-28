@@ -107,6 +107,17 @@ for (const [how, leaves] of Object.entries(WAYS_OUT)) for (const left of [2, 1])
   });
 }
 
+test("a pet that turns up after joining keeps its owner out, not the rest of the team", async (t) => {
+  const people = await visitors(t, 5);
+  const [first, gone] = people, { core, player } = gone;
+  joinAll(people);
+  await first.ticks(COUNTDOWN - 2);
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.OLMLET, 1), false);
+  await first.ticks(6);
+  assert.deepEqual([people.some(playing), Lobby.inQueue(player), player.getInventory().getAmount(core.ItemIdentifiers.OLMLET)], [false, false, 1]);
+  assert.ok(gone.lines.includes("The barbarians don't want you to take your follower in."));
+  assert.ok(people.filter((s) => s !== gone).every((s) => Lobby.inQueue(s.player)), "the others wait on");
+});
 test("a player whose connection is gone leaves the team, although a fight keeps them in the world", async (t) => {
   const people = await visitors(t, 5);
   const [first, gone] = people;

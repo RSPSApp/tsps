@@ -49,6 +49,8 @@ const NO_GEAR_LINE = "Hmm, it would be easier if I had some method of breathing 
 const NO_WARNING_MESSAGE = "Speak to Mairin if you ever want to re-enable the warning.";
 /** Wiki (Pet, as of 9 September 2026): refused every follower then; cats and dogs since the update of the 16th. */
 const FOLLOWER_LINE = "Your pet will not budge towards the water.";
+/** The same page: any pet in the pack, which that update did not let in. */
+const PACK_LINE = "Your pet tries to get out of your pack as you near the water.";
 const SEA_FOUND_MESSAGE = "Now you have discovered this area, you'll be able to row here directly from the camp!";
 /** Wiki (Medallion of the Deep, oldid=15385643): what is left of an oxygen loss in the Agility and Thieving area with the Medallion of the Deep on. */
 const MEDALLION_LOSS = 0.2;
@@ -181,8 +183,9 @@ function diveRefused(player) {
   const request = { player, refused: false };
   pluginApi.emitCustomEvent("fossil-island:dive", request);
   if (request.refused) return true;
-  if (!HiddenPets.refuses(pluginApi, player)) return false;
-  player.sendMessage(FOLLOWER_LINE);
+  const following = HiddenPets.refuses(pluginApi, player);
+  if (!following && !HiddenPets.carried(pluginApi, player)) return false;
+  player.sendMessage(following ? FOLLOWER_LINE : PACK_LINE);
   return true;
 }
 

@@ -233,3 +233,36 @@ test("Pest Control: a cat at the gangplank and a pet dropped on the lander each 
   assert.equal(pet(g) == null, true);
   assert.equal(g.player.getInventory().getAmount(ONE_OFF()), 1);
 });
+
+test("a pet in the pack is turned away at the trawler, Fossil Island's water and Barbarian Assault", async (t) => {
+  const carrying = async (at, item) => {
+    const f = await visitor(t, at);
+    f.player.getInventory().add(new h.core.Item(item, 1), false);
+    return f;
+  };
+  // rsprox 241/900064 ticks 739, 742 and 745, a puppy.
+  for (const [item, line] of [
+    [DOG(), "You can't take a follower out on the trawler. It might get wet."],
+    [ONE_OFF(), "You can't take a follower out on the trawler. It might get wet."],
+    [CAT(), "You cannot take a cat out on the trawler. What if it were to fall in the sea?"],
+  ]) {
+    const f = await carrying(DOCK, item);
+    await click(f, ...PLANK);
+    assert.equal(aboard(f), false);
+    assert.ok(texts(f).includes(line), texts(f).join(" / "));
+    assert.equal(f.player.getInventory().getAmount(item), 1);
+  }
+
+  const boat = h.core.MapObjects.mapObjects.inArea(3755, 3890, 3775, 3910, 0).find((o) => o.getId() === h.core.ObjectIdentifiers.ROWBOAT_12);
+  const diver = await carrying([3764, 3899, 0], ONE_OFF());
+  wear(diver, "AMULET_SLOT", ids.MEDALLION_OF_THE_DEEP);
+  await click(diver, boat.getId(), [boat.getLocation().getX(), boat.getLocation().getY()], 12, 2);
+  assert.equal(tile(diver)[2], 0);
+  assert.ok(texts(diver).includes("Your pet tries to get out of your pack as you near the water."), texts(diver).join(" / "));
+
+  const f = await carrying(OUTPOST, ONE_OFF());
+  t.after(() => BaLobby.leave(f.player));
+  await joinTeam(f);
+  assert.equal(BaLobby.inQueue(f.player), false);
+  assert.ok(texts(f).includes(BARBARIANS));
+});

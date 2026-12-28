@@ -80,18 +80,26 @@ function refuses(pluginApi, player) {
   return Boolean(request.pet) && !request.oneOff;
 }
 
+const isCat = (pet) => services.catInfoOf(pet) !== null;
+
 /** Whether the player's follower is a cat, for an entrance with a line of its own for them. */
 function catFollows(player) {
-  return services.catInfoOf(services.getPetByNpcId(player.getAttribute(services.currentAttribute)?.getId())) !== null;
+  return isCat(services.getPetByNpcId(player.getAttribute(services.currentAttribute)?.getId()));
 }
 
-/** Whether the player carries a pet as an item. */
-function carried(pluginApi, player) {
+/** The pets the player carries as items. */
+function carriedPets(pluginApi, player) {
   const request = { pets: [] };
   pluginApi.emitCustomEvent("pets:definitions", request);
-  const ids = new Set(request.pets.map((pet) => pet.itemId));
-  return (player.getInventory().getValidItems?.() ?? []).some((item) => ids.has(item.getId()));
+  const held = new Set((player.getInventory().getValidItems?.() ?? []).map((item) => item.getId()));
+  return request.pets.filter((pet) => held.has(pet.itemId));
 }
+
+/** Whether the player carries a pet as an item: the update of 16 September 2026 let in followers only. */
+const carried = (pluginApi, player) => carriedPets(pluginApi, player).length > 0;
+
+/** Whether the player carries a cat. */
+const catCarried = (pluginApi, player) => carriedPets(pluginApi, player).some(isCat);
 
 function attach(pluginApi, helpers) {
   api = pluginApi;
@@ -99,4 +107,4 @@ function attach(pluginApi, helpers) {
   api.onCustomEvent("movement:pet-follow", onFollow);
 }
 
-module.exports = { attach, hides, refuseDrop, refuses, catFollows, carried, HIDDEN_LINE, ZONES };
+module.exports = { attach, hides, refuseDrop, refuses, catFollows, carried, catCarried, HIDDEN_LINE, ZONES };

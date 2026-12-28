@@ -46,6 +46,7 @@ Source: Wiki, Pet, "Hidden follower", and its updates of 16 and 23 September 202
   - Fishing Trawler: recorded for a dog on 5 October 2026 (rsprox 241/900064 tick 729); a cat has the Wiki's own line (Fishing Trawler).
   - Brimhaven Agility Arena, Fossil Island and the Coral Nurseries: the Wiki's from before the updates (Pet, revision 15338237 of 9 September 2026), when they turned every follower away.
   - Barbarian Assault, Soul Wars, Trouble Brewing and the Sorceress's Garden: the Wiki's. Castle Wars says what it says of any item it refuses.
+- **A pet in the pack**, one-off or not, is turned away (`carried`) where the Wiki's table says No under Inventory: Barbarian Assault, Castle Wars, the Fishing Trawler (rsprox 241/900064 tick 739) and Soul Wars. The Rogues' Den and Trouble Brewing let no item in. Fossil Island's sea floor did so before the updates, which are about followers.
 - **Last Man Standing refuses no follower.** Neither the Wiki, in any of these revisions, nor a recording has a refusal there, so a cat or dog comes along hidden.
 - `MovementQueue` emits `movement:pet-follow` for an owned pet each tick; a handler that sets `held` keeps it still.
 - Ours: the refusal under Fossil Island is the Coral Nurseries' line, since the Wiki gives none for it.

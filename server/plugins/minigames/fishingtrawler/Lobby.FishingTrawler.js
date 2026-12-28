@@ -128,6 +128,7 @@ function createArea() {
 /** Why the player's pet keeps them ashore, or null. */
 function petRefusal(player) {
   if (HiddenPets.refuses(Shared.api(), player)) return HiddenPets.catFollows(player) ? Shared.CAT_LINE : Shared.FOLLOWING_LINE;
+  if (HiddenPets.carried(Shared.api(), player)) return HiddenPets.catCarried(Shared.api(), player) ? Shared.CAT_LINE : Shared.FOLLOWER_LINE;
   return null;
 }
 

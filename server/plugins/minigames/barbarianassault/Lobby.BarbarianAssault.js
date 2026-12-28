@@ -69,7 +69,7 @@ function canStart(player) {
 
 /** Tells a player whose pet can't come in; asked as they join and again as the game starts. */
 function refusedForPet(player) {
-  if (!HiddenPets.refuses(api, player)) return false;
+  if (!HiddenPets.refuses(api, player) && !HiddenPets.carried(api, player)) return false;
   player.sendMessage(Match.FOLLOWER_LINE);
   return true;
 }

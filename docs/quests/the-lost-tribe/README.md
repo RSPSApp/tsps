@@ -95,7 +95,7 @@ From the user's capture 20261112T152024-5ab63b4 (revision 242, the whole quest).
   through the hole." and faces the wall on the click's tick. `human_pipesqueeze` (746) plays the next tick, then the
   player moves two tiles across with `human_pipeunsqueeze` (748). Without a light source, going in opens
   `cws_warning_16` (569) first and counts each showing in varbit 3866; "Yes I am sure." crosses from that tick.
-- **Brooch (251-262):** it lies at 3230,9610 for the player only. Taking it changes no varbit.
+- **Brooch (251-262):** it lies at 3230,9610, an ordinary spawn for everyone that is back in the tick it is taken (rsprox 242/920213, 242/920387, 242/920531) and stays after the quest (232/3199). Taking it changes no varbit.
 - **Duke and brooch (305-317):** the Duke's "... The librarian in Varrock might be able to help ..." moves 532 to 5.
 - **Library (363-397):** the player went straight to the bookcase (3207,3496), without Reldo. The first search plays
   "'A History of the Goblin Race'. This must be it." and the message box "You take the book from the bookcase.";

@@ -460,7 +460,7 @@ test("skillMethods: a trap set on the map names its loc, option and what setting
   assert.deepEqual(fish("Raw karambwan").inputs, [{ name: "Raw karambwanji", count: 1 }]);
   assert.ok(fish("Infernal eel").at.wear.includes("Ice gloves"));
   // The name its spots are found by.
-  assert.deepEqual([fish("Raw monkfish").at.tool, fish("Raw lobster").at.tool, fish("Raw pike").at.tool], ["MONKFISH_NET", "LOBSTER_POT", "PIKE_ROD"]);
+  assert.deepEqual([fish("Raw monkfish").at.tool, fish("Raw lobster").at.tool, fishing.find((m) => m.name === "Raw pike" && !m.at.share).at.tool], ["MONKFISH_NET", "LOBSTER_POT", "PIKE_ROD"]);
   assert.deepEqual(["Raw monkfish", "Raw karambwan", "Raw jumbo squid", "Raw guppy"].map((name) => fish(name).members), [true, true, true, false], "as the cache marks the fish");
   for (const name of ["Raw swordtip squid", "Raw jumbo squid"]) {
     const [harpoon, lanterns] = fish(name).tools;
@@ -469,8 +469,21 @@ test("skillMethods: a trap set on the map names its loc, option and what setting
     assert.deepEqual(fish(name).at.lanternIds, [...require("../plugins/skills/Fishing.plugin").LIT_LANTERNS]);
   }
   assert.equal(fish("Raw shrimps").at.npcIds, undefined, "a spot that goes by its options needs no ids");
-  const boats = new Set(require("../plugins/skills/Fishing.plugin").BOAT_SPOTS.keys());
-  assert.ok(fishing.every((m) => !(m.at.npcIds ?? []).some((id) => boats.has(id))), "no spot fished from a deck");
+  // The spots fished from a boat say so, with the boat they need, and come after the shore's row for the same fish.
+  const { BOAT_SPOTS } = require("../plugins/skills/Fishing.plugin");
+  const boats = fishing.filter((m) => m.at.boat);
+  assert.deepEqual([...new Set(boats.flatMap((m) => m.at.npcIds))].sort(), [...BOAT_SPOTS.keys()].sort());
+  assert.ok(fishing.every((m) => m.at.boat || !(m.at.npcIds ?? []).some((id) => BOAT_SPOTS.has(id))));
+  assert.deepEqual(["Raw shrimps", "Raw sardine", "Raw karambwan", "Raw anglerfish", "Raw monkfish"].map((name) => [fish(name).at.boat, boats.find((m) => m.name === name)?.at.boat]),
+    [[undefined, "raft"], [undefined, "any"], [undefined, "raft"], [undefined, "any"], [undefined, "raft"]]);
+  assert.equal(boats.find((m) => m.name === "Raw shrimps").at.option, "Small net", "the option as the boat spot spells it");
+  // A spot that lands one item off a table a catch: a row an item, with how often it is that one.
+  const share = (tool, name) => fishing.find((m) => m.at.tool === tool && m.name === name)?.at.share;
+  assert.deepEqual([share("PARK_NET", "Jade"), share("PARK_NET", "Broken glass"), share("STRANGLEWOOD_ROD", "Loop half of key")], [0.01, 0.2964, 0.001515]);
+  for (const tool of ["PARK_NET", "STRANGLEWOOD_ROD"]) {
+    const one = fishing.filter((m) => m.at.tool === tool && m.name !== "Loop half of key").reduce((sum, m) => sum + m.at.share, 0);
+    assert.ok(Math.abs(one - 1) < 0.001, `${tool}: every catch is one of its items (${one})`);
+  }
   // The quests the traps are learned in: Traps.Hunter refuses a box trap or a maniacal monkey's without them.
   assert.deepEqual([row("Ferret").quests, row("Maniacal monkey").quests, row("Wild kebbit").quests], [["Eagles' Peak"], ["Monkey Madness II"], undefined]);
   // Every trap row now says what it takes: no empty tool group.

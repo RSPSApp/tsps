@@ -10,19 +10,20 @@ const h = require("./quest-capture-harness.cjs");
 const FARM = "Hey! This is the Queen's farm. You'll need her approval to make use of it.";
 const FOREST = "Hey! This is the Queen's forest. You'll need her approval to make use of it.";
 const COMPLETE = 30;
+const MAPLES = [4535, 4674, 5126, 8435, 8436, 8437, 8438, 8439, 8440, 8441, 8442, 8443, 8444, 10832, 36681, 36682, 40754, 40755];
 const WEEDY = { id: 15067, at: [2582, 3862], from: [2583, 3862, 0] };
 const DRY = { id: 15071, at: [2580, 3859], from: [2580, 3861, 0] };
 const BARREN = { id: 15074, at: [2582, 3866], from: [2582, 3865, 0] };
 const TREES = [
-  { id: 9036, at: [2593, 3893], log: "TEAK_LOGS" },
-  { id: 9034, at: [2607, 3895], log: "MAHOGANY_LOGS" },
-  { id: 15062, at: [2594, 3890], log: "TEAK_LOGS" },
+  { id: 9036, at: [2593, 3893], log: "TEAK_LOGS", name: "teak logs" },
+  { id: 9034, at: [2607, 3895], log: "MAHOGANY_LOGS", name: "mahogany logs" },
+  { id: 15062, at: [2594, 3890], log: "TEAK_LOGS", name: "teak logs" },
 ];
 let I;
 
 before(async () => {
   h.key = "royal_trouble";
-  await h.setup([[2560, 3840], [2600, 3890], [2620, 3860], [3222, 3218]]);
+  await h.setup([[2550, 3870], [2560, 3840], [2600, 3890], [2620, 3860], [3222, 3218]]);
   I = h.core.ItemIdentifiers;
 });
 after(() => h.teardown());
@@ -86,8 +87,10 @@ test("the forest's teak and mahogany can't be cut until Royal Trouble is complet
       const start = xp();
       await click(f, tree);
       if (stage === COMPLETE) {
-        for (let i = 0; i < 200 && f.player.getInventory().getAmount(I[tree.log]) < 1; i++) h.tick(f);
-        assert.ok(f.player.getInventory().getAmount(I[tree.log]) >= 1, `${tree.id} is cut after the quest`);
+        for (let i = 0; i < 200 && xp() === start; i++) h.tick(f);
+        assert.ok(xp() > start, `${tree.id} is cut after the quest`);
+        assert.equal(f.player.getInventory().getAmount(I[tree.log]), 0, "experience only (Wiki: Etceteria)");
+        assert.ok(f.messages.some((m) => m.text === `You get some ${tree.name} and give them to Carpenter Kjallak.`), JSON.stringify(f.messages));
         assert.ok(!f.said.some((line) => line.text === FOREST));
         continue;
       }
@@ -99,6 +102,33 @@ test("the forest's teak and mahogany can't be cut until Royal Trouble is complet
       assert.equal(xp(), start, "no experience");
     }
   }
+});
+
+test("maples cut on Miscellania go to Lumberjack Leif, whose thanks come with the approval (rsprox 227/910508 ticks 2764-7704)", async (t) => {
+  const tree = [];
+  for (let x = 2540; x <= 2556; x++) for (let y = 3860; y <= 3878; y++) {
+    for (const id of MAPLES) if (h.core.MapObjects.get(id, new h.core.Location(x, y, 0), null)) tree.push({ id, at: [x, y] });
+  }
+  assert.ok(tree.length, "the map has Leif's maples");
+  const f = actor(t, beside(tree[0].at), COMPLETE, [I.RUNE_AXE]);
+  require("../plugins/quests/QuestRuntime").getRegisteredQuests().findLast((q) => q.key === "throne_of_miscellania").setStage(f.player, 100);
+  const leif = h.spawn(f, 3653, [2550, 3869, 0]);
+  h.core.World.updateLocalNpcs(f.player, [...h.core.World.getNpcs()]);
+  const said = [];
+  leif.forceChat = (text) => said.push(text);
+  const approval = [];
+  const emit = h.PM.emitCustomEvent.bind(h.PM);
+  t.mock.method(h.PM, "emitCustomEvent", (name, event) => { if (name === "miscellania:approval-changed") approval.push(event.value); return emit(name, event); });
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.WOODCUTTING);
+  const start = xp();
+  await click(f, tree[0]);
+  for (let i = 0; i < 400 && !said.length; i++) { h.tick(f); if (i % 40 === 39) await click(f, tree[i % tree.length]); }
+  assert.ok(xp() > start, "the experience is the player's");
+  assert.equal(f.player.getInventory().getAmount(I.MAPLE_LOGS), 0, "the logs are not");
+  assert.ok(f.messages.some((m) => m.text === "You get some maple logs and give them to Lumberjack Leif."), JSON.stringify(f.messages));
+  assert.ok(!f.messages.some((m) => m.text === "You get some maple logs."));
+  // The kingdom and the quest each report a point, so count the values.
+  assert.deepEqual(said, [...new Set(approval)].map(() => "Thanks!"), "thanked once for each point");
 });
 
 test("Carpenter Kjallak warns the player off until the quest is complete, then greets royalty", async (t) => {
@@ -130,7 +160,11 @@ test("before the quest the bush and spirit tree patches, the stalls and the ever
 
   const cutter = actor(t, beside([2590, 3876]), 0, [I.RUNE_AXE]);
   await click(cutter, { id: 2092, at: [2590, 3876] });
-  for (let i = 0; i < 60 && !cutter.player.getInventory().getAmount(I.LOGS); i++) h.tick(cutter);
-  assert.ok(cutter.player.getInventory().getAmount(I.LOGS) > 0, "the evergreen is cut");
+  const cut = () => cutter.player.getSkillManager().getExperience(h.core.Skill.WOODCUTTING);
+  const before = cut();
+  for (let i = 0; i < 60 && cut() === before; i++) h.tick(cutter);
+  assert.ok(cut() > before, "the evergreen is cut");
+  assert.equal(cutter.player.getInventory().getAmount(I.LOGS), 0, "its logs go to Kjallak");
+  assert.ok(cutter.messages.some((m) => m.text === "You get some logs and give them to Carpenter Kjallak."), JSON.stringify(cutter.messages));
   for (const f of [bush, spirit, thief, cutter]) assert.ok(!f.said.some((line) => /Queen's/.test(line.text)));
 });

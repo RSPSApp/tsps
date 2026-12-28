@@ -1068,6 +1068,8 @@ test("Giant Dwarf: a continue packet does not hurry a line, and Escape does not 
 });
 
 test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow by themselves", async t => {
+  // Pinned so the area's own pick can't happen to be Land of the Dwarves and pass without the scene sending it.
+  t.mock.method(Math, "random", () => 0.99);
   const { f, seen, area } = await giantDwarfPlay(t, 10);
   const before = giantDwarfState(f);
   assert.deepEqual([f.player.getLocation().getX() - area.getBaseX() + GD_BASE[0], f.player.getLocation().getY() - area.getBaseY() + GD_BASE[1],
@@ -1103,6 +1105,8 @@ test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow 
   ticks(f, 2);
   assert.equal(f.player.getPacketSender().getVarbit(542), 0);
   assert.equal(f.player.getPacketSender().getVarbit(6719), 0);
+  assert.deepEqual(seen.of("song").slice(4).map((song) => song.slice(0, 3)), [[216, "song", 396]],
+    "Land of the Dwarves with the controls, whichever song the dock had (nine recordings)");
   const VIEW = [[4606, 1], [5589, 25], [5588, 1], [18141, 1]];
   assert.deepEqual(seen.of("varbit", "varp"), [
     ...VIEW.map(([id, on]) => [4, id > 5000 && id < 6000 ? "varp" : "varbit", id, on]),

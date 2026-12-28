@@ -38,6 +38,7 @@
  */
 
 const { died } = require("../../world/Landing");
+const Raiments = require("../../skills/runecrafting/Raiments.Runecrafting");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
@@ -308,9 +309,12 @@ function craft(event) {
   }
   const inventory = player.getInventory();
   const stone = Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE);
-  const lantern = { player, runeId: rune.runeId, runes: essence * rune.amount, amount: 0 };
+  const base = essence * rune.amount;
+  const lantern = { player, runeId: rune.runeId, runes: base, amount: 0 };
   Shared.api().emitCustomEvent("runecrafting:lantern-bonus", lantern);
-  const runes = essence * rune.amount + lantern.amount;
+  // The Raiments of the Eye give their bonus runes here too, a share of the base as at the ordinary altars.
+  const bonusRunes = Raiments.bonusRunes(player, base) + lantern.amount;
+  const runes = base + bonusRunes;
   const pouch = { player, itemId: rune.runeId, amount: runes, stored: 0, runePicking: true };
   if (!hasRoom(player, essence, [[rune.runeId, runes], [stone, essence]])) {
     // Wiki, Rune pouch: with Rune-picking on, crafted runes go directly into a pouch that holds them. Then only the stone needs a slot.
@@ -337,7 +341,7 @@ function craft(event) {
   // Keep the success receipt for other consumers without an ordinary altar pet rate.
   Shared.api().emitCustomEvent("runecrafting:success", {
     player, skill: Shared.core().Skill.RUNECRAFTING, rolls: essence, runeId: rune.runeId, amountPerEssence: rune.amount,
-    runeAmount: runes, bonusRunes: lantern.amount,
+    runeAmount: runes, bonusRunes,
   });
   return true;
 }

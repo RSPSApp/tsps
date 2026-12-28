@@ -1109,14 +1109,14 @@ module.exports = function registerGrimTalesQuest(api) {
     syncQuestHelperState(player);
   }
 
-  /** Silence under the piano (rsprox 3246 ticks 3263 and 4982: song 147 both ways), with the session's own
-   *  bookkeeping so the area's music is free to start again; the saved track restores it when the window closes. */
+  /** Silence under the piano (rsprox 3246 ticks 3263 and 4982: song 147 both ways), with no current track for its
+   *  jingles to bring back; the saved track restores the music when the window closes. */
   function silenceForPiano(player) {
     const session = player.getSession();
     const silence = api.core.Music.SILENCE_TRACK;
     pianoSavedTracks.set(player, session.getCurrentMusicTrack());
     player.getPacketSender().sendSong(silence, PIANO_SILENCE_FADES);
-    session.silenceMusic();
+    session.setCurrentMusicTrack(-1);
   }
 
   /** The piano closed, by its X or any other way (rsprox 3246 tick 4982): the area's music starts again. */
@@ -1239,9 +1239,19 @@ module.exports = function registerGrimTalesQuest(api) {
     if (message) TaskManager.submit(new CountdownTask(player, 1, () => player.sendMessage(message)));
   }
 
+  /**
+   * In a game of Barbarian Assault the potion is kept and this animation plays instead (Wiki: Shrink-me-quick, and the file page of its
+   * clip for the id). The Wiki names no message there, so none is sent.
+   */
+  const BARBARIAN_ASSAULT_DRINK_ANIMATION = 6525; // grim_spitting
+
   function drinkShrinkPotion(event) {
     const { player } = event;
     event.handled = true;
+    if (player.getArea()?.pluginName === "BarbarianAssault") {
+      player.performAnimation(new Animation(BARBARIAN_ASSAULT_DRINK_ANIMATION));
+      return;
+    }
     const refusal = shrinkRefusal(player);
     if (refusal) player.sendMessage(refusal);
     else shrinking.start(player, event.slot);

@@ -647,7 +647,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     );
   }
 
-  /** The shed's ball is a ground spawn (back 100 ticks after a pickup); only drop one if it is gone. */
+  /** The shed's ball is a ground spawn (back 92 ticks after a pickup); only drop one if it is gone. */
   function ballSpawnPresent() {
     return World.getItems().some((ground) => {
       if (ground?.getItem?.().getId?.() !== BALL_ITEM_ID) return false;

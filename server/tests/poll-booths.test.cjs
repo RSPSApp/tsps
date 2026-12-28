@@ -111,6 +111,28 @@ test("the window's Close button closes it, and the booth opens it again", async 
   assert.equal(isOpen(), true);
 });
 
+test("the account tab's poll buttons open the same window, once", async (t) => {
+  for (const [name, id, from, atOnce] of [
+    ["poll_button", 61, 2, false], ["poll_button_broadcasts", 60, 3, false], ["poll_archive_button", 67, 2, true],
+  ]) {
+    const widgetId = core.CacheDefinitions.getComponentId(`account:${name}`);
+    assert.equal(widgetId, (109 << 16) | id, name);
+    const { connection, sent } = createPlayer(t);
+    const click = async () => {
+      sent.length = 0;
+      await connection.dispatch([{ type: "widget_action", widgetId, groupId: 109, childId: id, slot: -1, buttonNum: 1 }]);
+      connection.processTurnPackets();
+      return sent.splice(0);
+    };
+    const window = openedWindow();
+    window[0][2] = from;
+    assert.deepEqual(await click(), atOnce ? [...window, ...builtHistory()] : window, name);
+    core.TaskManager.process();
+    assert.deepEqual(sent, atOnce ? [] : builtHistory(), `${name}: the history`);
+    assert.deepEqual(await click(), [["sendMessage", "The Poll menu is already open."]], `${name}: a second click`);
+  }
+});
+
 test("a window closed before its history comes gets none", async (t) => {
   const { player, sent } = createPlayer(t);
   use(player, { id: 8720, x: 3092, y: 3488, z: 0 });

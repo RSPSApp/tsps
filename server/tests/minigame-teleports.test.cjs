@@ -290,7 +290,11 @@ test('known missing quest gates and unvisited destinations fail closed', async (
   enteredKeldagrim.handler({ player: playerRecord.player });
   const enteredTitheFarm = customHooks.find(({ name }) => name === 'tithe-farm:entered');
   assert.ok(enteredTitheFarm, 'Tithe Farm entry is tracked by its real game-entry event');
+  const told = [];
+  playerRecord.player.sendMessage = (text) => { told.push(text); };
   enteredTitheFarm.handler({ player: playerRecord.player });
+  enteredTitheFarm.handler({ player: playerRecord.player });
+  assert.deepEqual(told, ["<col=ef1020>You can now use the minigame teleport to travel to Farmer Gricoller's house.</col>"], 'told once');
   assert.equal(playerRecord.player.getAttribute(VISITED_KELDAGRIM_ATTRIBUTE), true);
   assert.equal(playerRecord.player.getAttribute(VISITED_TITHE_FARM_ATTRIBUTE), true);
   assert.equal(refusal(playerRecord.player, { visited: ['Keldagrim', 'Tithe Farm'] }), null);

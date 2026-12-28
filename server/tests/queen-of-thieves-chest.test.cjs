@@ -16,6 +16,7 @@ const TRY = 537, TAKE = 536; // human_lockedchest, human_openchest
 const UNLOCKED = 52, SHUT = 51; // chest_open, chest_close
 const BUSY_VARBIT = 12393;
 const STAGE_SEARCH = 8, STAGE_FOUND = 9;
+const LOCKED = 2402;
 const CLOSES = 6; // ticks from the attempt to the closed chest
 const MAGIC_LEVEL = 25;
 const TRYING = "You attempt to picklock the chest.";
@@ -57,6 +58,8 @@ function actor(t, at, stage = STAGE_SEARCH) {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   h.ticks(f, 2);
   t.after(() => h.ticks(f, 10));
+  f.roll = 6; // the lock gives
+  t.mock.method(core.Misc, "getRandom", () => f.roll);
   return f;
 }
 const click = (f) => f.connection.dispatch([{ type: "object_option", id: CLOSED, x: CHEST[0], y: CHEST[1], clickType: 1 }]);
@@ -108,6 +111,24 @@ test("a player already beside it tries the lock at once, busy from the next tick
 });
 
 // 217b60fcdf4c450c8b336b8448cf4714: a second click at tick 1047 does nothing; the player walks at 1051.
+test("the lock can hold: two ticks on the player is free again, and the next try opens it", async (t) => {
+  // rsprox 242/920019 ticks 2277-2288 and 243/920669 ticks 1642-1652.
+  const f = actor(t, BESIDE);
+  f.roll = 1;
+  await click(f);
+  const from = untilTrying(f);
+  h.ticks(f, 2);
+  assert.equal(said(f, "You fail to picklock the chest.")[0], from + 2);
+  assert.ok(f.calls.some(({ name, args, tick }) => /^sendSound/.test(name) && args[0] === LOCKED && tick === from + 2));
+  assert.equal(f.player.getPacketSender().getVarbit(BUSY_VARBIT) || 0, 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual([letters(f), h.stage(f)], [0, STAGE_SEARCH]);
+  f.roll = 2;
+  await click(f);
+  h.ticks(f, 6);
+  assert.deepEqual([letters(f), h.stage(f)], [1, STAGE_FOUND]);
+});
+
 test("clicks do nothing until the chest is closed again, and then the player walks", async (t) => {
   const f = actor(t, BESIDE);
   await click(f);

@@ -190,6 +190,17 @@ function checksCombat(player, master) {
   return master.id !== KRYSTILIA && State.varbit(player, "combat_level_reqs_disabled") !== 1 && !hasSlayerCape(player, false);
 }
 
+/**
+ * "slayer:task-combat" { player, task, min, max }: the combat levels a task is given between, which content may
+ * change (a league's own). A task has no `max` unless content sets one, and turning combat checks off lifts only `min`.
+ */
+function meetsCombat(player, master, task) {
+  const request = { player, task, min: task.minCombat, max: Infinity };
+  api.emitCustomEvent("slayer:task-combat", request);
+  const level = player.getSkillManager().getCombatLevel();
+  return level <= request.max && (level >= request.min || !checksCombat(player, master));
+}
+
 /** "skillcape:has-perk": a worn Slayer cape (or max cape), or with `inventory` a carried one. */
 function hasSlayerCape(player, inventory) {
   const request = { player, skill: "SLAYER", inventory, result: false };
@@ -205,7 +216,7 @@ function eligible(player, master, entry, blocked) {
   if (blocked.has(task.id)) return false;
   if (task.id === Data.BOSS_TASK_ID) return bossChoices(player, master).length > 0;
   if (player.getSkillManager().getMaxLevel(core.Skill.SLAYER) < Data.taskLevel(task.id)) return false;
-  if (checksCombat(player, master) && player.getSkillManager().getCombatLevel() < task.minCombat) return false;
+  if (!meetsCombat(player, master, task)) return false;
   return meetsStats(player, task) && meetsQuests(player, task.id) && available(player, master, task, null)
     && (!master.locations || openAreas(player, master, entry).length > 0);
 }
@@ -343,7 +354,7 @@ function partnerEligible(partner, master, entry, player = null) {
     return true;
   }
   if (partner.getSkillManager().getMaxLevel(core.Skill.SLAYER) < Data.taskLevel(task.id)) return false;
-  if (checksCombat(partner, master) && partner.getSkillManager().getCombatLevel() < task.minCombat) return false;
+  if (!meetsCombat(partner, master, task)) return false;
   if (!meetsStats(partner, task) || !meetsQuests(partner, task.id) || !available(partner, master, task, null)) return false;
   return !master.locations || sharedAreas(player, partner, master, entry).length > 0;
 }

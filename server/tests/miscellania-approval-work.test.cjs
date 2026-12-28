@@ -275,13 +275,17 @@ test("a felling axe's chop that gives no log gives no approval", async (t) => {
 });
 
 test("each teak and mahogany log cut on Etceteria raises approval by 1 after Royal Trouble", async (t) => {
+  const cutters = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => { if (name === "woodcutting:success") cutters.push(event.player); return emit(name, event); });
   for (const [id, at, log] of [[9036, [2593, 3893], "TEAK_LOGS"], [9034, [2607, 3895], "MAHOGANY_LOGS"]]) {
     for (const royalTrouble of [true, false]) {
       const f = actor(t, standBeside(id, at), { royalTrouble });
       f.inv.add(new core.Item(I.RUNE_AXE, 1));
       await send(f, { type: "object_option", id, x: at[0], y: at[1], clickType: optionOf(id, "Chop down") });
-      for (let i = 0; i < 200 && f.inv.getAmount(I[log]) < 1; i++) tick(f);
-      const cut = f.inv.getAmount(I[log]);
+      for (let i = 0; i < 200 && !cutters.includes(f.player); i++) tick(f);
+      const cut = cutters.filter((player) => player === f.player).length;
+      assert.equal(f.inv.getAmount(I[log]), 0, `${log} go to Carpenter Kjallak`);
       // Before Royal Trouble the Queen's trees are refused: no log, so no approval.
       if (!royalTrouble) assert.equal(cut, 0, `${log} refused before Royal Trouble`);
       else assert.ok(cut >= 1, `${log} cut`);
@@ -289,4 +293,42 @@ test("each teak and mahogany log cut on Etceteria raises approval by 1 after Roy
       core.TaskManager.cancelTasks(f.player.getIndex());
     }
   }
+});
+
+test("a regent's tuna, lobsters and swordfish go to Fisherman Frodi, whose thanks come with the approval", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  let certain = false;
+  PM.createApi("MiscellaniaApprovalCatches").onCustomEvent("fishing:catch-chance", (event) => { if (certain) event.chance = 1; });
+  const frodi = npcOf(t, 3655);
+  for (const [value, gain] of [[0.49, 1], [0.5, 0]]) {
+    const f = actor(t, [2577, 3853]);
+    f.player.getSkillManager().setMaxLevels(core.Skill.FISHING, 99, false);
+    f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, 99, false);
+    f.inv.add(new core.Item(I.LOBSTER_POT, 1));
+    const spot = core.NPC.create(3657, new core.Location(2577, 3854, 0));
+    core.World.getNpcs().add(spot);
+    t.after(() => { if (spot.isRegistered()) core.World.getNpcs().remove(spot); });
+    core.World.updateLocalNpcs(f.player, [...core.World.getNpcs()]);
+    const said = [], before = approval(f.player);
+    frodi.forceChat = (text) => said.push(text);
+    const xp = f.player.getSkillManager().getExperience(core.Skill.FISHING);
+    certain = true;
+    Math.random = () => value;
+    await choose(f, spot, "Cage");
+    for (let i = 0; i < 20 && f.player.getSkillManager().getExperience(core.Skill.FISHING) === xp; i++) tick(f);
+    Math.random = random;
+    certain = false;
+    assert.ok(f.player.getSkillManager().getExperience(core.Skill.FISHING) > xp, "caught");
+    assert.deepEqual([approval(f.player) - before, f.inv.getAmount(I.RAW_LOBSTER), said], [gain, 0, gain ? ["Thanks!"] : []]);
+  }
+});
+
+test("the same fish caught off the islands stays the player's", () => {
+  const ask = (x, y, itemId) => {
+    const request = { player: { getLocation: () => new core.Location(x, y, 0) }, itemId, taker: null };
+    PM.emitCustomEvent("fishing:hand-over", request);
+    return request.taker;
+  };
+  assert.deepEqual([ask(2577, 3853, I.RAW_TUNA), ask(2577, 3853, I.RAW_SHARK), ask(2924, 3178, I.RAW_TUNA)], ["Fisherman Frodi", null, null]);
 });

@@ -194,8 +194,11 @@ module.exports = function registerNatureSpiritQuest(api) {
   ]);
   /** How far a ghast stands from the tile its victim was on a tick ago: 1 or 2 in all 103 recorded attacks. */
   const GHAST_ATTACK_RANGE = 2;
-  /** How far a revealed ghast may stray. */
-  const GHAST_WANDER_RADIUS = 8;
+  /**
+   * A revealed ghast turns invisible again this long after the reveal or its last fight (rsprox 1635 t1121-1171, t1141-1191,
+   * t1289-1339, 922942 t1038-1088, 922697 t17904-17954); three of eleven stay 60 or 70, two only 22 or 25.
+   */
+  const GHAST_VISIBLE_TICKS = 50;
   /** The first attempt, in ticks from coming into the swamp. */
   const GHAST_FIRST_DELAY = 12;
   /** One player's next attempt after a miss, in ticks, whatever the ghast (rsprox 1635 t1367-2381, 1638 t1044-1524). */
@@ -467,28 +470,19 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * The visible ghasts we spawned, by NPC: the invisible source it stands for and the owner
-   * who can see it. The source stays in the world (and in the player's local NPCs), so this
-   * association is what keeps one source to one visible form.
+   * The ghasts a pouch has made visible: { owner: who revealed it, hitpoints: what it had while invisible }. It stays the
+   * same NPC and changes type, for everyone (rsprox 1635 t1101, 911884 t29).
    */
-  const visibleGhasts = new Map();
-  /** Sources revealed but whose visible form is still on its way (capture: two ticks), per player. */
+  const visibleGhasts = new WeakMap();
+  /** Ghasts revealed but still to change (capture: two ticks), with the game cycle they change on. */
   const pendingReveals = new WeakMap();
 
-  /** The visible form this player already sees for an invisible ghast, if any. */
-  function visibleGhastFor(player, source) {
-    for (const [npc, reveal] of visibleGhasts) {
-      if (npc.isRegistered?.() === false) {
-        visibleGhasts.delete(npc);
-        continue;
-      }
-      if (reveal.source === source && reveal.owner === player) return npc;
-    }
-    return null;
+  function isVisible(ghast) {
+    return visibleGhasts.has(ghast) && ghast.getNpcTransformationId() === GHAST_VISIBLE_NPC_ID;
   }
 
-  function revealPending(player, source) {
-    return pendingReveals.get(player)?.has(source) === true;
+  function revealPending(ghast) {
+    return World.getProcessCycle() < (pendingReveals.get(ghast) ?? 0);
   }
 
   /** The game cycle each player's next ghast attack may happen on. */
@@ -586,30 +580,27 @@ module.exports = function registerNatureSpiritQuest(api) {
     ItemOnGroundManager.registerLocation(player, new Item(WASHING_BOWL_ITEM_ID, 1), position);
   }
 
-  /**
-   * Spawn the visible form where the invisible ghast stands, owned by the player who saw it.
-   * The invisible source is never removed (it is a shared world spawn), so a source that is
-   * already revealed for this player keeps the form it has instead of growing another copy.
-   */
-  function spawnVisibleGhast(player, ghast) {
-    const existing = visibleGhastFor(player, ghast);
-    if (existing) return existing;
-    const location = ghast.getLocation();
-    const visible = api.spawnNpc({
-      id: GHAST_VISIBLE_NPC_ID,
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: GHAST_WANDER_RADIUS,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (visible) {
-      visible.__skipDefaultRespawn = true;
-      visibleGhasts.set(visible, { owner: player, source: ghast });
-      visible.getCombat().attack(player);
-    }
-    return visible ?? null;
+  /** One the pouch was used on attacks at once; one whose own attack it answered waits to be attacked (rsprox 923125 t2246, 1635 t1121). */
+  function showGhast(player, ghast, struck) {
+    if (ghast.isDyingFunction() || !ghast.isRegistered() || isVisible(ghast)) return;
+    const reveal = { owner: player, hitpoints: ghast.getHitpoints() };
+    visibleGhasts.set(ghast, reveal);
+    ghast.setNpcTransformationId(GHAST_VISIBLE_NPC_ID);
+    ghast.setHitpoints(ghast.getMaxHitpoints());
+    if (!struck) ghast.getCombat().attack(player);
+    hideWhenIdle(ghast, reveal, GHAST_VISIBLE_TICKS);
+  }
+
+  function hideWhenIdle(ghast, reveal, ticks) {
+    TaskManager.submit(new CountdownTask(ghast, ticks, () => {
+      if (visibleGhasts.get(ghast) !== reveal || !isVisible(ghast) || ghast.isDyingFunction()) return;
+      const idle = ghast.getCombat().ticksSinceAttacked();
+      if (idle < GHAST_VISIBLE_TICKS) return hideWhenIdle(ghast, reveal, GHAST_VISIBLE_TICKS - idle);
+      visibleGhasts.delete(ghast);
+      ghast.getCombat().reset();
+      ghast.setNpcTransformationId(-1);
+      ghast.setHitpoints(reveal.hitpoints);
+    }));
   }
 
   /**
@@ -619,8 +610,8 @@ module.exports = function registerNatureSpiritQuest(api) {
    * stands still, and the player turns to it (b63de824 t3683, t3734, t3768).
    */
   function revealGhast(player, ghast, struck = false) {
-    // Already visible (or on its way) to this player: spending a charge would reveal nothing new.
-    if (visibleGhastFor(player, ghast) || revealPending(player, ghast)) return true;
+    // Already visible (or about to be): spending a charge would reveal nothing new.
+    if (isVisible(ghast) || revealPending(ghast)) return true;
     if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) {
       player.sendMessage(POUCH_EMPTY_MESSAGE);
       return false;
@@ -640,13 +631,9 @@ module.exports = function registerNatureSpiritQuest(api) {
       51, 90, 172 / 4, 124 / 4, null).withAngle(16).withProgress(64);
     projectile.sendProjectile();
     sound(player, GHAST.appearSound);
-    const pending = pendingReveals.get(player) ?? new Set();
-    pending.add(ghast);
-    pendingReveals.set(player, pending);
+    pendingReveals.set(ghast, World.getProcessCycle() + GHAST.revealTicks);
     later(player, GHAST.revealTicks, () => {
-      pending.delete(ghast);
-      if (player.isRegistered?.() === false) return;
-      spawnVisibleGhast(player, ghast);
+      if (player.isRegistered?.() !== false) showGhast(player, ghast, struck);
     });
     return true;
   }
@@ -672,7 +659,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     const near = [];
     for (const npc of player.getLocalNpcs?.() ?? []) {
       if (!INVISIBLE_GHAST_IDS.has(npc?.getId?.())) continue;
-      if (visibleGhastFor(player, npc) || revealPending(player, npc)) continue;
+      if (revealPending(npc)) continue;
       const at = npc.getLocation?.();
       if (!at || at.getZ() !== location.getZ()) continue;
       const distance = Math.max(Math.abs(at.getX() - location.getX()), Math.abs(at.getY() - location.getY()));
@@ -760,8 +747,7 @@ module.exports = function registerNatureSpiritQuest(api) {
    * (so no food is rotted and no damage is taken), else 7/10 miss, else rot one food item or hit
    * 1-3 when there is none. Only a filled pouch reveals an attackable form. The next attempt
    * comes 26 ticks after a miss, 52 after harm, 20 after a reveal and 50 after a kill; one that comes during a fight passes.
-   * Once revealed, the visible form owns ordinary combat; its invisible source must
-   * not keep rotting food or applying a second attack alongside it. The Fire of Dehumidification
+   * Once revealed, a ghast fights as any monster does and rots no food. The Fire of Dehumidification
    * stops the attack before any of that (rsprox 226/01639). Temple Trekking ghasts use their own swing.
    */
   function ghastAttack(player, ghast) {
@@ -1454,9 +1440,13 @@ module.exports = function registerNatureSpiritQuest(api) {
       return;
     }
     player.getInventory().adds(harvest, 1);
-    // Morytania hard diary: Bloom yields double Mort myre fungi (Wiki: Morytania Diary).
+    // Morytania hard diary: Bloom yields double Mort myre fungi (Wiki: Morytania Diary), and
+    // the pick line names both (rsprox 1635 ticks 69 and 1151: "You pick two mushrooms from
+    // the log."; a single pick is "You pick a mushroom from the log.").
+    let picked = 1;
     if (event.objectId === FUNGI_ON_LOG_ID && player.getInventory().getFreeSlots() > 0 && morytaniaHardDone(player)) {
       player.getInventory().adds(harvest, 1);
+      picked = 2;
     }
     player.performAnimation(new Animation(PICK_ANIMATION));
     sound(player, PICK_SOUND);
@@ -1469,7 +1459,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       quest.setStage(player, STAGE_PICKED_PRODUCE);
     }
     if (event.objectId === FUNGI_ON_LOG_ID) {
-      spam(player, "You pick a mushroom from the log.");
+      spam(player, picked === 2 ? "You pick two mushrooms from the log." : "You pick a mushroom from the log.");
     } else if (event.objectId === BUDDING_BRANCH_ID) {
       spam(player, "You take a cutting from the budding branch.");
     } else {
@@ -1641,19 +1631,16 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   /**
    * A revealed ghast's death, all on the tick its animation starts (rsprox.com b63de824 t3721, t3757, t3801, d3035462 t136,
-   * t292, t438): the burst, its owner's 30 Prayer experience, during the quest and after it, and the count toward the three.
+   * t292, t438): the burst, its killer's 30 Prayer experience, during the quest and after it, and the count toward the three.
    * Wiki (Ghast): no experience for one more than 3 tiles away.
    */
   function ghastDying(event) {
     const reveal = visibleGhasts.get(event.npc);
-    const player = reveal?.owner;
-    if (!player || reveal.dying || player.isRegistered?.() === false) return;
-    reveal.dying = true;
+    if (!reveal) return;
+    visibleGhasts.delete(event.npc);
+    const player = reveal.killer ?? reveal.owner;
+    if (player.isRegistered?.() === false) return;
     ghastNextAttack.set(player, World.getProcessCycle() + GHAST_KILL_DELAY);
-    // A kill nobody is credited with (ring of recoil, Vengeance, poison) has no onNpcDeath.
-    later(player, (event.npc.getCurrentDefinition?.()?.getDeathTicks?.() ?? 2) + 2, () => {
-      visibleGhasts.delete(event.npc);
-    });
     event.npc.performGraphic(new Graphic(GHAST.deathGraphic));
     if (player.getLocation().isWithinDistance(event.npc.getLocation(), GHAST.prayerDistance)) {
       player.getSkillManager().addExperience(Skill.PRAYER, GHAST.prayerExperience);
@@ -1669,9 +1656,10 @@ module.exports = function registerNatureSpiritQuest(api) {
     );
   }
 
-  /** The revealed form is gone: its source can be revealed again. */
-  function handleGhastDeath(event) {
-    visibleGhasts.delete(event.npc);
+  /** Before the death clears the record: a kill nobody is credited with (ring of recoil, Vengeance, poison) is the revealer's. */
+  function ghastBeforeDeath({ npc }) {
+    const reveal = visibleGhasts.get(npc);
+    if (reveal) reveal.killer = npc.getCombat().getKiller(false);
   }
 
   /**
@@ -1993,14 +1981,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     nextBloom.delete(player);
     nextPouch.delete(player);
     swampGateApproach.delete(player);
-    pendingReveals.delete(player);
     farewells.delete(player);
     clearSpawns(player);
-    for (const [npc, reveal] of [...visibleGhasts]) {
-      if (reveal.owner !== player) continue;
-      visibleGhasts.delete(npc);
-      api.removeNpc(npc);
-    }
   }
 
   quest = registerQuest(api, {
@@ -2041,7 +2023,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   api.onCustomEvent("door:toggle", handleSwampGate);
   api.onCustomEvent("swamp-decay:protect", campWardsDecay);
   api.onNpcDeathAnimation(ghastDying);
-  api.onNpcDeath(handleGhastDeath);
+  api.onNpcBeforeDeath(ghastBeforeDeath);
   api.onItemOnNpc(handleMirrorOnFilliman);
   api.onItemOnNpc(handleJournalOnFilliman);
   api.onItemOnNpc(handlePouchOnGhast);

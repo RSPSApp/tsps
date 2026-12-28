@@ -307,6 +307,12 @@ const SCOPED_SOUNDS = new Map([
     [410, []],
     // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
     [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
+    // The Wardens' room (minigames/toa/Wardens.TombsOfAmascut.js) sends each of these once, with the sequence it belongs to:
+    // Tumeken's Warden (11749) is struck only as the second phase wakes, and its attacks are the platforms' specials.
+    ...[6065, 6205, 6249, 6167, 6150, 6091, 6178, 6101, 6037].map((sound) => [sound, [11749]]), // the waking
+    ...[6142, 6085, 6043, 6155, 6226, 6061, 6220, 6261].map((sound) => [sound, [11749]]), // a full platform's special
+    ...[6228, 6109, 6196].map((sound) => [sound, [11755]]), // the second phase's end
+    [233, []], // no sound there: the delay of the waking's 6091 (WAKE_SOUNDS); the abyssal walker keeps its attack
 ]);
 /**
  * Rows read off single recordings (scripts/npc-recorded-sounds.json: npc, kind, sound, delay, the ticks of

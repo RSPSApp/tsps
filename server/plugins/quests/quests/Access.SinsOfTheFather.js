@@ -139,6 +139,18 @@ module.exports = function createSinsDarkmeyerAccess(api, { stageOf, play }) {
     event.handled = true;
   }
 
+  /** "bank:booth-closed": an item used on a Darkmeyer banker or booth gets the same refusal as their Bank option. */
+  function refuseBankItems(request) {
+    const { player, npc, object, objectId, item } = request;
+    const banker = object ? objectId === BANK_BOOTH_ID && BOOTH_BANKER : BANKER_IDS.has(npc?.getId?.()) && npc.getId();
+    if (!item || !banker) return;
+    if (infiltrating(player)) play(player, banker, BANK_VARIANT);
+    else if (unwelcome(player)) sendBack(player, banker, npc);
+    else return;
+    request.closed = true;
+    request.answered = true;
+  }
+
   /** The newcomer shop refusal, spoken under the clicked shopkeeper's own name (the transcript says "Vendor"). */
   function vendorTalk() {
     const steps = loadTranscripts(api)?.[PAGE]?.variants?.[TRADE_VARIANT];
@@ -230,6 +242,7 @@ module.exports = function createSinsDarkmeyerAccess(api, { stageOf, play }) {
   api.onBeforeNpcInteraction(bankAtBanker);
   api.onBeforeNpcInteraction(shopkeeperSendsBack);
   api.onBeforeObjectInteraction(bankAtBooth);
+  api.onCustomEvent("bank:booth-closed", refuseBankItems);
   api.onCustomEvent("npc-dialogue:choice", refuseRequest);
   api.onNpcDialogueCondition(answerBankerOutfit);
   for (const name of SHOPKEEPERS.keys()) {

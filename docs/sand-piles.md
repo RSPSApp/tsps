@@ -1,6 +1,6 @@
 # Sand piles
 
-`server/plugins/objects/SandPiles.plugin.js` answers Look on the sand piles (loc name "Sand").
+`server/plugins/objects/SandPiles.plugin.js` answers Look on the sand piles (loc name "Sand") and fills buckets and sacks from them.
 The piles stand on the Hobgoblin Peninsula and in Shilo Village (Wiki, Sand (pile)).
 
 ## Look
@@ -15,12 +15,13 @@ The piles stand on the Hobgoblin Peninsula and in Shilo Village (Wiki, Sand (pil
   the player's last step. That is the handler tick, with no arrive delay. Nothing else is sent.
 - The lumpy piles (31718, 31719) have no Look option in the cache.
 
-## Not covered
+## Filling
 
-- Filling an empty bucket or sack from a pile, and the pile shrinking as it is used. The Wiki says
-  each fill takes 1 tick, a large pile becomes medium, then small, then disappears, and both a
-  depleted pile and a partly used pile return after 30 seconds. No source gives the messages, the
-  animation or the number of fills per size, and no recording shows a fill.
-- No small pile spawns in the cache map: Shilo Village's three piles (2847,2990, 2848,2989 and
-  2848,2990) are large and the Hobgoblin Peninsula's is medium. A small pile would only appear as
-  one shrinks, which this change does not add.
+An empty bucket or an empty sack used on a pile becomes a bucket of sand or a sandbag (Wiki, Sand (pile) and Sandbag).
+Each fill shrinks the pile for everyone: large, medium, small, gone. It is whole again 50 ticks (the Wiki's 30 seconds)
+after the last fill. The lumpy piles at Corsair Cove never shrink.
+On a free world neither can be filled (Wiki, Sand (pile)); the player is told that it takes a members' world, in the words the
+other skills here use. Look works there as elsewhere.
+
+No recording shows a fill. Ours: one container a use, one fill a size, and the sand pit's own line, animation and sound
+("You fill the bucket with sand.", 895, 2584; "You fill the bag with sand.", 5155, 2584).

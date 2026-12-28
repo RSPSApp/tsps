@@ -627,6 +627,9 @@ row stays 0 (ours).
   before the part was taken, the way back the one finished towards Turgall after. Heavy parts "can
   only be taken back via the Agility route" and delicate ones via the grapple route (Wiki). A part
   he did not ask for, used on him, gets his wrong-part line; broken parts are taken with his lines.
+- **Parts break** (Wiki, each part's page): any part carried in a teleport, and a delicate one taken through a
+  narrow gap: here the tunnel, which every way by the Agility route passes. The part turns into its broken item
+  where it lies in the pack. Ours: nothing is said, as no line is recorded or on the Wiki.
 - **Marks of grace** (Wiki, Mark of Grace: added 8 May 2024, 10-14 an hour, "regardless of the
   routes taken"): a delivery is the course's lap, so it rolls the mark with the usual cooldown
   and chance and goes in the loot tracker as Dorgesh-Kaan (enum 4976 entry 19). The mark lands on
@@ -641,8 +644,8 @@ row stays 0 (ours).
   two ways differ (here the way back); the crossbow refusal line is the repository's grapple
   wording, not recorded here.
 - **Not done** (no source for the details): the falls from the cables and ladders (Wiki: about 10
-  damage, down to the cavern floor, the part damaged) and parts broken by teleporting (a grapple can
-  break: docs/agility-shortcuts.md); Death to the Dorgeshuun is not checked on the obstacles themselves;
+  damage, down to the cavern floor, the part damaged), and with them the fall from a pylon with a heavy part
+  (Wiki, Powerbox and Cog); a grapple can break (docs/agility-shortcuts.md); Death to the Dorgeshuun is not checked on the obstacles themselves;
   the part varbits 3453/3454 and the route varbit 3458 are not sent (their values are not mapped
   to parts). The old generator's and the power station's stairs are the shared stairs handling,
   unchanged here (checked by native clicks both ways).

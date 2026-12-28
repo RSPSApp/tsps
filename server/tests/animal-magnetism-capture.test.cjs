@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 
 const REQUIRED = ["the_restless_ghost", "ernest_the_chicken", "priest_in_peril"];
 const AT = {
@@ -424,6 +425,19 @@ async function sceneContinue(f) {
   const group = f.player.getPacketSender().getChatboxGroupId();
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
   sceneTick(f);
+}
+
+for (const mode of MODES) {
+  test(`the chicken chase leaves the player's own song on in ${mode} mode`, async (t) => {
+    const f = actor(t, "malcolm", 80);
+    await h.talk(f, f.npc);
+    await until(f, "Stand back while I catches 'em, ya city slicker.");
+    const check = ownSong(f.player, mode);
+    for (let i = 0; i < 200 && h.stage(f) < 100; i++) await (h.shown(f) ? sceneContinue(f) : sceneTick(f));
+    for (let i = 0; i < 40; i++) await (h.shown(f) ? sceneContinue(f) : sceneTick(f));
+    assert.equal(f.player.getPacketSender().getVarbit(CUTSCENE_STATUS), 0, "the scene is over");
+    check(235, 236);
+  });
 }
 
 test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1842, issue 3300)", async (t) => {

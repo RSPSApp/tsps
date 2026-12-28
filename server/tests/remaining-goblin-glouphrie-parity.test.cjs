@@ -306,6 +306,7 @@ function player(overrides = {}) {
         sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
         getVarbit: (id) => varbits.get(id) ?? 0,
         getVarp: (id) => varbits.get(id) ?? 0,
+        getChatboxGroupId: () => -1,
         sendConfig: (id, value) => { varbits.set(id, value); return packet; },
         sendSubInterface: (...args) => { log.push(['sendSubInterface', ...args]); return packet; },
         mountSubInterface: (...args) => { log.push(['sendSubInterface', ...args]); return {}; },
@@ -1160,6 +1161,8 @@ test('POG tree, sewer, birds and final cutscene complete at 50', () => {
   (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: tree, location: { x: 2339, y: 3111, z: 0 } }));
   assert.equal(h.quest.getStage(p), 36);
   useChime();
+  assert.equal(h.quest.getStage(p), 36, 'the quest waits for the tree to heal');
+  h.tick(24);
   assert.equal(h.quest.getStage(p), 38, 'the chime heals the tree through its transcript');
   assert.equal(p.manager.isActive(), true, 'chime on the spirit tree starts its transcript');
   h.action(p, N.HAZELMERE, 'QJ5K9p');

@@ -1260,18 +1260,21 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   /** The tower's floors above the ground, their music the quest's (the ground floor's is the yard's own). */
   const UPPER_FLOORS = { minX: 2636, maxX: 2662, minY: 3205, maxY: 3235, planes: [1, 2, 3] };
+  /** A tile west of the yard, in the music area around it (Upcoming and Ballad of Enchantment). */
+  const AROUND_TOWER = [2630, 3220, 0];
   const TRACK = Object.freeze({ MAGIC_MAGIC_MAGIC: 235, CREATURE_CRUELTY: 234, WORK_WORK_WORK: 237 });
 
   /**
    * What plays upstairs: Magic Magic Magic until the climb to the creation, Creature Cruelty from it, and the yard's own
    * once the player is down on the first floor with the Homunculus's mind in order; the two floors above keep Creature
    * Cruelty till then (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2612, 2620;
-   * 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675, 7682). The yard's own after the quest too (Wiki: Work Work
-   * Work). Before the way in nobody gets upstairs.
+   * 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675, 7682). Before the way in nobody gets upstairs. After the
+   * quest the yard's own plays on there to its end; then, or after a login there, the songs of the land around play (Wiki:
+   * Work Work Work).
    */
   function towerTrack(player) {
     const stage = stageOf(player);
-    if (stage < STAGE.ENTERED) return null;
+    if (stage < STAGE.ENTERED || stage >= STAGE.COMPLETE) return null;
     if (stage > STAGE.MIND_FIXED || (stage === STAGE.MIND_FIXED && player.getLocation().getZ() <= 1)) return TRACK.WORK_WORK_WORK;
     return stage >= STAGE.CREATED || Scenes.isPlaying(player) ? TRACK.CREATURE_CRUELTY : TRACK.MAGIC_MAGIC_MAGIC;
   }
@@ -1279,6 +1282,16 @@ module.exports = function registerTowerOfLifeQuest(api) {
   class UpperFloorsArea extends Area {
     getMusicTrack(player) {
       return towerTrack(player);
+    }
+
+    getMusicTracks(player) {
+      if (stageOf(player) < STAGE.COMPLETE) return null;
+      const { Music } = api.core;
+      return Music.tracksAt(...AROUND_TOWER, Music.classic(player.getAudioSettings()));
+    }
+
+    keepsPlayingSong(player) {
+      return stageOf(player) >= STAGE.COMPLETE;
     }
   }
 

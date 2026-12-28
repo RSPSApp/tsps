@@ -2024,7 +2024,7 @@ test('Defender of Varrock second balcony cutscene ends at 28, and the ladder the
   for (let i = 0; i < 7; i++) assert.ok(cont(p), `line ${i + 1}`);
   assert.deepEqual(songs(p).slice(before), [D.silence], 'the track stops for Zemouregal\'s last line (2012)');
   assert.ok(cont(p));
-  assert.deepEqual(songs(p).slice(before), [D.silence, B.music], 'and is back for the player\'s');
+  assert.equal(area.getMusicTrack(p), B.music, 'and is back for the player\'s');
   assert.equal(h.quest.getStage(p), 26);
   assert.ok(cont(p), 'the ninth and last line');
   assert.equal(h.quest.getStage(p), 28, 'the second balcony sends the player to Varrock');
@@ -2189,7 +2189,7 @@ test('Defender of Varrock palace, Ramarno, the Dream Theatre and the invaded pal
   assert.deepEqual(zemouregal[0].animations, [Z.appear]);
   assert.deepEqual(arrav[0].animations, [D.arrav.vanish]);
   assert.ok(p.log.some(row => row[0] === 'sendJingle' && row[1] === D.jingle), 'dream jingle 304');
-  assert.equal(songs(p).at(-1), D.silence);
+  assert.equal(area.getMusicTrack(p), D.zemouregalMusic, 'his song follows the jingle (rsprox 226/1636 t3492)');
   assert.ok(soundIds(p).includes(Z.appearSound));
   assert.equal(p.manager.getCurrent(), undefined);
   h.tick(2);

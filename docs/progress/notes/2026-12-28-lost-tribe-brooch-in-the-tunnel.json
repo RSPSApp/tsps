@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Lost Tribe",
+  "note": "2026-12-28, branch fix/lost-tribe-brooch-in-the-tunnel: the brooch is an ordinary ground spawn at 3230,9610 for everyone, there from the start, back when it is taken and still there after the quest (rsprox 242/920213, 242/920387, 242/920531, 232/3199). It was laid for the player at the dig and at a login, gone after 300 ticks, and laid in a private area's copy for who logged in there. Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LostTribe.Quest.js",
+    "server/tests/quest-floor-items-once.test.cjs",
+    "docs/quests/the-lost-tribe/README.md"
+  ]
+}

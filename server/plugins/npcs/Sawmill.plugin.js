@@ -14,10 +14,12 @@
  * - a sawmill voucher carried, with room for the extra plank, doubles one log's planks (Wiki);
  * - a log used on an operator makes one plank straight away;
  * - a carried plank sack takes the planks before the inventory (Wiki, since 1 November 2023).
+ * On a free world he only helps in Dragon Slayer I (sawmill/FreeWorld.Sawmill.js).
  * Trade and Talk-to's housing supplies open the "Construction supplies" shop (shops.json).
  */
 const fs = require("fs");
 const path = require("path");
+const FreeWorld = require("./sawmill/FreeWorld.Sawmill");
 
 const LAST_AMOUNT_ATTRIBUTE = "sawmill:last-amount";
 const SAWDUST_LIFETIME = 200; // rsprox3225: public quantity1,199ticks left on its first tick.
@@ -25,6 +27,8 @@ const SAWDUST_LIFETIME = 200; // rsprox3225: public quantity1,199ticks left on i
 let api = null;
 let core = null;
 let DATA = null;
+/** The free world's operator, on a free world. */
+let freeWorld = null;
 
 /** The data, read on first use through api.core's definitions path. */
 function data() {
@@ -57,9 +61,9 @@ function givePlank(player, plankId) {
  * Plank by plank until the amount, the logs or the coins and coupons run out. A log with its
  * coupon carried spends the coupon instead of the coins and makes one plank, the voucher kept
  * (Wiki: coupons can't be combined with a voucher and are used first); otherwise vouchers double
- * a log.
+ * a log. Without `extras` neither is taken.
  */
-function convert(player, npcId, plank, amount) {
+function convert(player, npcId, plank, amount, { extras = true } = {}) {
   const { coins, voucher, messages, diary } = data();
   const inventory = player.getInventory();
   if (!inventory.contains(plank.log)) {
@@ -70,7 +74,7 @@ function convert(player, npcId, plank, amount) {
   let redeemed = 0;
   let shortOfCoins = false;
   for (let i = 0; i < amount && inventory.contains(plank.log); i++) {
-    if (plank.coupon && inventory.contains(plank.coupon)) {
+    if (extras && plank.coupon && inventory.contains(plank.coupon)) {
       inventory.delete(plank.coupon, 1);
       inventory.delete(plank.log, 1);
       givePlank(player, plank.plank);
@@ -84,7 +88,7 @@ function convert(player, npcId, plank, amount) {
     }
     inventory.delete(coins, plank.cost);
     inventory.delete(plank.log, 1);
-    const doubled = inventory.contains(voucher) && inventory.getFreeSlots() >= 2;
+    const doubled = extras && inventory.contains(voucher) && inventory.getFreeSlots() >= 2;
     if (doubled) inventory.delete(voucher, 1);
     givePlank(player, plank.plank);
     if (doubled) givePlank(player, plank.plank);
@@ -115,13 +119,21 @@ function convert(player, npcId, plank, amount) {
 }
 
 function openPlankMenu(player, npcId) {
-  const { planks, title, menuMode } = data();
-  const maxAmount = logsHeld(player);
+  if (freeWorld) { freeWorld.openMenu(player, npcId); return; }
+  const { planks } = data();
+  openMenu(player, npcId, planks, logsHeld(player), (amount, logId) => {
+    player.setAttribute(LAST_AMOUNT_ATTRIBUTE, amount);
+    convert(player, npcId, planks.find((plank) => plank.log === logId), amount);
+  });
+}
+
+/** The amount menu over `planks`; `choose` gets the amount and the log. */
+function openMenu(player, npcId, planks, maxAmount, choose) {
+  const { title, menuMode } = data();
   const remembered = Number(player.getAttribute(LAST_AMOUNT_ATTRIBUTE));
   const menu = new core.CreationMenu(title, planks.map((plank) => plank.log), {
     execute(logId, amount) {
-      player.setAttribute(LAST_AMOUNT_ATTRIBUTE, amount);
-      convert(player, npcId, planks.find((plank) => plank.log === logId), amount);
+      choose(amount, logId);
     },
   }, {
     labels: planks.map(priceLabel),
@@ -179,12 +191,16 @@ module.exports = {
   priceLabel,
   name: "Sawmill",
   description: "Sawmill operators: Buy-plank turns logs and coins into planks, with the amount menu and the Wiki's refusal messages.",
-  members: true,
   register(pluginApi) {
     pluginApi.onServerStartup(() => start(pluginApi));
+    pluginApi.onCustomEvent("npc-dialogue:action", plankMaking);
+    pluginApi.persistAttribute(FreeWorld.MADE_ATTRIBUTE, 0);
+    if (!pluginApi.core.WorldDefinition.isMembersWorld()) {
+      freeWorld = FreeWorld.register(pluginApi, { data, convert, openMenu });
+      return;
+    }
     pluginApi.onNpcInteraction("Sawmill operator", { "Buy-plank": buyPlank });
     pluginApi.onNpcInteraction("Sawmill Operator", { "Buy-plank": buyPlank });
-    pluginApi.onCustomEvent("npc-dialogue:action", plankMaking);
     pluginApi.onItemOnNpc(useLogOnOperator, { noted: false });
   },
   _test: { start, convert, useLogOnOperator, openPlankMenu, plankMaking, priceLabel, data, LAST_AMOUNT_ATTRIBUTE },

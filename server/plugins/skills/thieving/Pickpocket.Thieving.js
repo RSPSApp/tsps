@@ -27,6 +27,9 @@ const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
 const PICKPOCKET_STUN_TICKS = 9;
 const PICKPOCKET_STUN_LOCK_TICKS = 8;
+// Ticks after the player's own attack in which a pickpocket does nothing at all, until something hits them (rsprox
+// 241/911456 ticks 2199-2202: 2; 241/900064 ticks 246-250: 3, on another NPC than the one attacked).
+const OWN_ATTACK_TICKS = 3;
 const DEFAULT_CATCH_LINE = "What do you think you're doing?";
 const CLUE_LINE = "You steal a clue scroll.";
 // Capture (a hero, 2026-10-05): the stun graphic is stunned_thieving at height 124.
@@ -855,6 +858,7 @@ function pickpocket(event) {
   }
   // The stun's last tick still holds the player in place but no longer stops a pickpocket.
   if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
+  if (player.getCombat?.().ticksSinceSwing?.() <= OWN_ATTACK_TICKS && !core.CombatFactory.isBeingAttacked(player)) return;
   if (core.CombatFactory.inCombat(player)) {
     player.sendMessage("You can't pickpocket during combat.");
     return;

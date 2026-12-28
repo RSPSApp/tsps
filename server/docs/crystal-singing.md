@@ -1,9 +1,17 @@
-# Crystal singing (Prifddinas singing bowl)
+# Crystal singing (the singing bowls)
 
 Code: `plugins/items/CrystalSinging.plugin.js`, with `crystalsinging/Weapons.CrystalSinging.js` (corrupting and reverting) and
 `crystalsinging/Singers.CrystalSinging.js` (Conwenna and Reese). Tests: `tests/crystal-singing.test.cjs`,
 `tests/crystal-singing-weapons.test.cjs`.
 Crystal armour is sung here too (its charges: `docs/crystal-armour.md`); the celestial signet keeps `CelestialRing.ShootingStars.js`.
+
+The bowls are Prifddinas' two, Brimstail's in his cave and the one in the Tree Gnome Village dungeon's storeroom, which
+the Wiki (Singing bowl) lists together. Brimstail's has the same menu and song (rsprox 230/310 ticks 1473-1779: the
+no-materials statement, then "How many would you like to make?" with the crystal saw), with its own animation
+(`eyeglo_singing_bowl_human`), its camera shot (`EyesOfGlouphrie.Quest.js`) and the song's box six ticks later instead of five.
+A player who is dying by then, or no longer at the bowl, gets the camera back and no box (ours). The way to it is the crystal bridge
+(`EyesOfGlouphrie.Quest.js`), there once Oaknock's machine runs; crossing it takes a tick longer than recorded. In the storeroom a crystal chime seed is
+always sung first (`PathOfGlouphrie.Quest.js`).
 
 ## Flow (rsprox captures)
 
@@ -36,6 +44,7 @@ Crystal armour is sung here too (its charges: `docs/crystal-armour.md`); the cel
 | Crystal shield | crystal weapon seed | 40 | 78 | 2,000 | capture 1162, Wiki |
 | Crystal axe / pickaxe / harpoon | crystal tool seed + the dragon tool | 120 | 76 | 6,000 | Wiki |
 | Crystal felling axe | crystal tool seed + dragon felling axe | 120 | 76 | 6,000 | Wiki |
+| Crystal saw | crystal saw seed (not from Conwenna or Reese) | none | none | none | capture 310, Wiki |
 | Enhanced crystal key | crystal key | 10 | 80 | 500 | capture 1149, Wiki (KeyChests data) |
 
 The armour, weapon and tool recipes also need Song of the Elves (Wiki). A seed or the crystal key used on the bowl
@@ -67,7 +76,8 @@ you!". rsprox.net 1104 (revision 237, 16 April 2026, a Leagues VI world, ticks 1
 sung for 150 shards: she has no animation or sound, and the box comes on the tick the crystal does. Her line about the bowl puts Sing
 on both of them, before the player picks an option (varbit 9295, `prif_learnt_crystal_singing`); so does asking either to sing (Wiki,
 Conwenna). Being sung to gives no experience (1104), and counts for a league's crystal tasks: the eternal teleport crystal's (1104) and
-the armour's (Wiki, Raging Echoes League/Tasks).
+the armour's (Wiki, Raging Echoes League/Tasks). They sing the celestial signet for 150 shards (Wiki: Celestial signet) when
+the player has the ring, the elven signet and 1,000 stardust too; the ring's stardust stays in it.
 
 ## Ours
 
@@ -88,7 +98,6 @@ itself in its onLoad script (cs2 2924: names, material text, item icons), so the
 ## Not covered (unverified or not built)
 
 - The recipe book lists 1,000 shards for corrupting either weapon; the weapon pages say 1,000 and 2,000, and the recording agrees with them.
-- Conwenna and Reese don't sing the celestial signet yet (150 shards, `CelestialRing.ShootingStars.js`).
-- The Tree Gnome Village and Brimstail's cave bowls (capture 310 shows only their no-materials statement), and what a player
-  short of Song of the Elves sees.
+- What a player short of Song of the Elves sees. No recording shows anything but the saw sung at Brimstail's bowl, or anything
+  but the crystal chime in the storeroom.
 - Using an item on the bowl is modelled as Sing-crystal filtered to that item; no capture uses an item on the bowl.

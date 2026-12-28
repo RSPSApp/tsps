@@ -10,7 +10,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const KEY = "zogre_flesh_eaters";
 const S = { STARTED: 2, BARRICADE: 3, SITHIK: 4, POTION: 6, PERMANENT_SPELL: 8, GIVEN_KEY: 10, KILLED: 12, COMPLETE: 14 };
-const V = { PRISM_SEARCH: 488, TRANSFORMED: 495, BARRICADE: 496, SKELETON: 503, PRISM_SOLD: 504, CUT_SCENE: 505, SOLD_BALM: 502 };
+const V = { PRISM_SEARCH: 488, TRANSFORMED: 495, BARRICADE: 496, SKELETON: 503, PRISM_SOLD: 504, CUT_SCENE: 505, SOLD_BALM: 502, CURE_TOLD: 498 };
 const SEARCH = "quest.zogre_flesh_eaters.search";
 const SKELETON = "quest.zogre_flesh_eaters.skeleton";
 const MESBOX = 229;
@@ -506,6 +506,16 @@ test("Sithik speaks with his ogre chathead while the potion holds, the man's bef
   const man = actor(t, { at: [2591, 3105, 1], stage: S.GIVEN_KEY, attributes: { "quest.zogre_flesh_eaters.transformed": true } });
   await h.clickObject(man, 6887, [2591, 3103]);
   assert.equal(sithikHead(man), N.SITHIK_INTS, "a man again once Grish has the key (495 = 2)");
+});
+
+test("Sithik's answer about the disease sends 498 = 1 (rsprox 243/975313 tick 1422)", async (t) => {
+  const f = actor(t, { at: [2591, 3105, 1], stage: S.PERMANENT_SPELL, attributes: { "quest.zogre_flesh_eaters.transformed": true } });
+  await h.clickObject(f, 6887, [2591, 3103]);
+  await until(f, "How do I get rid of the disease?");
+  assert.equal(varbit(f, V.CURE_TOLD) ?? 0, 0, "not before he is asked");
+  await h.choose(f, "How do I get rid of the disease?");
+  await until(f, "My research shows");
+  assert.equal(varbit(f, V.CURE_TOLD), 1, "thzfe_makecuredisease");
 });
 
 test("the quest teaches the balm and brutal arrows through Sithik and the comp bow through Grish (Wiki; issue 6283)", async (t) => {

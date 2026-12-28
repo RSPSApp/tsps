@@ -454,6 +454,8 @@ test("Konar sends the character only to an area it may enter", () => {
 
 test("an offer of every task pages five at a time, and `amount: \"master\"` takes the master's own count without a prompt", () => {
   const player = character("spree-pages", { picks: {} });
+  // The level most of Turael's tasks are given at: they stop above a highest combat level.
+  player.getSkillManager().getCombatLevel = () => 25;
   const every = (request) => { if (request.player === player) { request.choices = 100; request.amount = "master"; } };
   custom["slayer:task-offer"] = (custom["slayer:task-offer"] ?? []).concat(every);
   try {

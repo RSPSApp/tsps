@@ -29,7 +29,7 @@
  *
  * Source: https://oldschool.runescape.wiki/w/My_Arm%27s_Big_Adventure and
  * /Quick_guide; rewards per the wiki: 1 Quest point, 10,000 Herblore XP,
- * 5,000 Farming XP, 315 Farming XP at the harvest, 29 burnt meat, the
+ * 5,000 Farming XP, 495 Farming XP at the harvest (below), 29 burnt meat, the
  * disease-free Troll Stronghold herb patch and the rocks shortcut (the shortcut
  * already gates on quest key "my_arms_big_adventure").
  *
@@ -165,13 +165,16 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const PATCH_COMPOST = 7;
   const PATCH_TUBERS = 8;
   const PATCH_PLANTED = 9;
+  const PATCH_GROWN = 13;
   const PATCH_RIPE = 15;
 
   const DUNG_REQUIRED = 3;
   const SUPERCOMPOST_REQUIRED = 7;
   const FAVOUR_REQUIRED = 60;
   const BURNT_MEAT_REWARD = 29;
-  const HARVEST_FARMING_XP = 315; // wiki: 45 x 7 while My Arm harvests
+  // Farming XP with each of My Arm's eleven picks (rsprox 243/974863 ticks 14840-14880, 243/975956 ticks 7449-7489; the Wiki has seven).
+  const PICK_XP = 45;
+  const PICKS = 11;
   const HERBLORE_REWARD_XP = 10000;
   const FARMING_REWARD_XP = 5000;
   const FARMING_REQUIREMENT = 29;
@@ -208,6 +211,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const BABY_ROC_DEAD_ATTRIBUTE = "my-arms-big-adventure:baby-roc-dead";
   const GIANT_ROC_DEAD_ATTRIBUTE = "my-arms-big-adventure:giant-roc-dead";
   const TOOLS_ATTRIBUTE = "my-arms-big-adventure:tools-given";
+  const PICKS_OWED_ATTRIBUTE = "my-arms-big-adventure:picks-owed";
 
   // Player-owned house location ids (native POH_HOUSE_LOCATION enum 252 order), as in
   // In Aid of the Myreque; unset falls back to the OSRS default, Rimmington.
@@ -1103,6 +1107,27 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     setPlantCureGiven(player, true);
   }
 
+  /** The XP of the next `picks` picks, or of all that are left (ours: a harvest cut short pays the rest at once). */
+  function payPicks(player, picks = PICKS) {
+    const owed = Number(player.getAttribute(PICKS_OWED_ATTRIBUTE)) || 0;
+    const paid = Math.min(owed, picks);
+    if (!paid) return;
+    player.setAttribute(PICKS_OWED_ATTRIBUTE, owed - paid);
+    player.getSkillManager().addExperiences(Skill.FARMING, PICK_XP * paid);
+  }
+
+  const toolsHeld = (player) => Number(player.getAttribute(TOOLS_ATTRIBUTE)) || 0;
+
+  /** The spade My Arm has, if any, back in `slot` when that is free, else anywhere in the pack or at the player's feet. */
+  function returnSpade(player, slot = -1) {
+    if (!(toolsHeld(player) & TOOL_SPADE)) return;
+    player.setAttribute(TOOLS_ATTRIBUTE, toolsHeld(player) & ~TOOL_SPADE);
+    const inventory = player.getInventory(), spade = new Item(SPADE_ITEM_ID, 1);
+    if (slot >= 0 && !inventory.isSlotOccupied(slot)) inventory.setItem(slot, spade).refreshItems();
+    else if (inventory.getFreeSlots() > 0) inventory.adds(SPADE_ITEM_ID, 1);
+    else api.core.ItemOnGroundManager.registerLocation(player, spade, player.getLocation().clone(), player.getPrivateArea());
+  }
+
   // Normal world 464, rev 243 eb4e408053f84799a9a0ba42c756d1dd, 14832–14888.
   function giveSpade(player, arm, slot) {
     if (quest.getStage(player) !== STAGE_SPADE) {
@@ -1127,12 +1152,15 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     arm.performAnimation(move);
     let tick = 0;
     let committed = false;
-    // Keep the spade in its slot. A route reset can stop the task on any tick.
+    // My Arm has the spade from the notice to his thanks (14835-14888). A route reset can stop the task on any tick, and
+    // the saved flag gives it back then, or at the next login.
     TaskManager.submit(new (class extends Task {
       stop() {
         if (committed && quest.getStage(player) === STAGE_HARVESTED && fakePatch(player) === PATCH_RIPE) {
           setFakePatch(player, PATCH_RAKED);
         }
+        payPicks(player);
+        returnSpade(player, slot);
         super.stop();
       }
 
@@ -1141,18 +1169,19 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
             player.getPrivateArea() !== area || !player.getLocation().equals(origin) ||
             !ownsArm() || !player.isLastAppliedAnimation(hand) || !arm.isLastAppliedAnimation(move) ||
             quest.getStage(player) !== (committed ? STAGE_HARVESTED : STAGE_SPADE) ||
-            !hasSpade() || player.getDialogueManager().getCurrent()) return this.stop();
+            (tick < 3 && !hasSpade()) || player.getDialogueManager().getCurrent()) return this.stop();
         tick++;
         if (tick === 3) {
           player.sendMessage(notice.text);
+          player.getInventory().deleteAtSlot(slot);
+          player.setAttribute(TOOLS_ATTRIBUTE, toolsHeld(player) | TOOL_SPADE);
           arm.setPositionToFace(new Location(2830, 3695, 0));
         }
         if (tick === 4) {
-          // Commit the existing quest reward once, independently of the visual pick count.
           committed = true;
           advanceTo(player, STAGE_HARVESTED);
           if (fakePatch(player) !== PATCH_RIPE) setFakePatch(player, PATCH_RIPE);
-          player.getSkillManager().addExperiences(Skill.FARMING, HARVEST_FARMING_XP);
+          player.setAttribute(PICKS_OWED_ATTRIBUTE, PICKS);
         }
         if (tick === 40) {
           player.sendMessage(level.text);
@@ -1165,6 +1194,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
           arm.performAnimation(move);
           player.getPacketSender().sendSoundEffect(3204, 1, 0, 1);
         }
+        if (tick >= 8 && tick <= 48 && tick % 4 === 0) payPicks(player, 1);
         if (tick === 48) setFakePatch(player, PATCH_RAKED);
         if (tick === 52) arm.setPositionToFace(origin);
         if (tick === 53) {
@@ -1245,6 +1275,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     }
     if (event.npcId === GIANT_ROC_NPC_ID && quest.getStage(killer) === STAGE_GIANT_ROC) {
       setGiantRocDead(killer, true);
+      // The crop is ready as the Giant Roc dies (rsprox 243/974863 tick 14680).
+      setFakePatch(killer, PATCH_RIPE);
       removeTracked(killer, "giant-roc");
       syncNpcs(killer);
     }
@@ -1312,6 +1344,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     handOverFavour(player);
     // A disconnect after the first pick must not leave the harvested patch ripe.
     if (quest.getStage(player) === STAGE_HARVESTED && fakePatch(player) === PATCH_RIPE) setFakePatch(player, PATCH_RAKED);
+    payPicks(player);
+    returnSpade(player);
     syncNpcs(player);
     syncVarbits(player);
     refreshQuestList(player);
@@ -1523,6 +1557,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     setBabyRocDead(player, false);
     setGiantRocDead(player, false);
     player.setAttribute(TOOLS_ATTRIBUTE, 0);
+    player.setAttribute(PICKS_OWED_ATTRIBUTE, 0);
   }
 
   function syncVarbits(player) {
@@ -1715,6 +1750,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.persistAttribute(BABY_ROC_DEAD_ATTRIBUTE);
   api.persistAttribute(GIANT_ROC_DEAD_ATTRIBUTE);
   api.persistAttribute(TOOLS_ATTRIBUTE);
+  api.persistAttribute(PICKS_OWED_ATTRIBUTE);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [BABY_ROC_NPC_ID, GIANT_ROC_NPC_ID],
@@ -1770,6 +1806,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   require("../myarmsbigadventure/Cast.MyArmsBigAdventure")(api, {
     PAGE,
+    cropGrows: (player) => { if (fakePatch(player) === PATCH_PLANTED) setFakePatch(player, PATCH_GROWN); },
     myArm: (player) => trackedNpcs.get(player)?.get("my-arm-planting") ?? trackedNpcs.get(player)?.get("my-arm-roof") ?? null,
   }).attach();
 };

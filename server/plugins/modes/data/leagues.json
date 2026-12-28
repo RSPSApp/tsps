@@ -339,6 +339,12 @@
         "instancedRabbitCave": { "fromTier": 0 },
         "farmingTicks": { "fromTier": 1, "multiplier": 5 },
         "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing", "vale-totems"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
+        "_slayerTaskCombat": "Wiki Demonic_Pacts_League/Guide/Slayer (revision 15217791), the task table's Min and Max combat levels, the same with every master: `min` where it is not the cache's own, and `max`, above which a task is no longer given whatever the combat checks are set to.",
+        "slayerTaskCombat": {
+          "fromTier": 0,
+          "min": { "Ankou": 60, "Lizardmen": 55, "Tzhaar": 60, "Bandits": 15, "Lava Dragons": 50, "Revenants": 30, "Chaos Druids": 10, "Wyrms": 60, "Drakes": 75, "Hydras": 85 },
+          "max": { "Monkeys": 50, "Goblins": 50, "Rats": 50, "Birds": 25, "Cows": 50, "Bats": 50, "Wolves": 50, "Zombies": 50, "Ghosts": 50, "Bears": 50, "Hill Giants": 100, "Ice Giants": 100, "Moss Giants": 100, "Ice Warriors": 90, "Hobgoblins": 70, "Dogs": 70, "Ghouls": 70, "Lesser Demons": 110, "Shadow warriors": 100, "Vampyres": 100, "Turoth": 100, "Cave Crawlers": 50, "Banshees": 50, "Crawling Hands": 50, "Aberrant Spectres": 110, "Cockatrice": 80, "Pyrefiends": 70, "Rockslugs": 70, "Dwarves": 45, "Shades": 70, "Mogres": 80, "Lizards": 70, "Fever Spiders": 85, "Icefiends": 60, "Jungle Horrors": 95, "Brine Rats": 100, "Scabarites": 110, "Waterfiends": 110, "Spiritual Creatures": 100, "Magic Axes": 70, "Crabs": 50 }
+        },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },
         "combatXp": { "fromTier": 3, "multiplier": 1.5, "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"] }
       }

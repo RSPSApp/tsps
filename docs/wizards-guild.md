@@ -3,7 +3,7 @@
 The Wizards' Guild in Yanille ([Wiki](https://oldschool.runescape.wiki/w/Wizards%27_Guild)) has two double doors: west at
 x 2584 and east at x 2597, each with leaves on y 3087 and 3088. Its code is
 `server/plugins/achievements/diaries/ArdougneMagicGuildDiary.AchievementDiaries.js`, because entering is also the
-Ardougne diary's "Enter the Magic Guild" task. `Doors.plugin.js` swings the leaves.
+Ardougne diary's "Enter the Magic Guild" task. `Doors.plugin.js` opens and shuts them.
 
 ## Getting in
 
@@ -19,11 +19,13 @@ Ardougne diary's "Enter the Magic Guild" task. `Doors.plugin.js` swings the leav
   - The north-east and south-west leaves (`magicguild_door_r`): "You need a magic level of 66 for admittance to the
     guild. The magical energy inside the guild is unsafe for anyone below that level. For any other business please
     ring for attention." This line comes only from the Wiki transcript; no recording has it.
-- **Following someone in.** An open door doesn't let an underlevelled player walk through after someone else: the
-  guild's area blocks their inward step.
+- **Through the door.** Open steps the player onto the clicked leaf's row if they stand beside it, then both leaves open
+  inwards (synth 46), the player walks one tile through, and the door is shut two ticks later (rsprox 3139, revision 232,
+  ticks 2427-2432; 911601, revision 241, ticks 327-331; the east door, opened by someone else, 3139 ticks 2497-2499).
+  It is a pass-through gate in `Doors.plugin.js`, with a blocker in the doorway while it is open.
+- **Following someone in.** The blocker stops anyone who didn't open the door, and the guild's area also blocks an
+  underlevelled player's inward step.
 
 ## Not matched yet
 
-- Live closes the door 2 ticks after a player opens it (the same recording, ticks 1457-1459). Ours stays open for the
-  usual 500 ticks, so the block on following players is what keeps them out.
 - Ours: a player blocked while following someone gets no line. No recording shows that case.

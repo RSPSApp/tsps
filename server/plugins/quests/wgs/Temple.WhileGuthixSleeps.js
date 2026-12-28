@@ -1,11 +1,34 @@
 /**
  * Wiki's thirteen potion recipes, eight random statues, and their dolmens. Boxes, lines, animations and sounds follow
  * rsprox 226/01698 (lines cited as Lnnnnnn); each statue's "depict" word is the Wiki's statue examine.
- * Gaps (Ours): the door's cutscene (L130406-130765), the statues' bowl varbits and loc animation, the dolmen pillars and
+ * Every dolmen placement gets the recorded four-tick shot of the stone circle, and the eighth the door cutscene
+ * (rsprox 1698 t8376-8438): the mesbox held over it, the descending-door sounds, a fade, and the move south
+ * through the opened door.
+ * Gaps (Ours): the statues' bowl varbits and loc animation, the dolmen pillars and
  * camera at the table, and the spirits' cast and delayed thanks (L114535-114633) are not played.
  */
+const { createQuestScenes } = require('../QuestScenes');
 module.exports=function registerTemple({api,stage,open,advance,held,give,val,replace,ATTRIBUTES}){
  const {PrivateArea,Boundary,Location,Item,CacheDefinitions,ItemIdentifiers:I,ItemOnGroundManager,MapObjects,ObjectManager,Skill,Animation,Graphic,ChatType,TaskManager,CountdownTask,DialogueChainBuilder,ActionDialogue,EndDialogue,StatementDialogue,ItemStatementDialogue,DoubleItemStatementDialogue}=api.core;
+ const Scenes=createQuestScenes(api);
+ const senderOf=p=>{try{return p.getPacketSender()}catch{return null}};
+ function camShot(p,move,look){const s=senderOf(p);s?.sendCameraMoveTo?.(move[0],move[1],move[2],Scenes.CAMERA_RATES);s?.sendCameraLookAt?.(look[0],look[1],look[2],Scenes.CAMERA_RATES);}
+ function camReset(p){senderOf(p)?.sendCameraReset?.();}
+ function sound(p,id,delay=0){senderOf(p)?.sendSoundEffect?.(id,1,delay,255);}
+ function later(p,ticks,fn){if(api.core.TaskManager?.submit&&api.core.CountdownTask)Scenes.later(p,ticks,fn);else fn();}
+ // rsprox 1698 t8376-8438: every dolmen placement gets the same four-tick shot of the stone
+ // circle; the eighth adds the mesbox, descending-door sounds, a fade, and the move south
+ // through the opened door (to 4076,4423 at t8431, stage 780 there).
+ function dolmenShot(p,final){
+  p.performAnimation?.(new Animation(832));
+  camShot(p,[4076,4444,720],[4076,4435,320]);sound(p,9047);
+  const live=()=>sessions.has(p)&&p.isRegistered?.()!==false;
+  if(!final){later(p,4,()=>{if(live()){camReset(p);senderOf(p)?.sendVarbit?.(6719,0);}});return;}
+  box(p,[],FINAL_DOLMEN);
+  later(p,3,()=>{if(!live())return;sound(p,8986,52);sound(p,9025,62);Scenes.fade(p,true);senderOf(p)?.sendVarbit?.(6719,2);});
+  later(p,6,()=>{if(!live()||state(p).placed!==255)return;openDoor(p);p.moveTo(loc(4076,4423));camReset(p);});
+  later(p,8,()=>{if(!live())return;Scenes.fade(p,false);senderOf(p)?.sendVarbit?.(6719,0);});
+ }
  const PUZZLE_ATTRIBUTE='while-guthix-sleeps:temple-puzzle',POUCHES_ATTRIBUTE='while-guthix-sleeps:temple-pouches';
  ATTRIBUTES.push(PUZZLE_ATTRIBUTE,POUCHES_ATTRIBUTE);
  const SKELETON=54088,SKELETONS=[53813,53814],TABLE=54083,TABLES=[53666,53667,53668,53669,53670,53671,53672,53673,53674];
@@ -71,13 +94,13 @@ module.exports=function registerTemple({api,stage,open,advance,held,give,val,rep
   constructor(p){super([new Boundary(4032,4159,4352,4543,0)]);this.player=p;this.cast=[];}
   canAttack(a,b){return DRUIDS.includes(b.getId?.())?false:null;}
   process(m){if(m===this.player&&stage(m)>=800&&stage(m)<900&&m.getLocation().getX()>4100&&m.getLocation().getY()<4410)api.emitCustomEvent('wgs:approach-stone',{player:m});}
-  postLeave(m,logout){if(m===this.player){for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout)m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){camReset(m);try{Scenes.closeFade(m)}catch{}senderOf(m)?.sendVarbit?.(6719,0);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout)m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
  }
  function refreshStatue(p,i){const s=state(p),[x,y,face]=SITES[i],recipe=RECIPES[s.types[i]];scenery(p,recipe[1]+((s.finished>>i)&1),x,y,10,face);}
  function enter({player:p}){
   if(!open(p)&&stage(p)<760)return;if(open(p)){const previous=p.getArea();if(previous)previous.leave(p,false);p.moveTo(loc(4061,4466));p.getPacketSender().sendVarbit(10815,0);return;}let a=sessions.get(p);if(!a){a=new TempleArea(p);sessions.set(p,a);a.enter(p);p.moveTo(loc(4061,4466));
    for(let i=0;i<8;i++){refreshStatue(p,i);if(state(p).revealed&(1<<i))continue;const n=api.spawnNpc({id:DRUIDS[i%2],x:SITES[i][4],y:SITES[i][5],z:0,wanderRadius:0,owner:p,ownerOnly:true});a.enter(n);a.cast.push(n);spirits.set(n,i);}
-   scenery(p,SKELETON,4078,4441);scenery(p,TABLE,4076,4437);scenery(p,ENERGY_BRAZIER,4075,4445,22,1);
+   scenery(p,SKELETON,4078,4441);scenery(p,TABLE,4075,4436);scenery(p,ENERGY_BRAZIER,4075,4445,22,1);
    if(state(p).placed!==255)scenery(p,DOOR,4072,4420,10,2);
   }sync(p);if(state(p).placed===255)openDoor(p);
  }
@@ -179,11 +202,7 @@ module.exports=function registerTemple({api,stage,open,advance,held,give,val,rep
   const p=e.player;if(!sessions.has(p))return;const id=visible(e),s=state(p);
   if(id===TABLE||TABLES.includes(id)){
    const i=s.types.findIndex(n=>RECIPES[n][2]===e.itemId);if(i<0)return;e.handled=true;
-   if(!(s.finished&(1<<i))||s.placed&(1<<i))return;
-   // L129689: placing a dolmen takes the 832 animation; the first seven give no other line (L129632-130363).
-   p.performAnimation?.(new Animation(TAKE_ANIMATION));
-   // L130394-130765: the last dolmen's box is held over the door cutscene and then gains its continue (Ours: no cutscene here).
-   p.getInventory().deleteNumber(e.itemId,1);s.placed|=1<<i;store(p,s);sync(p);if(s.placed===255){openDoor(p);box(p,[],FINAL_DOLMEN);}return;
+   if(!(s.finished&(1<<i))||s.placed&(1<<i))return;p.getInventory().deleteNumber(e.itemId,1);s.placed|=1<<i;store(p,s);sync(p);dolmenShot(p,s.placed===255);return;
   }
   const i=find(e);if(i<0)return;const r=RECIPES[s.types[i]];
   // Ours: no line for a finished statue or an ingredient it does not take is in any capture or the Wiki, so the use is
@@ -250,5 +269,6 @@ module.exports=function registerTemple({api,stage,open,advance,held,give,val,rep
  api.onItemAction(bloom);
  api.onObjectInteraction('Vine flower',{Pick:pick});
  api.onPlayerLogin(login);
- return {RECIPES,SITES,state,inspect,use,ingredients,skeleton,pick,enter,sessions,spirits};
+api.onPlayerLogout?.(({player:p})=>{try{Scenes.cancel(p)}catch{}});
+ return {RECIPES,SITES,state,inspect,use,ingredients,skeleton,pick,enter,sessions,spirits,dolmenShot,openDoor};
 };

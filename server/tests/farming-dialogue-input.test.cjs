@@ -157,7 +157,7 @@ for (const [choice, name] of [[1, 'Golovanova'], [2, 'Bologano'], [3, 'Logavano'
   test(`native Seed table -> ${name} -> a typed amount gives the selected seeds`, async t => {
     const f = actor(t);
     await input(f, { type: 'object_option', id: core.ObjectIdentifiers.SEED_TABLE, x: 1802, y: 3503, action: 'Search' });
-    assert.equal(options(f).length, 3, JSON.stringify({ id: core.ObjectIdentifiers.SEED_TABLE,
+    assert.equal(options(f).length, 4, JSON.stringify({ id: core.ObjectIdentifiers.SEED_TABLE,
       busy: f.p.busy(), placement: f.p.isNeedsPlacement(), messages: f.messages, location: f.p.getLocation() }));
     await resume(f, choice);
     // Issue 6474: the table asks how many instead of offering 100, 1000 and 10000.
@@ -175,7 +175,7 @@ test('full inventory and walking away prevent native seed collection', async t =
     const f = actor(t);
     if (full) while (f.p.getInventory().getFreeSlots()) f.p.getInventory().add(new core.Item(Data.itemId('Rake'), 1), false);
     await input(f, { type: 'object_option', id: core.ObjectIdentifiers.SEED_TABLE, x: 1802, y: 3503, action: 'Search' });
-    assert.equal(options(f).length, 3);
+    assert.equal(options(f).length, 4);
     await resume(f, 3);
     assert.ok(f.p.getEnteredAmountAction(), 'an amount prompt is waiting');
     if (!full) f.p.setLocation(new core.Location(1815, 3502, 0));

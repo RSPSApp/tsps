@@ -757,7 +757,7 @@ test('nexus: Boat dropped without runes is refused as captured', async t => {
   assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1_temp')), 0);
 });
 
-test('nexus: Boat can be added after Pandemonium, and a pick does not invent a landing', async t => {
+test('nexus: Boat can be added after Pandemonium, and a pick without a boat to go to stays in the house', async t => {
   const f = actor(t, 'nexus');
   const pandemonium = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'pandemonium');
   assert.ok(pandemonium);
@@ -772,9 +772,9 @@ test('nexus: Boat can be added after Pandemonium, and a pick does not invent a l
   const rows = core.CacheDefinitions.getComponentId('telenexus_teleport:rows1');
   await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: rows, childIndex: 0 }]);
   f.conn.processTurnPackets();
-  // No recording shows using Boat or Last Boat from the nexus; the pick must not invent a landing.
+  // The spell's refusal. With a boat to go to: portal-nexus-scry.test.cjs.
   assert.ok(House.houseFor(f.p), 'Boat pick stays in the house');
-  assert.ok(messages.includes("That destination isn't available yet."), messages.join(' | '));
+  assert.deepEqual(messages, ['Your boat needs to have a greater teleport focus on it for you to do that.']);
 });
 
 test('nexus: Boat is refused on Done until Pandemonium is complete', async t => {

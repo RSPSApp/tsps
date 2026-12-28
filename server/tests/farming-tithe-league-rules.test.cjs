@@ -134,12 +134,13 @@ test('the farm door asks 34 Farming unless a listener waives it', t => {
         const player = new Player(null), sender = new Proxy({}, { get: () => () => sender }), said = [];
         player.setUsername('tithe-door-fixture');
         player.getPacketSender = () => sender; player.sendMessage = line => said.push(line);
-        player.setAttribute(Patches.FARM_ATTRIBUTE, { offset: 0, patches: {}, tools: {} });
+        player.setAttribute(Patches.FARM_ATTRIBUTE, { offset: 0, patches: {}, tools: {}, tithe: { points: 0, score: 0, expert: true } });
         player.getSkillManager().setExperiences(core.Skill.FARMING, 0, false).setMaxLevels(core.Skill.FARMING, 1, false).setCurrentLevels(core.Skill.FARMING, 1, false);
         t.mock.method(core.PluginManager, 'emitCustomEvent', (name, request) => { events.get(name)?.(request); });
         player.getInventory().add(new core.Item(Data.itemId('Golovanova seed')), false);
         player.moveTo(new core.Location(1804, 3501, 0));
         Tithe.titheObject({ player, object: { getId: () => core.ObjectIdentifiers.FARM_DOOR, getLocation: () => new core.Location(1805, 3501, 0) }, location: { x: 1805, y: 3501, z: 0 } });
+        for (let tick = 0; tick < 3; tick++) Patches.tick();
         t.after(() => Tithe.titheLogout({ player }));
         return { player, said };
     };

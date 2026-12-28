@@ -170,7 +170,6 @@ module.exports = function registerHeroesQuest(api) {
   const CANDLESTICK = ItemIdentifiers.PETES_CANDLESTICK;
   const ID_PAPERS = ItemIdentifiers.ID_PAPERS;
 
-  const START_HOOK = "quest:heroes-quest:start";
   /** "handing-in-the-items-speaking-to-achietties" completes with this action. */
   const COMPLETE_ACTION_ID = "AVQOM4";
   /** Gerrant's "Here is the slime" receive action. */
@@ -506,7 +505,7 @@ module.exports = function registerHeroesQuest(api) {
     if (value.includes("has the id papers")) return has(player, ID_PAPERS);
     if (value.includes("does not have a miscellaneous key")) return !has(player, ItemIdentifiers.MISCELLANEOUS_KEY);
     if (value.includes("has a miscellaneous key")) return has(player, ItemIdentifiers.MISCELLANEOUS_KEY);
-    if (value.includes("skill levels are lower than the quest requirements")) return false;
+    if (value.includes("skill levels are lower than the quest requirements")) return missingSkillRequirements(player).length > 0;
     if (value.includes("full inventory")) return false;
     if (value.includes("quest requirements to start")) return !meetsRequirements(player);
     return null;
@@ -518,13 +517,12 @@ module.exports = function registerHeroesQuest(api) {
     return request.complete === true;
   }
 
-  /** Start gate: 55 Quest points and the four prerequisite quests (skills are only needed later). */
-  /** Wiki: 53 Cooking, 53 Fishing, 50 Mining and 25 Herblore. */
+  /** Wiki: 53 Cooking, 53 Fishing, 50 Mining and 25 Herblore, each boostable and only needed later in the quest. */
   const REQUIRED_SKILLS = [
-    { skill: Skill.COOKING, level: 53, label: "Cooking" },
-    { skill: Skill.FISHING, level: 53, label: "Fishing" },
-    { skill: Skill.MINING, level: 50, label: "Mining" },
-    { skill: Skill.HERBLORE, level: 25, label: "Herblore" },
+    { skill: Skill.COOKING, level: 53 },
+    { skill: Skill.FISHING, level: 53 },
+    { skill: Skill.MINING, level: 50 },
+    { skill: Skill.HERBLORE, level: 25 },
   ];
 
   function missingSkillRequirements(player) {
@@ -532,25 +530,12 @@ module.exports = function registerHeroesQuest(api) {
     return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
   }
 
-  function notifyRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
+  /** Start gate: 55 Quest points and the four prerequisite quests. Low skills only get a warning (Wiki transcript). */
   function meetsRequirements(player) {
     return (
       (Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0) >= REQUIRED_QUEST_POINTS &&
-      REQUIRED_QUESTS.every(([key]) => questComplete(player, key)) &&
-      missingSkillRequirements(player).length === 0
+      REQUIRED_QUESTS.every(([key]) => questComplete(player, key))
     );
-  }
-
-  function handleStartHook({ player, npcId, hook }) {
-    if (!ACHIETTIES_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (!meetsRequirements(player) && quest.getStage(player) === 0) notifyRequirements(player);
   }
 
   function handleAction(event) {
@@ -1172,7 +1157,6 @@ module.exports = function registerHeroesQuest(api) {
   talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handleBoxes);
   api.onCustomEvent("npc-dialogue:action", receiveGripKey);

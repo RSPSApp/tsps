@@ -64,15 +64,16 @@
  *    t21379): the transcript has only the first crossbeam's "plank" line and
  *    gives the rope the top beam's line.
  *  - "the burnt diary" Read opens book 392 "Armod's Burnt Diary" with the
- *    Wiki transcript's text (Transcript:Burnt diary), as capture 91 t21560 shows
- *    it (a Leagues V world; the text matches the Wiki): the cover alone on page
- *    1, then the entries flowing page to page as Ghrim's book does (t19979),
- *    wrapped at 200 pixels in font 497, which gives both books' recorded breaks.
- *    That makes five spreads, as the Wiki's gallery has. Ours: spreads 2-5 and
- *    their blank lines are not recorded; the title and every entry show for any
- *    number of pages found (the Wiki's other titles and what fewer pages show
- *    are not recorded). Reading with all five chapters advances the recorded
- *    stage to 100.
+ *    Wiki transcript's text (Transcript:Burnt diary), laid out as Leagues V
+ *    recording 227/910508 t6353-6360 shows all five spreads (to a Brand
+ *    partner; capture 91 t21560 has the same first spread): the cover alone on
+ *    page 1, lines wrapped at 200 pixels in font 497, the entries running on
+ *    from page to page except day 89, the second day 95 and day 98, which start
+ *    a page. Only the first "daughter/son" of day 93 follows the marriage.
+ *    Ours: the layout for an Astrid partner is not recorded; the title and
+ *    every entry show for any number of pages found (the Wiki's other titles
+ *    and what fewer pages show are not recorded). Reading with all five
+ *    chapters advances the recorded stage to 100.
  *  - The "(Continues with Changing heirs dialogue.)"/relationship continuation
  *    markers close the chat instead of replaying Throne of Miscellania's page.
  *  - Fisherman Frodi has no Royal Trouble transcript variant in the pack, so
@@ -1695,47 +1696,51 @@ module.exports = function registerRoyalTroubleQuest(api) {
   }
 
   /**
-   * The cover alone on page 1, then the entries flow page after page, as Ghrim's book does in the same capture: an
-   * entry's day, a blank line and its paragraphs, a blank line between paragraphs and between entries, none at a page's
-   * top. Two pages a spread.
+   * The cover alone on page 1, then each entry: its day, a blank line and its paragraphs, a blank line between
+   * paragraphs and between entries, kept at a page's top (recording 227/910508's page 3 opens on it). An entry marked
+   * `newPage` starts a page instead. Two pages a spread.
    */
   function diaryPages(player) {
-    const lines = [];
-    for (const [day, ...paragraphs] of diaryEntries(player)) {
-      if (lines.length) lines.push("");
+    const pages = [DIARY_COVER];
+    let page = null;
+    for (const { day, paragraphs, newPage } of diaryEntries(player)) {
+      const lines = [];
+      if (newPage) page = null;
+      else if (page) lines.push("");
       lines.push(day, "");
       paragraphs.forEach((paragraph, index) => {
         if (index) lines.push("");
-        lines.push(...ChatTextLayout.colouredLines(paragraph, DIARY_LINE_WIDTH, ChatTextLayout.FONT_ID));
+        for (const text of [].concat(paragraph)) {
+          lines.push(...ChatTextLayout.colouredLines(text, DIARY_LINE_WIDTH, ChatTextLayout.FONT_ID));
+        }
       });
-    }
-    const pages = [DIARY_COVER];
-    let page = null;
-    for (const line of lines) {
-      if (!page || page.length === DIARY_PAGE_LINES) {
-        if (!line) continue; // no blank line at a page's top
-        pages.push(page = []);
+      for (const line of lines) {
+        if (!page || page.length === DIARY_PAGE_LINES) pages.push(page = []);
+        page.push(line);
       }
-      page.push(line);
     }
     const spreads = [];
     for (let index = 0; index < pages.length; index += 2) spreads.push(manualPage(pages[index], pages[index + 1]));
     return spreads;
   }
 
-  /** Text from the OSRS Wiki "Transcript:Burnt diary": each entry's day, then its paragraphs. */
+  /**
+   * Text from the OSRS Wiki "Transcript:Burnt diary", pages as recording 227/910508 breaks them. A paragraph given as
+   * an array runs its parts on without a blank line (day 93). Day 93's first "daughter/son" follows the player's
+   * marriage; the last is always "daughter", as live sends it to a Brand partner (Armod speaks of himself).
+   */
   function diaryEntries(player) {
     const kin = diaryKinship(player);
     return [
-      ["Year 3 of trials, day 20", "We're doing really badly at the trials. Beigarth broke his lyre for the fifth time, Hild got lost in the maze again, and Reinn and Signy were both sick all over Manni. When are we going to finish these trials and become adults? My father keeps telling me to improve, saying that I should try harder to become a proper Fremennik adult."],
-      ["Year 4 of trials, day 144", "The trials aren't going well. I broke my arm while fighting a cow, and Beigarth almost fell into the furnace. Luckily, my father saved him and Signy from spilling molten iron all over the adults. Askeladden's already become an adult and keeps making fun of us. He really annoys me."],
-      ["Year 5 of trials, day 78", "It's not fair! Father said that me and my friends might never pass our trials. They don't want us helping other people with their trials, either. And now he says we have to leave Rellekka! How can they exile us?"],
-      ["Year 5 of trials, day 89", "Signy said she heard about two island kingdoms that had been at war for hundreds of years. If we go there and make peace, will my father finally agree that we're true Fremennik adults?"],
-      ["Year 5 of trials, day 93", "Life's not fair!", "We got to the island kingdoms and they said that an adventurer had recently made peace, by promising to marry the " + kin + " of the king! Why does this always happen to us? If we'd just been a little earlier, I could have married the king's " + kin + "."],
-      ["Year 5 of trials, day 95", "Beigarth says that just because they're at peace now doesn't mean they always will be. He says he has a plan."],
-      ["Year 5 of trials, day 95", "Beigarth's plan is great! Now all we have to do is find the right armour, and a place in one of the caves. Father's going to be so impressed with me..."],
-      ["Year 5 of trials, day 98", "The plan's worked! The kingdoms are at war again, and no-one knows we were those soldiers. All we need to do is make peace, and the council at home will be so impressed that they'll make us adults right away!"],
-      ["Year 5 of trials, day 99", "Why did it go so wrong? We were just about to get the goods back, but there are MONSTERS in there! I'm not going anywhere near that giant snake, and I think the others agree with me. We're cold and hungry and can't go back to the town, because we got drunk in the inn and then couldn't pay. It's so bad that we've had to burn bits of my diary to keep warm.", "Someone, please help us..."],
+      { day: "Year 3 of trials, day 20", paragraphs: ["We're doing really badly at the trials. Beigarth broke his lyre for the fifth time, Hild got lost in the maze again, and Reinn and Signy were both sick all over Manni. When are we going to finish these trials and become adults? My father keeps telling me to improve, saying that I should try harder to become a proper Fremennik adult."] },
+      { day: "Year 4 of trials, day 144", paragraphs: ["The trials aren't going well. I broke my arm while fighting a cow, and Beigarth almost fell into the furnace. Luckily, my father saved him and Signy from spilling molten iron all over the adults. Askeladden's already become an adult and keeps making fun of us. He really annoys me."] },
+      { day: "Year 5 of trials, day 78", paragraphs: ["It's not fair! Father said that me and my friends might never pass our trials. They don't want us helping other people with their trials, either. And now he says we have to leave Rellekka! How can they exile us?"] },
+      { day: "Year 5 of trials, day 89", newPage: true, paragraphs: ["Signy said she heard about two island kingdoms that had been at war for hundreds of years. If we go there and make peace, will my father finally agree that we're true Fremennik adults?"] },
+      { day: "Year 5 of trials, day 93", paragraphs: [["Life's not fair!", "We got to the island kingdoms and they said that an adventurer had recently made peace, by promising to marry the " + kin + " of the king! Why does this always happen to us? If we'd just been a little earlier, I could have married the king's daughter."]] },
+      { day: "Year 5 of trials, day 95", paragraphs: ["Beigarth says that just because they're at peace now doesn't mean they always will be. He says he has a plan."] },
+      { day: "Year 5 of trials, day 95", newPage: true, paragraphs: ["Beigarth's plan is great! Now all we have to do is find the right armour, and a place in one of the caves. Father's going to be so impressed with me..."] },
+      { day: "Year 5 of trials, day 98", newPage: true, paragraphs: ["The plan's worked! The kingdoms are at war again, and no-one knows we were those soldiers. All we need to do is make peace, and the council at home will be so impressed that they'll make us adults right away!"] },
+      { day: "Year 5 of trials, day 99", paragraphs: ["Why did it go so wrong? We were just about to get the goods back, but there are MONSTERS in there! I'm not going anywhere near that giant snake, and I think the others agree with me. We're cold and hungry and can't go back to the town, because we got drunk in the inn and then couldn't pay. It's so bad that we've had to burn bits of my diary to keep warm.", "Someone, please help us..."] },
     ];
   }
 

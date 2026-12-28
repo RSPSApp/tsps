@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Royal Trouble: Read on the burnt diary opens book 392, "Armod's Burnt Diary", with the first spread laid out as capture 91
- * t21560 sends it (a Leagues V world; the words are the Wiki's Transcript:Burnt diary), the entries flowing on over five
- * spreads, as the Wiki's gallery has (pages 1-2 to 9-10).
+ * Royal Trouble: Read on the burnt diary opens book 392, "Armod's Burnt Diary", laid out as Leagues V recording
+ * 227/910508 t6353-6360 pages through all five spreads (to a Brand partner; capture 91 t21560 has the same first spread).
+ * The words are the Wiki's Transcript:Burnt diary.
  */
 const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -45,18 +45,56 @@ test("Read on the burnt diary opens the diary book with live's first spread, not
   assert.deepEqual(Array.from({ length: 15 }, (_, line) => strings.get(60 + line)), FIRST_ENTRY);
 });
 
-test("the entries flow on to a fifth spread, which ends with the plea", async (t) => {
-  const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [BURNT_DIARY_5] });
+/** Reads the diary and turns through all five spreads: pages 1 to 10, 15 lines each. */
+async function readAllPages(f) {
+  let from = f.calls.length;
   const slot = f.player.getInventory().getSlotForItemId(BURNT_DIARY_5);
   await h.dispatch(f, { type: "inventory_action", itemId: BURNT_DIARY_5, slot, widgetId: 149 << 16, option: "Read" });
-  let from = f.calls.length;
-  for (let spread = 1; spread < 5; spread++) {
-    from = f.calls.length;
-    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (BOOK << 16) | 77, childIndex: -1 }]);
-    h.tick(f);
+  const pages = [];
+  for (let spread = 0; spread < 5; spread++) {
+    if (spread) {
+      from = f.calls.length;
+      await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (BOOK << 16) | 77, childIndex: -1 }]);
+      h.tick(f);
+    }
+    const strings = bookStrings(f, from);
+    assert.deepEqual([strings.get(9), strings.get(10)], [String(2 * spread + 1), String(2 * spread + 2)]);
+    for (const first of [44, 60]) pages.push(Array.from({ length: 15 }, (_, line) => strings.get(first + line)));
   }
-  const last = bookStrings(f, from);
-  assert.deepEqual([last.get(9), last.get(10)], ["9", "10"]);
-  assert.deepEqual([44, 45, 46, 47].map((id) => last.get(id)), ["keep warm.", "", "Someone, please help us...", ""]);
-  assert.equal(last.get(60), "", "the last page is the plea's");
+  return pages;
+}
+
+/** Recording 227/910508's page starts: page 3 opens on the blank line before day 144; days 89, 95 (the second) and 98 start pages. */
+function assertLivePageStarts(pages) {
+  assert.deepEqual(pages[2].slice(0, 2), ["", "Year 4 of trials, day 144"], "page 3");
+  assert.equal(pages[3][0], "Year 5 of trials, day 78", "page 4");
+  assert.equal(pages[4][0], "Year 5 of trials, day 89", "page 5");
+  assert.deepEqual([pages[6][0], pages[6][2]], ["Year 5 of trials, day 95", "Beigarth's plan is great! Now"], "page 7");
+  assert.equal(pages[7][0], "Year 5 of trials, day 98", "page 8");
+  assert.equal(pages[8][0], "goods back, but there are", "page 9");
+  assert.deepEqual(pages[8].slice(11), ["keep warm.", "", "Someone, please help us...", ""], "page 9 ends with the plea");
+  assert.deepEqual(pages[9], Array(15).fill(""), "page 10 is empty");
+}
+
+test("the diary's pages start where recording 227/910508's do", async (t) => {
+  const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [BURNT_DIARY_5] });
+  const pages = await readAllPages(f);
+  assertLivePageStarts(pages);
+  assert.ok(pages[5].includes("married the king's daughter."), "day 93 ends with the king's daughter");
+});
+
+test("married to Brand, day 93 reads the son of the king but still the king's daughter, page for page as live", async (t) => {
+  const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [BURNT_DIARY_5],
+    attributes: { "throne-of-miscellania:partner": 1, "throne-of-miscellania:married": true } });
+  const pages = await readAllPages(f);
+  assertLivePageStarts(pages);
+  // 227/910508 t6356: 392:54 "Year 5 of trials, day 93", 56-58 with no blank between the two paragraphs, 62 and 66.
+  assert.deepEqual(pages[4], ["Year 5 of trials, day 89", "", "Signy said she heard about", "two island kingdoms that had",
+    "been at war for hundreds of", "years. If we go there and", "make peace, will my father", "finally agree that we're true",
+    "Fremennik adults?", "", "Year 5 of trials, day 93", "", "Life's not fair!", "We got to the island",
+    "kingdoms and they said that"]);
+  assert.deepEqual(pages[5], ["an adventurer had recently", "made peace, by promising to", "marry the son of the king!",
+    "Why does this always happen", "to us? If we'd just been a", "little earlier, I could have", "married the king's daughter.",
+    "", "Year 5 of trials, day 95", "", "Beigarth says that just", "because they're at peace now",
+    "doesn't mean they always will", "be. He says he has a plan.", ""]);
 });

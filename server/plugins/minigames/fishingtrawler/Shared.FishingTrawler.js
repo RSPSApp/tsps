@@ -122,7 +122,16 @@ function setVarbit(player, varbit, value) {
   if (sender.getVarbit(varbit) !== value) sender.sendVarbit(varbit, value);
 }
 
+const FOLLOWER_LINE = "You can't take a follower out on the trawler. It might get wet.";
+
+/** Wiki (Fishing Trawler): Chaos Elemental Jr. is the only pet seen aboard. */
+function hidesPet(petNpcId) {
+  return core().CacheDefinitions.getNpc(petNpcId)?.name !== "Chaos Elemental Jr.";
+}
+
 module.exports = {
+  FOLLOWER_LINE,
+  hidesPet,
   DATA,
   REWARD_ATTRIBUTE,
   AT_SEA_ATTRIBUTE,

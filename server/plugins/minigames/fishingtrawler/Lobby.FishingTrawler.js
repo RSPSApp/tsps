@@ -97,6 +97,13 @@ function createArea() {
       super([new Boundary(minX, maxX, minY, maxY, z)]);
     }
 
+    /** Wiki (Fishing Trawler): most pets are hidden aboard; Chaos Elemental Jr. is not. */
+    hidesFollowers(player, petNpcId) {
+      return Shared.hidesPet(petNpcId);
+    }
+
+    followerRefusal = Shared.FOLLOWER_LINE;
+
     getName() {
       return "Fishing Trawler (deck)";
     }

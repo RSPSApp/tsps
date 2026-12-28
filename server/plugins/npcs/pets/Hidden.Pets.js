@@ -1,0 +1,91 @@
+/**
+ * Places a follower goes into unseen (Wiki, Pet, "Hidden follower"): it is hidden with a red line, can't be called or
+ * picked up, and is beside its owner again once they leave, by any way out. An area says so with
+ * `hidesFollowers(player, petNpcId)` and `followerRefusal` (what dropping a pet there says); ZONES are the places without
+ * an area of their own.
+ *
+ * Update of 16 September 2026: one-off pets no longer have to be banked for a minigame, cats and dogs still do. So an
+ * entrance that refuses followers asks `refuses(api, player)`, which is true for those alone.
+ */
+const HIDDEN_LINE = "<col=ff0000>Your pet has been hidden as you enter this area.</col>";
+const NOT_HERE = "You can't have that follower here.";
+
+/** Shown under water (Wiki, Pet: updates of 16 and 23 September 2026). */
+const SEA_PETS = new Set(["Kraken", "Chaos Elemental Jr.", "Soup", "Tiny Tempor", "Lil'viathan"]);
+
+/** [minX, maxX, minY, maxY, z]. Fossil Island's line is the Coral Nurseries'; the Wiki gives it none of its own. */
+const ZONES = [
+  { name: "Coral Nurseries", box: [3264, 3327, 8832, 8895, 1], sea: true, refusal: NOT_HERE },
+  { name: "Fossil Island underwater", box: [3712, 3839, 10240, 10367, 1], sea: true, refusal: NOT_HERE },
+  { name: "Sorceress's Garden", box: [2880, 2943, 5440, 5503, 0], refusal: "Your pet stays in your pack, frightened by something." },
+  { name: "Trouble Brewing, red waiting room", box: [3796, 3808, 3010, 3022, 0] },
+  { name: "Trouble Brewing, blue waiting room", box: [3818, 3830, 3010, 3022, 0] },
+];
+
+let api, services;
+/** Followers this file hid, so one that something else hid is left alone. */
+const hidden = new WeakSet();
+
+const isSeaPet = (npcId) => SEA_PETS.has(api.core.CacheDefinitions.getNpc(npcId)?.name);
+
+function zoneAt(player) {
+  if (player.getPrivateArea()) return null;
+  const at = player.getLocation(), x = at.getX(), y = at.getY();
+  return ZONES.find(({ box }) => x >= box[0] && x <= box[1] && y >= box[2] && y <= box[3] && at.getZ() === box[4]) ?? null;
+}
+
+/** Whether that pet is out of sight where the player is. */
+function hides(player, npcId) {
+  if (player.getArea()?.hidesFollowers?.(player, npcId) === true) return true;
+  const zone = zoneAt(player);
+  return zone !== null && !(zone.sea && isSeaPet(npcId));
+}
+
+/** What dropping a pet here says, or null. */
+function refusal(player) {
+  return player.getArea()?.followerRefusal ?? zoneAt(player)?.refusal ?? null;
+}
+
+function show(npc, player) {
+  hidden.delete(npc);
+  if (npc.getPrivateArea() === player.getPrivateArea()) npc.moveTo(services.chooseSpawnLocation(player));
+  npc.setVisible(true);
+}
+
+/** "movement:pet-follow" { entity, following, held }: each tick, before a pet moves after its owner. */
+function onFollow(event) {
+  const { entity: npc, following: player } = event;
+  if (player.getAttribute(services.currentAttribute) !== npc || !services.getPetByNpcId(npc.getId())) return;
+  if (!hides(player, npc.getId())) {
+    if (hidden.has(npc)) show(npc, player);
+    return;
+  }
+  event.held = true;
+  if (hidden.has(npc) || !npc.isVisible()) return;
+  hidden.add(npc);
+  npc.setVisible(false);
+  player.sendMessage(HIDDEN_LINE);
+}
+
+/** Whether an entrance that takes no followers turns the player's away: a cat or dog, never a one-off pet. */
+function refuses(pluginApi, player) {
+  const request = { player, pet: null, oneOff: false };
+  pluginApi.emitCustomEvent("pets:current", request);
+  return Boolean(request.pet) && !request.oneOff;
+}
+
+/** Whether the player carries a pet as an item. */
+function carried(pluginApi, player) {
+  const request = { pets: [] };
+  pluginApi.emitCustomEvent("pets:definitions", request);
+  const ids = new Set(request.pets.map((pet) => pet.itemId));
+  return (player.getInventory().getValidItems?.() ?? []).some((item) => ids.has(item.getId()));
+}
+
+function attach(pluginApi, helpers) {
+  api = pluginApi;
+  services = helpers;
+  api.onCustomEvent("movement:pet-follow", onFollow);
+}
+
+module.exports = { attach, hides, refusal, refuses, carried, HIDDEN_LINE, ZONES };

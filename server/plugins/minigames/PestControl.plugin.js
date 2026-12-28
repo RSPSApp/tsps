@@ -27,10 +27,12 @@ const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
 const DodgySquire = require("./pestcontrol/DodgySquire.PestControl");
 const Scores = require("./pestcontrol/Scores.PestControl");
+const HiddenPets = require("../npcs/pets/Hidden.Pets");
 
 const { getPoints, setPoints } = Rewards;
 
-const CURRENT_PET_ATTRIBUTE = "pets:current";
+/** rsprox 237/04031 tick 53, 238/04155 tick 71: dropping a pet on the lander. */
+const FOLLOWER_LINE = "Your follower hides in your pack, this is too violent an area for it.";
 
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const LANDER_OVERLAY = 407;
@@ -511,7 +513,8 @@ class PestControlMatchArea extends PrivateArea {
   }
 
   getName() { return `Pest Control (${this.match.boat.name})`; }
-  allowSummonPet() { return false; }
+  hidesFollowers() { return true; }
+  followerRefusal = FOLLOWER_LINE;
 
   postEnter(mobile) {
     super.postEnter(mobile);
@@ -1122,7 +1125,8 @@ class PestControlWaitingArea extends Area {
   }
 
   getName() { return `${this.state.boat.name} Pest Control lander`; }
-  allowSummonPet() { return false; }
+  hidesFollowers() { return true; }
+  followerRefusal = FOLLOWER_LINE;
 
   postEnter(mobile) {
     if (!mobile.isPlayer?.()) return;
@@ -1214,7 +1218,7 @@ function createPestControl(api) {
       startStatementDialogue(player, "You can't board the lander while you have 4,000 commendation points.");
       return;
     }
-    if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {
+    if (HiddenPets.refuses(api, player)) {
       player.sendMessage("You cannot bring a follower onto the lander.");
       return;
     }

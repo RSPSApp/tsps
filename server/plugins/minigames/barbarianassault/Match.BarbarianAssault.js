@@ -1458,9 +1458,8 @@ class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model
   /** The arena is multi-combat: without this, Area.isMulti() is false and a Penance fighting one player cannot be hit by anyone else. */
   isMulti() { return true; }
   getName() { return this.match?.arena?.name ?? "Barbarian Assault"; }
-  allowSummonPet() { return false; }
-  /** No follower comes in either (Wiki: Barbarian Assault): a following pet waits outside. */
-  barsFollowers() { return true; }
+  hidesFollowers() { return true; }
+  followerRefusal = "The barbarians don't want you to take your follower in.";
 
   /** Arena supplies must not leave the match through a teammate trade. */
   canTrade() { return false; }

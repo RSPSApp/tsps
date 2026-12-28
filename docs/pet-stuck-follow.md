@@ -35,3 +35,12 @@ To capture the actual transition, a temporary loopback inspector attached only t
 The complete suite emits existing AdventurePaths fixture startup warnings (Hunter/WarpedSceptre null context). A baseline loader compiled both changed product units from exact base in memory and reproduced1/1 passing selected login test with the same warnings (both loaded:true); critical pet suites emit real startup and have no hook errors. Base source SHA256 Pets8C0DC35FFA31124BE6EBC60E11B1561D4BED2E0324CFAF7C89AC63E9F7904064 and MovementQueueCC6ED245A05F52971F00592CC9435ED3E98C3247CC93BEB8938048C453C20A5D. No unrelated fixture repair included.
 
 Own server/client/browser and temporary inspector stopped;3107/43707/49807/9229 closed. Own slot7 reservation cleared/backed up. Claude and live checkout unchanged.
+
+## Places that hide a follower (28 December 2026)
+
+Source: Wiki, Pet, "Hidden follower", and its updates of 16 and 23 September 2026. The pet is hidden with the line "Your pet has been hidden as you enter this area.", can't be called, and is beside its owner again once they leave. One-off pets no longer have to be banked for a minigame; cats and dogs still do, except where there was never a refusal. Kraken, Chaos Elemental Jr., Soup, Tiny Tempor and Lil'viathan stay visible under water and at sea.
+
+- An area opts in with `hidesFollowers(player, petNpcId)` and, for the line when a pet is dropped there, `followerRefusal`. Places without an area of their own are `ZONES` in `Hidden.Pets.js`.
+- `MovementQueue` emits `movement:pet-follow` for an owned pet each tick; a handler that sets `held` keeps it still.
+- Ours: the refusal under Fossil Island is the Coral Nurseries' line, since the Wiki gives none for it.
+- No recording found of the hidden line.

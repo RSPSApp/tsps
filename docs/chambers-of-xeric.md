@@ -363,6 +363,7 @@ Recordings 3282 and 3389.
 
 - The tendrils and the exit's blocking spawns are there from the start.
 - Ranged 7193 with projectile 1291 (sound 385) landing 3 ticks later; the acid (projectile 1293) lands 5-6 ticks later as gfx 1294 with sound 1070.
+- A jump that lands on a raider shakes their camera a tick later, and a camera reset ends it 2 ticks after that (3276, the Molch shamans; the player died in between, so the reset is told apart from the respawn's own by its tick).
 - Dying 7196, gone 3 ticks later. After the last: the blockers raise their hands (7159, sound 665) at 5 ticks, the tendrils go at 6, the blockers burst (gfx 1295, sound 1021) at 8.
 
 ## Tightrope, from rsprox captures

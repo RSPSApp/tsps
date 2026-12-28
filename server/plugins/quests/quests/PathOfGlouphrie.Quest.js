@@ -52,16 +52,27 @@
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
  *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
+ * - the storeroom chests, the singing bowl's Inspect and the crystal chime follow rsprox 1694 (main game, rev 226)
+ *   t2968-t3032: item boxes with live's words, the bowl's Inspect box followed by "Use the bowl to create a crystal
+ *   chime?" for a player holding the seed, and the chime's box 5 ticks after the song (seq 8459, sound 8). Live holds
+ *   the player on the tile for those ticks (rsprox 227/910295 t2039-t2044, Leagues V): walk clicks do nothing.
+ *   Ours (no recording): the boxes for a lost chest key, strongroom key or crystal seed found again. The chests'
+ *   open/close animations, sounds and open-chest locs are not played.
  */
 module.exports = function registerPathOfGlouphrieQuest(api) {
   const {
+    ActionDialogue,
+    Animation,
     Area,
     Boundary,
+    CountdownTask,
     GameObject,
     DialogueChainBuilder,
+    DoubleItemStatementDialogue,
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
+    MultiChatboxPrompt,
     MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
@@ -71,11 +82,13 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Skill,
     Sound,
     Sounds,
+    StatementDialogue,
     Task,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { aboard } = require("../../world/Landing");
 
   const PAGE = "The Path of Glouphrie";
   const GOLRIE_PAGE = "Golrie";
@@ -290,9 +303,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [[[2459, 3474, 670], [2462, 3477, 170]]],
     [[[2340, 5412, 600], [2337, 5416, 20]]],
   ];
+  // RSProx 1694 t3308-3328: live teleports the player out of the storeroom copy to
+  // (2533,3169) for the reveal and back; TSPS has no such teleport (the player stays at
+  // the machine), so the establishing shot plays at activation instead: camera
+  // (2534,3172,200) -> (2534,3168,100) at the default 232/100, held with no
+  // intervening move or look until the reset 20 ticks on (t3309-3328).
+  // The older schedule's other two shots do not belong here: (2390,9819,370)
+  // is t3189 in diary chapter 3 (Yewnock's workshop, after Argenthorg orders
+  // the guards to fetch him) and (2340,5418,260) is t3208 (back in the throne
+  // room for the Glouphrie reveal). TSPS stages neither teleport sub-scene --
+  // chapter 3 is the variant dialogue at the lectern -- so neither plays at
+  // the machine.
   const DUMPLING_CAMERA_TRACKS = [
-    [[2390, 9819, 370], [2390, 9828, 70]],
-    [[2340, 5418, 260], [2335, 5413, 160]],
+    [[2534, 3172, 200], [2534, 3168, 100]],
   ];
   const TREE_CAMERA_TRACK = [[2339, 3101, 620], [2339, 3114, 260]];
   const FINAL_CAMERA_TRACKS = [
@@ -791,7 +814,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (stepId === TREE_CHIME_ACTION_ID) {
       event.handled = true;
-      healTree(player);
+      healTree(event);
       return;
     }
     if (stepId === LAMPS_MULTIPLE_MESSAGE_ID || stepId === LAMP_SINGLE_MESSAGE_ID) {
@@ -842,11 +865,49 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Spirit tree, singing bowl and the storeroom
   // ==========================================================================
 
-  function healTree(player) {
-    playCamera(player, [TREE_CAMERA_TRACK], 8);
-    if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
-    setBit(player, BIT_TREE_HEALED);
-    ensureBirds(player);
+  // rsprox 226/1694 t3866-3890 and 243/970523, in ticks from the view of the dying tree: the chime is struck, the tree
+  // comes back to life and stands healed, and only then does the quest move on. Live plays it in a copy of the map; here the
+  // three trees are sent to the player alone, as the map's own tree is everyone's.
+  const TREE_TILE = new Location(2338, 3110, 0);
+  const TREE_ANIM_TILE = new Location(2337, 3109, 0);
+  const TREE_MAP_LOC = 49598; // drawn dying or healed from each player's own quest stage
+  const TREE_DEAD_LOC = 49593; // pog_spirit_tree_dead_noop
+  const TREE_ANIM_LOC = 49597; // pog_spirit_tree_anim
+  const TREE_ALIVE_LOC = 49596; // pog_spirit_tree_alive_noop
+  const CHIME_STRIKE_SEQ = 10433; // pog_striking_crystal_chime
+  const CHIME_STRIKE_SOUND = 7524; // pog_chime_strike
+  const TREE_HEAL_TICKS = 24;
+
+  /** The healing scene; the talk waits for it and goes on with the tree's thanks (`event.wait`). */
+  function healTree(event) {
+    const { player } = event;
+    let resume = null;
+    event.wait = (goOn) => { resume = goOn; };
+    const tree = (id, tile = TREE_TILE) => new GameObject(id, tile.clone(), 10, 0, null);
+    const sender = player.getPacketSender();
+    playCamera(player, [TREE_CAMERA_TRACK], TREE_HEAL_TICKS);
+    sender.sendObject(tree(TREE_DEAD_LOC));
+    Scenes.later(player, 3, () => {
+      player.performAnimation(new Animation(CHIME_STRIKE_SEQ));
+      Sounds.sendSound(player, new Sound(CHIME_STRIKE_SOUND, 1, 0, 0));
+    });
+    Scenes.later(player, 8, () => {
+      sender.sendObjectRemoval(tree(TREE_DEAD_LOC));
+      sender.sendObject(tree(TREE_ANIM_LOC, TREE_ANIM_TILE));
+    });
+    Scenes.later(player, 19, () => {
+      sender.sendObjectRemoval(tree(TREE_ANIM_LOC, TREE_ANIM_TILE));
+      sender.sendObject(tree(TREE_ALIVE_LOC));
+    });
+    // Its own task: the end of the camera cancels the scene's.
+    TaskManager.submit(new CountdownTask(player, TREE_HEAL_TICKS, () => {
+      if (player.isRegistered?.() === false) return;
+      if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
+      setBit(player, BIT_TREE_HEALED);
+      sender.sendObject(tree(TREE_MAP_LOC));
+      ensureBirds(player);
+      resume?.();
+    }));
   }
 
   function handleTreeTalk(event) {
@@ -887,12 +948,36 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     playVariant(player, HAZELMERE_NPC_ID, TREE_CHIME_VARIANT);
   }
 
+  // rsprox 1694 t3022-t3032 (main game, rev 226).
+  const BOWL_INSPECT_TEXT = "It's a beautiful and elegant-looking crystal bowl, much like the one in Brimstail's cave. " +
+    "Every now and again you're sure you can hear the bowl resonate with sounds echoing around the cave.";
+  const CHIME_PROMPT = "Use the bowl to create a crystal chime?";
+  const CHIME_TEXT = "With the help of the crystal bowl, you sing a beautiful song and shape the crystals.";
+  const CHIME_SING_SEQ = 8459;
+  const CHIME_SING_SOUND = 8;
+  /**
+   * The chime's box comes 5 ticks after the song (t3027 -> t3032). Live holds the player on their tile until then and
+   * ignores their clicks (rsprox 227/910295 t2039-t2044, a Leagues V world: two walk clicks, no step).
+   */
+  const CHIME_BOX_DELAY = 5;
+
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
+  }
+
+  /** Inspect shows the bowl's box; a player holding the seed is then asked to make the chime (t3022-t3026). */
   function handleBowlInspect(event) {
     if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
     const { player } = event;
     setBit(player, BIT_BOWL_EXAMINED);
     sendVarbit(player, VARBIT_BOWL_EXAMINED, 1);
-    player.sendMessage("The singing bowl hums faintly. Perhaps a crystal seed could be sung into it.");
+    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, BOWL_INSPECT_TEXT));
+    if (held(player, CRYSTAL_CHIME_SEED_ITEM_ID)) {
+      chain.add(new ActionDialogue(1, {
+        execute: () => api.sendMultiChatboxPrompt(player, CHIME_PROMPT, "Yes.", () => makeChime(player), "No.", () => {}),
+      }));
+    }
+    player.getDialogueManager().startDialogues(chain);
     return true;
   }
 
@@ -906,11 +991,35 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     setBit(player, BIT_CHIME);
     sendVarbit(player, VARBIT_BOWL_CHIME, 1);
     advanceToMachineReady(player);
-    player.sendMessage("You sing to the crystal seed and it forms into a crystal chime.");
+    player.performAnimation(new Animation(CHIME_SING_SEQ));
+    Sounds.sendSound(player, new Sound(CHIME_SING_SOUND, 1, 0, 0));
+    // Held as live holds them; the box only for a player still there with nothing else open, as a death or a forced move
+    // can still take them, and another box or menu can still open.
+    const movement = player.getMovementQueue();
+    const hold = movement.reset().setBlockMovement(true).getBlockMovementGeneration();
+    const there = aboard(player);
+    TaskManager.submit(
+      new (class extends Task {
+        constructor() {
+          super(CHIME_BOX_DELAY, player, false);
+        }
+        execute() {
+          this.stop();
+          const chatOpen = player.getDialogueManager().isActive() || !!MultiChatboxPrompt.getPending(player);
+          if (there() && !chatOpen) showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_ITEM_ID, CHIME_TEXT));
+        }
+        /** Lets go only of its own hold (a logout or task cancel ends the task here too). */
+        stop() {
+          if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+          super.stop();
+        }
+      })()
+    );
   }
 
   function handleBowlSing(event) {
-    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
+    // Anything else is ordinary crystal singing (CrystalSinging.plugin.js).
+    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID || !held(event.player, CRYSTAL_CHIME_SEED_ITEM_ID)) return false;
     makeChime(event.player);
     return true;
   }
@@ -962,7 +1071,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           return true;
         }
         player.getInventory().adds(lostKey, 1);
-        player.sendMessage("You search the chest and find some old elven artefacts.");
+        showBox(player, new ItemStatementDialogue(0, lostKey, "You search the chest and find a key.")); // ours: no recording has it
         return true;
       }
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
@@ -974,7 +1083,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           return true;
         }
         player.getInventory().adds(CRYSTAL_CHIME_SEED_ITEM_ID, 1);
-        player.sendMessage("You search the chest and find some old elven artefacts.");
+        showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_SEED_ITEM_ID, "You search the chest and find a crystal seed.")); // ours: no recording has it
         return true;
       }
       player.sendMessage("The chest is empty.");
@@ -999,12 +1108,18 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (keyUsed) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
     for (const itemId of loot) player.getInventory().adds(itemId, 1);
     setBit(player, bit);
-    player.sendMessage("You search the chest and find some old elven artefacts.");
+    showBox(player, new DoubleItemStatementDialogue(0, loot[0], loot[1], CHEST_FIND_TEXT.get(key) ?? DISCS_FOUND_TEXT));
     return true;
   }
 
   const KEY_CHEST = "2785,4261";
   const GOLDEN_CHEST = "2789,4258";
+  // Live's item boxes, the first two things found shown (rsprox 1694 t2968, t2989, t2995, t3010, t3019).
+  const DISCS_FOUND_TEXT = "You search the chest and find some crystalline discs.";
+  const CHEST_FIND_TEXT = new Map([
+    [KEY_CHEST, "You picklock the chest and find a key and a book inside."],
+    [GOLDEN_CHEST, "You unlock the chest and find a key and a crystal seed inside."],
+  ]);
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
     ["2788,4262", [GREEN_SQUARE_ITEM_ID, ORANGE_SQUARE_ITEM_ID, YELLOW_TRIANGLE_ITEM_ID]],
@@ -1239,7 +1354,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_CHIME_MADE || hasBit(player, BIT_MACHINE)) return;
-    playCamera(player, DUMPLING_CAMERA_TRACKS, 12);
+    playCamera(player, DUMPLING_CAMERA_TRACKS, 20);
     quest.setStage(player, STAGE_MACHINE_ACTIVATED);
     setBit(player, BIT_MACHINE);
     sendWatcher(player);

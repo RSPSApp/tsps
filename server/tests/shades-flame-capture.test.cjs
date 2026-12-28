@@ -36,6 +36,7 @@ const shownSanctity = (f, from) => f.packets.filter((p) => p.tick >= from)
   .map((p) => [p.tick - from, Buffer.from(p.packet)])
   .flatMap(([at, packet]) => [...Array(101).keys()].filter((value) => packet.equals(encodeVarp(VARP_SANCTITY, value))).map((value) => [at, value]));
 
+let litAt = 0;
 /** A player beside the lit altar with `items` and `sanctity` tenths of a percent. */
 async function actor(t, items, sanctity) {
   const f = h.actor(t, { stage: 85, done: ["priest_in_peril"], at: [...INSIDE, 0], items: [I.HAMMER, I.TINDERBOX] });
@@ -47,8 +48,10 @@ async function actor(t, items, sanctity) {
   f.player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, 15, false);
   f.player.setAttribute("shades-of-mortton:temple-resources", 100);
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  // A flame lasts 100 ticks: one about to go out is let go, and lit anew.
+  if (core.World.getProcessCycle() - litAt > 70) for (let i = 0; i < 100 && lit(); i++) h.tick(f);
   if (!lit()) {
-    const random = t.mock.method(Math, "random", () => 0);
+    const random = t.mock.method(Math, "random", () => 0.82); // 41 units a build
     for (let i = 0; i < 900 && !is(O.FIRE_ALTAR, ALTAR); i++) {
       if (i % 110 === 0) await click(f, [...Array(11)].map((_, step) => O.BROKEN_WALL + step).find((id) => is(id, WALL)), WALL);
       else h.tick(f);
@@ -57,6 +60,7 @@ async function actor(t, items, sanctity) {
     await click(f, O.FIRE_ALTAR, ALTAR);
     h.ticks(f, 8);
     assert.ok(lit());
+    litAt = core.World.getProcessCycle();
   }
   const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
   f.packets = [];
@@ -277,6 +281,67 @@ test("the same click twice in one tick sanctifies one vial", async (t) => {
   assert.equal(count(f, I.SACRED_OIL_4_), 1);
   h.ticks(f, 4);
   assert.equal(count(f, I.SACRED_OIL_4_), 2);
+});
+
+/** The vials made after each tick; `uses(i)` gives tick i's packets. */
+async function madeEachTick(f, ticks, ids, uses) {
+  const made = [];
+  for (let i = 0; i < ticks; i++) {
+    for (const packet of uses(i)) await f.connection.dispatch([packet]);
+    h.tick(f);
+    made.push(ids.reduce((sum, id) => sum + count(f, id), 0));
+  }
+  return made;
+}
+const onFlame = (slot, itemId) => ({ type: "inventory_use_on", slot, itemId, target: { kind: "loc", id: O.FLAMING_FIRE_ALTAR, x: ALTAR[0], y: ALTAR[1] } });
+const EVERY_FOUR = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3];
+
+test("the flame makes one vial every 4 ticks, also when the vials or the altar are used again (ea271680 t173-t177, 5da7a057 t236-t240)", async (t) => {
+  const altar = { type: "object_option", id: O.FLAMING_FIRE_ALTAR, x: ALTAR[0], y: ALTAR[1], clickType: 1 };
+  for (const [vial, product] of [[I.OLIVE_OIL_4_, I.SACRED_OIL_4_], [I.SERUM_207_1_, I.SERUM_208_1_]]) {
+    // Each use clicks a vial of its own, from the back (slots 0 and 1 hold the hammer and the tinderbox).
+    for (const [how, uses] of [["once", (i) => i ? [] : [onFlame(13, vial)]],
+      ["again", (i) => i < 7 ? [onFlame(13 - i, vial)] : []], ["the altar", (i) => i < 7 ? [altar] : []]]) {
+      const f = await actor(t, Array(12).fill(vial), 1000);
+      assert.deepEqual(await madeEachTick(f, 12, [product], uses), EVERY_FOUR, `${vial} ${how}`);
+    }
+  }
+});
+
+test("a last vial waits out the 4 ticks too, and a walk ends the wait", async (t) => {
+  for (const second of [I.OLIVE_OIL_4_, I.SERUM_207_3_]) {
+    const f = await actor(t, [I.OLIVE_OIL_4_, second], 1000);
+    assert.deepEqual(await madeEachTick(f, 6, [I.SACRED_OIL_4_, I.SERUM_208_3_], (i) => i < 2 ? [onFlame(2 + i, i ? second : I.OLIVE_OIL_4_)] : []),
+      [1, 1, 1, 1, 2, 2]);
+  }
+  const f = await actor(t, [I.OLIVE_OIL_4_, I.OLIVE_OIL_4_], 1000);
+  const walk = { type: "move", worldX: INSIDE[0], worldY: INSIDE[1] - 1, modifierFlags: 0, run: false };
+  assert.deepEqual(await madeEachTick(f, 8, [I.SACRED_OIL_4_], (i) => [[onFlame(2, I.OLIVE_OIL_4_)], [onFlame(3, I.OLIVE_OIL_4_)], [walk]][i] ?? []), Array(8).fill(1));
+});
+
+test("sanctifying and making pyre logs or serum 207 take turns: the last one asked for goes on, once the one before is done", async (t) => {
+  const onItem = (slot, itemId, other, otherId) => ({ type: "inventory_use_on", slot, itemId, target: { kind: "inventory", slot: other, itemId: otherId } });
+  const products = [I.SACRED_OIL_4_, I.PYRE_LOGS, I.SERUM_207_3_, I.SERUM_208_3_];
+  // One set of logs, so no menu opens. The oil used up is a sacred vial less.
+  let f = await actor(t, [I.OLIVE_OIL_4_, I.OLIVE_OIL_4_, I.OLIVE_OIL_4_, I.SACRED_OIL_2_, I.LOGS], 1000);
+  assert.deepEqual(await madeEachTick(f, 12, products, (i) => [[onFlame(2, I.OLIVE_OIL_4_)], [onItem(5, I.SACRED_OIL_2_, 6, I.LOGS)], [], [], [], [onFlame(3, I.OLIVE_OIL_4_)]][i] ?? []),
+    EVERY_FOUR, "oil, pyre logs, oil");
+  f = await actor(t, [I.OLIVE_OIL_4_, I.OLIVE_OIL_4_, I.SACRED_OIL_2_, I.LOGS], 1000);
+  assert.deepEqual(await madeEachTick(f, 8, products, (i) => [[onItem(4, I.SACRED_OIL_2_, 5, I.LOGS)], [onFlame(2, I.OLIVE_OIL_4_)]][i] ?? []),
+    EVERY_FOUR.slice(0, 8), "pyre logs, oil");
+  f = await actor(t, [I.OLIVE_OIL_4_, I.OLIVE_OIL_4_, I.TARROMIN_POTION_UNF_, I.TARROMIN_POTION_UNF_, I.ASHES, I.ASHES], 1000);
+  assert.deepEqual(await madeEachTick(f, 12, products, (i) => [[onFlame(2, I.OLIVE_OIL_4_)], [onItem(6, I.ASHES, 4, I.TARROMIN_POTION_UNF_)]][i] ?? []),
+    [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3], "oil, then both serums 3 ticks apart");
+  f = await actor(t, [I.OLIVE_OIL_4_, I.OLIVE_OIL_4_, I.TARROMIN_POTION_UNF_, I.TARROMIN_POTION_UNF_, I.ASHES, I.ASHES], 1000);
+  assert.deepEqual(await madeEachTick(f, 8, [I.SACRED_OIL_4_, I.SERUM_207_3_, I.SERUM_208_3_], (i) => [[onItem(6, I.ASHES, 4, I.TARROMIN_POTION_UNF_)], [onFlame(2, I.OLIVE_OIL_4_)]][i] ?? []),
+    [1, 1, 1, 2, 2, 2, 2, 3], "serum 207, then the oil");
+});
+
+test("with nothing left to sanctify the flame says so at once", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_], 1000);
+  await useOnFlame(f, I.OLIVE_OIL_4_);
+  await click(f, O.FLAMING_FIRE_ALTAR, ALTAR);
+  assert.equal(f.messages.at(-1).text, "You have nothing to sanctify.");
 });
 
 test("sacred oil on logs: a spam line and the pour, with no animation (ea271680 t226, 9e40ac5d t12)", async (t) => {

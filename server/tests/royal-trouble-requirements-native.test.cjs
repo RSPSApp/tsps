@@ -98,24 +98,29 @@ test("Royal Trouble enforces later skill requirements without trapping players",
   const drained = actor("royaldrain", 40, 39, 40, 40);
   at(drained, 2505, 10280, 0); click(drained, 15186, 2505, 10281, 0); assert.deepEqual(pos(drained), [2505, 10280, 0]);
   at(low, 2505, 10283, 0); click(low, 15187, 2505, 10282, 0); assert.deepEqual(pos(low), [2505, 10280, 0], "low level can leave");
-  assert.deepEqual(lowMessages.splice(0), [], "leaving does not send an Agility refusal");
+  const CRACK_LINE = "You squeeze through the crack in the wall.";
+  assert.deepEqual(lowMessages.splice(0), [CRACK_LINE], "leaving does not send an Agility refusal");
   assert.equal(low.getSkillManager().getExperience(Skill.AGILITY), lowXp);
   // Direct registered-handler seam with cache definitions and seeded quest state; not natural map walking.
   low.getInventory().add(new Item(core.ItemIdentifiers.PULLEY_BEAM, 1), true);
-  for (const [inside, outside, from, to, exit] of [
-    [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2510, 10287, 1]],
-    [15194, 15195, [2585, 10259, 0], [2580, 10268, 0], [2585, 10259, 0]],
-    [15196, 15197, [2617, 10270, 0], [2617, 10275, 0], [2617, 10270, 0]],
+  // The tunnel and the snake's crack move the player a tick after the line (rsprox 91 t21451-t21452, t21862-t21863).
+  const secondTick = new Set([15188, 15189, 15196, 15197]);
+  for (const [inside, outside, from, to, exit, outwardLines] of [
+    [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2510, 10287, 1], ["You squeeze through the small hole in the wall."]],
+    [15194, 15195, [2585, 10259, 0], [2580, 10268, 0], [2585, 10259, 0], [CRACK_LINE]],
+    // Before the kill, as here, the line out of the snake's lair is the way in's.
+    [15196, 15197, [2617, 10270, 0], [2616, 10274, 0], [2617, 10271, 0], [CRACK_LINE]],
   ]) {
     at(low, ...from); const before = snapshot(low), xp = low.getSkillManager().getExperience(Skill.AGILITY);
     click(low, inside, ...from); assert.deepEqual(lowMessages.splice(0), ["You need an Agility level of 40 to go further into the dungeon."]); assert.deepEqual(snapshot(low), before); assert.equal(low.getSkillManager().getExperience(Skill.AGILITY), xp);
     assert.equal(low.getInventory().getAmount(core.ItemIdentifiers.PULLEY_BEAM), 1, "a refused tunnel must not consume carried beams");
     at(high, ...from); xpReady(high); const prior = high.getSkillManager().getExperience(Skill.AGILITY);
-    click(high, inside, ...from); assert.deepEqual(pos(high), to);
+    click(high, inside, ...from); if (secondTick.has(inside)) TaskManager.process(); assert.deepEqual(pos(high), to);
     assert.equal(high.getSkillManager().getExperience(Skill.AGILITY) - prior, core.GameConstants.EXPERIENCE_MULTIPLIER);
     at(low, ...to); const outward = snapshot(low); click(low, outside, ...to);
+    if (secondTick.has(outside)) TaskManager.process();
     assert.deepEqual(pos(low), exit); assert.deepEqual({ ...snapshot(low), pos: outward.pos }, outward);
-    assert.deepEqual(lowMessages.splice(0), [], "outward passage does not send an Agility refusal");
+    assert.deepEqual(lowMessages.splice(0), outwardLines, "outward passage does not send an Agility refusal");
   }
   const firstScene = actor("royalscene", 39, 39, 40, 40);
   firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10259, 0);

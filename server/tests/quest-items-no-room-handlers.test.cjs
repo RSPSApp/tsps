@@ -492,7 +492,7 @@ test("The Final Dawn's dead branch: refused with no room, and cut again when los
   assert.equal(count(f, I.BRANCH_4), 0);
 });
 
-const LOOT = { knife: [946, 1646, 3095], sack: [5424, 1645, 3091], purse: [30941, 1649, 3096] };
+const LOOT = { bucket: [1925, 1644, 3093], cheese: [1985, 1646, 3094], knife: [946, 1646, 3095], sack: [5424, 1645, 3091], purse: [30941, 1649, 3096] };
 const ground = () => h.PM.createApi("NoRoomGround").getItemOnGroundManager();
 /** The house's loot lying where the player can take it; fails if any of it lies anywhere else. */
 function lying(f) {
@@ -547,7 +547,7 @@ test("The Final Dawn: a player who left the house without the blackjack climbs b
   await take(f, "purse");
   await downTo(f, 0);
   await take(f, "sack");
-  assert.deepEqual(lying(f), [], "the player had a knife, so that was all, and nothing lies outside");
+  assert.deepEqual(lying(f), ["bucket", "cheese"], "the player had a knife, so that was all, and nothing lies outside");
   leaveHouse(f);
   assert.deepEqual(lying(f), []);
 });
@@ -569,9 +569,9 @@ test("The Final Dawn: a blackjack destroyed in the house puts the purse back ups
   h.key = DAWN;
   const f = h.actor(t, { stage: 22, at: [1640, 3088, 0], done: [], items: [I.MAKESHIFT_BLACKJACK] });
   at(f, 1650, 3095);
-  assert.deepEqual(lying(f), ["knife", "sack"], "no purse while the blackjack is there");
+  assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "sack"], "no purse while the blackjack is there");
   await destroy(f, I.MAKESHIFT_BLACKJACK);
-  assert.deepEqual(lying(f), ["knife", "purse", "sack"], "one more, and not a second knife and sack");
+  assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "purse", "sack"], "one more, and not a second of the rest");
   await toPlant(f);
   await downTo(f, 1);
   await take(f, "purse");
@@ -581,7 +581,9 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
   h.key = DAWN;
   const login = (f) => { h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() }); h.ticks(f, 2); };
   const takeAll = async (f) => {
-    assert.deepEqual(lying(f), ["knife", "purse", "sack"], "one of each, and none outside");
+    assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "purse", "sack"], "one of each, and none outside");
+    await take(f, "bucket");
+    await take(f, "cheese");
     await take(f, "knife");
     await take(f, "sack");
     await toPlant(f);
@@ -621,22 +623,23 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
     await h.dispatch(f, { type: "object_option", id: 56498, x: 1652, y: 3093, clickType: 1 });
     h.ticks(f, 10);
     assert.equal(h.stage(f), 16);
-    assert.deepEqual(lying(f), ["knife", "sack"]);
+    assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "sack"]);
     leaveHouse(f);
     assert.deepEqual(lying(f), []);
     at(f, 1651, 3094);
-    assert.deepEqual(lying(f), ["knife", "sack"], "there again");
+    assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "sack"], "there again");
     h.quest().setStage(f.player, 17);
     await h.dispatch(f, { type: "object_option", id: 56513, x: 1649, y: 3093, clickType: 1 });
     h.ticks(f, 10);
     assert.equal(h.stage(f), 18);
-    assert.deepEqual(lying(f), ["knife", "sack"], "in the house's copy now, and no others in the street's house");
-    await take(f, "knife");
-    await take(f, "sack");
+    assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "sack"], "in the house's copy now, and no others in the street's house");
+    for (const name of ["bucket", "cheese", "knife", "sack"]) await take(f, name);
     leaveHouse(f);
     assert.deepEqual(lying(f), []);
   });
 
+  /** Everything on the floor that is the player's own, by item id. */
+  const floorIds = (f) => ground().ownedBy(f.player.getUsername()).map((stack) => stack.getItem().getId()).sort((a, b) => a - b);
   /** A player in the house on the tick in which Janus is caught. */
   const caught = async () => {
     const f = h.actor(t, { stage: 22, at: [1640, 3080, 0], done: [], items: [I.MAKESHIFT_BLACKJACK, I.EMPTY_SACK] });
@@ -649,26 +652,30 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
       if (h.shown(f)) await h.continueLine(f);
     }
     assert.equal(h.stage(f), 23);
+    // Still in the scene's own copy, with that one's floor (rsprox 232/3128 ticks 1113-1145, 237/1162 the same).
+    assert.deepEqual(floorIds(f), [I.KNIFE, I.BUCKET, I.CHEESE]);
     return f;
   };
   await t.test("after the trap scene", async () => {
     const f = await caught();
+    const copy = f.player.getPrivateArea();
+    for (let i = 0; i < 5 && f.player.getPrivateArea() === copy; i++) h.tick(f);
+    assert.equal(f.player.getPrivateArea() === copy, false, "back in the house");
+    h.ticks(f, 3);
     await dismiss(f);
-    // The sack went to Vibia, so the house has one again, as before the trap.
-    assert.deepEqual(lying(f), ["knife", "sack"]);
+    // The sack went to Vibia and none comes back (rsprox 232/3128 tick 1145, 237/1162 tick 8746).
+    assert.deepEqual(floorIds(f).filter((id) => id === LOOT.knife[0] || id === LOOT.sack[0]), [LOOT.knife[0]]);
     at(f, 1650, 3095);
     await take(f, "knife");
-    await take(f, "sack");
   });
   for (const [how, leave] of [
-    ["a logout", (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() })],
-    ["a teleport", (f) => at(f, 3222, 3218)],
+    // The world's own logout, and its ticks without the player.
+    ["a logout", (f) => { h.core.World.removeNow(f.player); for (let i = 0; i < 3; i++) { h.core.World.processCycle++; h.core.TaskManager.process(); } }],
+    ["a teleport", (f) => { at(f, 3222, 3218); h.ticks(f, 3); }],
   ]) await t.test(`${how} on the tick Janus is caught leaves none of it behind`, async () => {
     const f = await caught();
-    assert.deepEqual(lying(f), ["knife", "sack"]);
     leave(f);
-    h.ticks(f, 3);
-    assert.deepEqual(ground().ownedBy(f.player.getUsername()).map((stack) => stack.getItem().getId()), []);
+    assert.deepEqual(floorIds(f), []);
   });
 });
 

@@ -800,6 +800,8 @@ for (const [label, lit] of [
   ["lit torch", I.LIT_TORCH],
   ["lit bullseye lantern", I.BULLSEYE_LANTERN_3],
   ["lit mining helmet", I.MINING_HELMET],
+  ["max cape", I.MAX_CAPE], // rsprox 3199 tick 10362
+  ["Firemaking cape", I.FIREMAKING_CAPE],
 ]) {
   test(`in the cave the only ${label} cannot be dropped: it stays, with the captured message and no drop sound`, async (t) => {
     const f = actor(t, 99, DARK_CAVE);
@@ -823,6 +825,10 @@ test("in the cave a light can be dropped while another is carried or worn, and a
   assert.deepEqual(carried(f), [I.TINDERBOX], "the last candle drops under a lit, worn mining helmet");
   drop(t, f, 2);
   assert.deepEqual(carried(f), [], "a tinderbox is not a light");
+  f.p.getEquipment().resetItems();
+  f.inv.setItem(0, item(I.MAX_CAPE)); f.inv.setItem(1, item(I.MAX_CAPE));
+  drop(t, f, 0);
+  assert.deepEqual(carried(f), [I.MAX_CAPE], "the first of two max capes drops");
   assert.deepEqual(f.messages.filter((m) => m === DROP_REFUSAL), []);
 });
 

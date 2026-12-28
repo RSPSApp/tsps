@@ -29,7 +29,8 @@ Two things make the pass worth doing:
 - For content, update its entry in `docs/progress/osrs-progress.json`
   ([guide](../../../docs/progress/README.md)), then run
   `node scripts/check-content-progress.mjs`. The root `AGENTS.md` lists what the PR must say
-  about it: task statuses, delivered behaviour, public evidence and remaining scope.
+  about it: task statuses, delivered behaviour, public evidence and remaining scope. List each
+  recording you followed as [evidence in the note](../../../docs/progress/README.md#evidence-in-a-note).
 
 ## 2. Behaviour matches live
 

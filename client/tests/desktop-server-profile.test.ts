@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
 import { registerServiceWorker } from "../serviceWorkerRegistration";
 import { getCacheBaseUrl, getCacheListUrl, getDefaultWsUrl, getDesktopProfile } from "../config/clientEnv";
 import { LoginState } from "../game/login/LoginState";
@@ -35,7 +38,7 @@ assert.equal(restored.serverTransport, "websocket");
 assert.equal(restored.serverSignalUrl, undefined, "saved WebRTC settings cannot leak into the configured starting world");
 let workerRegistrations = 0;
 (globalThis as any).window.addEventListener = () => workerRegistrations++;
-Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serviceWorker: {} } });
+Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serviceWorker: { ready: new Promise(() => {}) } } });
 process.env.NODE_ENV = "production";
 registerServiceWorker();
 assert.equal(workerRegistrations, 0, "browser workers must not serve stale assets over native updates");
@@ -55,4 +58,19 @@ delete process.env.REACT_APP_CACHE_BASE_URL;
 assert.equal(new LoginState().serverAddress, "other.example", "browser clients still restore saved worlds");
 registerServiceWorker();
 assert.equal(workerRegistrations, 1, "the browser PWA still registers its worker");
+
+// As a browser gets the file: the build has written in the process.env values it can see, and there is no `process`.
+const builtRegistration = ts.transpileModule(readFileSync(new URL("../serviceWorkerRegistration.ts", import.meta.url), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    .replace(/\bprocess\.env\.NODE_ENV\b/g, '"production"').replace(/\bprocess\.env\.PUBLIC_URL\b/g, '"/play"');
+const registered: string[] = [];
+const builtExports: { registerServiceWorker?: () => void } = {};
+runInNewContext(builtRegistration, {
+    exports: builtExports,
+    require: () => ({ getClientConfig: () => ({ useServiceWorker: true }) }),
+    window: { addEventListener: (_event: string, onLoad: () => void) => onLoad() },
+    navigator: { serviceWorker: { ready: new Promise(() => {}), register: async (url: string) => { registered.push(url); return { update: async () => {} }; } } },
+});
+builtExports.registerServiceWorker!();
+assert.deepEqual(registered, ["/play/service-worker.js?v=6"], "a deployed build registers its worker under the path it is served from");
 console.log("Desktop starts on its configured world, permits switching, and leaves browser world restoration unchanged.");

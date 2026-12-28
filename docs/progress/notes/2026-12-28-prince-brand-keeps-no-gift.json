@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-28, fix/prince-brand-keeps-no-gift: Using flowers or cake on Prince Brand took the item and counted the step as the talk opened, even when the player then answered \"No, I was just showing you.\" or walked away. He now takes it from the slot it was used from as he says \"Thank you!\", the way Princess Astrid already does. The answers are the [Wiki transcript's](https://oldschool.runescape.wiki/w/Transcript:Throne_of_Miscellania). Verified by the `throne-of-miscellania*` test files: 351 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ThroneOfMiscellania.Quest.js",
+    "server/plugins/quests/throneofmiscellania/Astrid.ThroneOfMiscellania.js",
+    "server/tests/throne-of-miscellania-loose-ends.test.cjs",
+    "server/tests/helpers/throne-of-miscellania.cjs"
+  ]
+}

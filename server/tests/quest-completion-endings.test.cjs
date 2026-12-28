@@ -77,16 +77,16 @@ function killMother(t) {
   return f;
 }
 
-test("Horror from the Deep: the talk outside the wall waits for the scroll, and so does the music", async (t) => {
-  const f = killMother(t);
+test("Horror from the Deep: the talk outside the wall waits for the scroll, and the cave's song goes on", async (t) => {
+  const f = killMother(t), cave = song(f);
+  assert.ok(cave > 0);
   h.ticks(f, 10);
-  assert.deepEqual([...open(f), song(f)], [...BOTH, -1]);
+  assert.deepEqual([...open(f), song(f)], [...BOTH, cave]);
   await closeBox(f);
   assert.equal(h.shown(f)?.text, "Okay, it's dead! Let's get out of here!");
-  assert.equal(song(f), -1, "a talk holds it too");
   await playTo(f, () => !h.shown(f));
   h.tick(f);
-  assert.ok(song(f) > 0);
+  assert.equal(song(f), cave);
 });
 
 test("Horror from the Deep: a player who walks off has no talk", async (t) => {
@@ -139,7 +139,7 @@ for (const first of ["the button", "IF_CLOSE"]) {
   });
 }
 
-test("Death to the Dorgeshuun: scroll and box stay up as the scene ends, and the cave's music comes as they close", async (t) => {
+test("Death to the Dorgeshuun: scroll and box stay up as the scene ends, and the cave's song plays on", async (t) => {
   const f = actor(t, "death_to_the_dorgeshuun", { stage: 13, at: [3230, 3285, 0], items: [h.core.ItemIdentifiers.LIT_TORCH] });
   const use = (id) => {
     const object = new h.core.GameObject(id, f.player.getLocation().clone(), 10, 0, null);
@@ -156,7 +156,7 @@ test("Death to the Dorgeshuun: scroll and box stay up as the scene ends, and the
   await playTo(f, () => h.quest().isComplete(f.player));
   h.ticks(f, 10);
   const { x, y } = { x: f.player.getLocation().getX(), y: f.player.getLocation().getY() };
-  assert.deepEqual([x, y, ...open(f), song(f)], [3316, 9612, ...BOTH, -1]);
+  assert.deepEqual([x, y, ...open(f), song(f)], [3316, 9612, ...BOTH, 407]);
   await closeBox(f);
   h.tick(f);
   await closeLevelUp(f);

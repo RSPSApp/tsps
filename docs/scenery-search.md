@@ -23,12 +23,32 @@ From rsprox captures (38 searches in 21 recordings, revisions 227-242) and the W
 - Recorded difference: every recording has "You don't find anything that you'd ever want to
   read."; the Wiki's wording (Transcript:Bookcase) is used.
 - Ours: each line equally likely (nothing gives the weights).
+- Shelves with a line of their own give it in a message box on the handler tick, with no "You
+  search the books...":
+  - the 17 kinds of Old Bookshelf (22 shelves, 12 downstairs and 10 upstairs) in the Wise Old
+    Man's house in Draynor (recordings 3202 and 3209, revision 232, search 21 of them; 1768,
+    revision 227, a Leagues world). Most say "The bookshelf contains lots of antiquarian
+    books."; the three `bookshelf_old_tall2_*` add "and a little toy horsie.", the two
+    `bookshelf_old_tall3_*` "and also a few tinderboxes.", and `bookshelf_old_short_withsphinx`
+    is "The bookcase contains lots of antiquarian books, and a curious feline statue.";
+  - the dwarves' bookcase (`dwarf_keldagrim_bookcase`; recording 3188, revision 232, in a
+    Dorgesh-Kaan house at 2735,5357): "You have no business looking through other people's
+    bookcases!". Its placements in the Keldagrim Library (x 2857-2865, y 10221-10228, both
+    floors) are the city's public library (Wiki, Keldagrim Library), so they keep the generic
+    search; no recording searches one. A line can be limited this way by area: `except` in the
+    plugin's table lists the areas where a loc's placements search as any bookcase.
 
 ## Sacks
 
 The plain sacks (loc `sacks`; recordings local 1000075, 1001339) send "There's nothing
 interesting in these sacks." on arrival. Other "Sacks" locs (the Digsite's sample sacks, for
 example) are left to their own handlers.
+
+## Apple baskets
+
+"Apple basket" locs (Hosidius, the Tithe Farm, the Old School Museum) send "These aren't your apples!"
+([Wiki](https://oldschool.runescape.wiki/w/Apple_basket); no recording searches one). A fallback handler,
+as the books and sacks are.
 
 ## Crates and boxes
 
@@ -121,4 +141,7 @@ A death deletes the monkey, carried or worn, and the crate then gives another ("
 
 The Pandemonium's crate is the [Medallion of the Deep](medallion-of-the-deep.md)'s.
 
-Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz) and the monkey's own Release, Transform and Lap-count options.
+Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz).
+
+The monkey's own Transform and Lap-count are `plugins/items/MonkeyBackpacks.plugin.js` (Wiki, oldid=15419191 and 15004494); its Release
+asks on the destroy prompt with the Wiki's note.

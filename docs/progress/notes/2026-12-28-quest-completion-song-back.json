@@ -1,0 +1,44 @@
+{
+  "item": "World, NPCs & transport/Music regions",
+  "note": "2026-12-28, branch fix/tower-of-life-upstairs-music: the area's song comes back as a quest's completion jingle ends, wherever the player is. Before, it stayed off until the player went to another music area or map square, as live treats a player with the volume at 0. With the sound on, 113 of 143 recorded endings have the song back as the jingle ends and none stays silent (rsprox 226/1692 ticks 770-787). The same goes for Making History's tour of the outpost (rsprox 242/900278 ticks 32-93 and 117-178). Verified by server/tests/quest-completion.test.cjs and making-history-parity.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "quest-completion-song-back",
+        "name": "The song comes back as a quest's completion jingle ends",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1692",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "normal",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Jingle 153 (9,955 ms) at t770, the same song back at t787, the player still in the same map square."
+            ],
+            "excerptRef": "https://rsprox.net/download/1692"
+          },
+          {
+            "id": "242/900278",
+            "visibility": "local",
+            "revision": 242,
+            "captureDate": null,
+            "worldActivity": "normal world 360",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Jingle 141 (37,100 ms) at t32 and t117, the song back at t93 and t178."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/Completion.QuestRuntime.js",
+    "server/plugins/quests/makinghistory/Cutscene.MakingHistory.js",
+    "server/src/main/typescript/elvarg/net/PlayerSession.ts",
+    "server/tests/quest-completion.test.cjs"
+  ]
+}

@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/quest-floor-items-once.test.cjs
 // A quest that lays a lost item on the floor again never lays a second one beside it.
 // Royal Trouble's heavy box (rsprox 227/910409 t7121, 227/910508): one, for its owner only, 500 ticks. Coming back to
-// the snake's room or logging in brings back a box that is gone. The Lost Tribe's brooch and Alan's bones: at login.
+// the snake's room or logging in brings back a box that is gone. Alan's bones: at login. The Lost Tribe's brooch is an
+// ordinary spawn, one for everybody (rsprox 242/920213, 232/3199).
 // Every plugin, real logins and saves, the crevice and the box clicked as client messages, real World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -16,6 +17,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
 const { GameConstants } = require("../dist/game/GameConstants");
+const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 
@@ -32,6 +34,7 @@ before(async () => {
   ObjectDefinition.init();
   new NpcDefinitionLoader().load();
   PM.emitServerStartup({});
+  new GroundItemSpawnDefinitionLoader().load();
   core.RegionManager.loadMapFiles(2613, 10278, true);
   ({ questNamed } = require("../plugins/quests/QuestRuntime"));
 });
@@ -89,7 +92,8 @@ async function click(f, packet) {
 }
 async function squeeze(f, inwards) {
   await click(f, { type: "object_option", id: inwards ? CREVICE_IN : CREVICE_OUT, x: 2617, y: inwards ? 10272 : 10273, clickType: 1 });
-  until(() => f.player.getLocation().getY() === (inwards ? 10275 : 10270), `through the crevice, from ${f.player.getLocation()}`);
+  // The crack lands on 2616,10274 going in and 2617,10271 going out, a tick after the squeeze starts (rsprox 91).
+  until(() => f.player.getLocation().getY() === (inwards ? 10274 : 10271), `through the crevice, from ${f.player.getLocation()}`);
   ticks(2);
 }
 async function returns(f) {
@@ -184,17 +188,6 @@ test("Royal Trouble: a box that has gone from the floor lies there again on the 
   await squeeze(f, true);
   assert.equal(boxes().length, 1);
 });
-test("The Lost Tribe: a login brings no second brooch", async () => {
-  const name = `brooch${next++}`;
-  const { player } = await enter(name);
-  questNamed("The Lost Tribe").setStage(player, 4); // through the rubble, the brooch still to find
-  for (let i = 0; i < 2; i++) {
-    await leave();
-    await enter(name);
-    assert.equal(lying(I.BROOCH).length, 1);
-  }
-});
-
 test("Scrambled!: a login after the ending lays no second set of Alan's bones", async () => {
   const name = `bones${next++}`;
   const { player } = await enter(name);
@@ -209,17 +202,6 @@ test("Scrambled!: a login after the ending lays no second set of Alan's bones", 
 
 /** Another player's lies there long enough for everyone's list of the floor to have it. */
 const REVEALED = 150;
-
-test("The Lost Tribe: another player's brooch in the tunnel doesn't stand in for the player's own", async () => {
-  const [first, second] = [`brooch${next++}`, `brooch${next++}`];
-  for (const name of [first, second]) questNamed("The Lost Tribe").setStage((await enter(name)).player, 4);
-  await leave();
-  await enter(first);
-  ticks(REVEALED);
-  const { player } = await enter(second);
-  const own = lying(I.BROOCH).filter((ground) => core.ItemOnGroundManager.ownedBy(player.getUsername()).includes(ground));
-  assert.equal(own.length, 1);
-});
 
 test("Scrambled!: another player's bones don't stand in for the player's own", async () => {
   const [first, second] = [`bones${next++}`, `bones${next++}`];
@@ -245,22 +227,43 @@ async function takeFrom(f, itemId, [x, y], filler = 0) {
   ticks(4);
 }
 
-test("The Lost Tribe: a brooch there is no room for is still to be found", async () => {
-  const name = `brooch${next++}`;
-  const quest = questNamed("The Lost Tribe");
-  quest.setStage((await enter(name)).player, 4);
+const spawns = () => lying(I.BROOCH).filter((ground) => ground.isStaticSpawn());
+
+test("The Lost Tribe: one brooch lies in the tunnel for everybody, and stays", async () => {
+  const [first, second] = [`brooch${next++}`, `brooch${next++}`];
+  for (const name of [first, second]) questNamed("The Lost Tribe").setStage((await enter(name)).player, 4);
   await leave();
-  const f = await enter(name);
+  await enter(first);
+  await enter(second);
+  ticks(LIFETIME + 5);
+  assert.equal(lying(I.BROOCH).length, 1);
+  assert.equal(spawns().length, 1);
+  assert.equal(spawns()[0].getPrivateArea(), null);
+});
+
+test("The Lost Tribe: a brooch there is no room for stays, and a taken one is back at once", async () => {
+  const quest = questNamed("The Lost Tribe");
+  const f = await enter(`brooch${next++}`);
+  quest.setStage(f.player, 4);
   await takeFrom(f, I.BROOCH, [3230, 9610], 28);
   assert.equal(f.player.getInventory().getAmount(I.BROOCH), 0);
   assert.equal(quest.getStage(f.player), 4);
-  until(() => lying(I.BROOCH).length === 0, "the brooch goes in time", LIFETIME);
-  await leave();
-  const again = await enter(name);
-  assert.equal(lying(I.BROOCH).length, 1, "a login lays it again");
-  await takeFrom(again, I.BROOCH, [3230, 9610]);
-  assert.equal(again.player.getInventory().getAmount(I.BROOCH), 1);
-  assert.equal(quest.getStage(again.player), 5);
+  assert.equal(spawns().length, 1);
+  await takeFrom(f, I.BROOCH, [3230, 9610]);
+  assert.equal(f.player.getInventory().getAmount(I.BROOCH), 1);
+  assert.equal(quest.getStage(f.player), 5);
+  assert.equal(spawns().length, 1, "back already");
+});
+
+test("The Lost Tribe: the brooch still lies there after the quest", async () => {
+  const quest = questNamed("The Lost Tribe");
+  const f = await enter(`brooch${next++}`);
+  quest.setStage(f.player, 13);
+  assert.equal(quest.isComplete(f.player), true);
+  await takeFrom(f, I.BROOCH, [3230, 9610]);
+  assert.equal(f.player.getInventory().getAmount(I.BROOCH), 1);
+  assert.equal(quest.isComplete(f.player), true);
+  assert.equal(spawns().length, 1);
 });
 
 test("Scrambled!: a login lays Alan's bones only for a player who has none", async () => {

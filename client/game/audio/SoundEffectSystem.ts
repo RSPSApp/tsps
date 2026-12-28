@@ -161,6 +161,12 @@ function hasAlternateAmbientSound(soundIds: AmbientSoundInstance["soundIds"]): b
 // Game cycle = 20ms (client runs at ~50fps). soundEffectMinDelay/MaxDelay are in game cycles.
 const CYCLE_LENGTH_SECONDS = 0.02;
 
+/**
+ * How late a sound may still start when it was not loaded in time. OSRS's sound queue counts each delay down a client
+ * cycle at a time and gives up on a sound it still cannot read more than 10 cycles past it.
+ */
+const MAX_LATE_MS = 10 * CYCLE_LENGTH_SECONDS * 1000;
+
 export type PendingSoundEffect = { soundId: number; options: PlaySoundOptions; consumed: boolean };
 /**
  * An 8-bit sample's level at full volume. The OSRS client plays a sound at volume 127 (its
@@ -372,13 +378,12 @@ export class SoundEffectSystem {
                 this.pendingRetries.delete(soundId);
                 if (raw && requests && !this.disposed) {
                     const now = performance.now();
+                    // Kept even when every play waiting for it is too late: a sound that is slow to decode would never play.
+                    this.decode(soundId, raw);
                     for (const queued of requests) {
-                        this.playSoundEffectInternal(
-                            soundId,
-                            queued.options,
-                            Math.max(0, now - queued.queuedAtMs),
-                            raw,
-                        );
+                        const elapsedMs = Math.max(0, now - queued.queuedAtMs);
+                        if (elapsedMs > (queued.options.delayMs ?? 0) + MAX_LATE_MS) continue;
+                        this.playSoundEffectInternal(soundId, queued.options, elapsedMs, raw);
                     }
                 }
             })
@@ -490,7 +495,7 @@ export class SoundEffectSystem {
         const decoded = this.decode(soundId, loadedRaw);
         if (!decoded) {
             // The sound is decoding on its thread, or its cache group is still streaming in
-            // (sparse cache): play it once it lands instead of silently dropping it.
+            // (sparse cache): play it once it lands, unless it is too late by then (MAX_LATE_MS).
             this.retryMissingSound(soundId, options);
             return;
         }

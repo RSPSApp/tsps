@@ -13,22 +13,20 @@ import { parseContentRange, validatePartialContentResponse } from "../rs/cache/j
 import { PresenceBitset } from "../rs/cache/js5/PresenceBitset";
 import { rebuildGroundItemsForMap } from "../render/render/draw3";
 
-async function shellActivationPreservesGameAssets(): Promise<void> {
+async function serviceWorkerLeavesRequestsAndCachesAlone(): Promise<void> {
     const handlers = new Map<string, (event: any) => void>();
-    const deleted: string[] = [];
+    let claimed = 0;
+    // No `caches` in here: a worker that looks for them throws.
     runInNewContext(readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8"), {
         self: { addEventListener: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
-            clients: { claim: async () => {} } },
-        caches: {
-            keys: async () => ["osrs-typescript-shell-v2", "osrs-typescript-shell-v3",
-                "osrs-typescript::cache::osrs-237", "another-app-cache"],
-            delete: async (key: string) => { deleted.push(key); return true; },
-        },
+            skipWaiting: async () => {}, clients: { claim: async () => { claimed++; } } },
     });
-    let completion: Promise<void> | undefined;
-    handlers.get("activate")!({ waitUntil: (promise: Promise<void>) => { completion = promise; } });
-    await completion;
-    assert.deepEqual(deleted, ["osrs-typescript-shell-v2"]);
+    const completions: Promise<void>[] = [];
+    for (const step of ["install", "activate"])
+        handlers.get(step)!({ waitUntil: (promise: Promise<void>) => completions.push(promise) });
+    await Promise.all(completions);
+    assert.equal(claimed, 1);
+    assert.equal(handlers.has("fetch"), false, "a fetch listener makes WebKit download the client again on every reload");
 }
 
 function contentRangeParsing(): void {
@@ -176,6 +174,50 @@ async function soundRetryLifecycle(): Promise<void> {
         new Float32Array([0, 1, 2, 1, 2, 1, 2, 3]),
     );
 
+    // More than 10 client cycles (200 ms) past its delay, a sound that lands is dropped, as OSRS's queue does.
+    const realNow = performance.now;
+    try {
+        let now = 1000;
+        performance.now = () => now;
+        for (const [landsAfter, expected] of [[200, [0, 120]], [201, [120]], [321, []]] as const) {
+            plays.length = 0;
+            now = 1000;
+            (system as any).retryMissingSound(12, {});
+            (system as any).retryMissingSound(12, { delayMs: 120 });
+            now += landsAfter;
+            await retry;
+            await Promise.resolve();
+            assert.deepEqual(
+                plays.map(({ options }) => options.delayMs ?? 0),
+                expected,
+                `landing after ${landsAfter} ms`,
+            );
+        }
+
+        // A dropped sound keeps its decode: its next play starts at once instead of decoding, and dropping, again.
+        let loads = 0;
+        const slow = new SoundEffectSystem({
+            available: () => true,
+            decodesOffThread: true,
+            loadWithRetry: () => {
+                loads++;
+                return retry;
+            },
+        } as unknown as SoundEffectLoader);
+        (slow as any).ensureContext = () => ({ state: "running" });
+        let starts = 0;
+        (slow as any).startOneShot = () => starts++;
+        slow.playSoundEffect(13);
+        now += 201;
+        await retry;
+        await Promise.resolve();
+        assert.equal(starts, 0, "a first play that lands too late is dropped");
+        slow.playSoundEffect(13);
+        assert.deepEqual([starts, loads], [1, 1], "the next play starts at once, without another decode");
+    } finally {
+        performance.now = realNow;
+    }
+
     let resolveDisposedRetry!: (value: RawSoundData | undefined) => void;
     const disposedRetry = new Promise<RawSoundData | undefined>((resolve) => {
         resolveDisposedRetry = resolve;
@@ -315,7 +357,7 @@ function clientScriptsStayCachedAcrossRedraws(): void {
 
 async function main(): Promise<void> {
     await cacheWritesUseOrdinaryByteChunks();
-    await shellActivationPreservesGameAssets();
+    await serviceWorkerLeavesRequestsAndCachesAlone();
     contentRangeParsing();
     exactRangeValidation();
     sectorPresenceTracking();

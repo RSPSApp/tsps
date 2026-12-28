@@ -44,6 +44,8 @@ const SET_DRAW_DISTANCE_SCRIPT = 6021;
 const SONG = { SILENCE: 147, CREST_OF_A_WAVE: 350 };
 /** The dock's song is either of Keldagrim's: Tale of Keldagrim (395) in six recordings, Land of the Dwarves (396) in three. */
 const DOCK_SONGS = [395, 396];
+/** Whichever the dock had, the headquarters open to Land of the Dwarves as the controls come back, in all nine. */
+const HEADQUARTERS_SONG = 396;
 const songFades = (fadeOutSpeed) => ({ fadeOutDelay: 0, fadeOutSpeed, fadeInDelay: 0, fadeInSpeed: 0 });
 const SOUND = { STEAMSHIP: 1153, STEAMSHIP_CRASHES: 1154 };
 const HEAD = { HAPPY_1: 567, HAPPY_2: 568, SHOCKED: 571, NEUTRAL_1: 588, NEUTRAL_2: 589 };
@@ -376,6 +378,7 @@ function createOpening(api, deps) {
     Scenes.later(player, RELEASE - HEADQUARTERS_AT, () => {
       if (waiting.get(player) !== state) return;
       release(player);
+      headquartersSong(player);
       if (ours()) player.getMovementQueue().setBlockMovement(true); // until he speaks
       if (ownsScreen(player)) fade(player, false);
       else closeFade(player);
@@ -388,6 +391,14 @@ function createOpening(api, deps) {
       player.getMovementQueue().setBlockMovement(false);
       if (speaks) deps.onHeadquarters(player);
     });
+  }
+
+  /** The area's song, chosen for it: marked as the one playing, the area keeps it and moves on when it ends. Shuffle and Single play their own. */
+  function headquartersSong(player) {
+    const { Music } = api.core;
+    if ((player.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) !== Music.AREA_MODE) return;
+    player.getSession?.()?.setCurrentMusicTrack?.(HEADQUARTERS_SONG);
+    player.getPacketSender().sendSong(HEADQUARTERS_SONG);
   }
 
   /** Where the scene last put the player, and alive. */

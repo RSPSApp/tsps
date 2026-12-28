@@ -206,6 +206,7 @@ class Game {
     for (const place of ["obelisk", "east_gy", "west_gy"]) Common.varbit(player, `soul_wars_${place}_alignment`, Common.ALIGNMENT.neutral);
     Common.varbit(player, "soul_wars_entered_game", 1);
     Common.varbit(player, "pvp_area_client", 1);
+    Common.attackOption(player, true);
     Common.addVarp(player, "total_games", 1);
     const equipment = player.getEquipment();
     const capeSlot = CAPE_SLOT;
@@ -325,6 +326,7 @@ class Game {
     Common.varbit(player, "soul_wars_team", 0);
     Common.varbit(player, "soul_wars_played_game", 1);
     Common.varbit(player, "pvp_area_client", 0);
+    Common.attackOption(player, false);
     Common.varbit(player, "multiway_indicator", 0);
     clearGameItems(player);
     const sender = player.getPacketSender();
@@ -375,6 +377,7 @@ class Game {
     if (!this.teams.has(player) || this.over) return;
     this.teams.delete(player);
     for (const team of Common.TEAMS) this.members[team].delete(player);
+    Common.attackOption(player, false);
     clearGameItems(player);
   }
 

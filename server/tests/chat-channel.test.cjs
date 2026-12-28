@@ -471,10 +471,10 @@ test('ignored players see an online friend but cannot deliver private messages',
   const alice = named('Alice', sent);
   const bob = named('Bob', sent);
   Manager.handleAction(alice, { action: 'add_friend', name: 'Bob' });
-  assert.equal(friendRow(alice, sent).world, 1, 'On mode shows Bob before ignore');
+  assert.equal(friendRow(alice, sent).world, 301, 'On mode shows Bob before ignore');
   assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'before'));
   Manager.handleAction(bob, { action: 'add_ignore', name: 'Alice' });
-  assert.equal(friendRow(alice, sent).world, 1, 'ignoring does not hide Bob in On mode');
+  assert.equal(friendRow(alice, sent).world, 301, 'ignoring does not hide Bob in On mode');
   assert.equal(friendRow(alice, sent).isOnline, true);
   const received = bob.lines.length;
   assert.equal(Manager.handlePrivateMessage(alice, 'Bob', 'blocked'), undefined);
@@ -485,12 +485,12 @@ test('ignored players see an online friend but cannot deliver private messages',
   assert.equal(friendRow(alice, sent).world, 0, 'Off hides Bob');
   Manager.setChatFilters(bob, 0, 0, 0);
   Manager.handleAction(bob, { action: 'remove_ignore', name: 'Alice' });
-  assert.equal(friendRow(alice, sent).world, 1);
+  assert.equal(friendRow(alice, sent).world, 301);
   assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'after'));
   Manager.setChatFilters(bob, 0, 1, 0);
   assert.equal(friendRow(alice, sent).world, 0, 'Friends hides a non-friend after unignore');
   Manager.handleAction(bob, { action: 'add_friend', name: 'Alice' });
-  assert.equal(friendRow(alice, sent).world, 1, 'Friends reveals Bob to a reciprocal friend');
+  assert.equal(friendRow(alice, sent).world, 301, 'Friends reveals Bob to a reciprocal friend');
   assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'friends'));
   DisplayNames.set('Bob', 'Zed', Date.now(), 35 * 86400000);
   Manager.onDisplayNameChanged(bob);

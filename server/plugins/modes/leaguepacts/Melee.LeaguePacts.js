@@ -55,7 +55,8 @@
  * - 19 talent_thorns_damage (with a shield, on `onCombatHitResolved` of an NPC's hit on the
  *   player, once per hitsplat, also on 0), 84 talent_thorns_double_hit (a second hit of 50%) and 64
  *   talent_defence_recoil_scaling (+N% of the summed defence bonuses on Thorns, and on a recoil
- *   ring's or Vengeance's damage as it lands, `combat:damage-apply`). Thorns is reflected damage
+ *   ring's or Vengeance's damage as it lands, `combat:damage-apply`, and on the Flask of Fervour's
+ *   explosions, which ask `league:pact-recoil-bonus` { player, bonus }). Thorns is reflected damage
  *   (respects `combat:recoil-immune`) and never hits players, nor a task-only monster once the
  *   player is off task (`slayer:task-only`; rsprox 237/04091 t8386, 237/04092 t389-397, 237/04066
  *   t1137: their hits still land, with no Thorns hit and no XP). Each Thorns hit (the second one too)
@@ -145,6 +146,7 @@ const NOT_BLINDBAG_WEAPONS = new Set(["Dramen staff"]);
  */
 const RECOIL_ORIGINS = new Set(["recoil", "vengeance"]);
 const PACT_HEAL_EVENT = "league:pact-heal";
+const RECOIL_BONUS_EVENT = "league:pact-recoil-bonus";
 const RANGED_ECHO_EVENT = "league:pact-ranged-echo";
 
 let api;
@@ -446,7 +448,8 @@ function thornsExperience(player, attacker, damage) {
   const { Skill } = core;
   const rate = 4 * (attacker.getCombatXpMultiplier?.(player) ?? 1);
   const held = weapon(player);
-  const melee = player.getCombat().getAutocastSpell?.() == null && (held === null || isMeleeWeapon(held));
+  // A spell kept while no staff is wielded is only remembered (Autocasting.isActive), not autocast.
+  const melee = !core.Autocasting.isActive(player) && (held === null || isMeleeWeapon(held));
   const indices = melee ? player.getFightType().getStyle().skill(core.CombatType.MELEE) : [Skill.ATTACK.getIndex()];
   const skills = player.getSkillManager();
   for (const index of indices) skills.addExperience(Skill.values()[index], (damage * rate) / indices.length, true);
@@ -599,6 +602,7 @@ module.exports = function attach(pluginApi) {
   api.onCombatHitResolved(resolved);
   api.onPlayerHitModify(hitModify);
   api.onCustomEvent("combat:damage-apply", damageApply);
+  api.onCustomEvent(RECOIL_BONUS_EVENT, (request) => { request.bonus += recoilBonus(request.player); });
 };
 
 module.exports._test = { meleeStrengthBonus, meleeMaxHit, distance, hasShield, hasTwoHandedShieldOrOffhand, isMeleeWeapon, heavyWeaponsCarried, thornsDamage, derived, MAX_BLINDBAG_CHAIN };

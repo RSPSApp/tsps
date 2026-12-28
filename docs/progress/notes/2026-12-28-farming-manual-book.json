@@ -1,0 +1,31 @@
+{
+  "item": "Quests/My Arm's Big Adventure",
+  "note": "2026-12-28, branch fix/farming-manual-book: Read on the farming manual opens the whole book (interface 680, six spreads, three chapter links) instead of a one-line summary, and also opens for a player outside the quest. Source: rsprox 243/974863 tick 11828 for pages 1-2, the OSRS Wiki's pictures and transcript for pages 3-12. Verified by server/tests/my-arms-soil-patch.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "farming-manual-book",
+        "name": "The farming manual",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:eb4e408053f84799a9a0ba42c756d1dd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 464",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Read opens the book (interface 680) on pages 1 and 2 (t11828)."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/quests/MyArmsBigAdventure.Quest.js",
+    "server/plugins/quests/myarmsbigadventure/data/farming-manual.json",
+    "server/tests/my-arms-soil-patch.test.cjs"
+  ]
+}

@@ -568,8 +568,12 @@ test('soul sets remain attackable only in shadow and timeout with no full set da
     f.boss.setHitpoints(500);
     Specials.process(f.fight);
     f.apply();
-    assert.equal(f.player.getHitpoints(), 49);
-    assert.equal(f.boss.getHitpoints(), 600);
+    assert.equal(f.player.getHitpoints(), 99, 'nothing until the result');
+    for (let tick = 0; tick < 3; tick++) f.fight.process();
+    f.apply();
+    assert.equal(f.player.getHitpoints(), 59);
+    assert.equal(f.fight.sanity, 60);
+    assert.equal(f.boss.getHitpoints(), 575);
 });
 test('final death cancels queued encounter damage instead of hitting after the kill', () => {
     const f = fixture();
@@ -657,6 +661,9 @@ test('soul rewards count a lethal hit before its delayed death event', () => {
     for (const soul of vita)
         beforeDeath({ npc: soul.npc, preventDeath: false });
     assert.ok(f.fight.special.rewarded.has(0));
+    assert.equal(f.player.getHitpoints(), 50, 'the reward waits for the result');
+    while (f.fight.special) Specials.process(f.fight);
+    for (let tick = 0; tick < 3; tick++) f.fight.process();
     assert.equal(f.player.getHitpoints(), 69, '20 percent of the base hitpoints level');
 });
 test('postquest entry needs a fragment, owns both realms and cleans actors and UI on leave', () => {
@@ -822,6 +829,8 @@ test('crossing the next special threshold replaces the post-special bind', () =>
         const sender = f.player.getPacketSender();
         f.player.getPacketSender = () => new Proxy(sender, { get: (target, key) => key === 'sendProjectile' ? (...args) => { if (args[4] === Common.data.projectiles.bind) projectiles.push(args); } : target[key] });
         while (f.fight.special) f.fight.process();
+        // The souls hold her 8 ticks in the normal realm; the last of them is taken below.
+        if (kind === 'souls') for (let tick = 1; tick < (skipsBind ? 8 : 9); tick++) f.fight.process();
         assert.equal(projectiles.length, skipsBind ? 0 : 1, `HP ${hp}`);
         if (skipsBind) {
             assert.equal(f.fight.boundUntil, 0);
@@ -1858,6 +1867,17 @@ test('rsprox 20261209T204010: the exit tentacle Leave fades out to 2656,6393; ot
     assert.equal(quest.player.getLocation().getY(), 6384, 'the quest walks into the open cathedral');
 });
 
+test('a teleport from the north to the Earth Altar, south of the doorway in its columns, is no step through it', t => {
+    const d = doorwayFixture(t);
+    d.player.moveTo(new core.Location(3622, 9505, 0));
+    d.step(2655, 4830);
+    assert.equal(d.tasks.length, 0, 'no fade into the cathedral');
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [2655, 4830]);
+    d.player.moveTo(new core.Location(2656, 6386, 0));
+    d.step(2656, 6384);
+    assert.equal(d.tasks.length, 4, 'a run over two tiles still goes in');
+});
+
 test('entry fade blocks movement and skips the move if the player teleports away before tick +2', t => {
     const d = doorwayFixture(t);
     d.step(2656, 6384);
@@ -2068,22 +2088,35 @@ function chantEffects(f) {
     f.boss.performGraphicInSlot=(slot,graphic)=>seen.boss.push([slot,graphic.getId()]);
     return seen;
 }
-test('capture 3299: fully disturbing the chant puts soul impact 2468 on the player and the Whisperer with area sound 7310, with its message', () => {
-    for(const shadow of [true,false]){
-        const f=recordingFixture(), seen=chantEffects(f);
-        Specials.start(f.fight,'souls');
-        for(let age=1;age<=4;age++)Specials.process(f.fight);
-        f.fight.setShadow(shadow);
-        const souls=[...f.fight.special.souls], last=souls.pop();
-        for(const soul of souls){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
-        assert.ok(!f.messages.includes(Common.data.messages.soulsFull));
-        assert.deepEqual(seen,{player:[],boss:[],area:[]});
-        last.npc.setHitpoints(0);Specials.soulDied(f.fight,last.npc);
-        assert.ok(f.messages.includes(Common.data.messages.soulsFull));
-        const centre=core.Projectile.centreOf(f.boss);
-        // Her bind's cast graphic (177) goes out on the same tick here, so the impact has its own slot.
-        assert.deepEqual(seen,{player:[[2,2468]],boss:[[0,177],[2,2468]],area:[[7310,centre.getX(),centre.getY(),0,1,0,15]]});
-    }
+test('capture 3299: a full disturb waits for the chant to end, then its rewards, soul impact 2468 and area sound 7310 come with its message three ticks later', () => {
+    const f=recordingFixture(), seen=chantEffects(f), hits=[];
+    f.boss.getCombat().getHitQueue().addPendingDamage=(parts)=>hits.push(...parts.map(part=>part.getDamage()));
+    f.fight.sanity=44;
+    f.player.getSkillManager().setMaxLevel(core.Skill.PRAYER,99).setCurrentLevel(core.Skill.PRAYER,50);
+    f.player.setHitpoints(50);
+    const standing=()=>[f.fight.sanity,f.player.getSkillManager().getCurrentLevel(core.Skill.PRAYER),f.player.getHitpoints(),...hits];
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    for(const soul of f.fight.special.souls){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    assert.equal(f.fight.special?.kind,'souls','the chant runs on once the last soul is down');
+    f.fight.setShadow(false);
+    while(f.fight.special)Specials.process(f.fight);
+    assert.deepEqual(f.sounds.slice(-2),[[7415,0],[7312,76]]);
+    assert.ok(!f.sounds.some(([id])=>id===7297),'no soul is left to fly');
+    f.fight.sanityTick=()=>{};
+    for(let tick=0;tick<2;tick++)f.fight.process();
+    assert.ok(!f.messages.includes(Common.data.messages.soulsFull));
+    assert.deepEqual(standing(),[44,50,50]);
+    f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsFull));
+    assert.deepEqual(standing(),[59,69,69,75]);
+    const centre=core.Projectile.centreOf(f.boss);
+    assert.deepEqual(seen,{player:[[2,2468]],boss:[[0,2468]],area:[[7310,centre.getX(),centre.getY(),0,1,0,15]]});
+    for(let tick=4;tick<8;tick++)f.fight.process();
+    assert.equal(f.fight.boundUntil,0,'she casts her bind on the eighth tick');
+    f.fight.process();
+    assert.ok(f.fight.boundUntil>f.fight.tick);
 });
 test('captures 3281/3285: outside the Shadow Realm a partial or failed chant shows soul impact 2468', () => {
     for(const [result,boss] of [['soulsPartial',[]],['soulsFailed',[[0,2468]]]]){

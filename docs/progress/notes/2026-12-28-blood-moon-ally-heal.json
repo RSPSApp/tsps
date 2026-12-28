@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, fix/blood-moon-ally-heal: in the hideout siege Efaritay's \"Hallowed judgement!\" heals the player 19 two ticks later, over the maximum too, with its animation, glow and sound, and the first one comes 5-15 ticks into the fight (rsprox 239/4288, all 33 judgements between ticks 24232 and 26070); in First Blood Veliaf shouts his battleaxe shout and the player shouts with him (ticks 19321 and 19435). Not covered: the heal is not implemented in the fight outside Castle Drakan (Efaritay is not part of that fight here), though rsprox 239/4288 ticks 29979-30344 records it there: 16 \"Hallowed judgement!\" calls and 15 heals of 19. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/LowernielEarly.TheBloodMoonRises.js",
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-lowerniel-early-fights.test.cjs",
+    "server/tests/quest-plugins.test.cjs"
+  ]
+}

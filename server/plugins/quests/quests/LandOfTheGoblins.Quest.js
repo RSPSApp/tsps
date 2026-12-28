@@ -1526,7 +1526,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     Scenes.later(player, ticks, () => player.cancelOwnedAnimation?.(animation));
   }
 
-  function setGoblinForm(player, on) {
+  function setGoblinForm(player, on, teleported = false) {
     if (on) {
       setBit(player, BIT_GOBLIN_FORM);
       applyGoblinAppearance(player);
@@ -1539,19 +1539,20 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.setNpcTransformationId(-1);
       player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
       player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, 0).sendVarbit(VARBIT_GOBLIN_TYPE, 0);
-      // "goblin-form:ended" { player }: the goblin form is gone, so goblin mail (GoblinMail.plugin) no longer fits.
-      api.emitCustomEvent("goblin-form:ended", { player });
+      // "goblin-form:ended" { player, teleported }: the goblin form is gone, so goblin mail (GoblinMail.plugin) no longer
+      // fits. `teleported`: a teleport out of the caves ended it.
+      api.emitCustomEvent("goblin-form:ended", { player, teleported });
     }
   }
 
   /** The recorded change back to a human (rsprox 1694 tick 1923, 1702 tick 4552), for a player in goblin form. */
-  function revertGoblinForm(player) {
+  function revertGoblinForm(player, teleported = false) {
     if (!hasBit(player, BIT_GOBLIN_FORM)) return;
     const { Animation, Graphic } = api.core;
     player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
     transform(player, new Animation(HUMAN_AGAIN_ANIMATION), HUMAN_AGAIN_TICKS);
     player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
-    setGoblinForm(player, false);
+    setGoblinForm(player, false, teleported);
   }
 
   const underground = (player) =>
@@ -1560,6 +1561,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** Out of the Goblin Cave and the temple is the Makeover Mage's "direct sunlight" (Transcript). */
   function leaveUnderground({ player }) {
     if (!underground(player)) revertGoblinForm(player);
+  }
+
+  /** The same by a teleport. The landing is told before the zones are looked at again, so this comes first. */
+  function teleportedOut({ player }) {
+    if (!underground(player)) revertGoblinForm(player, true);
   }
 
   /**
@@ -3296,6 +3302,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onZoneEnter(YUBIUSK_ZONE, handleQuestZoneEnter);
   api.onZoneExit(GOBLIN_CAVE_ZONE, leaveUnderground);
   api.onZoneExit(TEMPLE_ZONE, leaveUnderground);
+  api.onCustomEvent("teleport:landed", teleportedOut);
   api.onZoneExit(TEMPLE_ZONE, ({ player }) => syncQuestNpcs(player));
   api.onZoneExit(DORGESHUUN_MINES_ZONE, grubfootTurnsBackOnExit);
   api.onZoneExit(CITY_ZONE, grubfootTurnsBackOnExit);

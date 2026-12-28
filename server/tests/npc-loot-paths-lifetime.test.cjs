@@ -218,6 +218,7 @@ const paths = [
   },
   {
     name: "The Hueycoatl: each qualifying fighter's share on the loot tile",
+    lasts: 400, // rsprox 234/837 tick 965, 3274 tick 7044
     run(t) {
       const Kills = require("../plugins/bosses/hueycoatl/Kills.Hueycoatl");
       require("../plugins/bosses/hueycoatl/CombatAchievements.Hueycoatl").attach(api);
@@ -289,9 +290,9 @@ const paths = [
 ];
 
 for (const entry of paths) {
-  test(`${entry.name}: loot lasts 200 ticks, tradeable or not`, (t) => {
+  test(`${entry.name}: loot lasts ${entry.lasts ?? 200} ticks, tradeable or not`, (t) => {
     entry.run(t);
-    if (!entry.checked) assertLifetimes(entry.name);
+    if (!entry.checked) assertLifetimes(entry.name, undefined, entry.lasts ? { [SHARK]: entry.lasts, [DUELING_3]: entry.lasts, [ECUMENICAL_KEY]: entry.lasts } : undefined);
   });
 }
 

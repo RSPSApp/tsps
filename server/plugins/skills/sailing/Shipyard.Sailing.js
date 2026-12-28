@@ -124,8 +124,14 @@ function ownedBoat(player, slot) {
   return player.getSailing().boats.find((boat) => boat.slot === slot);
 }
 
-/** Shows the boat in the shipyard, built from its parts, and describes it on the sidepanel. */
-function showBoat(player, visit) {
+/** What the sidepanel shows of a boat's hitpoints: those left after its damage. */
+const hitpointsOf = (boat) => describeBoat(boatType(boat.type), boat)[VARBIT.SIDEPANEL_BOAT_HP];
+
+/**
+ * Shows the boat in the shipyard, built from its parts, and describes it on the sidepanel, for now with no more than
+ * `hitpoints` left.
+ */
+function showBoat(player, visit, hitpoints) {
   if (visit.shown) BoatManager.dispose(visit.shown);
   const boat = ownedBoat(player, visit.slot);
   const spec = boat && Sailing.specFor(boat);
@@ -136,16 +142,17 @@ function showBoat(player, visit) {
     ? { ...loc, opFlags: facilities.FACILITY_OPS.SHIPYARD } : loc)) : [];
   visit.shown = spec ? BoatManager.spawn(player.getIndex(), { ...spec, locs: [...locs, ...placeholders] }, SHIPYARD.boat) : undefined;
   if (visit.shown) visit.shown.ownerOnly = true;
-  describeVisit(player, visit);
+  describeVisit(player, visit, hitpoints);
 }
 
 /** The sidepanel in the shipyard: the visited boat, seen from the yard. */
-function describeVisit(player, visit) {
+function describeVisit(player, visit, hitpoints = Infinity) {
   const boat = ownedBoat(player, visit.slot);
   const type = boatType(boat?.type);
   if (!type) return;
   const varbits = {
     ...describeBoat(type, boat),
+    [VARBIT.SIDEPANEL_BOAT_HP]: Math.min(hitpoints, hitpointsOf(boat)),
     [VARBIT_SHIPYARD_MODE]: 1,
     [VARBIT_SHIPYARD_BOAT_ANGLE]: SHIPYARD.boat.angle,
     [VARBIT_SHIPYARD_BOAT_OFFSET_FINEX]: 1,
@@ -339,6 +346,7 @@ function build(player, optionRow) {
   for (const [item, count] of requirements.materials) {
     if (!parts.KEPT_MATERIALS.has(item)) player.getInventory().delete(item, count);
   }
+  const hitpointsBefore = hitpointsOf(boat);
   boat.parts = parts.withOption(boat, option);
   if (REPAIRING_PARTS.has(option.part)) boat.damage = 0;
   const xp = parts.constructionXp(boat.type, option.part, option.tier);
@@ -349,9 +357,13 @@ function build(player, optionRow) {
   StatementDialogue.send(player, message, false);
   fade(player, true);
   later(player, 1, () => {
-    showBoat(player, visit);
+    showBoat(player, visit, hitpointsBefore);
     playSound(player, SOUND_SWAP);
     playSound(player, SOUND_SWAP_AFTER, SOUND_SWAP_AFTER_DELAY);
+  });
+  // The new maximum shows with the rebuild, the hitpoints a tick later (rsprox 243/920886 ticks 9437-9438).
+  later(player, 2, () => {
+    if (visits.get(player) === visit) setVarbit(player, VARBIT.SIDEPANEL_BOAT_HP, hitpointsOf(boat));
   });
   visit.pendingXp = (visit.pendingXp ?? 0) + xp;
   later(player, REBUILD_FADE_TICKS, () => {

@@ -1,0 +1,31 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-28: other players have Whack while a rubber chicken, severed leg, golden tench or stale baguette is wielded (WhackWeapons.plugin.js). The wielder walks up and swings the weapon's own attack animation, with a delay of 30 and the area sound 2257; no damage, no combat, no message (rsprox 231/418 ticks 311 and 864-867 for the severed leg; the Wiki pages for the other three). The rubber chicken and the golden tench swing the attack animations the cache has for them, 1833 and 8209, at monsters too. The option takes slot 5 as recorded and Recruit comes back when the weapon goes. Still missing: the rubber chicken's fumble (no source gives its chance), the prop sword's Slash, the love crossbow's Enamour, the dragon candle dagger's Celebrate and the mystic cards on another player (no source names their animations), the Easter basket's Fling (no recording) and the Oculus orb's Scry (recorded, but it needs a free camera packet in the client). whack-weapons run by the author: pass.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "whack-other-players",
+        "name": "Whack on another player",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "418",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-07-10",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Whack option in slot 5 with the severed leg, and the swing with its delay, its area sound and no damage (t311, t864-t867)."
+            ],
+            "excerptRef": "https://rsprox.net/download/418"
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/items/WhackWeapons.plugin.js",
+    "server/tests/whack-weapons.test.cjs"
+  ]
+}

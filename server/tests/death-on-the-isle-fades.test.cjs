@@ -57,6 +57,30 @@ for (const [who, open, flag] of [
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+for (const loss of ["admission", "sword"]) test(`the final fade rechecks ${loss} before returning gear and closing the case`, async t => {
+  const f = actor(t, X.stageStep(3)), player = f.player, gear = player.getEquipment();
+  const slot = core.Equipment.WEAPON_SLOT, sword = gear.getItems()[slot];
+  await toFade(f, X.toActor("Naiatli"), []);
+  const tile = at(f);
+  tick(f, 2);
+  if (loss === "admission") player.setAttribute(X.flag("on.stage"), false);
+  else gear.setItem(slot, new core.Item(-1, 0));
+  tick(f, 8);
+  assert.equal(h.stage(f), 45);
+  assert.deepEqual(at(f), tile);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined);
+  assert.equal(varbit(f, 6719), 0);
+  assert.equal(h.shown(f)?.text, undefined);
+  player.setAttribute(X.flag("on.stage"), true);
+  gear.setItem(slot, sword);
+  f.fades.length = 0;
+  await toFade(f, X.toActor("Naiatli"), []);
+  tick(f, 4);
+  assert.equal(h.stage(f), 49);
+  assert.deepEqual(at(f), [1444, 2934, 0]);
+});
+
 const TALK = (name) => [X.TALKS[name][0], X.TALKS[name][1], X.TALKS[name][2]];
 /** A click on a loc; its fade is read tick by tick. */
 const press = (id, [x, y]) => (f) => X.send(f, { type: "object_option", id, x, y, clickType: 1 });

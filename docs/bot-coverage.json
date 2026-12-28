@@ -58,7 +58,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the expert kit killed her eight times, pruning her growthlings with an axe. An earlier bot walked there from Varrock."
       },
-      "notes": "Expert 10 of 10, average and learner 8 of 8; about 40, and 4 to 7 kills a trip for expert and learner. The kit carries a Mossy key and an axe. Needs #10264: without it a growthling can come up out of reach, which stops the fight."
+      "notes": "Expert 10 of 10, average and learner 8 of 8; about 40, and 4 to 7 kills a trip for expert and learner. The kit carries a Mossy key and an axe."
     },
     {
       "id": "callisto",
@@ -374,7 +374,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the expert kit walked from Hosidius through the webs to her and killed her twice."
       },
-      "notes": "Expert 30 of 30, average 8 of 8, learner 0 of 8 (too weak a kit). Needs #10264: without it a spawn can come up in a wall niche out of reach, and the expert kit then lost up to 8 of 10 fights. The shared lair only: the script does not pay for the private one. Melee kits."
+      "notes": "Expert 30 of 30, average 8 of 8, learner 0 of 8 (too weak a kit). The shared lair only: the script does not pay for the private one. Melee kits."
     },
     {
       "id": "scorpia",

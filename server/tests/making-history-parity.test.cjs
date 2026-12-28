@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
 
 const JORRAL = [3490, [2437, 3347]], ERIN = [8722, [2658, 3316]], BLANIN = [3496, [2674, 3670]], DRON = [3495, [2656, 3698]];
@@ -344,9 +345,17 @@ for (const type of ["NORMAL", "TELE_TAB"]) for (const at of [0, 1, 2, 10, 56]) {
     assert.equal(fadeUp(f), false);
   });
 }
+for (const mode of MODES) {
+  test(`the tour leaves the player's own song on in ${mode} mode`, async (t) => {
+    const f = await enter(t, "the tour of the outpost"), check = ownSong(f.player, mode);
+    h.ticks(f, 63);
+    check(141);
+  });
+}
 const send = (f, packet) => f.connection.dispatch([packet]);
-test("577cff7c ticks 381-413, 98a0c03b, d189294a, d36f2685, 093cf5f9: no song comes back after the tour, and the clear overlay goes with the talk", async (t) => {
+test("rsprox 242/900278 ticks 32-93: the song goes with the tour's jingle and comes back as it ends; the clear overlay goes with the talk", async (t) => {
   const f = await enter(t, "the tour of the outpost"), music = [], session = f.player.getSession();
+  const song = session.getCurrentMusicTrack();
   const sendFrame = session.sendClientPacket.bind(session);
   session.sendClientPacket = (frame) => {
     if (frame[0] === 0x85 || frame[0] === 0x84) music.push(frame.toString("hex"));
@@ -357,8 +366,9 @@ test("577cff7c ticks 381-413, 98a0c03b, d189294a, d36f2685, 093cf5f9: no song co
   // option_areasounds_override: 25 on every account (577cff7c ticks 326 and 381).
   assert.deepEqual(f.calls.filter((c) => c.name === "sendConfig" && c.args[0] === 5589).map((c) => c.args[1]), [25, 0]);
   h.ticks(f, 6);
-  assert.deepEqual(music, ["8500930000000000000000", "84008d000000"]);
-  assert.equal(session.getCurrentMusicTrack(), -1);
+  assert.ok(song > 0);
+  assert.deepEqual(music, [`85${song.toString(16).padStart(4, "0")}0000000000000000`, "84008d000000"]);
+  assert.equal(session.getCurrentMusicTrack(), song);
   assert.equal(fadeUp(f), true);
   await h.continueLine(f);
   await h.choose(f, "No.");

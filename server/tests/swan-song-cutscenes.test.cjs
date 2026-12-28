@@ -171,7 +171,7 @@ test("Herman's tales play as recorded, and the talk goes on after them", async (
   assert.equal(varbit(f, COLONY), 0);
 });
 
-/** Where something is in the copy the fight is in, in the map's own coordinates: the queen never leaves 2345,3702. */
+/** Where something is in the copy the fight is in, in the map's own coordinates, while the queen is on 2345,3702. */
 const queenOf = (f) => own(f).find((npc) => npc.getId() === QUEEN);
 const inCopy = (f, mobile = f.player) => {
   const [x, y] = at(mobile), [queenX, queenY] = at(f.queen);
@@ -382,10 +382,27 @@ test("out of her reach the queen casts every four ticks, and her wave takes as l
     assert.deepEqual(inCopy(f, f.queen), [2345, 3702]);
   }
   assert.ok(most > 16 && most <= 37, `her wave hits harder than her blow: ${most}`);
-  stand(f, 2346, 3685);
-  assert.equal(fightOn(f, seen, 20).length, 0, "nothing from too far off (ours)");
-  stand(f, 2346, 3694);
-  assert.equal(fightOn(f, seen, 20).length, 5, "and on again when the player is back");
+});
+
+// Wiki (Sea Troll Queen): "it is possible to get her to move by running far away from her", out of the water.
+test("she comes out of the water after a player who is past her reach, and stops when she can cast", async (t) => {
+  const f = await meetTheQueen(t), seen = watch(f), home = f.queen.getLocation().clone();
+  const place = () => [f.queen.getLocation().getX() - home.getX(), f.queen.getLocation().getY() - home.getY()];
+  const far = (y) => f.player.moveTo(home.transform(0, y));
+  far(-10);
+  fightOn(f, seen, 12);
+  assert.deepEqual(place(), [0, 0], "ten tiles is within her reach");
+  far(-12);
+  assert.ok(fightOn(f, seen, 12).length >= 2, "she casts again once she is near enough");
+  assert.deepEqual(place(), [0, -2], "a tile for each the player was past it");
+  assert.ok(f.queen.hasFlag("movement:ignore-clipping"), "the water's edge is still under her");
+  far(-17);
+  fightOn(f, seen, 12);
+  assert.deepEqual(place(), [0, -7]);
+  assert.equal(f.queen.hasFlag("movement:ignore-clipping"), false, "on the beach, what blocks an NPC blocks her");
+  far(-8);
+  fightOn(f, seen, 12);
+  assert.deepEqual(place(), [0, -7], "she stays where she has come to");
 });
 
 test("beside her she strikes or casts, and Protect from Magic stops the wave alone", async (t) => {

@@ -1782,7 +1782,9 @@ function furnitureCreationText(buildable) {
   // "Oak telescope" and "S.t.a.s.h chart" (rsprox.net recs 271 and 2804, rev 229).
   const full = buildable.name ?? formatBuildable(buildable);
   const name = full.charAt(0).toUpperCase() + full.slice(1).toLowerCase();
-  const materials = buildable.materials.slice(0, 4).map((material) => `${materialName(material)}: ${material.amount.toLocaleString()}`);
+  // `menuMaterials`: live's own lines, for a piece with more materials than the menu has room for (docs/construction.md).
+  const materials = buildable.menuMaterials
+    ?? buildable.materials.slice(0, 4).map((material) => `${materialName(material)}: ${material.amount.toLocaleString()}`);
   // Four lines whatever the count: "Oak chair|Oak plank: 2<br><br><br>" (rsprox captures, rev 229).
   return `${name}|${[...materials, "", "", "", ""].slice(0, 4).join("<br>")}`;
 }
@@ -1887,6 +1889,25 @@ function returnLeagueFurniture(player, room) {
   }
 }
 
+/** Takes the piece at `location` out now: the shared tail of every removal prompt. */
+function removeFurnitureNow(player, house, location, objectId, type) {
+  const currentProblem = house.canRemoveFurniture(location, objectId, type);
+  if (currentProblem) return Menu.refuse(player, currentProblem);
+  // rsprox.net 254 (rev 229): a tip jar with money in it refuses after the Yes, not before the question.
+  const tips = house.tipJarProblem(house.getFurnitureAt(location, objectId, type));
+  if (tips) return Menu.refuse(player, tips);
+  const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
+  const amount = returned.reduce((total, material) => total + material.amount, 0);
+  // Ours: no recording or Wiki line for removing one with a full inventory.
+  if (player.getInventory().getFreeSlots() < amount) return player.sendMessage("You don't have enough inventory space.");
+  const furniture = house.removeFurniture(location, objectId, type);
+  if (!furniture) return;
+  for (const material of returned) player.getInventory().adds(material.itemId, material.amount);
+  player.performAnimation(new Animation(REMOVE_ANIMATION));
+  rebuildHouse(player, house);
+  api.emitCustomEvent("construction:furniture-removed", { player, house, furniture });
+}
+
 /** "Really remove it?" for the building-mode owner, then the piece at `location` comes out. */
 function removeFurniturePrompt(player, house, location, objectId, type) {
   const problem = house.canRemoveFurniture(location, objectId, type);
@@ -1897,21 +1918,7 @@ function removeFurniturePrompt(player, house, location, objectId, type) {
   // rsprox captures ("Remove" on poh_chair1, rev 229): "Really remove it?", and the Yes is silent.
   const confirm = () => api.sendMultiChatboxPrompt(player, "Really remove it?", "Yes", () => {
     if (houseFor(player) !== house || !isBuildingMode(player)) return;
-    const currentProblem = house.canRemoveFurniture(location, objectId, type);
-    if (currentProblem) return Menu.refuse(player, currentProblem);
-    // rsprox.net 254 (rev 229): a tip jar with money in it refuses after the Yes, not before the question.
-    const tips = house.tipJarProblem(house.getFurnitureAt(location, objectId, type));
-    if (tips) return Menu.refuse(player, tips);
-    const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
-    const amount = returned.reduce((total, material) => total + material.amount, 0);
-    // Ours: no recording or Wiki line for removing one with a full inventory.
-    if (player.getInventory().getFreeSlots() < amount) return player.sendMessage("You don't have enough inventory space.");
-    const furniture = house.removeFurniture(location, objectId, type);
-    if (!furniture) return;
-    for (const material of returned) player.getInventory().adds(material.itemId, material.amount);
-    player.performAnimation(new Animation(REMOVE_ANIMATION));
-    rebuildHouse(player, house);
-    api.emitCustomEvent("construction:furniture-removed", { player, house, furniture });
+    removeFurnitureNow(player, house, location, objectId, type);
   }, "No", () => {});
   // A piece whose removal costs the player something warns first (rsprox captures: the portal nexus).
   const removal = { player, house, furniture: house.getFurnitureAt(location, objectId, type), warning: null };
@@ -2671,4 +2678,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, removeFurnitureNow, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, attach });

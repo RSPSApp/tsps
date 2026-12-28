@@ -283,6 +283,7 @@ function createWorld() {
     },
     StatementDialogue: { send: (player, text, canContinue) => (player.boxes ??= []).push([world.cycle, text, canContinue]) },
     ChatType: { GAME: 0, SPAM: 105 },
+    Music: { MODE_VARP: 18, AREA_MODE: 0, SILENCE_TRACK: 147 },
     TaskManager: { submit: (task) => world.tasks.push({ task, remaining: task.delay }) },
     Animation: class { constructor(id, delay = 0) { Object.assign(this, { id, delay }); } },
     Graphic: class {
@@ -1780,6 +1781,12 @@ test('the AkRek take the recorded train around the blob, Ket picked by the playe
   assert.deepEqual(
     splitAt([2277, 5353], [2274, 5354], { blocked: [[2276, 5354]] }),
     { ket: [0, 1], xil: [1, 1], mej: [2, 2] },
+  );
+  // Dead against the north side of the west support, the player round its south: the Ket's one tile is inside the support, where
+  // nothing could reach it. It stays on the corpse's own tile.
+  assert.deepEqual(
+    splitAt([2258, 5352], [2259, 5347], { blocked: [[2258, 5351]] }),
+    { ket: [0, 0], xil: [1, 0], mej: [2, 1] },
   );
   // A 1x1 monster on the Xil's corner sends it one step along its chain, onto the Mej's tile (stacking).
   assert.deepEqual(

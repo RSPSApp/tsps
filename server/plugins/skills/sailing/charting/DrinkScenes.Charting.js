@@ -4,6 +4,7 @@ const Stats = require('./DrinkStats.Charting');
 const Travel = require('./DrinkTravel.Charting');
 const Camera = require('../../../interface/CameraShake.plugin');
 const { settleAtShutdown } = require('../../../quests/QuestShutdown');
+const { stopSong } = require('../../../quests/QuestScenes');
 const COOKED_FISH = require('../../data/cooking.json').cookables.filter(row => row.fish).map(row => row.cooked);
 const states = new Map();
 let nextToken = 1;
@@ -12,7 +13,6 @@ const ATMOSPHERE_COMPONENT = 1;
 const FADE_UID = (GAMEFRAME_GROUP << 16) | ATMOSPHERE_COMPONENT;
 const SCRIPT_FADE = 948;
 const LEVEL_99_GRAPHIC = 1388; // level-up celebration spotanim
-const ALONE_AT_SEA_TRACK = 147; // recording 940, tick 8602
 const FADE_GROUP = 174;
 const UNMORPH_UID = 136 << 16;
 const TOXIC_SPEECH_ATTRIBUTE = 'charting:fishtongue-active';
@@ -104,13 +104,14 @@ function morph(s, name) {
     const npc = C.getNpcId(name);
     if (npc === null)
         throw Error('Missing drink transform ' + name);
-    const before = p.getNpcTransformationId(), origin = p.getLocation().clone();
+    const origin = p.getLocation().clone();
     p.setNpcTransformationId(npc);
     p.getUpdateFlag().flag(Flag.APPEARANCE);
     p.getPacketSender().withChatboxOwner(s, () => p.getPacketSender().sendChatboxInterface(136));
     s.cleanup.push(() => {
         if (p.getNpcTransformationId() === npc) {
-            p.setNpcTransformationId(before);
+            // Human: the form there before was another drink's or a ring's, over once this one took its place.
+            p.setNpcTransformationId(-1);
             p.getUpdateFlag().flag(Flag.APPEARANCE);
         }
         p.getPacketSender().closeChatboxFor(s);
@@ -304,7 +305,8 @@ function alone(s) {
     lock(s);
     s.cleanup.push(() => s.player.getPacketSender().closeChatboxFor(s));
     statement(s, 'You close your eyes and sip the drink.');
-    later(s, 11, () => { fade(s, false, 50); s.player.getPacketSender().sendSong(ALONE_AT_SEA_TRACK, { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 }); });
+    // The silence lasts past the scene, as recorded in Area mode (rsprox 235/00940 ticks 8602 to 9843).
+    later(s, 11, () => { fade(s, false, 50); stopSong(common.api(), s.player, { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 }); });
     const lines = [[13, 'This moment is just for you.'], [26, 'Enjoy it.'], [41, 'Savour it.'], [58, 'Cast your worries aside.'], [77, 'Take a deep breath.'], [98, 'Take another deep breath.'], [121, 'Just relax, you have nowhere to be.']];
     for (const [at, line] of lines)
         later(s, at, () => statement(s, line));

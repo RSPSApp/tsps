@@ -54,9 +54,9 @@ function fixture() {
   return { player, sent };
 }
 
-function search(f, gameval, roll = 0) {
+function search(f, gameval, roll = 0, tile = [3011, 3203, 0]) {
   const objectId = C.getLocId(gameval);
-  const at = new core.Location(3011, 3203, 0); // Wydin's potato crate; the player stands south of it
+  const at = new core.Location(...tile); // by default Wydin's potato crate; the player stands south of it
   const object = new GameObject(objectId, at, 10, 0, null);
   const location = { x: at.getX(), y: at.getY(), z: at.getZ() }; // as ObjectActionPacketListener sends it
   const original = Math.random;
@@ -107,6 +107,53 @@ test("another plugin's own bookcase still answers first, even when it loaded lat
   tick();
   assert.deepEqual(ownClaims, [C.getLocId("questbookcase")]);
   assert.deepEqual(f.sent, []);
+});
+
+// The Wise Old Man's house in Draynor (rsprox 3202 ticks 8984-9337 and 3209, rev 232; the tinderboxes
+// also 1768, rev 227) and the dwarves' bookcase in a Dorgesh-Kaan house (3188 tick 1828, rev 232, at
+// 2735,5357): each its own line, in a message box on the handler tick, with no "You search the books...".
+test("the Wise Old Man's old bookshelves and the dwarves' bookcase give their own line in a message box", () => {
+  for (const [gameval, text, tile] of [
+    ["bookshelf_old_short_movedin", "The bookshelf contains lots of antiquarian books."],
+    ["wom_bookshelf_old_tall_double2", "The bookshelf contains lots of antiquarian books."],
+    ["bookshelf_old_tall2_movedin", "The bookshelf contains lots of antiquarian books,<br>and a little toy horsie."],
+    ["bookshelf_old_tall3_movedin3", "The bookshelf contains lots of antiquarian books,<br>and also a few tinderboxes."],
+    ["bookshelf_old_short_withsphinx", "The bookcase contains lots of antiquarian books,<br>and a curious feline statue."],
+    ["dwarf_keldagrim_bookcase", "You have no business looking through other people's bookcases!", [2735, 5357, 0]],
+  ]) {
+    const f = fixture();
+    const boxes = [];
+    f.player.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(...[...chain.getDialogues().values()].map((d) => d.text)) });
+    assert.equal(search(f, gameval, 0.99, tile), true, gameval);
+    assert.deepEqual(boxes, [text], gameval);
+    tick(3);
+    assert.deepEqual(f.sent, [], gameval);
+  }
+});
+
+// The same loc (dwarf_keldagrim_bookcase, 6091) fills the Keldagrim Library, the city's public library (Wiki,
+// Keldagrim Library: "players can search all of the bookcases"), downstairs and up: no recording searches one,
+// so they search as any bookcase, not with the Dorgesh-Kaan house's line.
+test("the Keldagrim Library's bookcases keep the generic search, on both floors", () => {
+  for (const tile of [[2857, 10227, 0], [2865, 10224, 0], [2859, 10226, 1]]) {
+    const f = fixture();
+    const boxes = [];
+    f.player.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(...[...chain.getDialogues().values()].map((d) => d.text)) });
+    assert.equal(search(f, "dwarf_keldagrim_bookcase", 0.99, tile), true, `${tile}`);
+    assert.deepEqual(boxes, [], `${tile}: no box`);
+    tick();
+    assert.deepEqual(f.sent, [["spam", "You search the books..."], ["message", BOOK_LINES[2]]], `${tile}`);
+  }
+});
+
+test("an apple basket says the apples aren't yours (Wiki)", () => {
+  const f = fixture();
+  const at = new core.Location(2964, 9958, 0);
+  const object = new GameObject(27522, at, 10, 0, null);
+  assert.equal(PluginManager.emitObjectInteraction({
+    player: f.player, object, objectId: 27522, clickType: 1, location: { x: 2964, y: 9958, z: 0 }, handled: false,
+  }), true);
+  assert.deepEqual(f.sent, [["message", "These aren't your apples!"]]);
 });
 
 test("the plain sacks find nothing on arrival; other sacks are left alone", () => {

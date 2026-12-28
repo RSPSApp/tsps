@@ -114,18 +114,18 @@ function capeHasPerk(itemId, skillKey) {
   return COMBINED_BY_CAPE.has(itemId) && DATA.combinedPerks.includes(skillKey);
 }
 
-/** The worn cape (and, with `inventory`, a carried one) gives the skill's perk. */
-function hasPerk(player, skillKey, inventory = false) {
+/** The worn cape (and, with `inventory`, a carried one other than `except`) gives the skill's perk. */
+function hasPerk(player, skillKey, inventory = false, except = null) {
   if (capeHasPerk(capeSlotId(player), skillKey)) return true;
   if (!inventory) return false;
-  return player.getInventory().getItems().some((item) => capeHasPerk(item?.getId?.() ?? -1, skillKey));
+  return player.getInventory().getItems().some((item) => item !== except && capeHasPerk(item?.getId?.() ?? -1, skillKey));
 }
 
-/** Answers "skillcape:has-perk" `{ player, skill, inventory?, result }` for other plugins. */
+/** Answers "skillcape:has-perk" `{ player, skill, inventory?, except?, result }` for other plugins. */
 function answerPerk(request) {
   if (!request?.player || request.result === true) return;
   const skillKey = typeof request.skill === "string" ? request.skill.toUpperCase() : keyOf(request.skill);
-  if (skillKey && hasPerk(request.player, skillKey, request.inventory === true)) request.result = true;
+  if (skillKey && hasPerk(request.player, skillKey, request.inventory === true, request.except)) request.result = true;
 }
 
 function keyOf(skill) {

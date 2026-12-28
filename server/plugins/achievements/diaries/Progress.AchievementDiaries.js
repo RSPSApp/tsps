@@ -182,9 +182,10 @@ function notifyTaskUpdated(player, diary, taskKey) {
 
 /**
  * Returns false for unknown or completed tasks; emits `diary:task-completed` after normal updates. `silent` (a
- * reward that completes many tasks at once) skips the chat line and the tier pop-up, and leaves saving to the caller.
+ * reward that completes many tasks at once) skips the chat line and the tier pop-up, and leaves saving to the caller;
+ * `announce: false` (`diary:task` { announce }) skips only the chat line.
  */
-function completeTask(player, diary, taskKey, { silent = false } = {}) {
+function completeTask(player, diary, taskKey, { silent = false, announce = true } = {}) {
   const tier = tierOfTask(diary, taskKey);
   if (!tier) return false;
   const done = doneTasks(player, diary);
@@ -194,7 +195,7 @@ function completeTask(player, diary, taskKey, { silent = false } = {}) {
   store(player, TASKS_ATTRIBUTE, diary, [...done]);
   const sender = player.getPacketSender();
   const legacyFinish = !silent && diary.key === LEGACY_DIARY && tier !== "elite" && isTierComplete(player, diary, tier);
-  if (!silent && !legacyFinish) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
+  if (!silent && announce && !legacyFinish) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
   sender.sendVarbit(diary.tiers[tier].countVarbit, tierCount(player, diary, tier));
   if (!wasStarted) sender.sendVarbit(diary.startedVarbit, 1);
   if (!silent && isTierComplete(player, diary, tier)) {

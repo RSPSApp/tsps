@@ -227,6 +227,14 @@ function returnToLobby({ player }) {
   player.moveTo(Shared.loc(Shared.TILES.LOBBY_GAP));
 }
 
+const BETWEEN_LEVELS = new Set(["burrowing", "hole", "descending"]);
+
+/** A surge potion's wait stands still from a level's end until the next one's fight (Wiki). */
+function pauseSurge(query) {
+  const run = Run.runOf(query.player);
+  if (run && (BETWEEN_LEVELS.has(run.stage) || (run.stage === "waiting" && run.level > 1))) query.paused = true;
+}
+
 module.exports = function registerDoomDelve(api) {
   Shared.bind(api);
   for (const key of Object.values(Run.ATTR)) api.persistAttribute(key, undefined, { boundToPlace: key === Run.ATTR.RUN });
@@ -241,6 +249,7 @@ module.exports = function registerDoomDelve(api) {
   api.onNpcBeforeDeath(npcDowned);
   api.onNpcImmune(NPC.DOOM_SHIELDED, shieldImmune);
   api.onCustomEvent("magic:thrall-attack", thrallAttack);
+  api.onCustomEvent("surge-potion:paused", pauseSurge);
   api.onNpcHitModify(modifyHit);
   api.onAttackTiming(attackTiming);
   api.onCombatHitRoll(chargedAccuracy);

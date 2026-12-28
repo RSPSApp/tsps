@@ -135,6 +135,28 @@ test('banana uses the cached Sailing transform and logout restores only its own 
  const f=captain(t);apply(f,'banana_daiquiri');assert.equal(f.p.getNpcTransformationId(),c.CacheDefinitions.getNpcId('sailing_charting_drink_crate_banana_daiquiri_transmog'));
  f.p.setNpcTransformationId(c.CacheDefinitions.getNpcId('coins_transmog'));PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});assert.equal(f.p.getNpcTransformationId(),c.CacheDefinitions.getNpcId('coins_transmog'));
 });
+test('Unmorph ends the banana daiquiri and the reddest rum',t=>{
+ for(const key of ['banana_daiquiri','reddest_rum']){
+  const f=captain(t);apply(f,key);assert.ok(f.p.getNpcTransformationId()>0,key);
+  assert.equal(PM.emitInterfaceActionClick({player:f.p,buttonId:136<<16,action:-1,groupId:136,childId:0,handled:false}),true);
+  assert.ok(!(f.p.getNpcTransformationId()>0),key);assert.equal(f.p.getPacketSender().isChatboxInterface(136),false);
+ }
+});
+const unmorphDrink=p=>assert.equal(PM.emitInterfaceActionClick({player:p,buttonId:136<<16,action:-1,groupId:136,childId:0,handled:false}),true);
+const human=(p,why)=>{assert.equal(p.getNpcTransformationId(),-1,why);assert.equal(p.getPacketSender().isChatboxInterface(136),false,why);};
+for(const [first,second]of [['banana_daiquiri','reddest_rum'],['reddest_rum','banana_daiquiri']])for(const [end,cut]of [
+ ['Unmorph',f=>unmorphDrink(f.p)],['logout',f=>PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()})],['death',f=>PM.emitPlayerBeforeDeath({player:f.p})],
+])test(`${end} after ${first} then ${second} leaves a human`,t=>{
+ const f=captain(t);apply(f,first);apply(f,second);cut(f);
+ if(end==='Unmorph')human(f.p);else assert.equal(f.p.getNpcTransformationId(),-1);
+});
+test('Unmorph after a drink taken in a ring form leaves a human who can wear the ring again',t=>{
+ const f=captain(t),id=7927,inv=f.p.getInventory();inv.adds(id,1);f.p.setNeedsPlacement(false); // boarding's move, over once a client tick has run
+ const wear=()=>{const slot=inv.getSlotForItemId(id);PM.emitItemAction({player:f.p,itemId:id,item:inv.getItems()[slot],slot,interfaceId:149,clickType:c.CacheDefinitions.getItem(id).inventoryActions.indexOf('Wear')+1});};
+ wear();assert.ok(f.p.getNpcTransformationId()>0,'the ring form');
+ apply(f,'banana_daiquiri');PM.emitPlayerProcess({player:f.p});unmorphDrink(f.p);human(f.p);
+ wear();assert.ok(f.p.getNpcTransformationId()>0,'the ring works again');
+});
 test('all65 bottles have an explicit mechanical or intentionally flavour-only handler',()=>{
  const npc=new Set(Object.keys(common.DATA?.spots??{}));
  const data=require('../plugins/skills/sailing/data/charting.json');
@@ -361,6 +383,13 @@ test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
  assert.equal(out.getChatboxGroupId(),229);assert.equal(out.getChatboxOwner(),undefined);
  assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
  f.p.getDialogueManager().advance();assert.equal(out.getChatboxGroupId(),-1);
+});
+
+for(const mode of ['SHUFFLE_MODE','SINGLE_MODE'])test(`Alone at Sea leaves the player's own song playing in ${mode}`,t=>{
+ const f=captain(t),songs=[];f.p.setAudioSetting(c.Music.MODE_VARP,c.Music[mode]);
+ t.mock.method(f.p.getPacketSender(),'sendSong',id=>{songs.push(id);return f.p.getPacketSender();});
+ apply(f,'alone_at_sea');ticks(148);
+ assert.deepEqual(songs,[]);assert.equal(scenes.states.has(f.p),false);
 });
 
 for(const [key,quest,destination,wake]of [['elven_wine','regicide',[2216,3158],'And wake up somewhere strange.'],['portal_perry','enter_the_abyss',[3039,4829],'And wake up somewhere strange.'],['slug_balm',null,[2697,3283],'You wake up somewhere strange with your strength and mind sapped.']])test(`recorded ${key} relocation lands at +3 and wakes at +6`,t=>{

@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Powered staves",
+  "note": "2026-12-28, fix/zoryas-tome-charge-saving: Zorya's tome asks `combat:consume-charge` for each cast, as every other powered staff does, so relics and pacts that save or give back charges work on it. Verified by a test with each answer. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/ZoryasTome.plugin.js",
+    "server/tests/zoryas-tome.test.cjs"
+  ]
+}

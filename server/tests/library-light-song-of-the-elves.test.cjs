@@ -18,7 +18,7 @@ let beams, varbitId, random;
 
 before(async () => {
   h.key = "song_of_the_elves";
-  await h.setup([[2560, 6080], [2624, 6080], [2560, 6144], [2624, 6144]], { definitions: true });
+  await h.setup([[2560, 6080], [2624, 6080], [2560, 6144], [2624, 6144], [1856, 4608], [1856, 4672]], { definitions: true });
   const { CacheDefinitions, ItemIdentifiers, Misc } = h.core;
   Object.assign(CRYSTALS, { blue: ItemIdentifiers.BLUE_CRYSTAL_2, magenta: ItemIdentifiers.MAGENTA_CRYSTAL_2 });
   beams = createBeams(CacheDefinitions.getVarbitNames());
@@ -233,3 +233,49 @@ test("before the Forgotten memory the tray is empty, and the memory's end rings 
   PM.emitCustomEvent("npc-dialogue:action", { player: f.player, kind: "message", text, handled: false });
   assert.ok(f.messages.some((message) => message.text === `<col=ef1020>${text}</col>`));
 });
+/** Mourning's End Part II's temple shows the same panel: moves the player between the two, as a teleport does. */
+function moveTo(f, at) {
+  f.player.getPacketSender().sendInterfaceRemoval();
+  f.player.setLocation(new h.core.Location(...at));
+  h.ticks(f, 2); // one tick leaves the old area, the next enters the new one
+  // The way into the library makes the player's copy of it; a login in it does the same.
+  if (at[0] > 2500) PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+}
+const temple = (f) => f.player.getAttribute("mournings-end-part-ii:light-puzzle").pillars;
+function openTempleMirror(f) {
+  moveTo(f, [1860, 4664, 0]);
+  PM.emitObjectInteraction(objectEvent(f, h.core.CacheDefinitions.getLocId("mourning_temple_pillar_1_1"), [1860, 4665, 0],
+    { clickType: 1, option: "Search" }));
+  assert.equal(panel(f), true);
+}
+async function turnAndTakeLibraryMirror(f) {
+  moveTo(f, [2623, 6117, 1]);
+  use(f, "1_d_5", MIRROR, 1);
+  await press(f, ROTATE);
+  assert.equal(varbit(f, varbitId("1_d_5-1_e_5")), 4, "the library mirror turned");
+  await press(f, REMOVE);
+  assert.equal(standing(f, "1_d_5"), undefined);
+  assert.equal(amount(f, MIRROR), 1);
+}
+async function turnTempleMirror(f) {
+  openTempleMirror(f);
+  const before = temple(f)["1_1"];
+  await press(f, ROTATE);
+  assert.notEqual(temple(f)["1_1"], undefined);
+  assert.notEqual(temple(f)["1_1"], before, "the temple mirror turned");
+}
+
+for (const [order, steps] of [["temple then library", [turnTempleMirror, turnAndTakeLibraryMirror, turnTempleMirror]],
+  ["library then temple", [turnAndTakeLibraryMirror, turnTempleMirror, turnAndTakeLibraryMirror]]]) {
+  test(`${order}: each puzzle's panel answers for its own mirror only`, async (t) => {
+    const f = actor(t, { seals: 3, items: [MIRROR] });
+    h.quest("mournings_end_part_ii").setStage(f.player, h.quest("mournings_end_part_ii").completionValue);
+    for (const step of steps) {
+      // The other puzzle's mirrors stay as they were.
+      const other = () => structuredClone((step === turnTempleMirror ? f.player.getAttribute(LIGHT) : f.player.getAttribute("mournings-end-part-ii:light-puzzle"))?.pillars ?? {});
+      const kept = other();
+      await step(f);
+      assert.deepEqual(other(), kept);
+    }
+  });
+}

@@ -41,6 +41,9 @@
  * `ownHold: true` makes `controls`, and so the end of a scene, leave a hold alone that is not the scene's: one that something
  * else has taken since (the player was moved out of the scene and held there) stays. `adopt(player)` makes the hold a player
  * is in already the scene's.
+ *
+ * `cutsceneVarbits: (scene) => [[varbit, value], ...]`: varbits a quest's recordings set and clear with cutscene_status, on
+ * top of the shared ones; `scene` is null for a cutscene without one.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -248,10 +251,21 @@ function holdSceneClicks(api, inScene, died = null) {
 
 /** When a scene's `controls` last held a player: { from, until }, `until` null while they do. */
 const heldTicks = new WeakMap();
+/** Whether the music player is on Single or Shuffle: the player's own song plays, whatever area or scene they are in. */
+function playsOwnSong(api, player) {
+  const { Music } = api.core;
+  return (player.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) !== Music.AREA_MODE;
+}
+
+/** Silence with no jingle after it: in Area mode only, as nothing would bring the player's own song back. */
+function stopSong(api, player, fades) {
+  if (!playsOwnSong(api, player)) player.getPacketSender().sendSong?.(api.core.Music.SILENCE_TRACK, fades);
+}
+
 /** Floor items that are a scene's own. */
 const floorProps = new WeakSet();
 
-function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = {}) {
+function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cutsceneVarbits = null } = {}) {
   init(api.core);
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
@@ -424,8 +438,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
     const { Music } = api.core;
     const scene = scenes.get(player);
     if (scene) scene.rules.musicTrack = track;
-    const mode = player.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE;
-    if (track === Music.SILENCE_TRACK && mode === Music.AREA_MODE) player.getSession?.()?.setCurrentMusicTrack?.(track);
+    if (track === Music.SILENCE_TRACK && !playsOwnSong(api, player)) player.getSession?.()?.setCurrentMusicTrack?.(track);
   }
 
   /** Runs `callback` after `ticks`; keyed tasks die with their scene (or their player). */
@@ -500,7 +513,12 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
     holdMovement(player, active);
     player.setUntargetable(active && cutscene);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
-    if (cutscene || !active) cinematicState(player, active && cutscene);
+    if (cutscene || !active) {
+      cinematicState(player, active && cutscene);
+      for (const [varbit, value] of cutsceneVarbits?.(scenes.get(player) ?? null) ?? []) {
+        player.getPacketSender().sendVarbit(varbit, active ? value : 0);
+      }
+    }
   }
 
   /** For a scene that closes and reopens the side tabs at its own ticks; `controls` then leaves them to it. */
@@ -724,9 +742,9 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
   api.onCustomEvent?.("gravestones:grave-location", graveAtExit);
 
   return {
-    CAMERA_RATES, song, later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
+    CAMERA_RATES, song, stopSong: (player, fades) => stopSong(api, player, fades), later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
     chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
   };
 }
 
-module.exports = { SIDE_TABS, init, createQuestScenes, standsIn, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs, closeSideTabs, reopenSideTabs, holdSceneClicks };
+module.exports = { SIDE_TABS, init, createQuestScenes, standsIn, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs, closeSideTabs, reopenSideTabs, holdSceneClicks, playsOwnSong, stopSong };

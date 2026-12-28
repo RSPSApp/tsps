@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/poh-larder-takes: taking an item from a POH larder sends the item's spam line (\"You take some tea leaves.\", \"You take a bucket of milk.\", \"You take an egg.\", \"You take some flour.\", \"You take a potato.\", \"You take a garlic bulb.\", \"You take an onion.\", \"You take some cheese.\"), plays poh_larder_examine and synth 2581 on the same tick as the item arrives (rsprox 268 ticks 1217-1708). Taking from a kitchen shelf does the same with human_use_toolrack instead (\"You take a kettle.\", \"You take a teapot.\", \"You take a cup.\", \"You take a beer glass.\", \"You take a cake tin.\", \"You take a bowl.\", \"You take a pie dish.\", \"You take a pot.\", \"You take a chef's hat.\"; rsprox 268 ticks 5180-6745 and 269), except a cup, which plays no sound in any capture. A full pack refuses the take outright, even when the item is already held, since none of these items stacks. Before, takes were silent. Verified by server/tests/construction-larder-takes.test.cjs (3/3) and server/tests/tea-cooking.test.cjs (5/5). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Kitchen.Construction.js",
+    "server/tests/construction-larder-takes.test.cjs"
+  ]
+}

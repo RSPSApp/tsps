@@ -214,7 +214,7 @@ test("the awakened boss enraging on the tick a volley ends drops one set of rock
     oneSet(set);
     assert.equal(set.stay, looped ? 5 : 7);
     hold(v);
-    assert.deepEqual(step(), { stay: 0, shatter: 0, sounds: [0, 0] }, "nothing with the roar that would have ended the volley");
+    assert.deepEqual(step(), { stay: 0, shatter: 0, sounds: [0, 1] }, "the roar itself a tick later, with no second fall (tick 13094)");
     v.session.end();
   }
 });

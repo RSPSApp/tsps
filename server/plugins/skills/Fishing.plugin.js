@@ -1119,6 +1119,13 @@ function statement(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text), new EndDialogue(1)));
 }
 
+/** Content may take a fish as it is caught ("fishing:hand-over", Miscellania's go to Fisherman Frodi): who does, or null. */
+function takerOf(player, fish) {
+  const request = { player, itemId: fish.id, taker: null };
+  pluginApi?.emitCustomEvent("fishing:hand-over", request);
+  return request.taker;
+}
+
 /** Whether this fish has somewhere to go: a free slot, its own stack, or an open fish barrel. */
 function hasRoom(player, fish) {
   const inventory = player.getInventory();
@@ -1131,7 +1138,7 @@ function inventoryBlocks(player, tool) {
   const inventory = player.getInventory();
   return inventory.isFull() &&
     !tool.fish.some((fish) => inventory.contains(fish.id) && pluginApi.core.ItemDefinition.forId(fish.id).isStackable()) &&
-    !tool.fish.some((fish) => storageRoom(player, fish.id));
+    !tool.fish.some((fish) => storageRoom(player, fish.id) || takerOf(player, fish));
 }
 
 /**
@@ -1170,7 +1177,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
-    if (!hasRoom(player, fish)) {
+    const taker = takerOf(player, fish);
+    if (!taker && !hasRoom(player, fish)) {
       // Wiki (Loop half of key (moon key)): with a full inventory it falls at the player's feet.
       if (fish === FISH.PARK_LOOP_HALF) {
         player.getInventory().forceAdd(player, new Item(fish.id, 1));
@@ -1179,12 +1187,15 @@ function landCatch(player, tool, variant, caught, spotId = null) {
       break;
     }
     const amount = fish.amount(player);
-    const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
+    const flaked = !taker && tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
     let bonusAmount = 0;
-    if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
+    if (taker) {
+      // No fish, no count and nothing to double: only the line naming who took it. The experience is the player's.
+      spam(player, fish.message(amount).replace(/[.!]$/, ` and give it to ${taker}.`));
+    } else if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
       ({ credited, bonusAmount } = giveCatch(player, fish.id, amount, xp, tool, after));
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
@@ -1193,8 +1204,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
       if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
     // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
-    countFish(player, amount);
-    landed.push({ fish, kind, amount, flaked, credited, bonusAmount, regularCatch });
+    if (!taker) countFish(player, amount);
+    landed.push({ fish, kind, amount, flaked, credited, bonusAmount, regularCatch, taker });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
@@ -1205,7 +1216,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     }
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
-  for (const { fish, amount, flaked } of landed) {
+  for (const { fish, amount, flaked, taker } of landed) {
+    if (taker) continue;
     // The extra's storage lines queue behind the catch's, so a banked total only goes up.
     landExtra(player, tool, variant, fish, amount, flaked, after);
   }
@@ -1331,6 +1343,8 @@ class FishingTask extends Task {
   constructor(activeSessions) {
     super(1);
     this.activeSessions = activeSessions;
+    /** Players whose catch had nowhere to go last tick: [npc, session]. */
+    this.lettingGo = new Map();
     this.cycle = 0;
   }
 
@@ -1338,6 +1352,15 @@ class FishingTask extends Task {
     this.cycle++;
     fishingTick = this.cycle;
     SkillingTimer.step("fishing");
+
+    // The tick after the full pack's box the player lets go of the spot, still looking at its tile (rsprox 241/911491 t74-75,
+    // 241/911502 t9276-9277 and t10053-10054). One who has clicked something else since, or this spot again, is left alone.
+    for (const [player, [npc, session]] of this.lettingGo) {
+      if (!this.activeSessions.has(player) && player.isRegistered() && player.getInteractingMobile() === npc && player.getMovementQueue().size() === 0) {
+        faceLeftSpot(player, npc, session);
+      }
+    }
+    this.lettingGo.clear();
 
     // A session restarted this tick is re-added to the map, which the loop would visit again.
     const restarted = new Set();
@@ -1400,6 +1423,7 @@ class FishingTask extends Task {
       if (inventoryBlocks(player, session.tool)) {
         stopFishing(this.activeSessions, player, false);
         inventoryFull(player);
+        this.lettingGo.set(player, [npc, session]);
         continue;
       }
 
@@ -1520,6 +1544,8 @@ module.exports = {
   SPOT_TOOLS_BY_OPTIONS,
   SPOT_TOOLS_BY_NPC,
   BOAT_SPOTS,
+  /** The FishingTools by option of a spot that goes by its option list ("Small net/Bait"). */
+  toolsByOptionList: (options) => SPOT_TOOLS_BY_OPTION_LIST.get(options.toLowerCase()),
   TOOL_NAMES,
   LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",

@@ -1,0 +1,53 @@
+{
+  "item": "Weapons & equipment/Shields & defenders",
+  "note": "2026-12-28, branch fix/dinhs-bulwark-graphic-and-sound: Dinh's blazing bulwark shows graphic 2623 as it is put on and, in spotanim slot 1, with Shield Bash, and Shield Bash with either bulwark plays sound 3454 at the wearer's tile (range 5) where it played an ordinary two-hander's swing. Sources: rsprox.com rev 243 56b2b2383fd84be58f2860a742cec4ed ticks 440 and 447, rev 242 fbb46ae7e08f43bb961dd32412ced7c7 tick 18938, rev 243 dec593cce7c445248aec5f70bf1ab1c1 ticks 13001-13003. The animation for failing to block stays open: no recording shows one. Verified by server/tests/dinhs-bulwark-stances.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "dinhs-bulwark-graphic-and-sound",
+        "name": "Dinh's blazing bulwark's graphic and Shield Bash's sound",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:56b2b2383fd84be58f2860a742cec4ed",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 340",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Graphic 2623 as the blazing bulwark is put on, and with Shield Bash (t440, t447)."
+            ]
+          },
+          {
+            "id": "rsprox.com:fbb46ae7e08f43bb961dd32412ced7c7",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": null,
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Shield Bash with its graphic and sound 3454 (t18938)."
+            ]
+          },
+          {
+            "id": "rsprox.com:dec593cce7c445248aec5f70bf1ab1c1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": null,
+            "worldActivity": "normal world 342",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Shield Bash with its graphic and sound 3454 (t13001-t13003)."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/combat/effects/DinhsBulwark.EquipmentEffects.js",
+    "server/plugins/combat/specials/DinhsBulwark.SpecialAttack.js",
+    "server/tests/dinhs-bulwark-stances.test.cjs"
+  ]
+}

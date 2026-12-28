@@ -12,6 +12,7 @@
 const Common = require("./Common.RatBoneWeapons");
 const Staff = require("./Staff.RatBoneWeapons");
 const { plainAmount, takePlain, PRESET_TEXT } = require("../PoweredStaff");
+const { holdsHammer } = require("../Hammers");
 
 const LEVEL = 35;
 const EXPERIENCE = 300;
@@ -79,7 +80,8 @@ function make(player, weapon, baseSlot) {
 /** The player's own creation: the tool, the level, the materials, then the weapon. */
 function craft(player, weapon, baseSlot) {
   const inventory = player.getInventory();
-  if (!inventory.contains(weapon.tool)) {
+  const hasTool = weapon.tool === core.ItemIdentifiers.HAMMER ? holdsHammer(core, player) : inventory.contains(weapon.tool);
+  if (!hasTool) {
     player.sendMessage(`You'll need a ${weapon.toolName} to do that.`);
     return;
   }

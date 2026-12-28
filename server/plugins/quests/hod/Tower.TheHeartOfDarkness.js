@@ -4,6 +4,7 @@ module.exports = function tower(shared) {
   const { Animation, CombatMethod, CombatType, Graphic, HitDamage, HitMask, Location, PendingHit, PrayerHandler, Skill } = api.core;
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const { crossingFor } = require('../../objects/WallDoor.Doors');
+  const { holdSceneClicks } = require('../QuestScenes');
   const STATE_ATTRIBUTE = 'the-heart-of-darkness:tower';
   const JANUS = 13766, ITZLA = 13770, ITZLA_FIGHTER = 13771, ITZLA_READY = 13772, ITZLA_OPPONENT = 13784, ITZLA_DOWN = 13785;
   const STRONG_BRAWLERS = [13775, 13776];
@@ -53,6 +54,8 @@ module.exports = function tower(shared) {
   };
   const pick = values => values[Math.floor(Math.random() * values.length)];
   const active = player => Scenes.get(player)?.name === 'tower' ? Scenes.get(player) : null;
+  // Leaving the tower clears the opponent but keeps the journal on TRIAL_4.
+  const duelStage = value => value === S.TRAITOR || value === S.TRIAL_4;
   const locks = new WeakMap(), picking = new WeakMap();
   /** Where every way out of the tower lands: the trial exit's tile in the lobby. */
   const LOBBY = new Location(1637, 3221, 0);
@@ -91,7 +94,8 @@ module.exports = function tower(shared) {
   }
 
   function selectVariant({ player, npcId }) {
-    if (!active(player)) return null;
+    const scene = active(player);
+    if (!scene) return null;
     const current = stage(player);
     if (npcId === JANUS) {
       if (current === S.TRIAL_1) return held(player, NOTE) ? V.PHRASE : V.FIRST;
@@ -99,7 +103,7 @@ module.exports = function tower(shared) {
       if (current === S.TRIAL_2) return V.SECOND;
       if (current === S.SURVIVED) return V.THIRD;
       if (current === S.TRIAL_3) return PREFIX + 'third-trial-talking-to-janus-during-the-trial';
-      if (current === S.TRAITOR) return V.FOURTH;
+      if (duelStage(current) && !scene.duel) return V.FOURTH;
       if (current >= S.YIELDED) return V.YIELDED;
     }
     if ([ITZLA, ITZLA_FIGHTER, ITZLA_READY].includes(npcId)) {
@@ -177,7 +181,23 @@ module.exports = function tower(shared) {
         scene.bandages = new Map();
         for (const tile of [[1645, 3218], [1645, 3219], [1645, 3224]]) Scenes.loc(scene, { id: MEDICAL_BOX, x: tile[0], y: tile[1], z: plane });
       }
-      Scenes.controls(player, false);
+      // Entering the fourth trial (RSProx 1140 ticks 6764-6767, 1695 tick 3848): the duel's speakers stand
+      // where the capture puts them, and the camera holds on them for Janus's lines.
+      if (duelStage(value)) {
+        scene.fourthTrial = true;
+        scene.fourthWaiting = true;
+        player.moveTo(new Location(1639, 3222, plane));
+        scene.janus?.moveTo(new Location(1640, 3225, plane));
+        if (scene.janus) Scenes.face(scene.janus, [1640, 3224]);
+        scene.itzla?.setNpcTransformationId(ITZLA_READY);
+        scene.itzla?.moveTo(new Location(1642, 3222, plane));
+        scene.itzla?.setEnabledOps(0);
+        if (scene.itzla) Scenes.face(scene.itzla, [1640, 3222]);
+      }
+      if (duelStage(value)) {
+        Scenes.controls(player, true, true);
+        Scenes.camera(player, [1640, 3215, 500], [1640, 3224, 20]);
+      } else Scenes.controls(player, false);
       Scenes.fade(player, false);
       Scenes.later(scene, 2, () => { Scenes.closeFade(player); if (variant) play(player, next, variant, transform); });
     });
@@ -394,7 +414,10 @@ module.exports = function tower(shared) {
     }
     // Varbit 11134 stays at 1 from this talk on (RSProx 1053 and 1161, at login); that its last line sets it is inferred.
     trigger("Fair enough. I guess I'd better get questioning.", S.TRIAL_3, () => change(player, { consulted: 1 }));
-    trigger('Ready yourselves! May the best warrior win!', S.TRAITOR, () => startDuel(player));
+    if (text === 'Ready yourselves! May the best warrior win!') {
+      const current = stage(player);
+      if (duelStage(current)) trigger(text, current, () => startDuel(player));
+    }
     if (text.startsWith('You and your companion will fit in nicely here.')) trigger(text, S.YIELDED, () => leave(player));
   }
 
@@ -502,9 +525,14 @@ module.exports = function tower(shared) {
     wave(player, 0);
   }
 
+  /** After the second trial both options refuse with live's box (RSProx 1695 ticks 3728-3729, stage 38). */
+  const NO_NEED = 'You no longer have any need for these bandages.';
+
   function medical({ player, object }, amount = 1) {
     const scene = active(player);
-    if (!scene || stage(player) !== S.TRIAL_2 || object?.getId() !== MEDICAL_BOX) return false;
+    if (!scene || object?.getId() !== MEDICAL_BOX) return false;
+    if (stage(player) === S.SURVIVED) { box(player, NO_NEED); return true; }
+    if (stage(player) !== S.TRIAL_2) return false;
     const location = object.getLocation(), key = `${location.getX()},${location.getY()}`, remaining = scene.bandages.get(key) ?? 5;
     if (remaining === 0) { box(player, 'The box is empty.'); return true; }
     if (player.getInventory().getFreeSlots() < 1) { player.sendMessage('You need some free inventory space.'); return true; }
@@ -515,7 +543,9 @@ module.exports = function tower(shared) {
   }
 
   function medicalMany(event) {
-    if (!active(event.player) || stage(event.player) !== S.TRIAL_2 || event.objectId !== MEDICAL_BOX) return false;
+    if (!active(event.player) || event.objectId !== MEDICAL_BOX) return false;
+    if (stage(event.player) === S.SURVIVED) { box(event.player, NO_NEED); return true; }
+    if (stage(event.player) !== S.TRIAL_2) return false;
     event.player.setEnteredAmountAction({ execute: amount => medical(event, amount) });
     event.player.getPacketSender().sendEnterAmountPrompt('How many bandages would you like?');
     return true;
@@ -620,14 +650,56 @@ module.exports = function tower(shared) {
     }
   }
 
+  /**
+   * "Goodbye." at the fourth trial's opening talk ends it without the duel: give the player their
+   * controls, camera and tabs back, as the duel's fade does, or they stand held facing Janus.
+   */
+  function releaseFourthTrial(player) {
+    const scene = active(player);
+    if (!scene?.fourthWaiting || scene.duel) return;
+    scene.fourthWaiting = false;
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+  }
+
+  function handleMenu(notice) {
+    if (active(notice.player)?.fourthWaiting) notice.onGoodbye = () => releaseFourthTrial(notice.player);
+  }
+
+  // Escape at the opening menu closes it without picking "Goodbye.", so the release above never
+  // runs there; without it the player stays held under the scene camera and a later Talk-to can
+  // never walk to Janus to start the duel. Closing the menu ends the opening talk the same way.
+  function releaseOnMenuClose({ player }) {
+    const scene = active(player);
+    if (scene?.fourthWaiting && !scene.duel && api.core.MultiChatboxPrompt?.getPending?.(player)) releaseFourthTrial(player);
+  }
+
   function startDuel(player) {
     const scene = active(player);
     if (!scene || scene.duel) return;
+    scene.fourthWaiting = false;
     advance(player, S.TRIAL_4);
-    Scenes.removeActor(scene, scene.itzla);
-    scene.duel = Scenes.actor(scene, ITZLA_OPPONENT, [1642, 3222, 2], [1640, 3222]);
-    scene.duel.__hodDuel = scene;
-    scene.duel.getCombat().attack(player);
+    const begin = () => {
+      Scenes.removeActor(scene, scene.itzla);
+      scene.duel = Scenes.actor(scene, ITZLA_OPPONENT, [1642, 3222, 2], [1640, 3222]);
+      scene.duel.__hodDuel = scene;
+      scene.duel.getCombat().attack(player);
+    };
+    // After the captured lines the screen fades, the camera and cutscene state come back, and Itzla is
+    // replaced by his fighting form behind the fade (RSProx 1140 ticks 6779-6781).
+    if (scene.fourthTrial) {
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        if (active(player) !== scene) return;
+        scene.janus?.moveTo(new Location(1640, 3227, 2));
+        begin();
+        Scenes.controls(player, false);
+        player.getPacketSender().sendCameraReset();
+        Scenes.fade(player, false);
+      });
+      return;
+    }
+    begin();
   }
 
   function protectSpecial({ target, attacker, combatType, damage }) {
@@ -663,6 +735,11 @@ module.exports = function tower(shared) {
   function register() {
     api.persistAttribute(STATE_ATTRIBUTE);
     api.onNpcsInteraction(['Forebearer Janus', 'Prince Itzla Arkan', 'Emissary Ascended', ...NAMES], { 'Talk-to': talk, Pickpocket: pickpocket, Choose: choose, Heal: bandage });
+    api.onCustomEvent('npc-dialogue:menu', handleMenu);
+    // The fourth trial's opening talk goes on only from its lines until the duel, so no click
+    // may close one and leave the player held under the scene camera.
+    holdSceneClicks(api, (player) => { const scene = active(player); return !!scene?.fourthWaiting && !scene.duel && !api.core.MultiChatboxPrompt?.getPending?.(player); });
+    api.onCustomEvent('interface:close', releaseOnMenuClose);
     api.onObjectInteraction('Chest', { Open: chest });
     api.onObjectInteraction('Gate', { 'Pick-lock': pickLock });
     api.onObjectInteraction('Medical box', { 'Take-from': medical, 'Take-many': medicalMany });

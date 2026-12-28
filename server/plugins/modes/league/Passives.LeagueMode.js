@@ -144,6 +144,14 @@ function slayerMasterAccess(request) {
     && request.player.getSkillManager().getMaxLevel(Common.api.core.Skill.SLAYER) >= request.master.slayer;
 }
 
+/** `slayer:task-combat`: the combat levels the league gives a task between, where they are not the main game's. */
+function slayerTaskCombat(request) {
+  const rules = passive(request.player, "slayerTaskCombat");
+  if (!rules) return;
+  request.min = rules.min[request.task.displayName] ?? request.min;
+  request.max = rules.max[request.task.displayName] ?? request.max;
+}
+
 const KRYSTILIA = 7;
 
 /** `slayer:base-points`: every master awards the league's points. */
@@ -446,6 +454,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("soul-wars:spend-cap", soulWarsSpend);
   api.onCustomEvent("slayer:base-points", slayerBasePoints);
   api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
+  api.onCustomEvent("slayer:task-combat", slayerTaskCombat);
   api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
   api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
   api.onCustomEvent("revenant-caves:fee", revenantFee);

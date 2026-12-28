@@ -6,6 +6,7 @@
 // recordings. They sit in region 9043.
 const { FINAL_WAVE, JAD_WAVE, TRIPLE_JAD_WAVE, ZUK_WAVE, waveAt } = require("./Waves.Inferno");
 const CombatAchievements = require("./CombatAchievements.Inferno");
+const { playsOwnSong } = require("../../quests/QuestScenes");
 
 let api;
 let core;
@@ -247,11 +248,14 @@ function closeChatbox(player) {
  * Live's wave end: the song to silence and the wave jingle on the one tick (seven completions in the
  * recordings, and Zuk's fall too). The client is told nothing to resume - live sends no track with
  * either jingle - so the session's current track is cleared first, or `sendJingle` puts the arena
- * track back with it and the music restarts under the jingle.
+ * track back with it and the music restarts under the jingle. On Single or Shuffle the player's own
+ * song goes on after the jingle instead: the recordings are all in Area mode.
  */
 function silenceAndJingle(player, jingle) {
-  player.getPacketSender().sendSong(SILENCE_SONG, NO_SONG_FADES);
-  player.getSession?.().setCurrentMusicTrack?.(-1);
+  if (!playsOwnSong(api, player)) {
+    player.getPacketSender().sendSong(SILENCE_SONG, NO_SONG_FADES);
+    player.getSession?.().setCurrentMusicTrack?.(-1);
+  }
   player.getPacketSender().sendJingle(jingle);
 }
 
@@ -633,7 +637,9 @@ const AKREK_BUCKETS = [
 /**
  * Each AkRek's ordered fallback chain per bucket. A tile that is not free at the removal tick (unwalkable
  * or another living NPC's footprint) sends that AkRek one step along its chain; with the whole chain
- * blocked it takes the first tile anyway, which is how Ket and Xil share the centre in the east buckets.
+ * blocked it takes the first tile anyway, which is how Ket and Xil share the centre in the east buckets,
+ * but never one inside a support or the wall, where nothing could reach it and the wave would never end:
+ * then it stays on the corpse's own tile, which a blob can only have stood on when it is open.
  */
 const AKREK_CHAINS = {
   A: { ket: [[1, 1]], xil: [[1, 1]], mej: [[2, 2]] },
@@ -653,21 +659,25 @@ const AKREK_BUCKET_DEFAULT = "A";
 
 /**
  * Where the three land, `blocked(x, y)` being the arena as it stands: unwalkable (a standing pillar) or
- * another living NPC's footprint. The player's own tile counts as taken. The dying blob's tiles do not:
+ * another living NPC's footprint; `walled(x, y)` the first of those alone. The player's own tile counts as taken. The dying blob's tiles do not:
  * four of the recorded splits put the Xil on the blob's own south-west tile.
  */
-function akrekSpawn(southWest, player, blocked) {
+function akrekSpawn(southWest, player, blocked, walled) {
   const dx = player.getX() - southWest.x;
   const dy = player.getY() - southWest.y;
   const bucket = AKREK_BUCKETS.find(([, when]) => when(dx, dy))?.[0] ?? AKREK_BUCKET_DEFAULT;
   const chains = AKREK_CHAINS[bucket];
-  const place = (chain) => chain.find(([ox, oy]) => !blocked(southWest.x + ox, southWest.y + oy)) ?? chain[0];
+  const first = (chain, taken) => chain.find(([ox, oy]) => !taken(southWest.x + ox, southWest.y + oy));
+  const place = (chain) => first(chain, blocked) ?? first(chain, walled) ?? [0, 0];
   return { ket: place(chains.ket), xil: place(chains.xil), mej: place(chains.mej) };
 }
 
+/** Whether this tile of the arena is unwalkable: a standing support, or the wall. */
+const walledTile = (session, x, y) => core.RegionManager?.blocked?.(tile({ x, y }), session.area) === true;
+
 /** Whether an AkRek cannot stand on this tile: unwalkable, the player, or another living NPC's body. */
 function akrekTileBlocked(session, blob, x, y) {
-  if (core.RegionManager?.blocked?.(tile({ x, y }), session.area)) return true;
+  if (walledTile(session, x, y)) return true;
   const player = session.player.getLocation();
   if (player.getX() === x && player.getY() === y) return true;
   for (const npc of session.area.getNpcs?.() ?? []) {
@@ -686,7 +696,7 @@ function splitBlob(session, blob) {
   const at = blob.getLocation();
   const southWest = { x: at.getX(), y: at.getY() };
   const player = session.player.getLocation();
-  const spawns = akrekSpawn(southWest, player, (x, y) => akrekTileBlocked(session, blob, x, y));
+  const spawns = akrekSpawn(southWest, player, (x, y) => akrekTileBlocked(session, blob, x, y), (x, y) => walledTile(session, x, y));
   const tiles = [
     { id: Npcs.JAL_AKREK_MEJ, x: southWest.x + spawns.mej[0], y: southWest.y + spawns.mej[1] },
     { id: Npcs.JAL_AKREK_XIL, x: southWest.x + spawns.xil[0], y: southWest.y + spawns.xil[1] },
@@ -1000,7 +1010,7 @@ function processRun({ player }) {
   // The inferno track, restarted: two ticks after the next wave's message (eight after the
   // completion), and replayed every ~501 ticks so it never just stops mid-wave.
   if (session.songAt !== -1 && now >= session.songAt) {
-    player.getPacketSender().sendSong(WAVE_SONG, NO_SONG_FADES);
+    if (!playsOwnSong(api, player)) player.getPacketSender().sendSong(WAVE_SONG, NO_SONG_FADES);
     session.songAt = now + SONG_LOOP_TICKS;
   }
   if (session.zuk) {
@@ -1448,6 +1458,13 @@ function completions(player) {
   return Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0);
 }
 
+/** A surge potion's wait stands still between two waves, a pause to log out included (Wiki). */
+function pauseSurge(query) {
+  const session = sessions.get(query.player);
+  // Not by waveStartAt: a run resumed at a login has started no wave yet.
+  if (session && (session.paused || (session.nextWaveAt !== -1 && session.wave > 1))) query.paused = true;
+}
+
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
   for (const id of Object.values(ids())) npcIds.add(id);
@@ -1460,5 +1477,5 @@ module.exports = {
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, skipWelcomeScreen, runLogout, holdLogout,
-  tryRevive, onTaskMatch, zukSlayerXp, ZUK_SLAYER_XP, hitReaction, failedRunTokkul, monsterHitpoints, createArea,
+  tryRevive, onTaskMatch, zukSlayerXp, ZUK_SLAYER_XP, hitReaction, failedRunTokkul, monsterHitpoints, createArea, pauseSurge,
 };

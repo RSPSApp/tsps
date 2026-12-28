@@ -102,3 +102,16 @@ test('without the materials the rung is not repaired and the player stays put', 
   assert.equal(Number(p.getAttribute(BRIDGE) ?? 0), 0);
   assert.ok(p.messages.includes("You don't have the required materials to fix this part of the bridge."), p.messages.join('|'));
 });
+
+test('the Imcando hammer repairs a rung from the pack or either hand', (t) => {
+  RegionManager.init();
+  const { ItemIdentifiers: I, Equipment, Item } = core;
+  for (const [how, slot, id] of [['pack', null, I.IMCANDO_HAMMER], ['off-hand in the pack', null, I.IMCANDO_HAMMER_OFF_HAND_],
+    ['wielded', Equipment.WEAPON_SLOT, I.IMCANDO_HAMMER], ['off-hand worn', Equipment.SHIELD_SLOT, I.IMCANDO_HAMMER_OFF_HAND_]]) {
+    const p = actor(t, REACHED_HOLLOWS, 3502, 3427);
+    p.getInventory().adds(I.PLANK, 1); p.getInventory().adds(I.STEEL_NAILS, 75);
+    if (slot === null) p.getInventory().adds(id, 1); else p.getEquipment().setItem(slot, new Item(id, 1));
+    repairRung(p, 3428);
+    assert.equal(Number(p.getAttribute(BRIDGE)), 0b001, `${how}: ${p.messages.join('|')}`);
+  }
+});

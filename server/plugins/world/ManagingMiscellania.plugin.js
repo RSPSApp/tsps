@@ -16,6 +16,7 @@ const Approval = require("./managingmiscellania/Approval.ManagingMiscellania");
 const CheckApproval = require("./managingmiscellania/CheckApproval.ManagingMiscellania");
 const Patches = require("./managingmiscellania/Patches.ManagingMiscellania");
 const Session = require("./managingmiscellania/Session.ManagingMiscellania");
+const Book = require("./managingmiscellania/Book.ManagingMiscellania");
 
 module.exports = {
   name: "ManagingMiscellania",
@@ -28,6 +29,7 @@ module.exports = {
     CheckApproval(api);
     Patches(api);
     Session(api);
+    Book(api);
   },
   /** For server/tests/managing-miscellania.test.cjs. */
   _test: {

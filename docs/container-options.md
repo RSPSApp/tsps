@@ -18,6 +18,9 @@ its meta. Op6 on `inventory:items`, spam message, tick 0:
 | `pot_flour` | `pot_empty` | You empty the contents of the pot on the floor. | 2584 | 3181 |
 | Dynamite pot, dynamite and dynamite(p) | `pot_empty` | same (ours, as flour) | 2584 (ours) | none found |
 | `jug_water` | `jug_empty` | You empty the contents of the jug on the floor. | 2401 | 20261111T230428 t12 |
+| Jug of vinegar | `jug_empty` | same (ours, as water) | 2401 (ours) | none found |
+| Pot of vinegar | `pot_empty` | You empty the contents of the pot on the floor. (ours) | 2401 (ours) | none found |
+| Cup of water | `cup_empty` | You empty the contents of the cup on the floor. | 2401 | 911483 t558 |
 | `bowl_water` | `bowl_empty` | You empty the contents of the bowl on the floor. | 2401 | 20261111T230428 t168 |
 | `plant_cure` | `vial_empty` | You empty the contents of the vial on the floor. | 2401 | 20261111T230428 t17 |
 | `bucket_compost` | `bucket_empty` | You empty the bucket of compost. | none | 3030 |
@@ -26,6 +29,9 @@ its meta. Op6 on `inventory:items`, spam message, tick 0:
 | `bucket_ultracompost` | `bucket_empty` | You empty the bucket of ultracompost. | none | 20261111T230428 t172 |
 
 Bonemeal pots empty in the Ectofuntus plugin ([ectofuntus.md](ectofuntus.md#emptying-bonemeal)).
+
+Pots of tea of all three sets leave their own empty teapot (`Tea.Construction.js`): ours, "You empty the contents of the teapot
+on the floor." with sound 2401.
 
 Potions and the other vials empty in `Potions.plugin.js` with "You empty the vial." (3005, 4100).
 

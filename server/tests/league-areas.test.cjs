@@ -289,6 +289,30 @@ test("Raging Echoes completes its starting area's quests with the area (Wiki, Ar
   assert.deepEqual(require("../plugins/modes/data/league-areas.json").leagues["5"].quests["11"], ["Enter the Abyss", "Rune Mysteries"], "the Wilderness");
 });
 
+test("Raging Echoes completes each area's diary tasks with it, without their lines (Wiki, Areas; rsprox 227/00196 tick 93)", (t) => {
+  worldLeague = 5;
+  const league = character("echoesdiaries");
+  worldLeague = 4;
+  const ours = () => emitted.filter(([name, payload]) => name === "diary:task" && payload.player === league).map(([, payload]) => payload);
+  const done = () => ours().map(({ diary, task }) => `${diary}:${task}`);
+  assert.ok(done().includes("varrock:bake-a-summer-pie-in-the-cooking-guild"), "Misthalin's");
+  assert.equal(done().some((key) => key.startsWith("karamja:")), false, "Karamja comes with its unlock");
+  worldLeague = 5;
+  t.after(() => { worldLeague = 4; });
+  league.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
+  hooks.onPlayerLogin({ player: league, username: "echoesdiaries", isNewAccount: false, profile: "league" });
+  assert.deepEqual(done().filter((key) => key.startsWith("karamja:")), [
+    "travel-to-port-sarim-via-the-dock-east-of-musa-p", "travel-to-ardougne-via-the-port-near-brimhaven",
+    "charter-the-lady-of-the-waves-from-cairn-isle-to", "use-the-gnome-glider-to-travel-to-karamja", "charter-a-ship-from-the-shipyard-in-the-far-east",
+    "eat-an-oomlie-wrap", "kill-a-deathwing-in-the-dungeon-under-the-kharaz", "collect-5-palm-leaves",
+    "create-an-antivenom-potion-whilst-standing-in-th",
+  ].map((task) => `karamja:${task}`));
+  assert.ok(ours().every(({ announce }) => announce === false));
+  const { BY_KEY } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
+  const rows = Object.values(require("../plugins/modes/data/league-areas.json").leagues["5"].diaryTasks).flat();
+  for (const [diary, tier, task] of rows) assert.ok(BY_KEY.get(diary).tiers[tier].tasks.some((row) => row.key === task), `${diary} ${tier} ${task}`);
+});
+
 test("Trailblazer League (2020) completes its starting area's quests with the area (Wiki, Areas)", () => {
   worldLeague = 2;
   const league = character("trailquests");

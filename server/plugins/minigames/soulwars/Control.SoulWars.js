@@ -77,7 +77,10 @@ function capture(game, place, team) {
   for (const player of game.players()) {
     if (game.teamOf(player) !== team || game.isGhost?.(player)) continue;
     const at = game.area.templateOf(player.getLocation());
-    if (at[2] === 0 && at[0] >= zone[0] && at[0] <= zone[2] && at[1] >= zone[1] && at[1] <= zone[3]) game.statsOf(player).areas++;
+    if (at[2] === 0 && at[0] >= zone[0] && at[0] <= zone[2] && at[1] >= zone[1] && at[1] <= zone[3]) {
+      game.statsOf(player).areas++;
+      game.active?.(player, "capture");
+    }
   }
   recolour(game, place, team);
 }

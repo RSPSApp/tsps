@@ -5,7 +5,7 @@
  * This plugin holds what the Wiki adds that is not part of that quest, from ./data/brutus.json (with the
  * Wiki revisions it was read from):
  *  - Slayer experience of 116 (twice his Hitpoints) on a Cows task; the generated monsters-complete.json
- *    carries the same number and the NPC definition does not load it yet (as for Cerberus);
+ *    carries the same number, which the NPC definition loads too (as for Cerberus);
  *  - "Brutus doesn't want that." for an item used on him ("You do not want to do that." for an empty bucket);
  *  - the message for killing him in Cow31337Killer's outfit;
  *  - Demonic Brutus's second phase: at 0 Hitpoints he shouts "moo moo!" and heals 487 instead of dying.

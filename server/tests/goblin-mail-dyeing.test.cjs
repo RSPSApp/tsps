@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const DYES = ["YELLOW", "BLUE", "ORANGE", "PURPLE", "BLACK"];
+const DYES = ["YELLOW", "BLUE", "ORANGE", "PURPLE", "BLACK", "RED", "GREEN", "PINK"];
 const DYE_SOUND = 2392;
 let core, I;
 const dye = (colour) => I[`${colour}_DYE`];
@@ -66,9 +66,9 @@ test("the recorded dyes, in the recorded slots", async (t) => {
   }
 });
 
-test("the five dyes on every goblin mail except pink, both ways round", async (t) => {
-  const mails = ["PLAIN", ...DYES, "RED", "GREEN", "WHITE"];
-  assert.equal(new Set(mails.map(mail)).size, 9);
+test("the eight dyes on every goblin mail, both ways round (red, green and pink: Wiki)", async (t) => {
+  const mails = ["PLAIN", ...DYES, "WHITE"];
+  assert.equal(new Set(mails.map(mail)).size, 10);
   for (const colour of DYES) for (const from of mails) for (const [slot, target] of [[2, 5], [5, 2]]) {
     const f = holding(t, { 2: dye(colour), 5: mail(from) });
     await use(f, slot, target);
@@ -80,20 +80,6 @@ test("the five dyes on every goblin mail except pink, both ways round", async (t
       assert.deepEqual(held(f), { 5: mail(colour) }, what);
       assert.deepEqual(sounds(f), [DYE_SOUND], what);
     }
-  }
-});
-
-// Pins main's behaviour, a known gap and not what live does: the Wiki makes red, green and pink mail with these dyes.
-test("as on main: red, green and pink dye on brown mail, and blue dye on pink mail, change nothing", async (t) => {
-  for (const [colour, from] of [["RED", "PLAIN"], ["GREEN", "PLAIN"], ["PINK", "PLAIN"], ["BLUE", "PINK"]]) {
-    const slots = { 2: dye(colour), 5: mail(from) };
-    assert.ok(slots[2] > 0 && slots[5] > 0);
-    const f = holding(t, slots);
-    await use(f, 2, 5);
-    const what = `${colour} dye on ${from} mail`;
-    assert.deepEqual(held(f), slots, what);
-    assert.deepEqual(f.messages.map(({ text }) => text), ["Nothing interesting happens."], what);
-    assert.deepEqual(sounds(f), [], what);
   }
 });
 

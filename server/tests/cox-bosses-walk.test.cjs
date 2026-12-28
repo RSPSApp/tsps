@@ -424,6 +424,7 @@ test("Vasa's blast takes all but 5 of more than 99 hitpoints, and Vengeance and 
     room.teleport();
     if (vengeance) player.setHasVengeance(true);
     if (ring) player.getEquipment().setItem(cox.core.Equipment.RING_SLOT, new cox.core.Item(2550));
+    vasa.setFlag("combat:no-regen"); // his own hitpoint back, every 100 ticks, is not the rebounds'
     const full = vasa.getHitpoints();
     cox.until(() => player.getHitpoints() < hitpoints, 20);
     assert.equal(player.getHitpoints(), 5, `${hitpoints} hitpoints`);

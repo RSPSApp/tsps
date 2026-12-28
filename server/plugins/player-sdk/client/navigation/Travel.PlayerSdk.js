@@ -186,14 +186,16 @@ function createTravel(core) {
   // hop's detail search, with the player's own doors, opens it or finds it locked and the full search answers).
   let areas = null, areasVersion = -1;
   // The cache map's own doors, as its collision (getMapClipping) has them: a door opened somewhere stays a door here.
+  let coarseDoors = null;
   const coarseDoorAt = (x, y, z) => {
+    coarseDoors ??= require("./Doors.PlayerSdk");
     RegionManager.getClipping(x, y, z, null);
     for (const object of RegionManager.mapObjectsAt(x, y, z)) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
       // Any form of it a player could see: one quest's door is another player's wall.
       const names = [object.getId(), ...(CacheDefinitions.getObject?.(object.getId())?.transforms ?? [])].map((id) => (id >= 0 ? ObjectDefinition.forId(id)?.getName?.() : null) ?? "");
-      const name = names.find((n) => require("./Doors.PlayerSdk").isDoor(n, object.getType()));
+      const name = names.find((n) => coarseDoors.isDoor(n, object.getType()));
       if (name) return { type: "map-door", menu: `Open ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;

@@ -91,3 +91,28 @@ for (const [mode, lands] of [["none", [3508, 9494, 0]], ["ironman", TOP], ["ulti
     assert.equal(player.getPrivateArea() ?? null, null);
   });
 }
+
+for (const [mode, option] of [["none", "Climb-down"], ["ironman", "Climb-down (normal)"]]) {
+  test(`walkTo takes ${mode === "none" ? "a normal player" : "an Ironman to the shared room"} down the tunnel`, async (t) => {
+    const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+    const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
+    const player = actor(t, mode, [3506, 9498, 2]), clicks = [];
+    // The SDK reads what the client was sent, so the session is bound and started as a login does.
+    player.getSession().setPlayer(player);
+    player.client.sendPlayerBootstrap();
+    world.tick(2);
+    const sdk = new PlayerSDK({ core, username: player.getUsername(), owner: player });
+    sdk.send = (packet) => {
+      if (packet.type === "object_option") clicks.push(packet.action);
+      player.client.inject([packet]);
+      return { success: true, sent: packet };
+    };
+    const nextTick = PlayerSDK.nextTick;
+    PlayerSDK.nextTick = async () => { await player.client.idle(); world.tick(1); };
+    t.after(() => { PlayerSDK.nextTick = nextTick; });
+    const result = await new PlayerActions(sdk).walkTo(3508, 9493, 1, { z: 0 });
+    assert.deepEqual([clicks, at(player)[2]], [[option], 0], JSON.stringify(result));
+    assert.equal(Rooms.sharedCount(), mode === "none" ? 0 : 1);
+    assert.equal(player.getPrivateArea()?.isShared, mode === "none" ? undefined : true);
+  });
+}

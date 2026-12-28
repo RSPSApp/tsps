@@ -6,7 +6,7 @@
  *
  *   const finisher = FinishingHit.watch(api, (npc) => npc.getId() === HESPORI);
  *   finisher.of(npc) // once it has no hitpoints left:
- *   // { player, special, weapon: "Dragon claws", boltEffect, last }, or null for damage that isn't
+ *   // { player, hit (its PendingHit), special, weapon: "Dragon claws", boltEffect, last }, or null for damage that isn't
  *   // from a player's attack (a thrall, poison, Vengeance)
  *
  * The Arkan blade's special burns as it hits, and that burn is its last hit (Wiki, Hesporisn't,
@@ -18,7 +18,7 @@ const BURN_HITSPLAT = 74;
 const FIRST_BURN_TICKS = 5;
 
 function watch(api, watches) {
-  /** target -> { player, tick, hits: [PendingHit], special, weapon }, the attack being queued. */
+  /** target -> { player, tick, weaponless, hits: [PendingHit], special, weapon }, the attack being queued. */
   const latest = new WeakMap();
   /** PendingHit -> its attack. */
   const attacks = new WeakMap();
@@ -36,14 +36,16 @@ function watch(api, watches) {
   function queued({ player, target, hit }) {
     if (!hit || !target?.isNpc?.() || !watches(target)) return;
     let attack = latest.get(target);
-    if (!attack || attack.player !== player || attack.tick !== now()) {
+    // A cannonball or a shield's blast can come on the same tick as a swing, and is no part of it.
+    const weaponless = hit.getAttackWeapon?.() === null;
+    if (!attack || attack.player !== player || attack.tick !== now() || attack.weaponless !== weaponless) {
       const { Equipment, ItemDefinition } = api.core;
       const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
       // An armed special isn't always used: a spell cast by hand, or a target it can't be used on, leaves it armed.
       const last = performed.get(player);
       const used = player.isSpecialActivated() && last?.tick === now() && last.itemId === weapon;
       const special = used ? player.getCombatSpecial()?.getId() ?? null : null;
-      attack = { player, tick: now(), hits: [], special, weapon: weapon > 0 ? ItemDefinition.forId(weapon).getName() : "" };
+      attack = { player, tick: now(), weaponless, hits: [], special, weapon: weapon > 0 ? ItemDefinition.forId(weapon).getName() : "" };
       latest.set(target, attack);
     }
     attack.hits.push(hit);
@@ -57,7 +59,7 @@ function watch(api, watches) {
     const arkan = attack.special === ARKAN_SPECIAL;
     const lastHit = attack.hits.at(-1) === hit;
     own.forEach((splat, index) => splats.set(splat, {
-      attack, boltEffect: boltEffects.has(hit), last: !arkan && lastHit && index === own.length - 1,
+      attack, hit, boltEffect: boltEffects.has(hit), last: !arkan && lastHit && index === own.length - 1,
     }));
     if (arkan && hit.isAccurate() && hit.getTotalDamage() > 0) burning.set(target, { attack, until: now() + FIRST_BURN_TICKS });
   }
@@ -75,7 +77,7 @@ function watch(api, watches) {
     const from = splats.get(hit) ?? firstBurn(target, hit);
     if (target.getHitpoints() > 0) return;
     const { player, special, weapon } = from?.attack ?? {};
-    finished.set(target, from ? { player, special, weapon, boltEffect: from.boltEffect, last: from.last } : null);
+    finished.set(target, from ? { player, hit: from.hit ?? null, special, weapon, boltEffect: from.boltEffect, last: from.last } : null);
   }
 
   api.onCustomEvent("combat-special:performed", ({ player, itemId }) => performed.set(player, { tick: now(), itemId }));

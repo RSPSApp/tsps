@@ -47,9 +47,11 @@ function isFunWeapon(item) {
   return !!bonuses && bonuses.length >= 3 && bonuses.slice(0, 3).every((bonus) => bonus < 0);
 }
 
-function hasFunWeapon(player) {
+/** `stake`: what they put up, by inventory slot. It is out of their inventory once the fight starts, so it is none to fight with. */
+function hasFunWeapon(player, stake) {
   const { Equipment } = Common.core;
-  return [player.getEquipment().getItems()[Equipment.WEAPON_SLOT], ...player.getInventory().getItems()]
+  const kept = player.getInventory().getItems().filter((item, slot) => item.getAmount() > (stake.get(slot)?.getAmount() ?? 0));
+  return [player.getEquipment().getItems()[Equipment.WEAPON_SLOT], ...kept]
     .some((item) => isFunWeapon(item) && item.getDefinition().getEquipmentType()?.getSlot() === Equipment.WEAPON_SLOT);
 }
 
@@ -71,14 +73,15 @@ function hasRoom(player, mask) {
   return inventory.getFreeSlots() >= slots.length && slots.every((slot) => inventory.getAddableAmount(worn[slot]) >= worn[slot].getAmount());
 }
 
-/** What stops a duel with these options once both have accepted: [player, message name] for each, or nothing. */
-function startRefusals(players, mask) {
+/** What stops a duel with these options and stakes (`offers`, by player) once both have accepted: [player, message name] for each, or nothing. */
+function startRefusals(players, mask, offers) {
   const both = (name) => players.map((player) => [player, name]);
   if (STYLE_RULES.every((style) => has(mask, style))) return both("noStyleLeft");
   if (has(mask, "FUN_WEAPONS")) {
     if (has(mask, "NO_WEAPON")) return both("funNoRightHand");
     if (has(mask, "NO_FORFEIT")) return both("noForfeitFun");
-    if (!players.every(hasFunWeapon)) return players.map((player) => [player, hasFunWeapon(player) ? "opponentNoFunWeapon" : "noFunWeapon"]);
+    const armed = players.map((player) => hasFunWeapon(player, offers.get(player)));
+    if (armed.includes(false)) return players.map((player, i) => [player, armed[i] ? "opponentNoFunWeapon" : "noFunWeapon"]);
   }
   if (has(mask, "NO_FORFEIT") && has(mask, "NO_MELEE")) return both("noForfeitNoMelee");
   if (players.every((player) => hasRoom(player, mask))) return [];

@@ -35,8 +35,8 @@ Wiki pages "Emir's Arena" and "Duel Arena", and the cache's own scripts for the 
 - **Refused as they are pressed:** all three combat styles off, and No Weapon Switching together
   with a style turned off or with Fun Weapons.
 - **Refused once both have accepted:** No Forfeit with Fun Weapons or No Melee; Fun Weapons with
-  the right hand disabled, or when one of them has none; and no room in the inventory for what the
-  options take off. The reason is on the screen and both accept again.
+  the right hand disabled, or when one of them has none besides what they stake; and no room in the
+  inventory for what the options take off. The reason is on the screen and both accept again.
 - **Presets:** one saved set, the last duel's options, "Whip" and "Boxing", each marked while the
   options match it. The saved set and the last duel's are kept with the player.
 

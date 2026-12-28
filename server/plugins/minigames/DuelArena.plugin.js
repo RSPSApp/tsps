@@ -758,7 +758,7 @@ function accept(player, session) {
 }
 /** Only now is it said what the options can't be fought with (captured); both then accept again. */
 function bothAccepted(session) {
-  const refusals = Rules.startRefusals(session.players, session.mask);
+  const refusals = Rules.startRefusals(session.players, session.mask, session.offers);
   if (refusals.length === 0) return showConfirm(session);
   setRules(session, session.mask);
   for (const [player, name] of refusals) tellOnOptions(player, Common.message(name));

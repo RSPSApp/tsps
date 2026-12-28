@@ -1231,6 +1231,39 @@ test("each amount is staked, and taken back, across the slots that hold the item
   assert.equal(b.player.getInventory().getItems().filter((item) => item.getMetaValue?.("charges") === 7).length, 1);
 });
 
+test("a staked fun weapon isn't one to fight with", async (t) => {
+  const WINDOW = 30011;
+  const pair = both(t);
+  const [a, b] = pair;
+  wear(b, "WEAPON_SLOT", I.RUBBER_CHICKEN);
+  give(a, I.RED_FLOWERS);
+  give(a, I.RED_FLOWERS);
+  await challenge(a, b);
+  await option(b, a);
+  ticks();
+  await click(a, WINDOW, 34); // Fun Weapons
+  assert.equal(session(a).mask, mask(DuelRule.FUN_WEAPONS));
+  const put = (op) => click(a, 85, 0, { op, slot: slotOf(a, I.RED_FLOWERS), id: I.RED_FLOWERS });
+  const accept = async () => {
+    ticks(legacy.acceptDelay);
+    forget(a, b);
+    for (const f of pair) await click(f, OPTIONS, ACCEPT);
+  };
+  await put(4);
+  await accept();
+  assert.equal(session(a).stage, "options");
+  assert.deepEqual([said(a).at(-1), said(b).at(-1)], [LINES.noFunWeapon, LINES.opponentNoFunWeapon]);
+  // One of the two back: one is left to fight with. The confirm screen can't stake it any more.
+  await click(a, WINDOW, 12, { op: 1, slot: 0, id: I.RED_FLOWERS });
+  await accept();
+  assert.equal(session(a).stage, "confirm");
+  await put(4);
+  assert.equal(session(a).offers.get(a.player).size, 1);
+  ticks(legacy.confirmDelay);
+  for (const f of pair) await click(f, CONFIRM, 51);
+  assert.deepEqual([session(a).stage, count(a, I.RED_FLOWERS)], ["fight", 1]);
+});
+
 test("no room on the server for another arena copy: the stakes stay where they are, and the options are back", async (t) => {
   const pair = both(t);
   const [a, b] = pair;

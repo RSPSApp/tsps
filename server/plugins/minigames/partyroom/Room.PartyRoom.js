@@ -461,9 +461,9 @@ function junk() {
   }).map(([id]) => id));
 }
 
-/** Party Pete throws the junk out, but not from under a drop that has been paid for. */
+/** Party Pete throws the junk out, but not from under a drop that has been paid for. A chest file that can't be read is left alone. */
 function clearJunk() {
-  if (dropping()) return;
+  if (dropping() || !Store.available()) return;
   const cheap = junk();
   if (Store.discard(({ id }) => cheap.has(core.ItemDefinition.unnotedId(id)))) screen.refreshViewers(Store.chest());
 }

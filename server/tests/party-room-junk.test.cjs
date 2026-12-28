@@ -84,6 +84,17 @@ test('an item nobody knows the price of stays', (t) => {
   assert.deepEqual(held(), [[ids.POT, 1]]);
 });
 
+test('a chest file that cannot be read is left alone, and Pete goes on once it can be', (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  fs.writeFileSync(FILE, '{ broken');
+  run(CLEARING + 5);
+  assert.deepEqual(errors.mock.calls.map(({ arguments: [error] }) => String(error)), []);
+  assert.equal(fs.readFileSync(FILE, 'utf8'), '{ broken');
+  fs.writeFileSync(FILE, JSON.stringify({ version: 1, chest: [{ id: ids.POT, amount: 1 }], confirmed: {} }));
+  run(CLEARING - 5);
+  assert.deepEqual(held(), []);
+});
+
 test('nothing is thrown out while the balloons of a paid drop are about, and Pete gets to it after', (t) => {
   const host = World.player(t, BESIDE_CHEST);
   host.getInventory().adds(ids.COINS, 1000);

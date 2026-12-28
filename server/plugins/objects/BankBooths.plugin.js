@@ -287,7 +287,7 @@ function useCurrencyOnBanker(api, event) {
   if (event.itemId === COINS || event.itemId === PLATINUM_TOKEN) confirmExchange(api, event, event.slot);
 }
 
-/** Any other unnoted item, after every item's own use on that banker (a quest's item for Arnold Lydspor). */
+/** Any other unnoted item, after every item's own use on that banker. */
 function useItemOnBanker(api, event) {
   const { COINS, PLATINUM_TOKEN } = api.core.ItemIdentifiers;
   if (!isBanker(event) || event.itemId === COINS || event.itemId === PLATINUM_TOKEN) return;

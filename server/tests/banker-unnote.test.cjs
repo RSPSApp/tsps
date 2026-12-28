@@ -171,6 +171,23 @@ test("the bankers with a name of their own do as a banker does, and speak under 
   }
 });
 
+test("Arnold Lydspor takes and gives nothing while Swan Song has his bank shut", async (t) => {
+  const { questNamed } = require("../plugins/quests/QuestRuntime");
+  const id = core.CacheDefinitions.getNpcId("swan_arnold");
+  for (const item of ["note", "coins", "rake"]) {
+    const f = actor(t);
+    serveBy(t, f, id);
+    questNamed("Swan Song").setStage(f.p, 65);
+    setUp(f, I.WOOL, 3, 16, 2);
+    if (item === "coins") f.inv.setItem(16, new core.Item(I.COINS, 3000));
+    await use(f, item === "rake" ? 0 : 16);
+    assert.equal(pending(f), null, item);
+    assert.equal(f.p.getDialogueManager().getCurrent()?.getTitle?.() ?? null, null, item);
+    assert.ok(!f.lines.includes("Hand me a banknote, and I'll try to convert it to an item."), `${item}: ${f.lines.join(" / ")}`);
+    assert.equal(f.inv.getItems()[16].getId(), item === "coins" ? I.COINS : note(I.WOOL), item);
+  }
+});
+
 test("the bankers who charge, and the group storage tutor, are left alone", async (t) => {
   for (const obj of ["rc_zmi_banker", "lotr_banker", "gim_tutor_shared_storage"]) {
     const f = actor(t);

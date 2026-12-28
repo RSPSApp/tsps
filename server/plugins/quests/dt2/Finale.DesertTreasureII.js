@@ -761,7 +761,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         closeFade(p);
         playDisputes(p, N.ASGARNIA_SMITH_3);
       }],
-    ], () => {});
+    ], () => releaseCutscene(p));
     return true;
   }
   /** Smith's lines up to the smoke bomb; the rest plays once the player climbs down to the horn. */
@@ -819,7 +819,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [17, () => lift(p)],
       [18, () => sound(p, LANDING_SOUND)],
       [20, () => closeFade(p)],
-    ], clear);
+    ], () => { clear(); releaseCutscene(p); });
   }
   // ---------------------------------------------------------------- the vault after the quest
   const finished = (p) => dt2.quest().isComplete?.(p) === true;
@@ -886,7 +886,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         camRotateTo(p, [3282, 6435, 220], 270, "ease_out_sine", true);
       }],
       [18, () => playHornScene(p)],
-    ], () => leaveHornRoom(p));
+    ], () => { leaveHornRoom(p); releaseCutscene(p); });
     return true;
   }
 
@@ -1051,7 +1051,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         closeFade(p);
         dt2.talkAftermath(p, N.SLISKE_2);
       }],
-    ], () => {});
+    ], () => releaseCutscene(p));
   }
   function depart(p, npc, anim, spot) {
     if (!npc) return;
@@ -1143,7 +1143,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
           closeFade(p);
           resume();
         }],
-      ], () => removeStaticPair(p));
+      ], () => { removeStaticPair(p); releaseCutscene(p); });
       return;
     }
     if (stepId === HAZEEL_LEAVES_STEP) {

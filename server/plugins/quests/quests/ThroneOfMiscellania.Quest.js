@@ -941,6 +941,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
+    // Royal Trouble owns the shared throne-room talks once it has started (its selector answers from stage 10 on).
+    if ((Number(player.getAttribute("quest.royal_trouble.stage")) || 0) >= 10) return null;
     if (npcId === KING_VARGAS_NPC_ID) return selectVargas(player);
     if (npcId === QUEEN_SIGRID_NPC_ID) return selectSigrid(player);
     if (isBrand(npcId)) return selectBrand(player);

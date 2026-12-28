@@ -5,6 +5,7 @@
  */
 const { died, onTheWay, staying } = require("../../world/Landing");
 const { setCutsceneInterface } = require("../QuestScenes");
+const { sceneLayers } = require("../../world/AtmosphereOverlay");
 const createGhorrock = require("./Ghorrock.DesertTreasureII");
 
 module.exports = function registerSucellusPrison(api) {
@@ -750,7 +751,8 @@ const FROZEN_ENDING = {
     sender.sendVarbit?.(6099, 0);
     sender.sendVarbit?.(6100, 0);
     sender.sendVarbit?.(12401, 0);
-    fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    let screen = sceneLayers(player, fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
+    const reopen = () => fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
     endings.add(player);
     let frozen = null;
     let interfaceOn = false;
@@ -770,7 +772,7 @@ const FROZEN_ENDING = {
     const stillPlaying = () => {
       if (atArea(player, area) && !died(player) && (state(player) === 54 || state(player) === 56)) return true;
       cleanup();
-      fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      screen.lift(reopen, false);
       return false;
     };
     const tileX = (tile) => tile.getX?.() ?? tile.x;
@@ -798,7 +800,7 @@ const FROZEN_ENDING = {
     });
     later(player, FROZEN_ENDING.fadeInTicks, () => {
       if (!stillPlaying()) return;
-      fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      screen.lift(reopen);
     });
     later(player, FROZEN_ENDING.walkTicks, () => {
       if (!stillPlaying()) return;
@@ -818,7 +820,11 @@ const FROZEN_ENDING = {
     later(player, FROZEN_ENDING.stateTicks, () => {
       if (!stillPlaying() || state(player) !== 54) return;
       setState(player, 56);
-      fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      // Over the prison's own dusk (97) or an open screen the fade takes the slot; over somebody else's layer it does not.
+      const mountedLayer = sender.getSubInterfaceAt?.((161 << 16) | 1);
+      if (!mountedLayer || mountedLayer === screen.black() || mountedLayer.groupId === 97) {
+        screen = sceneLayers(player, fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
+      }
     });
     later(player, FROZEN_ENDING.restoreTicks, () => {
       const [x, y] = worldTile(player, area);
@@ -829,7 +835,7 @@ const FROZEN_ENDING = {
       }
       if (!atCutsceneTile) {
         cleanup();
-        fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+        screen.lift(reopen, false);
         if (state(player) === 56) spawnAssassin(player, area);
         return;
       }
@@ -838,7 +844,7 @@ const FROZEN_ENDING = {
       player.setPositionToFace?.(areaLocation(area, 2978, 6369, 2));
       spawnAssassin(player, area);
     });
-    later(player, FROZEN_ENDING.restoreTicks + 2, () => fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
+    later(player, FROZEN_ENDING.restoreTicks + 2, () => { if (stillPlaying()) screen.lift(reopen); });
   }
 
   function handleProcess(event) {

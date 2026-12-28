@@ -326,7 +326,8 @@ test("no button of the side tabs, the orbs, the chatbox or a window they open cl
   assert.ok(seen.has(595), "the world map, for one, opens");
 });
 test("nor does a window or page that the player had up before", async (t) => {
-  for (const [group, opener] of [[77, button(ORBS, 20, 2)], [370, button(SETTINGS_TAB, 31)], [372, button(ORBS, 4)], [595, button(ORBS, 55, 2)], [621, button(SUMMARY, 3, 1, 6)],
+  // The stats side-tab page (77, opened by the orbs) is not here: the recorded betrayal cutscene closes the side tabs as it begins (1703 t17313), as the settings window above is closed.
+  for (const [group, opener] of [[370, button(SETTINGS_TAB, 31)], [372, button(ORBS, 4)], [595, button(ORBS, 55, 2)], [621, button(SUMMARY, 3, 1, 6)],
     [762, button(GROUPING, 2)], [SKILL_GUIDE, button(STATS, 1, 2)], [875, button(162, 31, 2)]]) {
     const { closing, before } = await pressEvery(t, [group], { meanwhile: (f) => send(f, opener) });
     assert.ok(before.includes(group), `${group} is up`);

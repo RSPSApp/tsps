@@ -362,11 +362,15 @@ test("after the quest the yard's song plays on upstairs to its end, then the lan
   assert.equal(songOf(f), WORK_WORK_WORK, "and the yard has its own");
 });
 
-test("a login upstairs after the quest starts one of the songs of the land around (Wiki: Work Work Work)", (t) => {
-  const f = builder(t, 18, { at: [2651, 3220, 2] });
-  settleAreaBeforeMusic(f);
-  h.ticks(f, 2);
-  assert.ok(AROUND_THE_YARD.includes(songOf(f)), String(songOf(f)));
+test("a login upstairs after the quest starts either of the songs of the land around (Wiki: Work Work Work)", (t) => {
+  for (const [draw, song] of [[0, AROUND_THE_YARD[1]], [0.99, AROUND_THE_YARD[0]]]) {
+    const f = builder(t, 18, { at: [2651, 3220, 2] });
+    settleAreaBeforeMusic(f);
+    const random = t.mock.method(Math, "random", () => draw);
+    h.ticks(f, 2);
+    random.mock.restore();
+    assert.equal(songOf(f), song);
+  }
 });
 
 const WORK_WORK_WORK = 237, MUTANT_MEDLEY = 236, AROUND_THE_YARD = [70, 152]; // Upcoming, Ballad of Enchantment

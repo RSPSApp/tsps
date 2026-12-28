@@ -188,7 +188,7 @@ function setup() {
     getInventory: () => inventory,
     getPacketSender: () => sender,
     // The piano silences the area's music while it is open; this fixture has none playing.
-    getSession: () => ({ getCurrentMusicTrack: () => -1, silenceMusic() {} }),
+    getSession: () => ({ getCurrentMusicTrack: () => -1, setCurrentMusicTrack() {} }),
     // The main interface the fixture last opened: piano buttons only count while it is the piano.
     getInterfaceId: () => prompts.at(-1)?.interfaceId ?? -1,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null }),

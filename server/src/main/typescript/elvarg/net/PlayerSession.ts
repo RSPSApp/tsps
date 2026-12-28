@@ -201,10 +201,10 @@ export class PlayerSession {
   private musicEndedTrack = -1;
   private musicTick = 0;
   private startingAreaTrack = false;
-  /** The map square `silenceMusic` stopped the music in, until something plays again; -1 otherwise. */
-  private silencedSquare = -1;
-  /** The area tracks last unlocked while `silenceMusic` kept them from playing. */
-  private tracksUnlockedInSilence: readonly number[] = NO_TRACKS;
+  /** Whether `holdAreaMusicForWindow` keeps the next area's music waiting. */
+  private musicWaitsForWindow = false;
+  /** The area tracks last unlocked while they waited for that. */
+  private tracksUnlockedInWait: readonly number[] = NO_TRACKS;
 
   /** The selected track last started, or -1: what a jingle resumes. */
   public getCurrentMusicTrack(): number {
@@ -216,22 +216,16 @@ export class PlayerSession {
   }
 
   /**
-   * Stops the music until the player enters another music area or map square, as the end of a quest does: in rsprox.com
-   * 32902c15687f460da50b2f0ee1fc422e the same area's song comes back at tick 33488, a tick into the next map square. It
-   * waits for an open window or talk to close: a3ea7b13567246248821e3962dc67445 moves at tick 2725 with the quest's scroll
-   * up and has the song at 2739, as it closes.
+   * Keeps the music of an area entered from here on waiting until no window or talk is open, as after a quest's end:
+   * rsprox.com a3ea7b13567246248821e3962dc67445 moves at tick 2725 with the quest's scroll up and has the new song at
+   * 2739, as it closes.
    */
-  public silenceMusic(): void {
-    const player = this.player;
-    if (!player) return;
-    this.lastMusicTrack = -1;
-    player.getPacketSender().sendSong(Music.SILENCE_TRACK, SONG_NO_FADES);
-    this.silencedSquare = mapSquare(BoatManager.rootLocation(player));
+  public holdAreaMusicForWindow(): void {
+    this.musicWaitsForWindow = true;
   }
 
   /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
-    this.silencedSquare = -1;
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
@@ -310,7 +304,6 @@ export class PlayerSession {
     this.lastSongSent = track;
     this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
-    this.silencedSquare = -1;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
     this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track) : -1;
@@ -664,15 +657,14 @@ export class PlayerSession {
       // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
       // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
       const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true;
-      const silenced = this.silencedSquare >= 0;
-      const silenceOver = silenced && mapSquare(sceneLocation) !== this.silencedSquare;
-      const waiting = silenced && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
+      const waiting = this.musicWaitsForWindow && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
+      this.musicWaitsForWindow = waiting;
       // Only the music waits for the window: an area entered meanwhile unlocks its tracks.
-      if (!musicHeld && waiting && selectionChanged && !sameTracks(tracks, this.tracksUnlockedInSilence)) {
-        this.tracksUnlockedInSilence = tracks;
+      if (!musicHeld && waiting && selectionChanged && !sameTracks(tracks, this.tracksUnlockedInWait)) {
+        this.tracksUnlockedInWait = tracks;
         for (const trackId of tracks) PluginManager.emitCustomEvent("music:unlock-track", { player, trackId });
       }
-      if (!musicHeld && !waiting && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged || silenceOver)) {
+      if (!musicHeld && !waiting && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged)) {
         const areaChanged = musicArea !== this.lastMusicArea;
         const previousMusicMode = this.lastMusicMode;
         this.lastMusicArea = musicArea;
@@ -698,7 +690,7 @@ export class PlayerSession {
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
           if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && idle) {
             this.musicTrackEndsAt = this.areaTrackEnd(this.lastMusicTrack);
-          } else if (idle && (musicMode !== previousMusicMode || areaChanged || silenceOver)) {
+          } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
             this.startShuffleTrack(player, -1, replay);
           }
         } else if (musicMode !== 0 || track === undefined) {

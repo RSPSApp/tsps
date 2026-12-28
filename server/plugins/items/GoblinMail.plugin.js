@@ -50,13 +50,25 @@ function canWearGoblinMail(event) {
   event.player.sendMessage("This armour is too small for you. It was made for a goblin.");
 }
 
-function repairHumanGoblinMail(core, { player }) {
+/**
+ * Mail on a player who is no goblin comes off into the pack. With the pack full it stays on until there is room, but after
+ * a teleport out of the goblins' caves it is "permanently destroyed" (Wiki, Land of the Goblins). The line then is ours.
+ */
+function repairHumanGoblinMail(core, { player, teleported = false }) {
   if (player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT) === 1) return;
   const item = player.getEquipment().get(core.Equipment.BODY_SLOT);
   if (!GOBLIN_MAIL_NAME.test(item.getDefinition().getName())) return;
   // Keep an existing invalid item safe: the ordinary unequip path only runs
   // when it can put the item in the bag. Never destroy it or drop it on login.
   if (player.getInventory().getFreeSlots() < 1) {
+    if (teleported) {
+      player.getEquipment().set(core.Equipment.BODY_SLOT, new core.Item(-1, 0));
+      player.getEquipment().refreshItems();
+      core.BonusManager?.update?.(player);
+      player.getUpdateFlag().flag(core.Flag.APPEARANCE);
+      player.sendMessage("The goblin mail is too small for you now, and you have no room for it. It is destroyed.");
+      return;
+    }
     player.sendMessage("Make an inventory space to remove the goblin mail; it is too small for you.");
     return;
   }

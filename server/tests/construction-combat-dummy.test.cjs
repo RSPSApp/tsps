@@ -185,7 +185,7 @@ test('the ornate dummy swaps kind, a cost is paid once, and the attached NPC cha
   await act(f, { type: 'object_option', id: loc(''), x: f.tile.x, y: f.tile.y, action: 'Attach' }, () => f.messages.length > 0);
   const npc = dummyNpc(f, C.getNpcId('poh_combat_dummy_upgraded_npc'));
   assert.ok(npc, 'its own NPC stands in for it');
-  assert.equal(npc.getHitpoints(), 1000);
+  assert.deepEqual([npc.getHitpoints(), npc.getMaxHitpoints()], [1000, 1000], 'the cache gives this one no hitpoints');
   const seen = menu().length;
   await act(f, { type: 'npc_option', index: npc.getIndex(), clickType: 4 }, () => menu().length > seen);
   pick(f.p, 3);

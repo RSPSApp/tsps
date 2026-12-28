@@ -117,6 +117,7 @@ function attach(event) {
   const npc = PluginManager.spawnNpc({ id: npcId, x, y, z, wanderRadius: 0 });
   if (!npc) return true;
   npc.setFlag?.(NO_RETALIATE, true);
+  npc.setMaxHitpoints(HITPOINTS);
   npc.setHitpoints(HITPOINTS);
   house.enter(npc);
   dummiesIn(house).set(npc, furniture);

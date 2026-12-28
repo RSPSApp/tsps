@@ -48,6 +48,11 @@ const fade = (cycles) => Protocol.encodeRunClientScript(948, [0, 255, 0, 0, cycl
 const sound = (id) => Protocol.encodeSound(id, { loops: 1, delay: 0, volume: 1 });
 const line = (text) => Protocol.encodeChatMessage("game", text, "", "", -1, FRIENDS_CHAT_NOTIFICATION);
 const INVITING = "<col=ef20ff>Inviting party...</col>";
+/** rsprox 820 t2324: what the party on the mountain is told, with sound 1952, as the raid's first raider lands. */
+const COME = "<col=ef20ff>Your party has entered the dungeons! Come and join them now.</col>";
+const INVITED = "has invited you to their raid party";
+/** The ticks on which a client was told to come, and those of sound 1952. */
+const called = (client) => [ticksOf(client, line(COME)), ticksOf(client, sound(1952))];
 const varbit = ({ player }, id) => player.getPacketSender().getVarbit(id);
 const { VARBIT } = cox.Shared;
 const counts = (client) => [VARBIT.TAB_PLAYERS, VARBIT.SCALED_SIZE, VARBIT.HIGHEST_COMBAT].map((id) => varbit(client, id));
@@ -76,6 +81,13 @@ async function ask(party, leader) {
 /** "Yes, reload the raid.": the next World tick answers it. */
 const answer = ({ connection }) => connection.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: 1 }]);
 
+/** The entrance on the mountain, and a tile beside it. */
+function entrance() {
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  const door = MapObjects.getObjectsAt(new cox.core.Location(1232, 3573, 0), null).find((found) => found.getId() === cox.Shared.OBJECT.ENTRANCE);
+  return { door, beside: cox.beside({ map: null }, door) };
+}
+
 function assertOut(client, party, old, message) {
   assert.equal(outside(client), true, `${message}: on the mountain, not at ${cox.at(client)}`);
   assert.equal(marked(client), false, `${message}: nothing left of the raid`);
@@ -88,9 +100,8 @@ test("rsprox 2528 t421-431: the entry a raid is built for", async (t) => {
   party.raid.destroy("empty");
   cox.ticks(6);
   leader.player.setAttribute(cox.Shared.ATTR.WARNED, true);
-  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
-  const door = MapObjects.getObjectsAt(new cox.core.Location(1232, 3573, 0), null).find((found) => found.getId() === cox.Shared.OBJECT.ENTRANCE);
-  cox.place(leader, cox.beside({ map: null }, door));
+  const { door, beside } = entrance();
+  cox.place(leader, beside);
   await cox.clickObject(leader, door, "Enter");
   leader.lines.length = 0;
   const seen = {};
@@ -147,8 +158,7 @@ test("the others inside are put out as before, and can walk in again", async (t)
   const where = [];
   run(second, 6, () => where.push(outside(second)));
   assert.deepEqual(where.slice(0, 2), [false, true], "out a tick after the answer");
-  const notice = line(`<col=ef20ff>${cox.Shared.displayName(leader.player)} has invited you to their raid party...</col>`);
-  assert.deepEqual(ticksOf(second, notice), [4], "three ticks after the answer");
+  assert.deepEqual(called(second), [[3], [3]], "told as the leader lands");
   assertOut(second, party, old, "the other");
   assert.deepEqual([cox.amount(second, WHIP), cox.amount(second, RAID_ITEM), cox.onFloor(RAID_ITEM)], [1, 0, 0]);
   assert.deepEqual([names(party.raid), party.isLeader(leader.player)], [[leader.name], true]);
@@ -320,17 +330,15 @@ test("a forced movement under way in a reload's two ticks doesn't land: the lead
   }
 });
 
-test("a General's entry invites those on the mountain at the click and tells the General at landing", async (t) => {
+test("rsprox 820 t2324: whoever is on the mountain as the raid's first raider lands is told, with a sound", async (t) => {
   const { party, clients: [leader, general, third] } = await cox.party(t, 3, { begin: false });
   cox.Shared.api().emitCustomEvent("friends-chat:system-channel", {
     key: party.channelKey, channel: { ownerName: party.channelKey, channelName: "Raid", kickRank: 7, rankOf: () => 6 },
   });
   party.raid.destroy("empty");
   cox.ticks(6);
-  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
   const away = new cox.core.Location(3213, 3424, 0);
-  const door = MapObjects.getObjectsAt(new cox.core.Location(1232, 3573, 0), null).find((o) => o.getId() === cox.Shared.OBJECT.ENTRANCE);
-  const beside = cox.beside({ map: null }, door);
+  const { door, beside } = entrance();
   general.player.setAttribute(cox.Shared.ATTR.WARNED, true);
   cox.place(general, beside);
   cox.place(leader, away);
@@ -342,8 +350,25 @@ test("a General's entry invites those on the mountain at the click and tells the
     third.player.moveTo(away);
     leader.player.moveTo(beside);
   });
-  const notice = line(`<col=ef20ff>${cox.Shared.displayName(general.player)} has invited you to their raid party...</col>`);
-  assert.deepEqual([ticksOf(third, notice), ticksOf(leader, notice), ticksOf(general, line(INVITING))], [[1], [], [3]]);
+  // The third left after the click, the leader came after it: the landing is what counts.
+  assert.deepEqual([called(third), called(leader), called(general), ticksOf(general, line(INVITING))], [[[], []], [[3], [3]], [[], [3]], [3]]);
+  assert.equal([leader, general, third].some(({ player }) => sent.get(player.getSession()).some(([, frame]) => frame.includes(INVITED))), false);
+});
+
+test("a click on the entrance that never lands tells nobody", async (t) => {
+  const { party, clients: [leader, second] } = await cox.party(t, 2, { begin: false });
+  party.raid.destroy("empty");
+  cox.ticks(6);
+  const { door, beside } = entrance();
+  leader.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+  cox.place(leader, beside);
+  cox.place(second, beside);
+  sent.set(second.player.getSession(), []);
+  await cox.clickObject(leader, door, "Enter");
+  run(leader, 6, (at) => { if (at === 1) leader.player.moveTo(new cox.core.Location(3213, 3424, 0)); });
+  assert.deepEqual([!party.raid, called(second)], [true, [[], []]]);
+  const notices = sent.get(second.player.getSession()).filter(([, frame]) => frame.includes(INVITED));
+  assert.equal(notices.length, 0);
 });
 
 for (const areaFirst of [false, true]) {

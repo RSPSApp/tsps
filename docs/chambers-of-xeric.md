@@ -95,7 +95,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
    The recording has no line about the raid being constructed in its 17 builds, so there is none. It shows nobody entering a raid that already stands: that way in keeps its timing (the fade on the click, inside a tick later).
 
-   The solo recording shows only the entrant's own line. Other party members on the mountain are still selected and notified on the entrance click, including a General's first entry and entry to a standing raid, even if the entrant never lands. On a successful Reload we check them when the HUD returns, three ticks after the answer. These recipient rules are unrecorded.
+   As that first raider lands, the rest of the party on Mount Quidamortem read "Your party has entered the dungeons! Come and join them now." with sound 1952 (820 t2324; the maintainers' review of #11077 found the same in 227/910528 t4650 and 227/910565 t3763, which aren't public). A click that never lands tells nobody. A later raider's entry tells nobody either: 820 has the line once, though the party grew before the recording player went in (t2324-2339; read from the counts). On a Reload the same line goes out as the leader lands in the new raid (ours: no recording found shows what others see then).
 4. A player who dies between the click and being let in stays where they fell, and one who teleports goes where the teleport takes them, as on the other ways in. Neither is in the raid. Their party is still theirs. While anyone else is inside or on their way, a leader's place is kept for them (ours). Clicking Enter again changes nothing. If whoever the raid is being built for logs out or leaves the channel and nobody else is in, it closes.
 
 ## The raid

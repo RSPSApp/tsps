@@ -420,14 +420,14 @@ class Raid {
       this.admit(player, coming);
       Shared.raidMessage(player, "Inviting party...");
     }
-    this.inviteOthers(player);
   }
 
-  /** Tells the party on the mountain that a raider goes in. */
-  inviteOthers(player) {
+  /** Tells the party on the mountain that the raid is there to join, as whoever it is built for lands (rsprox 820 t2324). */
+  callParty(player) {
     for (const member of this.party.members()) {
       if (member === player || !Shared.onMount(member)) continue;
-      Shared.raidMessage(member, `${Shared.displayName(player)} has invited you to their raid party...`);
+      Shared.raidMessage(member, "Your party has entered the dungeons! Come and join them now.");
+      Shared.sound(member, ENTER_SOUND);
     }
   }
 
@@ -470,6 +470,7 @@ class Raid {
       player.moveTo(this.respawn);
       this.countsFrom = this.ticks + COUNTS_DELAY;
       Shared.raidMessage(player, "Inviting party...");
+      this.callParty(player);
       Shared.later(this, 1, () => this.showNewRaid(player, from !== null));
     });
   }
@@ -477,8 +478,6 @@ class Raid {
   /** The tick after landing in a raid built for them (rsprox 2528): the raid's HUD, and the old raid's first put away. */
   showNewRaid(player, reloaded) {
     if (this.destroyed || !this.players.has(player) || !player.isRegistered?.()) return;
-    // Keep the old Reload invitation time for other members: three ticks after the answer.
-    if (reloaded) this.inviteOthers(player);
     if (reloaded) player.getPacketSender().sendVarbit(Shared.VARBIT.TAB_ICON, 0).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
     this.showRaidHud(player);
     player.getPacketSender().sendClientScript(Shared.SCRIPT.FADE_IN);

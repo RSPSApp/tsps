@@ -98,8 +98,9 @@ cosmic plane) did not change on arriving there (1962) or on picking a star flowe
   happened to Fairy Nuff and the Fairy Queen?" (chatscared2, 597).
 - **The certificate** (317-346): Take on the broken frame (loc 16315) gives it with the box "You pick
   up Fairy Nuff's certificate, being careful not to cut yourself on its broken frame." (its picture
-  the certificate); every shelf searched then shows "You don't find anything useful, just some glass
-  from a broken vial." with broken glass (1469). Read opens 423, Study opens 424 with "You turn the
+  the certificate); every shelf and both fairy workbenches (locs 16212 and 16214) searched then show
+  "You don't find anything useful, just some glass from a broken vial." with broken glass (1469; the
+  workbenches at 330 and 333, and rsprox 424 ticks 16813 and 16817). Read opens 423, Study opens 424 with "You turn the
   certificate over and look at the back...", the sign opens 425 (script 2524 first, as rsprox 424).
 - **The Godfather** (420-524): his menu is "Where is the Fairy Queen?|Where have all the fairies
   gone?|Show the Godfather the Certificate!"; the third shows the certificate box and his "learning

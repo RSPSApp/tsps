@@ -45,6 +45,12 @@ Khazard's defeat.
 
 ## Findings
 
+- **fixed** Escape, an object click, the run orb or `::skull` during a scene line closed it: the next step
+  waited, and on the scorpion and Bouncer lines the pen that opens on the continue never opened, leaving the
+  player held in the scene until a relog. The arena scenes now use the guard the other quest scenes use
+  (`holdSceneClicks`), so the line stays up and each pen opens. No public recording tries these clicks; live
+  marks the player busy during a scene, as the shared guard records, following osrs-docs
+  [Delays](https://osrs-docs.com/docs/mechanics/delays/). Test: `server/tests/fight-arena-cutscenes.test.cjs`.
 - **fixed** The armour chest gave the pieces at once with a game message. Live (local 1001680 ticks
   7009-7013, local 1002138 ticks 11338-11344) plays `human_openchest` and the open sound (52), both delay 10,
   with varbit `busy` 1; the next tick swaps the chest to its open form (76),

@@ -1,24 +1,49 @@
 /**
- * Swan Song's two cutscenes, tick for tick as recorded (RSProx 20261226T164607-dc3eca5, revision 243), in copies of the map:
+ * Swan Song's two cutscenes, tick for tick as recorded (RSProx 20261226T164607-dc3eca5, revision 243), in copies of the map,
+ * and the queen's fight, which the second runs into:
  *
  * - Herman's tales of the Wise Old Man (ticks 2715-2828): five shots, each in a copy of its own.
  * - The final battle (4603-4798): the skeletons against the sea trolls, the Wise Old Man against their general, and the
  *   queen's wave that floors him.
+ * - The Sea Troll Queen (4798-4949), in the battle's last copy with the Wise Old Man still on the ground: the player is free
+ *   from 4798 and is back on the real map, on the same tile, four ticks after her death. Her attacks are Combat.SwanSong.js's.
  *
  * `data/swan-song-scenes.json` has every event by its tick from the first fade, in source coordinates. A row is an event
  * and its arguments, the same as those of `rows` below; `who` is "player" or the name an "add" gave an actor.
  *
- * Nothing in either scene waits for the player, who is held in it. The people of the colony the recording had in the
- * distance are not in the battle's copy.
+ * Nothing in either cutscene waits for the player, who is held in it.
+ *
+ * Herman, Franklin and Arnold are in the battle's copy, as recorded. The client is told of them only within 15 tiles: Herman
+ * from the start, Franklin until the player is put on the shore, and Arnold as he walks in and out of view, with every step
+ * it saw. Ours: out of view Arnold waits on the tile his next recorded step comes from, and Franklin where he was last seen.
  */
 const createHold = require("./Hold.GreatBrainRobbery");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const RECORDED = require("./data/swan-song-scenes.json");
 
-/** Ticks from the first fade: `opens` in the first copy, `ends` back on the real map. */
+/** Ticks from the first fade: `opens` in the first copy, `ends` the cutscene. */
 const TALES = { name: "tales", events: RECORDED.flashbacks, opens: 2, ends: 110, fadesIn: 1, talks: 3 };
 const BATTLE = { name: "battle", events: RECORDED.battle, opens: 3, ends: 195, lastLine: 186 };
+
+/** The queen's fight for a player who comes back to it: the battle's copy as its cutscene leaves it. */
+const SHORE = [2345, 3692];
+const QUEEN = { id: 4315, tile: [2345, 3702, 0] };
+const FLOORED_MAN = { id: 4307, tile: [2347, 3692, 0], direction: 6 }; // swan_wom_coma
+const HERMAN = 4291;
+/**
+ * The colony's people as the battle leaves them. Those with a `radius` then walk about that far round `home`, which takes in
+ * the tiles they were recorded on.
+ */
+const PEOPLE = [
+  { id: HERMAN, tile: [2354, 3683, 0], direction: 6 },
+  { id: 4292, tile: [2344, 3667, 0], direction: 4, home: [2342, 3667, 0], radius: 2 }, // Franklin
+  { id: 4293, tile: [2330, 3691, 0], direction: 0, home: [2329, 3689, 0], radius: 3 }, // Arnold
+];
+/** All of the colony, which its walls and the sea close; its gate leads out of the copy. */
+const COLONY = [[2304, 2360, 3663, 3710, 0]];
+/** Ticks after her death: the real map, and then the player's line. */
+const LEAVES_AFTER = 4, SPEAKS_AFTER = 1;
 
 const COPY_CHUNKS = 13;
 /** The chunks a copy has on the near side of the player's own. */
@@ -37,7 +62,8 @@ const SOUTH = 2;
 /** An actor's steps are the recording's: the general wades in from water the map blocks, and they pass each other. */
 const GOES_ANYWHERE = ["movement:walk-through-entities", "movement:ignore-clipping"];
 
-module.exports = function createScenes(api, { recoveryAttribute }) {
+/** `queenDies(player)` runs as she falls, and `queenBeaten(player)` once the player is out of the copy. */
+module.exports = function createScenes(api, { recoveryAttribute, queenDies, queenBeaten }) {
   const { Animation, CacheDefinitions, ForceMovement, Graphic, Item, ItemOnGroundManager, Location, NpcDialogue, ObjectManager, StatementDialogue } = api.core;
 
   const Scenes = createQuestScenes(api, {
@@ -53,8 +79,10 @@ module.exports = function createScenes(api, { recoveryAttribute }) {
   const Hold = createHold(api, Scenes);
   holdSceneClicks(api, inScene);
 
+  /** Held in one of the cutscenes; the queen's fight is not one. */
   function inScene(player) {
-    return Hold.has(player) || Scenes.get(player) !== null;
+    const scene = Scenes.get(player);
+    return Hold.has(player) || (scene !== null && !scene.queen);
   }
 
   /** What live sets for a cutscene besides the scene's own controls: the view, and area sounds at the player's volume. */
@@ -125,8 +153,7 @@ module.exports = function createScenes(api, { recoveryAttribute }) {
       sound: (id, delay, loops) => sender.sendSoundEffect(id, loops, delay, 255),
       near: (id, x, y, range, delay, loops) => sender.sendAreaSound(id, tile(x, y).getX(), tile(x, y).getY(), 0, loops, delay, range),
       song(id) {
-        scene.rules.musicTrack = id;
-        player.getSession().setCurrentMusicTrack(id);
+        Scenes.song(player, id);
         if (id === LAST_STAND) api.emitCustomEvent("music:unlock-track", { player, trackId: id });
       },
       jingle: (id) => sender.sendJingle(id),
@@ -198,21 +225,94 @@ module.exports = function createScenes(api, { recoveryAttribute }) {
     });
   }
 
-  /** The final battle; `lastLine` is what the Wise Old Man says on the floor. The player is left on the shore, before the queen. */
-  function battle(player, { lastLine, over, resume }) {
+  /** The final battle, and then the queen; `lastLine()` runs as the Wise Old Man says it on the floor. */
+  function battle(player, { line, lastLine, over, resume }) {
     if (inScene(player)) return;
     closeChat(player);
     play(player, BATTLE, null, over, {
-      lastLine: () => new NpcDialogue(0, WISE_OLD_MAN, lastLine, undefined, FLOORED).sendHeld(player),
+      lastLine() {
+        lastLine();
+        new NpcDialogue(0, WISE_OLD_MAN, line, undefined, FLOORED).sendHeld(player);
+      },
       end() {
         closeChat(player);
-        Scenes.end(player, false);
+        const scene = Scenes.get(player);
+        Scenes.controls(player, false);
+        player.getPacketSender().sendCameraReset();
+        view(player, false);
+        scene.area.bounds = COLONY;
+        fight(player, scene, scene.cast.get("queen"));
         talk(player, resume);
       },
     });
   }
 
+  /** The queen again, without the battle, from `at` (ours: no recording comes back to her). */
+  function queen(player, at) {
+    if (inScene(player)) return;
+    const from = player.getLocation();
+    const scene = Scenes.open(player, "queen", COLONY, { musicTrack: LAST_STAND },
+      { instance: copyAt(SHORE), at, exit: [from.getX(), from.getY(), from.getZ()] });
+    Scenes.actor(scene, FLOORED_MAN.id, FLOORED_MAN.tile, null, { direction: FLOORED_MAN.direction });
+    for (const { id, tile, direction } of PEOPLE) Scenes.actor(scene, id, tile, null, { direction });
+    fight(player, scene, Scenes.actor(scene, QUEEN.id, QUEEN.tile));
+  }
+
+  /**
+   * From here the copy is an ordinary place to fight in, and leave. She attacks a tick later and stays where she is
+   * (recorded within nine tiles; the Wiki says running far away can make her move, which ours leaves out).
+   */
+  function fight(player, scene, npc) {
+    scene.queen = npc;
+    Object.assign(scene.rules, { canTeleport: () => null, npcAggression: () => null });
+    for (const flag of GOES_ANYWHERE) npc.removeFlag(flag);
+    npc.getMovementQueue().reset().setBlockMovement(true);
+    npc.getCombat().setAttackDelay(1);
+    npc.getCombat().attack(player);
+    for (const { id, home, radius } of PEOPLE) {
+      if (radius) walkAbout(scene.actors.find((actor) => actor.getId() === id), Scenes.tileFor(scene, home), radius);
+    }
+  }
+
+  /** From the recording's steps to an ordinary NPC's own, which walls stop. */
+  function walkAbout(npc, home, radius) {
+    for (const flag of GOES_ANYWHERE) npc.removeFlag(flag);
+    npc.setSpawnPosition(home).getMovementCoordinator().setRadius(radius);
+  }
+
+  /** Ours: Herman doesn't answer in the queen's fight. What he offers then, the battle again or the queen, starts from the real map. */
+  function hermanWaits(event) {
+    if (event.npcId === HERMAN && Scenes.get(event.player)?.queen) event.handled = true;
+  }
+
+  /** The player `npc` is the queen of, in a fight that is still going on. */
+  function fighterOf(npc) {
+    const player = npc?.__questSceneOwner;
+    return player && Scenes.get(player)?.queen === npc ? player : null;
+  }
+
+  /** Recorded: she falls on the tick of the last hit, and the player does nothing more until their line has been read. */
+  function falls({ npc }) {
+    const player = fighterOf(npc);
+    if (!player) return;
+    queenDies(player);
+    if (player.getHitpoints() > 0) Hold.start(player);
+    Scenes.later(Scenes.get(player), LEAVES_AFTER, () => {
+      Hold.finish(player);
+      Scenes.end(player, false);
+      if (player.getHitpoints() <= 0) return;
+      Hold.start(player);
+      Hold.later(player, SPEAKS_AFTER, () => {
+        Hold.finish(player);
+        queenBeaten(player);
+      });
+    });
+  }
+
+  api.onNpcBeforeDeath((event) => { if (fighterOf(event.npc)) event.animateNow = true; });
+  api.onNpcDeathAnimation(falls);
+  api.onBeforeNpcInteraction(hermanWaits);
   api.onPlayerLogout(({ player }) => Hold.cancel(player));
 
-  return { Scenes, inScene, tales, battle };
+  return { Scenes, inScene, tales, battle, queen };
 };

@@ -49,8 +49,8 @@ async function collectAll(f) {
   f.connection.processTurnPackets();
 }
 
-/** Which of ::shops, presets and ::rares the player could use now (::rares as the real command). */
-function otherSupplies(f) {
+/** Which of ::shops, presets and ::rares the player could use now (::rares as the real command, which is refused if `told` and else does nothing). */
+function otherSupplies(f, told = true) {
   const { player } = f;
   const open = [];
   player.getPacketSender().sendInterfaceRemoval();
@@ -63,23 +63,23 @@ function otherSupplies(f) {
   if (presets.allow) open.push("presets");
   f.messages.length = 0;
   command(f, "rares");
-  if (!f.messages.some((m) => m.text === "You can't claim a seasonal rare right now.")) open.push("rares");
+  if (told ? !f.messages.some((m) => m.text === "You can't claim a seasonal rare right now.") : f.messages.length > 0) open.push("rares");
   return open;
 }
 
-/** Neither window opens, a collect click changes nothing, and the offer is still there. */
-async function keptOut(f, where) {
+/** Neither window opens, a collect click changes nothing, and the offer is still there. In a scene that holds the player's clicks a typed command isn't answered (`told`). */
+async function keptOut(f, where, { told = true, supplies = [] } = {}) {
   f.messages.length = 0;
   for (const name of ["gecollect", "ge"]) {
     command(f, name);
     assert.notEqual(f.player.getInterfaceId(), GE_COLLECT, `${where}: ::${name} opened the Collection Box`);
     assert.notEqual(f.player.getInterfaceId(), GE, `${where}: ::${name} opened the Grand Exchange`);
   }
-  assert.equal(f.messages.filter((m) => m.text === "You can't use the Grand Exchange here.").length, 2, `${where}: ${JSON.stringify(f.messages)}`);
+  assert.equal(f.messages.filter((m) => m.text === "You can't use the Grand Exchange here.").length, told ? 2 : 0, `${where}: ${JSON.stringify(f.messages)}`);
   await collectAll(f);
   assert.equal(bones(f), 0, `${where}: nothing was collected`);
   assert.equal(offer(f)?.finished, true, `${where}: the offer is still there`);
-  assert.deepEqual(otherSupplies(f), [], where);
+  assert.deepEqual(otherSupplies(f, told), supplies, where);
 }
 
 /** Back outside with their own things, the offer collects once. */
@@ -187,8 +187,8 @@ test("Recruitment Drive's grounds: shut from Sir Tiffy's trip until the run ends
   f.player.setAttribute(OFFERS, { 0: finished() });
   h.tick(f);
   const { course } = require("../plugins/quests/quests/RecruitmentDrive.Quest").instance;
-  course.travel(f.player);
-  await keptOut(f, "trip");
+  course.travel(f.player, [1, 2, 3, 4, 5]); // the second room begins with a scene of its own
+  await keptOut(f, "trip", { told: false });
   h.ticks(f, 14);
   await keptOut(f, "grounds");
   course.quit(f.player);
@@ -231,6 +231,7 @@ test("Ghorrock Prison: shut from the cell, through a relog, until its chest give
   const area = f.player.getPrivateArea();
   assert.match(area.getName(), /Ghorrock Prison/);
   f.player.needsPlacement = false;
+  h.ticks(f, 2); // the black has lifted and the player's clicks are back: under it a typed command does nothing
   command(f, "gecollect");
   assert.equal(f.player.getInterfaceId(), GE_COLLECT, "open while they carry their own things");
   f.player.moveTo(area.tile(2912 - 2872, 6348 - 6336, 2));
@@ -371,8 +372,12 @@ test("Death on the Isle's villa: shut while the Head Butler holds everything", a
   setStage(f, "death_on_the_isle", 14);
   const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
   say("9kVMFj");
-  await keptOut(f, "at the door");
-  h.ticks(f, 6);
+  // F568: the predicate follows actual custody at +3. Remote packets are blocked already.
+  assert.equal(lobsters(f), 1);
+  await keptOut(f, "at the door", { told: false, supplies: ["presets"] });
+  h.ticks(f, 3);
+  await keptOut(f, "on the way in", { told: false });
+  h.ticks(f, 3);
   assert.equal(lobsters(f), 0);
   assert.equal(f.player.getLocation().getX(), 1434);
   f.player.needsPlacement = false;
@@ -390,13 +395,18 @@ test("Death on the Isle's villa: shut while the Head Butler holds everything", a
 const SWORD = 1319; // Rune 2h sword
 const PRICE_CHECKER = 464;
 
-/** Guide prices, opened by its button, holding everything it takes. */
-async function guidePrices(f) {
+/** The clicks that open Guide prices and put everything in it. */
+async function clickGuidePrices(f) {
   f.player.needsPlacement = false;
   for (const button of [widget(387, 3), widget(PRICE_CHECKER, 10)]) {
     await f.connection.dispatch([button]);
     f.connection.processTurnPackets();
   }
+}
+
+/** Guide prices, opened by its button, holding everything it takes. */
+async function guidePrices(f) {
+  await clickGuidePrices(f);
   assert.equal(f.player.getInterfaceId(), PRICE_CHECKER);
   assert.equal(f.player.__priceCheckerContainer.getAmount(SWORD), 1, "the sword is in the window");
 }
@@ -466,6 +476,26 @@ function atVaultDoor(t) {
   for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
   return f;
 }
+const heldFast = (f) => f.player.getMovementQueue().isMovementBlocked();
+/**
+ * Guide prices open although the Figure already holds the player. No click does that (the test below), and the click on the
+ * door closes a window from before, so the hold is lifted for these clicks: whatever window is open then must lose nothing.
+ */
+async function guidePricesInTheHold(f) {
+  assert.equal(heldFast(f), true, "the knockout holds the player");
+  f.player.getMovementQueue().setBlockMovement(false);
+  await guidePrices(f);
+  f.player.getMovementQueue().setBlockMovement(true);
+}
+/** Out of the last cell, its chest gives everything back. */
+async function lastCellChest(f) {
+  f.player.moveTo(new h.core.Location(3115, 9262, 0));
+  h.ticks(f, 2);
+  f.player.needsPlacement = false;
+  f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+  await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+  h.ticks(f, 8);
+}
 const lastCell = (f) => Boolean(f.player.getAttribute("desert-treasure-ii:final-cell-active"));
 
 test("Desert Treasure II's last cell: Guide prices opened on the way to the door calls the click off, and the next one works", async (t) => {
@@ -499,6 +529,7 @@ const CELLS = {
       h.tick(f);
       return f;
     },
+    openWindow: guidePrices,
     async chest(f) {
       const request = { player: f.player, restored: false };
       emit("dt2:sucellus-prison-return-stash", request);
@@ -513,23 +544,17 @@ const CELLS = {
       h.ticks(f, 4);
       return f;
     },
-    async chest(f) {
-      f.player.moveTo(new h.core.Location(3115, 9262, 0));
-      h.ticks(f, 2);
-      f.player.needsPlacement = false;
-      f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
-      await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
-      h.ticks(f, 8);
-    },
+    openWindow: guidePricesInTheHold,
+    chest: lastCellChest,
   },
 };
 const swordsLying = (f) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
 
-for (const [cell, { gear, taken, chest }] of Object.entries(CELLS)) {
+for (const [cell, { gear, taken, openWindow, chest }] of Object.entries(CELLS)) {
   /** In the cell, with the sword that the full pack had no room for kept by the jailer. */
   const lockedUp = async (t) => {
     const f = await taken(t);
-    await guidePrices(f);
+    await openWindow(f);
     fillPack(f);
     h.ticks(f, 24);
     stillKept(f, "in the cell");
@@ -581,35 +606,119 @@ for (const [cell, { gear, taken, chest }] of Object.entries(CELLS)) {
   });
 }
 
+test("Desert Treasure II's last cell: items in Guide prices as the door is clicked come back from its chest", async (t) => {
+  const f = atVaultDoor(t);
+  await guidePrices(f);
+  await f.connection.dispatch([vaultDoor]);
+  h.ticks(f, 3);
+  assert.equal(heldFast(f), true, "the knockout has begun");
+  h.ticks(f, 24);
+  assert.equal(lastCell(f), true);
+  swordHeld(f, "desert-treasure-ii:final-cell-gear");
+  await lastCellChest(f);
+  swordBack(f);
+});
+
 for (const delay of [3, 7]) {
-  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks after the click on the door come back from its chest`, async (t) => {
+  test(`Desert Treasure II's last cell: a click on Guide prices ${delay} ticks after the one on the door, in the knockout, opens and takes nothing`, async (t) => {
+    // Live runs the knockout as one scene, with no box to continue, until the player wakes (rsprox 226/1703 ticks 16335-16351).
     const f = atVaultDoor(t);
     await f.connection.dispatch([vaultDoor]);
     h.ticks(f, delay);
-    await guidePrices(f);
+    assert.equal(heldFast(f), true);
+    await clickGuidePrices(f);
+    assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER);
+    assert.equal(f.player.getInventory().getAmount(SWORD), 1, "still carried");
     h.ticks(f, 24);
     swordHeld(f, "desert-treasure-ii:final-cell-gear");
-    f.player.moveTo(new h.core.Location(3115, 9262, 0));
-    h.ticks(f, 2);
-    f.player.needsPlacement = false;
-    f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
-    await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
-    h.ticks(f, 8);
+    await lastCellChest(f);
     swordBack(f);
   });
 }
 
 test("Death on the Isle's villa: items in Guide prices as the Head Butler takes everything come back on leaving", async (t) => {
-  const f = actor(t, [1426, 2918, 0]);
-  f.player.getInventory().adds(SWORD, 1);
+  const f = actor(t, [1425, 2919, 0]), player = f.player, held = "death-on-the-isle:held-gear";
+  player.getInventory().adds(SWORD, 1);
   setStage(f, "death_on_the_isle", 14);
-  const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
+  player.setAttribute("death-on-the-isle:stage-version", 1);
+  player.setAttribute("account:onboarded", true);
+  h.PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+  h.ticks(f, 3);
+  const outside = h.spawn(f, 14086, [1426, 2919, 0]);
   await guidePrices(f);
-  say("9kVMFj");
-  swordHeld(f, "death-on-the-isle:held-gear");
+  // An ordinary NPC click closes the window and returns its contents before the choice.
+  await h.talk(f, outside);
+  assert.notEqual(player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(player.getInventory().getAmount(SWORD), 1);
+  assert.equal(player.getAttribute(held) ?? null, null);
+  assert.equal(h.shown(f)?.text, "Ah, welcome back. Are you ready to enter?");
+  await h.continueLine(f);
+  await h.choose(f, "I am.");
+  await h.converse(f, async () => {});
   h.ticks(f, 6);
-  assert.equal(f.player.getLocation().getX(), 1434, "inside");
-  say("GMJFxO");
+  assert.equal(player.getLocation().getX(), 1434);
+  swordHeld(f, held);
+  assert.equal(player.__priceCheckerContainer.getAmount(SWORD), 0);
+  assert.equal(player.getAttribute(held).inventory.find(([id]) => id === SWORD)[1], 1);
+  player.moveTo(new h.core.Location(1427, 2920, 0));
+  h.ticks(f, 2);
+  await h.talk(f, h.spawn(f, 14086, [1427, 2919, 0]));
+  await h.converse(f, async () => {}, ["Yes."]);
+  h.ticks(f, 8);
+  assert.equal(player.getLocation().getX(), 1426);
+  assert.equal(player.getAttribute(held), null);
+  assert.equal(player.getInventory().getAmount(SWORD), 1);
+  swordBack(f);
+});
+
+// No public recording opens Guide prices here. A replacement window keeps its contents until closed.
+test("Death on the Isle's villa: Guide prices keeps the sword until closed, then the butler holds it once", async t => {
+  const f = actor(t, [1425, 2919, 0]), player = f.player, held = "death-on-the-isle:held-gear";
+  player.getInventory().adds(SWORD, 1);
+  setStage(f, "death_on_the_isle", 14);
+  player.setAttribute("death-on-the-isle:stage-version", 1);
+  player.setAttribute("account:onboarded", true);
+  h.PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+  h.ticks(f, 3);
+  const outside = h.spawn(f, 14086, [1426, 2919, 0]);
+  const stillOpen = () => {
+    h.ticks(f, 6);
+    assert.equal(player.getInterfaceId(), PRICE_CHECKER);
+    assert.equal(player.__priceCheckerContainer.getAmount(SWORD), 1);
+    assert.equal(player.getInventory().getAmount(SWORD), 0);
+    assert.equal(player.getLocation().getX(), 1425);
+    assert.equal(player.getAttribute(held) ?? null, null);
+  };
+  const enter = async () => {
+    await h.talk(f, outside);
+    assert.equal(h.shown(f)?.text, "Ah, welcome back. Are you ready to enter?");
+    await h.continueLine(f);
+    await h.choose(f, "I am.");
+  };
+  await guidePrices(f);
+  // Retain the original stale action probe. A new NPC click would itself close the window.
+  emit("npc-dialogue:action", { player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId: "9kVMFj", pages: [{ page: "Death on the Isle" }] });
+  stillOpen();
+  swordBack(f);
+  await enter();
+  assert.ok(player.getMovementQueue().isMovementBlocked());
+  // The fade holds worn-tab clicks. Open the real container during the delay.
+  player.__priceCheckerContainer.open().depositAll();
+  stillOpen();
+  swordBack(f);
+  await enter();
   h.ticks(f, 6);
+  assert.equal(player.getLocation().getX(), 1434);
+  swordHeld(f, held);
+  assert.equal(player.__priceCheckerContainer.getAmount(SWORD), 0);
+  assert.equal(player.getAttribute(held).inventory.find(([id]) => id === SWORD)[1], 1);
+  player.moveTo(new h.core.Location(1427, 2920, 0));
+  h.ticks(f, 2);
+  await h.talk(f, h.spawn(f, 14086, [1427, 2919, 0]));
+  await h.converse(f, async () => {}, ["Yes."]);
+  h.ticks(f, 8);
+  assert.equal(player.getLocation().getX(), 1426);
+  assert.equal(player.getAttribute(held), null);
+  assert.equal(player.getInventory().getAmount(SWORD), 1);
   swordBack(f);
 });

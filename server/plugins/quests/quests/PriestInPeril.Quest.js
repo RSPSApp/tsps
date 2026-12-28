@@ -1358,11 +1358,11 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /** The water is poured two ticks after the last step, or at once by a player standing there. */
-  function useItemOnCoffin(player, itemId) {
+  function useItemOnCoffin(player, itemId, slot) {
     const stage = quest.getStage(player);
     if (itemId === BLESSED_WATER_ITEM_ID) {
       if (stage !== STAGE_CELL_UNLOCKED) return false;
-      afterArrival(api.core, player, () => pourBlessedWater(player));
+      afterArrival(api.core, player, () => pourBlessedWater(player, slot));
       return true;
     }
     if (stage >= STAGE_VAMPYRE_SEALED) return false;
@@ -1377,10 +1377,18 @@ module.exports = function registerPriestInPerilQuest(api) {
     return false;
   }
 
-  function pourBlessedWater(player) {
-    if (quest.getStage(player) !== STAGE_CELL_UNLOCKED || !held(player, BLESSED_WATER_ITEM_ID)) return;
-    player.getInventory().deleteNumber(BLESSED_WATER_ITEM_ID, 1);
-    player.getInventory().adds(BUCKET_ITEM_ID, 1);
+  // Recheck the clicked slot after arrival. The result can fill an earlier gap (fa1a85db t20810).
+  function exchangeBucket(player, slot, from, to) {
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== from) return false;
+    inventory.deleteAtSlot(slot, 1);
+    inventory.adds(to, 1);
+    return true;
+  }
+
+  function pourBlessedWater(player, slot) {
+    if (quest.getStage(player) !== STAGE_CELL_UNLOCKED) return;
+    if (!exchangeBucket(player, slot, BLESSED_WATER_ITEM_ID, BUCKET_ITEM_ID)) return;
     quest.setStage(player, STAGE_VAMPYRE_SEALED);
     player.performAnimation(new Animation(COFFIN_POUR_SEQ_ID));
     for (const tile of COFFIN_SPELL_TILES) {
@@ -1403,10 +1411,9 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /** During the quest the well's water is the desecrated Salve: murky water. */
-  function useItemOnWell(player, itemId) {
+  function useItemOnWell(player, itemId, slot) {
     if (itemId !== BUCKET_ITEM_ID || quest.isComplete(player)) return false;
-    player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
-    player.getInventory().adds(MURKY_WATER_ITEM_ID, 1);
+    if (!exchangeBucket(player, slot, BUCKET_ITEM_ID, MURKY_WATER_ITEM_ID)) return true;
     player.performAnimation(new Animation(WELL_FILL_SEQ_ID));
     Sounds.sendSound(player, new Sound(WELL_FILL_SOUND_ID, 1, 0, 0));
     playPage(player, "talking-to-drezel-with-the-iron-key-filling-a-bucket-from-the-well");
@@ -1525,8 +1532,8 @@ module.exports = function registerPriestInPerilQuest(api) {
     const { player, objectId, itemId, location, object } = event;
     let handled = false;
     if (objectId === CELL_GATE_ID && sameTile(location, CELL_GATE_LOCATION)) handled = useItemOnCellGate(player, itemId, object);
-    else if (objectId === COFFIN_ID && sameTile(location, COFFIN_LOCATION)) handled = useItemOnCoffin(player, itemId);
-    else if (objectId === WELL_ID && sameTile(location, WELL_LOCATION)) handled = useItemOnWell(player, itemId);
+    else if (objectId === COFFIN_ID && sameTile(location, COFFIN_LOCATION)) handled = useItemOnCoffin(player, itemId, event.itemSlot);
+    else if (objectId === WELL_ID && sameTile(location, WELL_LOCATION)) handled = useItemOnWell(player, itemId, event.itemSlot);
     else handled = useItemOnMonument(player, objectId, itemId);
     if (handled) event.handled = true;
     return handled;

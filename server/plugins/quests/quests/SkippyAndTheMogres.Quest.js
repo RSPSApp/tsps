@@ -81,6 +81,7 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
 
   // This plugin's own transcript steps (not wiki ids; they only drive its state).
   const ACTION_CHECK_REACH = "skippy:check-reach";
+  const ACTION_DRINK_TEA = "skippy:drink-tea";
   const MESSAGE_TEA_DRUNK = "skippy:tea-drunk";
   const MESSAGE_CURE_DRUNK = "skippy:cure-drunk";
 
@@ -170,8 +171,8 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
   const has = (player, itemId) => inventory(player).getAmount(itemId) > 0;
 
   /** Wiki (Bottomless milk bucket): one filled with hangover cure gives Skippy a single use. */
-  function bottomlessCure(player) {
-    const request = { player, type: HANGOVER_CURE, holds: false };
+  function bottomlessCure(player, item) {
+    const request = { player, item, type: HANGOVER_CURE, holds: false };
     api.emitCustomEvent?.("bottomless-milk:holds", request);
     return request.holds;
   }
@@ -221,9 +222,9 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
   const sober = skippy(SOBER);
 
   /** "Using a bucket of water on Skippy to sober him up". `toss` throws the water after that line. */
-  const WATER_TALK = [
+  const waterTalk = (selection) => [
     you("Hey, Skippy!", 567),
-    { ...drunk("What?", 554), toss: true },
+    { ...drunk("What?", 554), toss: true, selection },
     damp("Ahhhhhhhhhhgh! That's cold! Are you trying to kill me?", 614),
     you("Nope, just sober you up. Memory coming back yet?", 567),
     damp("No. But I could do with a bowl of tea to warm myself up a bit. Go grab me one and we'll talk.", 615),
@@ -249,11 +250,12 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
   ];
 
   /** "Giving Skippy nettle tea" and its hangover-cure recipe branch. */
-  function teaTalk(player) {
+  function teaTalk(player, selection) {
     return [
       you("I've come to give you your tea.", 588),
       damp("Excellent! I was thinking I was going to freeze out here!", 568),
-      { type: "message", text: "Skippy drinks the tea and clutches his forehead in pain.", id: MESSAGE_TEA_DRUNK },
+      { type: "message", text: "Skippy drinks the tea and clutches his forehead in pain.", id: MESSAGE_TEA_DRUNK, selection },
+      { type: "action", id: ACTION_DRINK_TEA, selection },
       hungover("Ohhhhh...", 610),
       you("What? What's wrong?", 554),
       hungover("Not so loud...I think I have a hangover...", 610),
@@ -374,11 +376,25 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
     player.getPacketSender().sendInterfaceRemoval();
   }
 
+  // Talk-to and Sober-up have no selected item. A direct use keeps the clicked
+  // item through the dialogue, even when another copy sits in an earlier slot.
+  function stillHeld(player, id, selection) {
+    if (!selection) return has(player, id);
+    const item = inventory(player).get(selection.slot);
+    return item === selection.item && item?.getId() === id && item.getAmount() > 0;
+  }
+
+  function takeOne(player, id, selection) {
+    if (!stillHeld(player, id, selection)) return false;
+    if (selection) inventory(player).deleteAtSlot(selection.slot, 1);
+    else inventory(player).deleteNumber(id, 1);
+    return true;
+  }
+
   /** The water goes over him: the miniquest starts. */
-  function throwWater(player, npc) {
-    if (quest.getStage(player) !== 0 || !has(player, BUCKET_OF_WATER)) return abandon(player);
+  function throwWater(player, npc, selection) {
+    if (quest.getStage(player) !== 0 || !takeOne(player, BUCKET_OF_WATER, selection)) return abandon(player);
     const { Animation, Graphic, Sounds } = api.core;
-    inventory(player).deleteNumber(BUCKET_OF_WATER, 1);
     inventory(player).adds(BUCKET, 1);
     quest.setStage(player, STAGE_STARTED);
     player.performAnimation(new Animation(TOSS_ANIMATION, TOSS_ANIMATION_DELAY));
@@ -393,13 +409,15 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
   }
 
   /** The cure leaves the pack and the miniquest is done, as live does, with nothing but the varbit. */
-  function drinkCure(player) {
-    if (quest.getStage(player) !== STAGE_HANGOVER || !hasCure(player)) {
-      abandon(player);
+  function drinkCure(player, selection) {
+    if (quest.getStage(player) !== STAGE_HANGOVER) return false;
+    if (selection ? selection.item.getId() === BOTTOMLESS_MILK_BUCKET : !has(player, HANGOVER_CURE)) {
+      const request = { player, item: selection?.item, type: HANGOVER_CURE, spent: false };
+      api.emitCustomEvent("bottomless-milk:spend", request);
+      if (!request.spent) return false;
+    } else if (!takeOne(player, HANGOVER_CURE, selection)) {
       return false;
     }
-    if (has(player, HANGOVER_CURE)) inventory(player).deleteNumber(HANGOVER_CURE, 1);
-    else api.emitCustomEvent?.("bottomless-milk:spend", { player, type: HANGOVER_CURE, spent: false });
     quest.complete(player, { scroll: false, announce: false });
     return true;
   }
@@ -444,7 +462,7 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
         {
           type: "choice",
           options: [
-            { text: "Throw the water!", steps: [{ type: "action", id: ACTION_CHECK_REACH }, ...WATER_TALK] },
+            { text: "Throw the water!", steps: [{ type: "action", id: ACTION_CHECK_REACH }, ...waterTalk()] },
             {
               text: "I think I'll leave it for now.",
               steps: [{ player: "I think I'll leave it for now." }],
@@ -477,19 +495,21 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
       giveBoot(player, target);
       return;
     }
+    const selection = { item: event.item, slot: event.slot };
+    if (!stillHeld(player, itemId, selection)) return;
     if (itemId === BUCKET_OF_WATER && stage === 0) {
       event.handled = true;
-      play(player, WATER_TALK, target);
+      play(player, waterTalk(selection), target);
       return;
     }
     if (itemId === NETTLE_TEA && stage === STAGE_STARTED) {
       event.handled = true;
-      play(player, teaTalk(player), target);
+      play(player, teaTalk(player, selection), target);
       return;
     }
-    if ((itemId === HANGOVER_CURE || (itemId === BOTTOMLESS_MILK_BUCKET && bottomlessCure(player))) && stage === STAGE_HANGOVER) {
+    if ((itemId === HANGOVER_CURE || (itemId === BOTTOMLESS_MILK_BUCKET && bottomlessCure(player, selection.item))) && stage === STAGE_HANGOVER) {
       event.handled = true;
-      if (drinkCure(player)) play(player, CURE_TALK, target);
+      if (drinkCure(player, selection)) play(player, CURE_TALK, target);
     }
   }
 
@@ -500,10 +520,10 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
     const captured = step.expression ?? TRANSCRIPT_EXPRESSIONS.get(request.text);
     if (captured !== undefined) request.expression = captured;
     if (step.toss) {
-      request.after = () => throwWater(player, request.npc);
+      request.after = () => throwWater(player, request.npc, step.selection);
       request.pauseTicks = SPLASH_PAUSE_TICKS;
     }
-    if (step.takeCure) request.after = () => drinkCure(player);
+    if (step.takeCure) request.after = () => { if (!drinkCure(player)) abandon(player); };
   }
 
   /** Live refuses the water once he has wandered too far from where the player stands. */
@@ -525,17 +545,20 @@ module.exports = function registerSkippyAndTheMogresQuest(api) {
       return;
     }
     if (stepId === MESSAGE_TEA_DRUNK) {
-      if (quest.getStage(player) !== STAGE_STARTED || !has(player, NETTLE_TEA)) {
+      const selection = event.step.selection;
+      if (quest.getStage(player) !== STAGE_STARTED || !stillHeld(player, NETTLE_TEA, selection)) {
         event.handled = true;
         event.end = true;
         return;
       }
       event.box = { items: [NETTLE_TEA] };
-      // Any inventory action closes the box first, so the tea is still there on continue.
-      event.after = () => {
-        inventory(player).deleteNumber(NETTLE_TEA, 1);
-        quest.setStage(player, STAGE_HANGOVER);
-      };
+      return;
+    }
+    if (stepId === ACTION_DRINK_TEA) {
+      if (quest.getStage(player) !== STAGE_STARTED || !takeOne(player, NETTLE_TEA, event.step.selection)) {
+        return abandon(player);
+      }
+      quest.setStage(player, STAGE_HANGOVER);
       return;
     }
     if (stepId === MESSAGE_CURE_DRUNK) event.box = { statement: true };

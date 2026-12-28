@@ -19,7 +19,8 @@
  * varbit is 0 until she has departed (the quest completes), 1 until she has been spoken to in the safe room, then 2.
  *
  * The Nex plugin already owned the key and the door; it now announces both (`nex:frozen-key-assembled`,
- * `nex:frozen-door-unsealed`) and asks this plugin before the prison's outer door opens (`nex:prison-door`).
+ * `nex:frozen-door-unsealed`) and asks this plugin before the prison's outer door opens (`nex:prison-door`)
+ * and before the barrier lets anyone through (`nex:barrier`).
  */
 module.exports = function registerFrozenDoorQuest(api) {
   const { CacheDefinitions, NpcDefinition } = api.core;
@@ -106,6 +107,8 @@ module.exports = function registerFrozenDoorQuest(api) {
   const inProgress = (player) => stageOf(player) >= STAGE_LETTER_READ && stageOf(player) < STAGE_COMPLETE;
   const holdsLetter = (player) => player.getAttribute(LETTER_ATTRIBUTE) === true;
   const unsealedBefore = (player) => player.getAttribute(UNLOCKED_ATTRIBUTE) === true;
+  /** Ashuelot's first talk follows the door: unsealed in the miniquest or before it existed, or the miniquest done. */
+  const doorOpened = (player) => stageOf(player) >= STAGE_UNSEALED || unsealedBefore(player);
   // A player who opened the door before this quest existed has nothing to be told: they finish at Ashuelot.
   const eligibleForMessenger = (player) => stageOf(player) === 0 && desertTreasureDone(player) && !holdsLetter(player) && !unsealedBefore(player);
 
@@ -302,19 +305,37 @@ module.exports = function registerFrozenDoorQuest(api) {
     if (option !== "Talk-to") return;
     const place = story(player);
     let steps;
-    if (place === STORY_OUTER) steps = DATA["ashuelot-first"];
+    if (place === STORY_OUTER) steps = DATA[doorOpened(player) ? "ashuelot-first" : "ashuelot-blocked"];
     else if (place === STORY_DEPARTED) steps = [...DATA["ashuelot-safe-intro"], ...DATA["ashuelot-menu"]];
     else steps = DATA["ashuelot-menu"];
     playAshuelot(player, event.npc, steps);
     event.handled = true;
   }
 
-  /** Between the entry room and the prison proper: Ashuelot will not let the player by until she has spoken. */
+  /** Between the entry room and the prison proper: Ashuelot will not let the player in until she has spoken. */
   function prisonDoor(request) {
-    const { player } = request;
+    const { player, object } = request;
     if (!player || story(player) !== STORY_OUTER) return;
+    // Only the way in is refused (Wiki: "Attempting to enter the followers' area before Ashuelot departs").
+    if (object && player.getLocation().getX() >= object.getLocation().getX()) return;
     request.blocked = true;
     playAshuelot(player, null, DATA["ashuelot-blocked"]);
+  }
+
+  /**
+   * The barrier to her chamber: closed until Ashuelot has been spoken to in the safe room (rsprox 234/806 t49).
+   * At story 0 she is not in that room, so nobody is told to talk to her there: a completion granted without her
+   * talks (a League pack, `::quest`) first brings her inside, and anyone else passes (they got in another way).
+   */
+  function barrier(request) {
+    const { player } = request;
+    if (!player || story(player) >= STORY_BANKING) return;
+    if (story(player) === STORY_OUTER) {
+      if (!quest.isComplete(player)) return;
+      setStory(player, STORY_DEPARTED);
+    }
+    request.blocked = true;
+    playAshuelot(player, null, DATA["barrier-blocked"]);
   }
 
   function handleAction(event) {
@@ -338,6 +359,8 @@ module.exports = function registerFrozenDoorQuest(api) {
     } else if (stepId === "fd:departs" && event.kind === "message") {
       // "Ashuelot Reis departs for the inner section of the prison." ends the miniquest, a tick after the chat closes.
       later(player, 1, () => {
+        // The stage is asked again here: a conversation still open from before never completes it early.
+        if (!doorOpened(player)) return;
         setStory(player, STORY_DEPARTED);
         if (stageOf(player) < STAGE_COMPLETE) quest.complete(player);
         sendState(player);
@@ -418,6 +441,7 @@ module.exports = function registerFrozenDoorQuest(api) {
   api.onCustomEvent("nex:frozen-key-assembled", keyAssembled);
   api.onCustomEvent("nex:frozen-door-unsealed", doorUnsealed);
   api.onCustomEvent("nex:prison-door", prisonDoor);
+  api.onCustomEvent("nex:barrier", barrier);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(({ player }) => dismiss(player));
 };

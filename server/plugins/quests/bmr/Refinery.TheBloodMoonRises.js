@@ -201,12 +201,17 @@ module.exports = function registerRefinery(api, getQuestStage) {
     spawnResident(area, N.MALE_SLAVE, 3179, 7461);
     spawnResident(area, N.FEMALE_SLAVE, 3180, 7461);
   }
+  // Each orb comes with a red line naming its sentinel: "A vyrewatch sentinel" while both stand, "The vyrewatch
+  // sentinel" once one is left (Blood_moon_rises_p1.txt ticks 2116 and 2241; rsprox_transcripts/239/04288.txt).
   function spawnOrb(area) {
     const [x, y] = ORB_TILES[area.orbIndex++ % ORB_TILES.length];
     const object = new GameObject(BLOOD_ORB, roomTile(area, x, y), 10, 0, area);
     ObjectManager.register(object, true);
     area.orbs.push({ object, expires: area.ticks + ORB_LIFETIME, pulse: area.ticks });
     orbOwners.set(object, area);
+    const sentinels = [...area.cast.values()].filter(npc =>
+      npc.getId() === N.VYREWATCH_SENTINEL_17 || npc.getId() === N.VYREWATCH_SENTINEL_18).length;
+    area.player.sendMessage(`@mes_hl_red@${sentinels > 1 ? "A" : "The"} vyrewatch sentinel summons a magical blood orb!</col>`);
   }
   function distanceTo(player, object) {
     const p = player.getLocation(), o = object.getLocation();

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-27, branch fix/righteous-phileas-line: Phileas gives his \"again\" talk until the writing is found, also after Pagida has offered the prison; he spoke of Lord Shayzien too early (Wiki transcript). Verified by server/tests/tale-of-the-righteous-stages.test.cjs. Limits: no recording has a talk at that point; not tried in a client. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TaleOfTheRighteous.Quest.js",
+    "server/tests/tale-of-the-righteous-stages.test.cjs"
+  ]
+}

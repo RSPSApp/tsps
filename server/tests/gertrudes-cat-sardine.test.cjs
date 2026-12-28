@@ -54,6 +54,26 @@ test("the sardine on the leaves does the same, and only one of each is used", as
   assert.deepEqual(held(f), { 0: SARDINE, 3: SEASONED, 6: LEAVES });
 });
 
+test("Continue follows the selected leaves and sardine when both move past spares", async (t) => {
+  const f = backpack(t, { 0: LEAVES, 1: SARDINE, 2: SARDINE, 11: LEAVES });
+  await use(f, 11, 2);
+  f.player.getInventory().swap(11, 12);
+  f.player.getInventory().swap(2, 8);
+  await h.continueLine(f);
+  assert.deepEqual(held(f), { 0: LEAVES, 1: SARDINE, 8: SEASONED });
+});
+
+test("losing either selected ingredient before Continue never spends a spare", async (t) => {
+  for (const lost of [2, 11]) {
+    const f = backpack(t, { 0: LEAVES, 1: SARDINE, 2: SARDINE, 11: LEAVES });
+    await use(f, 2, 11);
+    f.player.getInventory().deleteAtSlot(lost, 1);
+    const remaining = held(f);
+    await h.continueLine(f);
+    assert.deepEqual(held(f), remaining);
+  }
+});
+
 test("a walk, a second use, or an item gone before the continue makes no sardine out of nothing", async (t) => {
   let f = backpack(t, { 0: SARDINE, 1: LEAVES });
   await use(f, 1, 0);

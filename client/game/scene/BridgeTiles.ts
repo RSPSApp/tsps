@@ -16,30 +16,12 @@ export function getBridgeLinkedBelow(tile: SceneTile | undefined): SceneTile | u
     return tile?.linkedBelow;
 }
 
-/**
- * Plane used for roof culling of a tile's geometry.
- *
- * Bridge replica tiles (originalLevel == tileLevel at planes above 0) keep their
- * force-lowest-plane flag at plane 0, so the flag is checked there for them.
- */
-export function getBridgeAdjustedPlane(
-    scene: Scene,
-    tile: SceneTile,
-    tileLevel: number,
-    tileX: number,
-    tileY: number,
-): number {
-    const originLevel = typeof tile.originalLevel === "number" ? tile.originalLevel : tileLevel;
-    const hasBridgeColumn = isBridgeColumn(scene, tileX, tileY);
+/** Whether a tile shows from below (flag 0x8), so roof removal never hides it. Its own map plane says so, also where a bridge moved it down. */
+export function isVisibleFromBelow(scene: Scene, tile: SceneTile, tileX: number, tileY: number): boolean {
+    return ((scene.tileRenderFlags[tile.originalLevel]?.[tileX]?.[tileY] ?? 0) & TILE_FLAG_FORCE_LOWEST_PLANE) !== 0;
+}
 
-    const isBridgeReplica = hasBridgeColumn && originLevel === tileLevel && tileLevel > 0;
-    const flagCheckLevel = isBridgeReplica ? 0 : tileLevel;
-    const renderFlags = scene.tileRenderFlags[flagCheckLevel]?.[tileX]?.[tileY] ?? 0;
-    if ((renderFlags & TILE_FLAG_FORCE_LOWEST_PLANE) !== 0) {
-        return 0;
-    }
-
-    // Bridge-demoted tiles cull at their demoted level.
-    const minLevel = scene.getTileMinLevel(tileLevel, tileX, tileY);
-    return minLevel < tileLevel ? minLevel : tileLevel;
+/** Plane used for roof culling of a tile's scenery: the ground when it shows from below, one down on a bridge, else its own. */
+export function getBridgeAdjustedPlane(scene: Scene, tile: SceneTile, tileX: number, tileY: number): number {
+    return scene.getTileMinLevel(tile.originalLevel, tileX, tileY);
 }

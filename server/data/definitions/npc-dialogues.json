@@ -487924,7 +487924,7 @@
         {
           "type": "line",
           "speaker": "Terry Balando",
-          "text": "Quite impressive for one of those to exist considering the greatest historians and archaeologists in the world has no knowledge on Zaros until very recently...",
+          "text": "Quite impressive for one of those to exist considering the greatest historians and archaeologists in the world had no knowledge on Zaros until very recently...",
           "speaker_ids": [
             3639
           ]
@@ -490319,7 +490319,7 @@
         {
           "type": "line",
           "speaker": "Barus",
-          "text": "The Burning Man is a monument to a great triumph in Lovakengj history. We're talking thousands of years ago, before Kourend was even a kingdom! Sadly, that does mean some details have been lost to time.",
+          "text": "The Burning Man is a monument to a great triumph in Lovakengj history. We're talking thousands of years ago, before Kourend was even a kingdom! Sadly, that means some details have been lost to time.",
           "speaker_ids": [
             12255
           ]
@@ -491102,7 +491102,7 @@
         {
           "type": "line",
           "speaker": "Kasonde",
-          "text": "If you need to fight one, try to do it away from the rest!",
+          "text": "If you need to fight one, try to do it away from the rest! I've got some stink bombs in that chest over there which do a pretty good job of attracting them.",
           "speaker_ids": [
             12256,
             12257,
@@ -491408,7 +491408,23 @@
         {
           "type": "line",
           "speaker": "Kasonde",
-          "text": "Well they don't. I spent every day working away, telling myself that one day I'd finally be able to live my life, but it was all a lie. That was my life, and it was all so... meaningless!",
+          "text": "Well they don't. How could they? Can you even begin to imagine what it's like? Can you imagine knowing that you have no future?",
+          "speaker_ids": [
+            12256,
+            12257,
+            12258,
+            12259,
+            12260,
+            12261,
+            12262,
+            12263,
+            12264
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Kasonde",
+          "text": "I spent every day working away, telling myself that it would lead to something! Telling myself that one day I'd finally be able to live my life! But it was all a lie. That was my life, and it was all so... meaningless!",
           "speaker_ids": [
             12256,
             12257,
@@ -491833,7 +491849,7 @@
         {
           "type": "line",
           "speaker": "Kasonde",
-          "text": "At the ritual site... you didn't find what you we're looking for.",
+          "text": "At the ritual site... you didn't find what you were looking for.",
           "speaker_ids": [
             12256,
             12257,
@@ -500934,7 +500950,7 @@
         {
           "type": "line",
           "speaker": "Azzanadra",
-          "text": "Allow me to upgrade it with some offensive and defensive enchantments. They may well give you an important edge if you find yourself fighting in the shadows.",
+          "text": "Allow me to grant you an upgraded version with some offensive and defensive enchantments. They may well give you an important edge if you find yourself fighting in the shadows.",
           "speaker_ids": [
             730,
             12305,
@@ -871394,7 +871410,7 @@
                                 {
                                   "type": "line",
                                   "speaker": "High Priest Bighead",
-                                  "text": "'Always to slay enemies of Big High War God!",
+                                  "text": "'Always to slay enemies of Big High War God! Enemies must die!' This mean we slay other races who not believe.",
                                   "speaker_ids": [
                                     11267
                                   ]
@@ -917019,7 +917035,7 @@
               "npc": "You can now own 5 ecumenical keys, and Lundail will give you 120 free runes each day."
             },
             {
-              "npc": "You can also telegrab Wine of Zamorak from spanws in the Wilderness in banknote for, and control which Obelisk you want to travel to."
+              "npc": "You can also telegrab Wine of Zamorak from spawns in the Wilderness in banknote form, and control which Obelisk you want to travel to."
             },
             {
               "npc": "You'll also receive further increased rewards from the chests in Rogues' Castle. Finally, I'll be willing to buy ecumenical keys off you for 61,500 coins each."
@@ -1497690,8 +1497706,8 @@
         },
         {
           "type": "message",
-          "text": "Efaritay shows you some hallowed marks.",
-          "id": "8u89NF"
+          "text": "Efaritay shows you some old coins.",
+          "id": "jKSpFJ"
         },
         {
           "type": "line",

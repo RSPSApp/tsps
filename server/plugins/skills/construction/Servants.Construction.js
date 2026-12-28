@@ -5,7 +5,7 @@
  * servant's work in the house. Each servant speaks its own lines (data/servants.json); where a
  * servant has no line for a situation, the flow goes on without one.
  */
-const { api, PluginManager, World, Item, Skill, Bank, ItemDefinition, PathFinder, NpcIdentifiers: Npcs, ItemIdentifiers: Items,
+const { api, PluginManager, World, Item, Skill, Bank, ItemDefinition, PathFinder, Location, RegionManager, NpcIdentifiers: Npcs, ItemIdentifiers: Items,
   DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue, EndDialogue } = require("./Core.Construction");
 const Data = require("./Data.Construction");
 const Ids = require("./Ids.Construction");
@@ -172,18 +172,116 @@ function removeNpc(runtime) {
   const npc = runtime.npc;
   runtime.npc = undefined;
   if (runtime.guide?.guest.getFollowing() === npc) runtime.guide.guest.setFollowing(null);
-  runtime.guide = undefined;
+  endGuide(runtime);
   runtime.house.leave(npc, false);
   PluginManager.removeNpc(npc);
+}
+/** Built rooms of the house, one entry each. The house has at most 8x8 rooms on three floors. */
+function builtRooms(house) {
+  const found = [];
+  const floors = house?.save?.rooms;
+  if (!Array.isArray(floors)) return found;
+  for (let plane = 0; plane < floors.length; plane++) {
+    const floor = floors[plane];
+    if (!Array.isArray(floor)) continue;
+    for (let x = 0; x < floor.length; x++) {
+      const column = floor[x];
+      if (!Array.isArray(column)) continue;
+      for (let y = 0; y < column.length; y++) if (column[y]) found.push({ x, y, plane });
+    }
+  }
+  return found;
+}
+/**
+ * House entry: a built room, then one tile of that room. A blocked tile, or an open tile with
+ * no step to a neighbour, is retried a fixed number of times. The house tiles are not listed.
+ */
+const LOAD_TILE_TRIES = 24;
+const LOAD_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function canStepFrom(tile, house) {
+  if (RegionManager.blocked(tile, house)) return false;
+  for (const [dx, dy] of LOAD_STEPS) {
+    const next = new Location(tile.getX() + dx, tile.getY() + dy, tile.getZ());
+    if (RegionManager.canMovestart(tile, next, 1, 1, house)) return true;
+  }
+  return false;
+}
+function loadTile(player, house) {
+  if (!house?.allocation || typeof house.roomCorner !== "function") return player.getLocation();
+  const rooms = builtRooms(house);
+  if (!rooms.length) return player.getLocation();
+  for (let attempt = 0; attempt < LOAD_TILE_TRIES; attempt++) {
+    const room = rooms[Math.floor(Math.random() * rooms.length)];
+    const corner = house.roomCorner(room);
+    const tile = new Location(corner.getX() + Math.floor(Math.random() * 8), corner.getY() + Math.floor(Math.random() * 8), corner.getZ());
+    if (canStepFrom(tile, house)) return tile;
+  }
+  return player.getLocation();
+}
+/** Whether this tile is on a built room of the house. */
+function inBuiltRoom(house, location) {
+  const position = house?.getRoomPositionAt?.(location);
+  return Boolean(position && house.getRoom(position));
+}
+/**
+ * Wander radius is the house width, so the spawn tile does not cap how far the servant walks.
+ * Destinations and wander steps stay on built rooms of the spawn floor. The house grid alone
+ * would let a garden walk out onto the unbuilt filler.
+ */
+function roamHouse(npc, house, plane) {
+  const coordinator = npc?.getMovementCoordinator?.();
+  if (!coordinator || !house?.allocation || !house.gridSize || typeof house.roomCorner !== "function") return;
+  const span = house.gridSize * 8;
+  const corner = house.roomCorner({ x: 0, y: 0, plane });
+  coordinator.setRadius(span);
+  coordinator.setWanderBounds({
+    minX: corner.getX(), minY: corner.getY(),
+    maxX: corner.getX() + span - 1, maxY: corner.getY() + span - 1,
+  });
+  coordinator.setWanderTile((x, y, z) => z === plane && inBuiltRoom(house, { x, y, z }));
+}
+/**
+ * A room edit can leave the servant on a removed tile: blocked upstairs or in the basement,
+ * open filler on the ground floor. Put them back on a load tile after the house is rebuilt.
+ * Guiding, carrying goods, a call and a seated owner can stand on tiles this check would reject,
+ * so it does not run every tick.
+ */
+function keepServantInHouse(player, runtime) {
+  const npc = runtime.npc;
+  if (!npc || !runtime.house?.allocation || typeof runtime.house.getRoomPositionAt !== "function") return;
+  const at = npc.getLocation();
+  if (inBuiltRoom(runtime.house, at) && !RegionManager.blocked(at, runtime.house)) return;
+  const tile = loadTile(player, runtime.house);
+  npc.getMovementQueue().reset();
+  npc.moveTo(typeof tile.clone === "function" ? tile.clone() : tile);
+  wanderFrom(npc, runtime.house, tile);
+}
+function afterHouseRebuild(house) {
+  // Rooms are edited in building mode. A guest entering also rebuilds the house, and that
+  // rebuild must leave a called servant, or one holding goods, on the seated owner's tile.
+  if (!house?.buildingMode) return;
+  const owner = house.owner;
+  if (!owner) return;
+  const runtime = runtimes.get(owner);
+  if (runtime?.house === house) keepServantInHouse(owner, runtime);
+}
+/** Wander from this tile, including after a call or a move that can change floor. */
+function wanderFrom(npc, house, location) {
+  if (!npc || !location) return;
+  const at = typeof location.clone === "function" ? location.clone() : new Location(location.x, location.y, location.z);
+  npc.setSpawnPosition?.(at);
+  roamHouse(npc, house, at.z);
 }
 function spawn(player, runtime, location = player.getLocation()) {
   if (runtime.npc || runtime.absent || runtime.due !== undefined || !definition(runtime.house.save)) return;
   // Spawn the hired servant's own id. A saved Demon butler outfit is a transformation, so clearing it returns to 229.
-  const npc = PluginManager.spawnNpc({ id: definition(runtime.house.save).id, x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
+  const span = runtime.house.gridSize ? runtime.house.gridSize * 8 : 0;
+  const npc = PluginManager.spawnNpc({ id: definition(runtime.house.save).id, x: location.x, y: location.y, z: location.z, wanderRadius: span });
   if (!npc) return;
   if (butlerOutfit(player, runtime.house.save)) npc.setNpcTransformationId(DEMON_BUTLER_OUTFIT);
   runtime.npc = npc;
   runtime.house.enter(npc);
+  wanderFrom(npc, runtime.house, location);
 }
 function cargoBank(player, id, meta) {
   const banks = player.getBanks().slice(0, Bank.BANK_SEARCH_TAB_INDEX).filter(Boolean);
@@ -230,7 +328,7 @@ function enterServantHouse(player, house) {
   if (old?.house === house) return;
   const runtime = { house, absent: !hasServantBeds(house.save) };
   runtimes.set(player, runtime);
-  spawn(player, runtime);
+  spawn(player, runtime, loadTile(player, house));
 }
 function callServant(player) {
   const runtime = ownerContext(player);
@@ -243,6 +341,7 @@ function callServant(player) {
   if (!runtime.npc) return;
   runtime.npc.getMovementQueue().reset();
   runtime.npc.moveTo(player.getLocation().clone());
+  wanderFrom(runtime.npc, runtime.house, player.getLocation());
   ownerTalk(player, runtime, true);
 }
 /**
@@ -602,7 +701,9 @@ function greetGuests(player, runtime) {
   if (!present(player, runtime)) return;
   runtime.house.save.servant.greet = true;
   runtime.npc.setFollowing(null);
-  runtime.npc.moveTo(runtime.house.getEntryLocation());
+  const entry = runtime.house.getEntryLocation();
+  runtime.npc.moveTo(entry);
+  wanderFrom(runtime.npc, runtime.house, entry);
   persist(player);
 }
 function bankMenu(player, runtime) {
@@ -852,8 +953,17 @@ function guide(guest, runtime, outside) {
   if (guest.getPrivateArea() !== runtime.house || runtime.due !== undefined || runtime.guide || !runtime.npc || !runtime.house.owner
     || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner)) || runtime.house.save.servant?.cargo) return;
   runtime.guide = { guest, outside };
+  // A wander step resets the route, so the existing walk would not reach the owner.
+  runtime.npc.setScriptedMovement(true);
   guest.setFollowing(runtime.npc);
   guest.sendMessage("Follow me, please.");
+}
+function endGuide(runtime) {
+  const npc = runtime.npc;
+  runtime.guide = undefined;
+  if (!npc) return;
+  npc.setScriptedMovement(false);
+  wanderFrom(npc, runtime.house, npc.getLocation());
 }
 /** Back from an errand: the money bag pays a wage that is due, then the servant hands over what it brought. */
 function returnFromErrand(player, runtime) {
@@ -889,6 +999,7 @@ function processServant(player) {
     else {
       runtime.npc.getMovementQueue().reset();
       runtime.npc.moveTo(player.getLocation().clone());
+      wanderFrom(runtime.npc, runtime.house, player.getLocation());
       offerMeal(player, runtime, meal);
     }
   }
@@ -906,12 +1017,12 @@ function processServant(player) {
   if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
   if (runtime.guide && runtime.npc) {
     const { guest, outside } = runtime.guide;
-    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { runtime.guide = undefined; return; }
+    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { endGuide(runtime); return; }
     const target = outside ? runtime.house.getEntryLocation() : player.getLocation();
-    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); runtime.guide = undefined; return; }
+    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); endGuide(runtime); return; }
     if (runtime.npc.getLocation().getDistance(target) <= 1 && guest.getLocation().getDistance(runtime.npc.getLocation()) <= 2) {
       guest.setFollowing(null);
-      runtime.guide = undefined;
+      endGuide(runtime);
       if (outside) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save));
     } else if (cycle % 2 === 0 && runtime.npc.getLocation().getDistance(guest.getLocation()) < 6) PathFinder.calculateWalkRoute(runtime.npc, target.x, target.y);
   }
@@ -967,6 +1078,8 @@ function attachServants(api) {
   api.onItemOnNpc(itemOnServant);
   api.onItemAction("Demonic pacts demon butler scroll", { Read: readScroll });
   api.onPlayerLogin(login);
+  // "construction:stays-in-house" { itemId, stays }: cups and drinks that cannot be taken out of the house (Tea answers for the kettles, teapots and leaves).
+  api.onCustomEvent("construction:stays-in-house", (request) => { if (HOUSE_ITEMS.includes(request.itemId)) request.stays = true; });
 }
 
-Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });
+Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, afterHouseRebuild, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });

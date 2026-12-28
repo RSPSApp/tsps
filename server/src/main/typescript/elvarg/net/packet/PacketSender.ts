@@ -26,6 +26,7 @@ import {
   encodeNpcSpotAnimationSpecific,
   encodeNpcHeadIconSpecific,
   encodeChatMessage,
+  privateMessageFrom,
   type ChatStyle,
   encodeCollectionLogSnapshot,
   encodeContentData,
@@ -279,9 +280,10 @@ export class PacketSender {
     return this.sendSoundEffect(soundId, 1, delay, volume);
   }
 
+  /** A song or silence (147). Without `fades`, the session picks them from the song before it. */
   sendSong(id: number, fades?: SongFades): this {
     const session = this.player.getSession();
-    if (session.sendClientPacket(encodePlaySong(id, fades))) {
+    if (session.sendClientPacket(encodePlaySong(id, fades ?? session.songFades?.(id)))) {
       session.noteSongSent?.(id);
       const { PluginManager } = require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager");
       PluginManager.emitCustomEvent("audio:play-song", { player: this.player, trackId: id });
@@ -290,14 +292,20 @@ export class PacketSender {
   }
 
   /**
-   * A jingle. Live sends the current track with zero fades on the same tick first (every one of the
-   * 1,584 jingles in rsprox revs 236-239), and the client resumes that track when the jingle ends.
+   * A jingle. Live sends silence (147) with zero fades on the same tick first, and the song again later
+   * (rsprox 235/04294 ticks 17595 and 17602). By default ours differs: the session's current track with
+   * zero fades goes first, and the client resumes it when the jingle ends.
+   * `silenceFirst` is live's order for a player on area music: silence, the jingle, and the area's track
+   * again with this tick's flush. In the other music modes nothing would restart the track, so the
+   * default is kept.
    * `delay` is the old 24-bit length field, which the client no longer reads.
    */
-  sendJingle(id: number, delay = 0): this {
+  sendJingle(id: number, delay = 0, { silenceFirst = false }: { silenceFirst?: boolean } = {}): this {
     const session = this.player.getSession();
-    const track = session.getCurrentMusicTrack?.() ?? -1;
-    if (track >= 0) session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES));
+    if (!silenceFirst || !session.silenceForJingle?.()) {
+      const track = session.getCurrentMusicTrack?.() ?? -1;
+      if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
+    }
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;
   }
@@ -858,7 +866,7 @@ export class PacketSender {
   sendPrivateMessage(target: any, message: Uint8Array, size: number): this {
     const text = Misc.ucFirst(Misc.textUnpack(Array.from(message), size).toLowerCase());
     this.player.getSession().sendClientPacket(encodeChatMessage(
-      "private_in", text, target?.getDisplayName?.() ?? "", "", target?.getIndex?.() ?? 0
+      "private_in", text, privateMessageFrom(target), "", target?.getIndex?.() ?? 0
     ));
     return this;
   }
@@ -1323,12 +1331,12 @@ export class PacketSender {
     return this;
   }
 
-  /** Plays a graphic on a world tile for everyone in this player's instance who can see it. */
-  sendGlobalGraphic(graphic: Graphic, location: Location): this {
+  /** Plays a graphic on a world tile for everyone in this player's instance within `distance` tiles of it. */
+  sendGlobalGraphic(graphic: Graphic, location: Location, distance = 15): this {
     if (!graphic || !location) return this;
     const area = this.player.getPrivateArea();
     World.forEachNetworkPlayer((viewer) => {
-      if (viewer.getPrivateArea() !== area || !location.isViewableFrom(viewer.getLocation())) return;
+      if (viewer.getPrivateArea() !== area || !location.isViewableFromWithin(viewer.getLocation(), distance)) return;
       viewer.getPacketSender().sendGraphic(graphic, location);
     });
     return this;

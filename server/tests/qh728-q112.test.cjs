@@ -7,6 +7,7 @@ const { test, before } = require('node:test');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
+const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
@@ -129,7 +130,7 @@ function makePlayer(options = {}) {
     getFreeSlots: () => (full ? 0 : 28 - [...items.values()].filter(amount => amount > 0).length),
     isFull: () => full || inventory.getFreeSlots() <= 0,
     full: () => messages.push("You don't have enough inventory space."),
-    get: () => null,
+    get: slot => inventory.getItems()[slot],
     getItems: () => {
       const slots = Array.from({ length: 28 }, () => new core.Item(-1, 0));
       let slot = 0;
@@ -582,7 +583,8 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   search(OBJ.PESTLE);
 
   const itemOnObject = (itemId, objectId, definition) => {
-    const event = { player: p, itemId, objectId, definition, handled: false };
+    const itemSlot = p.getInventory().getItems().findIndex(item => item.getId() === itemId);
+    const event = { player: p, itemId, itemSlot, objectId, definition, handled: false };
     h.itemOnObject.forEach(handler => handler(event));
     assert.equal(event.handled, true);
   };
@@ -597,11 +599,17 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   combine(ITEM.HERB, ITEM.VIAL_OF_WATER);
   combine(ITEM.PESTLE, ITEM.MEAT);
   combine(ITEM.CRUSHED_MEAT, ITEM.UNFINISHED_POTION);
+  const doorDialogue = new DialogueManager(p);
+  const previousManager = p.getDialogueManager;
+  p.getDialogueManager = () => doorDialogue;
   itemOnObject(ITEM.POTION, OBJ.DOOR);
+  assert.equal(lastWire(), 81);
+  doorDialogue.advance(); // Continue past the inscription. The harness accepts Yes.
+  p.getDialogueManager = previousManager;
   assert.equal(p.items.get(ITEM.POTION) ?? 0, 0, 'first potion is consumed on the door');
   assert.equal(lastWire(), 82, 'the first potion check immediately moves the wire to blood ingredients');
 
-  search(OBJ.VIAL);
+  assert.equal(p.items.get(ITEM.VIAL), 1, 'the failed pour supplies the empty vial for Safalaan');
   assert.equal(h.variant(NPC.SAFALAAN, near(3594, 9674)), 'the-myth-of-serafina-talking-to-safalaan-again-after-using-the-potion-on-the-door');
   h.emit('npc-dialogue:action', action(p, BLOOD_VIAL_ACTION, 'receive', NPC.SAFALAAN));
   assert.equal(p.items.get(ITEM.VIAL_OF_BLOOD), 1, 'Safalaan fills the vial with blood');
@@ -613,6 +621,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   combine(ITEM.CRUSHED_MEAT, ITEM.UNFINISHED_BLOOD);
   itemOnObject(ITEM.BLOOD_POTION, OBJ.DOOR);
   assert.equal(p.items.get(ITEM.BLOOD_POTION) ?? 0, 0, 'blood potion is consumed on the door');
+  assert.equal(p.items.get(ITEM.VIAL), 1, 'the successful pour also returns an empty vial');
   assert.equal(lastWire(), 85, 'opening the door immediately moves the wire to the notes step');
 
   h.emit('npc-dialogue:action', action(p, NOTES_ACTION, 'message', NPC.SAFALAAN));
@@ -973,6 +982,9 @@ test('the wire keeps the cache-gated rubble, mercenaries and Kael reachable', ()
   assert.equal(CacheDefinitions.getNpc(8319).transforms[sent[2]], 8231, 'Kael is visible after a Ranis death');
 });
 
+// The runner names the question a choice answers; Vertida's purchase is told by it.
+const FLAIL_PROMPT = 'Buy an Ivandis Flail for 20,000 coins?';
+
 test('Vertida sells another flail mid-quest, through the purchase prompt, and after completion', () => {
   const mid = harness();
   const p = makePlayer();
@@ -983,13 +995,48 @@ test('Vertida sells another flail mid-quest, through the purchase prompt, and af
   mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'I need another flail.', handled: false });
   assert.equal(p.items.get(ITEM.FLAIL) ?? 0, 0, 'asking does not buy it before the prompt');
   assert.equal(p.items.get(ITEM.COINS), 20000);
-  mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'No.', handled: false });
-  mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', handled: false });
+  mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'No.', prompt: FLAIL_PROMPT, handled: false });
+  mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
   assert.equal(p.items.get(ITEM.FLAIL) ?? 0, 0, 'a cancelled prompt cannot grant the flail later');
   mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'I need another flail.', handled: false });
-  mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', handled: false });
-  assert.equal(p.items.get(ITEM.FLAIL), 1, 'the canonical purchase prompt grants the flail');
-  assert.equal(p.items.get(ITEM.COINS), 0, '20,000 coins are taken');
+  mid.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
+  // rsprox 1637 tick 2450 (Yes) moves nothing; the flail and the coins arrive with the box at tick 2452.
+  assert.equal(p.items.get(ITEM.FLAIL) ?? 0, 0, 'Yes alone does not hand the flail over');
+  assert.equal(p.items.get(ITEM.COINS), 20000, 'Yes alone does not take the coins');
+  assert.deepEqual(p.messages.filter(text => /flail/i.test(text)), [], 'no made-up chat line');
+  // Tick 2451: the player's "I'll take it.", then Vertida's item box. The recording ends with the box open,
+  // so the Wiki's line follows it, and `end` keeps the Wiki's full-inventory refusal out.
+  const line = { player: p, npcId: NPC.VERTIDA, text: "Sounds good to me. I'll take it." };
+  mid.emit('npc-dialogue:line', line);
+  assert.deepEqual(line.steps, [
+    { type: 'message', id: 'taste-of-hope:flail-bought', text: 'Vertida gives you an Ivandis Flail.' },
+    { type: 'line', speaker: 'Vertida Sefalatis', text: 'Here you go. Put it to good use', speaker_ids: [8220, 8221, 8222, 8223] },
+    { type: 'end' },
+  ]);
+  const box = { player: p, npcId: NPC.VERTIDA, kind: 'message', stepId: 'taste-of-hope:flail-bought' };
+  mid.emit('npc-dialogue:action', box);
+  assert.deepEqual(box.box, { items: [ITEM.FLAIL] });
+  assert.equal(box.text, 'Vertida gives you an Ivandis Flail.');
+  assert.equal(p.items.get(ITEM.FLAIL), 1, 'the box hands the flail over');
+  assert.equal(p.items.get(ITEM.COINS), 0, 'the box takes the 20,000 coins');
+
+  // Coins gone between Yes and the box: nothing changes hands and the talk closes without the box.
+  const gone = harness();
+  const goner = makePlayer();
+  gone.player = goner;
+  gone.quest.setStage(goner, 135);
+  goner.items.set(ITEM.COINS, 20000);
+  gone.emit('npc-dialogue:choice', { player: goner, npcId: NPC.VERTIDA, option: 'I need another flail.', handled: false });
+  gone.emit('npc-dialogue:choice', { player: goner, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
+  goner.items.set(ITEM.COINS, 19999);
+  const goneLine = { player: goner, npcId: NPC.VERTIDA, text: "Sounds good to me. I'll take it." };
+  gone.emit('npc-dialogue:line', goneLine);
+  const goneBox = { player: goner, npcId: NPC.VERTIDA, kind: 'message', stepId: 'taste-of-hope:flail-bought' };
+  gone.emit('npc-dialogue:action', goneBox);
+  assert.equal(goneBox.end, true, 'no box without the coins');
+  assert.equal(goneBox.box, undefined);
+  assert.equal(goner.items.get(ITEM.FLAIL) ?? 0, 0);
+  assert.equal(goner.items.get(ITEM.COINS), 19999);
 
   const full = harness();
   const fullPlayer = makePlayer();
@@ -998,7 +1045,7 @@ test('Vertida sells another flail mid-quest, through the purchase prompt, and af
   fullPlayer.items.set(ITEM.COINS, 20000);
   fullPlayer.setFull(true);
   full.emit('npc-dialogue:choice', { player: fullPlayer, npcId: NPC.VERTIDA, option: 'I need another flail.', handled: false });
-  full.emit('npc-dialogue:choice', { player: fullPlayer, npcId: NPC.VERTIDA, option: 'Yes.', handled: false });
+  full.emit('npc-dialogue:choice', { player: fullPlayer, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
   assert.equal(fullPlayer.items.get(ITEM.FLAIL) ?? 0, 0, 'a full bag cannot buy the flail');
   assert.equal(fullPlayer.items.get(ITEM.COINS), 20000, 'coins are not taken on a full bag');
   assert.ok(fullPlayer.messages.some(text => text.includes('inventory space')));
@@ -1010,7 +1057,9 @@ test('Vertida sells another flail mid-quest, through the purchase prompt, and af
   postPlayer.items.set(ITEM.COINS, 20000);
   assert.equal(post.variant(NPC.VERTIDA, near(3599, 9611)), 'finishing-up-talking-to-vertida');
   post.emit('npc-dialogue:choice', { player: postPlayer, npcId: NPC.VERTIDA, option: 'I need another flail', handled: false });
-  post.emit('npc-dialogue:choice', { player: postPlayer, npcId: NPC.VERTIDA, option: 'Yes.', handled: false });
+  post.emit('npc-dialogue:choice', { player: postPlayer, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
+  post.emit('npc-dialogue:line', { player: postPlayer, npcId: NPC.VERTIDA, text: "Sounds good to me. I'll take it." });
+  post.emit('npc-dialogue:action', { player: postPlayer, npcId: NPC.VERTIDA, kind: 'message', stepId: 'taste-of-hope:flail-bought' });
   assert.equal(postPlayer.items.get(ITEM.FLAIL), 1, 'the post-quest no-period option also works');
 });
 
@@ -1181,7 +1230,9 @@ test('the completed Taste reclaim is reachable while Sins owns the old-base Vert
   assert.equal(talk.variant, 'finishing-up-talking-to-vertida', 'the canonical Taste reclaim page answers');
 
   h.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'I need another flail', handled: false });
-  h.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', handled: false });
+  h.emit('npc-dialogue:choice', { player: p, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
+  h.emit('npc-dialogue:line', { player: p, npcId: NPC.VERTIDA, text: "Sounds good to me. I'll take it." });
+  h.emit('npc-dialogue:action', { player: p, npcId: NPC.VERTIDA, kind: 'message', stepId: 'taste-of-hope:flail-bought' });
   assert.equal(p.items.get(ITEM.FLAIL), 1, 'the reclaim buys the flail back');
   assert.equal(p.items.get(ITEM.COINS), 0, '20,000 coins are taken');
 });

@@ -311,6 +311,15 @@ const SCRIPTED = new Map([
       r7VTts: { pay: 15, give: [["IRON_SICKLE", 1]], poor: GUNNHILD_POOR },
     },
   }],
+  // Slepe: an old piece of parchment. Before Sins of the Father his talk asks whether the player has it; after the
+  // start the page hands it over without asking (Wiki: Transcript:Hameln the Jester, whose box pictures the scroll).
+  ["Hameln the Jester", {
+    conditions: { LqJ06a: (p) => !owns(p, "BURIED_ALIVE"), mIXC5M: (p) => owns(p, "BURIED_ALIVE") },
+    steps: {
+      "1BHTx8": { give: [["BURIED_ALIVE", 1]], box: ["BURIED_ALIVE"] },
+      MWkNHo: { give: [["BURIED_ALIVE", 1]], box: ["BURIED_ALIVE"] },
+    },
+  }],
   // The coal trucks: free, as many as asked for (Wiki: Stankers, Poison chalice).
   ["Stankers", { conditions: {}, steps: { "DaUoz-": { give: [["POISON_CHALICE", 1]] } } }],
   // Barrows: one of his talks (Wiki: Crumbling tome, 1/4). The box is the one he gives the same book with in

@@ -14,7 +14,7 @@ const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY()
 
 before(async () => {
   h.key = "the_blood_moon_rises";
-  await h.setup([[3161, 7710], [2633, 7827], [2527, 7838], [2559, 7820], [3168, 7857]], { definitions: true });
+  await h.setup([[3161, 7710], [2633, 7827], [2527, 7838], [2559, 7820], [3168, 7857], [3169, 7711], [3591, 3358]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -41,6 +41,45 @@ test("after the quest the portal leads to Vampyrium, tick for tick as recorded",
   await f.connection.dispatch([{ type: "move", worldX: 2527, worldY: 7835, modifierFlags: 0, run: false }]);
   h.ticks(f, 4);
   assert.notEqual(at(f), LANDING, "they can walk");
+});
+
+const click = (f, id, x, y) => h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
+const minimap = (f, start) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === MINIMAP).map((c) => [c.tick - start, c.args[1]]);
+
+test("after the quest the portal in the courtyard leads back to the castle's lobby", async (t) => {
+  const f = h.actor(t, { at: [2527, 7838, 0], stage: 110 });
+  h.ticks(f, 3);
+  await click(f, 61223, 2526, 7837);
+  h.ticks(f, 5);
+  assert.equal(at(f), LOBBY.join());
+  assert.equal(f.calls.filter((c) => c.name === "sendSubInterface" && c.args[1] === SWIRL).length, 1);
+  await f.connection.dispatch([{ type: "move", worldX: 3165, worldY: 7711, modifierFlags: 0, run: false }]);
+  h.ticks(f, 4);
+  assert.notEqual(at(f), LOBBY.join(), "they can walk");
+});
+
+// rsprox 4269: the front door at tick 60 and the gates at tick 91, by a player who had finished the quest.
+test("after the quest the castle's gates in Darkmeyer and its front door lead to each other, as recorded", async (t) => {
+  const FADE = 174;
+  for (const [from, id, x, y, to, back] of [
+    [[3591, 3358, 0], 39312, 3590, 3356, "3169,7711,0", 1],
+    [[3169, 7711, 0], 61211, 3170, 7710, "3591,3358,0", 2],
+  ]) {
+    const f = h.actor(t, { at: from, stage: 110 });
+    h.ticks(f, 3);
+    await click(f, id, x, y);
+    for (let tick = 0; tick < 12 && at(f) !== to; tick++) h.tick(f);
+    assert.equal(at(f), to, String(id));
+    h.ticks(f, 6);
+    const start = f.calls.find((c) => c.name === "sendSubInterface" && c.args[1] === FADE)?.tick;
+    assert.deepEqual(minimap(f, start), [[1, 2], [2 + back, 0]], `${id}: the minimap goes a tick after the fade starts`);
+
+    const during = h.actor(t, { at: from, stage: 50 });
+    h.ticks(during, 3);
+    await click(during, id, x, y);
+    h.ticks(during, 8);
+    assert.equal(at(during), from.join(), `${id}: until the quest is done the way is the quest's`);
+  }
 });
 
 test("a player who left the Blood Hunt comes back to the group", async (t) => {

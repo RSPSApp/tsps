@@ -1171,3 +1171,39 @@ test('Kojo\'s watch with a full pack: no box and no watch (ours, unrecorded)', a
   assert.equal(f.amount(I().WATCH), 0);
   assert.ok(f.messages(from).some((m) => /enough (inventory )?space/i.test(String(m))), 'the full-pack message');
 });
+
+test('the trough consumes the selected rat poison after walking to it (11414-11424)', async (t) => {
+  const f = fixture(t, [2587, 9655, 0]);
+  started(f, 4);
+  const inv = f.p.getInventory();
+  for (const slot of [0, 4]) inv.setItem(slot, new core.Item(I().RAT_POISON, 1));
+  await f.send({ type: 'item_on_object', itemId: I().RAT_POISON, slot: 4, widgetId: 149 << 16,
+    objectId: locId('ctfoodtrough'), x: 2586, y: 9654 });
+  f.step(3);
+  assert.deepEqual([inv.get(0).getId(), inv.get(4).getId()], [I().RAT_POISON, -1]);
+});
+
+for (const choice of ['bucket', 'jug', 'removed jug', 'replaced jug']) {
+  test(`black cog: water from the chosen container only (${choice})`, async (t) => {
+    spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    const inv = f.p.getInventory();
+    const itemId = choice === 'bucket' ? I().BUCKET_OF_WATER : I().JUG_OF_WATER;
+    inv.setItem(0, new core.Item(I().BUCKET_OF_WATER, 1));
+    inv.setItem(5, new core.Item(itemId, 1));
+    await f.send({ type: 'item_on_ground', itemId, slot: 5, widgetId: 149 << 16,
+      groundItemId: I().BLACK_COG, x: 2613, y: 9639 });
+    f.step(2);
+    assert.match(f.read()?.[2] ?? '', /pour water/);
+    assert.equal(inv.get(5).getId(), itemId);
+    if (choice === 'removed jug') inv.deleteAtSlot(5, 1);
+    if (choice === 'replaced jug') inv.setItem(5, new core.Item(itemId, 1));
+    await f.cont();
+    f.step(2);
+    assert.equal(inv.get(0).getId(), I().BUCKET_OF_WATER);
+    const expected = { bucket: I().BUCKET, jug: I().JUG, 'removed jug': -1, 'replaced jug': I().JUG_OF_WATER };
+    assert.equal(inv.get(5).getId(), expected[choice]);
+    assert.equal(f.amount(I().BLACK_COG), choice === 'bucket' || choice === 'jug' ? 1 : 0);
+  });
+}

@@ -360,11 +360,6 @@
     "If the player has items in Arno's Item Retrieval Service": 1
    }
   },
-  "Artur Hosidius": {
-   "scene": {
-    "If the player has lost Lunch by the Lancalliums:": 1
-   }
-  },
   "Assistant Marrow": {
    "items": {
     "If the player does not have the required logs": 1
@@ -1897,14 +1892,6 @@
     "If the player has a follower:": 1
    }
   },
-  "Forgettable Tale...": {
-   "items": {
-    "With 2 gp:": 1,
-    "With 20 gp:": 1,
-    "Without 2 gp:": 1,
-    "Without 20 gp:": 1
-   }
-  },
   "Fossegrimen": {
    "scene": {
     "If the player does not have an unenchanted lyre:": 1,
@@ -2406,12 +2393,6 @@
     "If The Fremennik Trials has been completed:": 1,
     "If The Fremennik Trials hasn't been completed:": 1,
     "If you've lost the bearhead": 1
-   }
-  },
-  "Hameln the Jester": {
-   "items": {
-    "If the player doesn't have the parchment:": 1,
-    "If the player has the parchment:": 1
    }
   },
   "Harminia": {
@@ -4709,10 +4690,8 @@
     "If the player has not bought loot keys access yet:": 1,
     "If valuables were set to be dropped on the floor:": 1,
     "If valuables were set to be sent to loot keys:": 1,
-    "With 1 million coins in the inventory:": 1,
     "With at least one player kill in the wilderness:": 1,
-    "With no player kills in the wilderness:": 1,
-    "Without 1 million coins in the inventory:": 1
+    "With no player kills in the wilderness:": 1
    }
   },
   "Sleve McDichael": {
@@ -5595,12 +5574,6 @@
    "scene": {
     "If the player does not have the supplies:": 5,
     "If the player has the supplies:": 5
-   }
-  },
-  "Wolfbone": {
-   "refused": {
-    "If the player does not have the Weiss fire notes:": 1,
-    "If the player has a copy of the Weiss fire notes:": 1
    }
   },
   "Woman (East Ardougne)": {

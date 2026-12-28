@@ -5,6 +5,7 @@ const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
@@ -179,15 +180,58 @@ test('Getting Ahead stage selection is read-only; recorded judgement lines advan
 });
 
 test('Getting Ahead confirms and revalidates crafting, preserves tools, shows captured models and animations',()=>{
-  const h=harness('GettingAhead'),p=player();h.quest.setStage(p,18);p.items.set(I.SOFT_CLAY,1);p.items.set(I.KNIFE,1);const use=(a,b)=>h.hooks.onItemOnItem[0]({player:p,usedItemId:a,usedWithItemId:b});
-  use(I.SOFT_CLAY,I.KNIFE);assert.equal(p.items.get(I.SOFT_CLAY),1);h.choose(p,'No.');assert.equal(h.quest.getStage(p),18);
-  use(I.SOFT_CLAY,I.KNIFE);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),20);assert.equal(p.items.get(I.CLAY_HEAD),1);assert.equal(p.items.get(I.KNIFE),1);assert.ok(p.animations.includes(8838));assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===25148));
-  h.quest.setStage(p,22);p.items.set(I.BEAR_FUR,1);p.items.set(I.NEEDLE,1);p.items.set(I.THREAD,1);use(I.CLAY_HEAD,I.BEAR_FUR);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),24);assert.equal(p.items.get(I.THREAD),1);assert.equal(p.items.get(I.NEEDLE),1);
-  h.quest.setStage(p,26);p.items.set(I.RED_DYE,1);use(I.FUR_HEAD,I.RED_DYE);p.items.set(I.RED_DYE,0);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),26);
+  const h = harness('GettingAhead'), p = player();
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  h.quest.setStage(p, 18);
+  inventory.adds(I.SOFT_CLAY, 1);
+  inventory.adds(I.KNIFE, 1);
+  const use = (a, b) => h.hooks.onItemOnItem[0]({
+    player: p, usedItemId: a, usedWithItemId: b,
+    usedItemSlot: inventory.getSlotForItemId(a), usedWithItemSlot: inventory.getSlotForItemId(b),
+  });
+  use(I.SOFT_CLAY,I.KNIFE);
+  assert.equal(inventory.getAmount(I.SOFT_CLAY),1);
+  h.choose(p,'No.');
+  assert.equal(h.quest.getStage(p),18);
+
+  use(I.SOFT_CLAY,I.KNIFE);
+  h.choose(p,'Yes.');
+  assert.equal(h.quest.getStage(p),20);
+  assert.equal(inventory.getAmount(I.CLAY_HEAD),1);
+  assert.equal(inventory.getAmount(I.KNIFE),1);
+  assert.ok(p.animations.includes(8838));
+  assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===25148));
+
+  h.quest.setStage(p,22);
+  inventory.adds(I.BEAR_FUR,1);
+  inventory.adds(I.NEEDLE,1);
+  inventory.adds(I.THREAD,1);
+  use(I.CLAY_HEAD,I.BEAR_FUR);
+  h.choose(p,'Yes.');
+  assert.equal(h.quest.getStage(p),24);
+  assert.equal(inventory.getAmount(I.THREAD),1);
+  assert.equal(inventory.getAmount(I.NEEDLE),1);
+
+  h.quest.setStage(p,26);
+  inventory.adds(I.RED_DYE,1);
+  use(I.FUR_HEAD,I.RED_DYE);
+  inventory.deleteNumber(I.RED_DYE,1);
+  h.choose(p,'Yes.');
+  assert.equal(h.quest.getStage(p),26);
+  assert.equal(inventory.getAmount(I.FUR_HEAD), 1);
+  assert.equal(inventory.getAmount(I.BLOODY_HEAD), 0);
 });
 
 test('Getting Ahead overnight flour fade advances at2 ticks and waits for Continue after4 ticks; cave beast belongs to its player',()=>{
-  const h=harness('GettingAhead'),p=player();h.quest.setStage(p,4);p.items.set(I.POT_OF_FLOUR,1);h.hooks.onItemOnObject[0]({player:p,itemId:I.POT_OF_FLOUR,objectId:40427});assert.equal(h.quest.getStage(p),8);assert.equal(p.items.get(I.POT),1);
+  const h = harness('GettingAhead'), p = player();
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  h.quest.setStage(p, 4);
+  inventory.adds(I.POT_OF_FLOUR, 1);
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.POT_OF_FLOUR, itemSlot: inventory.getSlotForItemId(I.POT_OF_FLOUR), objectId: 40427 });
+  assert.equal(h.quest.getStage(p), 8);
+  assert.equal(inventory.getAmount(I.POT), 1);
   h.continueUntil(p,()=>p.text.includes('There we go'));p.manager.advance();assert.equal(p.blocked,true);h.tick(1);assert.equal(h.quest.getStage(p),8);h.tick(1);assert.equal(h.quest.getStage(p),10);h.tick(2);assert.match(p.text,/You head off/);h.tick(3);assert.match(p.text,/You head off/);p.manager.advance();assert.match(p.text,/Looks like the beast/);assert.equal(p.blocked,false);
   h.clicks.get(core.ObjectIdentifiers.CAVE_55)({player:p,objectId:core.ObjectIdentifiers.CAVE_55,location:{x:1211,y:3646}});h.choose(p,'Yes.');h.tick(2);assert.equal(h.quest.getStage(p),12);const beast=h.npcs.find(npc=>npc.id===N.HEADLESS_BEAST_2);assert.equal(beast.owner,p);assert.equal(beast.ownerOnly,true);
   const stranger=player();h.quest.setStage(stranger,12);h.hooks.onNpcDeathAnimation.forEach(fn=>fn({npc:beast,npcId:beast.id}));assert.equal(h.quest.getStage(p),12);h.tick(1);assert.equal(h.quest.getStage(stranger),12);assert.equal(h.quest.getStage(p),14);

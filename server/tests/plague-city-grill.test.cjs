@@ -58,9 +58,9 @@ function actor(t, stage, [x, y], { items = [], checked = false } = {}) {
   return f;
 }
 const click = (f, { id, x, y } = GRILL) => f.connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
-const useRope = (f) => f.connection.dispatch([{
+const useRope = (f, slot = Math.max(0, f.player.getInventory().getSlotForItemId(I.ROPE))) => f.connection.dispatch([{
   type: "item_on_object", objectId: GRILL.id, x: GRILL.x, y: GRILL.y, itemId: I.ROPE,
-  slot: Math.max(0, f.player.getInventory().getSlotForItemId(I.ROPE)), widgetId: 149 << 16 }]);
+  slot, widgetId: 149 << 16 }]);
 const played = (f, id) => f.animations.filter((a) => a.id === id).map((a) => a.tick);
 const boxes = (f, words) => f.calls.filter((c) => c.name === "sendString" && words.test(String(c.args[0]))).map((c) => c.tick);
 const varbit = (f, id, value) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id && c.args[1] === value).map((c) => c.tick);
@@ -95,6 +95,38 @@ test("the rope: a tile back, the tie a tick later, the rope at the grill and its
     assert.deepEqual([varbit(f, PIPE, 1), boxes(f, ROPE_BOX)], [[tie + 1], [tie + 1]]);
     assert.equal(f.player.getInventory().getAmount(I.ROPE), 0);
   }
+});
+
+// ff5de9ca t709-712: slot 3 clears with stage 9, before the box. Add an earlier spare.
+test("the grill takes the selected rope when the knot is tied", async t => {
+  const f = actor(t, 8, AT_GRILL, { items: [I.ROPE, I.LOGS, I.LOGS, I.ROPE], checked: true });
+  const inv = f.player.getInventory();
+  await useRope(f, 3);
+  tick(f, 2);
+  assert.equal(inv.getAmount(I.ROPE), 2);
+  tick(f);
+  assert.equal(h.stage(f), 9);
+  assert.equal(inv.get(3).getId(), -1);
+  assert.equal(inv.get(0).getId(), I.ROPE);
+  tick(f);
+  assert.deepEqual(boxes(f, ROPE_BOX), [f.tick]);
+});
+
+test("moving the selected rope during the step back cancels the knot without taking a spare", async t => {
+  const f = actor(t, 8, AT_GRILL, { items: [I.ROPE, I.LOGS, I.LOGS, I.ROPE], checked: true });
+  const inv = f.player.getInventory();
+  await useRope(f, 3);
+  tick(f, 2);
+  inv.swap(3, 1);
+  tick(f, 4);
+  assert.deepEqual([h.stage(f), played(f, TIE), boxes(f, ROPE_BOX)], [8, [], []]);
+  assert.equal(inv.getAmount(I.ROPE), 2);
+  assert.equal(inv.get(3).getId(), I.LOGS);
+  await useRope(f, 1);
+  tick(f, 8);
+  assert.equal(h.stage(f), 9);
+  assert.equal(inv.get(0).getId(), I.ROPE);
+  assert.equal(inv.get(1).getId(), -1);
 });
 
 test("a second click with the rope ties one", async (t) => {

@@ -464,8 +464,11 @@ module.exports = function registerLostCityQuest(api) {
       return;
     }
     // RSProx 105426/106212: same-tick swap, no animation, no XP.
-    player.getInventory().deleteNumber(DRAMEN_BRANCH_ITEM_ID, 1);
-    player.getInventory().adds(DRAMEN_STAFF_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    const branchSlot = event.usedItemId === DRAMEN_BRANCH_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot;
+    if (inventory.get(branchSlot)?.getId() !== DRAMEN_BRANCH_ITEM_ID) return;
+    inventory.deleteAtSlot(branchSlot, 1);
+    inventory.adds(DRAMEN_STAFF_ITEM_ID, 1);
     if (quest.getStage(player) === STAGE_TREE_CHOPPED) quest.setStage(player, STAGE_STAFF_MADE);
     player.sendMessage("You carve the branch into a staff.");
     event.handled = true;

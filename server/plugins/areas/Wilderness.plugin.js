@@ -94,8 +94,8 @@ let pluginApi = null;
 
 /**
  * The world flags the client caches in map_flags_cached: this world's PvP bit, plus whatever other
- * plugins add through "world:map-flags" { player, flags } (LeagueMode sets the league-world bit the
- * client's league checks read).
+ * plugins add through "world:map-flags" { player, flags } (LeagueMode and DeadmanMode set the world type
+ * bit the client's league and Deadman checks read).
  */
 function mapFlags(player) {
   const request = { player, flags: hasGlobalWorldTag("pvp") ? MAP_FLAGS_PVP_WORLD : 0 };
@@ -314,6 +314,7 @@ function syncSafeBadge(player, inSafeZone) {
   player.getPacketSender().sendInterfaceDisplayState(PVPW_SAFE_UID, !inSafeZone);
 }
 
+/** Sends inside_wilderness when it changes, then "wilderness:state" { player, inWilderness }, before the overlay is laid out. */
 function syncWildernessState(player, inWilderness) {
   const value = inWilderness ? 1 : 0;
   if (lastWildernessState.get(player) === value) {
@@ -321,6 +322,7 @@ function syncWildernessState(player, inWilderness) {
   }
   lastWildernessState.set(player, value);
   player.getPacketSender().sendVarbit(VARBIT_IN_WILDERNESS, value);
+  pluginApi?.emitCustomEvent("wilderness:state", { player, inWilderness });
 }
 
 function syncPvpLayout(player, facts, force = false) {

@@ -235,7 +235,7 @@ function menuCorrection(transports, correction, seen, validTile) {
       || ![menu, newMenu].every((value) => typeof value === "string" && value.trim()) || !Number.isInteger(id) || newMenu === menu) {
     throw new Error("Malformed transport correction");
   }
-  const selection = JSON.stringify([table, from, to, menu, id]);
+  const selection = JSON.stringify(["menu", table, from, to, menu, id]);
   if (seen.has(selection)) throw new Error("Duplicate transport correction");
   seen.add(selection);
   const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
@@ -302,6 +302,11 @@ function varpCorrection(transports, correction, seen) {
   const matches = (transports[table] || []).filter((row) => row[COLUMNS.indexOf("menu")] === menu);
   if (matches.length !== rows) throw new Error(`Transport correction requires exactly ${rows} rows; found ${matches.length}`);
   if (matches.some((row) => row[COLUMNS.indexOf("varps")] !== expectedVarps)) throw new Error("Stale transport correction: expected varps differs");
+  for (const row of matches) {
+    const rowSelection = JSON.stringify(["varps", table, row[0], row[1], row[2], row[3]]);
+    if (seen.has(rowSelection)) throw new Error("Duplicate transport correction");
+    seen.add(rowSelection);
+  }
   return matches.map((row) => [row, COLUMNS.indexOf("varps"), varps]);
 }
 
@@ -319,7 +324,7 @@ function removedRows(transports, correction, seen, validTile) {
       || typeof removed !== "string" || !removed.trim()) {
     throw new Error("Malformed transport correction");
   }
-  const selection = JSON.stringify([table, from, to, menu, id]);
+  const selection = JSON.stringify(["removed", table, from, to, menu, id]);
   if (seen.has(selection)) throw new Error("Duplicate transport correction");
   seen.add(selection);
   const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
@@ -337,9 +342,11 @@ function stageCorrection(transports, correction, seen, validTile) {
       || typeof stage !== "string" || !VARBIT_NEEDS.test(stage)) {
     throw new Error("Malformed transport correction");
   }
-  const selection = JSON.stringify([table, from, to, menu, id]);
-  if (seen.has(selection)) throw new Error("Duplicate transport correction");
-  seen.add(selection);
+  for (const field of ["quests", "varbits"]) {
+    const selection = JSON.stringify([field, table, from, to, menu, id]);
+    if (seen.has(selection)) throw new Error("Duplicate transport correction");
+    seen.add(selection);
+  }
   const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
   if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
   const quests = COLUMNS.indexOf("quests"), varbits = COLUMNS.indexOf("varbits");
@@ -354,7 +361,7 @@ function applyCorrections(transports, input, itemGroups = null) {
       || !Array.isArray(input.corrections) || !input.corrections.length) {
     throw new Error("Malformed transport correction input");
   }
-  // A row takes one move and at most one other correction (ticks, quest, items or varbits); moves also may not share a target.
+  // A row takes one move, one menu change and one correction of each other field (ticks, quest, items, varbits or varps); a removal takes no other correction, and moves may not share a target.
   const seen = new Set();
   const moved = new Set();
   const targets = new Set();
@@ -393,16 +400,19 @@ function applyCorrections(transports, input, itemGroups = null) {
     // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
     // for the pass (bought from Shantay on the way), but the gate itself takes only a pass.
     // Varbits and varps: a need the source leaves out, like having joined the order whose ladder it is, or the stage of a
-    // quest from which the way is open.
+    // quest from which the way is open. A way the source states more than once (paid before a quest, free after it) is
+    // corrected on the one row with the expected varbits: `rows` says how many there are.
     const duration = Object.hasOwn(correction, "ticks");
     const items = Object.hasOwn(correction, "items");
     const varbits = Object.hasOwn(correction, "varbits");
     const varps = Object.hasOwn(correction, "varps");
+    const several = varbits && Object.hasOwn(correction, "rows"), rows = several ? correction.rows : 1;
     const field = duration ? "ticks" : items ? "items" : varbits ? "varbits" : varps ? "varps" : "quests";
     const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"]
       : varbits ? ["expectedVarbits", "varbits"] : varps ? ["expectedVarps", "varps"] : ["expectedQuest", "quest"];
     const [expected, replacement] = keys.map((key) => correction[key]);
-    if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys])
+    if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys, ...(several ? ["rows"] : [])])
+        || (several && !(Number.isInteger(rows) && rows > 1))
         || !FILES.includes(`${correction.table}.tsv`)
         || !validTile(correction.from) || !validTile(correction.to)
         || typeof correction.menu !== "string" || !correction.menu.trim()
@@ -410,23 +420,26 @@ function applyCorrections(transports, input, itemGroups = null) {
         || (duration
           ? !Number.isInteger(expected) || expected < 1 || !Number.isInteger(replacement) || replacement < 1
           : !(expected === null || (typeof expected === "string" && expected.trim()))
-            || typeof replacement !== "string" || !replacement.trim()
+            // A quest's requirement may be cleared (null): the source asks for all of Regicide where the Arandar gate opens at its stage.
+            || !(field === "quests" && replacement === null) && (typeof replacement !== "string" || !replacement.trim())
             || ((varbits || varps) && !VARBIT_NEEDS.test(replacement)))
         || replacement === expected) {
       throw new Error("Malformed transport correction");
     }
     if (items && itemGroups) checkItems(replacement, itemGroups);
-    const selection = JSON.stringify([correction.table, correction.from, correction.to, correction.menu, correction.id]);
+    // A row takes one correction of each field: the Arandar gate's quest is cleared by one and its stage set as a varp by another.
+    const selection = JSON.stringify([field, correction.table, correction.from, correction.to, correction.menu, correction.id]);
     if (seen.has(selection)) throw new Error("Duplicate transport correction");
     seen.add(selection);
     const matches = (transports[correction.table] || []).filter((row) =>
       JSON.stringify(row.slice(0, 4)) === JSON.stringify([correction.from, correction.to, correction.menu, correction.id]));
-    if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
-    if ((matches[0][COLUMNS.indexOf(field)] ?? null) !== expected) {
-      throw new Error(`Stale transport correction: expected ${field} differs`);
-    }
-    updates.push([matches[0], COLUMNS.indexOf(field), replacement]);
+    if (matches.length !== rows) throw new Error(`Transport correction requires exactly ${several ? `${rows} matches` : "one match"}; found ${matches.length}`);
+    const wanted = matches.filter((row) => (row[COLUMNS.indexOf(field)] ?? null) === expected);
+    if (wanted.length !== 1) throw new Error(`Stale transport correction: expected ${field} differs`);
+    updates.push([wanted[0], COLUMNS.indexOf(field), replacement]);
   }
+  const removedSet = new Set(removed.map(([, row]) => row));
+  if (updates.some(([row]) => removedSet.has(row))) throw new Error("Duplicate transport correction");
   for (const [row, column, value] of updates) {
     while (row.length <= column) row.push(null);
     row[column] = value;

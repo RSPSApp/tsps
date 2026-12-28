@@ -15,6 +15,8 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PacketSender } = require("../dist/net/packet/PacketSender");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const TILE = [2860, 3542];
 const ELITE = [1, 2, 3, 4];
@@ -37,6 +39,10 @@ before(async () => {
   core.RegionManager.loadMapFiles(...TILE);
 });
 
+const LOOKS = [["jad", 4, "Elite"], ["verzik", 5, "Master"], ["zuk", 6, "Grandmaster"]];
+const LOOK_FORMS = ["slayer_helm", "slayer_helm_i", "sw_slayer_helm_i", "pvpa_slayer_helm_i"];
+const wearRefusal = (tier) => `You need to have completed the ${tier} tier of Combat Achievement rewards to use this item.`;
+const REVERTED = "As you were no longer eligible to wear your helm, it was reverted to its default state.";
 const objId = (name) => core.CacheDefinitions.getObjId(name);
 
 /** Every task up to `tier` done, and no other: its points and no more. */
@@ -205,7 +211,7 @@ test("anything else used on them, and a helmet with no look to offer, gets their
 /** Uses the helmet in the first slot on `npc` and continues to the menu of looks. */
 async function useToMenu(f, npc) {
   assert.equal(use(f, npc, 0), true);
-  assert.equal(npc.getInteractingMobile(), f.p, "he turns to the player");
+  assert.ok(npc.getInteractingMobile() === f.p, "he turns to the player");
   while (!core.MultiChatboxPrompt.getPending(f.p)) {
     assert.ok(f.p.getDialogueManager().getCurrent(), "he is talking");
     const group = f.p.getPacketSender().getChatboxGroupId();
@@ -267,6 +273,155 @@ test("a tier claimed but no longer reached gives no look", async (t) => {
   const lapsed = actor(t, GRANDMASTER, [I.SLAYER_HELMET], 3);
   use(lapsed, laidee, 0);
   assert.deepEqual((await play(lapsed, [])).said.map(({ text }) => text), [OTHER_ITEM]);
+});
+
+/** An actor able to wear a helmet, its messages, and one client packet sent and handled. */
+function wearer(t, claimed, items, reached) {
+  const f = actor(t, claimed, items, reached);
+  f.p.getSkillManager().setMaxLevels(core.Skill.DEFENCE, 10, false);
+  f.messages = [];
+  t.mock.method(f.p.getPacketSender(), "sendMessage", (text) => { f.messages.push(text); return f.p.getPacketSender(); });
+  f.send = async (packet) => { await f.connection.dispatch([packet]); f.connection.processTurnPackets(); };
+  f.wear = () => f.send({ type: "inventory_action", slot: 0, itemId: f.p.getInventory().getItems()[0].getId(), widgetId: 149 << 16, option: "Wear" });
+  f.head = () => f.p.getEquipment().getItems()[core.Equipment.HEAD_SLOT].getId();
+  return f;
+}
+const Messages = require("../plugins/player-sdk/client/write/Messages.PlayerSdk");
+
+test("Wear: every form of a look needs its tier's rewards claimed and its points still met", async (t) => {
+  for (const [colour, tier, name] of LOOKS) {
+    const upTo = GRANDMASTER.slice(0, tier), below = GRANDMASTER.slice(0, tier - 1);
+    for (const form of LOOK_FORMS) {
+      const helmet = objId(`${form}_${colour}`);
+      for (const [claimed, reached, wears] of [[upTo, tier, true], [upTo, tier - 1, false], [below, tier, false]]) {
+        const f = wearer(t, claimed, [helmet], reached);
+        await f.wear();
+        const what = `${form}_${colour}, claimed ${claimed.at(-1)}, reached ${reached}`;
+        assert.equal(f.head() === helmet, wears, what);
+        assert.deepEqual(carried(f), wears ? [] : [helmet], what);
+        assert.deepEqual(f.messages, wears ? [] : [wearRefusal(name)], what);
+      }
+    }
+  }
+});
+
+test("a tier lost while playing leaves the worn helmet on; once off, it goes back on when the points are met again", async (t) => {
+  const helmet = objId("slayer_helm_i_zuk");
+  const f = wearer(t, GRANDMASTER, [helmet]);
+  await f.wear();
+  const points = (tier) => { finish(f.p, tier); f.p.setAttribute("combat-achievements:claimed", GRANDMASTER); };
+  points(5);
+  assert.equal(f.head(), helmet, "still worn");
+  assert.equal(core.EquipPacketListener.unequip(f.p, core.Equipment.HEAD_SLOT), true);
+  await f.wear();
+  assert.equal(f.head(), -1);
+  assert.deepEqual(f.messages, [wearRefusal("Grandmaster")]);
+  points(6);
+  await f.wear();
+  assert.equal(f.head(), helmet);
+});
+
+/** The character `save` holds, let into the world as a login does it, and the messages it got. */
+function login(t, save, profile = "main") {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {}, flush() {} };
+  const messages = [];
+  const spy = t.mock.method(PacketSender.prototype, "sendMessage", function (text) { messages.push(text); return this; });
+  const connection = new ClientConnection(channel);
+  const username = `helmlogin${next++}`;
+  connection.pending = { username, credentialName: username, isNewLoginAccount: false, profile, passwordHash: "x", save, reconnect: false };
+  connection.enterWorld(0, 0);
+  spy.mock.restore();
+  const p = connection.player;
+  assert.ok(p, "the login let the character in");
+  p.setAttribute("bot-skip-persistence", true);
+  t.after(() => { core.World.getPlayers().remove(p); p.setRegistered(false); });
+  return { p, reverted: messages.filter((text) => text === REVERTED).length, head: p.getEquipment().getItems()[core.Equipment.HEAD_SLOT] };
+}
+const NMZ = "slayer-helmet:nmz-imbued";
+const wearing = (f, id) => f.p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(id, 1, { [NMZ]: true }));
+
+test("login: a worn helmet whose tier is lost turns into the one it was made from, told once; a held tier's stays", async (t) => {
+  for (const [colour, tier] of LOOKS) {
+    for (const form of LOOK_FORMS) {
+      for (const reached of [tier - 1, tier]) {
+        const look = objId(`${form}_${colour}`), lost = reached < tier, what = `${form}_${colour}, reached ${reached}`;
+        const f = actor(t, GRANDMASTER, [look], reached);
+        wearing(f, look);
+        const first = login(t, PlayerSave.fromPlayer(f.p));
+        const again = login(t, PlayerSave.fromPlayer(first.p));
+        for (const [when, seen, told] of [["first", first, lost ? 1 : 0], ["second", again, 0]]) {
+          assert.equal(seen.head.getId(), lost ? objId(form) : look, `${what}, ${when} login`);
+          assert.equal(seen.head.getMeta()?.[NMZ], true, `${what}, ${when} login: its mark`);
+          assert.equal(seen.reverted, told, `${what}, ${when} login: the message`);
+          assert.deepEqual(carried(seen), [look], `${what}, ${when} login: the one carried`);
+        }
+      }
+    }
+  }
+});
+
+test("login: League and Deadman characters too, and gear a minigame gives back as they log in", async (t) => {
+  const look = objId("slayer_helm_i_zuk");
+  for (const profile of ["league", "deadman"]) {
+    for (const [reached, id] of [[5, objId("slayer_helm_i")], [6, look]]) {
+      const f = actor(t, GRANDMASTER, [], reached);
+      f.p.setProfile(profile);
+      wearing(f, look);
+      const seen = login(t, PlayerSave.fromPlayer(f.p), profile);
+      assert.equal(seen.p.getProfile(), profile);
+      assert.equal(seen.head.getId(), id, `${profile}, reached ${reached}`);
+      assert.equal(seen.reverted, reached === 5 ? 1 : 0);
+    }
+  }
+  const f = actor(t, GRANDMASTER, [], 5);
+  wearing(f, look);
+  require("../plugins/minigames/lms/Stash.LastManStanding").save(f.p);
+  assert.equal(f.p.getEquipment().getItems()[core.Equipment.HEAD_SLOT].getId(), -1, "put aside for the game");
+  const seen = login(t, PlayerSave.fromPlayer(f.p));
+  assert.equal(seen.head.getId(), objId("slayer_helm_i"));
+  assert.equal(seen.reverted, 1);
+});
+
+test("login: another helmet or a bare head stays; a helmet not worn, or of no known form, is not turned back", async (t) => {
+  for (const id of [objId("slayer_helm_i_black"), I.SLAYER_HELMET, -1]) {
+    const f = actor(t, [], []);
+    if (id > 0) wearing(f, id);
+    const seen = login(t, PlayerSave.fromPlayer(f.p));
+    assert.equal(seen.head.getId(), id);
+    assert.equal(seen.reverted, 0);
+  }
+  const f = actor(t, [], []);
+  const item = new core.Item(objId("slayer_helm_zuk"), 1);
+  for (const [worn, request] of [[false, { player: f.p, item, done: false }], [true, { player: f.p, item: new core.Item(I.LOBSTER, 1), done: false }]]) {
+    if (worn) f.p.getEquipment().setItem(core.Equipment.HEAD_SLOT, request.item);
+    const before = request.item.getId();
+    PM.emitCustomEvent("slayer-helmet:revert", request);
+    assert.equal(request.done, false);
+    assert.equal(request.item.getId(), before);
+  }
+});
+
+test("the bank's worn-items panel and a preset ask the same", async (t) => {
+  const helmet = objId("slayer_helm_zuk");
+  for (const [reached, wears] of [[5, false], [6, true]]) {
+    const f = wearer(t, GRANDMASTER, [helmet], reached);
+    assert.equal(core.PluginManager.emitCanEquip(f.p, core.Equipment.HEAD_SLOT, new core.Item(helmet, 1)), wears ? null : false,
+      "what a preset asks before it touches anything");
+    f.p.getBank(0).open();
+    f.messages.length = 0;
+    await f.send(Messages.bankWear(core, 0, helmet, "Wear"));
+    assert.equal(f.head() === helmet, wears, `bank, reached ${reached}`);
+    assert.deepEqual(f.messages, wears ? [] : [wearRefusal("Grandmaster")]);
+  }
+});
+
+test("other helmets need no tier", async (t) => {
+  for (const name of ["slayer_helm", "slayer_helm_i", "slayer_helm_black", "slayer_helm_i_hooded"]) {
+    const f = wearer(t, [], [objId(name)]);
+    await f.wear();
+    assert.equal(f.head(), objId(name), name);
+    assert.deepEqual(f.messages, []);
+  }
 });
 
 test("while another tier waits to be claimed the option stands beside the claim, with both of them", async (t) => {

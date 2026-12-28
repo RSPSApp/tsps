@@ -123,6 +123,8 @@ test('signing up, pairing and the invitation\'s 15 up front', (t) => {
     assert.equal(Rank.rank(p), 2485);
     assert.equal(varbit(p, 'pvpa_upfront_paid'), 1);
     assert.equal(varbit(p, 'pvpa_rank_points'), 2485);
+    // Script 6269: the client's own world draws "Join fight", another one "Waiting for you on world N...".
+    assert.equal(varbit(p, 'pvpa_invitation_fightworld'), 301);
     assert.ok(p.sent.messages.includes('A <col=ef1020>Duel</col> awaits you! Come to the <col=ef1020>staging area</col>, upstairs in the Arena hospital.'));
   }
   tick(10);
@@ -267,6 +269,7 @@ test('the Duels group: looking at it, signing up and an invitation, as the side 
   choose('Official 1v1 Duels group');
   tick(1);
   assert.deepEqual(Group._test.channelSnapshot().users.map((u) => u.name), ['Alpha', 'Bravo'], 'everyone looking, the player too');
+  assert.deepEqual(Group._test.channelSnapshot().users.map((u) => u.world), [301, 301], 'on the client\'s own world');
   panel(a, 'left');
   tick(1);
   assert.equal(varbit(a, 'clan_guest_affinitystatus'), 1);

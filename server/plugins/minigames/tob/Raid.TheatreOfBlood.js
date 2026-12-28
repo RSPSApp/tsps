@@ -123,6 +123,16 @@ function dieInTheatre(event) {
   raid.onPlayerDied(event.player);
 }
 
+/**
+ * Wiki (Imp-in-a-box): the imp refuses to bank anything from the Theatre, whichever raid the player is in there (a
+ * party's, Entry Mode's, The Blood Moon Rises'), and spectators too. Ver Sinhaza is outside it. Our wording.
+ */
+function refuseImp(event) {
+  if (event.source !== "imp-in-a-box" || !Shared.inTheatre(event.player.getLocation())) return;
+  event.player.sendMessage("The imp refuses to bank from the Theatre of Blood.");
+  event.allow = false;
+}
+
 // ---------------------------------------------------------------- combat
 
 /** Damage to a room's NPCs counts towards the MVP and the supply points. */
@@ -261,6 +271,7 @@ module.exports = function registerTheatreRaid(api) {
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onCustomEvent("player:death-dangerous", dangerousInTheatre);
   api.onPlayerDeath(dieInTheatre);
+  api.onCanBank(refuseImp);
   api.onPlayerLogin(returnAfterLogout);
   api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
   api.onCustomEvent("gameframe:ready", showRaidAfterLogin);

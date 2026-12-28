@@ -161,7 +161,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   const fenkCastleSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
   // rsprox 3050 ticks 381/383 and 3053 ticks 481/483: these map-door families use
   // A_DOOR_OPEN/A_DOOR_CLOSE as private synths when operated.
-  const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0) };
+  // Closing by themselves they are silent (docs/door-sounds.md).
+  const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0), silentTimedClose: true };
   // Neitiznot's palisade gate opens with synth 36 (rsprox 2722 tick 75; 3027 ticks 6880, 7466,
   // 8896, 10387); no recorded close was the player's own (docs/door-sounds.md).
   const palisadeSounds = { open: new Sound(36, 1, 0, 0) };
@@ -557,7 +558,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // is one tile off the clicked row onto the clicked leaf's tile on their side. silent sends
   // no opening sound (a gate live opens without a synth). strictCrossing (walkOver gates) opens the
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
-  // leaves it shut.
+  // leaves it shut. openedByLeaf, one set of leaves per closed leaf in the same order, takes the place of
+  // opened where live's open leaves depend on the leaf clicked.
   PASS_THROUGH_GATES = Object.freeze([
     // Bernard Holland's front door (The Writing's on the Wall), as recorded live (rev 243), and his back door, which is
     // taken to work the same: walked through, shut behind. holdOpenOnRequest: see requestDoorOpen.
@@ -759,11 +761,15 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 81,
     }),
     // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
-    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open.
+    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open. His front
+    // door behind Garv and his treasure room's door as the partner crosses them (rsprox.com
+    // 138051431dec44398b88a3d836df84a0 ticks 368-370, 521-523 and 651-653, and 617-619 and 639-641).
     ...[
       ["herokitchendoor", 2788, 3189, 1, "inactiveposhdoor", 2788, 3190, 2, { crossY: 3190 }],
       ["herokitchenpanel", 2787, 3190, 0, "inactivesecretdoor", 2786, 3190, 1, { crossX: 2787 }],
       ["pete_sidedoor", 2781, 3197, 3, "inactiveposhdoor", 2781, 3196, 0, { crossY: 3197 }],
+      ["garvdoor", 2774, 3187, 1, "inactiveposhdoor", 2774, 3188, 2, { crossY: 3188 }],
+      ["pete_treasuredoor", 2764, 3197, 0, "inactiveposhdoor", 2763, 3197, 1, { crossX: 2764 }],
     ].map(([door, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
       closed: [[core.CacheDefinitions.getLocId(door), x, y, 0, face]],
       opened: [
@@ -1220,6 +1226,35 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 67,
     }),
+    // The Meiyerditch Laboratories' double door (myq3_lab_door_locked_l/_r 17911/17912), the user's rev 241 recording
+    // rsprox 241/900105 ticks 4008-4016 and 14947-14950, rsprox.net 395 (rev 231) ticks 23338-23346 (out), 23400-23404 (in)
+    // and 23423-23426, 1636 (rev 226) ticks 4990-4996: the tick after the player reaches it, Open puts inviswall on both
+    // doorway tiles and the open leaves on the tiles north, door_open (62), the player steps across in the same tick and
+    // the door is back two ticks later. The clicked leaf's side always gets the _l_open leaf, the other one _r_open.
+    // Across to the north the player turns back to the door on the next tick (395 tick 23403); to the south they don't.
+    // Until the mutated bloodveld is dead it is damaged: Access.SinsOfTheFather's door:toggle.
+    (() => {
+      const loc = (name) => core.CacheDefinitions.getLocId(name);
+      const leaves = (west, east) => [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3629, 9680, 0, 1],
+        [loc(west), 3629, 9681, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3630, 9680, 0, 1],
+        [loc(east), 3630, 9681, 0, 2],
+      ];
+      const byWest = leaves("myq3_lab_door_locked_l_open", "myq3_lab_door_locked_r_open");
+      const byEast = leaves("myq3_lab_door_locked_r_open", "myq3_lab_door_locked_l_open");
+      return Object.freeze({
+        closed: [[loc("myq3_lab_door_locked_l"), 3629, 9680, 0, 1], [loc("myq3_lab_door_locked_r"), 3630, 9680, 0, 1]],
+        opened: byWest,
+        openedByLeaf: [byWest, byEast],
+        crossY: 9681,
+        walkOver: true,
+        operateBeforeMovement: true,
+        faceTowardDoorOnCross: true,
+        closeTicks: 2,
+        openSoundId: 62,
+      });
+    })(),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
     // tiles and the open leaves (inacmetalgateopenr/l) on the tiles north, sound 71, the player
@@ -2770,7 +2805,7 @@ function autoCloseDoor(anchorKey) {
   forgetDoubleDoorRecords(doubleDoorRecordsFor(state));
   OPEN_OBJECT_STATES.delete(anchorKey);
   const closedSample = state.closed?.[0];
-  if (closedSample && !destroyed) {
+  if (closedSample && !destroyed && !DOOR_CLICK_SOUNDS?.get(closedSample.id)?.silentTimedClose) {
     core.Sounds.sendSound(objectFromSnapshot(closedSample), doorSound(closedSample.id, false));
   }
 }
@@ -3383,6 +3418,7 @@ function passThroughGateIn(objectId, x, y, z, privateArea) {
       ...gate,
       closed: gate.closed.map(move),
       opened: gate.opened.map(move),
+      ...(gate.openedByLeaf ? { openedByLeaf: gate.openedByLeaf.map((leaves) => leaves.map(move)) } : {}),
       ...(gate.crossX != null ? { crossX: gate.crossX + dx } : {}),
       ...(gate.crossY != null ? { crossY: gate.crossY + dy } : {}),
     }));
@@ -3585,6 +3621,12 @@ function stepThroughGate(player, gate, x, y, z) {
   return true;
 }
 
+/** The leaves a click on the closed leaf at x, y opens the gate onto. */
+function openedLeaves(gate, x, y) {
+  const clicked = gate.closed.findIndex(([, leafX, leafY]) => leafX === x && leafY === y);
+  return gate.openedByLeaf?.[clicked] ?? gate.opened;
+}
+
 /** Opens a pass-through gate, steps the player across it and shuts it again (see PASS_THROUGH_GATES). */
 function handlePassThroughGate(player, objectId, location, object = null, outcome = null) {
   const x = location?.getX?.() ?? location?.x;
@@ -3732,7 +3774,8 @@ function standTileOnRow(player, gate, y, z) {
 function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
   // A strictCrossing gate opens only once its crossing step is accepted.
   if (gate.strictCrossing && !stepThroughGate(player, gate, x, y, z)) return false;
-  swapLocs(gate.closed, gate.opened, privateArea);
+  const opened = openedLeaves(gate, x, y);
+  swapLocs(gate.closed, opened, privateArea);
   OPEN_PASS_THROUGH_GATES.add(anchorKey);
   if (!gate.strictCrossing) stepThroughGate(player, gate, x, y, z);
 
@@ -3741,7 +3784,7 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
     task.stop();
     OPEN_PASS_THROUGH_GATES.delete(anchorKey);
     if (privateArea?.isDestroyed?.()) return;
-    swapLocs(gate.opened, gate.closed, privateArea);
+    swapLocs(opened, gate.closed, privateArea);
     // `closeSoundId`: a gate whose closing has its own sound (the strange wall's strangedoor_close).
     if (gate.closeSoundId != null) core.Sounds.sendSound(player, new core.Sound(gate.closeSoundId, 1, 0, 0));
   };

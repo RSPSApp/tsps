@@ -743,6 +743,20 @@ test("a lost piece handed to a full pack lies at the player's feet, and is not l
 
 // --- Johnathon's cure ---------------------------------------------------------------------------------------
 
+// 8a4df274 t2260-2261: slot 6 clears as Johnathon recovers. Add spares on both sides.
+test("Johnathon takes the selected potion even in a full pack of identical cures", async (t) => {
+  const itemId = I.SUPERANTIPOISON_4_;
+  const f = actor(t, { at: beside(NPC.JOHNATHON), stage: S.JOHNATHON, items: Array(28).fill(itemId) });
+  const npc = h.spawn(f, ...NPC.JOHNATHON);
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: 6, widgetId: 149 << 16 }]);
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.stage(f), S.CURED);
+  assert.equal(h.shown(f)?.text, "Ooooh... thank you... Wow! That's completely cured me!");
+  assert.equal(count(f, itemId), 27);
+  assert.equal(f.player.getInventory().get(6).getId(), -1);
+});
+
 /** The potions of the Wiki's Poison page, by their cache names: every dose of each, and not their noted or other copies. */
 const CURES = { "Antipoison": 4, "Superantipoison": 4, "Antidote+": 4, "Antidote++": 4, "Sanfew serum": 4, "Anti-venom": 4, "Anti-venom+": 4,
   "Extended anti-venom+": 4, "Antipoison mix": 2, "Anti-poison supermix": 2, "Antidote+ mix": 2 };

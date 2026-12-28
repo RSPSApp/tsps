@@ -160,7 +160,7 @@ module.exports = function registerANightAtTheTheatre(api) {
       if (stage >= 32 && stage < 40) return stage === 32 ? 34 : stage < 35 ? 36 : 38;
       return stage % 2 ? stage + 1 : stage;
     },
-    rewardLines: ["Four antique lamps (20,000 combat XP each, level 50+)", "A friend of Sugadinti"],
+    otherRewards: ["4 Antique Lamps"], // rsprox 226/1695 tick 11112; leagues-v rsprox 227/101 tick 27498 shows the same
     onReward: reward,
     onReset: clearFinalMemory,
     buildJournal(player) {
@@ -407,6 +407,12 @@ module.exports = function registerANightAtTheTheatre(api) {
   class QuestHesporiArea extends PrivateArea {
     constructor() { super([new Boundary(3499, 3520, 3345, 3370, 0)]); }
     isMulti() { return true; }
+    /** The fight's own track while it lasts (Hespori.Farming.js), the swamp's otherwise. */
+    getMusicTrack(player) {
+      const event = { player, trackId: null };
+      api.emitCustomEvent("hespori:quest-music", event);
+      return event.trackId;
+    }
     process(mobile) { if (mobile.isPlayer?.()) api.emitCustomEvent("hespori:quest-process", { player: mobile.getAsPlayer() }); }
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) api.emitCustomEvent("hespori:quest-leave", { player: mobile.getAsPlayer() });

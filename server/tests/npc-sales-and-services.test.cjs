@@ -65,6 +65,7 @@ async function readLines(f) {
 
 async function talk(f, npcId, location) {
   const npc = core.NPC.create(npcId, location);
+  assert.ok(core.World.getNpcs().add(npc)); // a talk goes on only with an NPC that is still in the world
   PM.emitNpcInteraction({ player: f.player, npc, npcId, action: "Talk-to", clickType: 1, handled: false });
   return readLines(f);
 }

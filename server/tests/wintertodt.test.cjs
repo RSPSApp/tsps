@@ -136,6 +136,7 @@ function fakePlayer(name = 'Tester', { firemaking = 99, level = 99, x = 1631, y 
     getSkillManager: () => ({
       getMaxLevel: (skill) => (skill?.getName?.() === 'Firemaking' || String(skill?.name ?? skill).toUpperCase() === 'FIREMAKING' ? firemaking : level),
       getCurrentLevel: () => level,
+      getExperience: () => 0,
       addExperiences(skill, amount) {
         p.xp += amount;
         const key = skill?.getName?.() ?? String(skill);

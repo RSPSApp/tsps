@@ -2,7 +2,7 @@
 
 const { randomUUID } = require("node:crypto");
 const Data = require("./Data.BeginnerTreasureTrails");
-const { playDig } = require("../trails/Dig.TreasureTrails");
+const { attachDig, isDig, playDig } = require("../trails/Dig.TreasureTrails");
 const Dialogue = require("../trails/Dialogue.TreasureTrails");
 const League = require("../trails/LeagueAreas.TreasureTrails");
 const { TIERS, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine } = require("../trails/Tiers.TreasureTrails");
@@ -236,10 +236,8 @@ function talk(event) {
 }
 
 function dig(event) {
-  if (event.allow === false || !/\bdig\b/i.test(String(event.option)) ||
-      ![core.ItemIdentifiers.SPADE, core.ItemIdentifiers.EASTFLOOR_SPADE].includes(event.itemId)) return;
   const { player } = event;
-  if (!held(player, event.itemId)) return;
+  if (!isDig(core, event, itemId => held(player, itemId))) return;
   const trail = trails(player, true).find(trail => {
     if (trail.step.kind === "map") return distance(location(player), trail.step.location) === 0;
     if (trail.step.kind !== "hotcold") return false;
@@ -248,7 +246,7 @@ function dig(event) {
   });
   if (!trail) return;
   event.allow = false;
-  playDig(core, player);
+  playDig(core, event);
   advance(player, trail);
 }
 
@@ -367,7 +365,7 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { trails(player, true); });
   api.onItemAction("Strange device", { Feel: feel });
   api.onBeforeNpcInteraction(talk);
-  api.onCanUseItem(dig);
+  attachDig(api, dig);
   api.onCustomEvent("player:emote", emote);
   api.onCustomEvent("player:can-emote", canEmote);
   api.onCustomEvent("collection-log:category-count", categoryCount);

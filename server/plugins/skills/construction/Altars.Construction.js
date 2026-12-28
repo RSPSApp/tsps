@@ -13,11 +13,14 @@ const OFFERING_MESSAGES = [
   "The gods are very pleased with your offering.",
 ];
 
-// Chapel lamps: the torches and candlesticks need only a tinderbox and stay lit; the burners
-// take one clean marrentill a time and burn out. No Firemaking experience either way (rsprox
+// Chapel lamps: the torches and candlesticks need only a tinderbox; the burners take one clean
+// marrentill a time. Both burn out. No Firemaking experience either way (rsprox
 // 2850: a 99 Firemaking player, no stat update). See docs/construction.md, "Chapel lamps".
 const TORCHES = new Set(["WOODEN_TORCHES", "STEEL_TORCHES", "STEEL_CANDLESTICKS", "GOLD_CANDLESTICKS"]);
 const TORCH_SOUND = 2596;
+/** Steel torches lit at 99 Firemaking went out after 263 and 262 ticks (rsprox 230/02850 t5357-5620, t5387-5649). Ours: at
+ * every level, and for the wooden torches and the candlesticks, whose player left before they could. */
+const TORCH_TICKS = 262;
 const BURNER_SOUND = 2066;
 
 /** Light or Re-light (or a tinderbox or marrentill used) on a chapel torch, candlestick or burner. */
@@ -42,7 +45,7 @@ function lightHouseBurner(event) {
     house.litBurners.set(furniture, World.getProcessCycle() + 200 + level + Math.floor(Math.random() * level));
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You burn some marrentill in the incense burner.");
   } else {
-    house.litBurners.set(furniture, Infinity);
+    house.litBurners.set(furniture, World.getProcessCycle() + TORCH_TICKS);
     player.sendMessage("You light the torch.");
   }
   player.performAnimation(new Animation(Ids.seq("human_light_torch")));
@@ -50,6 +53,15 @@ function lightHouseBurner(event) {
   player.getClickDelay().reset();
   house.redrawFurniture();
   return true;
+}
+
+/**
+ * Building mode reloads the house, which puts the torches and candlesticks out (rsprox 230/02850: a wooden torch lit at tick 6128,
+ * a steel candlestick at 6195 and a gold one at 6313 are unlit again at 6165, 6282 and 6386, a tick or two after building mode
+ * went on). Incense burners are left lit: no recording shows a lit one at that moment.
+ */
+function extinguishTorches(house) {
+  for (const furniture of [...house.litBurners.keys()]) if (TORCHES.has(furniture.buildableKey)) house.litBurners.delete(furniture);
 }
 
 function expireHouseBurners(house, now = World.getProcessCycle()) {
@@ -128,4 +140,4 @@ function playHouseInstrument(event) {
   return true;
 }
 
-Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, offerHouseBones, playHouseInstrument });
+Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, extinguishTorches, offerHouseBones, playHouseInstrument });

@@ -54,6 +54,35 @@ test("the world list carries the world type's flags and activity", () => {
   }
 });
 
+test("the official client's own world is the number the server sends for everyone here", () => {
+  const { GameConstants } = require("../dist/game/GameConstants");
+  assert.match(javConfig(), new RegExp(`^param=12=${GameConstants.WORLD_NUMBER}$`, "m"));
+  const list = GatewayTarget.resolve(GatewayTarget.WORLD_LIST_PATH, PORT).body;
+  assert.equal(list.readUInt16BE(4), 1, "one world");
+  assert.equal(list.readUInt16BE(6), GameConstants.WORLD_NUMBER);
+});
+
+test("jav_config's members and world flag params are the world list's (params 3 and 5)", (t) => {
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const params = () => ["3", "5"].map((id) => new RegExp(`^param=${id}=(.*)$`, "m").exec(javConfig())[1]);
+  const before = GameConstants.WORLD_TYPE;
+  try {
+    assert.deepEqual(params(), ["true", "1"], "an ordinary members world");
+    for (const [name, type, flags] of [
+      ["league", 0x40000000, "1073741825"], ["Deadman", 0x20000000, "536870913"],
+      ["Annihilation", 0x24000000, "603979777"], ["Hardcore", 0x800, "2049"],
+    ]) {
+      GameConstants.setWorldType({ flags: type });
+      assert.deepEqual(params(), ["true", flags], name);
+    }
+    GameConstants.setWorldType({ flags: 0 });
+    t.mock.method(require("../dist/game/definition/WorldDefinition"), "isMembersWorld", () => false);
+    assert.deepEqual(params(), ["false", "0"], "a free world");
+  } finally {
+    GameConstants.WORLD_TYPE = before;
+  }
+});
+
 test("username/password logins stay allowed: param 30 is true", () => {
   // False makes the client show "You now need to play via the Jagex Launcher", with no way to log in.
   assert.match(javConfig(), /^param=30=true$/m);

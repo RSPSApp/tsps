@@ -91,7 +91,13 @@ that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
 stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
 too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
-or basement plot, stays a doorway.
+or basement plot, stays a doorway. A garden's door space facing an indoor wall is not drawn as a
+wall: that would sit a second wall in front of the room's solid wall. Outside building mode a
+chapel window space is the house style's window, or that style's wall when the room across it is
+indoors. That drawn window or wall blocks movement across the edge. Those drawn walls are taken
+down before the room templates rebuild collision, so switching to building mode or removing the
+chapel leaves the neighbouring room's wall closed. Built chapel glass replaces that loc. Deleting
+the window space left a hole in the wall.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -348,7 +354,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
   ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
-  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
+  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804). Under it come the first four
+  materials. Pieces with more have live's own lines, `menuMaterials` in `furniture.json`: the spice rack
+  ("4 dose spice shaker", "of each colour", rec 271), the three rune cases ("Earth, Air, Fire", "and
+  Water runes", rsprox 229/2631 tick 24) and the dark altar ("5k Blood & Soul runes", rsprox 227/910377
+  tick 4071, Leagues V). The occult altars have more than four too; no recording shows their rows.
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
   battlestaffs cost 100 and mystic staffs 1,000 runes of the new element (Wiki).
 - **Bookcases:** `poh_bookcase` (910) lists enum 5210's books and shows the found ones from
@@ -451,6 +461,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
   can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
   plant with neither); other furniture still asks for both.
+- **Hedging:** each formal-garden hedge draws three locs, end, corner and middle. The corner
+  hotspot `15372` draws the corner loc, the middle hotspot `15371` draws the middle loc, and the
+  end hotspot `15370` draws the end loc. A turned garden draws the piece with the hotspot face
+  plus the room rotation, so the hedge follows the fence. A built fence stays on the same tile, as
+  a wall shape beside the hedge. Live tall box hedges match that layout and those rotations
+  (rsprox 231/412 and 230/2857). The other six hedge types use the same layout in rsprox 230/2855.
 - **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
   the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
   from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:
@@ -588,9 +604,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   message, jingle and stay in the house, plays 836 on the third tick, and is put on a tile beside
   the ring; the beam's landing tile, missing 836 and pugel unequip stay on the beam. "You have
   been defeated. Better luck next time!" is not in the public recordings and is not sent. A death
-  elsewhere in the house is the existing safe house death: items stay, stats return, and the
-  player leaves by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on
-  leave stay as the earlier burns fix.
+  elsewhere in the house is an ordinary death that costs nothing: `human_death` three ticks after
+  0 hitpoints, then on the seventh the line, the jingle and the way out by the portal, with every
+  item kept and the stats restored (237/01087 ticks 1375-1382 and 2256-2263, 230/911189 ticks
+  297-304; `server/tests/poh-treasure-chest.test.cjs`). Content that takes a carried item on any
+  death asks `player:death-keeps-carried` first, so a Gnome Restaurant order and a stolen artefact
+  stay, as they do on leaving by the portal. A following cat still runs off, as on any death
+  (Wiki, Cat), and a looted Barrows run starts over, as the next dig would start it anyway.
+  Combat-ring burns on leave stay as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
   Wiki). An attack plays `human_boxing_jab` 3678 (2770 ticks 9738, 9761, 9765, 9769) and a block
@@ -1203,20 +1224,37 @@ League item. Deleting the room gives that item back once per hotspot. The rug al
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
 on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
 League curtain draws `poh_wall_deco_league05` (rsprox 258).
-Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
-corridor and junction still have no rug space.
+Goblin decorations do not restyle League curtains. The dungeon corridor and junction still have
+no rug space.
+
+The Deadman rug is ordinary furniture on the same rug and stair spaces (Wiki: Deadman rug; cache
+row 5527 `poh_rug_deadman`). It is 28 Construction, 283 experience, 4 bolts of cloth and an
+Armageddon rug (item 29619). The cache rug hotspot lists it after the opulent rug and before the
+Raging Echoes rug; the stair hotspot lists it after the staircases and before the League rug.
+The League hall rug space does not take it (cache `league_rug_hotspot`). Building fills that
+room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. The
+three locs follow the hotspot pieces: `54116` on the centre, `54115` on the edge, `54114` on the
+corner. Examine: "A rug adorned with the icon of Deadman." rsprox 229/00263 t4761-t4768: Remove
+returns item 29619 once and the menu lists the Deadman rug after the opulent rug, level 28, 4
+bolts of cloth and the Armageddon rug; rsprox 225/01579 t1026: locs 54114-54116 on rug spaces.
+Wiki: deleting the room does not return the rug; no recording shows that case.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).
 
 Chapel lamps (`Altars`), from rsprox captures 230/2850, 227/86 and 227/572: Light on a torch or
 candlestick needs a tinderbox, says "You light the torch." (also for candlesticks), plays synth
-2596 and leaves the lit loc, which stays lit. Light or Re-light on an incense burner uses one clean
+2596 and leaves the lit loc, which goes out after 262 ticks (230/02850 t5357-5620, t5387-5649: steel
+torches at 99 Firemaking) or when building mode is turned on, which reloads the house (230/02850: a
+wooden torch lit at t6128, a steel candlestick at t6195 and a gold one at t6313 are unlit at t6165, t6282
+and t6386, after building mode went on at t6163, t6280 and t6384). Light or Re-light on an incense burner uses one clean
 marrentill: "You burn some marrentill in the incense burner." (spam), synth 2066, the lit loc, with
 `human_light_torch` for both. Neither gives experience. Refusals: "You can't light that in
 building mode.", "You need a tinderbox to light the fire." and "Incense burners must be lit with
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
-checks after building mode, and lit torches lasting until the house unloads.
+checks after building mode, and the torches' 262 ticks at every level and for the wooden torches and
+candlesticks. Lit incense burners are left lit when building mode goes on (no recording shows it), and the
+recordings show nothing for turning building mode off or for leaving and coming back, where nothing can be lit.
 
 Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
 stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,
@@ -1305,6 +1343,22 @@ hundreds of map squares, the case `docs/agents/areas.md` gives it for; the estat
 accepts either varbit if a quest ever sets it.
 
 ### Servants
+
+When the owner enters, the hired servant appears on a random open tile of a built room,
+including the basement and the upper floor. The pick chooses a built room and then a tile
+of that room, and retries a blocked tile, or an open tile with no step to a neighbour, a
+fixed number of times. The house tiles are not listed. Call Servant still brings the servant
+to the player, including when the owner is sitting on a chair. After that the servant wanders
+with a radius equal to the house width, so the spawn tile does not cap how far they walk.
+Wander destinations and wander steps stay on built rooms of the current floor, so a garden
+does not open onto the unbuilt filler. After a room edit in building mode, a servant left
+outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
+again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
+call or carried goods put them, including on a seated owner's chair. Guiding a guest,
+carrying goods and a call keep the servant where that work puts them. A walk guide
+pauses the wander until the guest arrives or stops following, then wandering resumes from
+that tile. No recording shows a servant using the stairs while watched, so wandering stays
+on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,
@@ -1447,8 +1501,6 @@ currently allowed. Manual play confirmed the swarm.
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
-- The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
-  spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
   mahogany values).
 

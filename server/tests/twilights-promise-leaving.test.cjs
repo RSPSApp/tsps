@@ -80,11 +80,8 @@ let previous = null;
 /** One player at a time: the harness keeps every actor and NPC of a file until its end, and the world has room for only so many. */
 function clear() {
   if (!previous) return;
-  const { player, npcs } = previous;
+  h.leave(previous);
   previous = null;
-  for (const npc of npcs) core.World.getNpcs().remove(npc);
-  h.PM.emitPlayerLogout({ player, username: player.getUsername() });
-  core.World.getPlayers().remove(player);
   for (const list of [core.World.getNpcs(), core.World.getPlayers()]) list.releaseHeldSlots(); // as the end of a world cycle does
 }
 

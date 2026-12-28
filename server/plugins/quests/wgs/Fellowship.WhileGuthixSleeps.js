@@ -181,7 +181,11 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   const {player,itemId,target:npc}=event;
   if(itemId!==TELEORB||stage(player)!==230||![SPY,OUTSIDER].includes(npc.getId())||npc.getOwner?.()!==player)return false;
   event.handled=true;
-  if(npc.getId()===OUTSIDER||val(player,SPY_ALERT_ATTRIBUTE)>World.getProcessCycle()){player.sendMessage('This person is too alert for you to plant anything on them.');return true;}
+  if(npc.getId()===OUTSIDER||val(player,SPY_ALERT_ATTRIBUTE)>World.getProcessCycle()){
+   // Wiki (Transcript:While Guthix Sleeps, "Planting a teleorb on him"): a box. Ours: the alerted spy shows it too.
+   const {DialogueChainBuilder,StatementDialogue,EndDialogue}=api.core;
+   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,'This person seems far too alert for you to be able to plant anything on them.')).add(new EndDialogue(1)));return true;
+  }
   if(Math.random()<0.15){hit(player,3);player.sendMessage('The stranger notices your attempt. Try again.');return true;}
   player.getInventory().deleteNumber(TELEORB,1);advance(player,240);player.sendMessage('You plant the teleorb on the stranger.');return true;
  }
@@ -213,13 +217,42 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  function routeToDoorway(event){
   const{player,itemId,object}=event;if(player&&object&&lensDue(player,itemId,object.getLocation()))event.destination={...DOORWAY};
  }
+ // The beam (rsprox 226/1698 ticks 2811-2819): eight flashes with a sound each, in client cycles [start, end], the seed on the
+ // counter glowing and the box without its continue; the seed is enriched 8 ticks later, when the box comes with it.
+ // Ours: the player stands still meanwhile, and a player moved off the doorway in some other way has to start again.
+ const BEAM={animation:'wgs_shining_light_on_seed',graphic:'wgs_shining_light_on_seed_spotanim',projectile:'wgs_shining_light_on_seed_projanim',counter:'wgs_snapdragon_desk_seed_enriched',sound:1359,ticks:8,
+  flashes:[[30,50],[60,80],[90,110],[120,130],[150,170],[180,200],[210,230],[240,260]]};
+ const BEAM_TEXT='You focus the beam of light onto the snapdragon seed.',beaming=new WeakSet();
+ const inDoorway=({x,y})=>x===DOORWAY.x&&y===DOORWAY.y,tileOf=p=>({x:p.getLocation().getX(),y:p.getLocation().getY()});
  function enrich({player,itemId,object}){
   if(!lensDue(player,itemId,object.getLocation()))return false;
-  const p=player.getLocation();if(p.getX()!==DOORWAY.x||p.getY()!==DOORWAY.y)return true;
+  if(!inDoorway(tileOf(player))||beaming.has(player))return true;
+  const {Animation,Graphic,Projectile,CacheDefinitions,ItemStatementDialogue,TaskManager,CountdownTask}=api.core;
+  const sender=player.getPacketSender(),counter=object.getLocation();
+  beaming.add(player);
+  const hold=player.getMovementQueue().reset().setBlockMovement(true).getBlockMovementGeneration();
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId(BEAM.animation)));
+  player.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(BEAM.graphic)));
+  for(const [start,end] of BEAM.flashes){
+   new Projectile(player.getLocation(),counter,null,CacheDefinitions.getSpotanimId(BEAM.projectile),start,end,43,31,null).withAngle(0).withProgress(100).sendProjectile();
+   sender.sendSound(BEAM.sound,1,start);
+  }
+  sender.sendObjectAnimation(object,new Animation(CacheDefinitions.getSeqId(BEAM.counter)));
+  const box={};// the box's owner: only this beam's own box is closed when it ends early
+  sender.withChatboxOwner(box,()=>ItemStatementDialogue.send(player,ROSE_LENS,BEAM_TEXT,false));
+  // Keyed to nothing, so a click cannot cancel it and leave the player held.
+  TaskManager.submit(new CountdownTask({},BEAM.ticks,()=>beamDone(player,counter,hold,box)));
+  return true;
+ }
+ function beamDone(player,counter,hold,box){
+  const queue=player.getMovementQueue();
+  beaming.delete(player);if(queue.getBlockMovementGeneration()===hold)queue.setBlockMovement(false);
+  if(!player.isRegistered())return;
+  // The box has no continue, so an early end takes it down; a bank, a shop or a talk opened since stays.
+  if(!inDoorway(tileOf(player))||!held(player,ROSE_LENS)||!lensDue(player,ROSE_LENS,counter)){player.getPacketSender().closeChatboxFor(box);return;}
   mark(player,SEED_ATTRIBUTE,2);sync(player);
   const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,'You focus the beam of light onto the snapdragon seed.')).add(new EndDialogue(1)));
-  return true;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,BEAM_TEXT)).add(new EndDialogue(1)));
  }
  function takeSeed({player,objectId,definition}){
   objectId=definition?.id??objectId;

@@ -13,58 +13,81 @@ travel: travel_to
 
 # Death on the Isle
 
-A fresh account played the whole quest headless, from Patzi to the stage and the wrap-up, with the
-rewards, repeat talks and a relog checked. The behaviour follows two local RSProx recordings of full
-runs (1106, revision 237, and 1695, revision 226) and the
-[Wiki](https://oldschool.runescape.wiki/w/Death_on_the_Isle). The recordings play every scene in an
-instance; here the same world tiles are used.
+The earlier headless run checked rewards, repeat talks and a relog. The normal-world recordings
+[F](https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/) (310) and
+[B](https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/) (358) use revision 243.
+See also the [Wiki](https://oldschool.runescape.wiki/w/Death_on_the_Isle).
+rsprox.net 1695 (revision 226, world 367) is a normal-world recording too: the maintainers'
+reviewer of #10898 confirmed it, with all 469 of its dialogue rows matching the table and 1 Agility
+XP on each window squeeze (1695 ticks 5944 and 5961). Only its play (ticks 6945 to 7019) was decoded here. The earlier
+reports about 1106 remain unverified; it is Leagues VI and supplies no normal-world evidence.
+Search hit 2246 was also undecoded.
+The historical run log below describes its original build.
 
-## Findings
+## Dialogue and movement
 
-- **fixed** Before the quest Adala points the player at Patzi, as [her page](https://oldschool.runescape.wiki/w/Transcript:Adala)
-  has it. Constantinius, Cozyac, Xocotla and Pavo have no line there in the Wiki or the recordings and stay silent.
-- **open** Pickpocketing never fails. The Wiki has the failure lines, but neither recording fails, so
-  there is no rate to copy.
-- **open** The window squeeze gives no Agility XP. The recording shows a small amount on each squeeze,
-  but the league multiplier makes the base amount unclear.
-- **open** When the guests call out during Adala's fight is a guess (60% of hits, any watcher). The eight
-  lines are from the recording.
-- **open** The player "loses" Adala's fight at 10 HP or less. Neither recording loses it.
-- **open** The theatre stairs land on 1478,2926. Both recordings land on 1478,2928, which is blocked in
-  our collision map, so the next tile on the recorded path is used.
-- **open** The "A Matter of Intrigue" music unlock, the cupboard line and repeat accusation menus are
-  not done.
-- **fixed** Scene changes use the recorded fade timing: a fade started from dialogue moves three ticks
-  after the fade out and fades in a tick later; a fade started by clicking a loc moves two ticks
-  after it (1106: arrest 6237 → 6240/6241, cellar stairs 6381 → 6383/6384). They land on the recorded tiles: cellar 1446,9338, cellar stairs 1450,2938, backstage
-  1468,9328, and the stage 1472,2929. The case-file step fades without a move, as recorded. Afterwards
-  the arrest-room door lets the player walk out (before, the player was stuck in the room).
-- **fixed** The arrest takes the tray out of the player's hands (1106 tick 6240).
-- **fixed** The window squeeze plays its animation (828) and sound, then moves a tick later. The wine
-  scene plays the player, loc and map animations and the sound, and the broken-glass box opens three
-  ticks later. Pickpocketing plays the animation (881) and sound and gives 10 Thieving XP.
-- **fixed** The loose rocks are agility moves with the recorded animation (4435) and sound. The first
-  pair sets stage 36.
-- **fixed** The body inspection and the bookshelf are message boxes. The evidence, the crate (poison
-  273) and the costume rack (stained costume 29916) are item boxes. Before, all were chat messages.
-- **fixed** Adala's masked actor gives way to the boss on her tile, and she yields at 1 HP, as both
-  recordings show. The guests watch in their spectator forms (13844-13850), call out, and change back
-  after the fight.
-- **fixed** On stage the prop sword is wielded. The swings, blocks (425), hits, sounds and Naiatli's
-  fall (9101) follow 1106 ticks 6889-6955.
-- **fixed** On exit the held gear comes back as it was, the stolen uniform included, and quest-only
-  items stay behind (1695 tick 7019).
-- **fixed** The Costumer asks about a clue only once it has been found (1695 tick 6843). A repeat talk
-  opens with "Yes?", the menu leaves out the question just asked, and its exit reads "I'm going to keep
-  looking around." (1106 ticks 6807-6842).
-- **fixed** The crate holds poison once the Costumer has been met. Both recordings search it first and
-  find the poison; before, it needed the bookshelf and rack.
-- **fixed** The refusals match the Wiki: the cellar stairs before and after the wine, the guest and
-  theatre entryways, and "Shouldn't you be on stage?".
-- **fixed** The quest NPCs stand on the recorded tiles. The second Head Butler (14087) is removed: in
-  OSRS it is in the instance, and here it stood beside the first.
-- **fixed** `doti_final_fight` (varbit 11258) is re-sent on login (2026-11-03 audit; 1695 leaves it
-  at 6 after completion).
+- The first 475 speaker and text keys grew to 485. The prior comparison matched 484
+  against F or B. The Fremennik reply is from 1695 alone. The two-row
+  window reply uses animation 589 (F416/B3110). Five commas follow F2188, 2237, 2471,
+  2487 and 2610. Unrecorded branches retain default heads.
+- F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move.
+- A displaced talk cannot spend an item or pay a reward through an old reply. Interruption policy (no public recording) cancels a displaced squeeze or fade and preserves a newer mount. Rock landings require stage 34 and stop for pending travel, relocation or another force.
+  Cancellation after another feature opens a window is also a local choice.
+- The existing completion fields include jingle 154 for 5869 ms (F2667/B5568).
+
+## Villa, accusation and play
+
+- Meeting, asking and questioning a guest and examining the body count at one line of the talk
+  (F605-746, F1227-1406, F1675-1907).
+- The Head Butler takes everything on the tick of the move (F568/B3275). The case file comes with the move to 1438,2940 (F1115). With a full pack it lies there (ours, no public recording).
+- Adala's fight has her bar and the four watchers who step back (F1941-2016/B4800-4868). The hit that
+  leaves her on 1 or 0 ends it, and "Stop!" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at
+  B4858, B4861). The watchers go back a tick after that (F2010/B4862).
+  Song 810 plays from the first lit tick upstairs until she gives in (F1652-2009/B4497-4861).
+- One of her hits that leaves the player on 10 or less loses the fight at once (ours, no public recording).
+- The play needs Hutza's admission, the worn prop sword and a place on the stage. The sword and
+  song 242 come together (F2494/B5380), and the song ends at "Bravo!" (F2607/B5497).
+- Only the actor whose turn it is can be clicked. Naiatli's hits, state changes and lines come
+  one tick after her opponent swings. Clodius changes state on the swing (F2557/B5452).
+  The impact and his line, "I'm sorry... You'll have to fight alone.", come one tick later (F2558/B5453).
+  Each hit empties the actor's bar: Naiatli's to 24, 10 and 2 of 30 (F2533, F2570, F2591; B5425, B5467, B5492),
+  Clodius's to 5 (F2558/B5453). The cast run to their recorded tiles. Naiatli lets go of the player as
+  she runs and faces west on each mark (F2539-2542, F2572-2575; B5432-5435, B5473-5476). She turns to the player when
+  attacked (F2546, F2581; B5439, B5481), and lets go when the player walks off (F2593) or she falls (F2605/B5495).
+  Clodius runs all the way to 1469,2937, struck or not, and faces south a tick later (1695 ticks 6976-6979; F2555-2558,
+  B5450-5453). The player strikes at that tile. Hutza faces north and the audience east (F2494-2495/B5380-5381).
+  Naiatli falls when her farewell is
+  answered (F2605/B5494-5495). F2592 and F2597 are player move clicks. The player reaches
+  1469,2937 at F2595 and returns to 1472,2932 at F2600. F2601 reopens the unanswered line.
+  After Continue, a retry opens at applause without another fall or blow. During a locked strike or fall, click Hutza again after the cue to leave. A masked Clodius click preserves the play’s own applause (our choices, no public recording).
+- Hutza avoids issuing a duplicate prop sword. Hutza looks in the pack, the hand and the Head Butler's stores, and
+  gives a new one only when the player owns none anywhere.
+
+## Open differences
+
+- Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who
+  comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again,
+  the play resumes from the saved turn, and there is no teleport
+  off the boards while performing.
+- Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in
+  the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.
+- A finished player whose villa slots were left over gets them back through the Head Butler's ordinary claim, which also takes a
+  villa mask they wear or carry (ours). He hands the masks out again for free.
+- After the last hit no recording sends anything more for the actors' bars: no refill, and no removal before the scene is left
+  (F2643, B5536, 1695 tick 7019). How long a bar stays up is the client's own timing.
+- The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact
+  edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one
+  tick later (B5494-5495): the server acts on the tick it has the answer.
+- A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the
+  progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.
+- Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.
+- When the watchers call out in Adala's fight is a guess. No public recording loses the fight.
+- Adala's fighting form goes on the tick of the last hit, live a tick later (F2007/B4859).
+- The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.
+- Not sent: the second song (774) under 810, Adala's form 13824 already at "Murder!" (ours at the fight's first tick), and the combat-mode varps with the prop sword.
+- The scenes use the world's own tiles in a private area; live uses an instance.
+- The villa's cupboard door does not give its line ("'Cupboard, keep out!' Why does it say keep out?"). A guest questioned but not yet accused upstairs repeats the whole talk, and so do Patzi and Adala; the Wiki has a short accusation menu.
+- The quest does not reproduce every busy (12393) change or the temporary varp 6230 transition at F369 (2949315 to 2949120 and back). Shared recent-quest updates still run.
 
 ## Runs
 
@@ -74,7 +97,7 @@ instance; here the same world tiles are used.
   shortsword and iron platebody worn and 500 coins held. It was placed by Patzi at 1414,2936 with
   `::tele`; every later move was `travel_to` or a click.
 - **Recordings:** local RSProx 1106 (revision 237, ticks 5949-6964) and 1695 (revision 226, ticks
-  5884-7030), both full runs. Instance tiles were mapped to world tiles by matching locs in the
+  5884-7030), reported as full runs. 1695 is confirmed as a normal-world recording (above); 1106 is unverified. The seasonal run supplies no normal-world evidence. Instance tiles were mapped to world tiles by matching locs in the
   cache map.
 - **Route:** Patzi (2, 4), the window and wardrobe (6), Patzi and Adala (8, 10), the Head Butler (12,
   14), the guests and Patzi (16), the cellar wine (18, 19) and the body (20, 21, 22), the clues, the
@@ -95,7 +118,7 @@ instance; here the same world tiles are used.
   `server/tests/p2p-varlamore-group-2-parity.test.cjs` (79/79).
 - **Not checked:** visuals, audio and camera in a real client.
 
-### 2026-11-03 — capture/source audit
+### 2026-11-03 — capture/source audit (1695 confirmed as a normal-world recording; digest and ticks not rechecked here)
 
 - **Capture:** [RSProx 1695](https://rsprox.net/download/1695), revision 226.1, world 367,
   `rsprox-1695.bin` size 2,503,774, SHA-256

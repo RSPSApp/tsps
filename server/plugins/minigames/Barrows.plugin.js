@@ -376,9 +376,12 @@ function syncTunnels(player, run) {
   for (const [id] of DOOR_LINKS) sender.sendVarbit(id, run.openDoors.includes(id) ? 0 : 1);
   sender.sendVarbit(CHEST_OPEN_VARBIT, run.chestOpen ? 1 : 0);
   sender.sendVarbit(LADDER_VISIBLE_VARBIT, 1);
+  // Hidden for this player, not only removed once: the map reloads on the way through the tunnels and would show all four again.
+  const { ObjectManager } = pluginApi.core;
   for (const ladder of getTunnelMap().ladders) {
-    if (roomAt(new Location(ladder.x, ladder.y)) === run.exitRoom) sender.sendObject(asObject(ladder));
-    else sender.sendObjectRemoval(asObject(ladder));
+    const at = new Location(ladder.x, ladder.y, ladder.z);
+    if (roomAt(at) === run.exitRoom) ObjectManager.showMapObjectFor(player, ladder.id, at);
+    else ObjectManager.hideMapObjectFor(player, ladder.id, at);
   }
 }
 

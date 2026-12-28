@@ -310,6 +310,19 @@ test("the Crombwick deed writes all twelve handwritten lines before the scroll o
   assert.deepEqual(state.animations, []);
 });
 
+test("Buried Alive opens the same scroll with the Wiki picture's line breaks", () => {
+  const { player, state } = reader();
+  assert.deepEqual(Object.keys(itemActions.get("Buried Alive")), ["Read"]);
+  itemActions.get("Buried Alive").Read({ player });
+  assert.equal(state.open, 95);
+  const lines = Array.from({ length: 12 }, (_, n) => state.texts.get((95 << 16) | (n + 1)));
+  assert.equal(lines[0], "", "the picture's text starts on the second line");
+  assert.equal(lines[1], "The elders haven't woken for almost a fortnight");
+  assert.equal(lines[7], "themselves.");
+  assert.deepEqual(lines.slice(8), ["", "~A", "", ""]);
+  assert.equal(state.texts.size, 12);
+});
+
 test("the Entomologist's diary reads as Buggie's Diary across three spreads (#6871)", () => {
   const { player, state } = reader();
   assert.deepEqual(Object.keys(itemActions.get("Entomologist's diary")), ["Read"]);

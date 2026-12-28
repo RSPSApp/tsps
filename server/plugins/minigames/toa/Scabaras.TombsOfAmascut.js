@@ -154,9 +154,14 @@ const MIDDLE_Y = 5280;
 const SHORTCUT = {
   CRAWL: 2796, JUMP: 741, CRAWL_SOUND: 2454, JUMP_SOUND: 2461,
   CRAWL_WAIT: 2, CRAWL_TICKS: 2, JUMP_WAIT: 1, JUMP_GAP: 2,
-  // ExactMove lengths in client cycles, 223/00014 tick 779 and 781.
-  JUMP_ONTO: 45, JUMP_OFF: 28,
+  // The two jumps' ExactMove cycles, synth delays and the first one's animation delay, as live sends
+  // them (223/00014 tick 779 and 781; 3 of 3 rev 243 raids).
+  JUMP_ONTO: { delay: 30, speed: 45, sound: 20, animationDelay: 15 },
+  JUMP_OFF: { delay: 15, speed: 28, sound: 5, animationDelay: 0 },
+  CRAWL_SOUND_LOOPS: 2, CRAWL_SOUND_DELAY: 4,
 };
+/** The memory button's 6559 trails the press by ten client cycles. */
+const BUTTON_SOUND_DELAY = 10;
 
 const SCARAB_PROJECTILE = 1766;
 /**
@@ -592,8 +597,9 @@ class ScabarasPuzzleRoom extends Raid.Room {
       this.soundAt(SOUND.ROCK_LAND, first, SOUND_RANGE.ROCKS, { delay: ROCK_LAND_SOUND_DELAY });
       this.soundAt(SOUND.ROCK_FALL, second, SOUND_RANGE.ROCK_FALL, { delay: ROCK_FALL_SOUND_DELAY });
     }
-    for (const tile of tiles) {
-      for (const viewer of players) Shared.graphicAt(viewer, GRAPHIC.ROCKFALL, Shared.loc(tile, 0), { delay: ROCK_GRAPHIC_DELAY });
+    // graphicAt already reaches everyone in the instance who can see the tile: one sender, not one per raider.
+    for (const tile of players.length ? tiles : []) {
+      Shared.graphicAt(players[0], GRAPHIC.ROCKFALL, Shared.loc(tile, 0), { delay: ROCK_GRAPHIC_DELAY });
     }
     this.later(ROCK_TICKS, () => {
       for (const player of this.challengePlayers()) {
@@ -619,7 +625,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
     const { Animation } = Shared.core();
     this.resetSequence();
     player.performAnimation(new Animation(ANIMATION.BUTTON));
-    Shared.sound(player, SOUND.BUTTON);
+    Shared.sound(player, SOUND.BUTTON, BUTTON_SOUND_DELAY);
     this.sequence = Shared.shuffle(MEMORY_OFFSETS.map((_, index) => index)).slice(0, SEQUENCE_LENGTH);
     this.sequenceShown = 0;
   }
@@ -890,7 +896,7 @@ function crawlPassage(event) {
   Shared.later(player, SHORTCUT.CRAWL_WAIT, () => {
     if (!scabarasRoom(player)) return;
     player.performAnimation(new Animation(SHORTCUT.CRAWL));
-    Shared.sound(player, SHORTCUT.CRAWL_SOUND);
+    player.getPacketSender().sendSoundEffect(SHORTCUT.CRAWL_SOUND, SHORTCUT.CRAWL_SOUND_LOOPS, SHORTCUT.CRAWL_SOUND_DELAY, 1);
     Shared.later(player, SHORTCUT.CRAWL_TICKS, () => {
       if (!scabarasRoom(player)) return;
       player.performAnimation(new Animation(-1));
@@ -907,11 +913,13 @@ function jumpPlatform(event) {
   const north = sideOf(player) === "south";
   const to = PLATFORM_SIDES[north ? "north" : "south"];
   const direction = north ? 0 : 2;
-  const jump = (target, speed) => {
+  const jump = (target, { delay, speed, sound, animationDelay }) => {
+    const { Animation } = Shared.core();
     const location = player.getLocation();
-    Shared.sound(player, SHORTCUT.JUMP_SOUND);
+    Shared.sound(player, SHORTCUT.JUMP_SOUND, sound);
+    player.performAnimation(new Animation(SHORTCUT.JUMP, animationDelay));
     Shared.knockback(player, target.x - location.getX(), target.y - location.getY(),
-      { ticks: 1, speed, direction, animation: SHORTCUT.JUMP });
+      { ticks: 1, delay, speed, direction });
   };
   player.getMovementQueue().reset();
   Shared.later(player, SHORTCUT.JUMP_WAIT, () => {

@@ -165,7 +165,7 @@ test('the Account Name Changer opens the cache display name screen with its info
   const screen = nameScreen(t, f);
   await openNameChanger(f);
   assert.deepEqual(screen.interfaces, [980], 'displayname_menu');
-  assert.equal(screen.strings.get((980 << 16) | 7), 'Now', 'next free change');
+  assert.equal(screen.strings.get((980 << 16) | 7), 'Now!', 'next free change (rsprox 242/900280 tick 32)');
   assert.equal(screen.strings.get((980 << 16) | 9), '0', 'extra changes');
   assert.deepEqual(screen.last('status'), [0, 0, '', false, 0, 0], 'a reopened screen starts at its first panel');
   assert.equal(f.who.getEnteredSyntaxAction() ?? null, null, 'no chatbox text prompt any more');
@@ -226,6 +226,24 @@ test('End session, closing the screen and the session running out all end it', a
   assert.equal(screen.last('check')[0], 429, 'the session ran out');
   assert.equal(f.who.getDisplayName(), 'Alice');
   assert.equal(events.length, 0);
+});
+
+test('the screen closes once the changed name has ended its session, and not for End session alone', async t => {
+  const f = nativePlayer(t);
+  const screen = nameScreen(t, f);
+  const open = async () => {
+    await openNameChanger(f);
+    f.who.setInterfaceId(980);
+    await screen.ask('status');
+  };
+  await open();
+  await screen.ask('cancel');
+  assert.equal(f.who.getInterfaceId(), 980, 'End session goes back to the first panel');
+  await screen.ask('status');
+  await screen.ask('claim', 'Queen of Art');
+  assert.deepEqual([screen.last('claim')[0], f.who.getInterfaceId()], [200, 980], '"Name changed!" is shown first');
+  await screen.ask('cancel'); // sent by script10202 with it
+  assert.notEqual(f.who.getInterfaceId(), 980, 'not left on the spinner');
 });
 
 test('a locked Bank PIN comes before the Name Changer, ::displayname and a claim (Wiki: Bank_PIN)', async t => {

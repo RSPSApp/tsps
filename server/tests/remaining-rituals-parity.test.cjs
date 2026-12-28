@@ -462,19 +462,21 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
   h.give(I.TINDERBOX, 1);
   h.itemOnObject(I.TINDERBOX, O.FIRE_ALTAR);
   h.runTasks(3); // the flame takes 3 ticks after the click
-  h.give(I.OLIVE_OIL_4_, 1);
-  h.itemOnObject(I.OLIVE_OIL_4_, O.FLAMING_FIRE_ALTAR);
-  assert.equal(h.quest.getStage(h.player), 65);
-  assert.equal(h.inventory.get(I.SACRED_OIL_4_), 1);
-
-  h.give(I.SERUM_207_4_, 1);
-  h.itemOnObject(I.SERUM_207_4_, O.FLAMING_FIRE_ALTAR);
-  assert.equal(h.inventory.get(I.SERUM_208_4_), 1);
-  assert.ok((h.configs.get(340) & 128) !== 0, 'sanctifying 207 sets made_perm_serum bit 7');
-
   const inventory = new Inventory(h.player);
   h.player.getInventory = () => inventory;
-  const oilSlot = 8, logSlot = 22;
+  const oilSlot = 8, serumSlot = 20, logSlot = 22;
+  inventory.setItem(oilSlot, new h.core.Item(I.OLIVE_OIL_4_, 1));
+  h.itemOnObject(I.OLIVE_OIL_4_, O.FLAMING_FIRE_ALTAR);
+  assert.equal(h.quest.getStage(h.player), 65);
+  assert.equal(inventory.getAmount(I.SACRED_OIL_4_), 1);
+  assert.equal(inventory.forSlot(oilSlot).getId(), I.SACRED_OIL_4_);
+
+  inventory.setItem(serumSlot, new h.core.Item(I.SERUM_207_4_, 1));
+  h.itemOnObject(I.SERUM_207_4_, O.FLAMING_FIRE_ALTAR);
+  assert.equal(inventory.getAmount(I.SERUM_208_4_), 1);
+  assert.equal(inventory.forSlot(serumSlot).getId(), I.SERUM_208_4_);
+  assert.ok((h.configs.get(340) & 128) !== 0, 'sanctifying 207 sets made_perm_serum bit 7');
+
   function preparePyreLogs(logId, oilFirst) {
     const oil = new h.core.Item(I.SACRED_OIL_4_, 1);
     const log = new h.core.Item(logId, 1);

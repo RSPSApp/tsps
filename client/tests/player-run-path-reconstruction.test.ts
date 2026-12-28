@@ -414,7 +414,7 @@ function checkFreeMovement() {
     Object.defineProperty(performance, "now", { configurable: true, value: () => now });
     try {
         let location = new Location(100, 100), mobile = true, running = false, energy = 100;
-        let wall = false, teleporter: any, process: any, delayReplies = false, delayInputs = false;
+        let wall = false, teleporter: any, process: any, delayReplies = false, delayInputs = false, heldByScene = false;
         const delayedInputs: any[] = [];
         const delayedReplies: any[] = [];
         const hooks = new Map<string, Function>();
@@ -447,6 +447,8 @@ function checkFreeMovement() {
             const wire = encodeClientMessage({ type: "movement_input", payload: command });
             const decoded = decodeClientPackets(Buffer.from(wire))[0];
             assert.deepEqual(decoded, { type: "movement_input", ...command });
+            // As a scene's hold hands the key on (server/plugins/quests/QuestScenes.js).
+            if (heldByScene) Object.assign(decoded, { active: false, held: true });
             if (delayInputs) delayedInputs.push(decoded);
             else hooks.get("player:movement-input")!({ player, packet: decoded });
         }, (_plane, x) => wall && x >= 101 ? CollisionFlag.OBJECT : 0);
@@ -500,6 +502,28 @@ function checkFreeMovement() {
         for (let i = 0; i < 8; i++) tick();
         assert.deepEqual([ecs.getX(index), ecs.getY(index)], frozen, "server mobility restrictions stop sub-tile movement too");
         mobile = true;
+        for (let i = 0; i < 3; i++) tick();
+        // The key stays down through a scene: the client hears of the hold a round trip after it, and stands still from then on.
+        const ROUND_TRIP = 5, onTheWay: any[][] = [], steps: number[] = [];
+        heldByScene = delayReplies = true;
+        for (let i = 0; i < 100; i++) {
+            const y = ecs.getY(index);
+            movement.setInput(0, -1, false, 1024);
+            tick();
+            onTheWay.push(delayedReplies.splice(0));
+            if (onTheWay.length > ROUND_TRIP) for (const reply of onTheWay.shift()!) movement.receive(reply);
+            if (ecs.getY(index) !== y) steps.push(i);
+        }
+        assert.ok(steps.every((frame) => frame <= ROUND_TRIP), `no walking on the spot in a scene that holds the key (${steps.length} frames)`);
+        delayReplies = false;
+        for (const replies of onTheWay.splice(0)) for (const reply of replies) movement.receive(reply);
+        movement.setInput(0, 0, false, 1024);
+        assert.equal(ecs.isContinuousMovement(index), false, "let go, the key leaves the player to the scene's own walk");
+        heldByScene = false;
+        const sceneOver = ecs.getY(index);
+        movement.setInput(0, -1, false, 1024);
+        for (let i = 0; i < 3; i++) tick();
+        assert.ok(ecs.getY(index) < sceneOver, "the key works at once when the scene is over");
         wall = false;
         movement.setInput(0, 1, true, 1024);
         const runStart = ecs.getY(index);

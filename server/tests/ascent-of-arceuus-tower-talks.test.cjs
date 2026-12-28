@@ -18,7 +18,7 @@ let core;
 
 before(async () => {
   h.key = "the_ascent_of_arceuus";
-  await h.setup([MAGE_TILE], { definitions: true });
+  await h.setup([MAGE_TILE, [1616, 3668]], { definitions: true });
   core = h.core;
   h.tick = (f) => { // the server's own turn
     f.tick++;
@@ -176,4 +176,73 @@ test("before the souls are dealt with Lord Trobin keeps the talk he has on main"
   const f = actor(t, [1579, 3820, 1], 4);
   await h.talk(f, h.spawn(f, TRANCE_SPAWN, TRANCE_TILE));
   assert.equal(h.shown(f)?.text, "Good day friend.");
+});
+
+// A lost A Dark Disposition: Lord Trobin, and after A Kingdom Divided his son at the castle (Wiki, A Dark Disposition).
+const COMPLETE = 14, FILLER = 1925;
+const page = (f) => f.player.getInventory().getAmount(core.ItemIdentifiers.A_DARK_DISPOSITION);
+function meetAt(t, id, [x, y, z], items = []) {
+  const f = actor(t, [x, y - 1, z], COMPLETE);
+  for (const itemId of items) f.player.getInventory().add(new core.Item(itemId, 1), false);
+  return { f, npc: h.spawn(f, id, [x, y, z]) };
+}
+/** Every line of one talk, its menu answered with the option that ends it. */
+async function says({ f, npc }) {
+  const lines = [];
+  await h.talk(f, npc);
+  for (let i = 0; i < 30 && h.shown(f); i++) {
+    const line = h.shown(f);
+    lines.push(line.text);
+    if (line.who === "menu") await h.choose(f, line.text.split("|").at(-1));
+    else await h.continueLine(f);
+  }
+  assert.equal(h.shown(f), null, "the talk is over");
+  return lines;
+}
+
+test("Lord Trobin replaces a lost page for a worn Book or worn memoirs", async (t) => {
+  for (const book of [core.ItemIdentifiers.BOOK_OF_THE_DEAD, core.ItemIdentifiers.KHAREDSTS_MEMOIRS]) {
+    const lost = meetAt(t, 8505, [1578, 3820, 1]);
+    lost.f.player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(book, 1));
+    const said = await says(lost);
+    assert.ok(said.some((line) => line.startsWith("Thank you for helping our people.")), JSON.stringify(said));
+    assert.equal(page(lost.f), 1, String(book));
+  }
+});
+
+test("Asteros gives A Dark Disposition only while it is neither added nor the player's anywhere", async (t) => {
+  const PAGE = core.ItemIdentifiers.A_DARK_DISPOSITION, BOOK = core.ItemIdentifiers.BOOK_OF_THE_DEAD;
+  const GIVES = "Ah, I believe you are looking for this.";
+  const meet = (items = [BOOK]) => {
+    const m = meetAt(t, 11138, [1616, 3668, 1], items);
+    const kingdom = h.quest("a_kingdom_divided");
+    kingdom.setStage(m.f.player, kingdom.completionValue);
+    m.f.player.setAttribute("quest.a_kingdom_divided.asteros-met", 1);
+    return m;
+  };
+  const gives = async (m) => (await says(m)).includes(GIVES);
+
+  const lost = meet();
+  assert.deepEqual([await gives(lost), page(lost.f)], [true, 1]);
+  assert.deepEqual([await gives(lost), page(lost.f)], [false, 1], "carried");
+  lost.f.player.getInventory().deleteNumber(PAGE, 1);
+  lost.f.player.getBank(0).add(new core.Item(PAGE, 1), false);
+  assert.deepEqual([await gives(lost), page(lost.f)], [false, 0], "banked");
+
+  // Added through the item-on-item packet, as a player does it.
+  const added = meet([BOOK, PAGE]);
+  require("../dist/net/packet/impl/UseItemPacketListener").UseItemPacketListener.itemOnItem(added.f.player, 1, 0);
+  assert.equal(page(added.f), 0, "in the book");
+  assert.deepEqual([await gives(added), page(added.f)], [false, 0], "already added");
+
+  const dropped = meet([BOOK, ...Array(27).fill(FILLER)]);
+  dropped.f.player.getInventory().forceAdd(dropped.f.player, new core.Item(PAGE, 1));
+  dropped.f.player.getInventory().deleteNumber(FILLER, 1);
+  assert.deepEqual([await gives(dropped), page(dropped.f)], [false, 0], "on the floor");
+
+  const full = meet([BOOK, ...Array(27).fill(FILLER)]);
+  assert.deepEqual([await gives(full), page(full.f)], [true, 0]);
+  assert.ok(full.f.messages.some(({ text }) => text === "You need a free inventory space."));
+  full.f.player.getInventory().deleteNumber(FILLER, 1);
+  assert.deepEqual([await gives(full), page(full.f)], [true, 1], "with room, later");
 });

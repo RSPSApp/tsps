@@ -18,7 +18,7 @@ before(async () => {
   try {
     await h.setup([[2517, 9148], [2597, 9176], [2506, 9082], [2316, 9159],
       [2653, 9163], [2610, 9195], [2534, 9240], [2714, 2787], [2555, 9152], [2380, 9168],
-      [2607, 9268], [2556, 9264], [2414, 9193], [2416, 9271], [2368, 9263], [2548, 9225]]);
+      [2607, 9268], [2556, 9264], [2430, 9168], [2350, 9240], [2414, 9193], [2416, 9271], [2368, 9263], [2548, 9225]]);
     const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
     assert.equal(new NpcDefinitionLoader().load(), true);
   } finally {
@@ -211,12 +211,85 @@ test("Enter on the second hole lands on the recorded tile below", async (t) => {
   assert.deepEqual(position(f), [2380, 9168, 1]);
 });
 
-test("Look-in on a hole sends the recorded peek message", async (t) => {
+// Each hole, the tile beside it, and where Enter lands: holes 4 and 5 drop into the same cavern.
+const HOLES = [
+  { hole: [2509, 9159], beside: [2508, 9160], below: [2316, 9158], cavern: "west" },
+  { hole: [2571, 9168], beside: [2572, 9168], below: [2380, 9168], cavern: "east" },
+  { hole: [2606, 9189], beside: [2607, 9189], below: [2413, 9189], cavern: "middle" },
+  { hole: [2607, 9268], beside: [2607, 9269], below: [2414, 9268], cavern: "north" },
+  { hole: [2556, 9264], beside: [2555, 9264], below: [2363, 9263], cavern: "north" },
+];
+
+async function peek(f, { hole, beside }, option) {
+  f.player.moveTo(new h.core.Location(...beside, 1));
+  ticks(2);
+  const before = f.messages.length;
+  await click(f, 28772, ...hole, option, 2);
+  const [x, y, z] = position(f);
+  assert.ok(z === 1 && Math.max(Math.abs(x - hole[0]), Math.abs(y - hole[1])) <= 1, `still beside the hole: ${[x, y, z]}`);
+  return said({ messages: f.messages.slice(before) }).map(m => m.text);
+}
+
+test("Look-in counts only the players in the hole's own section, Look-in-all those in every one", async (t) => {
   const f = actor(t, [2572, 9168, 1]);
-  await click(f, 28772, 2571, 9168, "Look-in");
-  assert.deepEqual(said(f).map(m => m.text),
-    ["You peek down and see no adventurers inside this section of the caverns."]);
-  assert.deepEqual(position(f), [2572, 9168, 1]);
+  const none = "You peek down and see no adventurers inside this section of the caverns.";
+  const one = "You peek down and see one adventurer inside this section of the caverns.";
+  // Ours: the lines for an empty Look-in-all and for two or more.
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in"), [none]);
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in-all"), ["You peek down and see no adventurers inside any of the caverns."]);
+  const other = actor(t, [2380, 9168, 1]);
+  for (const { below, cavern } of HOLES) {
+    other.player.moveTo(new h.core.Location(...below, 1));
+    ticks(1);
+    for (const hole of HOLES) {
+      assert.deepEqual(await peek(f, hole, "Look-in"), [hole.cavern === cavern ? one : none], `${hole.hole} with one in the ${cavern}`);
+    }
+    assert.deepEqual(await peek(f, HOLES[0], "Look-in-all"), ["You peek down and see one adventurer inside one of the caverns."]);
+  }
+  actor(t, [2316, 9158, 1]);
+  assert.deepEqual(await peek(f, HOLES[0], "Look-in"), [one]);
+  assert.deepEqual(await peek(f, HOLES[0], "Look-in-all"), ["You peek down and see 2 adventurers inside the caverns."]);
+  other.player.moveTo(new h.core.Location(2319, 9147, 1));
+  ticks(1);
+  assert.deepEqual(await peek(f, HOLES[0], "Look-in"), ["You peek down and see 2 adventurers inside this section of the caverns."]);
+});
+
+test("A player in a private area over the same tiles is not below the hole", async (t) => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const f = actor(t, [2572, 9168, 1]);
+  const other = actor(t, [2380, 9168, 1]);
+  const area = new PrivateArea([new h.core.Boundary(2379, 2384, 9166, 9172, 1)]);
+  area.enter(other.player);
+  for (const [option, text] of [["Look-in", "this section"], ["Look-in-all", "any"]]) {
+    const lines = await peek(f, HOLES[1], option);
+    assert.equal(other.player.getPrivateArea(), area, "still in the private area at the peek");
+    assert.deepEqual(position(other), [2380, 9168, 1]);
+    assert.deepEqual(lines, [`You peek down and see no adventurers inside ${text} of the caverns.`]);
+  }
+  area.leave(other.player, false);
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in"), ["You peek down and see one adventurer inside this section of the caverns."]);
+});
+
+test("Every tile a player can walk to below a hole counts for its section alone", (t) => {
+  const { inBoxes, CAVERNS_BELOW } = require("../plugins/quests/monkeymadnessii/Dungeon.MonkeyMadnessII");
+  const { Location, RegionManager } = h.core;
+  const boxesOf = [...new Set(CAVERNS_BELOW)];
+  for (const [index, { below }] of HOLES.entries()) {
+    const queue = [below];
+    const seen = new Set([below.join(",")]);
+    while (queue.length) {
+      const [x, y] = queue.pop();
+      assert.deepEqual(boxesOf.filter(boxes => inBoxes(boxes, [x, y, 1])), [CAVERNS_BELOW[index]], `${x}, ${y} below hole ${index + 1}`);
+      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+        const next = [x + dx, y + dy];
+        if (seen.has(next.join(",")) || RegionManager.blocked(new Location(...next, 1), null)
+          || !RegionManager.canMove(x, y, ...next, 1, 1, 1, null)) continue;
+        seen.add(next.join(","));
+        queue.push(next);
+      }
+    }
+    assert.ok(seen.size > 600, `${seen.size} tiles below hole ${index + 1}`);
+  }
 });
 
 test("Squeeze-through sends the message and squeezes, then lands two tiles past the hole a tick later", async (t) => {
@@ -298,6 +371,183 @@ test("Jump-on lands on the pillar with the spot jump on the click's tick", async
   assert.deepEqual(sounds(f, 2462), [[1, 15]]);
 });
 
+const agilityXp = (f) => f.player.getSkillManager().getExperience(h.core.Skill.AGILITY);
+
+/** Clicks, then plays `count` ticks one at a time: the ticks (1 is the click's) on which the player moved and was paid. */
+async function crossing(f, [id, x, y, action], count) {
+  const moved = [], paid = [];
+  let at = position(f).join(), xp = agilityXp(f);
+  for (let tick = 1; tick <= count; tick++) {
+    if (tick === 1) await click(f, id, x, y, action, 1);
+    else ticks(1);
+    if (position(f).join() !== at) moved.push(tick);
+    if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
+    at = position(f).join();
+    xp = agilityXp(f);
+  }
+  return { last: moved.at(-1), paid };
+}
+
+// rsprox 241/900138: 5 XP as the player is let go, or a tick before that on the pad. [name, start, click, ticks from the last move to the XP]
+for (const [name, at, option, after] of [
+  ["wall support", [2596, 9176, 1], [28756, 2599, 9176, "Climb"], 2], // ticks 16-18
+  ["rocky ledge", [2515, 9135, 1], [28757, 2516, 9135, "Walk-across"], 2], // tick 34, with the last scrape
+  ["pillar", [2529, 9140, 1], [28759, 2530, 9140, "Jump-on"], 2], // ticks 42-44
+  ["pressure pad", [2516, 9148, 1], [28758, 2517, 9148, "Pass"], 1], // ticks 105-106
+  ["log", [2560, 9156, 1], [28763, 2561, 9156, "Walk-on"], 2], // tick 138, a tick after the last creak
+]) {
+  test(`crossing the ${name} gives 5 Agility experience once, ${after} tick(s) after the last move`, async (t) => {
+    const f = actor(t, at);
+    t.mock.method(Math, "random", () => 0.5);
+    const { last, paid } = await crossing(f, option, 24);
+    assert.deepEqual(paid, [[last + after, 5]]);
+  });
+}
+
+test("the squeeze gives no Agility experience", async (t) => {
+  const f = actor(t, [2554, 9152, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  assert.deepEqual((await crossing(f, [28764, 2555, 9152, "Squeeze-through"], 8)).paid, []);
+  assert.deepEqual(position(f), [2558, 9152, 1]);
+});
+
+test("a failed crossing gives no Agility experience", async (t) => {
+  const f = actor(t, [2516, 9148, 1]);
+  t.mock.method(Math, "random", () => 0.001);
+  assert.deepEqual((await crossing(f, [28758, 2517, 9148, "Pass"], 8)).paid, []);
+  assert.deepEqual(position(f), [2319, 9147, 1]);
+});
+
+test("each jump from pillar to pillar pays, and stepping off one does not", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  const start = agilityXp(f);
+  await click(f, 28759, 2530, 9140, "Jump-on", 4);
+  await click(f, 28759, 2531, 9140, "Jump-on", 4);
+  assert.deepEqual(position(f), [2531, 9140, 1]);
+  assert.equal(agilityXp(f) - start, 10);
+  await click(f, 28759, 2530, 9140, "Jump-on", 4);
+  assert.equal(agilityXp(f) - start, 15);
+  await input(f, { type: "move", worldX: 2529, worldY: 9140, modifierFlags: 0, run: false }, 6);
+  assert.deepEqual(position(f), [2529, 9140, 1]);
+  assert.equal(agilityXp(f) - start, 15);
+});
+
+/**
+ * Plays `count` ticks from a jump onto the pillar at 2530 on tick 1, and does `at[tick]` before each later tick is
+ * processed (`jump` clicks the other pillar, `walk` steps off). In the recording (rsprox 241/900138) the experience
+ * tick is the jump's third: its click, logged that tick, is handled by the server on the next, so here it is made on tick 4.
+ */
+async function pillarTimeline(t, at, count, start = [2529, 9140, 1]) {
+  const f = actor(t, start);
+  t.mock.method(Math, "random", () => 0.5);
+  const jumps = [], steps = [], paid = [];
+  let tile = position(f).join(), xp = agilityXp(f);
+  for (let tick = 1; tick <= count; tick++) {
+    const first = tick === 1 ? "jump" : at[tick];
+    const x = position(f)[0];
+    if (first === "jump") await click(f, 28759, x === 2530 ? 2531 : 2530, 9140, "Jump-on", 1);
+    else if (first === "walk") await input(f, { type: "move", worldX: x - 1, worldY: 9140, modifierFlags: 0, run: false }, 1);
+    else ticks(1);
+    if (position(f).join() !== tile) (first === "walk" ? steps : jumps).push(tick);
+    if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
+    tile = position(f).join();
+    xp = agilityXp(f);
+  }
+  return { f, jumps, steps, paid };
+}
+
+// rsprox 241/900138 ticks 42-62 and 73-97: the jumps are 4 ticks apart however early the next click comes.
+test("clicking the next pillar on every free tick jumps every 4 ticks and pays once per jump", async (t) => {
+  const every = Object.fromEntries(Array.from({ length: 26 }, (_, i) => [i + 2, "jump"]));
+  const { jumps, paid } = await pillarTimeline(t, every, 26);
+  assert.deepEqual(jumps, [1, 5, 9, 13, 17, 21, 25]);
+  assert.deepEqual(paid.map(([tick]) => tick), [3, 7, 11, 15, 19, 23]);
+  assert.ok(paid.every(([, gained]) => gained === 5));
+});
+
+// Recorded: the click logged on the experience tick (56) jumped on 58, as one a tick later (45 -> 46 after 44) does.
+for (const [name, click] of [["on the experience tick", 4], ["a tick later", 5]]) {
+  test(`one click on the next pillar ${name} jumps on the 4th tick after the last jump`, async (t) => {
+    const { jumps, paid } = await pillarTimeline(t, { [click]: "jump" }, 12);
+    assert.deepEqual(jumps, [1, 5]);
+    assert.deepEqual(paid, [[3, 5], [7, 5]]);
+  });
+}
+
+test("a walk off the pillar clicked on the experience tick steps on the next tick, as recorded", async (t) => {
+  const { jumps, steps, paid } = await pillarTimeline(t, { 4: "walk" }, 8);
+  assert.deepEqual(jumps, [1]);
+  assert.deepEqual(steps, [4]);
+  assert.deepEqual(paid, [[3, 5]]);
+});
+
+test("the first jump from the ledge is not delayed", async (t) => {
+  const f = actor(t, [2515, 9135, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28757, 2516, 9135, "Walk-across", 14);
+  assert.deepEqual(position(f), [2520, 9135, 1]);
+  await input(f, { type: "move", worldX: 2529, worldY: 9140, modifierFlags: 0, run: true }, 8);
+  assert.deepEqual(position(f), [2529, 9140, 1]);
+  const before = agilityXp(f);
+  await click(f, 28759, 2530, 9140, "Jump-on", 1);
+  assert.deepEqual(position(f), [2530, 9140, 1]);
+  ticks(2);
+  assert.equal(agilityXp(f) - before, 5);
+});
+
+test("a teleport while the next jump waits cancels it", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 3);
+  const start = agilityXp(f);
+  await click(f, 28759, 2531, 9140, "Jump-on", 1); // on tick 4: waits for tick 5
+  assert.deepEqual(position(f), [2530, 9140, 1]);
+  f.player.moveTo(new h.core.Location(2529, 9140, 1));
+  ticks(8);
+  assert.deepEqual(position(f), [2529, 9140, 1]);
+  assert.equal(agilityXp(f), start);
+});
+
+test("a logout while the next jump waits lands on that pillar and pays once", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 3);
+  const start = agilityXp(f);
+  await click(f, 28759, 2531, 9140, "Jump-on", 1); // on tick 4: waits for tick 5
+  require("../plugins/skills/agility/ObstacleRunner.Agility").completeNow(f.player);
+  assert.deepEqual(position(f), [2531, 9140, 1]);
+  ticks(8);
+  assert.deepEqual(position(f), [2531, 9140, 1]);
+  assert.equal(agilityXp(f) - start, 5);
+});
+test("the jump's pose is not cut off as the player is let go", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 6);
+  assert.deepEqual(f.animations.map(a => a.id), [741]);
+});
+
+test("the wall support's last pose is not cut off as the player is let go", async (t) => {
+  const f = actor(t, [2596, 9176, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28756, 2599, 9176, "Climb", 20);
+  assert.deepEqual(position(f), [2603, 9176, 1]);
+  assert.deepEqual(f.animations.map(a => a.id), [1121, 1122, 1122, 1122, 1122, 1124]);
+});
+
+test("a logout on the ledge lands on the far bank and pays once", async (t) => {
+  const f = actor(t, [2515, 9135, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  const start = agilityXp(f);
+  await click(f, 28757, 2516, 9135, "Walk-across", 4);
+  assert.equal(agilityXp(f) - start, 0);
+  require("../plugins/skills/agility/ObstacleRunner.Agility").completeNow(f.player);
+  assert.deepEqual(position(f), [2520, 9135, 1]);
+  ticks(12);
+  assert.equal(agilityXp(f) - start, 5);
+});
+
 test("a second Unlock adds no second open chest, and the open chest leaves with its unlocker", async (t) => {
   const f = actor(t, [2652, 9163, 1]);
   const owned = () => h.core.World.getObjects().filter(o => o.getOwner?.() === f.player);
@@ -360,8 +610,25 @@ test("crossing the bronze door without visiting the hole sends a failed vine bac
   assert.deepEqual(position(f), [2607, 9189, 1]);
 });
 
-test("a failed squeeze back from the northern corridor leads to hole 4", async (t) => {
-  const f = actor(t, [2607, 9189, 1]);
+test("a failed squeeze back from the northern corridor returns an agility route player to hole 3", async (t) => {
+  const f = actor(t, [2589, 9251, 1]);
+  let roll = 0.5; // the squeeze at 2589,9252 is the open way of the three
+  t.mock.method(Math, "random", () => roll);
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9254, 1]);
+  f.player.moveTo(new h.core.Location(2595, 9265, 1));
+  ticks(2);
+  await click(f, 28764, 2595, 9266, "Squeeze-through");
+  assert.deepEqual(position(f), [2595, 9268, 1], "in the corridor");
+  roll = 0.001;
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  assert.deepEqual(position(f), [2414, 9193, 1]);
+  await click(f, 28775, 2414, 9188, "Climb-up", 20);
+  assert.deepEqual(position(f), [2607, 9189, 1]);
+});
+
+test("a player of the tank route, who came past hole 4, returns to it", async (t) => {
+  const f = actor(t, [2607, 9270, 1]); // in hole 4's pocket
   f.player.moveTo(new h.core.Location(2595, 9268, 1));
   ticks(2);
   t.mock.method(Math, "random", () => 0.001);
@@ -371,6 +638,105 @@ test("a failed squeeze back from the northern corridor leads to hole 4", async (
   assert.deepEqual(position(f), [2607, 9269, 1]);
 });
 
+// The hole passed last decides where a failed squeeze out of the northern corridor returns (Wiki: "the last hole they
+// passed"): hole 3's room, reached by its rope, and hole 4's pocket, reached by its rope, set it as the player stands there.
+const LAST_HOLE = "monkey-madness-ii:last-hole";
+async function passHole(f, hole) {
+  const [at, rope, lands] = hole === 3 ? [[2414, 9193], [2414, 9188], [2607, 9189]] : [[2416, 9271], [2415, 9267], [2607, 9269]];
+  f.player.moveTo(new h.core.Location(at[0], at[1], 1));
+  ticks(2);
+  await click(f, 28775, rope[0], rope[1], "Climb-up", 20);
+  assert.deepEqual(position(f), [lands[0], lands[1], 1]);
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE), hole);
+}
+/** The squeeze at 2595,9267 fails from the corridor; where the player lands. */
+async function failSqueeze(t, f, route) {
+  if (route !== undefined) f.player.setAttribute("monkey-madness-ii:agility-route", route);
+  f.player.moveTo(new h.core.Location(2595, 9268, 1));
+  ticks(2);
+  const roll = t.mock.method(Math, "random", () => 0.001);
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  roll.mock.restore();
+  return position(f);
+}
+const HOLE_3_LANDING = [2414, 9193, 1], HOLE_4_LANDING = [2416, 9271, 1];
+
+test("the last hole passed decides the return: Agility route only, tank route only, an old save", async (t) => {
+  const agility = actor(t, [2607, 9189, 1]);
+  await passHole(agility, 3);
+  assert.deepEqual(await failSqueeze(t, agility, { northFloor: 1 }), HOLE_3_LANDING);
+  const tank = actor(t, [2607, 9189, 1]);
+  await passHole(tank, 4);
+  assert.deepEqual(await failSqueeze(t, tank), HOLE_4_LANDING);
+  const old = actor(t, [2589, 9251, 1]);
+  assert.equal(old.player.getAttribute(LAST_HOLE) ?? 0, 0, "no record");
+  assert.deepEqual(await failSqueeze(t, old, { northFloor: 1 }), HOLE_3_LANDING, "a save with only northFloor");
+  const neither = actor(t, [2589, 9251, 1]);
+  assert.deepEqual(await failSqueeze(t, neither, null), HOLE_4_LANDING, "no route, no record");
+});
+
+test("hole 4 passed after hole 3 returns to hole 4, and hole 3 passed after hole 4 returns to hole 3", async (t) => {
+  const f = actor(t, [2607, 9189, 1]);
+  await passHole(f, 3);
+  await passHole(f, 4);
+  assert.deepEqual(await failSqueeze(t, f, { northFloor: 1 }), HOLE_4_LANDING);
+  await click(f, 28775, 2415, 9267, "Climb-up", 20);
+  await passHole(f, 3);
+  assert.deepEqual(await failSqueeze(t, f), HOLE_3_LANDING, "also without a recorded branch");
+});
+
+test("crossing the last fork both ways after hole 4 still returns to hole 4", async (t) => {
+  const f = actor(t, [2589, 9251, 1]);
+  f.player.setAttribute("monkey-madness-ii:agility-route", { northFloor: 1 });
+  await passHole(f, 4);
+  f.player.moveTo(new h.core.Location(2589, 9254, 1));
+  ticks(2);
+  t.mock.method(Math, "random", () => 0.5); // the squeeze at 2589,9252 is the open way of the three
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9251, 1]);
+  await click(f, 28764, 2589, 9252, "Squeeze-through", 12);
+  assert.deepEqual(position(f), [2589, 9254, 1]);
+  assert.equal(f.player.getAttribute(LAST_HOLE), 4, "the fork changes nothing");
+  mock.restoreAll();
+  assert.deepEqual(await failSqueeze(t, f), HOLE_4_LANDING);
+});
+// Hole 4 is the one hole a player can walk past, so once it was passed it is the last hole passed for every fall in hole
+// 3's section and in the corridor, not only the squeeze out of the corridor (Wiki: "the last hole they passed").
+const CROSSINGS_AFTER_THE_FORK = [
+  ["the squeeze going north", [2595, 9265], (O) => [28764, 2595, 9266, "Squeeze-through"]],
+  ["the gap", [2599, 9261], (O) => [O.GAP_43, 2600, 9261, "Jump-across"]],
+  ["a pillar", [2600, 9261], (O) => [O.PILLAR_64, 2602, 9261, "Jump-on"]],
+];
+for (const [start, at, landing] of [
+  ["hole 4 passed", [2607, 9270, 1], HOLE_4_LANDING],
+  ["hole 3 passed", [2607, 9189, 1], HOLE_3_LANDING],
+  ["no hole recorded", [2589, 9254, 1], HOLE_3_LANDING],
+]) {
+  test(`after the fork with ${start}, a failed crossing returns to hole ${landing === HOLE_4_LANDING ? 4 : 3}`, async (t) => {
+    for (const [name, from, click_] of CROSSINGS_AFTER_THE_FORK) {
+      const f = actor(t, at);
+      f.player.moveTo(new h.core.Location(from[0], from[1], 1));
+      ticks(2);
+      const [id, x, y, action] = click_(h.core.ObjectIdentifiers);
+      const roll = t.mock.method(Math, "random", () => 0.001);
+      await click(f, id, x, y, action, 12);
+      roll.mock.restore();
+      assert.deepEqual(position(f), landing, name);
+    }
+  });
+}
+
+test("back at the entrance the last visit's hole no longer applies", async (t) => {
+  const f = actor(t, [2607, 9270, 1]);
+  assert.equal(f.player.getAttribute(LAST_HOLE), 4);
+  f.player.moveTo(new h.core.Location(2515, 9173, 1)); // the way back to the entrance, also the shortcut's
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE) ?? 0, 0);
+  f.player.moveTo(new h.core.Location(2579, 9194, 1)); // before hole 3's room
+  ticks(2);
+  assert.equal(f.player.getAttribute(LAST_HOLE) ?? 0, 0, "nothing before the room is passed");
+});
 test("both reachable first pillars share the route opposite the final ledge", async (t) => {
   const f = actor(t, [2554, 9257, 1]);
   t.mock.method(Math, "random", () => 0.25);

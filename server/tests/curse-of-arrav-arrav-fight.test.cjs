@@ -296,10 +296,24 @@ test("a pool under the player hits for 3 or 4 a tick, one more from the fifth on
   h.ticks(f, 6);
   assert.deepEqual(f.hits.slice(from).map((hit) => hit.damage), [3, 3, 3, 3, 4, 5]);
   assert.equal(f.player.isVenomed(), true);
+  // Dinh's bulwark on Block takes nothing off a pool of venom.
+  f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(h.core.ItemIdentifiers.DINHS_BULWARK, 1));
+  f.player.setFightType(h.core.FightType.BULWARK_BLOCK);
+  h.ticks(f, 2);
+  assert.deepEqual(f.hits.slice(from + 6).map((hit) => hit.damage), [6, 7]);
+  // Nor does one set off a ring of life; another hit does.
+  f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_LIFE, 1));
+  f.player.setHitpoints(10);
+  h.ticks(f, 1);
+  assert.deepEqual([f.hits.at(-1).damage, f.player.getHitpoints(), f.player.isTeleportingReturn()], [8, 2, false]);
   step(f, [3637, 4585]);
   const left = f.hits.length;
   h.ticks(f, 3);
   assert.equal(f.hits.length, left, "nothing beside it");
+  assert.equal(f.player.isTeleportingReturn(), false);
+  hurt(f.player, 1);
+  h.ticks(f, 1);
+  assert.equal(f.player.isTeleportingReturn(), true);
 });
 
 // ------------------------------------------------------------------ the ways out of the fight

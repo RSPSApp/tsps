@@ -86,6 +86,7 @@ Pets.register({
   },
   onItemDropPolicy() {},
   onItemOnNpc() {},
+  onNpcRoute() {},
   onItemOnItem() {},
   onItemAction() {},
   onAnyNpcInteraction() {},

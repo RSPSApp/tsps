@@ -259,6 +259,48 @@ test("each kill plays its scene: Khazard, the jail and Hengrad, the scorpion's a
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+// Escape or an object click during a scene line closed it, stalling the next step or leaving the player held until a relog.
+// The scene closes the inventory tab, so the eating packet checks the server side only.
+test("Escape, an object click and an eating packet close no scene line: each pen still opens", async (t) => {
+  for (const [stage, npc, line, varbit, next] of [
+    [9, null, "Ignore him! You can do it!", SCORPION_SEEN_VARBIT, "scorpion"],
+    [9, core.NpcIdentifiers.KHAZARD_SCORPION, "Bring on Bouncer!", BOUNCER_SEEN_VARBIT, "bouncer"],
+  ]) {
+    const f = actor(t, [2605, 3153, 0]);
+    ticks(f, 3);
+    quest().setStage(f.player, 5);
+    PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: core.NpcIdentifiers.SAMMY_SERVIL, stepId: "jXf_Wp", handled: false });
+    ticks(f, 2);
+    kill(f, fightNpc(f, core.NpcIdentifiers.KHAZARD_OGRE));
+    await clickThrough(f, () => quest().getStage(f.player) === stage, 200);
+    if (npc) {
+      await clickThrough(f, () => inFight(f, "scorpion"), 200);
+      ticks(f, 3);
+      kill(f, fightNpc(f, npc));
+    }
+    const text = () => f.player.getDialogueManager().getCurrent?.()?.getText?.() ?? "";
+    await clickThrough(f, () => text().includes(line), 200);
+    const shark = core.ItemIdentifiers.SHARK;
+    f.player.getInventory().add(new core.Item(shark, 1), false);
+    f.player.setHitpoints(5);
+    const slot = f.player.getInventory().getSlotForItemId(shark);
+    const at = f.player.getLocation();
+    for (const packet of [
+      { type: "interface_close" },
+      { type: "object_option", id: 1, x: at.getX() + 1, y: at.getY(), clickType: 1 },
+      { type: "inventory_action", slot, itemId: shark, widgetId: 3214, option: "Eat" },
+    ]) {
+      await f.connection.dispatch([packet]);
+      ticks(f, 2);
+      assert.ok(text().includes(line), `${packet.type} leaves "${line}" up`);
+    }
+    await clickThrough(f, () => inFight(f, next), 60);
+    assert.equal(f.player.getPacketSender().getVarbit(varbit), 1);
+    ticks(f, 3);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free to fight");
+  }
+});
+
 test("a logout mid-scene saves the scene's exit, keeps the keys and stage, and the seen pen is skipped on the way back", async (t) => {
   const f = actor(t, [2617, 3166, 0]);
   ticks(f, 3);

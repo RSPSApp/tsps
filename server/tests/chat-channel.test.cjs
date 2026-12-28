@@ -471,10 +471,10 @@ test('ignored players see an online friend but cannot deliver private messages',
   const alice = named('Alice', sent);
   const bob = named('Bob', sent);
   Manager.handleAction(alice, { action: 'add_friend', name: 'Bob' });
-  assert.equal(friendRow(alice, sent).world, 1, 'On mode shows Bob before ignore');
+  assert.equal(friendRow(alice, sent).world, 301, 'On mode shows Bob before ignore');
   assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'before'));
   Manager.handleAction(bob, { action: 'add_ignore', name: 'Alice' });
-  assert.equal(friendRow(alice, sent).world, 1, 'ignoring does not hide Bob in On mode');
+  assert.equal(friendRow(alice, sent).world, 301, 'ignoring does not hide Bob in On mode');
   assert.equal(friendRow(alice, sent).isOnline, true);
   const received = bob.lines.length;
   assert.equal(Manager.handlePrivateMessage(alice, 'Bob', 'blocked'), undefined);
@@ -485,12 +485,12 @@ test('ignored players see an online friend but cannot deliver private messages',
   assert.equal(friendRow(alice, sent).world, 0, 'Off hides Bob');
   Manager.setChatFilters(bob, 0, 0, 0);
   Manager.handleAction(bob, { action: 'remove_ignore', name: 'Alice' });
-  assert.equal(friendRow(alice, sent).world, 1);
+  assert.equal(friendRow(alice, sent).world, 301);
   assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'after'));
   Manager.setChatFilters(bob, 0, 1, 0);
   assert.equal(friendRow(alice, sent).world, 0, 'Friends hides a non-friend after unignore');
   Manager.handleAction(bob, { action: 'add_friend', name: 'Alice' });
-  assert.equal(friendRow(alice, sent).world, 1, 'Friends reveals Bob to a reciprocal friend');
+  assert.equal(friendRow(alice, sent).world, 301, 'Friends reveals Bob to a reciprocal friend');
   assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'friends'));
   DisplayNames.set('Bob', 'Zed', Date.now(), 35 * 86400000);
   Manager.onDisplayNameChanged(bob);
@@ -589,6 +589,32 @@ function lastText(who, sent, type) {
   });
   return texts.filter(([lineType]) => lineType === type).at(-1)?.[1];
 }
+
+/** The `from` name of the last CHAT_MESSAGE of one chat type. */
+function lastFrom(who, sent, type) {
+  const names = sent.filter(([to, packet]) => to === who && packet[0] === CHAT_MESSAGE).map(([, packet]) => {
+    const end = packet.indexOf(0, 3);
+    const fromEnd = packet.indexOf(0, end + 2);
+    return [packet[end + 1], packet.toString('latin1', end + 2, fromEnd)];
+  });
+  return names.filter(([lineType]) => lineType === type).at(-1)?.[1];
+}
+
+// Live MESSAGE_PRIVATE carries chatCrownType beside the sender. The echo has no crown.
+// rsprox 1105 tick 387 and 1858 tick 21025 both show chatCrownType 6 on the incoming line.
+test('an incoming private message carries the sender chat icons, and the echo does not', () => withDisplayNames(() => {
+  const sent = [];
+  const alice = named('Alice', sent);
+  const bob = named('Bob', sent);
+  alice.getChatIcons = () => [2];
+  bob.getChatIcons = () => [1];
+  Manager.handleAction(alice, { action: 'add_friend', name: 'Bob' });
+  Manager.handleAction(bob, { action: 'add_friend', name: 'Alice' });
+  assert.ok(Manager.handlePrivateMessage(alice, 'Bob', 'hello'));
+  assert.equal(lastFrom(bob, sent, 3), '<img=2>Alice');
+  assert.equal(lastFrom(alice, sent, 6), 'Bob', 'the echo names the recipient without their icons');
+  assert.equal(lastText(bob, sent, 3), 'Hello');
+}));
 
 // "<" and ">" go out as <lt> and <gt>, which the fonts draw literally, as in public chat.
 test('brackets in private messages and chat-channels are escaped once, not stripped, after the cut', () => withDisplayNames(() => {

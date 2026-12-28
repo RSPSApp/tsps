@@ -1224,8 +1224,11 @@ module.exports = function registerMisthalinMysteryQuest(api) {
       player.sendMessage("You have already filled the bucket.");
       return;
     }
-    player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
-    player.getInventory().adds(BUCKET_OF_WATER_ITEM_ID, 1);player.performAnimation(new Animation(832));
+    const inventory = player.getInventory();
+    if (inventory.get(event.itemSlot)?.getId() !== BUCKET_ITEM_ID) return;
+    inventory.deleteAtSlot(event.itemSlot, 1);
+    inventory.adds(BUCKET_OF_WATER_ITEM_ID, 1);
+    player.performAnimation(new Animation(832));
     startTranscript(
       api,
       player,

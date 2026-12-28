@@ -163,7 +163,7 @@ async function useOn(f, slot, targetSlot) {
 const slots = (f, count) => f.player.getInventory().getItems().slice(0, count).map((item) => item.getId());
 
 for (const reversed of [false, true]) {
-  test(`the glue: each product takes its ingredient's slot${reversed ? ", used the other way round" : ""}`, async (t) => {
+  test(`the glue: powder replaces the rune and glue takes the earlier sap slot${reversed ? ", used the other way round" : ""}`, async (t) => {
     const I = h.core.ItemIdentifiers;
     const f = actor(t, INSPECTED, { items: ["BUCKET_OF_SAP", "PESTLE_AND_MORTAR", "MUD_RUNE"] });
     await useOn(f, ...(reversed ? [2, 1] : [1, 2]));
@@ -185,3 +185,19 @@ test("one rune of a stack is ground into the next free slot", async (t) => {
   assert.deepEqual(slots(f, 3), [I.PESTLE_AND_MORTAR, I.MUD_RUNE, I.GROUND_MUD_RUNES]);
   assert.deepEqual(amounts(f, ["MUD_RUNE", "GROUND_MUD_RUNES"]), [2, 1]);
 });
+
+test("magic glue takes slot 0 when powder precedes sap in slot 9 (0854cee5 tick 2031)", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, INSPECTED, { items: ["GROUND_MUD_RUNES", ...Array(8).fill("OAK_LOGS"), "BUCKET_OF_SAP"] });
+  await useOn(f, 0, 9);
+  assert.deepEqual(slots(f, 10), [I.MAGIC_GLUE, ...Array(8).fill(I.OAK_LOGS), -1]);
+});
+
+for (const reversed of [false, true]) {
+  test(`magic glue consumes only the selected powder and sap (reversed=${reversed})`, async (t) => {
+    const I = h.core.ItemIdentifiers;
+    const f = actor(t, INSPECTED, { items: ["GROUND_MUD_RUNES", "BUCKET_OF_SAP", "BUCKET_OF_SAP", "GROUND_MUD_RUNES"] });
+    await useOn(f, ...(reversed ? [2, 3] : [3, 2]));
+    assert.deepEqual(slots(f, 4), [I.GROUND_MUD_RUNES, I.BUCKET_OF_SAP, I.MAGIC_GLUE, -1]);
+  });
+}

@@ -63,8 +63,10 @@ opened from a chat option is built outside any plugin's code.
 The Ring of Life's effect, and the Defence and max capes', works for a Hardcore Group Ironman in
 the minigames the update of 2 March 2022 lists, where teleports are otherwise refused: the Fight
 Caves, the Inferno, Knight Waves, the Mage Training Arena, Nightmare Zone and Pest Control (`ringOfLifeAreas`;
-RingOfLife asks `ring-of-life:can-escape`). Its quest replays don't exist here.
-The escape only overrides the place: a busy or held player isn't saved (`TeleportHandler.playerReqs`,
+RingOfLife asks `ring-of-life:can-escape`). In two of its quest replays, the Fragment of Seren's and Galvek's,
+teleports aren't refused: the quests answer `hardcoreGroupOnly`, so nobody else's ring is used up in a fight
+that is safe for them. The Glough replay doesn't exist here.
+The escape only overrides the place: a held player isn't saved (`TeleportHandler.playerReqs`,
 checkReqs without the destination).
 
 ## Leaving a group (Leaving)
@@ -248,7 +250,7 @@ the plugin answers to `side-channels:gim-tab`:
 | --- | --- | --- |
 | In no group | `gim_limited_sidepanel` (721) | cs 5261: "Create Group" only on The Node, and a line saying where groups are formed *(ours)*; clan type 1 cleared |
 | In a group still forming | `gim_creation_sidepanel` (723) | varbits `gim_i_am_leader` / `gim_i_am_member`; cs 4448 with up to five member names; cs 4447 (clan_create_update_button_text) for the leader only, with the group's name or, unnamed, the init's own label `<col=ff981f>Group name</col>` (the script makes the button live for whoever gets it, and keeps its text in `%clan_create_name`, which outlives the group and is what the init draws for a leader); op 1 (Kick) on the member rows for the leader. A member's name button does nothing, and the name box closes when the group stops forming under it (Cancel) |
-| In a formed group | `gim_sidepanel` (726) | `gim_affinitystatus` 3, the group as clan type 1: CLANSETTINGS (name, members, owner slot, extra-info bit 28 for originals' prestige star, settings 37 size, 39 prestige, 40 0, 41 lives) and CLANCHANNEL (members online, world 1) |
+| In a formed group | `gim_sidepanel` (726) | `gim_affinitystatus` 3, the group as clan type 1: CLANSETTINGS (name, members, owner slot, extra-info bit 28 for originals' prestige star, settings 37 size, 39 prestige, 40 0, 41 lives) and CLANCHANNEL (members online, world 301, the client's own) |
 
 Buttons: Create Group (`grouping:create`), the group name (an input prompt, then
 `grouping:rename`), Confirm (forming), Cancel (`grouping:disband` for the leader,

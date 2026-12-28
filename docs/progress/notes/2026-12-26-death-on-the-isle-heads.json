@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-26, branch fix/death-on-the-isle-rsprox-parity: 475 dialogue keys now specify words, rows, animation and head NPC. 469 are the rows of rsprox.net 1695, a normal-world recording that the maintainers' reviewer found matching the table. Lines on other branches keep the transcript's words and the default head.",
+  "implementedIn": [
+    "server/plugins/quests/deathontheisle/Lines.DeathOnTheIsle.js",
+    "server/plugins/quests/data/death-on-the-isle-chatheads.json"
+  ]
+}

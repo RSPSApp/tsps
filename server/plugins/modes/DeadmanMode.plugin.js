@@ -32,6 +32,7 @@ module.exports = {
     load("Survival");
     load("Preparation");
     load("Safezones");
+    load("Hud");
     load("Loot");
     load("Attack");
     load("PjTimer");

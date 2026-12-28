@@ -44,9 +44,10 @@ function ranLastTick(target) {
   return target.getMovementQueue?.()?.didRunThisCycle?.() === true;
 }
 
+/** Every source is a monster, so each hit is a monster's (HitDamage.markMonsterHit). */
 function hit(target, state) {
   const { HitDamage, HitMask } = core;
-  const damage = new HitDamage(state.damage, state.damage > 0 ? HitMask.RED : HitMask.BLUE);
+  const damage = new HitDamage(state.damage, state.damage > 0 ? HitMask.RED : HitMask.BLUE).markMonsterHit().markStatusDamage();
   damage.setSplatTypes(HITSPLAT, HITSPLAT);
   if (state.onDamage) damage.onApplied(state.onDamage);
   target.getCombat().getHitQueue().addPendingDamage([damage]);

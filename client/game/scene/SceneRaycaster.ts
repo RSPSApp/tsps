@@ -11,6 +11,7 @@ import { Scene } from "../../rs/scene/Scene";
 import { MapManager } from "../MapManager";
 import { OsrsClient } from "../OsrsClient";
 import { getPerformancePolicy } from "../performance/PerformancePolicy";
+import { mapAreaAt, mapSquareInArea } from "../../render/MapAreas";
 import { MAX_HD_DRAW_DISTANCE } from "../../render/RenderDistancePolicy";
 import { Ray, rayBoxEntry, rayCrossesFootprint, rayIntersectsBox } from "../math/Raycast";
 import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
@@ -140,6 +141,9 @@ export class SceneRaycaster {
      * cut off by that circle, below the layer's top where its fog is full.
      */
     fogShapeProvider?: () => { fogEnd: number; fogHeight: number; fogBaseHeight: number } | undefined;
+
+    /** The only map area drawn (render/MapAreas.ts): locs and ground items elsewhere can't be picked. */
+    mapAreaProvider?: () => number | undefined;
 
     constructor(
         private readonly mapManager: MapManager<WebGLMapSquare>,
@@ -403,6 +407,7 @@ export class SceneRaycaster {
 
         const visibleCount = this.mapManager.visibleMapCount | 0;
         const visibleMaps = this.mapManager.visibleMaps;
+        const area = this.mapAreaProvider?.();
 
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
@@ -438,11 +443,24 @@ export class SceneRaycaster {
             const sceneryRange = sceneryCenter && !this.mapManager.worldEntityMapIds.has(map.id)
                 ? options?.sceneryRange
                 : undefined;
-            if (sceneryRange === undefined) {
+            const squareInArea = area === undefined || this.mapManager.worldEntityMapIds.has(map.id)
+                ? 1 : mapSquareInArea(area, map.getRenderBaseTileX(), map.getRenderBaseTileY());
+            const firstHit = hits.length;
+            if (squareInArea < 0) {
+                // Nothing of this square is drawn but its actors.
+            } else if (sceneryRange === undefined) {
                 this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit, options?.roofHover);
             } else {
                 this.collectSceneryInRange(map, effectiveRay, tEnter, tExit, maxDistance, hits, sceneryCenter!, sceneryRange,
                     basePlane, locPlaneLimit, options?.roofHover);
+            }
+
+            if (squareInArea === 0) {
+                let write = firstHit;
+                for (let j = firstHit; j < hits.length; j++) {
+                    if (mapAreaAt(hits[j].tileX!, hits[j].tileY!) === area) hits[write++] = hits[j];
+                }
+                hits.length = write;
             }
 
             // NPC hits for this map (3D AABB in world space)

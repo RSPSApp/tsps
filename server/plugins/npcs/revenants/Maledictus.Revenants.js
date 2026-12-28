@@ -334,6 +334,11 @@ function createMaledictus(api, core, { inCaves, surge }) {
     for (const drop of rolled) {
       give([], top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt, area);
     }
+    // One Deadman sigil roll a kill, the top damager's, as any kill's (docs/deadman-sigils.md).
+    const sigil = { player: top, npc, npcId: ID, drops: [] };
+    api.emitCustomEvent("sigils:kill-drops", sigil);
+    for (const drop of sigil.drops) give([], top, drop.itemId, drop.amount, false, topTracked, lootAt, area);
+    api.emitCustomEvent("sigils:dropped", sigil);
     const supplies = (player, bucket) => {
       give(watchers, player, BLIGHTED_RESTORE, 1, false, bucket);
       give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2, false, bucket);

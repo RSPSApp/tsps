@@ -141,13 +141,12 @@ function tomeMethod() {
         player.getCombat().reset();
         return false;
       }
-      // Before the special's energy, a buffed attack or a charge is spent.
       if (refusesPlayer(api, player, target, "Zorya's tome")) {
         player.getCombat().reset();
         return false;
       }
+      // The special's energy or a buffed attack is spent here; the charge goes in finished(), once the hit is rolled.
       // Its built-in spell is the only one it casts, whatever is selected or autocast.
-      useCharge(player);
       startCast(player);
       player.getCombat().setCastSpell(spellFor(player));
       return true;
@@ -175,8 +174,12 @@ function tomeMethod() {
       return ATTACK_RANGE + (character.getFightType?.()?.getStyle?.() === FightStyle.DEFENSIVE ? LONGRANGE_EXTRA : 0);
     }
 
-    /** Keeps attacking: the tome casts on its own, unlike a single manual cast. */
+    /**
+     * The charge goes once the hit is rolled: the last one turns the tome into the uncharged one, which has no special.
+     * Keeps attacking: the tome casts on its own, unlike a single manual cast.
+     */
     finished(character) {
+      useCharge(character.getAsPlayer());
       const combat = character.getCombat();
       combat.setPreviousCast(spellFor(character.getAsPlayer()));
       combat.setCastSpell(null);

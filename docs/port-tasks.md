@@ -40,15 +40,19 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    `sailing_carrying_cargo` is set): both hands must be free ("You cannot pick up any cargo as
    your hands are full."). The crate goes into the weapon slot, with `human_pickuptable` and
    sound 2739, `_cargo_taken` counts up, `port_task_last_cargo_taken` is the slot (+1) and
-   "You pick up a crate of <cargo>." shows in an item box, with "There is one more crate of
+   "You pick up a crate of <cargo>." shows in an item box a tick later, with "There is one more crate of
    this type to collect." while more are left. With none: "There is no cargo available for you
    to collect here."
 5. **Cargo hold**: Deposit-held (its op while carrying) stores the crate: "You deposit some
    cargo into the cargo hold." Clicking a crate in the hold puts it back in the player's hands
    and closes the hold.
 6. **Ledger table** at the destination (Deposit-cargo): "You deliver the crate of <cargo>.",
-   "There is one more crate of this type to deliver." while more are left. The last completes
-   the task: Sailing XP, a port coin bag (4 in 5) or the destination's reward bag (1 in 5),
+   "There is one more crate of this type to deliver." while more are left. The animation, sound 2739 and
+   `_cargo_delivered` come on the deposit's tick (`port_task_last_cargo_taken` clears there), the box, the crate
+   leaving the hands and all that follows on the next (rsprox 235/03449 t300-301; a return to the port it came from
+   the same, 235/03461 t6085-6086). While it waits that tick the crate cannot be delivered, returned, stored in the hold or
+   confiscated again, and a save made in that tick no longer leaves the crate in the hands (a logout puts it down, any other save is marked and the next login puts it down): the next login pays a last crate, once.
+   The last completes the task: Sailing XP, a port coin bag (4 in 5) or the destination's reward bag (1 in 5),
    sized by the task's base XP (tiny below 400, small 1,000, medium 2,500, large 6,000, else
    huge), shark paint 1 in 36 with "@mes_hl_pur@You've received some paint!" (after its
    collection log line, before the counters: rsprox 242/912183 t1742), `port_tasks_completed` (varp 5207) and

@@ -26,7 +26,8 @@
  * Live sends no "started" or "completed" chat line, jingle or scroll for it; completing it
  * gives the Sacraments of Ent Folk in an objectbox ("Ranulph gives you a notebook.").
  *
- * Ours (not captured): the requirement refusals, the conversations at a stage a logout
+ * Ours (not captured): a player without Children of the Sun gets the refusal rsprox 1098 shows for
+ * a low Fletching level (its box names no one requirement); the conversations at a stage a logout
  * interrupted (10, 20, 30 before the broken-totem talk ends, 40) replay that part of the
  * intro; the "still working on it" reminders, the knife hand-out and the wrong-animal warning
  * use the Wiki transcript's words.
@@ -43,6 +44,7 @@ module.exports = function registerValeTotemsQuest(api) {
     StatementDialogue,
   } = api.core;
   const { registerQuest } = require("../QuestRuntime");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const Scenes = require("../valetotems/Scenes.ValeTotems")(api);
 
   const STAGE_VARP = 4758; // the parent varp of ent_totems_intro and its three chat bits
@@ -78,6 +80,7 @@ module.exports = function registerValeTotemsQuest(api) {
   const HAP3 = 569;
   const HAP4 = 570;
   const SHOCK2 = 572;
+  const SHOCK3 = 573;
   const CON1 = 575;
   const CON2 = 576;
   const QUIZ1 = 554;
@@ -254,15 +257,18 @@ module.exports = function registerValeTotemsQuest(api) {
     return false;
   }
 
+  /**
+   * rsprox 1098 (Leagues VI) ticks 21869-21873: with Children of the Sun done and Fletching 11, Ranulph's start line runs on
+   * to "Can you come back later?" and a message box gives the refusal; the same player, once eligible, gets the short
+   * line and the prompt (tick 22356).
+   */
   function intro(player) {
-    if (!questComplete(player, CHILDREN_OF_THE_SUN)) {
+    if (!questComplete(player, CHILDREN_OF_THE_SUN)
+      || player.getSkillManager().getMaxLevel(Skill.FLETCHING) < FLETCHING_LEVEL) {
       return play(player, [
-        ["ranulph", "I'm sorry, but I'm waiting for someone who knows about the valley. Perhaps come back once you've helped Alina in Civitas illa Fortis."],
-      ]);
-    }
-    if (player.getSkillManager().getMaxLevel(Skill.FLETCHING) < FLETCHING_LEVEL) {
-      return play(player, [
-        ["ranulph", `I could use a hand, but you'll need a Fletching level of ${FLETCHING_LEVEL} first.`],
+        ["player", "Hello.", HAP1],
+        ["ranulph", "Oh, sorry! I was lost in thought. You gave me quite the start! You see, I'm rather busy at the moment. Can you come back later?", SHOCK3],
+        ["statement", "You do not meet all of the requirements to start the Vale Totems miniquest."],
       ]);
     }
     return play(player, [
@@ -510,6 +516,13 @@ module.exports = function registerValeTotemsQuest(api) {
     Scenes.end(player, true);
   }
 
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them. */
+  function leaveSceneAtShutdown(player) {
+    if (!Scenes.active(player) || player.getHitpoints() <= 0) return;
+    Scenes.end(player, false);
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
@@ -578,6 +591,7 @@ module.exports = function registerValeTotemsQuest(api) {
 
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout?.(logout);
+  settleAtShutdown(api, leaveSceneAtShutdown);
   api.onCustomEvent("player:bootstrap-complete", onLogin);
   api.onCustomEvent("vale-totems:access", handleAccess);
   api.onCustomEvent("vale-totems:wrong-carve", handleWrongCarve);

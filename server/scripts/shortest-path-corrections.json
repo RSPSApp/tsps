@@ -4358,6 +4358,445 @@
       "id": 34843,
       "newFrom": [1802, 9957, 0],
       "newTo": [1802, 9958, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2566, 9901, 0],
+      "to": [2604, 9901, 0],
+      "menu": "Open Door",
+      "id": 2002,
+      "expectedVarps": null,
+      "varps": "65>7"
+    },
+    {
+      "table": "transports",
+      "from": [2566, 9901, 0],
+      "to": [2604, 9901, 0],
+      "menu": "Open Door",
+      "id": 2002,
+      "expectedItems": null,
+      "items": "298=1"
+    },
+    {
+      "table": "transports",
+      "from": [2568, 9894, 0],
+      "to": [2568, 9893, 0],
+      "menu": "Open Door",
+      "id": 2002,
+      "expectedItems": null,
+      "items": "298=1"
+    },
+    {
+      "table": "transports",
+      "from": [2566, 9901, 0],
+      "to": [2604, 9901, 0],
+      "menu": "Open Door",
+      "id": 2002,
+      "expectedTicks": 1,
+      "ticks": 5
+    },
+    {
+      "table": "transports",
+      "from": [2770, 3403, 0],
+      "to": [2769, 3407, 1],
+      "menu": "Climb-up Staircase",
+      "id": 15645,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2769, 3407, 1],
+      "to": [2769, 3403, 0],
+      "menu": "Climb-down Staircase",
+      "id": 15648,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2769, 3397, 1],
+      "to": [2769, 3401, 2],
+      "menu": "Climb-up Staircase",
+      "id": 15645,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2769, 3401, 2],
+      "to": [2769, 3397, 1],
+      "menu": "Climb-down Staircase",
+      "id": 15648,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2381, 9654, 0],
+      "to": [2381, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2381, 9654, 0],
+      "newTo": [2381, 9655, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2381, 9656, 0],
+      "to": [2381, 9654, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2381, 9655, 0],
+      "newTo": [2381, 9654, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2384, 9654, 0],
+      "to": [2384, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2384, 9654, 0],
+      "newTo": [2384, 9655, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2384, 9656, 0],
+      "to": [2384, 9654, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2384, 9655, 0],
+      "newTo": [2384, 9654, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2387, 9654, 0],
+      "to": [2387, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2387, 9654, 0],
+      "newTo": [2387, 9655, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2387, 9656, 0],
+      "to": [2387, 9654, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2387, 9655, 0],
+      "newTo": [2387, 9654, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2390, 9654, 0],
+      "to": [2390, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2390, 9654, 0],
+      "newTo": [2390, 9655, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2390, 9656, 0],
+      "to": [2390, 9654, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2390, 9655, 0],
+      "newTo": [2390, 9654, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2393, 9654, 0],
+      "to": [2393, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2393, 9654, 0],
+      "newTo": [2393, 9655, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2393, 9656, 0],
+      "to": [2393, 9654, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "newFrom": [2393, 9655, 0],
+      "newTo": [2393, 9654, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2381, 9656, 0],
+      "to": [2381, 9657, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2381, 9657, 0],
+      "to": [2381, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2384, 9656, 0],
+      "to": [2384, 9657, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2384, 9657, 0],
+      "to": [2384, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2387, 9656, 0],
+      "to": [2387, 9657, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2387, 9657, 0],
+      "to": [2387, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2390, 9656, 0],
+      "to": [2390, 9657, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2390, 9657, 0],
+      "to": [2390, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2393, 9656, 0],
+      "to": [2393, 9657, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2393, 9657, 0],
+      "to": [2393, 9656, 0],
+      "menu": "Picklock Gate",
+      "id": 3266,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2480, 9629, 0],
+      "to": [2478, 9629, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2478, 9629, 0],
+      "to": [2480, 9629, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2468, 9646, 0],
+      "to": [2466, 9646, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2466, 9646, 0],
+      "to": [2468, 9646, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2457, 9633, 0],
+      "to": [2455, 9633, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2455, 9633, 0],
+      "to": [2457, 9633, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2456, 9647, 0],
+      "to": [2454, 9647, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2454, 9647, 0],
+      "to": [2456, 9647, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2449, 9650, 0],
+      "to": [2447, 9650, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2447, 9650, 0],
+      "to": [2449, 9650, 0],
+      "menu": "Climb-over Rockslide",
+      "id": 3309,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2444, 9651, 0],
+      "to": [2482, 9715, 0],
+      "menu": "Climb Pile of rocks",
+      "id": 3265,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2375, 9644, 0],
+      "to": [2373, 9644, 0],
+      "menu": "Cross Ledge",
+      "id": 3238,
+      "newFrom": [2375, 9644, 0],
+      "newTo": [2374, 9638, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2374, 9638, 0],
+      "to": [2373, 9640, 0],
+      "menu": "Cross Ledge",
+      "id": 3238,
+      "newFrom": [2374, 9638, 0],
+      "newTo": [2375, 9644, 0]
+    },
+    {
+      "table": "transports",
+      "from": [2373, 9644, 0],
+      "to": [2375, 9644, 0],
+      "menu": "Cross Ledge",
+      "id": 3238,
+      "removed": "Underground Pass: the ledge is crossed only between its ends (2375,9644 and 2374,9638), not from the rat pit"
+    },
+    {
+      "table": "transports",
+      "from": [2373, 9640, 0],
+      "to": [2374, 9638, 0],
+      "menu": "Cross Ledge",
+      "id": 3238,
+      "removed": "Underground Pass: the ledge is crossed only between its ends (2375,9644 and 2374,9638), not from the rat pit"
+    },
+    {
+      "table": "transports",
+      "from": [2420, 9650, 0],
+      "to": [2419, 9644, 0],
+      "menu": "Squeeze-through Pipe",
+      "id": 35941,
+      "removed": "Underground Pass maze: this server blocks pipes 35941 and 35942 from any side (\"The pipe is blocked and can't be used.\")"
+    },
+    {
+      "table": "transports",
+      "from": [2419, 9644, 0],
+      "to": [2420, 9650, 0],
+      "menu": "Squeeze-through Pipe",
+      "id": 35941,
+      "removed": "Underground Pass maze: this server blocks pipes 35941 and 35942 from any side (\"The pipe is blocked and can't be used.\")"
+    },
+    {
+      "table": "transports",
+      "from": [2386, 3333, 0],
+      "to": [2386, 3335, 0],
+      "menu": "Enter Huge Gate",
+      "id": 3944,
+      "expectedQuest": "Regicide",
+      "quest": null
+    },
+    {
+      "table": "transports",
+      "from": [2386, 3333, 0],
+      "to": [2386, 3335, 0],
+      "menu": "Enter Huge Gate",
+      "id": 3944,
+      "expectedVarps": null,
+      "varps": "328>12"
+    },
+    {
+      "table": "transports",
+      "from": [2386, 3335, 0],
+      "to": [2386, 3333, 0],
+      "menu": "Enter Huge Gate",
+      "id": 3944,
+      "expectedQuest": "Regicide",
+      "quest": null
+    },
+    {
+      "table": "transports",
+      "from": [2386, 3335, 0],
+      "to": [2386, 3333, 0],
+      "menu": "Enter Huge Gate",
+      "id": 3944,
+      "expectedVarps": null,
+      "varps": "328>12"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2489, 2898, 0],
+      "to": [2485, 2898, 0],
+      "menu": "Climb-down Rocks",
+      "id": 31758,
+      "expectedVarbits": null,
+      "varbits": "6076=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2489, 2898, 0],
+      "to": [2485, 2898, 0],
+      "menu": "Climb-down Rocks",
+      "id": 31758,
+      "newMenu": "Climb-up Rocks"
+    },
+    {
+      "table": "boats",
+      "from": [2368, 3486, 0],
+      "to": [2357, 3641, 0],
+      "menu": "Travel Kathy Corkat",
+      "id": 4298,
+      "rows": 2,
+      "expectedVarbits": "2098=200",
+      "varbits": "2098>199"
     }
   ]
 }

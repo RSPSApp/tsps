@@ -39,11 +39,15 @@ const DEPLETE_SOUND = 2661;
 const INVENTORY_FULL_SOUND = 2277; // pillory_wrong
 const INVENTORY_FULL = "Your inventory is too full to hold any more pay-dirt.";
 
-/** Each pickaxe's wall-mining animation (RuneLite's MINING_MOTHERLODE_*; dragon as captured). */
+/**
+ * Each pickaxe's wall-mining animation (RuneLite's MINING_MOTHERLODE_*; dragon as captured; infernal as
+ * rsprox_transcripts/226/1636.txt tick 5140 shows on the Meiyerditch strange wall, members world).
+ */
 const WALL_ANIMATIONS = new Map([
   [ItemIds.BRONZE_PICKAXE, 6753], [ItemIds.IRON_PICKAXE, 6754], [ItemIds.STEEL_PICKAXE, 6755],
   [ItemIds.BLACK_PICKAXE, 3866], [ItemIds.MITHRIL_PICKAXE, 6757], [ItemIds.ADAMANT_PICKAXE, 6756],
   [ItemIds.RUNE_PICKAXE, 6752], [ItemIds.DRAGON_PICKAXE, 6758],
+  [ItemIds.INFERNAL_PICKAXE, 4481], [ItemIds.INFERNAL_PICKAXE_UNCHARGED_, 4481],
 ]);
 
 /** "x,y" -> vein */
@@ -296,4 +300,4 @@ function tick(now) {
   }
 }
 
-module.exports = { init, spawnAll, mineVein, stopMining, tick, veins, miners, VEIN_IDS, LIFESPAN, RESPAWN, _test: { awardPayDirt } };
+module.exports = { init, spawnAll, mineVein, stopMining, tick, wallAnimation, veins, miners, VEIN_IDS, LIFESPAN, RESPAWN, _test: { awardPayDirt } };

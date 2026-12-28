@@ -18,6 +18,8 @@ const NO_CLAN = 1;
 const CLAN_LOADED = 3;
 const HOME_WORLD_VARBIT = 12167; // clan_transmit_homeworld
 const GUEST_HOME_WORLD_VARBIT = 12168; // clan_transmit_guest_homeworld
+const LOAD_AS_GUEST_VARBIT = 12165; // clan_transmit_loadasguest
+const APPLYING_VARBIT = 12166; // clan_transmit_guestisapplying
 /** The clan is inviting applications (rsprox 2778 tick 181 sets it in varp 3019). */
 const RECRUITER_VARBIT = 12170; // clan_i_am_recruiter
 
@@ -29,7 +31,6 @@ const RANK_ANYONE = -1;
 const NO_SLOT = 0xffff;
 const MAX_MEMBERS = 500; // Wiki: Clan
 
-const WORLD = 1; // presence is single-world (social-chat-and-following.md)
 /** Live's day count: 2026-01-07 is day 8715 (rsprox 3886 settings 8). */
 const RUNE_DAY_EPOCH_MS = Date.UTC(2002, 1, 27);
 const DAY_MS = 86400000;
@@ -63,7 +64,7 @@ const GUEST_RULES_SETTING = 26;
 /** Plain values, with rsprox 3886's clan's numbers for the level-ups (66-69) and defaults otherwise. */
 const VALUE_DEFAULTS = { 7: 0, 11: 1049601, 31: 100000, 65: 100000, 66: 30, 67: 40, 68: 70, 69: 5, 98: 100000, 101: 0, 110: 0, 111: 0, 112: 0 };
 
-/** Channels by clan key, built as players join: { clan, updateNum, users: [{ player, rank, name }] }. */
+/** Channels by clan key, built as players join: { clan, updateNum, users: [{ player, rank, guest }] }. */
 const channels = new Map();
 const channelOfPlayer = new Map();
 const guestChannelOfPlayer = new Map();
@@ -94,12 +95,36 @@ function setMembershipListeners(joined, left) {
   onLeft = left;
 }
 
+/** The home world and everyone's world: presence is single-world (social-chat-and-following.md). */
+function worldNumber() {
+  return core.GameConstants.WORLD_NUMBER;
+}
+
 function runeDay(now = Date.now()) {
   return Math.floor((now - RUNE_DAY_EPOCH_MS) / DAY_MS);
 }
 
 function accountOf(player) {
   return player.getUsername().toLowerCase();
+}
+
+/**
+ * The name others see for a member, applicant or ban. What is saved is the account and its login
+ * name, so a rename needs nothing rewritten. An account with no display name is shown as the game
+ * shows it everywhere: its `spelling` with each run of spaces and underscores as one space.
+ */
+function shownName(account, spelling) {
+  return core.DisplayNames.entryOf(account)?.name ?? core.Misc.formatDisplayName(String(spelling ?? ""));
+}
+
+/** The name saved with an account: its login name, or what a bot shows, which DisplayNames does not hold. */
+function savedNameOf(player) {
+  return core.DisplayNames.entryOf(player.getUsername()) ? player.getUsername() : player.getDisplayName();
+}
+
+/** An account key as a login name is spelt. */
+function loginNameOf(account) {
+  return core.Misc.fixName(account.replace(/ /g, "_"));
 }
 
 function clanOf(player) {
@@ -116,6 +141,20 @@ function ownerOf(clan) {
 
 function onlinePlayer(account) {
   return core.World.getPlayers().search((player) => accountOf(player) === account) ?? null;
+}
+
+/**
+ * An account is saved in the spelling its login name has, and an older one can have extra spaces
+ * ("Grey  Cat"). accountOf gives that spelling back; a name from anywhere else goes through these two.
+ */
+function memberNamed(clan, name) {
+  const key = core.DisplayNames.key(name);
+  return clan.members.find((member) => core.DisplayNames.key(member.account) === key);
+}
+
+function playerNamed(name) {
+  const key = core.DisplayNames.key(name);
+  return core.World.getPlayers().search((player) => core.DisplayNames.key(player.getUsername()) === key) ?? null;
 }
 
 function isOnline(player) {
@@ -196,16 +235,16 @@ function settingsSnapshot(clan) {
     ownerSlot: ownerSlot < 0 ? NO_SLOT : ownerSlot,
     replacementOwnerSlot: successor ? clan.members.indexOf(successor) : NO_SLOT,
     members: clan.members.map((member) => ({
-      name: member.name,
+      name: shownName(member.account, member.name),
       rank: member.rank,
       extraInfo: memberExtraInfo(member),
       joinRuneDay: member.joinRuneDay,
       muted: member.muted,
     })),
-    banned: clan.banned ?? [],
+    banned: (clan.banned ?? []).map((name) => shownName(name, name)),
     settings: [
       ...TITLE_SETTINGS.map((id) => ({ id, value: titleSetting(clan, id) })),
-      { id: HOME_WORLD_SETTING, value: WORLD },
+      { id: HOME_WORLD_SETTING, value: worldNumber() },
       { id: LAST_SEEN_DAY_SETTING, value: runeDay() },
       ...PERMISSION_ROWS.map((row) => ({ id: row.setting, value: permissionRank(clan, row.setting) + 2 })),
       { id: GUEST_RULES_SETTING, value: clan.values?.[GUEST_RULES_SETTING] ?? 0 },
@@ -214,8 +253,9 @@ function settingsSnapshot(clan) {
   };
 }
 
-function channelUser({ name, rank }) {
-  return { name, rank, world: WORLD };
+/** Named as in their chat lines: the client finds a line's speaker in the channel by name. */
+function channelUser({ player, rank }) {
+  return { name: player.getDisplayName(), rank, world: worldNumber() };
 }
 
 function channelSnapshot(channel) {
@@ -272,12 +312,12 @@ function addUser(player, clan, user, seats) {
 
 function joinChannel(player, clan, member) {
   if (channelOfPlayer.has(player)) return;
-  addUser(player, clan, { player, rank: member.rank, name: member.name, guest: false }, channelOfPlayer);
+  addUser(player, clan, { player, rank: member.rank, guest: false }, channelOfPlayer);
 }
 
 function joinGuestChannel(player, clan) {
   if (guestChannelOfPlayer.has(player)) return;
-  addUser(player, clan, { player, rank: RANK_ANYONE, name: player.getUsername(), guest: true }, guestChannelOfPlayer);
+  addUser(player, clan, { player, rank: RANK_ANYONE, guest: true }, guestChannelOfPlayer);
 }
 
 function removeUser(player, seats, guest) {
@@ -326,7 +366,7 @@ function addGuestViewer(player, clan) {
   }
   viewers.add(player);
   send(player, core.encodeClanSettingsFull(LISTENED_CLAN, settingsSnapshot(clan)));
-  player.getPacketSender().sendVarbit(GUEST_CLAN_STATUS_VARBIT, CLAN_LOADED).sendVarbit(GUEST_HOME_WORLD_VARBIT, WORLD);
+  player.getPacketSender().sendVarbit(GUEST_CLAN_STATUS_VARBIT, CLAN_LOADED).sendVarbit(GUEST_HOME_WORLD_VARBIT, worldNumber());
 }
 
 function removeGuestViewer(player) {
@@ -337,6 +377,19 @@ function removeGuestViewer(player) {
   guestViewers.get(clan.key)?.delete(player);
   send(player, core.encodeClanSettingsFull(LISTENED_CLAN, null));
   player.getPacketSender().sendVarbit(GUEST_CLAN_STATUS_VARBIT, NO_CLAN).sendVarbit(GUEST_HOME_WORLD_VARBIT, 0);
+  clearGuestScreenVarbits(player);
+}
+
+/** The Guest Info screen's "loaded as guest" and "applying" flags go back to 0. */
+function clearGuestScreenVarbits(player) {
+  player.getPacketSender().sendVarbit(LOAD_AS_GUEST_VARBIT, 0).sendVarbit(APPLYING_VARBIT, 0);
+}
+
+/** The account's pending application to the clan, if any, is withdrawn (it became a member). */
+function dropApplication(clan, account) {
+  if (!(clan.applicants ?? []).some((entry) => entry.account === account)) return;
+  clan.applicants = clan.applicants.filter((entry) => entry.account !== account);
+  Store.save();
 }
 
 /** A login's starting point: nothing up on the Guest Clan tab, and the client told so. */
@@ -351,7 +404,7 @@ function sendClan(player, clan) {
   player
     .getPacketSender()
     .sendVarbit(CLAN_STATUS_VARBIT, clan ? CLAN_LOADED : NO_CLAN)
-    .sendVarbit(HOME_WORLD_VARBIT, clan ? WORLD : 0)
+    .sendVarbit(HOME_WORLD_VARBIT, clan ? worldNumber() : 0)
     .sendVarbit(RECRUITER_VARBIT, clan?.inviting ? 1 : 0);
   // Join, leave, kick and disband all come through here; the worn motif follows the clan.
   player.getUpdateFlag?.()?.flag?.(core.Flag.APPEARANCE);
@@ -393,6 +446,16 @@ function refreshClan(clan) {
   const forViewers = core.encodeClanSettingsFull(LISTENED_CLAN, settingsSnapshot(clan));
   for (const player of guestViewers.get(clan.key) ?? []) send(player, forViewers);
   refreshChannel(clan);
+}
+
+/** "display-names:changed": every clan that lists the player, as a member, a guest or a ban, is sent again with the new name. */
+function renamed(player) {
+  const account = accountOf(player);
+  const guestClan = guestChannelOf(player)?.clan;
+  for (const clan of Store.all()) {
+    if (memberOf(clan, account) || isBanned(clan, account)) refreshClan(clan);
+    else if (clan === guestClan) refreshChannel(clan);
+  }
 }
 
 function setMemberRank(clan, member, rank) {
@@ -446,7 +509,7 @@ function noteSeen(clan, member) {
 function newMember(player, rank) {
   return {
     account: accountOf(player),
-    name: player.getUsername(),
+    name: savedNameOf(player),
     rank,
     joinRuneDay: runeDay(),
     lastSeenDay: runeDay(),
@@ -466,13 +529,17 @@ function createClan(name, players) {
     kickRank: RANK_ADMINISTRATOR,
     ownerLastSeen: Date.now(),
     resignDueAt: 0,
+    bansByAccount: true,
     members: players.map((player, index) => newMember(player, index === 0 ? RANK_OWNER : RANK_RECRUIT)),
   });
   for (const player of players) enterClan(player, clan);
   return clan;
 }
 
+/** A guest of the clan leaves its guest channel first (a member is in its channel once), and its application is withdrawn. */
 function enterClan(player, clan) {
+  if (guestClanOf(player)?.key === clan.key) removeGuestViewer(player);
+  dropApplication(clan, accountOf(player));
   sendClan(player, clan);
   joinChannel(player, clan, memberOf(clan, accountOf(player)));
   sendNotice(player, CHANNEL_INTRO);
@@ -481,17 +548,18 @@ function enterClan(player, clan) {
 function addMember(clan, player, rank = RANK_RECRUIT) {
   const member = newMember(player, rank);
   clan.members.push(member);
-  sendSettingsDelta(clan, [{ type: "add_member", name: member.name, joinRuneDay: member.joinRuneDay }]);
-  onJoined(clan, member.name);
+  sendSettingsDelta(clan, [{ type: "add_member", name: shownName(member.account, member.name), joinRuneDay: member.joinRuneDay }]);
+  onJoined(clan, shownName(member.account, member.name));
   enterClan(player, clan);
 }
 
 /** An application accepted while its maker is away. */
 function addOfflineMember(clan, account, name) {
   const day = runeDay();
+  dropApplication(clan, account);
   clan.members.push({ account, name, rank: RANK_RECRUIT, joinRuneDay: day, lastSeenDay: day, muted: false, leftChannel: false });
-  sendSettingsDelta(clan, [{ type: "add_member", name, joinRuneDay: day }]);
-  onJoined(clan, name);
+  sendSettingsDelta(clan, [{ type: "add_member", name: shownName(account, name), joinRuneDay: day }]);
+  onJoined(clan, shownName(account, name));
 }
 
 /** The member's channel and clan go, whether they are online or not. */
@@ -506,11 +574,29 @@ function removeMember(clan, account) {
     sendClan(player, null);
   }
   sendSettingsDelta(clan, [{ type: "delete_member", index }]);
-  onLeft(clan, removed.name);
+  onLeft(clan, shownName(removed.account, removed.name));
 }
 
-function isBanned(clan, name) {
-  return (clan.banned ?? []).some((banned) => banned.toLowerCase() === name.toLowerCase());
+/** Bans are saved as login names, so they follow the account through a rename. */
+function isBanned(clan, username) {
+  const account = core.DisplayNames.key(username);
+  return (clan.banned ?? []).some((banned) => core.DisplayNames.key(banned) === account);
+}
+
+/** Bans saved before that hold the name as typed: once, at startup, a display name becomes its account's, listed once. */
+function settleStoredBans() {
+  let changed = false;
+  for (const clan of Store.all()) {
+    if (clan.bansByAccount) continue;
+    const banned = (clan.banned ?? []).map((name) => {
+      const account = core.DisplayNames.ownerOf(name);
+      return account && account !== core.DisplayNames.key(name) ? loginNameOf(account) : name;
+    });
+    clan.banned = [...new Map(banned.map((name) => [core.DisplayNames.key(name), name])).values()];
+    clan.bansByAccount = true;
+    changed = true;
+  }
+  if (changed) Store.save();
 }
 
 function deleteClan(clan) {
@@ -553,7 +639,7 @@ function settleOwnership(clan, now = Date.now()) {
   clan.ownerLastSeen = now;
   refreshClan(clan);
   if (!absent || resigned) return;
-  const notice = `${owner.name} has been inactive for over 90 days. The new Clan Owner is <col=ef1020>${successor.name}</col>.`;
+  const notice = `${shownName(owner.account, owner.name)} has been inactive for over 90 days. The new Clan Owner is <col=ef1020>${shownName(successor.account, successor.name)}</col>.`;
   for (const member of clan.members) onlinePlayer(member.account)?.sendMessage(notice);
 }
 
@@ -591,6 +677,7 @@ module.exports = {
   channelFor,
   channelOf,
   clanOf,
+  clearGuestScreenVarbits,
   createClan,
   deleteClan,
   enterClan,
@@ -602,21 +689,26 @@ module.exports = {
   isOnline,
   joinChannel,
   joinGuestChannel,
+  loginNameOf,
+  memberNamed,
   memberOf,
   noteSeen,
   onlinePlayer,
   ownerOf,
   permissionRank,
+  playerNamed,
   refreshClan,
   removeFromChannel,
   removeFromGuestChannel,
   removeGuestViewer,
   removeMember,
+  renamed,
   reset,
   resetGuestView,
   rowByStruct,
   rowRank,
   runeDay,
+  savedNameOf,
   send,
   sendClan,
   sendNotice,
@@ -631,5 +723,8 @@ module.exports = {
   setRowRank,
   setTitles,
   settleOwnership,
+  settleStoredBans,
+  shownName,
   titleSetting,
+  worldNumber,
 };

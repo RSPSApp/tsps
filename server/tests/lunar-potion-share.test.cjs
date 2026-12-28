@@ -99,6 +99,17 @@ test("a recipient under No Drinks gets nothing, and alone they don't count as a 
   } finally { noDrinks.delete(duellist.player); }
 });
 
+test("everyone given a dose, the caster included, is announced as sharing one and not as drinking", (t) => {
+  const caster = drinker(t, core.ItemIdentifiers.PRAYER_POTION_1_), friend = drinker(t), late = drinker(t);
+  const heard = [], emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "potions:shared-dose" || name === "potions:drunk") heard.push([name, event.player === caster.player ? "caster" : event.player === friend.player ? "friend" : "late", event.name]);
+    return emit(name, event);
+  });
+  request(caster, [friend, late]).apply();
+  assert.deepEqual(heard, [["potions:shared-dose", "friend", "Prayer potion"], ["potions:shared-dose", "caster", "Prayer potion"]], "one dose, one friend");
+});
+
 test("the spell isn't paid for when the share is refused", (t) => {
   const caster = drinker(t, core.ItemIdentifiers.PRAYER_POTION_1_);
   let paid = 0;

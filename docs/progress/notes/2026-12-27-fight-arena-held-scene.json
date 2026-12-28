@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Fight Arena",
+  "note": "2026-12-27, branch fix/fight-arena-held-scene: Escape, an object click, the run orb or ::skull during a Fight Arena scene line no longer closes the line; the next step no longer waits and the scorpion and Bouncer pens open on their lines' continue, freeing the player. The arena scenes use the shared holdSceneClicks guard. Verified by server/tests/fight-arena-cutscenes.test.cjs. Limits: no public recording of the clicks; the guard's live behaviour follows existing holdSceneClicks usage and osrs-docs (Mechanics: Delays); not replayed in a running client. Existing task statuses unchanged. PR: https://github.com/RSPSApp/tsps/pull/10917",
+  "implementedIn": [
+    "server/tests/fight-arena-cutscenes.test.cjs"
+  ]
+}

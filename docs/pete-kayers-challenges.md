@@ -161,6 +161,22 @@ carries the client's list for this challenge (enum 6015) with nothing wielded. S
 | 2 | Dave, Double Decimation Daryl, Xx I DBOW I xX, Kinetic Katara and I D CLAW U | each struck by a special he has no prayer up against |
 | 3 | Kevin | the same, five times; they needn't be in a row |
 
+Six others practise on each other around the arena the whole time (`Showcase.PeteKayer.js`), and Pete says to mimic
+them. What each uses on whom is from their Wiki pages:
+
+| | On | With |
+| --- | --- | --- |
+| Daniel | Rowenna | an ordinary attack with the Armadyl godsword, then two granite maul specials |
+| Rowenna | Daniel | two granite maul specials, then an ordinary attack with the Armadyl godsword |
+| Adam | Kimmie | the dragon claws' special, then the granite maul's |
+| Kimmie | Adam | the dark bow's special, then the dragon thrownaxe's |
+| Jack and Kate | each other | an ordinary attack with the abyssal whip, then the dragon dagger's special |
+
+Each move has the animation, graphics and projectiles that a player's has, and the weapon in hand changes with it; the
+dark bow's and the thrownaxe's come from the two weapons' own files. They do all of it in a world that has
+`SpecialAttacks` switched off, too. The six make no sound. Nobody can attack them, and they strike nobody else.
+Hide, their one option, takes one away for this attempt, and the other of the pair then stops too.
+
 From stage 2 an opponent prays against the weapon the player holds, by what its special deals: melee, ranged, or
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
 the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
@@ -240,8 +256,15 @@ himself.
 
 Pete explains the scenario, lets the player leave (he asks first, if the challenge isn't done) and, once it is done,
 starts the extended training: Kasper fights with a whip, a crossbow and ice barrage, prays against the weapon he sees
-and follows a hard hit with the Voidwaker's special. There his hitpoints are real, and he comes back when beaten. The
-scoreboard calls it "Free for all". The first completion gives 100 blighted vengeance sacks.
+and follows a hard hit with the Voidwaker's special. He changes for each blow right after the last one: a tick in one of
+the cache's six half-changed outfits (16998 to 17003, `pvptut_vengeance_extended_npc_more_*_than_*`), then wholly in one
+of its four whole ones. From the whip or the crossbow the new weapon is already in his hand in that first tick. After a
+barrage it is still the staff, and the new weapon shows a tick later; the outfit between the barrage's and the
+crossbow's (17003) even looks the same as the whole one for magic. The cache has none of its own to or from the
+special's. From the barrage to the special he wears the one that leads to the whip, whose Karil's top the special's
+outfit has as well; from the whip or the crossbow to the special, and from the special to anything, he changes in one go.
+In this training his hitpoints are real, and he comes back when beaten. The scoreboard calls it "Free for all". The
+first completion gives 100 blighted vengeance sacks.
 
 `magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
 
@@ -259,7 +282,7 @@ fall together the player has won (Wiki). A portal, reached from the tile beside 
 | He | Penultimate | Final |
 | --- | --- | --- |
 | Strikes with | abyssal tentacle, dragon crossbow, Ice and Blood Barrage, dragon claws' special | halberd, Voidwaker and its special, Zaryte crossbow, Ice and Blood Barrage |
-| Changes outfit | 2 ticks before a blow, by way of a half-changed one | 1 tick before; the rest of the time he wears his tank gear. Now and then he gets it wrong |
+| Changes outfit | 2 ticks before a blow, by way of a half-changed one: from the crossbow to the claws that is the one with the tentacle, and from the barrage to the crossbow one that looks like his whole magic outfit | 1 tick before; the rest of the time he wears his tank gear. Now and then he gets it wrong |
 | Prays against a weapon | after 3 ticks | after 3 |
 | Waits between blows, besides the weapon's own speed | up to 4 ticks | 4 to 12 |
 | Can't strike after a meal for | 3 ticks | 5 (Wiki) |
@@ -331,6 +354,12 @@ at 1; Justine and the crate read the same varbit on the server.
 - That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
   last two partners stay to be heard.
 - Bowman67's place, and the ticks and hits he falls to.
+- Where the six who practise around Special Attacks' arena stand, that the two of a pair take turns, a combination every
+  12 ticks, how soon the second weapon follows the first, that Kimmie shoots dragon arrows, what their hits come to,
+  that these never wear them down, that a pair stops when one is hidden, and that a hidden one is back at the next
+  attempt. The 12 ticks hold two attacks and a pause. The cache has an attack speed for each of the six, 6 ticks for
+  Daniel and Rowenna, 4 for Adam and Kimmie, 3 for Jack and Kate; how live uses it isn't known.
+- That the six make no sound: nothing shows what live plays for them.
 - Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
   stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
   way to the list in stage 2.
@@ -351,7 +380,8 @@ at 1; Justine and the crate read the same varbit on the server.
   a prayer, that a special which counts always hits for its most, that the player's own blows leave him a hitpoint,
   that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
   only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
-  fights in the extended training.
+  fights in the extended training, with when he changes (right after his last blow) and that he is half-changed for one
+  tick.
 - How Pete fights, but for what the table and the text above it name as the Wiki's: when he picks which weapon, how
   long he waits between blows, that he does so in his tank gear in the Final, how fast he answers a weapon with a prayer, how often he notices the player's, when and
   what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he
@@ -369,6 +399,12 @@ at 1; Justine and the crate read the same varbit on the server.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That what is over an item's limit in a load-out stays behind; the value that shows Standard Spellbook; the sound of
   a click that discards (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
+- That a load-out for the fights with Pete may hold less food than its kit, or something else in the food's place. The
+  Wiki says of the first that "the amount of food cannot be swapped or exchanged", and the same of the second's supplies
+  ([revision 15436282](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges?oldid=15436282)). The cache's menu
+  gives the food Add and Discard like everything else, has no slot that is fixed, and warns only of too many (client
+  scripts 9934, 9944 and 9947). Its limits are exactly the two kits' amounts, so more food can't be had, which is how the
+  sentence is read here.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
@@ -380,9 +416,4 @@ at 1; Justine and the crate read the same varbit on the server.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
-- The players practising around the arena in Special Attacks, whom Pete says to mimic. The Wiki has a page for each, and
-  all six have the option Hide: Daniel (16619) and Rowenna (16620) fight each other with an Armadyl godsword and two
-  granite maul specials, Adam (16621) uses a dragon claws special into a granite maul special on Kimmie (16622), she a
-  dark bow special into a dragon thrownaxe special on him, and Jack (16623) and Kate (16624) an abyssal whip into a
-  dragon dagger special on each other.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.

@@ -56,9 +56,9 @@ function actor(t, stage, tile, items = [], attributes = {}) {
   return f;
 }
 const open = (f, [id, x, y]) => f.connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
-const use = (f, itemId, [objectId, x, y]) => f.connection.dispatch([{
+const use = (f, itemId, [objectId, x, y], slot = f.player.getInventory().getSlotForItemId(itemId)) => f.connection.dispatch([{
   type: "item_on_object", id: objectId, objectId, x, y, itemId, widgetId: 149 << 16,
-  slot: f.player.getInventory().getSlotForItemId(itemId),
+  slot,
 }]);
 const sentOn = (f, packet) => {
   const hex = Buffer.from(packet).toString("hex");
@@ -275,6 +275,44 @@ test("the water is poured two ticks after the last step to the coffin", async (t
   h.ticks(f, 8);
   assert.deepEqual(poured(f), [f.stepped + 2]);
   assert.equal(h.stage(f), 46);
+});
+
+// b63de824 t1187–1188 and t1284–1286 use slot 24. Add a spare in slot 0 locally.
+for (const [name, stage, tile, object, input, output] of [
+  ["well", 40, BY_WELL, WELL, BUCKET, MURKY],
+  ["coffin", 43, BY_COFFIN, COFFIN, BLESSED, BUCKET],
+]) {
+  test(`the ${name} uses the selected bucket and leaves the earlier spare`, async (t) => {
+    const f = actor(t, stage, tile, [input, ...Array(23).fill(core.ItemIdentifiers.LOGS), input]);
+    await use(f, input, object, 24);
+    h.ticks(f, 3);
+    const inv = f.player.getInventory();
+    assert.deepEqual([0, 24].map(slot => inv.get(slot).getId()), [input, output]);
+    assert.equal(h.stage(f), stage === 43 ? 46 : 40);
+  });
+}
+
+test("the well uses bucket 16 and puts murky water in gap 12 (fa1a85db t20810)", async (t) => {
+  const f = actor(t, 40, BY_WELL, [BUCKET, ...Array(15).fill(core.ItemIdentifiers.LOGS), BUCKET]);
+  const inv = f.player.getInventory();
+  inv.deleteAtSlot(12, 1);
+  await use(f, BUCKET, WELL, 16);
+  h.ticks(f, 3);
+  assert.deepEqual([0, 12, 16].map(slot => inv.get(slot).getId()), [BUCKET, MURKY, -1]);
+});
+
+test("losing the chosen water during arrival cannot pour a spare bucket", async (t) => {
+  const f = actor(t, 43, [3415, 3489, 2], [BLESSED, BLESSED]);
+  await use(f, BLESSED, COFFIN, 1);
+  for (let i = 0; i < 10 && f.stepped !== f.tick - 1; i++) h.tick(f);
+  assert.equal(f.tick, f.stepped + 1);
+  const inv = f.player.getInventory();
+  inv.deleteAtSlot(1, 1);
+  h.ticks(f, 3);
+  assert.deepEqual(poured(f), []);
+  assert.equal(h.stage(f), 43);
+  assert.equal(inv.get(0).getId(), BLESSED);
+  assert.equal(inv.getAmount(BUCKET), 0);
 });
 
 test("two uses in one tick pour one bucket", async (t) => {

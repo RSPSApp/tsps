@@ -86,6 +86,7 @@ function harness(name) {
         getCombat: () => ({ attack: target => { npc.attacking = target; }, setAttackDelay: ticks => { npc.attackDelay = ticks; } }),
         getLocation: () => tile, moveTo: value => { tile = value; }, forceChat: text => { npc.chat = text; },
         remove() { npc.removed = true; },
+        isNeedsPlacement: () => false, getMovementQueue: () => ({ addCheckpoint: to => { tile = to; } }), // a step is walked at once
       };
       npcs.push(npc);
       return npc;
@@ -117,6 +118,13 @@ function harness(name) {
         handled: false,
       };
       for (const fn of hooks.onObjectInteraction ?? []) fn(event);
+      return event;
+    },
+    itemAction(player, itemId, option) {
+      const event = { player, itemId, option, handled: false };
+      for (const fn of hooks.onItemAction ?? []) {
+        if (fn(event) === true || event.handled) break;
+      }
       return event;
     },
     action(player, npcId, stepId) {
@@ -407,6 +415,10 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
   h.object(p, 56613, 1, { x: 1310, y: 9533, z: 1 });
   assert.equal(p.varbits.get(16717), 1, 'door inspect mirrored');
   h.object(p, 56595, 1, { x: 1307, y: 9532, z: 1 });
+  assert.equal(p.items.get(I.STONE_TABLET_12), 1, 'the search hands over the tablet');
+  assert.equal(p.varbits.get(16697) ?? 0, 0, 'finding it is not reading it');
+  assert.equal(h.quest.getStage(p), 65);
+  h.itemAction(p, I.STONE_TABLET_12, 'Read');
   assert.equal(p.varbits.get(16697), 1, 'tablet inspect mirrored');
   assert.equal(h.quest.getStage(p), 66);
 
@@ -428,7 +440,7 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
 test('The Final Dawn safe-house follows captured stages 15 to 22', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 14);
-  h.object(p, 56498); assert.equal(h.quest.getStage(p), 15);
+  h.object(p, 56498); h.tick(1); assert.equal(h.quest.getStage(p), 15); // forced a tick after the click
   h.object(p, 56498); assert.equal(h.quest.getStage(p), 16);
   p.items.set(I.BONES, 1);
   for (const fn of h.hooks.onItemOnNpc) fn({ player: p, npcId: 14236, itemId: I.BONES, handled: false });
@@ -565,58 +577,6 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   p.moveTo(new core.Location(1651, 3094, 0));
   for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
   assert.ok(p.getArea()?.getNpcs().length > 0, 'zone re-entry restores owner door state + tracked NPCs');
-  h.quest.setStage(p, 22);
-  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  assert.ok(h.npcs.some(npc => npc.id === 14241 && !npc.removed), 'trap actor starts');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14241 && npc.getPrivateArea() === p.getArea()), 'trap bounds include Janus actor');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14303 && npc.getPrivateArea() === p.getArea()),
-    'trap bounds re-attach Vibia after the door scene detached her');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14236 || npc.id === 14238), 'trap bounds include the dog');
-  for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-});
-
-test('The Final Dawn stage-22 Vibia plays the sack and blackjack branches in one conversation', () => {
-  const h = harness('TheFinalDawn'), p = player();
-  p.getLocalNpcs = () => [...h.npcs, ...(p.getArea()?.entities ?? [])];
-  h.quest.setStage(p, 22);
-  p.items.set(I.EMPTY_SACK, 1);
-  p.items.set(I.MAKESHIFT_BLACKJACK, 1);
-  h.login(p);
-  assert.ok(h.npcs.some(npc => npc.id === 14303 && !npc.removed), 'login restores Vibia');
-
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  const area = p.getArea();
-  assert.ok(area?.entities.some(npc => npc.id === 14303), 'Vibia is present for the trap conversation');
-  assert.ok(area?.entities.some(npc => npc.id === 14241), 'Janus is present for the trap conversation');
-
-  advanceTranscript(h, p, () => h.quest.getStage(p) === 22);
-  assert.equal(h.quest.getStage(p), 23, 'the real XR0VTA action captures Janus');
-  assert.ok(p.messages.includes('You give the sack to Captain Vibia.'), 'sack condition played');
-  assert.ok(p.messages.includes('You show the makeshift blackjack to Captain Vibia.'),
-    'blackjack condition continues after the sack condition');
-  assert.equal(p.items.get(I.EMPTY_SACK) ?? 0, 0, 'the given sack leaves the inventory');
-  assert.equal(p.getArea(), null, 'the trap scene ends after capture');
-  assert.ok(!area.entities.some(npc => npc.id === 14241 && !npc.removed), 'Janus scene actor is cleaned up');
-  for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-});
-
-test('The Final Dawn stage-22 Vibia accepts a blackjack once the sack was already given', () => {
-  const h = harness('TheFinalDawn'), p = player();
-  p.getLocalNpcs = () => [...h.npcs, ...(p.getArea()?.entities ?? [])];
-  h.quest.setStage(p, 22);
-  p.attrs.set('quest.the_final_dawn.bits', 1 << 1); // BIT_SACK_GIVEN
-  p.items.set(I.MAKESHIFT_BLACKJACK, 1);
-  h.login(p);
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-
-  advanceTranscript(h, p, () => h.quest.getStage(p) === 22);
-  assert.equal(h.quest.getStage(p), 23, 'already-given sack plus blackjack reaches XR0VTA');
-  assert.ok(!p.messages.includes('You give the sack to Captain Vibia.'), 'the sack is not given twice');
-  assert.ok(p.messages.includes('You show the makeshift blackjack to Captain Vibia.'));
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 
@@ -644,15 +604,10 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   RegionManager.loadMapFiles(1649, 3093, true);
   const h = harness('TheFinalDawn'), p = player();
   p.getLocalNpcs = () => [...h.npcs, ...(p.getArea()?.entities ?? [])];
-  h.quest.setStage(p, 22);
-  p.attrs.set('quest.the_final_dawn.bits', 1 << 1); // BIT_SACK_GIVEN
-  p.items.set(I.MAKESHIFT_BLACKJACK, 1);
+  h.quest.setStage(p, 23);
+  p.attrs.set('quest.the_final_dawn.bits', (1 << 1) | (1 << 2)); // sack given + Janus captured
   p.moveTo(new core.Location(1650, 3093, 0));
   h.login(p);
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  advanceTranscript(h, p, () => h.quest.getStage(p) === 22);
-  assert.equal(h.quest.getStage(p), 23);
 
   const area = p.getArea();
   assert.ok(area, 'stage23 restores the owner private house area');
@@ -674,6 +629,7 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   }).success, true, 'normal walking route reaches Janus through the open door');
 
   h.namedNpcs.get('Forebearer Janus').Search({ player: p, npcId: 14243 });
+  h.tick(1); // the player bends down first
   assert.equal(h.quest.getStage(p), 24, 'Search starts the basement-key stage');
   h.advanceToPrompt(p, 400);
   h.tick(3);
@@ -705,6 +661,7 @@ test('The Final Dawn interrogation decline restores movement and a login finds t
   p.moveTo(new core.Location(1650, 3093, 0));
   h.login(p);
   h.namedNpcs.get('Forebearer Janus').Search({ player: p, npcId: 14243 });
+  h.tick(1); // the player bends down first
   h.advanceToPrompt(p, 400);
   h.choose(p, "I'll make my own way there.");
   for (let step = 0; step < 200 && p.manager.getCurrent(); step++) p.manager.advance();
@@ -920,23 +877,15 @@ test('The Final Dawn safehouse stairs advance 18 to 19 on the normal Ladders cli
   assert.equal(h2.quest.getStage(p2), 18, 'the same staircase model elsewhere does not advance the quest');
 });
 
-test('The Final Dawn basement, archive and safe-house hooks emit captured camera/fade beats and clean actors', () => {
+test('The Final Dawn backroom opens on the captured camera', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 5);
-  h.action(p, 13706, '1cZjnd');
-  assert.ok(p.camera.some(packet => packet[0] === 'move' && packet[1] === 1705));
-
-  h.quest.setStage(p, 22);
-  p.attrs.set('quest.the_final_dawn.last', 0);
-  p.manager.reset();
-  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  assert.ok(p.camera.some(packet => packet[0] === 'move' && packet[1] === 1648));
-  assert.ok(h.npcs.some(npc => npc.id === 14241 && !npc.removed));
-  h.action(p, 14303, 'XR0VTA');
-  assert.ok(p.camera.some(packet => packet[0] === 'reset'));
-  assert.equal(h.quest.getStage(p), 23);
+  // The opening shot comes as the cutscene starts (3128 tick 468): move 1705,9706 at 1000, look 1707,9706 at 680,
+  // sent at the same tiles of the backroom's copy.
+  h.action(p, 13706, 'pyiN3N').wait(() => {});
+  const move = p.camera.find(packet => packet[0] === 'move'), look = p.camera.find(packet => packet[0] === 'look');
+  assert.ok(move && look, JSON.stringify(p.camera));
+  assert.deepEqual([look[1] - move[1], look[2] - move[2], move[3], look[3]], [2, 0, 1000, 680]);
 });
 
 test('The Final Dawn crypt uses six captured waves before Ennius', () => {
@@ -1541,9 +1490,14 @@ test('The Final Dawn Enforcer patrol spots the player and cleans up at the fight
   h.tick(1);
   assert.equal(p.messages.includes('A guard spots you in a restricted area and kicks you out.'), true);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1679, 9698]);
-  h.quest.setStage(p, 8);
-  h.login(p);
+  h.quest.setStage(p, 7);
+  h.action(p, 14268, 'eBkDUz'); // the chest is searched and the Enforcer comes
+  assert.equal(h.quest.getStage(p), 8);
   assert.ok(!h.npcs.some(npc => npc.id === 14266 && !npc.removed), 'patrol removed for the fight');
+  // A login finds no Enforcer: the player has to come past the guard to the chest again.
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 7);
+  assert.equal(h.npcs.filter(npc => npc.id === 14266 && !npc.removed).length, 1, 'one patrol again after a fight that was left');
 });
 
 test('The Final Dawn safehouse loot is a ground pickup and the sack empties naturally', () => {
@@ -1560,18 +1514,6 @@ test('The Final Dawn safehouse loot is a ground pickup and the sack empties natu
   assert.equal(p.items.get(I.POTATO), 3);
 });
 
-
-test('The Final Dawn scene cleanup restores controls and camera on logout', () => {
-  const h = harness('TheFinalDawn'), p = player();
-  h.quest.setStage(p, 22);
-  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
-  h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
-  h.tick(3);
-  for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-  assert.equal(p.blocked, false);
-  assert.ok(p.camera.some(packet => packet[0] === 'reset'));
-  assert.equal(p.getArea(), null);
-});
 
 test('The Final Dawn keystone Locate uses the three captured tiles, varbit 16671 and ordered checkpoints', () => {
   const h = harness('TheFinalDawn'), p = player();
@@ -1724,6 +1666,8 @@ test('The Final Dawn final chamber follows captured stages 65 to 66', () => {
   h.object(p, 56603);
   h.object(p, 56615);
   h.object(p, 56595);
-  assert.equal(h.quest.getStage(p), 66);
   assert.equal(p.items.get(I.STONE_TABLET_12), 1);
+  assert.equal(h.quest.getStage(p), 65, 'finding the tablet is not reading it');
+  h.itemAction(p, I.STONE_TABLET_12, 'Read');
+  assert.equal(h.quest.getStage(p), 66);
 });

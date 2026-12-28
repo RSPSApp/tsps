@@ -75,6 +75,7 @@ test("quitting under Lady Table's held line lets go of the player's clicks at on
   h.tick(f);
   assert.equal(course().run(f.player), null);
   assert.deepEqual([talks.holding(f.player), box(f)[0]], [false, -1], "by Sir Tiffy");
+  h.ticks(f, 2); // The way back holds the player until it is over.
   await prices("by Sir Tiffy");
 });
 

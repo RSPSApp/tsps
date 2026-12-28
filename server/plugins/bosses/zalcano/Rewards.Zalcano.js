@@ -178,10 +178,17 @@ function share(contributions, random = Math.random, npc = null) {
     if (roll < seedChance) loot.get(owner)?.push({ itemId: items.toolSeed, amount: 1 });
     else if (roll < seedChance + onyxChance) loot.get(owner)?.push({ itemId: items.uncutOnyx, amount: 1 });
   }
+  // One Deadman sigil roll a kill, the MVP's, as any kill's is the top damager's.
+  if (mvp) {
+    Common.api.emitCustomEvent("sigils:kill-drops", {
+      player: mvp, npc, npcId: Common.ids.npcs.weakened, drops: loot.get(mvp), hitpoints: Common.data.zalcano.hitpoints,
+    });
+  }
   const damagers = [...loot.keys()];
   for (const [player, drops] of loot) {
     // As any kill's: the collection log, Ironman and pet rules see it.
     Common.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: Common.ids.npcs.weakened, drops, damagers });
+    Common.api.emitCustomEvent("sigils:dropped", { drops });
     Common.api.emitCustomEvent("npc-drops:place", { player, drops, location: player.getLocation(), npcId: Common.ids.npcs.weakened });
     const entry = contributions.get(player);
     if (xpFocused(player) && entry) {

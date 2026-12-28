@@ -54,6 +54,8 @@ import type { PrivateArea } from "../game/model/areas/impl/PrivateArea";
 
 /** A finished area track fades out into silence. */
 const MUSIC_END_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 20, fadeInDelay: 0, fadeInSpeed: 0 };
+/** Silence fades the last song out, in a silent area or from a plugin (rsprox 227/00563, 228/02189, 234/03284, 227/910640). */
+const SILENCE_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
 const NO_TRACKS: readonly number[] = [];
 
 const mapSquare = (tile: Location): number => ((tile.getX() >> 6) << 8) | (tile.getY() >> 6);
@@ -185,6 +187,8 @@ export class PlayerSession {
   /** The music area the player was last in, as its track list; undefined before the first flush. */
   private lastMusicArea?: readonly number[];
   private lastMusicTrack = -1;
+  /** The last song sent to the client, a scene's silence under a jingle included; silence before the first. */
+  private lastSongSent: number = Music.SILENCE_TRACK;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
   /** The tick the playing area track ends on, or -1. */
@@ -225,7 +229,6 @@ export class PlayerSession {
 
   /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
-    if (this.silencedSquare >= 0) fades = SONG_NO_FADES;
     this.silencedSquare = -1;
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
@@ -233,7 +236,7 @@ export class PlayerSession {
     this.musicTrackEndsAt = this.areaTrackEnd(track);
     this.startingAreaTrack = true;
     try {
-      player.getPacketSender().sendSong(track, fades);
+      player.getPacketSender().sendSong(track, fades ?? this.songFades(track));
     } finally {
       this.startingAreaTrack = false;
     }
@@ -262,10 +265,42 @@ export class PlayerSession {
   }
 
   /**
+   * The fades of a song sent without its own; undefined for the usual ones. Live fades a song in only over another
+   * one: after silence, or as the first song, it starts at once (rsprox 227/00553, 227/00100).
+   */
+  public songFades(track: number): SongFades | undefined {
+    if (track === Music.SILENCE_TRACK) return SILENCE_FADES;
+    return this.lastSongSent === Music.SILENCE_TRACK ? SONG_NO_FADES : undefined;
+  }
+
+  /**
+   * Silences the area music ahead of a jingle and forgets the track, so the next flush starts the area's again.
+   * False, with nothing sent, outside the Area music mode.
+   */
+  public silenceForJingle(): boolean {
+    if ((this.player?.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) !== Music.AREA_MODE) return false;
+    if (!this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, SONG_NO_FADES))) return false;
+    this.noteSongSent(Music.SILENCE_TRACK);
+    this.lastMusicTrack = -1;
+    this.lastResolvedMusicTracks = undefined;
+    return true;
+  }
+
+  /**
+   * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
+   * silence, does not undo it, as the song after such a jingle starts at once (rsprox 227/01858 ticks 13440 and 13474).
+   * When the track ends does not change.
+   */
+  public noteJingleTrack(track: number): void {
+    if (track === Music.SILENCE_TRACK) this.lastSongSent = track;
+  }
+
+  /**
    * Any other song sent to the client (a boss fight, a minigame) takes over from the area until the
    * next area change; the area track sent again from its start (the volume restart) runs anew.
    */
   public noteSongSent(track: number): void {
+    this.lastSongSent = track;
     if (this.startingAreaTrack) return;
     this.silencedSquare = -1;
     this.musicNextTrackAt = -1;
@@ -678,6 +713,7 @@ export class PlayerSession {
         this.musicEndedTrack = this.lastMusicTrack;
         this.lastMusicTrack = -1;
         this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, MUSIC_END_FADES));
+        this.lastSongSent = Music.SILENCE_TRACK;
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }
     });

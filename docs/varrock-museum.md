@@ -2,7 +2,17 @@
 
 ## Specimen cleaning
 
-Take on the specimen rocks gives one uncleaned find and plays `human_pickuptable` (832).
+Take on the specimen rocks (the three piles beside the tables) gives an uncleaned find with the spam line "You sort
+through the pile of finds and take a random rock. Now to clean it!", `human_pickupfloor` (827) and synth 2581 (`pick`),
+then another every 4 ticks from the one click until the pack is full, where it stops without a word. For a player who
+has just walked up the first find is a tick late (the arrive delay) and the second comes 3 ticks after it. A new click
+takes one straight away and starts the 4 ticks again, so clicking is faster, at most one a tick (rsprox 243/923136
+ticks 685-779, 243/921773 ticks 18736-18831, normal worlds, and 243/923498 ticks 173-214, a minigame world, all rev 243; the Wiki's Varrock Museum
+changes, 14 March 2019). A click with a full pack shows the find in an item box: "You sort through the pile of
+finds...they all look a bit like rocks to you. You don't have space so you don't take one." (rsprox 227/910368 tick 32344,
+rev 227, a Leagues V world; no normal-world recording shows it). The pile at the Digsite itself (3356,3415) is the same loc and answers "Nothing interesting happens."
+(rsprox 232/3230 tick 504, rev 232). Ours: the line before The Dig Site is complete.
+
 Clean on a specimen table, or using a find on it, starts the same cancellable action, then one
 ordinary cleaning roll every six ticks. The start and each roll that leaves a find to clean pick a
 tool at random: the rock pick (`vm_player_use_rockpick` 6459, spotanim 1076, synth 3593, spam "You
@@ -32,7 +42,8 @@ The [Barnabus Hurma transcript](https://oldschool.runescape.wiki/w/Transcript:Ba
 supplies the item-box words. The [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace)
 and [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant) pages supply the
 enchantment lesson and its refusal message. `server/tests/qh728-museum.test.cjs` covers the
-registered actions, canonical dialogue, input costs, repeated use and interrupted cleaning. Existing
+registered actions, canonical dialogue, input costs, repeated use and interrupted cleaning, and
+`server/tests/museum-specimen-rocks.test.cjs` the specimen rocks. Existing
 museum display, Kudos and storage-crate behavior remains covered by its neighboring suites. The
 content inventory has no separate Museum entry; no content-task completion status changes with
 this repair.

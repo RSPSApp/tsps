@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/heart-of-darkness-recorded-lines.test.cjs
-// The murals, statue touches, gate pick-lock, bandage refusal and chain pull as RSProx 1695 ticks 3274-3277,
-// 3523, 4568 and 4589-4746 (RSProx 1140 ticks 7392-7523) record them. The mural riddles name their element and
+// The murals, statue touches, gate pick-lock, bandage refusal, chain pull, blockage and medical box as RSProx 1695 ticks
+// 3274-3277, 3523, 3728-3729, 4228-4236, 4568 and 4589-4746 (RSProx 1140 ticks 7392-7523) record them. The mural riddles name their element and
 // only the number word differs between players, so every touch order reads out of the four murals.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
@@ -30,7 +30,8 @@ before(async () => {
 
 /** The two units over one fake player: every later() lands after its tick count, the packets are kept. */
 function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {} } = {}) {
-  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], boxes: [], held: [], plays: [], damage: [] };
+  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [], locs: [] };
+  let pickaxe = { id: 1265 };
   const attrs = new Map(), items = new Map(), tasks = [];
   if (order) attrs.set("the-heart-of-darkness:ruins", { order, intact: 0, repaired: 15, levers: 15, touches });
   for (const [id, amount] of Object.entries(holding)) items.set(Number(id), amount);
@@ -39,7 +40,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
     attrs, items,
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getLocation: () => new core.Location(1606, 9631, 0), isRegistered: () => true,
-    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 28, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); } }),
+    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 28, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
     sendMessage: (text) => sent.messages.push({ tick: now, text }),
     performAnimation: (animation) => sent.animations.push({ tick: now, id: animation.getId() }),
     getPacketSender: () => ({
@@ -47,9 +48,15 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
       sendSound: (id, volume, delay) => sent.sounds.push({ tick: now, id, delay }),
       sendProjectile: (...args) => sent.projectiles.push({ tick: now, args }),
       sendObjectAnimation: (object, animation) => sent.objectAnimations.push({ tick: now, id: object.getId(), animation: animation.getId() }),
+      sendObject: (object) => {
+        (sent.objects ??= []).push({ tick: now, id: object.getId() });
+        const at = object.getLocation();
+        sent.locs.push({ tick: now, id: object.getId(), x: at.getX(), y: at.getY(), z: at.getZ(), shape: object.getType(), rotation: object.getFace() });
+      },
       sendCameraReset: () => sent.shakes.push({ tick: now, reset: true }),
       sendCameraShake: (slot, random) => sent.shakes.push({ tick: now, slot, random }),
     }),
+    getSkillManager: () => ({ getMaxLevel: () => 99, addExperiences: (skill, amount) => sent.xp.push([skill === core.Skill.THIEVING, amount]) }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => sent.damage.push(hits[0].getDamage()) }) }),
   };
   const Scenes = {
@@ -64,7 +71,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
     onNpcsInteraction: (_names, actions) => { npcs.actions = actions; },
     onItemOnNpc: (fn) => { npcs.itemOnNpc = fn; },
     onItemOnObject: () => {}, onCustomEvent: () => {}, onObjectRoute: () => {},
-    emitCustomEvent: () => {}, sendMultiChatboxPrompt: () => {},
+    emitCustomEvent: (name, request) => { if (name === "mining:best-pickaxe") request.pickaxe = pickaxe; }, sendMultiChatboxPrompt: () => {},
   }, { get: (known, key) => known[key] ?? (() => {}) });
   const shared = {
     api, PAGE: "The Heart of Darkness",
@@ -86,7 +93,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
       for (let index = tasks.findIndex((task) => task.at === now); index >= 0; index = tasks.findIndex((task) => task.at === now)) tasks.splice(index, 1)[0].run();
     }
   };
-  return { player, sent, tick, ruins, tower, handlers: objects, npcs, setScene: (value) => { scene = value; }, stage: () => current };
+  return { player, sent, tick, ruins, tower, handlers: objects, npcs, setScene: (value) => { scene = value; }, stage: () => current, losePickaxe: () => { pickaxe = null; } };
 }
 
 test("each mural gives its riddle and its number word, and every order reads out to the door", () => {
@@ -186,4 +193,90 @@ test("Heal with no bandages says so, instead of touching anything", () => {
   assert.equal(event.handled, true);
   assert.deepEqual(f.sent.messages, [{ tick: 0, text: "You need some bandages in order to heal Itzla." }]);
   assert.deepEqual(heals, []);
+});
+
+test("searching an urn finds its icon and shows the empty urn for 49 ticks", () => {
+  // RSProx 1140 tick 7408-7410 (air urn), fire 7452-7501, water 7458-7507: the box line, the empty loc, then back.
+  const f = units({ stage: 64, order: [0, 1, 2, 3] });
+  f.player.attrs.set("the-heart-of-darkness:ruins", { order: [0, 1, 2, 3], intact: 0, repaired: 0, levers: 15, touches: [] });
+  const object = new core.GameObject(55358, new core.Location(1647, 9622, 0), 10, 2, null);
+  assert.equal(f.handlers.Urn.Search({ player: f.player, objectId: 55358, object }), true);
+  assert.equal(f.player.items.get(29887), 1);
+  assert.ok(f.sent.boxes.some((box) => box.text === "You find an icon inside the urn."));
+  assert.deepEqual(f.sent.objects, [{ tick: 0, id: 54486 }]);
+  // RSProx 1695 ticks 4616, 4676 and 4683: the sound and 5 Thieving XP come with the box.
+  assert.deepEqual(f.sent.sounds, [{ tick: 0, id: 5581, delay: 0 }]);
+  assert.deepEqual(f.sent.xp, [[true, 5]]);
+  f.handlers.Urn.Search({ player: f.player, objectId: 55358, object });
+  assert.equal(f.sent.sounds.length, 1, "nothing left to find: no sound");
+  assert.equal(f.sent.xp.length, 1, "and no XP");
+  f.tick(48);
+  assert.equal(f.sent.objects.length, 1);
+  f.tick(1);
+  assert.deepEqual(f.sent.objects.at(-1), { tick: 49, id: 55358 });
+});
+
+test("mining the blockage swings with its line and clears the rocks eight ticks on with the second", () => {
+  // RSProx 1695 ticks 4228 (seq 625 and the first line) and 4236 (varbit 11117 58 -> 60, the second line, seq -1, loc 29733
+  // on the rocks' tile and sound 3600; RSProx 1140 tick 7114 the same).
+  const f = units({ stage: 58 });
+  assert.equal(f.handlers.Rocks.Mine({ player: f.player, objectId: 54501, definition: { id: 54501 } }), true);
+  assert.deepEqual(f.sent.messages, [{ tick: 0, text: "You swing your pickaxe at the rocks..." }]);
+  assert.deepEqual(f.sent.animations, [{ tick: 0, id: 625 }]);
+  f.tick(7);
+  assert.equal(f.stage(), 58, "the rocks still stand a tick before");
+  assert.equal(f.sent.messages.length, 1);
+  f.tick();
+  assert.equal(f.stage(), 60);
+  assert.deepEqual(f.sent.messages.at(-1), { tick: 8, text: "...and successfully mine them away." });
+  assert.deepEqual(f.sent.animations, [{ tick: 0, id: 625 }, { tick: 8, id: -1 }], "the swing stops with the second line");
+  assert.deepEqual(f.sent.locs, [{ tick: 8, id: 29733, x: 1689, y: 9633, z: 2, shape: 10, rotation: 0 }], "the rocks' tile turns to invisible_type8_nonblocking");
+  assert.deepEqual(f.sent.sounds, [{ tick: 8, id: 3600, delay: 0 }]);
+});
+
+test("the eight ticks come to nothing for a player who walks off, teleports, dies or loses the pickaxe", () => {
+  const leaves = {
+    "walks off": (player) => { player.getLocation = () => new core.Location(1691, 9637, 2); },
+    "teleported away": (player) => { player.getTeleportSerial = () => 1; player.getLocation = () => new core.Location(3213, 3424, 0); },
+    "is mid-teleport": (player) => { player.isTeleportingReturn = () => true; },
+    "dies": (player) => { player.isDyingReturn = () => true; },
+    "loses the pickaxe": (_player, f) => f.losePickaxe(),
+  };
+  for (const [name, leave] of Object.entries(leaves)) {
+    const f = units({ stage: 58 });
+    f.player.getTeleportSerial = () => 0;
+    f.handlers.Rocks.Mine({ player: f.player, objectId: 54501, definition: { id: 54501 } });
+    f.tick(5);
+    leave(f.player, f);
+    f.tick(5);
+    assert.equal(f.stage(), 58, `${name}: the stage stays`);
+    assert.deepEqual(f.sent.messages.map(({ text }) => text), ["You swing your pickaxe at the rocks..."], `${name}: no second line`);
+    assert.deepEqual(f.sent.locs, [], `${name}: the rocks stay`);
+    assert.deepEqual(f.sent.sounds, [], `${name}: no sound`);
+    f.tick(5);
+    assert.deepEqual(f.sent.plays, [], `${name}: no Nagua scene`);
+  }
+  // Back on the tile with a pickaxe, the rocks can be mined again.
+  const f = units({ stage: 58 });
+  const at = f.player.getLocation;
+  f.handlers.Rocks.Mine({ player: f.player, objectId: 54501, definition: { id: 54501 } });
+  f.player.getLocation = () => new core.Location(1691, 9637, 2);
+  f.tick(8);
+  f.player.getLocation = at;
+  f.handlers.Rocks.Mine({ player: f.player, objectId: 54501, definition: { id: 54501 } });
+  f.tick(8);
+  assert.equal(f.stage(), 60, "a second try after leaving mines them");
+});
+
+test("after the second trial the medical box says the bandages are no longer needed, for both options", () => {
+  // RSProx 1695 ticks 3728 (Take-from) and 3729 (Take-many) at stage 38: a box each, no bandages and no amount prompt.
+  const f = units({ stage: 38, scene: { name: "tower", bandages: new Map() } });
+  const object = new core.GameObject(54378, new core.Location(1645, 3224, 2), 10, 0);
+  const prompts = [];
+  f.player.setEnteredAmountAction = (action) => prompts.push(action);
+  assert.equal(f.handlers["Medical box"]["Take-from"]({ player: f.player, objectId: 54378, object }), true);
+  assert.equal(f.handlers["Medical box"]["Take-many"]({ player: f.player, objectId: 54378, object }), true);
+  assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You no longer have any need for these bandages.", "You no longer have any need for these bandages."]);
+  assert.equal(f.player.items.get(29884) ?? 0, 0);
+  assert.deepEqual(prompts, []);
 });

@@ -6957,6 +6957,8 @@
             "server/tests/qh728-q094.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/below-ice-mountain-marley.test.cjs) Making a steak sandwich directly uses the clicked loaf or cooked meat and leaves earlier copies. Normal-world knife clicks on bread https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1284&to=1293#t1290 and meat https://rsprox.com/recordings/0a5a5e4d9cec43a49fb253eb2fd4ef22/?from=16442&to=16451#t16448 clear the target slot. Spare copies and reverse clicks tested locally only. Live clients unchecked.",
+            "Marley takes one steak sandwich, even if Talk-to restarts the conversation at his handover box. Normal-world revision 243 https://rsprox.com/recordings/0a5a5e4d9cec43a49fb253eb2fd4ef22/?from=16547&to=16569 shows the sandwich removed and varbit 12064 changing from 10 to 35 at tick 16557. During the six-tick eating pause, repeat clicks leave one reply on schedule (https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1340&to=1347). Restart at the handover box, item use and spare sandwich tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=2291&to=2295#t2293 shows completion model 25631 at zoom 400 and (78,128), jingle 152 lasting 6325 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Main sync 9949ef068: PR #601 reworks Below Ice Mountain against capture 1636: the 16 quest-point start gate, Flex requirement, recipe/RPS/workout scenes, the private Guardian arena and distinct pillar mining, with one reward (docs/below-ice-mountain.md).",
             "Remaining limits are visual (actor microsteps, crew trap choreography, lighting); the pillar mining delay follows the Wiki.",
@@ -8807,6 +8809,7 @@
             "server/tests/clock-tower-capture.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26, fix/clock-tower-chosen-supplies: use the selected rat poison at the trough and keep the chosen water container through the black cog box. Normal rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11414&to=11424#t11414 shows poison slot 4 consumed and https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11284&to=11294#t11288 shows Take and the bucket emptied on Continue. Explicit water use, duplicate supplies and cancellation tested locally only. Live clients unchecked.",
             "Normal world rev 242 https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11560&to=11561#t11560 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ClockTower.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the transcript dump has no post-quest Kojo variant, so a completed player replays \"starting-out\" (the start hook is guarded); the reference's lever/gate object swaps are not simulated - the cage gates pass the player through and the death-throes gate only opens once the rats are poisoned; the poisoned rats are removed without a death animation roll.",
@@ -10376,6 +10379,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/demon-slayer-drain.test.cjs) The palace drain consumes water from the clicked slot and shows the two-line sewer hint with expression 568. Normal world https://rsprox.com/recordings/62814c9635394087902d4feae4c1123e/?from=629&to=647#t634 shows slot 11 at t634 and the empty bucket and hint at t635. Duplicate containers and the other three water types tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/6b362d4666b3425d8978126d75a5a5d9/?from=571&to=575#t573 shows completion model 2402 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in DemonSlayer.plugin.js: registerQuest key demon_slayer, varp 222, start hook, key/bone hand-ins and the drain/water sub-objective (drainState attribute).",
             "Delrith is an owner-only spawned encounter with a weakened phase and an incantation choice (banishWeakenedDelrith); zone events are in DELRITH_ZONE.",
@@ -10704,6 +10708,7 @@
             "server/docs/quest-helper-728-verification.md"
           ],
           "devNotes": [
+            "The Cauldron of Thunder consumes the selected raw meat and puts the enchanted meat in the first free slot. Normal world rev 243 https://rsprox.com/recordings/8ccd46aa7e174081b84ee5ea597a41aa/?from=748&to=796#t754 shows rat 21 to 2, bear 23 to 21, beef 25 to 23 and chicken 22 to 22 at ticks 754, 760, 766 and 772. Earlier spare copies tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/3dd07e20f24e4a20a3072093368e7bac/?from=677&to=681#t679 shows scroll model 251 at zoom 400, position (78,128), cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Main 21a2a1daa includes #1113 alignment and #1198 prison-door registration. The old accepted completion went through ordinary Door 1549 after both prison leaves failed; that did not verify the intended gate step. The corrected ledger records the alternate entrance honestly.",
             "The #1198 focused native checkpoint earned stage 2 through real NPC dialogue, opened either actual prison leaf, crossed to the cauldron, enchanted all four meats and checked exit/re-entry/relog. It used declared test positioning/supplies and is not a new full natural-route proof. Implementation status stays complete; no additional percentage or accepted-quest count is inferred.",
@@ -11979,6 +11984,7 @@
             "server/tests/quest-lamp-replacements.test.cjs"
           ],
           "devNotes": [
+            "Mixing poison and fish food consumes the selected pair. The fountain takes the selected box. Normal world rev 242 https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=11795&to=11809#t11803 shows poison 6 and food 7 becoming poisoned food in 6. https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=11908&to=11922#t11914 shows slot 6 clearing at 11916. Earlier spares and the plain pour tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/2576473a863e4e7bbdff61089e510c96/?from=1021&to=1025#t1023 shows completion model 314 at zoom 400 and (78,128), jingle 153 lasting 9955 ms. Server coverage in quest-recorded-completion-scrolls.test.cjs. Live playback and rendering unchecked.",
             "Fully implemented in ErnestTheChicken.plugin.js: registerQuest key ernest_the_chicken, varp 32, lever attribute synced to varp 33, item-on-item fish-food poison.",
             "Known gaps: Oddenstein pre-quest lacks a busy line; Ernest 3563 has no chicken transcript; the finishing-up conversation's non-clicked-speaker lines are consumed; lever/door visuals are attribute-only.",
@@ -13072,6 +13078,7 @@
             "server/tests/gertrudes-cat-kitten-sale.test.cjs"
           ],
           "devNotes": [
+            "Fluffs takes the selected milk and seasoned sardine. Continue follows the selected fish and leaves without substituting spares. Normal world rev 243 https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=375&to=389#t379 shows leaves 11 and fish 2, then https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=586&to=599#t589 shows milk 7 and fish 2. Spares, moved and missing items tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=3356&to=3357#t3356 shows completion jingle 152 with length 6325 ms, now sent instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/GertrudesCat.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Gertrude's Cat\"; the kitten is a pets-system feature (server/plugins/npcs/Pets.plugin.js), so hand the pet off to that plugin rather than owning follow behaviour here.",
@@ -16813,6 +16820,7 @@
             "server/tests/pirates-treasure-journal.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/pirates-treasure-plantation.test.cjs) Using rum or a single banana on the plantation crate takes the selected item and leaves earlier spares. Normal world https://rsprox.com/recordings/7fa7beef7011493b8ac33c8112cbc548/?from=3770&to=3779#t3775 shows rum slot 27 selected at t3775 and cleared at t3776. Duplicate items and single-banana slot selection tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/7443788f6bfd49d587a31f7638016966/?from=1220&to=1224#t1222 shows completion model 7956 at zoom 400, position [77, 126], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "2026-11-20: Follow-up to #6313 applies the Wiki's carried Karamjan rum431 teleport spill rule to mainland and intra-Karamja journeys as well as leaving Karamja. Actual TeleportHandler/World-tick regressions include a bottle retrieved from Wydin's placed crate, all carried bottles lost only on landing, refused/cancelled casts, banked and shipped cargo retention, other rum item3164 unaffected, and existing customs/boat controls. Twelve selected tests pass. This does not duplicate the shared door lifetime fix merged in #6386 or claim a new native/retail capture; task statuses and broader quest scope stay unchanged. Sources: https://oldschool.runescape.wiki/w/Karamjan_rum and https://oldschool.runescape.wiki/w/Pirate%27s_Treasure.",
             "Fully implemented in PiratesTreasure.plugin.js: registerQuest key pirates_treasure, varp 71, employment/banana/rum attributes and the crate/chest/dig handlers.",
@@ -16979,6 +16987,8 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/plague-city-grill.test.cjs) Tying the grill uses the selected rope after stepping back. If that slot no longer holds rope, the player can retry without losing a spare. Normal world https://rsprox.com/recordings/ff5de9cad3df470bb9277e9d9d091ce1/?from=702&to=713#t709 shows slot 3 selected at t709, cleared with stage 9 at t711 and the box at t712. Spares and rearrangement tested locally only. Live clients unchecked.",
+            "Plague City uses the selected water bucket and both selected ingredients for each step of Bravek's cure. Normal worlds: https://rsprox.com/recordings/ff5de9cad3df470bb9277e9d9d091ce1/?from=634&to=689#t635 (four pours, slots 6-9), https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=20389&to=20401#t20391 (milk and dust in 5 and 11, product in 4), https://rsprox.com/recordings/3e1b1cf9b3ea405c996e730b19cb059a/?from=15899&to=15911#t15901 (both mixes). Earlier spare copies tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/4d03aefa18874e2e89b6fca6b576a56e/?from=1473&to=1474#t1473 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/PlagueCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Plague City\"; the mud patch/pipe/sewer are object interactions and the hangover cure is an onItemOnItem combination.",
@@ -18519,6 +18529,7 @@
             "server/plugins/npcs/DialogueHandouts.plugin.js"
           ],
           "devNotes": [
+            "The disguise uses the selected grey wig and yellow dye. Aggie shows redberries and flour in the two-item box before handing over paste. Normal world rev 243 https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3135&to=3149#t3139 shows slots 11 and 9 becoming a blonde wig in 9. https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3193&to=3213#t3196 shows the ingredient box at 3196 and the paste exchange at 3210. Spare copies tested locally. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3649&to=3653#t3651 shows completion model 2424 at zoom 400, position [75, 128], cue 153 for 9955 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Fully implemented in PrinceAliRescue.plugin.js: registerQuest key prince_ali_rescue, varp 273 with the 10..110 stage ladder, per-speaker variant selector and item-on-item dye/key/staff interactions.",
             "Gaps noted in the plugin: the prison gate open + jail actor spawns, a Leela line for stage 50, and two dangling die/rope options that stay on the generic pages.",
@@ -23971,6 +23982,7 @@
             "server/tests/own-scene-side-tabs.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/own-scene-side-tabs.test.cjs) The sabotage throw takes the selected cabbage and leaves earlier spares. Normal world https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9617&to=9635#t9629 shows slot 2 selected at t9629 and cleared with animation 4553 at t9632. Duplicate cabbages tested locally only. Live clients unchecked.",
             "Rev 243 normal world https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9778&to=9782#t9780 shows completion model 9591 at zoom 400, position [78, 128], cue 152 for 6325 ms. Reward lines covered by quest-recorded-completion-scrolls.test.cjs. Live rendering and playback unchecked.",
             "Implemented in server/plugins/quests/quests/BlackKnightsFortress.Quest.js with QuestRuntime.registerQuest; stage attribute quest.black_knights_fortress.stage mirrors varp 130.",
             "Dialogue comes from the 'Black Knights' Fortress' page in npc-dialogues.json (17 variants); the selector/hook/action slugs are enumerated in the plugin header.",
@@ -25362,64 +25374,205 @@
             "searchHints": [
               "text:Death on the Isle"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "b5b599bf3e2f90f3699ed033e24857fa8bd1fdbe",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Death on the Isle core flows, refusal/failure states, and logout/recovery edge cases."
+                "Pick the guests' pockets many times at one Thieving level, for the rate of failing.",
+                "Lose the fight with Adala, or log out during it.",
+                "Open the quest's journal at a few stages.",
+                "Leave upstairs or the stage partway and come back."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f56c6e47712843e9a9e87cd26aec2db0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "F232-2667 covers the start through completion, including the villa at F568, naming Naiatli at F2487 and the reward at F2667.",
+                      "F605-746, F1227-1406 and F1675-1907 show each guest and the body noted at one line of the talk."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=232&to=2667"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "B2900-5568 covers progression including villa entry at B3275, stage 42 at B5373 and completion at B5568."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2900&to=5568"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording of a start refused for a level or for Children of the Sun: from the Wiki.",
+                  "The quest does not reproduce every busy (12393) change or the temporary varp 6230 transition at F369 (2949315 to 2949120 and back). Shared recent-quest updates still run."
+                ],
+                "notes": "F (f56c6e47) and B (38f9b57f) show the quest through completion. The squeeze pays on landing (F369/395, B3067/3088). The server checks the departure stage again before awarding that progress. The guests and the body are noted at their recorded lines (F663, F1227).",
+                "audit": {
+                  "ref": "docs/quests/death-on-the-isle/README.md",
+                  "date": "2026-12-26"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f56c6e47712843e9a9e87cd26aec2db0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589.",
+                      "F2590-2591 shows the last blow and farewell. The player clicks to move at F2592 and F2597, reaching 1469,2937 at F2595 and 1472,2932 at F2600. F2601 shows the farewell again, and its Continue at F2605 the fall (9101, sound 512), with Bravo at F2607."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=232&to=2667"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply.",
+                      "B5491-5497 shows the last blow, the farewell, its Continue at B5494, the fall at B5495 and Bravo."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2900&to=5568"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Unrecorded branches, including some repeat talks and wrong accusations, retain transcript wording and default heads.",
+                  "No public recording here shows leaving the theatre mid-play, death, teleport or logout during the talk.",
+                  "The cupboard warning and the short repeat accusation menus for guests, Patzi and Adala are missing.",
+                  "The Fremennik Isles variant and the reported older wording at the five punctuation differences depend on rsprox.net 1695, a normal-world recording whose 469 rows the maintainers' reviewer found matching the table. It was not decoded again here."
+                ],
+                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface. After the last blow a new talk goes on from the farewell, and only its Continue makes Naiatli fall.",
+                "audit": {
+                  "ref": "docs/quests/death-on-the-isle/README.md",
+                  "date": "2026-12-26"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f56c6e47712843e9a9e87cd26aec2db0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242.",
+                      "F2494 puts 29911 in hand on the stage. F2494-2607 gives the cast's options, runs and blows, each hit a tick after its swing. Naiatli's state and line come with impact. Clodius changes state on the swing (F2557/B5452), and the impact and his line come one tick later (F2558/B5453).",
+                      "The hits empty the bars, of 30: Naiatli to 24 (F2533), 10 (F2570) and 2 (F2591), Clodius to 5 (F2558). Naiatli's facing is reset as she runs (F2539, F2572) and goes west on each mark (F2542, F2575). She faces the player at F2546, F2557, F2581 and F2602 and lets go at F2593 and F2605. Clodius faces 1474,2887 a tick after his last step in (F2558). Hutza faces north and the audience east (F2494-2495)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=365&to=2644"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in.",
+                      "B5380 puts 29911 in hand on the stage. B5380-5497 gives the same turns, runs and blows as F, with the same bars (B5425, B5453, B5467, B5492) and west facings (B5435, B5476)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=3000&to=5537"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.",
+                  "When the watchers call out in Adala's fight is a guess. No public recording loses the fight: one of her hits that leaves the player on 10 or less ends it at once (our choice).",
+                  "Adala's fighting form goes on the tick of the last hit, live a tick later (F2007/B4859).",
+                  "With a full pack the case file lies at 1438,2940, where the player comes out (our choice, no public recording).",
+                  "The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.",
+                  "Not sent: the second song (774) under 810, Adala's form 13824 already at \"Murder!\" (ours at the fight's first tick), and the combat-mode varps with the prop sword.",
+                  "The scenes use the world's own tiles in a private area; live uses an instance.",
+                  "Interruption policy (no public recording) cancels a displaced squeeze or fade and preserves a newer mount. Rock landings require stage 34 and stop for pending travel, relocation or another force.",
+                  "Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again, the play resumes from the saved turn, and there is no teleport off the boards while performing.",
+                  "Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.",
+                  "The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one tick later (B5494-5495): the server acts on the tick it has the answer.",
+                  "A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.",
+                  "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. Only its play (6945-7019) was decoded here: the same bars, runs and facings, with Clodius on his mark at 6978 before he is struck at 6980. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
+                ],
+                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen routes. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move. The Butler takes gear on the move (F568/B3275). The case file comes with the room exit (F1115). Adala shows a health bar and the watchers retreat (F1941-2016/B4800-4868). The hit that leaves her on 1 or 0 ends the fight and \"Stop!\" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at B4858, B4861). The watchers go back a tick after that (F2010/B4862). Song 810 accompanies the upstairs accusation and 242 the admitted performance. The play requires admission and a worn prop, with a saved answer before applause. Keeping applause on a masked Clodius click and requiring a fresh Leave after a locked beat are local choices.",
+                "audit": {
+                  "ref": "docs/quests/death-on-the-isle/README.md",
+                  "date": "2026-12-26"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f56c6e47712843e9a9e87cd26aec2db0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "F2667 shows the reward scroll and XP including 7,500 Agility."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=2660&to=2667"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "B5568 shows the reward scroll and XP including 7,500 Agility."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=5560&to=5568"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording opens the journal: its text is the Wiki's."
+                ],
+                "notes": "The last guard line pays the reward once. F2667 and B5568 show jingle 154 for 5869 ms.",
+                "audit": {
+                  "ref": "docs/quests/death-on-the-isle/README.md",
+                  "date": "2026-12-26"
+                }
               }
             ]
           }
@@ -26424,6 +26577,7 @@
             "server/tests/eadgars-ruse-stale-lines.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26, fix/eadgar-chosen-ingredients: parrot bait, thistle drying and grinding, and the Troll potion use the selected ingredients. Normal rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=1253&to=1285#t1277 and ticks 2650-2661 show the recipes. https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=9856&to=9863#t9856 shows the dried thistle filling an earlier slot. Spare copies tested locally only. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=3766&to=3770#t3769 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/EadgarsRuse.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the patrolling-guard and goutweed-guard knockouts are not simulated; the stage-85 \"Did you get that parrot back?\" line and the generic Eadgar stew exchange are absent from the transcript dump; Trollheim Teleport is reward text only (no spell-unlock API); goutweed is exchanged for ranarr weed rather than the level-scaled herb table; Troll thistle NPC movement is not simulated.",
@@ -32274,6 +32428,7 @@
             "server/tests/the-golem-exits.test.cjs"
           ],
           "devNotes": [
+            "Each of the four repairs consumes the selected soft clay. Normal worlds show slots 3–6 clearing at ticks 699, 709, 719 and 732 (https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=690&to=741#t698) and slots 5–8 at ticks 16840, 16849, 16858 and 16867 (https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16831&to=16882#t16839). Earlier spare tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=1564&to=1565#t1564 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/TheGolem.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: the golem NPC never transforms as clay is applied; the four alcoves are not led by their own varbit, so \"Turn\" advances the first statuette that is not yet at the target pattern rather than the one clicked; the demon is the skeleton in its lair (no fight); item sources (letter, strange implement, museum key acquisition message) are not spawned, only the interactions are wired; the letter is read as chat messages because there is no scroll API.",
@@ -35501,6 +35656,7 @@
             "server/tests/lumbridge-swamp-shack-door.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/lost-city-branch.test.cjs) Carving a Dramen staff consumes the selected branch in either click order. Normal world https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=2594&to=2625#t2623 shows four branches, knife on slot 19 at t2623 and staff in 19 at t2624. Selecting the middle of three tested locally. Earlier gaps and live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=2688&to=2689#t2688 shows completion jingle 153 with length 9955 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/LostCity.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Lost City' page in npc-dialogues.json carries 21 variants ('starting-out-adventurer-camp-warrior'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
@@ -41441,48 +41597,34 @@
             "searchHints": [
               "text:Shadow of the Storm"
             ],
-            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
+            "verifiedCommit": "1136d12326012ad44e889d4e76945af0934c5495",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Shadow of the Storm core flows, refusal/failure states, and logout/recovery edge cases."
+                "Press Escape, walk, use a teleport, die and log out during the escort, after the first ritual and during the summoning.",
+                "Fight Agrith-Naar from range and with another weapon, let recoil or poison take his last hitpoint, die to him and come back; note when he starts to walk, before and after a Telekinetic Grab, and whether he casts at 3 tiles.",
+                "Recruit Father Badden and Father Reen with no talk open afterwards, to time their arrivals, which no public recording settles.",
+                "Lose Silverlight, the Demonic tome, the sigil and the mould (dropped, banked, in a grave) and ask for each again, also with a full pack.",
+                "Talk to Father Reen without The Golem or Demon Slayer done.",
+                "Stand still in Uzer during the sandstorm for a few minutes, and note the 1-damage hits.",
+                "Open the quest journal at every stage and after completion.",
+                "Play it as a female character, for the chat heads of the lines that say \"her\" and \"she\".",
+                "Talk to the rug merchants at stages 90, 100 and 110."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
                 "audit": {
-                  "ref": "https://github.com/RSPSApp/tsps/pull/10230",
-                  "date": "2026-12-24"
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
                 },
                 "rsprox": [
                   {
@@ -41493,9 +41635,9 @@
                     "worldActivity": "normal world 509",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "\"Evil Dave escorts you into the demonic throne room.\" opens without a continue line (t2726) and nothing opens or closes in the chat until \"Master! This person wants to join us!\" takes its place (t2764)."
+                      "Varbit 1372's stages from Father Reen's start (t2442) to the second chant, with the helpers' varbits 1379-1382 and the player's own incantation in 1373-1377."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2715&to=2770"
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2394&to=4563"
                   },
                   {
                     "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
@@ -41505,27 +41647,214 @@
                     "worldActivity": "normal world 312",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The same box from t13132 to t13169."
+                      "The same stages and varbits from Badden's talk to completion (t14484)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=13125&to=13175"
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=12900&to=14484"
+                  },
+                  {
+                    "id": "rsprox.com:e188f12e1a404689a9a9a723708f8d32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Stage 124 as Agrith-Naar starts to fall (t295) and completion (t314)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=294&to=314"
+                  },
+                  {
+                    "id": "rsprox.com:7540d1398ade4e04aee69237b00be6fd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Father Reen's start in Al Kharid (t27455-27509) and Father Badden's first talk (t27579-27611)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7540d1398ade4e04aee69237b00be6fd/?from=27455&to=27611"
                   }
                 ],
                 "uncovered": [
-                  "Only the message box of the escort into the throne room was compared. The rest of the quest's talks, items, incantation and the fight with Agrith-Naar were not compared with a recording here.",
-                  "What a continue click does during the escort, and what happens to the box when the player is taken out of the room: no public recording.",
-                  "Live fades back in three or four ticks after the box and ours after two, so our escort is 36 ticks long."
-                ]
+                  "The refusal without The Golem and Demon Slayer, and a logout at any stage: no public recording.",
+                  "Client script 4871 at the start and at completion is shared by all quests and not sent.",
+                  "At stage 124 a player who has lost Darklight cannot finish: no public recording."
+                ],
+                "notes": "The stages and helper varbits take the recorded values on the recorded lines."
+              },
+              {
+                "id": "implement-dialogue-branches",
+                "name": "Implement dialogue branches",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest from Father Reen's start (t2394) to the second chant, with words, speaker, chat head and chat animation; Badden's \"Alright!\" (t4331) and the player's one line about the demon and the sword (t3277)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2394&to=4563"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same for the whole quest from Badden on; the empty row after Matthew's \"*gulp*\" (t14256). Together the two hold 139 different lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=12900&to=14484"
+                  },
+                  {
+                    "id": "3168",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-22",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clay golem in Uzer after the quest (varbit 1372 at 125): its regret with chat animation 611 (t1344) and the player's answer with 568 (t1346)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3168"
+                  }
+                ],
+                "uncovered": [
+                  "Lines none of these recordings holds follow the Wiki or main's own capture, which is not public, and keep the default chat animation: among them the lines that say \"her\" or \"she\" to a female character, the incantation in any other order, and a recorded line said in a talk with another NPC.",
+                  "What ends a talk, menu or box whose player is moved, teleports, is in a forced move, dies or gets another chat or a window over it is our choice.",
+                  "Father Reen, the kiln and Matthew also count a sword or tome in the grave, at Death's Office or in item retrieval, and the tome on the ground: our choice.",
+                  "Varbit 12393 (busy) spans parts of the recorded talks and is not sent.",
+                  "The rug merchants' storm lines at stages 90, 100 and 110 are on the Wiki only: searches of rsprox.com for those words found none, and they talk as usual.",
+                  "A Silverlight on the ground counts as lost, as before.",
+                  "Dyeing takes the ink or mushroom and the clothing from the slots they were used from: our choice where several are carried."
+                ],
+                "notes": "Every chatbox of the quest belongs to its player and is over when they are gone (server/plugins/quests/shadowofthestorm/Talk.ShadowOfTheStorm.js). The recorded chat animations are data in server/plugins/quests/data/shadow-of-the-storm-chatheads.json, by the NPC talked to, the speaker and the whole line."
+              },
+              {
+                "id": "implement-objectives-and-world-interactions",
+                "name": "Implement objectives and world interactions",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The escort: its box from t2726 to t2764, and Dave walking off south at t2776, gone at t2786.",
+                      "Denath calls the ritual by himself after Matthew's \"Thank goodness!\", as the player's open line closes (t3286-3298).",
+                      "The first ritual's end: Matthew, Jennifer and Patrick step in, Dave runs on his line, Eric and Tanya on Matthew's, each gone 10 ticks later (t4186-4222).",
+                      "Arrivals wait for an open talk: Badden asked at t4338 arrives as Reen's closes (t4376), Reen as the golem's does (t4418). The golem arrives 20 ticks after it is asked (t4465-4485)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2715&to=4468"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes: the escort (t13132-13191), the call (t13747-13758), the first ritual's end (t13845-13881), the arrivals (Badden t14064-14098, Reen t14098-14151, the golem t14193-14213).",
+                      "The second ritual, the summoning, and Matthew's death with sounds 156 and 398 (t14312).",
+                      "Agrith-Naar's fall: Darklight, song 379 and the first box at t14467, the second box a tick later, gone at t14472."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=13125&to=14472"
+                  },
+                  {
+                    "id": "rsprox.com:e188f12e1a404689a9a9a723708f8d32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Another weapon takes his last hitpoint: \"You can't kill Agrith-Naar except with Silverlight.\" a tick later, and he fights on (t267-268). He is given back 9 hitpoints: the boss bar has him at 0 at t267 and at 10 at t280 before any new hit, a blow of 11 ends him at t294, and he regains one every 20 ticks (t274 and t294 here). The Wiki says 12.",
+                      "Silverlight takes it: he falls at t295 and is gone at t300.",
+                      "He stands still from t13 to t22 with the player 5 to 15 tiles off. A pull cast at t14 from 15 tiles puts the player at 2720,4899, a tile east of his south-west one, at t23, and he goes after them: south-west on that tick, towards the tile they were taken from, then east (t24), south-east (t27), south (t28) and south-west (t30), with a cast at 4 tiles (t26). He strikes as the player steps beside him (t31-32) and neither walks nor casts while they stand on a corner (from t33; they step in again from t152). Fire Blast cast at t18 from 13 tiles hits at t26."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=13&to=300"
+                  }
+                ],
+                "uncovered": [
+                  "Clicks held in the escort, the first ritual's end and the summoning, and what a death, a move, a shove, a logout, another chat, a window or another feature's fade there leaves: our choice, no public recording. So are the waits of Denath's call, an arrival, Tanya's death and the Darklight boxes for a chat or window to close.",
+                  "The last hitpoint taken by recoil, poison or another player's blow (judged by the summoner's sword and place), and a player who dies with him: our choice. The message from too far away follows main's own capture and the Wiki; that he is given back 9 there too, as without Silverlight, is inferred from e188f12e.",
+                  "Not settled: Father Badden and Father Reen arrive after 32 and 22 ticks, one sample each in main's own capture. In both public recordings an open talk hides their own time, and 20, as for the golem, would fit as well.",
+                  "Not settled: whether the pull or the distance starts Agrith-Naar walking, a cast at 3 tiles, and later pulls. Without a pull he stands where he was summoned (e188f12e t13-22 and the Wiki); db1de8c7 has no pull and the player beside him throughout.",
+                  "Inferences of the fight: what he casts takes effect a tick for every 20 cycles of its projectile, rounded down (samples: the grab at 196 cycles after 9 ticks, Fire Blast at 176 after 8, both e188f12e, and nine at 56 after 2, db1de8c7); he casts at 32 tiles (the longest recorded is 15); after a pull he walks up without a cast within 2 tiles (one at 4, none at 2, nothing at 3); a grab answers every attack out of melee against Protect from Magic (the Wiki; one recorded, that player's prayers unknown).",
+                  "Whether he hits is main's roll from levels and equipment. Recorded: 10 of 25 Fire Blasts and 6 of 15 blows, for 1 to 10, the Wiki's most. The Wiki's 12 hitpoints given back are not followed: one recording, e188f12e t267-294, has 9.",
+                  "After a pull the server ends his fight for that tick and he turns on the player again a tick later; under him he tries one straight side at random a tick, and red X holds him there: main's rules, not recorded for him.",
+                  "His health bar stands at 0 at the unarmed last blow (e188f12e t267); ours may show 9 at once and was not checked in a client.",
+                  "Hits of 1 in Uzer during the sandstorm (6fda120d t4387, t4419, t4424, t4435) are not explained and not sent. One of them closes an open box.",
+                  "Falling rocks in the temple, a hit of 1 a tick after spotanim 271: after a climb down (6fda120d t4471 and db1de8c7 t14229, the rocks 2 and 13 ticks after it lands) and on a player who stayed below after the first climb was stopped (db1de8c7 t13997, t14002, t14032). Here they fall once after a climb down, 3 to 18 ticks after the click, and not on one who stays below.",
+                  "He regains a hitpoint every 20 ticks (e188f12e t194, t214, t234, t254, t274, t294, worked out from his boss bar and the hits on him; db1de8c7 has the same interval). Here he has the server's default of 100, as on main: the shared list of measured rates does not have him.",
+                  "Varbit 12393 (busy) and client script 5931 around the scenes (6fda120d t2776, db1de8c7 t13181) are not sent. The Fire Blast on Matthew sounds 155 for the player alone (db1de8c7 t14311); ours is an area sound. Live fades back in three or four ticks after the escort's box and ours after two.",
+                  "Matthew's bones are public with 299 ticks to go in the recordings; here they lie for the player alone first."
+                ],
+                "notes": "The escort, the first ritual, its end, the recruiting, the second ritual, the summoning and the kill follow the recordings' lines; what differs is listed."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/shadow-of-the-storm/README.md",
+                  "date": "2026-12-26"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e188f12e1a404689a9a9a723708f8d32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The two Darklight boxes, the skill menu, 10,000 XP in the chosen skill and the scroll (t314)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e188f12e1a404689a9a9a723708f8d32/?from=295&to=324"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with completion at t14484: 1 Quest Point, 10,000 XP, Darklight, sigil 6748 at zoom 400 on 78,128, and jingle 152."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=14467&to=14487"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal at any stage and after completion: no public recording opens it.",
+                  "At completion live sends varp 456 to -50 and back to 0, and client scripts 5931 [4499, 0] and 4871 (e188f12e t314). They are not sent here."
+                ],
+                "notes": "The boxes, the menu, the reward and the scroll are as recorded."
               }
             ]
           }
@@ -53967,6 +54296,7 @@
             "server/tests/family-crest-parity.test.cjs"
           ],
           "devNotes": [
+            "2026-12-26 (server/tests/family-crest-parity.test.cjs) Johnathon takes the selected cure instead of an earlier identical potion. Normal world https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=2253&to=2265#t2260 shows slot 6 selected at t2260 and cleared with stage 9 to 10 at t2261. Full pack with duplicates tested locally. Live clients unchecked.",
             "Normal world rev 243 https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=2952&to=2953#t2952 shows completion jingle 152 with length 6325 ms. The server now sends that length instead of zero. Live playback unchecked.",
             "Ported in server/plugins/quests/quests/FamilyCrest.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "2026-11-23, #6631: Chronozon now supplies Johnathon's fragment once through the canonical ground-drop table, instead of also granting a second inventory copy. The quest filters that drop before Johnathon is cured, after completion, or while the fragment/assembled crest is carried or banked. A full inventory leaves the fragment on the ground, lost fragments remain recoverable, and all three fragments are consumed by assembly. Sources: https://oldschool.runescape.wiki/w/Chronozon and https://oldschool.runescape.wiki/w/Family_Crest; implementation server/plugins/quests/quests/FamilyCrest.Quest.js; native regression server/tests/family-crest-perfect-gold.test.cjs exercises the production NPC death task, drop roller, ground pickup and assembly, alongside existing Blast-gate checks in server/tests/quest-plugins.test.cjs. Existing task statuses are retained; this narrow fix does not newly audit the whole quest. No rendered client or full quest playthrough was run.",
@@ -55654,64 +55984,237 @@
             "searchHints": [
               "text:Heroes' Quest"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0d79b0b2b0ecc36340f8e4496a464b825c9a5f75",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Heroes' Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Play the Black Arm route from Katrine to the armband with a Phoenix partner: Grubor, Trobert, Garv with and without black armour and papers, Grip's talks and key, the drinks cabinet, the keyring, the chest and Katrine.",
+                "Use the miscellaneous key and a candlestick on the partner and read the question.",
+                "Ask Achietties for each hint, answer \"No.\", and talk to her without the items and with a raw lava eel; ask Straven again at stages 2 to 6, with a candlestick too early and without the armband.",
+                "Take the fire feather without ice gloves, with one already carried, before the quest and after it.",
+                "Push the kitchen's panel both ways with the music on, more than once.",
+                "Continue a talk after being moved out of it, and ask Gerrant and Trobert with a full pack.",
+                "Open the quest journal at every stage and after the quest.",
+                "Ask Achietties to start with the quests and Quest points but without the four levels, bare and boosted."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2f8369d7d3394c2cbb5e382fb2dc115c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=174&to=174] varp_small heroquest (188) 0 to 1 and message_game \"You've started a new quest\" (t174)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f8369d7d3394c2cbb5e382fb2dc115c/?from=174&to=174"
+                  },
+                  {
+                    "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=248&to=764] varp_small heroquest (188): 1 to 2 (t248), 2 to 3 (t381), 3 to 4 (t473), 4 to 5 (t589), 5 to 6 (t764), each with the line, box or death it has here. Only that field of those ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=248&to=764"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=1928&to=1928] varp_small heroquest (188) 6 to 15 (t1928). Only that field of the tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1928&to=1928"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Differs from the Wiki, as before, and in no public recording: Achietties starts the quest only for a player whose own levels are 53 Cooking, 53 Fishing, 50 Mining and 25 Herblore. The Wiki has the four boostable and not needed to start.",
+                  "A player short of the 55 Quest points or the four quests, and the warning before the prompt: no public recording. They follow the Wiki.",
+                  "Stages 7 to 13, the Black Arm route: no public recording of a Black Arm member. They follow the Wiki.",
+                  "Discrepancy, shared code: varbit busy (12393) goes to 1 while a talk or an item box is open and back (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=224&to=248, https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=607&to=614). Not sent."
+                ],
+                "notes": "The Phoenix route's stage changes match the varp fields listed. The recent and last started quest varps come from the shared quest runtime."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2f8369d7d3394c2cbb5e382fb2dc115c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=152&to=182] if_settext and if_setanim of seven chatboxes and script 58 of two menus (t152-t182), by the shortest way."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2f8369d7d3394c2cbb5e382fb2dc115c/?from=152&to=182"
+                  },
+                  {
+                    "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=223&to=244] The same fields of Straven's six chatboxes.",
+                      "[?from=366&to=381] Alfonse's three chatboxes, his menu and the messagebox \"Alfonse winks at you.\".",
+                      "[?from=441&to=487] Charlie's ten chatboxes and two menus.",
+                      "[?from=738&to=764] Straven's six chatboxes at the hand-in, the messagebox and the objectbox with the armband."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=223&to=244"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=567&to=593] Gerrant's five chatboxes, his menu and the messagebox; the slime with the last (t593).",
+                      "[?from=1900&to=1923] Achietties's seven chatboxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=567&to=593"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Achietties's hints, \"No.\", the talk without the items and the greeting after the quest; Straven's \"again\", too early and spare armband talks; Alfonse's and Charlie's other answers; Gerrant asked again; Garv, Grip, Grubor, Trobert and Katrine: no public recording found by their words or their speakers. They follow the Wiki's transcript and keep the default chat animation, but where the same person says the same words as in a recorded talk before the quest is done.",
+                  "Katrine's words for another armband have no source: only the item box shows.",
+                  "Our choice, no public recording: a talk ends when its player is moved away, in a forced move, teleporting, dead or logged out, and when another box or a window comes over it, which stays; only the original unmoved items qualify from the opening line through payment; and with a full pack Gerrant and Trobert hand nothing over and say so.",
+                  "Grip gives recovery instructions when papers are missing at entry. A late copy needs a fresh talk. A full pack gets no key or success box and the player can retry. These are local choices (no public recording)."
+                ],
+                "notes": "44 recorded chatboxes, 43 different lines, have the animation, speaker and words of those fields."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=368&to=370] garvdoor (2627): inviswall (38848) and inactiveposhdoor (1542), and the door back two ticks later. Again at t521-t523 and t651-t653.",
+                      "[?from=617&to=619] The same for pete_treasuredoor (2621). Again at t639-t641.",
+                      "[?from=432&to=436] The same for herokitchendoor (2628), with synth_sound 62 (t434).",
+                      "[?from=516&to=519] The miscellaneous key on pete_sidedoor (2622): the same swap and sound (t517).",
+                      "[?from=541&to=545] Grip's \"Stay out of my drinks cabinet!\" and his walk to the searcher.",
+                      "[?from=575&to=581] synth_sound blade3_mail (22) with each hit on Grip (t575, t581; t586)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=368&to=370"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=603&to=607] inv slots 13 and 24, then 0 and 13: the oil, the bottle, the oily rod and the vial where their makings were; sequence 363 and synth_sound 2608 (t603); the objectbox (t607).",
+                      "[?from=961&to=968] \"You cast out your line...\" with synth_sound lavacast (2602) (t961, t967), \"You attempt to catch an eel.\" a tick later (t962, t968), no additional cast line or sound for the clicks at t962 and t963 (sequence 622 occurs at t963), \"You catch a lava eel.\" and 60 Fishing experience (t965).",
+                      "[?from=999&to=1002] The raw eel on a stove, \"You successfully cook a lava eel.\" and 30 Cooking experience.",
+                      "[?from=1339&to=1399] synth_sound unarmed_punch (2566) with each of the Ice Queen's 15 punches (t1339, t1344 to t1396); obj_add_specific ice_gloves (1580), ownership self, never public, despawn 200, two ticks after her death begins (t1397, t1399).",
+                      "[?from=1828&to=1836] synth_sound terrorbird_hit (834) with each hit on the firebird and terrorbird_attack (832) with each of its attacks.",
+                      "[?from=1842&to=1842] obj_add_specific hot_feather (1583), ownership self, never public, despawn 100, five ticks after the firebird's death animation (t1837). Only those fields."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=603&to=607"
+                  },
+                  {
+                    "id": "rsprox.com:49e3bb5272224a03b87b7dd563a9b04e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 347",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=15936&to=15938] The same fields for the gloves."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/49e3bb5272224a03b87b7dd563a9b04e/?from=15936&to=15938"
+                  },
+                  {
+                    "id": "rsprox.com:e973754166094a3199028c2fd5a8958e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 320",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=19816&to=19818] The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e973754166094a3199028c2fd5a8958e/?from=19816&to=19818"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Known deviation, approved: either gang's route can be finished alone (docs/quests/heroes-quest/README.md). For it Grip stands on 2775,3197 and paces 2774-2775; recorded, he is first seen at 2773,3192, comes back at 2774,3192 and walks 2773-2775,3191-3193 until he is lured (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=393&to=570, t638). The side door opens for a Phoenix member without the key, and a Black Arm member can kill Grip.",
+                  "Discrepancy: the song goes silent (147) at the kitchen's panel and Landlubber (164) starts two ticks later (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=500&to=502; one crossing, and none on the way back at t600). Not built.",
+                  "Discrepancy: the death cries of Grip, 512 (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=587&to=587), and of the firebird, 833 (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1837&to=1837). Recorded once each, and npc-recorded-sounds.json asks for two.",
+                  "Discrepancy: the oil two ticks after the click (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=601&to=603); here it is made as the click is read. The capture that main followed has one tick.",
+                  "The Wiki, not built, and in no public recording: Grip's keyring opens the treasure room only for a player who has once had a miscellaneous key, and a Black Arm member who has finished can get another key from Grip to help a partner.",
+                  "The Black Arm member's own side of the mansion, who takes the keyring, the keyring used on the treasure room's door, the chest, the hideout, and the feather without ice gloves: no public recording.",
+                  "Whether the lava eel's waiting animation is the cast throughout: 41b shows it at t961, t963 and t967, among the player's own clicks.",
+                  "Not built: the partner key and candlestick transfers (138 t407-409 and t663-666), the public 199-tick keyring (t589) and a completed Phoenix helper's kill. The keyring is private. The packets do not identify the t593 taker.",
+                  "Solo exception: at stages 4 and 5 a Phoenix killer with no candlestick gets one. A personal ground copy, grave, Death's Office or retrieval storage also prevents replacement. Black Arm can take two from the chest."
+                ],
+                "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops, oil slots and eel packets. The solo route remains available."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "[?from=1928&to=1928] questscroll (153): the title \"You have completed the Heroes' Quest!\", dragon_battleaxe at zoom 400 and 78,128 and the four reward lines; midi_jingle 153 of 9,955 ms; the feather, the eel and the armband taken in one partial inventory update; the twelve skills' experience. Only those fields of the tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1928&to=1928"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal: opened in no public recording. Its lines are main's, from captures that are not public; the Black Arm ones, stage 4's and the finished page are ours.",
+                  "Discrepancy, shared code: client scripts 5931, 917 and 4871, and varp disease (456) to -50 and back to 0 (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1928&to=1928). Not sent.",
+                  "41b t1928 uses one partial update for three slots. The server sends one full inventory snapshot."
+                ],
+                "notes": "The scroll, cue, experience and three removals match. The server sends one full inventory snapshot where the recording has one partial update. No item is given."
               }
             ]
           }
@@ -60109,60 +60612,190 @@
             "searchHints": [
               "text:Throne of Miscellania"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6236ab44eb7f0c89d1b73bc37396dccce1c3fdee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Throne of Miscellania core flows, refusal/failure states, and logout/recovery edge cases."
+                "Court Prince Brand: every topic with a right and a wrong answer, the flowers, the clap, the cake, the kiss and the ring, with the varbits.",
+                "With Princess Astrid: pick the joke option, a wrong answer, \"No\" to a gift, a ring without a proposal, and the other emotes.",
+                "Ask King Vargas for the quest without The Fremennik Trials or Heroes' Quest, and turn it down.",
+                "Lose each anthem, the treaty, the nib and the pen, and ask again; use the nib with a full pack; change heir after winning one.",
+                "Raise approval by mining coal, chopping maples, raking and the Flower Girl's flowers, and hand Frodi a lobster from the pack.",
+                "Log out in the middle of a talk and of the courtship, and read the journal at each stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 359 at 10 a tick after the heir is chosen (t673, t674; the \"Yes.\" menu is shown at t618 and answered at t621), 20 (t1289), 30 (t1428), 40 (t1577), 50 (t1722), 60 (t1759), 70 (t1934), 80 (t2061) and 90 (t2257).",
+                      "Varbit 77 with the player's line to the guard (t567); varbits 72 at 32 and 78 on arrival on the island (t423-430)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=423&to=2257"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 359 at 100 as the ceremony ends (t975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=975&to=975"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Ours moves the stages of Queen Sigrid's first two talks as they open; live with their last lines (t1289, t1577).",
+                  "Live changes the stage with the player's last answer to King Vargas (t1428); ours with the next click, as the heirs' menu opens.",
+                  "Stage 60 is sent with Ghrim's line (t1759) but saved with the anthem as the talk closes, so a player who leaves before that is put back to 50: ours (no public recording).",
+                  "Approval 32 comes with the signed treaty, not on the first arrival (t423-430); varbits 76, 78, 80 and 12393 are not sent.",
+                  "No public recording of the refusal without the two quests, of turning the quest down, or of Prince Brand chosen; that his choice starts the quest too is inferred."
+                ],
+                "notes": "The quest starts, with varp 359 at 10, as the heir is chosen, after the check of The Fremennik Trials and Heroes' Quest. The guard's audience and varbit 77 come with the player's line. Varbits 85-93 follow the recorded numbering for Princess Astrid; Prince Brand's are unrecorded."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of Princess Astrid's route, from the guard to the signed treaty: words, menus, chat heads and the rows drawn."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=555&to=2283"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "King Vargas and Advisor Ghrim at the ceremony: words and chat heads (t938-972)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=938&to=972"
+                  },
+                  {
+                    "id": "rsprox.com:7077741c4fef4651b3aa9f4692a20b6e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-25",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lines after the quest, read for their chat heads and not matched here: Advisor Ghrim's greeting and the player's question to him (t1979, 592; t1986, 554), and the player's \"Your Majesty, do you have a moment?\" to Queen Sigrid (t2500, 588)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7077741c4fef4651b3aa9f4692a20b6e/?from=1979&to=2520"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Prince Brand's courtship is unrecorded: his topics still show the raw \"[Random option]\", whose next topic comes with the pick (ours), count as the answer is picked, and have the default heads, as have the \"son\" and \"He\" lines of the king and Ghrim.",
+                  "Recorded for a player addressed as \"sir\": the same lines with \"madam\" or without a title keep the Wiki's words and the default heads.",
+                  "The joke option's words and her \"...What?\", wrong answers, \"No\" to a gift, and a ring without a proposal are the Wiki transcript's.",
+                  "A talk ends when the player dies, teleports, is moved, logs out or has something opened over it, and closes its own box alone: ours (no public recording).",
+                  "Only the dance and the blown kiss that count are answered. The Wiki lets the flowers and the bow be skipped and takes other emotes of the dance's row or the goblin salute; ours needs both gifts and the dance.",
+                  "The sound sent with the blown kiss (1854, t1038) is not sent.",
+                  "The talks after the quest keep the default heads; the heads recorded at t1979, t1986 and t2500 of 7077741c belong to Royal Trouble's own talks.",
+                  "Seen only in rsprox.net 91 (Leagues V, a seasonal world: corroboration only), so not applied: Princess Astrid refusing the bow after the dance (t18359) and before the formal introduction (t18374), \"I couldn't possibly accept this.\" (t18366, head 588), and the guard's \"Welcome back, Sir.\" (t18651, head 588). Ours keeps the early bow but says \"No thank you\"."
+                ],
+                "notes": "Princess Astrid's nine topics offer three answers in any order and a joke; the right answer counts with 1 affection as she replies (t738-1035). Her introduction (t724), formal introduction (t857) and fondness (t962) count with their last lines. She answers the dance (t830) and the blown kiss (t1038) on the emote's tick. The heirs' menu follows the king's last line with the same click (t1431). A test plays the route against 191 recorded boxes and compares speaker, head and rows."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The flowers (t824), the bow (t951) and the ring (t1068) leave the clicked slot as Princess Astrid thanks the player, with their messages and affection.",
+                      "Brand's anthem (t1722), Ghrim's (stage t1759, item as the talk closes t1775), the treaty (line t1930, item and stage as the talk closes t1934), Derrik's nib (t2160), the pen (t2166) and the king's signature with sound 1856 (t2257).",
+                      "78 lobsters caught beside Frodi, 41 of them with 1 approval and his \"Thanks!\" (t2445-4440)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f239706f20b8484bb5f80e85bd0a026c/?from=810&to=4440"
+                  },
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "43 more lobsters, 24 of them with 1 approval and his \"Thanks!\" (t1-851); nothing is said as approval reaches 96 of 127 points, shown as 75% (t827)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=1&to=851"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Brand's anthem comes as his talk opens, not with the player's thanks (t1722); his song and the return of the area's music are not played.",
+                  "The pen goes to the first free slot, live's to the log's (t2166).",
+                  "The Fishing plugin's own \"You catch a lobster.\" is sent beside Frodi's message; live sends only his.",
+                  "The chance of 0.5 is our reading of 65 in 121 catches; the Wiki's Managing Miscellania page (Approval rating calculations) gives 50% a fish for the kingdom after the quest. Coal, maples, other fish, weeds and a lobster handed over from the pack still give 1 each time, with a notice at 75% (no public recording).",
+                  "Prince Brand's flowers and cake are taken as their talk opens, also after \"No\"; the ring waits for his acceptance (no public recording).",
+                  "A talk left before its last box is continued, also by a walk or Escape, gives neither the corrected anthem nor the treaty, and can be had again: ours (no public recording)."
+                ],
+                "notes": "The gifts, the nib and the pen change hands with the recorded lines, the corrected anthem and the treaty as the last box of their talk is continued, and only if still held. A lobster fished beside Frodi raises approval half the time, with his \"Thanks!\" and a spam-channel message."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 459",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The ceremony's end (t975): varp 359 at 100, coffers varbit 74 at 10,000, jingle 152 (6325 ms), the scroll with the giant pen (3898, zoom 400) and its reward lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d98bfe20477840fa9c9db1ea475d37e3/?from=975&to=977"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The completion scroll has no item, the default jingle and other reward lines than live's \"1 Quest Point\", 1,000 Woodcutting, Mining, Fishing and Farming XP and \"Management of Miscellania\" (t975).",
+                  "Scripts 5931 and 4871 and the kingdom's varbits 81-84 at the end are not sent by the quest.",
+                  "The journal's words are not compared with a recording."
+                ],
+                "notes": "The four 1,000 XP rewards and the quest point agree with the scroll at t975 and the Wiki's change of 3 November 2026. The scroll itself is as before."
               }
             ]
           }
@@ -61671,9 +62304,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Only listed in the scroll (TheFremennikExiles.Quest.js:2802-2805); no code in server/plugins/skills names the quest."
+                  "Not on live's completion scroll either (a leagues-v recording); no code in server/plugins/skills names the quest."
                 ],
-                "notes": "Only listed in the scroll (TheFremennikExiles.Quest.js:2802-2805); no code in server/plugins/skills names the quest."
+                "notes": "Not on live's completion scroll either (a leagues-v recording); no code in server/plugins/skills names the quest."
               },
               {
                 "id": "title",
@@ -62069,64 +62702,281 @@
             "searchHints": [
               "text:Legends' Quest"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e20a0e6e2fc0844c8abcf4152645edae9073d441",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Legends' Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to the guards without the requirements, and answer \"No.\" at the start.",
+                "At stages 7 and 8, ask Gujuo about pure water both before and after Ungadulu has said \"Vacu\", and note his menus and the line on which the vessel's stage comes.",
+                "Ask Echned for a replacement while a dagger is stored outside the backpack.",
+                "Leave Radimus after the fourth training claim before his last line, and talk to him again.",
+                "Press Escape, walk, click the run orb and teleport during a line, a menu and an item box of the quest, and open the bank over one.",
+                "Lose the notes, the bullroarer, the binding book, the crystals, the totem and the gilded totem, and ask for each again.",
+                "Fail to map, to crawl through the crevice, to bless the bowl and to plant a seed.",
+                "At the totem on the dark path, leave after the first hero and come back, and let a ring of recoil or poison take a hero's last hitpoint."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:827919fbaf5a48eebdce9056b9ef46e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 139 to 4 (t845), 5 (t961), 6 (t1140), 7 (t1193), 8 (t1385), 11 (t4903), 12 (t5014), 13 (t5491), 14 (t5514) and 15 (t5594)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/?from=840&to=5600"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 139 to 10 (t3752), 16 (t6294), 17 (t6854), 18 (t6904) and 19 (t6936)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=3750&to=6940"
+                  },
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 139 to 20 (t1041), 22 (t1710), 25 (t1727), 30 (t2147), 32 (t2186), 35 (t2737), 40 (t2762), 45 (t2786), 50 (t2908), 55 to 70 (t2960-2995) and 75 (t3004)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1040&to=3005"
+                  },
+                  {
+                    "id": "rsprox.com:fee5a648763d4daea789d7ce11f51742",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 302",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Stage 1 at t461, 5 at t1689, 6 at t1756, 7 at t1855 and 8 at t1983. Gujuo offers Sorry for bothering you at t1935."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fee5a648763d4daea789d7ce11f51742/?from=460&to=1983"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "827919fb / fee5a648 ask where the pool is at t1346/1951, hear ‘But be careful! The water contains special properties which will only be retained if it's stored in a blessed vessel made from the metal of the sun.’ at t1355/1958 and reach 8 on Continue after ‘Here, this is what the vessel should look like... I hope that helps.’ at t1385/1983. Main and this branch instead advance on ‘The water contains special properties, but they will only be retained if it's stored in a blessed vessel made from the metal of the sun. It's no easy task, but I'm sure an adventurer like you could manage it.’ The route discriminator is unknown.",
+                  "No public recording found has the requirements' refusal or \"No.\"."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "Varp 139 uses the recorded stage values. The stage 8 trigger differs."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:827919fbaf5a48eebdce9056b9ef46e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Gujuo farewells t961, 5250 and 5664, menus t1333 and 3691, germination t5210-5236 and dried pool t5572-5576."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/?from=961&to=5664"
+                  },
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Radimus between two training claims: \"Hello again! Would you like to continue with your training?\" and the Yes/No (t8632-8637, t8656-8660, t8679-8683); talked to with his last line up, the quest ends (t8700).",
+                      "Attack on Viyeldi changes weapon 746 to 747 at t6852, with messages through t6866. Glowing dagger in pack slot 2 at t7148, Echned t7181/7193, Continue t7198 and removal t7199."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=6852&to=8700"
+                  },
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Echned Zekin takes the glowing dagger from the hand as his last line is continued; \"A terrible fear comes over you...\" opens Nezikchened's lines (t1342-1356).",
+                      "Viyeldi Attack t1174-1188, equipped slot 3 clears at Echned t1356, Gujuo herb farewell t2796."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1174&to=2796"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Blessing, stage 8 menu t3719 and dried pool t4931-4935."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=3690&to=4935"
+                  },
+                  {
+                    "id": "rsprox.com:b2614bb21a4d4a9c917e44aaf5e3671b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A jungle forester copies the map and hands over the bullroarer."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=20515&to=20555"
+                  },
+                  {
+                    "id": "rsprox.com:fee5a648763d4daea789d7ce11f51742",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 302",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Stage 1 at t461, 5 at t1689, 6 at t1756, 7 at t1855 and 8 at t1983. Gujuo offers Sorry for bothering you at t1935."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fee5a648763d4daea789d7ce11f51742/?from=460&to=1983"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Stage 7 in 827919fb t1333 and fee5a648 t1935, and stage 8 in 827919fb t3691 and 189a3dd8 t3719 show ‘Sorry for bothering you.’ Main and this branch offer ‘Ungadulu called me a 'Vacu'’ instead. Even ‘Hurry, Vacu’ at t1231/1892 precedes the alternate menu. The trigger is unknown, so the existing route stays.",
+                  "Interruption handling and repeating the final line on a fresh stage 70 talk are local choices. The older private capture is unavailable publicly and supplies no public verification.",
+                  "The recorded busy interval is not reproduced. Attack from a distance walks up to Viyeldi first, which is ours: both recorded clicks come from the tile beside him."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "Eleven lines absent from the private table and the sixth farewell have public chat heads. Gujuo’s seed explanation and Echned’s hand-in lines match the cited dialogue. Attack changes the equipped dagger in place at t1174/6852 with messages at +2/+11/+14 and removal at +14. Echned takes the offered dagger on Continue when worn (t1356) or a tick later from the pack (t7198-7199). Radimus accepts Talk-to with his final line open at t8700."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The end of the fight at the spring, the pool under the boulder and the source water.",
+                      "Nezikchened at the totem after Viyeldi was slain: his speech, the three heroes in turn, their ends and his returns (t2186-2554), and his end (t2737-2755), in which the totem on the pole does nothing (t2742, t2745)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1700&to=2762"
+                  },
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Nezikchened at the totem after Viyeldi was slain: his speech, the three heroes in turn, their ends and his returns (t7889-8161), his own fight and his end (t8161-8251)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=7880&to=8260"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crystal fused, lit and placed, the barrier and Echned's coming."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=6840&to=6940"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Live sets busy 12393 at 2177/7882 before Continue at 2186/7889. Here the hold starts on Continue. Live cycles recent quest 16741 from 51 through 0 to 51 on Continue, here 51 without the reset. Live also sets busy after the replacement box at 2754/8248. Part 3 includes that box, stage 40 and pole replacement on Continue at 2762/8260 (here one tick later) and Gujuo arriving from the north-west (here north-east).",
+                  "No public recording of leaving, dying or alternate kill sources here. Individual retention, credit at zero HP regardless of source, spawn selection, the overlap step delay by chant and the retry policy are inferred. A forced move ends held and free dark-path fights. A server stop that is called off ends the fight during a hero's last lines, the gap before the demon is back or his own last lines, and keeps who was beaten. A player who dies on the tick the demon falls keeps stage 32 and fights him again. Distance is the larger coordinate difference from the current NPC. Combat survives 20 tiles and 1,000 ticks from hero spawn or demon release and ends at 21 or +1,001. No eligible spawn tile ends the attempt without placing an NPC on the player.",
+                  "Part 3 still needs slot checks for bowls, seeds, crystals, holy water, the wrap and Yommi totem.",
+                  "Recovery remains incomplete across inventory, equipment, bank, ground, grave and Death's Office for notes, bullroarer, seeds, binding book, crystals and totems. The forester checks the pack for a bullroarer and Gujuo checks carried and banked totems. Echned checks all six stores for a dark dagger."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue. The scripted lines, holds from Continue and handoffs agree. The approaches and fights differ (e3c9417b / fa746e61). Player origins are (2851,2917) / (2852,2918). Demon spawns and first swings are t2186 (2848,2919) +1 / 7889 (2850,2918) +3, 2277 (2850,2920) +2 / 7975 (2853,2920) +1, 2426 (2850,2917) +2 / 8064 (2853,2917) +1. We sample both player-relative offsets per chant and use the nearest reachable alternative within three if needed. The overlapping footprints step west at 7891 or north at 2427. Four swings five ticks apart land together at 2204/7907, 2295/7993 and 2444/8082. Hero tiles then are (2848,2919)/(2853,2919), (2851,2918)/(2853,2921), (2849,2918)/(2854,2920). We keep reachable random hero tiles. First hero attack sounds at 2209/7911, 2299/7998 and 2448/8086 depend on approach. Fire Blast at 2207/2301/2447 versus bow at 7911/7998/8087, blocks 420 versus 424, extra Attack clicks (2193/2203 versus 7911), damage, bow specials (7923/8004), restores (2300/2363/2445/2490 versus 8109) and ordinary Prayer consumption remain player and combat dependent. Lethal hits at 2269/7967, 2413/8051 and 2524/8131 start the same scripted endings. San swings at 2273/7971, Irvig at 2415/2419/2423 versus 8054/8058 according to his attack clock. Ranalph stops after 2524/8130. Final spawn (2851,2919) at 2537/8144, one step south at 2538 versus already adjacent. Swings +1/+6/+12/+17, Prayer at +12 (12 to 2 with ordinary drain due at 2549, 48 to 12 at 8156), three hits at 2553/8160 then one at 2554/8161. The combat engine determines the fight length to 2736/8232 with the player's next attacks at 2557 versus 8161."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in, four claims, and the scroll with its reward lines, jingle 153 for 9,955 ms and the rating at 85 (t8700)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=8545&to=8702"
+                  },
+                  {
+                    "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in's stage (t2908), the claims and the completion (t3004)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=2905&to=3005"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's stages that no recording found opens are ours.",
+                  "Live also clears disease (varp 456) and runs scripts 5931 and 4871 with the scroll; those are not sent."
+                ],
+                "audit": {
+                  "ref": "docs/quests/legends-quest/README.md",
+                  "date": "2026-12-27"
+                },
+                "notes": "Radimus takes the offered pair. Each of four claims gives 30,000 experience. Completion requires the active final line, by Continue (e3c9417b t3004) or Talk-to (fa746e61 t8700)."
               }
             ]
           }
@@ -66364,7 +67214,8 @@
             "2026-12-24, branch fix/quests-blood-moon-rises: the ladder in the tunnel under Slepe's church leads into a private copy of Crombwick Manor with the five recorded Vyrewatch and out again, the hideout is empty when the player comes to look for Ivan, Ivan and Veliaf walk off and a Vyrewatch comes for the player as recorded, the Vyrewatch have the cache's levels, Ivan is the client's follower, and the Slepe chapter sends 18 to 26 (rsprox 239/04288). Not checked in game. Remains: the allies do not fight, and the varbits for Ivan's place and the darkness are not sent. Verified by server/tests/blood-moon-manor-fight.test.cjs, bmr-courtyard.test.cjs and remaining-blood-moon-parity.test.cjs. Existing task statuses unchanged.",
             "2026-12-24, branch fix/quests-castle-clocks: Castle Drakan's two grandfather clocks send their hands and times to the client and are set in the clock window (963), with the recorded lines, sounds, poem scroll and fireplace menu (rsprox 239/04288 ticks 3303-4206). Verified by server/tests/blood-moon-castle-clocks.test.cjs. Existing task statuses unchanged.",
             "2026-12-24, branch fix/quests-helper-combat-level: a script's Quest Helper snapshot has the player's combat level, which this quest's stage 30 step asks for. Only affects scripts, not players. Verified by server/tests/player-sdk-quest-helper-snapshot.test.cjs. Existing task statuses unchanged.",
-            "2026-12-26, branch fix/blood-moon-castle-ways: a book on a Paterdomus plinth is named, taken and read through Inspect (RSProx 4288); the way into Castle Drakan's mines and the processing room's tunnel land on the floor (4288, 4273), the latter clicked inside the player's own copy of the room too; the hole at the mines' south end and the laboratories' cave lead back to Ivandis' tomb. The cave's landing (38016) is not recorded. Existing task statuses are unchanged."
+            "2026-12-26, branch fix/blood-moon-castle-ways: a book on a Paterdomus plinth is named, taken and read through Inspect (RSProx 4288); the way into Castle Drakan's mines and the processing room's tunnel land on the floor (4288, 4273), the latter clicked inside the player's own copy of the room too; the hole at the mines' south end and the laboratories' cave lead back to Ivandis' tomb. The cave's landing (38016) is not recorded. Existing task statuses are unchanged.",
+            "2026-12-27, branch fix/bmr-screech-orb-messages: Castle Drakan's Venators screech after three to five attacks, as RSProx 4288 and Blood_moon_rises_p1 show: a roar with its nine sounds, then over the next three ticks the red 'The venator's screech disrupts your concentration!', the impact animation and hits of 1, 3 and 5 on a player with a protection prayer up, read after the player's clicks on each tick, with prayer drained (ours: 1, 5 and 8; ours: a pulse misses a player more than 15 tiles away). In the refinery each blood orb comes with 'A vyrewatch sentinel summons a magical blood orb!' ('The' once one sentinel is left). Verified by server/tests/blood-moon-venator-screech.test.cjs. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -66541,7 +67392,11 @@
             "server/tests/rfd-awowogei-ape-atoll.test.cjs"
           ],
           "devNotes": [
+            "Pirate Pete's fishcake uses the selected ingredient slots when grinding, slicing and mixing. Normal world rev 243 https://rsprox.com/recordings/c6cf251c9fa64c5181db7ffb1577348e/?from=26374&to=26383 (cod and bread) and https://rsprox.com/recordings/c6cf251c9fa64c5181db7ffb1577348e/?from=27477&to=27579 (kelp, crab and mixing) show the clicked inputs consumed and products filling available space. Duplicate copies tested locally only. Live clients unchecked.",
             "2026-12-24: branch fix/8306-rfd-pirate-pete (#8306) makes the player swim in Pirate Pete's sea to the user's rev 243.1 recording RFD-PiratePete: the swimming stance, walking only, and the side tabs closed until the sea bed or the boat (ticks 588-1590); the anchor climb starts two ticks after the last step (1339-1341). Regression: server/tests/rfd-pirate-pete-swimming.test.cjs. Remaining: underwater bubbles, the cave's deeper overlay, the arrival tint and the door sounds. Existing task statuses are unchanged.",
+            "2026-12-26, fix/rfd-fruit-preparation: the opening no longer forces cuts or demands a free slot before Cooking can offer its orange, pineapple and lemon choices. Normal-world orange menu and selection https://rsprox.com/recordings/cbc825cab0ac41818d4fd5eca7afce32/?from=730&to=737#t730 and https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=374&to=381#t375. Quest stage, other fruits and full packs checked locally only. Live clients unchecked.",
+            "2026-12-26, fix/rfd-dirty-blast: ashes and fruit blast become a Dirty Blast on use while the player speaks, before Continue. Normal worlds https://rsprox.com/recordings/2a1242bd3a6b4f53bd2555a8e2c3ea91/?from=222&to=228#t224 and https://rsprox.com/recordings/eccb0e8991794333b2b680e655c7bfc1/?from=3363&to=3367#t3365 show opposite slot layouts. Full packs and spare copies tested locally only. Live clients unchecked.",
+            "2026-12-26, fix/amik-selected-ingredients: Sir Amik’s five brulee mixes and the dramen grind consume the selected ingredients, keeping spare copies and the pestle. Normal worlds https://rsprox.com/recordings/c5a8b14a8630465fb7eff1c279d8d404/?from=706&to=711#t708 and https://rsprox.com/recordings/7979d6586f5f45709bd9a1aaf64ce88b/?from=2255&to=2291#t2264 show input slots and results. Duplicate ingredients and full packs tested locally only. Live clients unchecked.",
             "2026-12-22: #9363 (#8301) plays Rohak's beers fade and his bake at the oven to the user's rev 243 recordings (rsprox 1003231, 1003172, 1003072), keeps both his forms by his table, sobers him every 100 ticks from the first ale (before the deal per the Wiki), and holds a rescue's level-ups until Aris's council line, which the web client's late IF_CLOSE no longer closes. Regressions: server/tests/qh728-q094.test.cjs, server/tests/qh728-q041.test.cjs. Ours: he needs another ale once he sobers below four before the deal.",
             "2026-12-18: branch fix/rfd-dialogue-import imports osrsreboxed-db#214, the combined RFD dumper corrections from the user's rev 243.1 recordings: Skrach's Inspect-again line is Aris (RFD-SkrachUglogwee ticks 88, 1856); Sir Amik's again briefing has the first briefing's two missing Aris lines and the hand-in is Aris's council line with no Congratulations message (RFD-SirAmikVarze 292/296, 3149); the wise monkeys' Who are you? branch ends with the recipe and the Awowogei hand-in loses a stray editor's note (RFD-KingAwowogei 698-701, 4505-4506); Defeating the Culinaromancer takes live's wording for Aris's warning, the Mother's summon line and the Cook's talk (RFD-Finish). The runtime workarounds arisAgainSteps, amikFinish, fillMonkeyBriefing and the CEJlFr skip are removed. Verified by server/tests/rfd-wise-monkeys-first-talk.test.cjs and server/tests/rfd-skrach-hunt.test.cjs. Remaining: the Lumbridge Cook's menus at 1850 4 and after the quest (cooking-advice talk, greetings, range lines) differ from live and are left for a Cook (Lumbridge) change. Existing task statuses are unchanged.",
             "2026-12-17: branch fix/rfd-finale-parity matches Defeating the Culinaromancer to the user's rev 243.1 recording RFD-Finish (Culinaromancer.RecipeForDisaster.js): the finale starts at the dining room's own portal hundred_portal_multi (12354, 3209,3218) after Aris's three-line warning (hundred_finale_warning_spam 1856 set on the third), and plays in a copy of the Culinaromancer's room (arrival 1900,5366,2, Chef Surprise unlocked). The flying book (4872-4877) says the recorded lines, summons each minion with its spotanim, animation and projectile, and becomes the Culinaromancer (4878) after the Gelatinnoth Mother; hundred_minionskilled_tally (1855) counts kills and survives leaving by an exit portal (12356) or logging out. His death plays the recorded camera, graphic and Aris's call back, and the quest completes four ticks after the return with the recorded scroll (lamp zoom 400). Karamel casts every 3 ticks and each cast drains every stat but Hitpoints by 3, empties the special bar and run energy and stuns for 2 ticks; Agrith-Na-Na casts fire blast at range, and 1 in 5 of his casts is a telegrab that pulls a far player beside him when it lands (4 of 20 in the recording); beside the player Karamel shoots instead of casting (Wiki); the prayer tab is closed inside and restored on the way out; the Gelatinnoth Mother says each colour change; Aris (multinpc 4848) wanders the real dining room while 1850 is 4; the journal shows the 22 recorded portal lines. Checked by server/tests/rfd-culinaromancer-finale.test.cjs, quest-plugins, qh728-q094, quest-helper-rfd, gelatinnoth-mother and an in-game run over the agent MCP. Limits: the desserts thrown during the death camera are not shown, the death timing counts from the death hook, a grave goes on the way-in tile, and the Cook's 1850=4 and post-quest menus (with the generic cooking-advice talk) are not changed. Existing task statuses unchanged; see docs/quests/recipe-for-disaster/README.md.",
@@ -66831,49 +67686,144 @@
             "searchHints": [
               "text:A Ruff Situation"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "cbf69cc8a33ec255870b16189fae6b6d54d86446",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising A Ruff Situation core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Talia below 15 Crafting, turn her down, and come back; talk to her, Chase and Gertrude between the steps. Do it without having done Gertrude's Cat.",
+                "Stay far behind the stray dog for a minute, teleport away from her on each walk, and come back.",
+                "Dismiss the dog who follows, walk far from Varrock with her, and have a pet out when she would follow.",
+                "Come to each puppy with a full pack; release a puppy; talk to the goblins again without the stuffed dog.",
+                "Leave the fight half-way, and die in it; watch it for a few minutes without attacking either outlaw.",
+                "Teleport, die, log out and get another chat in the middle of a talk; log out in a scene.",
+                "Pet Sky. Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Talia introduction 15911 at t2043, start at t2051, den flags t2333/2346/2360, trade 66 at t2899 and departure 70 at t2944."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2040&to=3480"
+                  },
+                  {
+                    "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Introduction at t387, start t395, den inspections t666-697 and departure t1264."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=380&to=1780"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of the requirement's refusal, of a declined start or of a start without Gertrude's Cat: the Wiki's words are used.",
+                  "The recent list follows the saved stage. Live removes the in-progress entry at A3473/B1757. Here the reward also comes on the last line.",
+                  "Clientscripts 5931 and 4871 are not sent, nor 917, which comes with the scroll (t3479, t1764)."
+                ],
+                "notes": "The introduction and den flags follow the dialogue. The trade and departure are separate stages."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Dog heads vary by talk (t2218, 2244, 2256, 2270, 2533, 2544, 2592, 2659, 3277, 3283, 3296, 3379, 3389, 3403). Picklenose speaks at t2669 and t2674. \"The stray dog sniffs the air...\" has \"Click here to continue\" (t2971) and closes with it (t2974)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1971&to=3472"
+                  },
+                  {
+                    "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Picklenose speaks at t1004 and t1010. Reopened lines at t927, t1269 and t1560. The sniff's box is shown at t1290 and continued at t1292, and stage 80 comes at t1293."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=300&to=1780"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording found of any other talk: the talks between the steps, the refusals and reminders, the dismissed dog, the missing puppies, Talia and Chase after the quest. They have the Wiki's words and the default presentation, or the one the same whole sentence has in the recordings by the same side.",
+                  "Talia's eight lines after the quest keep the animations main had, from captures that are not public (docs/p2p-varlamore-pair-parity.md); their ticks were not noted, so they are unverified.",
+                  "Two lines the recordings give Picklenose (\"It bigger before.\", \"Picklenose not lie! Dog bigger before.\") are the player's in the Wiki's transcript and so in npc-dialogues.json. The quest corrects those two steps; the home of the correction is osrsreboxed-db.",
+                  "No public recording for the tested bank, death or teleport interruptions. Scoped cancellation covers quest talks and craft choices. Pet release and adoption have separate handlers.",
+                  "Busy (12393) is sent for the scenes, not for each talk.",
+                  "The cat ears' and the catspeak amulet's lines are not built."
+                ],
+                "notes": "The dog uses the recorded variant. Picklenose speaks his own two lines. Individual talk tests collapse adjacent repeats."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Den Continue t2327-2360, stuffed dog t2837-2848, follower varps 447/448 t2601-2944, goblin fade t2940-2946 and pickup t2948-2956."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2267&to=3303"
+                  },
+                  {
+                    "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Den Continue t666-697, stuffed dog t1164-1175, goblin fade t1260-1266 and pickup t1269-1276."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=558&to=1591"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Crafting 60, grain in slot 0, fox furs in 1-5, needle and thread. Use grain on slot 5 and select Small meat pouch. Remove slot 5 a tick later and shared Leather Crafting can spend the other four by id. The menu checks identity at selection only. A same-object swap out and back between observations is invisible.",
+                  "Neither recording has a pet out while the dog follows. Varps 447 and 448 then stay the pet's, because the client gives a pet its menu only while they name it.",
+                  "No public recording for the dismissed dog waiting in the den (15897), full pack recovery or displaced goblin fade. Missing goblin waiting place (15898), waiting puppies at stages 45 and 100, Varrock boundary refusal and ordinary bank dog 16494.",
+                  "Recorded walks, private scene timing, player facings, replacement fade protection outside the goblins and location-aware scene login are not built.",
+                  "Dog combat, killerless credit, fight departure cleanup, shared shelter residents and Chase adoption protection are not built. Outlaw 16528 still has 13 HP in osrsreboxed-db data instead of 20 (A3193/B1505)."
+                ],
+                "notes": "Continue reveals den finds. The dog follows through the trade. Goblins leave after four ticks and pickup follows Continue by one tick."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -66883,8 +67833,10 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording for the journal or interrupted handover.",
+                  "Recorded shelter choreography and delayed scroll not built. If the talk after the rescue is left at stage 105, clicking the dog only gives her two reminder lines and Talia starts the walk to the shelter again; the route does not stall."
+                ],
+                "notes": "Existing hand-in and reward logic retained."
               }
             ]
           }

@@ -250,6 +250,40 @@ test("a Hardcore group loses a life at a dangerous or unsafe death and when some
   assert.ok(alice.log.messages.includes(message("hardcoreLost")));
 });
 
+test("a Hardcore group is told of a life lost to a member who left while away by their display name", () => {
+  const alice = account("alice", "group-hardcore");
+  const bob = account("bob", "group-hardcore");
+  const carl = account("carl", "group-hardcore");
+  formed(alice, bob, carl);
+  DisplayNames.set("bob", "New Name", Date.now(), 0);
+  bob.setDisplayName("New Name");
+  for (const leaver of [bob, carl]) {
+    group(leaver, "leave");
+    online = online.filter((player) => player !== leaver);
+    for (const handler of hooks.get("onPlayerLogout")) handler({ player: leaver });
+  }
+  GroupLeaving.settle(Date.now() + GroupLeaving.LEAVING_MS + 1000);
+  const told = (name, lives, livesWord) => assert.ok(alice.log.messages.includes(message("lifeLostLeaving", { name, lives, livesWord })), name);
+  told("New Name", 2, "lives");
+  told("carl", 1, "life");
+});
+
+test("a Hardcore group is told of a life lost to a leaver without a display name as the group names them", () => {
+  const alice = account("alice", "group-hardcore");
+  const bob = account("Bob_Smith", "group-hardcore");
+  const mixed = account("MIXED_case", "group-hardcore");
+  formed(alice, bob, mixed);
+  for (const leaver of [bob, mixed]) {
+    group(leaver, "leave");
+    online = online.filter((player) => player !== leaver);
+    for (const handler of hooks.get("onPlayerLogout")) handler({ player: leaver });
+  }
+  GroupLeaving.settle(Date.now() + GroupLeaving.LEAVING_MS + 1000);
+  const told = (name, lives, livesWord) => assert.ok(alice.log.messages.includes(message("lifeLostLeaving", { name, lives, livesWord })), name);
+  told("Bob Smith", 2, "lives");
+  told("MIXED case", 1, "life");
+  assert.ok(alice.log.messages.includes("MIXED case has left the group."), "the group's own line names them the same");
+});
 // --- Leaving -----------------------------------------------------------------------------------
 
 test("a leaver chooses: Ranked deletes their tradeables and leads a new group, Unranked keeps items, Regular stops being an Ironman", () => {
@@ -913,6 +947,8 @@ test("the Group Ironman tab: Create Group on The Node, the creation panel while 
   const settings = Tab.settingsSnapshot(groupOf(alice) && emit("grouping:get", { player: alice }).group, recordOf(alice));
   assert.deepEqual(settings.members.map(({ name, rank, extraInfo }) => [name, rank, extraInfo]),
     [["alice", 126, 1 << 28], ["bob", 0, 1 << 28]], "the leader owns it; originals have the prestige star");
+  assert.deepEqual(Tab.channelSnapshot(emit("grouping:get", { player: alice }).group).users.map(({ name, world }) => [name, world]),
+    [["alice", 301], ["bob", 301]], "both on the client's own world (script 5257)");
   assert.equal(settings.ownerSlot, 0);
   assert.deepEqual(settings.settings.map(({ id, value }) => [id, value]), [[37, 2], [39, 1], [40, 0], [41, 0]]);
 
@@ -1112,6 +1148,11 @@ test("group chat: a line on clan type 1 reaches the group's members online, as c
   say(1, "@red@ @ 5");
   assert.deepEqual(heard.get("bob")[2], core.encodeChatMessage("clan", "|<at>red<at> <at> 5", "alice", "Iron Pals", alice.getIndex(), 41),
     "an @ is shown as typed");
+  alice.getDisplayName = () => "New Name";
+  alice.getChatIcons = () => [41];
+  say(1, "hi");
+  assert.deepEqual(heard.get("bob")[3], core.encodeChatMessage("clan", "|hi", "<img=41>New Name", "Iron Pals", alice.getIndex(), 41),
+    "the display name, with the chat icons in front");
   assert.equal(Chat.channelName({ name: "" }), "Group");
   assert.equal(say(0, "clan").handled, false, "clan type 0 is the clan's own");
 });
@@ -1288,6 +1329,8 @@ test("raids with outsiders: a Hardcore group's member is refused; a group with p
   const refused = check([alice, stranger]);
   assert.equal(refused.allowed, false);
   assert.equal(refused.reason, message("hardcoreOutsiders", { name: "alice", activity: "the Chambers of Xeric" }));
+  alice.setDisplayName("New Name");
+  assert.equal(check([alice, stranger]).reason, message("hardcoreOutsiders", { name: "New Name", activity: "the Chambers of Xeric" }));
 
   const carl = account("carl");
   const dana = account("dana");
@@ -1391,4 +1434,22 @@ test("a ranked leaver loses tradeables, reward caskets and untradeable forms of 
   assert.equal(lost("Dharok's helm 100"), true, "degraded Barrows");
   assert.equal(lost("Scroll box (easy)"), false, "scroll boxes are kept");
   assert.equal(lost("Fire cape"), false);
+});
+
+test("a rename redraws the group's tab for its members online, with the new name", () => {
+  const { Tab } = GroupIronman._test;
+  const alice = account("alice");
+  const bob = account("bob");
+  const stranger = account("stranger");
+  formed(alice, bob);
+  const drawn = [];
+  handlers.set("side-channels:refresh", [({ player }) => drawn.push([player.getUsername(),
+    Tab.settingsSnapshot(Common.groupOf(player).group, recordOf(player)).members.map((member) => member.name)])]);
+  DisplayNames.set("bob", "New Name", Date.now(), 0);
+  bob.setDisplayName("New Name");
+  emit("display-names:changed", { player: bob, previous: "bob", name: "New Name" });
+  assert.deepEqual(drawn.map(([name]) => name).sort(), ["alice", "bob"]);
+  for (const [, names] of drawn) assert.equal(names[1], "New Name");
+  emit("display-names:changed", { player: stranger, previous: "stranger", name: "Else" });
+  assert.equal(drawn.length, 2, "no group, nothing to redraw");
 });

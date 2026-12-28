@@ -72,11 +72,16 @@ test('first tablet receipt persists across serialization and skips its future ac
     const rows = f.roll([.99, .99, 0, 0]);
     assert.ok(!has(rows, 590)); assert.ok(has(rows, 453));
 });
-test('documented quartz endpoint starts at 300 recorded kills and resets to base after receipt', t => {
-    const f = fixture(t); let count = 299;
+test('the quartz chance rises from 1/200 to 1/50 over 300 recorded kills and resets to base after receipt', t => {
+    const f = fixture(t); let count = 0;
     f.api.onCustomEvent('combat-achievements:count', event => { assert.equal(event.monster, 'Example boss'); event.total = count; });
-    assert.ok(!has(f.roll([.99, .99, .99, .01, 0]), 453));
-    count = 300; assert.ok(has(f.roll([.99, .99, .99, .01, 0]), 453));
+    // The largest draw that hits is just under the chance: .005, .0075, .0125 half way, .02 from 300 on.
+    for (const [kills, chance] of [[0, .005], [50, .0075], [150, .0125], [300, .02], [900, .02]]) {
+        count = kills;
+        f.player.setAttribute(State.STATE_ATTRIBUTE, {});
+        assert.ok(!has(f.roll([.99, .99, .99, chance + 1e-6, 0]), 453), `${kills} kills: no more than ${chance}`);
+        assert.ok(has(f.roll([.99, .99, .99, chance - 1e-6, 0]), 453), `${kills} kills: ${chance}`);
+    }
     f.player.setAttribute(State.STATE_ATTRIBUTE, JSON.parse(JSON.stringify(f.player.getAttribute(State.STATE_ATTRIBUTE))));
     assert.ok(!has(f.roll([.99, .99, .99, .01, 0]), 453));
 });

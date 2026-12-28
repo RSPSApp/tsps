@@ -686,8 +686,10 @@
       "name": "Loose railing (Taverley Dungeon)",
       "object": 28849,
       "level": 63,
-      "script": "looseRailing",
-      "params": {"other":[2936,9810]}
+      "keepAnimation": true,
+      "script": "looseFence",
+      "params": {"other":[2936,9810]},
+      "note": "rsprox captures 362, 3250, local 1002289, and rsprox.com 41b45f22, 714ad099"
     },
     {
       "name": "Strange floor (Taverley Dungeon)",
@@ -859,25 +861,33 @@
       "note": "rsprox captures 359, 1001623, 1001631, 1001653, 1001659, 1001991, 1002015, 1002076"
     },
     {
-      "name": "Loose railing (Fishing Guild)",
+      "name": "Loose railing (McGrubor's Wood)",
       "object": 51,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2661,3500]}
+      "params": {"other":[2661,3500],"arriveDelay":false,"dir":"west"},
+      "unverified": "the way out, west (every capture goes east, facing west), and a click from beside the railing",
+      "note": "rsprox captures local 1002816, 1002913, 1002981, 1003034, 1003106, 1003148, 1003155"
     },
     {
       "name": "Loose railing (Yanille)",
       "object": 2186,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2515,3160]}
+      "params": {"other":[2515,3160]},
+      "unverified": "a click from a standing start beside the railing",
+      "note": "rsprox captures 312, 1694, local 1001800, 1002235, 1002873, 1002897, 1002949, 1003073, 1003208"
     },
     {
       "name": "Loose railing (Hemenster)",
       "object": 19171,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2523,3375]}
+      "params": {"other":[2523,3375]},
+      "unverified": "the whole crossing: no capture, it follows the Yanille railing"
     },
     {
       "name": "Rocks (Tree Gnome Stronghold, up)",
@@ -1041,6 +1051,7 @@
       "object": 31758,
       "level": 30,
       "xp": 2,
+      "route": [2489,2898,0],
       "requires": [
         {
           "skills": {"agility":30},
@@ -1048,14 +1059,21 @@
         }
       ],
       "steps": [
-        {"use":"crawlUp","args":[[2485,2898]]}
-      ]
+        {"wait":1},
+        {"faceDir":"west"},
+        {"wait":1},
+        {"msg":{"spam":"You climb up the rocks."}},
+        {"sound":2454,"loops":6,"delay":12},
+        {"move":[2485,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+      ],
+      "note": "rsprox capture 355 (rev 230, normal world) ticks 5529-5536"
     },
     {
       "name": "Rocks (Corsair Cove Resource Area, down)",
       "object": 31759,
       "level": 30,
       "xp": 2,
+      "route": [2485,2898,0],
       "requires": [
         {
           "skills": {"agility":30},
@@ -1063,8 +1081,14 @@
         }
       ],
       "steps": [
-        {"use":"crawlDown","args":[[2483,2898],[2489,2898],"west"]}
-      ]
+        {"wait":1},
+        {"faceDir":"west"},
+        {"wait":1},
+        {"msg":{"spam":"You climb down the rocks."}},
+        {"sound":2454,"loops":6,"delay":12},
+        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+      ],
+      "note": "rsprox capture 355 (rev 230, normal world) ticks 5204-5212"
     },
     {
       "name": "Rocks (Corsair Cove)",
@@ -4077,7 +4101,7 @@
       "object": 43755,
       "at": [3560,9813,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4088,14 +4112,16 @@
           }
         }
       ],
-      "between": {"ends":[[3560,9809,0],[3560,9815,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (2)",
       "object": 43756,
       "at": [3560,9810,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4106,14 +4132,16 @@
           }
         }
       ],
-      "between": {"ends":[[3560,9809,0],[3560,9815,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (3)",
       "object": 43757,
       "at": [3555,9784,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4124,14 +4152,16 @@
           }
         }
       ],
-      "between": {"ends":[[3555,9783,0],[3555,9789,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (4)",
       "object": 43758,
       "at": [3555,9787,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4142,7 +4172,9 @@
           }
         }
       ],
-      "between": {"ends":[[3555,9783,0],[3555,9789,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Rocks (The Darkfrost)",
@@ -4606,19 +4638,22 @@
       "at": [[3540,9772,0],[3542,9772,0]],
       "level": 93,
       "unverified": "the reverse direction (only one direction was captured; it mirrors that one)",
+      "levelMessage": {"mesbox":"You need an Agility level of 93 to do that."},
       "requires": [
         {
           "skills": {"agility":93},
           "quest": {
-            "key": "sins_of_the_father",
-            "stage": "started",
-            "message": "You need to have started Sins of the Father to use this shortcut."
+            "key": "darkness_of_hallowvale",
+            "stage": "complete",
+            "message": "You need to complete Darkness of Hallowvale to use this shortcut."
           }
         }
       ],
       "between": {
         "ends": [[3539,9772,0],[3543,9772,0]],
         "cross": [
+          {"face":"object"},
+          {"wait":1},
           {"sound":2454,"loops":2,"delay":4},
           {"anim":"LONG_CRAWL"},
           {"wait":1},
@@ -4627,6 +4662,27 @@
         ]
       },
       "note": "rsprox captures 1632, 1636"
+    },
+    {
+      "name": "Cave (Meiyerditch Laboratories advanced, from The Hollows)",
+      "object": [43759,43840,43761],
+      "at": [[3500,9803,0],[3535,9768,0]],
+      "level": 93,
+      "keepAnimation": true,
+      "unverified": "the way back from the wall (not captured; it mirrors the recorded way)",
+      "levelMessage": {"mesbox":"You need an Agility level of 93 to do that."},
+      "requires": [
+        {
+          "skills": {"agility":93},
+          "quest": {
+            "key": "darkness_of_hallowvale",
+            "stage": "complete",
+            "message": "You need to complete Darkness of Hallowvale to use this shortcut."
+          }
+        }
+      ],
+      "script": "meiyerditchCave",
+      "note": "rsprox captures 1632, 1636; skills/agility/shortcuts/MeiyerditchCave.Agility.js"
     },
     {
       "name": "Crevice (Shaman Caves)",

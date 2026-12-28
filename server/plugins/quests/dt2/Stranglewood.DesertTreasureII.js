@@ -79,7 +79,7 @@ const AMBUSH = {
   berries: { npc: 12290, say: "<col=ff7373>Hiss!</col>", offset: [3, 0] },
 };
 
-const { onTheWay } = require("../../world/Landing");
+const { onTheWay, watchScene } = require("../../world/Landing");
 const { sceneLayers } = require("../../world/AtmosphereOverlay");
 
 module.exports = function createStranglewood(api, ctx) {
@@ -398,7 +398,18 @@ module.exports = function createStranglewood(api, ctx) {
           ghorrock.sound(p, TEMPLE_DOORS_SOUND);
         });
         nextTicks(p, KASONDE_CUTSCENE.shutTicks, () => setTempleDoors(area, TEMPLE_DOORS.shut));
-        nextTicks(p, KASONDE_CUTSCENE.talkTicks, () => { if (playing()) resume(); });
+        nextTicks(p, KASONDE_CUTSCENE.talkTicks, () => {
+          if (!playing()) return;
+          resume();
+          // His last word starts the fight. No click closes his talk; should anything else, he stands by the doors again and tells it anew (ours).
+          watchScene(p, nextTicks, {
+            over: () => p.__dt2KasondeScene !== true || area.isDestroyed() || progress(p) !== 18, there, talking: () => true,
+            letGo(here) {
+              leaveCutscene(p);
+              if (here) ctx.spawnTempleKasonde(p, area);
+            },
+          });
+        });
       });
     };
     return true;

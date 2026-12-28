@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/Nex",
+  "note": "2026-12-28, branch fix/league-frozen-door: the Frozen Door opens with no key once the miniquest is finished, so a League quest pack (Desert II) or `::quest` no longer leaves a character locked out of the Ancient Prison. Part way through it still takes the key. Ashuelot's first talk now follows the miniquest's stage, and the outer prison door refuses only the way in. Verified by server/tests/frozen-door-finished.test.cjs and server/tests/frozen-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/nex/Prison.Nex.js",
+    "server/plugins/quests/quests/FrozenDoor.Quest.js",
+    "server/tests/frozen-door.test.cjs",
+    "server/tests/frozen-door-finished.test.cjs"
+  ]
+}

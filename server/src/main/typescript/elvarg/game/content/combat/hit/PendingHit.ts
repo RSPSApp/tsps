@@ -122,6 +122,8 @@ export class PendingHit {
     private damageMultiplier = 1;
     /** No special attack's traits apply (PendingHitConfig.ordinary). */
     private ordinary = false;
+    /** isSpecialAttack. */
+    private readonly specialAttack: boolean;
     /** PendingHitConfig.splitDamage. */
     private splitDamage?: (splats: HitDamage[], accurate: readonly boolean[]) => void;
     /** Optional per-hitsplat extra reveal delays (from `hitDelayTicks`). */
@@ -243,7 +245,11 @@ export class PendingHit {
         // An ordinary hit is rolled as if no special were armed: every formula reads the armed
         // special through isSpecialActivated (CombatSpecial.activeTraitsFor, the accuracy and damage
         // formulas), so the flag is lowered for the rolls and put back after.
-        const armed = this.ordinary && attacker?.isSpecialActivated?.() === true;
+        const specialArmed = attacker?.isSpecialActivated?.() === true;
+        // The special's own method may roll ordinary (the purging staff casts a spell): its hits are the special's.
+        this.specialAttack = specialArmed && !(typeof delayOrConfig === "object" && delayOrConfig?.derivedFrom)
+            && (!this.ordinary || method === attacker.getAsPlayer?.()?.getCombatSpecial?.()?.getCombatMethod?.());
+        const armed = this.ordinary && specialArmed;
         if (armed) attacker.setSpecialActivated(false);
         try {
             if (armed) CombatFactory.clearHitRollCache(attacker);
@@ -400,6 +406,14 @@ export class PendingHit {
     /** How many hitsplats of this attack failed their own accuracy roll (Specialist refunds each). */
     public getFailedAccuracyChecks(): number {
         return this.failedAccuracyChecks;
+    }
+
+    /**
+     * Whether this hit was made by a special attack, as it was when the hit was built: not a spell cast, an echo or an
+     * extra projectile made while a special is merely armed for the next attack.
+     */
+    public isSpecialAttack(): boolean {
+        return this.specialAttack;
     }
 
     /** Whether a roll hook let this hit through protection prayers (not a special's own trait). */

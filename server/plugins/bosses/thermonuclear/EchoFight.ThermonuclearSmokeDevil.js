@@ -18,6 +18,7 @@
  *   does a quarter of its damage. The pools come back 14 ticks after the charge began.
  */
 const Common = require("./Common.ThermonuclearSmokeDevil");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 
 const ECHO = Common.DATA.echo;
 const RANGED = "ranged";
@@ -329,12 +330,20 @@ class EchoFight {
 
   // ------------------------------------------------------------------ its prayer
 
-  /** The player's hit about to land: the style it prays against does a quarter of its damage. */
+  prays(hit) {
+    const style = this.styleOf(hit.getCombatType?.());
+    return style !== null && style === this.protecting;
+  }
+
+  /**
+   * The player's hit about to land: the style it prays against does a quarter of its damage. A league's prayer penetration
+   * lets its share through, and a quarter of the rest lands with it.
+   */
   onHit(hit) {
     const style = this.styleOf(hit.getCombatType?.());
     if (!style) return;
     this.lastStyle = style;
-    if (style !== this.protecting) return;
+    if (!this.prays(hit) || PrayerPenetration.cut(Common.api, this.boss, hit, ECHO.overhead.protectedDamage)) return;
     hit.multiplyRolls(ECHO.overhead.protectedDamage);
   }
 

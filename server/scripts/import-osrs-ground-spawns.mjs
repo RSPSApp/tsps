@@ -141,9 +141,14 @@ const VERSION_REASONS = new Set(["ambiguous-item-id", "missing-positive-infobox-
 // Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
 // docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
 // more adds and the pickup at 11471), 242/912116 and 242/912233, the Wiki lists it on 2578,9655.
-// Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
+// Keyed by the source row, valued by the tile (and plane, where that differs) the spawn takes; the legacy definition moves with it.
 const CAPTURE_CONFIRMED_TILES = new Map([
   ["20:2578:9655:0", { x:2577, y:9655 }],
+  // The feathered journal and the two coin piles in the Eagles' Peak cave lie on plane 3, where players are; the Wiki
+  // lists plane 0, which is empty (rsprox 230/02820, 230/02821, 242/912100, 243/921668).
+  ["10179:2004:4983:0", { x:2004, y:4983, plane:3 }],
+  ["995:2017:4949:0", { x:2017, y:4949, plane:3 }],
+  ["995:2020:4948:0", { x:2020, y:4948, plane:3 }],
   // The Salvager Overlook's east tower has a cabbage and, one tile east of it, a potato, in all eight recordings of the room
   // (rsprox 242/920562). The Wiki lists them on 1645,3285 and 1645,3284.
   ["1965:1645:3285:0", { x:1645, y:3284 }],
@@ -399,7 +404,7 @@ export function importSpawns(source, existing) {
     return id === undefined ? row : { ...row, id, wikiId: row.id };
   }).map(row => {
     const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
-    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y, ...(tile.plane === undefined ? {} : { plane:row.plane }) } } : row;
     const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
     return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
   }) };
@@ -408,7 +413,10 @@ export function importSpawns(source, existing) {
     return id === undefined ? d : { ...d, id };
   }).map(d => {
     const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
-    return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
+    if (!tile) return d;
+    // A source row calls the floor "plane"; a definition's location calls it "z".
+    const { plane = d.location.z, ...at } = tile;
+    return { ...d, location:{ ...d.location, ...at, z:plane } };
   });
   existing = existing.map(d => {
     const respawn = UNTIMED_SPAWN_RESPAWNS.get(definitionKey(d));

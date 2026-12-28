@@ -77,7 +77,8 @@ function pass(event) {
     // Held for the rest of this tick: a click made while facing the barrier is read now, and would add its own steps to the
     // crossing or, on a barrier, walk them straight back.
     { wait: 1 },
-  ]);
+    // Food eaten or a swing made on that tick plays on.
+  ], { keepAnimation: true });
   return true;
 }
 

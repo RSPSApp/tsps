@@ -10,6 +10,7 @@ const BARRIERS = [
   ["the guild basement", "ds2_guild_dungeon_entrance", [1968, 8987, 1], [[1969, 8987], [1967, 8987]]],
   ["the Lithkren Vault", "ds2_lithkren_vault_barrier", [1561, 5074, 0], [[1562, 5074], [1560, 5074]]],
 ];
+const SHARK = 385, EATING = 829;
 
 before(() => h.setup(BARRIERS.map(([, , [x, y]]) => [x, y])));
 after(() => h.teardown());
@@ -62,6 +63,20 @@ for (const [what, loc, at, sides, neighbour] of [
   for (const [way, from, to] of [["one way", sides[0], sides[1]], ["and back", sides[1], sides[0]]]) {
     const pass = (f, [x, y]) => f.connection.dispatch([{ type: "object_option", id: h.core.CacheDefinitions.getLocId(loc), x, y, clickType: 1 }]);
     const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
+    test(`${what}, ${way}: eating while facing is not cut off by the crossing's end`, async (t) => {
+      const f = stand(t, [...from, at[2]]);
+      f.player.getInventory().add(new h.core.Item(SHARK, 1), false);
+      const sent = h.animationsSent(t, f, [...to, at[2]]);
+      await pass(f, at);
+      h.turn(f);
+      await h.eat(f, SHARK);
+      for (let i = 0; i < 6; i++) h.turn(f);
+      assert.deepEqual(h.at(f), to);
+      assert.equal(f.player.getInventory().getAmount(SHARK), 0);
+      const eaten = [[f.tick - 5, EATING]];
+      assert.deepEqual(sent, { player: eaten, onlooker: eaten });
+    });
+
     const beyond = [to[0] + Math.sign(to[0] - from[0]), to[1] + Math.sign(to[1] - from[1])];
     for (const run of [false, true]) {
       test(`${what}, ${way}${run ? " with run on" : ""}: a Pass on the next barrier tile while facing is dropped`, async (t) => {

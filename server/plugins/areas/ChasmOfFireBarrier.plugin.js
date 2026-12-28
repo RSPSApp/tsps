@@ -40,7 +40,8 @@ function pass({ player, object, objectId }) {
     { run: () => player.forcePositionToFace(new core.Location(fire.x, fire.y, fire.z)) },
     // Held for the rest of this tick too: a second Pass read now would take them straight back.
     { wait: 1 },
-  ]);
+    // Food eaten or a swing made on that tick plays on.
+  ], { keepAnimation: true });
   return true;
 }
 

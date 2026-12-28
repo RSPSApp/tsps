@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { bossScenario, seededFights } = require("./helpers/seeded-fights.cjs");
-const { BOSSES } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 
 // Where the fight starts, and the NPC id of a boss that npc-spawns.json places (a lair of its own spawns its own).
 const FIGHTS = {
@@ -31,7 +31,7 @@ for (const [id, fight] of Object.entries(FIGHTS)) {
 test("a whole trip: from Edgeville to the King Black Dragon, home poisoned, packed again and back", async (t) => {
   const params = { boss: "king-black-dragon", skill: "expert", minFood: 17 };
   const s = await bossScenario(t, { at: [3094, 3492], seed: 3, params, boss: FIGHTS["king-black-dragon"].boss });
-  const { lair } = BOSSES["king-black-dragon"];
+  const { lair } = bossTable(s.sdk.data, "king-black-dragon");
   const food = [];
   let inside = false;
   const run = await s.runScript("boss_fighter", params, {

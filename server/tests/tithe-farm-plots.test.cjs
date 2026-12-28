@@ -106,6 +106,7 @@ async function farm(t, items = [['Golovanova seed', 5], ['Seed dibber', 1], ['Sp
   p.getSkillManager().setMaxLevels(core.Skill.FARMING, 34, false).setExperience(core.Skill.FARMING, core.SkillManager.getExperienceForLevel(34))
     .setCurrentLevel(core.Skill.FARMING, 34, false);
   for (const [name, count] of items) p.getInventory().add(new core.Item(Data.itemId(name), count), false);
+  require('../plugins/skills/farming/Tithe.Farming').scoreFor(p).expert = true; // Gricoller asks nothing at the door
   const c = new ClientConnection(ch); c.player = p;
   const f = { p, c, swings: [], graphics: [], said: [], busy: [], scripts: [] };
   // What the client is sent: the busy varbit with its tick, and the loot tracker's scripts.
@@ -125,7 +126,8 @@ async function farm(t, items = [['Golovanova seed', 5], ['Seed dibber', 1], ['Sp
   for (let i = 0; i < 20 && !(p.getArea() instanceof core.PrivateArea); i++) turn(f);
   assert.ok(p.getArea() instanceof core.PrivateArea, 'through the farm door');
   f.area = p.getArea(); p.needsPlacement = false;
-  turn(f);
+  wait(f, 3); // the screen is light again
+  f.said.length = 0; f.busy.length = 0;
   return f;
 }
 async function planted(f, plot = PLOT) {
@@ -460,11 +462,7 @@ test('leaving by the door, a teleport, a logout or a death with two sacks full t
   door.p.getInventory().add(new core.Item(Data.itemId('Golovanova seed'), 1), false);
   await stand(door, 1807, 3501);
   await door.c.dispatch([{ type: 'object_option', id: core.ObjectIdentifiers.FARM_DOOR, x: 1805, y: 3501, action: 'Open' }]);
-  wait(door, 4);
-  const menu = door.p.getDialogueManager().getCurrent();
-  assert.ok(menu, "the door's menu");
-  await door.c.dispatch([{ type: 'dialogue_continue', widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
-  wait(door, 2);
+  wait(door, 6);
   ended(door);
   const gone = await filled();
   gone.p.moveTo(new core.Location(3222, 3218, 0)); gone.p.needsPlacement = false;

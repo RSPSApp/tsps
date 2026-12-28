@@ -254,6 +254,20 @@ or sack swings at once, and a dead fertilised plant takes 100 ticks to clear. No
 The Wiki (Tithe Farm/Strategies) says the Water option right after planting costs a tick more than using the can, since
 only the can skips the dibber animation. Ours takes the same time for both.
 
+### Tithe Farm door
+
+Farmer Gricoller asks at the door, from his transcript: no seeds and he sends the player to the table; "Yes, I know
+what I'm doing." goes in; "I'm an expert - don't ask me this again." goes in and is remembered
+(`farm.tithe.expert`), so the door asks nothing from then on. The first way in says that the minigame teleport is
+open. The screen goes dark with the opening sound, the player is through a tick later, and it lights up with the
+closing sound a tick after that. The client is busy (varbit 12393) meanwhile: going in from the start until the fade
+is gone, going out from the move until the closing sound. Leaving asks nothing, and the run's seeds, fruit, fertiliser and score are gone.
+
+Source: rsprox 243/971002 (in t225-249, out t5367-5379) and 243/976016 (in t1417-1442, out t5878-5889), both normal
+worlds and both the expert's answer. In the first, the light comes back a tick later each way. Ours: the items go as
+the player is moved, a tick or two before live takes them; "I don't want to do this anymore." only closes the chat, as
+no reply is known; and the leaf is not seen to swing as the player steps out.
+
 ### Native Tithe status overlay
 
 The revision241 cache resolves `hosidius_strip_farming` to group241 and

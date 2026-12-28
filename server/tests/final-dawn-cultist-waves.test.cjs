@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const ENTRANCE = 56636, STAGE_CRYPT = 46, STAGE_WAVES = 47, STAGE_WAVES_END = 50, WAVES = 6;
+const ENTRANCE = 56636, STAGE_CRYPT = 46, STAGE_WAVES = 47, STAGE_WAVES_WON = 48, STAGE_WAVES_END = 50, WAVES = 6;
 const FIRST = ["1310,9356", "1312,9356", "1314,9355", "1315,9353"], SOUTH_WAY = new Set(["1311,9346", "1312,9346"]);
 // Beside the hall's east wall: a wave placed round a player here puts a cultist into it.
 const BY_THE_WALL = [1329, 9355, 2];
@@ -42,8 +42,8 @@ test("each wave of cultists comes from its recorded tiles, never out of a wall b
     assert.deepEqual(now.map(tile).filter((at) => !SOUTH_WAY.has(at)), [], `wave ${wave}`);
   }
   for (const npc of cultists(f)) kill(f, npc);
-  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_END; i++) h.tick(f);
-  assert.equal(h.stage(f), STAGE_WAVES_END);
+  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_WON; i++) h.tick(f);
+  assert.equal(h.stage(f), STAGE_WAVES_WON);
 });
 
 const OUTSIDE = [1306, 3036, 0], IN_HALL = [1331, 9353, 2], ENNIUS = 14331, WAVE = "the-final-dawn:wave";
@@ -74,8 +74,8 @@ test("a login outside places no cultists; the entrance leads back to the saved w
   await enter(f);
   inAssault(f, 4);
   for (const npc of cultists(f)) kill(f, npc);
-  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_END; i++) h.tick(f);
-  assert.equal(h.stage(f), STAGE_WAVES_END);
+  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_WON; i++) h.tick(f);
+  assert.equal(h.stage(f), STAGE_WAVES_WON);
 });
 
 test("a player the first wave killed goes back in to that wave, once", async (t) => {
@@ -114,7 +114,8 @@ for (const [where, at] of [["outside", OUTSIDE], ["in the hall", IN_HALL]]) {
       const f = saved(t, stage, at);
       if (at === OUTSIDE) await enter(f);
       assert.equal(f.player.getLocation().getZ(), 2);
-      assert.ok(h.shown(f), `somebody speaks at ${stage}`);
+      for (let i = 0; i < 12 && !h.shown(f)?.text; i++) h.tick(f);
+      assert.ok(h.shown(f)?.text, `somebody speaks at ${stage}`);
     }
   });
   test(`left ${where} during his fight, Ennius is there again`, async (t) => {
@@ -172,10 +173,11 @@ test("the hall's defenders stand with the player, and each wave is announced as 
     for (let i = 0; i < 20 && !cultists(f).length && h.stage(f) === STAGE_WAVES; i++) h.tick(f);
     if (wave <= WAVES) assert.ok(texts(f).includes(`<col=ff3045>Wave: ${wave}/6`), `wave ${wave}`);
   }
-  assert.equal(h.stage(f), STAGE_WAVES_END);
+  assert.equal(h.stage(f), STAGE_WAVES_WON);
   assert.equal(texts(f).filter((text) => text === shout).length, 1, "shouted once");
   assert.ok(!texts(f).includes("Another wave of cultists charges in!"));
-  assert.deepEqual(allies(f), ALLIES.filter((ally) => ally.startsWith("1445")));
+  for (let i = 0; i < 2; i++) h.tick(f); // they go as the screen is dark
+  assert.deepEqual(allies(f).filter((ally) => ALLIES.includes(ally)), ALLIES.filter((ally) => ally.startsWith("1445")));
 });
 
 // 03128 ticks 2511, 2617-3104 and 3235: the kualti stand in the hall after the waves, through Ennius and the talk after.

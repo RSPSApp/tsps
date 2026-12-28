@@ -905,8 +905,10 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   }
   const alive = h.npcs.filter(npc => !npc.removed && [14401, 14407].includes(npc.id));
   for (const npc of alive) { npc.removed = true; h.hooks.onNpcDeath[0]({ npc, npcId: npc.id, player: p }); }
-  assert.equal(h.quest.getStage(p), 50);
-  h.action(p, 14293, 'QwN4C2');
+  assert.equal(h.quest.getStage(p), 48, 'the crypt cutscene follows (final-dawn-crypt-cutscenes.test.cjs)');
+  p.getSession ??= () => ({ getCurrentMusicTrack: () => -1 });
+  h.action(p, 14293, 'QwN4C2').wait();
+  for (let i = 0; i < 40 && h.quest.getStage(p) !== 51; i++) h.tick();
   assert.equal(h.quest.getStage(p), 51);
   const ennius = h.npcs.find(npc => npc.id === 14331 && !npc.removed);
   assert.ok(ennius && p.getArea().entities.includes(ennius), 'Ennius attaches to the crypt private area');

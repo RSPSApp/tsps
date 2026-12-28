@@ -88,6 +88,36 @@ test("two clicks on one tick pass once", async (t) => {
   assert.deepEqual(h.at(f), SHALE);
 });
 
+for (const [what, from, to, beyond] of [["in", DEMONS, SHALE, [1464, 10092]], ["out", SHALE, DEMONS, [1460, 10092]]]) {
+  test(`${what}: a second Pass read a tick after the crossing does not return, and one read a tick later does`, async (t) => {
+    const f = stand(t, from);
+    await click(f);
+    h.turn(f);
+    assert.deepEqual(h.at(f), to);
+    await click(f);
+    for (let i = 0; i < 6; i++) { h.turn(f); assert.deepEqual(h.at(f), to, `tick ${i + 1}`); }
+    const again = stand(t, from);
+    await click(again);
+    h.turn(again);
+    h.turn(again);
+    await click(again);
+    h.turn(again);
+    assert.deepEqual(h.at(again), from);
+  });
+
+  test(`${what}: a walk click counts from two ticks after the crossing`, async (t) => {
+    const f = stand(t, from);
+    await click(f);
+    h.turn(f);
+    await walk(f, beyond);
+    h.turn(f);
+    assert.deepEqual(h.at(f), to);
+    await walk(f, beyond);
+    h.turn(f);
+    assert.deepEqual(h.at(f), beyond);
+  });
+}
+
 test("the way in needs Yama's contract, the way out does not", async (t) => {
   const outside = stand(t, DEMONS, {});
   await click(outside);

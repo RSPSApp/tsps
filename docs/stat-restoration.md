@@ -52,8 +52,10 @@ Everything here comes from these OSRS Wiki pages, except when non-combat boosts 
   wraps to a full period: in the recordings of rsprox.net and rsprox.com, all 208 such drains sent with a countdown
   read `[100,100]`, while combat drains read 100, 75, 50 and 25 alike. The countdown starts at 75 on the first send after
   something is boosted, so with nothing else boosted the first point goes 75 to 100 ticks after the boost; a boost
-  taken while one is running joins it. With Preserve on the countdown is 150 ticks, and so is the time between
-  these drains: ours, none is recorded.
+  taken while one is running joins it. Preserve adds 50 ticks to it once it has
+  been on for 15 seconds and takes them back as it goes off, as recorded ([settings](settings.md)), so with it on
+  these drains come every 150 ticks and flicking it does nothing. No such drain is recorded with Preserve on: that
+  they follow the countdown then too is ours, and the 13 seconds Preserve lingers for the combat skills do not apply.
 - Preserve stretches a boost cycle by 30 seconds when it has been on for 15 seconds as the minute
   ends. Before, Preserve had no effect: the only code that read it never ran.
 - A logout, a server stop or a crash keeps the boost cycle's 15-second segment, which starts again at

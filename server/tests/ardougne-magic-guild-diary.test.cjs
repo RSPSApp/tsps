@@ -18,6 +18,8 @@ const objectHooksById = PluginManager.objectHooksById;
 const objectInteractionHooks = PluginManager.objectInteractionHooks;
 const doorIds = new Set([core.ObjectIdentifiers.MAGIC_GUILD_DOOR, core.ObjectIdentifiers.MAGIC_GUILD_DOOR_2]);
 const credits = [];
+/** Walks past the shut door, for the crossings no door click makes. */
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 let api;
 let playerIndex = 26800;
 
@@ -143,9 +145,11 @@ test("Magic Guild entry requires 66 boosted Magic and credits only a live inward
   const boostedWest = actor(2583, 3087, 66, 65);
   assert.equal(clickDoor(boostedWest, core.ObjectIdentifiers.MAGIC_GUILD_DOOR_2, 2584, 3087), true);
   assert.equal(isCredited(boostedWest), false, "opening the west door does not count as entry");
-  move(boostedWest, 2584, 3087);
+  serverTick(boostedWest);
+  serverTick(boostedWest);
+  assert.equal(boostedWest.getLocation().getX(), 2584);
   assert.equal(isCredited(boostedWest), false, "reaching the doorway does not count as entry");
-  move(boostedWest, 2585, 3087);
+  serverTick(boostedWest);
   assert.equal(isCredited(boostedWest), true, "66 boosted Magic can enter from the west");
   assert.equal(credits.filter((event) => event.player === boostedWest).length, 1, "a crossing credits once");
   move(boostedWest, 2584, 3087);
@@ -155,8 +159,6 @@ test("Magic Guild entry requires 66 boosted Magic and credits only a live inward
   const movement = follower.getMovementQueue();
   const guard = diary._test.movementGuards.get(follower);
   assert.ok(guard, "the area installs the follower's movement guard");
-  assert.equal(guard.original.call(movement, new core.Location(2585, 3087, 0), new core.Location(2584, 3087, 0)), true,
-    "the opened cache door is passable through normal collision routing");
   assert.equal(movement.canWalkTo(new core.Location(2585, 3087, 0), new core.Location(2584, 3087, 0)), false,
     "the area blocks the west threshold for the low-level follower");
   move(follower, 2585, 3087);
@@ -173,9 +175,11 @@ test("Magic Guild entry requires 66 boosted Magic and credits only a live inward
   const boostedEast = actor(2598, 3088, 66, 65);
   assert.equal(clickDoor(boostedEast, core.ObjectIdentifiers.MAGIC_GUILD_DOOR_2, 2597, 3088), true);
   assert.equal(isCredited(boostedEast), false, "opening the east door does not count as entry");
-  move(boostedEast, 2597, 3088);
+  serverTick(boostedEast);
+  serverTick(boostedEast);
+  assert.equal(boostedEast.getLocation().getX(), 2597);
   assert.equal(isCredited(boostedEast), false, "reaching the east doorway does not count as entry");
-  move(boostedEast, 2596, 3088);
+  serverTick(boostedEast);
   assert.equal(isCredited(boostedEast), true, "66 boosted Magic can enter from the east");
 
   const lowExit = actor(2585, 3088, 1);
@@ -190,6 +194,7 @@ test("Magic Guild entry requires 66 boosted Magic and credits only a live inward
 
   credits.length = 0;
   const runner = actor(2583, 3087, 66);
+  runner.setFlag(IGNORE_CLIPPING_FLAG, true);
   moveAlong(runner, [[2584, 3087], [2585, 3088]], true);
   assert.equal(isCredited(runner), true, "a diagonal running step through the doorway counts");
 
@@ -211,14 +216,70 @@ test("Magic Guild entry requires 66 boosted Magic and credits only a live inward
   assert.equal(isCredited(loggedInside), false, "logging in inside the guild does not count");
 
   const privateInstance = actor(2583, 3087, 66);
+  privateInstance.setFlag(IGNORE_CLIPPING_FLAG, true);
   privateInstance.getPrivateArea = () => ({ id: "magic-guild-diary-test" });
   move(privateInstance, 2584, 3087);
   move(privateInstance, 2585, 3087);
   assert.equal(isCredited(privateInstance), false, "a private instance does not count");
 
   const dead = actor(2583, 3087, 66);
+  dead.setFlag(IGNORE_CLIPPING_FLAG, true);
   dead.getHitpoints = () => 0;
   move(dead, 2584, 3087);
   move(dead, 2585, 3087);
   assert.equal(isCredited(dead), false, "a dead player does not receive credit");
+});
+
+/** The locs standing on a door tile and the tile inside it, as [id, x, y, face]. */
+function locsAt(...xs) {
+  const { World } = require("../dist/game/World");
+  const placed = [...World.getObjects()].filter((object) => object.getPrivateArea() == null);
+  return placed.map((object) => [object.getId(), object.getLocation().getX(), object.getLocation().getY(), object.getFace()])
+    .filter(([, x, y]) => xs.includes(x) && DOOR_ROWS.includes(y))
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+}
+const DOOR_ROWS = [3087, 3088];
+
+function serverTick(player) {
+  move(player, player.getLocation().getX(), player.getLocation().getY());
+  core.TaskManager.process();
+}
+
+test("the guild's doors let the opener walk through and shut two ticks later (rsprox 3139, 911601)", () => {
+  const { MAGIC_GUILD_DOOR: LEFT, MAGIC_GUILD_DOOR_2: RIGHT } = core.ObjectIdentifiers;
+  const id = (name) => core.CacheDefinitions.getLocId(name);
+  for (let i = 0; i < 4; i++) core.TaskManager.process(); // the doors the test above opened
+  for (const { start, click, across, open } of [
+    { start: [2584, 3088], click: [LEFT, 2584, 3088], across: [2585, 3088], open: [
+      [38848, 2584, 3087, 2], [38848, 2584, 3088, 2],
+      [id("inaccastledoubledoorr"), 2585, 3087, 3], [id("inaccastledoubledoorl"), 2585, 3088, 1]] },
+    { start: [2596, 3087], click: [LEFT, 2597, 3087], across: [2597, 3087], open: [
+      [id("inaccastledoubledoorl"), 2596, 3087, 3], [id("inaccastledoubledoorr"), 2596, 3088, 1],
+      [38848, 2597, 3087, 0], [38848, 2597, 3088, 0]] },
+  ]) {
+    const player = actor(...start);
+    const [doorId, x, y] = click;
+    const columns = [2584, 2585, 2596, 2597].filter((column) => Math.abs(column - x) <= 1);
+    assert.equal(clickDoor(player, doorId, x, y), true);
+    assert.deepEqual(locsAt(...columns), open, "both leaves open inwards, with a blocker in the doorway");
+    serverTick(player);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], across, "the opener is walked through");
+    for (let i = 0; i < 2; i++) serverTick(player);
+    for (const row of DOOR_ROWS) {
+      const closed = core.MapObjects.get((row === y) === (doorId === LEFT) ? LEFT : RIGHT, new core.Location(x, row, 0), null);
+      assert.ok(closed, `the leaf at ${x},${row} is shut again`);
+    }
+    assert.equal(locsAt(...columns).some(([loc]) => loc !== LEFT && loc !== RIGHT), false, "nothing of the open door is left");
+  }
+});
+
+test("an opener beside the clicked leaf steps onto its row before the door opens (rsprox 911601 ticks 327-329)", () => {
+  const player = actor(2584, 3088);
+  assert.equal(clickDoor(player, core.ObjectIdentifiers.MAGIC_GUILD_DOOR_2, 2584, 3087), true);
+  const track = [];
+  for (let i = 0; i < 6; i++) {
+    serverTick(player);
+    track.push(`${player.getLocation().getX()},${player.getLocation().getY()}`);
+  }
+  assert.deepEqual(track.filter((at, i) => at !== track[i - 1]), ["2584,3088", "2584,3087", "2585,3087"]);
 });

@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-28, fix/stronghold-door-tips: a Stronghold of Security door that asks a question now sometimes gives one of its two security tips first (\"Why not upgrade to a Jagex Account...\" or \"Don't forget to set up two-factor authentication options...\"), in its own chatbox. Before, the doors only asked. Source: the Wiki's Transcript:Gate of War and the three other doors'. How often is an estimate (2%): the Wiki gives no rate and none of 86 recorded questions had a tip. The rumble and shaking screen are not played (no values known). Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/areas/strongholdofsecurity/Doors.StrongholdOfSecurity.js",
+    "server/plugins/areas/data/stronghold-of-security.json",
+    "server/tests/stronghold-of-security.test.cjs",
+    "docs/stronghold-of-security.md"
+  ]
+}

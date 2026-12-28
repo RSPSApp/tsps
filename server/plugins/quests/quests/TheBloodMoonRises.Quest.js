@@ -588,7 +588,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     [NpcIdentifiers.VYREWATCH_86, 3734, 3356], [NpcIdentifiers.VYREWATCH_85, 3727, 3361],
   ];
   /** The one that goes for the player live: down past the corpse to here first (1498-1501), then along the gap Ivan has left. */
-  const MANOR_HUNTER = { id: NpcIdentifiers.VYREWATCH_85, walk: [3727, 3357], attackTick: 5 };
+  const MANOR_HUNTER = { id: NpcIdentifiers.VYREWATCH_85, walk: [3727, 3357] };
+  /**
+   * The tick after the landing (1497) on which each goes for the player; until then it stands where it was placed. From the
+   * recording: 82's step is on 1498, 84 leaves its tile on 1505 and 83 comes back in from 1520. Ours: 86, which stood
+   * beside Veliaf until it died there (1579), comes with 83, and all of them go for the player and not for Ivan or Veliaf.
+   */
+  const MANOR_ATTACK_TICKS = [
+    [NpcIdentifiers.VYREWATCH_82, 1], [MANOR_HUNTER.id, 5], [NpcIdentifiers.VYREWATCH_84, 8],
+    [NpcIdentifiers.VYREWATCH_83, 23], [NpcIdentifiers.VYREWATCH_86, 23],
+  ];
   /**
    * The quest's Vyrewatch (16125-16129), here and in the refinery. The monster data has them as the level 87 ones; the cache
    * gives these 90 hitpoints and 105/86/75, each took 90 damage in the recording and swung every 4 ticks. Ours: the max hit,
@@ -3311,14 +3320,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       MANOR_ALLIES.forEach((ally, index) => {
         for (const [x, y] of ally.walk) Scenes.walk(fight.allies[index], [x, y, 0]);
       });
-      for (const npc of fight.foes) {
-        if (npc.getId() === MANOR_HUNTER.id) Scenes.walk(npc, [...MANOR_HUNTER.walk, 0]);
-        else npc.getCombat?.().attack?.(player);
-      }
+      for (const npc of fight.foes) if (npc.getId() === MANOR_HUNTER.id) Scenes.walk(npc, [...MANOR_HUNTER.walk, 0]);
     });
-    Scenes.later(scene, MANOR_HUNTER.attackTick, () => {
-      for (const npc of fight.foes) if (npc.getId() === MANOR_HUNTER.id) npc.getCombat?.().attack?.(player);
-    });
+    for (const [id, tick] of MANOR_ATTACK_TICKS) {
+      Scenes.later(scene, tick, () => {
+        for (const npc of fight.foes) if (npc.getId() === id) npc.getCombat?.().attack?.(player);
+      });
+    }
     if (!story.manorEntered) {
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
       syncSlepeNativeStage(player);

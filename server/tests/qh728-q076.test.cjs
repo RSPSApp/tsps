@@ -98,6 +98,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
     isPlayer: () => true,
     isNpc: () => false,
     isRegistered: () => true,
+    getCombat: () => ({ getTarget: () => null, reset: noop }),
     setPositionToFace: noop,
     setEquipment(item) { equipped = item; },
     setFreeSlots(value) { free = value; },
@@ -156,7 +157,9 @@ function register() {
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         isRegistered: () => registered,
         getOwner: () => definition.owner ?? null,
-        getCombat: () => ({ attack(target) { npc.target = target; } }),
+        getCombat: () => ({ attack(target) { npc.target = target; }, reset() { npc.target = null; } }),
+        setHitpoints: noop, setUntargetable: noop, setScriptedMovement: noop, setFlag: noop,
+        getMovementQueue: () => ({ size: () => 1 }), // on its way: nothing here walks
         isNpc: () => true, isPlayer: () => false, getIndex: () => index, getAsNpc: () => npc,
         getArea: () => area, setArea(value) { area = value; },
         remove() { registered = false; },
@@ -168,6 +171,7 @@ function register() {
       npc?.remove?.();
       removed.push(npc);
     },
+    getTaskManager: () => ({ submit: noop }),
     getItemOnGroundManager: () => ({
       registerLocation: (player, item, location) => drops.push({ player, item, location }),
     }),
@@ -318,6 +322,14 @@ function login(harness, p) {
 function npcDeath(harness, p, npcId, npc = harness.spawned.find(candidate => candidate.id === npcId) ?? {}) {
   const event = { player: p, npc, npcId, killer: p };
   for (const fn of harness.hooks.onNpcDeath ?? []) fn(event);
+}
+
+/** The blow that would kill it; whether it dies all the same. */
+function lastBlow(harness, p, npc) {
+  const event = { npc, killer: p, preventDeath: false };
+  for (const fn of harness.hooks.onNpcBeforeDeath ?? []) fn(event);
+  if (!event.preventDeath) npcDeath(harness, p, npc.getId(), npc);
+  return !event.preventDeath;
 }
 
 function stage(harness, p) {
@@ -720,7 +732,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     assert.equal(ride.handled, true);
     drive(p);
     expected(85);
-    for (let index = 0; index < 3; index++) npcDeath(harness, p, N.TORTURED_GORILLA);
+    const gorillas = harness.spawned.filter(npc => npc.getId() === N.TORTURED_GORILLA && npc.isRegistered());
+    assert.equal(gorillas.length, 3);
+    for (const gorilla of gorillas) assert.equal(lastBlow(harness, p, gorilla), false, 'it goes back into its cage');
     expected(90);
 
     const prematureTamper = object(harness, p, O.DEVICE, 'Tamper');

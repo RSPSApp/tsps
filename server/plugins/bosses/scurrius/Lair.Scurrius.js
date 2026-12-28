@@ -70,6 +70,14 @@ const ENTER_PROMPT = {
   private: "Are you sure you want to climb through the broken bars? (private)",
 };
 
+/** The lair's ways in and out, as their objects are named and offer them. */
+const ENTRANCE = Object.freeze({
+  object: "Broken bars",
+  options: Object.freeze({ public: "Climb-through (normal)", private: "Climb-through (private)" }),
+  confirm: "Yes.",
+});
+const EXIT = Object.freeze({ object: "Sewage water", option: "Quick-escape" });
+
 let api = null;
 let core = null;
 let LairArea = null;
@@ -413,18 +421,18 @@ function attach(pluginApi) {
   pluginApi.onServerStartup(spawnPublicBoss);
   pluginApi.onPlayerLogin(onLogin);
   pluginApi.onNpcDeath(onBossDeath);
-  pluginApi.onObjectInteraction("Broken bars", {
-    "Climb-through (normal)": climbNormal,
-    "Climb-through (private)": climbPrivate,
+  pluginApi.onObjectInteraction(ENTRANCE.object, {
+    [ENTRANCE.options.public]: climbNormal,
+    [ENTRANCE.options.private]: climbPrivate,
     "Peek (normal)": peek,
   });
-  pluginApi.onObjectInteraction("Sewage water", { Cross: cross, "Quick-escape": quickEscape });
+  pluginApi.onObjectInteraction(EXIT.object, { Cross: cross, [EXIT.option]: quickEscape });
   pluginApi.onCustomEvent("firemaking:can-light", refuseFire);
   pluginApi.onCustomEvent("gravestones:grave-location", graveBesideAldo);
 }
 
 module.exports = {
-  attach,
+  attach, ENTRANCE, EXIT,
   get publicBoss() { return publicBoss; },
   _test: {
     WARNING_VARBIT, SKIP_WARNING_ATTRIBUTE, INSTANCE_ATTRIBUTE, ENTER_PROMPT, huds,

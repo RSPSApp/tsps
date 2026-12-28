@@ -4638,19 +4638,22 @@
       "at": [[3540,9772,0],[3542,9772,0]],
       "level": 93,
       "unverified": "the reverse direction (only one direction was captured; it mirrors that one)",
+      "levelMessage": {"mesbox":"You need an Agility level of 93 to do that."},
       "requires": [
         {
           "skills": {"agility":93},
           "quest": {
-            "key": "sins_of_the_father",
-            "stage": "started",
-            "message": "You need to have started Sins of the Father to use this shortcut."
+            "key": "darkness_of_hallowvale",
+            "stage": "complete",
+            "message": "You need to complete Darkness of Hallowvale to use this shortcut."
           }
         }
       ],
       "between": {
         "ends": [[3539,9772,0],[3543,9772,0]],
         "cross": [
+          {"face":"object"},
+          {"wait":1},
           {"sound":2454,"loops":2,"delay":4},
           {"anim":"LONG_CRAWL"},
           {"wait":1},
@@ -4659,6 +4662,27 @@
         ]
       },
       "note": "rsprox captures 1632, 1636"
+    },
+    {
+      "name": "Cave (Meiyerditch Laboratories advanced, from The Hollows)",
+      "object": [43759,43840,43761],
+      "at": [[3500,9803,0],[3535,9768,0]],
+      "level": 93,
+      "keepAnimation": true,
+      "unverified": "the way back from the wall (not captured; it mirrors the recorded way)",
+      "levelMessage": {"mesbox":"You need an Agility level of 93 to do that."},
+      "requires": [
+        {
+          "skills": {"agility":93},
+          "quest": {
+            "key": "darkness_of_hallowvale",
+            "stage": "complete",
+            "message": "You need to complete Darkness of Hallowvale to use this shortcut."
+          }
+        }
+      ],
+      "script": "meiyerditchCave",
+      "note": "rsprox captures 1632, 1636; skills/agility/shortcuts/MeiyerditchCave.Agility.js"
     },
     {
       "name": "Crevice (Shaman Caves)",

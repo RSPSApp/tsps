@@ -7,6 +7,7 @@ const Pyramid = require("./agility/courses/AgilityPyramid.Agility");
 const { SHORTCUTS } = require("./agility/shortcuts/Shortcuts.Agility");
 const { LAPS_ATTRIBUTE: ARENA_LAPS_ATTRIBUTE } = require("../minigames/brimhavenagilityarena/Shared.BrimhavenAgilityArena");
 const KaruulmPipe = require("./agility/shortcuts/KaruulmPipe.Agility");
+const MeiyerditchCave = require("./agility/shortcuts/MeiyerditchCave.Agility");
 
 /** Attribute holding { course, index } for the lap in progress. */
 const PROGRESS_ATTRIBUTE = "agility.progress";
@@ -1106,6 +1107,7 @@ module.exports = {
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);
+    MeiyerditchCave.init(api);
 
     api.persistAttribute(PROGRESS_ATTRIBUTE);
     api.persistAttribute(LAPS_ATTRIBUTE);
@@ -1138,6 +1140,7 @@ module.exports = {
     api.onCustomEvent("agility:course-find-taken", courseFindTaken);
     api.onCustomEvent("agility:roll-mark", rollMarkForContent);
     api.onCustomEvent("interface:closed", KaruulmPipe.boxClosed);
+    api.onCustomEvent("interface:closed", MeiyerditchCave.lineClosed);
 
     api.log("registered", {
       courses: COURSES.length,

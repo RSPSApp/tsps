@@ -68,7 +68,7 @@ function otherSupplies(f, told = true) {
 }
 
 /** Neither window opens, a collect click changes nothing, and the offer is still there. In a scene that holds the player's clicks a typed command isn't answered (`told`). */
-async function keptOut(f, where, { told = true } = {}) {
+async function keptOut(f, where, { told = true, supplies = [] } = {}) {
   f.messages.length = 0;
   for (const name of ["gecollect", "ge"]) {
     command(f, name);
@@ -79,7 +79,7 @@ async function keptOut(f, where, { told = true } = {}) {
   await collectAll(f);
   assert.equal(bones(f), 0, `${where}: nothing was collected`);
   assert.equal(offer(f)?.finished, true, `${where}: the offer is still there`);
-  assert.deepEqual(otherSupplies(f, told), [], where);
+  assert.deepEqual(otherSupplies(f, told), supplies, where);
 }
 
 /** Back outside with their own things, the offer collects once. */
@@ -372,8 +372,12 @@ test("Death on the Isle's villa: shut while the Head Butler holds everything", a
   setStage(f, "death_on_the_isle", 14);
   const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
   say("9kVMFj");
-  await keptOut(f, "at the door", { told: false });
-  h.ticks(f, 6);
+  // F568: the predicate follows actual custody at +3. Remote packets are blocked already.
+  assert.equal(lobsters(f), 1);
+  await keptOut(f, "at the door", { told: false, supplies: ["presets"] });
+  h.ticks(f, 3);
+  await keptOut(f, "on the way in", { told: false });
+  h.ticks(f, 3);
   assert.equal(lobsters(f), 0);
   assert.equal(f.player.getLocation().getX(), 1434);
   f.player.needsPlacement = false;
@@ -651,6 +655,58 @@ test("Death on the Isle's villa: items in Guide prices as the Head Butler takes 
   await h.continueLine(f);
   await h.choose(f, "I am.");
   await h.converse(f, async () => {});
+  h.ticks(f, 6);
+  assert.equal(player.getLocation().getX(), 1434);
+  swordHeld(f, held);
+  assert.equal(player.__priceCheckerContainer.getAmount(SWORD), 0);
+  assert.equal(player.getAttribute(held).inventory.find(([id]) => id === SWORD)[1], 1);
+  player.moveTo(new h.core.Location(1427, 2920, 0));
+  h.ticks(f, 2);
+  await h.talk(f, h.spawn(f, 14086, [1427, 2919, 0]));
+  await h.converse(f, async () => {}, ["Yes."]);
+  h.ticks(f, 8);
+  assert.equal(player.getLocation().getX(), 1426);
+  assert.equal(player.getAttribute(held), null);
+  assert.equal(player.getInventory().getAmount(SWORD), 1);
+  swordBack(f);
+});
+
+// No public recording opens Guide prices here. A replacement window keeps its contents until closed.
+test("Death on the Isle's villa: Guide prices keeps the sword until closed, then the butler holds it once", async t => {
+  const f = actor(t, [1425, 2919, 0]), player = f.player, held = "death-on-the-isle:held-gear";
+  player.getInventory().adds(SWORD, 1);
+  setStage(f, "death_on_the_isle", 14);
+  player.setAttribute("death-on-the-isle:stage-version", 1);
+  player.setAttribute("account:onboarded", true);
+  h.PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+  h.ticks(f, 3);
+  const outside = h.spawn(f, 14086, [1426, 2919, 0]);
+  const stillOpen = () => {
+    h.ticks(f, 6);
+    assert.equal(player.getInterfaceId(), PRICE_CHECKER);
+    assert.equal(player.__priceCheckerContainer.getAmount(SWORD), 1);
+    assert.equal(player.getInventory().getAmount(SWORD), 0);
+    assert.equal(player.getLocation().getX(), 1425);
+    assert.equal(player.getAttribute(held) ?? null, null);
+  };
+  const enter = async () => {
+    await h.talk(f, outside);
+    assert.equal(h.shown(f)?.text, "Ah, welcome back. Are you ready to enter?");
+    await h.continueLine(f);
+    await h.choose(f, "I am.");
+  };
+  await guidePrices(f);
+  // Retain the original stale action probe. A new NPC click would itself close the window.
+  emit("npc-dialogue:action", { player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId: "9kVMFj", pages: [{ page: "Death on the Isle" }] });
+  stillOpen();
+  swordBack(f);
+  await enter();
+  assert.ok(player.getMovementQueue().isMovementBlocked());
+  // The fade holds worn-tab clicks. Open the real container during the delay.
+  player.__priceCheckerContainer.open().depositAll();
+  stillOpen();
+  swordBack(f);
+  await enter();
   h.ticks(f, 6);
   assert.equal(player.getLocation().getX(), 1434);
   swordHeld(f, held);

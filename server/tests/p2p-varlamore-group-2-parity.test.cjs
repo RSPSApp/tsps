@@ -1436,6 +1436,9 @@ test('DOTI holds and returns the original inventory and equipment with metadata,
   };
   const inventory = container(28), equipment = container(14);
   inventory.getItems()[8] = new core.Item(995, 12345);
+  equipment.get = slot => equipment.getItems()[slot];
+  equipment.getItems()[core.Equipment.BODY_SLOT] = new core.Item(I.BUTLERS_UNIFORM_3, 1);
+  equipment.getItems()[core.Equipment.LEG_SLOT] = new core.Item(I.BUTLERS_UNIFORM_5, 1);
   equipment.getItems()[3] = new core.Item(12926, 1, { charges: 6789 });
   p.getInventory = () => inventory; p.getEquipment = () => equipment;
   h.quest.setStage(p, 12); h.action(p, 13833, '9kVMFj'); h.tick(4);

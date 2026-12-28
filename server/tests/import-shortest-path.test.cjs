@@ -898,3 +898,35 @@ test('a stage or removal cannot share a row with a correction of a field it writ
     assert.deepEqual(data, varpRow());
   }
 });
+
+test('a trip stated twice, paid and free, is corrected on the row with the expected varbits', () => {
+  const kathy = { version: 1, corrections: allInput.corrections.filter((c) => c.menu === 'Travel Kathy Corkat') };
+  assert.equal(kathy.corrections.length, 1);
+  const [{ from, to, menu, id }] = kathy.corrections;
+  const trips = () => ({ boats: [
+    [from, to, menu, id, null, 'COINS=50', null, '2098<200', null, 10],
+    [from, to, menu, id, null, null, null, '2098=200', null, 10],
+  ] });
+  const data = trips(), expected = trips();
+  expected.boats[1][7] = '2098>199';
+  applyCorrections(data, kathy);
+  assert.deepEqual(data, expected);
+
+  for (const [mutate, error] of [
+    [(rows) => { rows.pop(); }, /exactly 2 matches; found 1/],
+    [(rows) => { rows.push(clone(rows[1])); }, /exactly 2 matches; found 3/],
+    [(rows) => { rows[1][7] = '2098>199'; }, /Stale/],
+    [(rows) => { rows[0][7] = '2098=200'; }, /Stale/],
+  ]) {
+    const changed = trips();
+    mutate(changed.boats);
+    const before = clone(changed);
+    assert.throws(() => applyCorrections(changed, kathy), error);
+    assert.deepEqual(changed, before);
+  }
+  for (const rows of [null, 1, 1.5, '2']) {
+    const bad = clone(kathy);
+    bad.corrections[0].rows = rows;
+    assert.throws(() => applyCorrections(trips(), bad), /Malformed/);
+  }
+});

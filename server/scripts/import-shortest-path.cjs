@@ -400,16 +400,19 @@ function applyCorrections(transports, input, itemGroups = null) {
     // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
     // for the pass (bought from Shantay on the way), but the gate itself takes only a pass.
     // Varbits and varps: a need the source leaves out, like having joined the order whose ladder it is, or the stage of a
-    // quest from which the way is open.
+    // quest from which the way is open. A way the source states more than once (paid before a quest, free after it) is
+    // corrected on the one row with the expected varbits: `rows` says how many there are.
     const duration = Object.hasOwn(correction, "ticks");
     const items = Object.hasOwn(correction, "items");
     const varbits = Object.hasOwn(correction, "varbits");
     const varps = Object.hasOwn(correction, "varps");
+    const several = varbits && Object.hasOwn(correction, "rows"), rows = several ? correction.rows : 1;
     const field = duration ? "ticks" : items ? "items" : varbits ? "varbits" : varps ? "varps" : "quests";
     const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"]
       : varbits ? ["expectedVarbits", "varbits"] : varps ? ["expectedVarps", "varps"] : ["expectedQuest", "quest"];
     const [expected, replacement] = keys.map((key) => correction[key]);
-    if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys])
+    if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys, ...(several ? ["rows"] : [])])
+        || (several && !(Number.isInteger(rows) && rows > 1))
         || !FILES.includes(`${correction.table}.tsv`)
         || !validTile(correction.from) || !validTile(correction.to)
         || typeof correction.menu !== "string" || !correction.menu.trim()
@@ -430,11 +433,10 @@ function applyCorrections(transports, input, itemGroups = null) {
     seen.add(selection);
     const matches = (transports[correction.table] || []).filter((row) =>
       JSON.stringify(row.slice(0, 4)) === JSON.stringify([correction.from, correction.to, correction.menu, correction.id]));
-    if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
-    if ((matches[0][COLUMNS.indexOf(field)] ?? null) !== expected) {
-      throw new Error(`Stale transport correction: expected ${field} differs`);
-    }
-    updates.push([matches[0], COLUMNS.indexOf(field), replacement]);
+    if (matches.length !== rows) throw new Error(`Transport correction requires exactly ${several ? `${rows} matches` : "one match"}; found ${matches.length}`);
+    const wanted = matches.filter((row) => (row[COLUMNS.indexOf(field)] ?? null) === expected);
+    if (wanted.length !== 1) throw new Error(`Stale transport correction: expected ${field} differs`);
+    updates.push([wanted[0], COLUMNS.indexOf(field), replacement]);
   }
   const removedSet = new Set(removed.map(([, row]) => row));
   if (updates.some(([row]) => removedSet.has(row))) throw new Error("Duplicate transport correction");

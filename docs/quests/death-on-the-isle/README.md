@@ -30,19 +30,30 @@ The historical run log below describes its original build.
   against F or B. The Fremennik reply is from 1695 alone. The two-row
   window reply uses animation 589 (F416/B3110). Five commas follow F2188, 2237, 2471,
   2487 and 2610. Unrecorded branches retain default heads.
-- F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on eleven routes, excluding the case file and two post-fight departures. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move.
+- F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move.
 - A displaced talk cannot spend an item or pay a reward through an old reply. Interruption policy (no public recording) cancels a displaced squeeze or fade and preserves a newer mount. Rock landings require stage 34 and stop for pending travel, relocation or another force.
   Cancellation after another feature opens a window is also a local choice.
 - The existing completion fields include jingle 154 for 5869 ms (F2667/B5568).
 
+## Villa, accusation and returning cast
+
+- Meeting, asking and questioning a guest and examining the body count at one line of the talk
+  (F605-746, F1227-1406, F1675-1907).
+- The Head Butler takes everything on the tick of the move (F568/B3275). The case file comes with the move to 1438,2940 (F1115). With a full pack it lies there (ours, no public recording).
+- Adala's fight has her bar and the four watchers who step back (F1941-2016/B4800-4868). The hit that
+  leaves her on 1 or 0 ends it, and "Stop!" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at
+  B4858, B4861). The watchers go back a tick after that (F2010/B4862).
+- One of her hits that leaves the player on 10 or less loses the fight at once (ours, no public recording).
+- Returning to the villa or theatre restores the private cast. Upstairs at 32-33 any guest can resume the aftermath. These recovery rules are our choice (no public recording).
+
 ## Open differences
 
-- Guest and body flags can still advance when a conversation opens. Matching the individual lines at F663 and F1227 remains open.
-- Returning private cast, aftermath at 32-33, prop ownership across the Butler stores, delayed sword checks and the wine stage recheck and the final Continue before the fall are outstanding. F2590-2607 and B5491-5497 show the final exchange.
-- The Butler takes gear at fade-out here. F568/B3275 show it changing with the move three ticks later. A stale admission can still close Guide prices. The case file arrives without the room exit to 1438,2940 shown at F1115. Rechecking the uniform and held gear remains open.
-- Missing song overrides for the upstairs accusation (F1652-2009/B4497-4861) and admitted performance (F2494-2607/B5380-5497). The fight still lacks the recorded HUD, watcher movement and two calls, delayed surrender and its interruption handling (F1941-2016/B4800-4868).
+- Prop ownership across stores, sword checks, the final Continue before the fall (F2590-2607/B5491-5497) and songs 810 and 242 remain open.
+- A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the
+  progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.
 - Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.
 - When the watchers call out in Adala's fight is a guess. No public recording loses the fight.
+- Adala's fighting form goes on the tick of the last hit, live a tick later (F2007/B4859).
 - The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.
 - Not sent: the second song (774) under 810, Adala's form 13824 already at "Murder!" (ours at the fight's first tick), and the combat-mode varps with the prop sword.
 - The scenes use the world's own tiles in a private area; live uses an instance.

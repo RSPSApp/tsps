@@ -67,6 +67,10 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const CASTLE_POEM_SCROLL_TILE = Object.freeze({ x: 2337, y: 7365, z: 0 });
   // rsprox 239/04288: mysterious jerky (33802) lies in the dining room with the poem scroll.
   const CASTLE_DINING_JERKY_TILE = Object.freeze({ x: 2353, y: 7362, z: 0 });
+  // rsprox 239/04288 line 50705: the west dining room's glinting crate, and its box with too little room (line 50724).
+  const WEST_DINING_CRATE = Object.freeze({ x: 2331, y: 7394, z: 0 });
+  const WEST_DINING_JERKY = 2;
+  const WEST_DINING_CRATE_FULL = "You search the crate and find some mysterious jerky, but there's two of them in total and you don't have enough room for them both.";
   const HUNT_ATTRIBUTE = "quest.the_blood_moon_rises.blood-hunt";
   const HUNT_FOOD_SHOP_DOOR_VARBIT = 15583;
   const HUNT_DOOR_VARBITS = Object.freeze({
@@ -4598,6 +4602,45 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (castleKeyGiveBox(player, ItemIdentifiers.GILDED_KEY, "You search the display case and find a gilded key. You take it.")) {
       updateGibbousStory(player, { gildedKeyClaimed: true });
     }
+  }
+
+  /**
+   * The glinting crate in the west dining room (rsprox 239/04288 tick 3337, line 50705, stage 72, one free slot): its
+   * box names two mysterious jerky and refuses both while they don't fit (line 50724), taking nothing. Ours: with two
+   * free slots the find and take boxes are the castle's other jerky crate's, and the emptied crate has nothing left.
+   */
+  function searchWestDiningCrate(event) {
+    const player = event?.player;
+    const tile = event?.location;
+    const x = tile?.x ?? tile?.getX?.();
+    const y = tile?.y ?? tile?.getY?.();
+    const z = tile?.z ?? tile?.getZ?.();
+    const id = event?.definition?.id ?? event?.objectId;
+    if (!player || id !== CASTLE_KEY_LOC_IDS.searchableCrate || x !== WEST_DINING_CRATE.x || y !== WEST_DINING_CRATE.y ||
+      z !== WEST_DINING_CRATE.z || String(event.option).toLowerCase() !== "search" || quest.isComplete(player) ||
+      stage(player) !== STAGE.CASTLE || Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.WEST_DINING) return;
+    event.handled = true;
+    const jerky = CASTLE_BOOK_ITEMS.mysteryJerky;
+    if (castleStory(player).westDiningJerkyClaimed) {
+      boxes.box(player, "You search the crate, but find nothing of interest.");
+      return;
+    }
+    if (player.getInventory().getFreeSlots() < WEST_DINING_JERKY) {
+      boxes.box(player, WEST_DINING_CRATE_FULL, [jerky]);
+      return;
+    }
+    boxes.box(player, "You search the crate and find some mysterious jerky.", [jerky], () => {
+      const current = castleStory(player);
+      if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE || current.westDiningJerkyClaimed) return;
+      const inventory = player.getInventory();
+      if (inventory.getFreeSlots() < WEST_DINING_JERKY) {
+        boxes.box(player, WEST_DINING_CRATE_FULL, [jerky]);
+        return;
+      }
+      inventory.adds(jerky, WEST_DINING_JERKY);
+      player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, westDiningJerkyClaimed: true });
+      boxes.box(player, "You take some mysterious jerky from the crate.", [jerky]);
+    });
   }
 
   function syncCastleKeyVarbits(player) {
@@ -9204,6 +9247,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onObjectInteraction(handleCastleSecretRoomObjects);
   api.onObjectInteraction(handleCastleGibbousObjects);
   api.onObjectInteraction(searchGibbousDisplayCase);
+  api.onObjectInteraction(searchWestDiningCrate);
   api.onObjectInteraction(handleCastleKeyObjects);
   api.onItemOnObject(handleCastleBookOnObject, { noted: false });
   api.onItemOnObject(handleCastleGibbousItemOnObject, { noted: false });

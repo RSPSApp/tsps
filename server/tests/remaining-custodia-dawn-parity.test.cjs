@@ -440,7 +440,7 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
 test('The Final Dawn safe-house follows captured stages 15 to 22', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 14);
-  h.object(p, 56498); assert.equal(h.quest.getStage(p), 15);
+  h.object(p, 56498); h.tick(1); assert.equal(h.quest.getStage(p), 15); // forced a tick after the click
   h.object(p, 56498); assert.equal(h.quest.getStage(p), 16);
   p.items.set(I.BONES, 1);
   for (const fn of h.hooks.onItemOnNpc) fn({ player: p, npcId: 14236, itemId: I.BONES, handled: false });
@@ -629,6 +629,7 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   }).success, true, 'normal walking route reaches Janus through the open door');
 
   h.namedNpcs.get('Forebearer Janus').Search({ player: p, npcId: 14243 });
+  h.tick(1); // the player bends down first
   assert.equal(h.quest.getStage(p), 24, 'Search starts the basement-key stage');
   h.advanceToPrompt(p, 400);
   h.tick(3);
@@ -660,6 +661,7 @@ test('The Final Dawn interrogation decline restores movement and a login finds t
   p.moveTo(new core.Location(1650, 3093, 0));
   h.login(p);
   h.namedNpcs.get('Forebearer Janus').Search({ player: p, npcId: 14243 });
+  h.tick(1); // the player bends down first
   h.advanceToPrompt(p, 400);
   h.choose(p, "I'll make my own way there.");
   for (let step = 0; step < 200 && p.manager.getCurrent(); step++) p.manager.advance();

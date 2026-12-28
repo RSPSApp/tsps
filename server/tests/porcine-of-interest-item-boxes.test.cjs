@@ -8,7 +8,9 @@ const h = require("./quest-capture-harness.cjs");
 
 const BOX_ITEM = (193 << 16) | 1;
 const BOX_ZOOM = 400;
-const [NOT_STARTED, ATTACKED, HAS_GOGGLES, HAS_FOOT, BOUNTY_COLLECTED] = [0, 4, 5, 7, 8];
+const [NOT_STARTED, ATTACKED, HAS_GOGGLES, HAS_FOOT, BOUNTY_COLLECTED, COMPLETE] = [0, 4, 5, 7, 8, 9];
+const HOLE = 40341, HOLE_AT = [3150, 3347], BESIDE_HOLE = [3150, 3349, 0];
+const EYEWEAR = "This area is extremely dangerous without protective eyewear!";
 const [SCRIBBLED_NOTE, GOGGLES, FOOT, COINS, LOGS] = [21664, 24942, 24944, 995, 1511];
 const [SARAH, SPRIA] = [501, 10434];
 const NOTICE_BOARD = 40307, BOARD = [3086, 3251];
@@ -21,7 +23,7 @@ const BOUNTY = "Talk about the bounty.";
 
 before(async () => {
   h.key = "a_porcine_of_interest";
-  await h.setup([[3086, 3251], [3038, 3292]], { definitions: true });
+  await h.setup([[3086, 3251], [3038, 3292], [3150, 3347]], { definitions: true });
 });
 after(h.teardown);
 
@@ -91,6 +93,69 @@ test("a pack that fills up during her talk gets no goggles and no stage", async 
   await h.talk(f, spria);
   await until(f, HANDED);
   assert.deepEqual([held(f, GOGGLES), h.stage(f)], [1, HAS_GOGGLES]);
+});
+
+// rsprox 3209 (normal world 367) t36691 and t44020-44118: after the quest, climbing down with the
+// goggles carried but not worn shows the eyewear box, then asks; "don't ask again" sets 10587.
+test("after the quest, climbing down without the goggles worn warns first", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR);
+  assert.deepEqual(boxes(f), [[GOGGLES, BOX_ZOOM]]);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).who, "menu");
+  await h.choose(f, "Yes, and don't ask again.");
+  h.ticks(f, 10);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 10587 && args[1] === 1), "the stop warning is set");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
+});
+
+test("the blockage crossing's once-only mark does not silence the hole warning, only don't-ask-again sends 10587", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  f.player.setAttribute("quest.a_porcine_of_interest.bits", 8); // BIT_STOP_WARNING, set by the cave blockage crossing in the quest
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR, "the warning still shows after the quest");
+  await h.continueLine(f);
+  await h.choose(f, "Yes, and don't ask again.");
+  assert.ok(f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 10587 && args[1] === 1), "don't ask again sends 10587");
+  h.ticks(f, 10);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
+});
+
+test("a Slayer helmet worn after the quest counts as protection and climbs unwarned", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [] });
+  f.player.getEquipment().setItem(h.core.Equipment.HEAD_SLOT, new h.core.Item(11864, 1)); // Slayer helmet
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f), null, "no eyewear box");
+  h.ticks(f, 10);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
+});
+
+test("an answer given after being moved away from the hole does not climb", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).who, "menu");
+  f.player.moveTo(new h.core.Location(3200, 3400, 0));
+  await h.choose(f, "Yes.");
+  h.ticks(f, 6);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], [3200, 3400, 0], "still where the move left them");
+});
+
+test("answering No. to the eyewear prompt stays out, sets no stop warning, and warns again on the next click", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).who, "menu");
+  await h.choose(f, "No.");
+  h.ticks(f, 6);
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getZ(), at.getX() === 3158 && at.getY() === 9713], [0, false], "still on the surface beside the hole");
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 10587 && args[1] === 1), "the stop warning is not set");
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR, "the warning shows again");
 });
 
 // f63dde9689ae49f994b8686b3d13c38a t7334, t7355; 657b862185944d3ca694360fa98f96e1 t1064, t1089; 554f05c8cb2a47e583ba6ae4fca47675 t1343, t1348

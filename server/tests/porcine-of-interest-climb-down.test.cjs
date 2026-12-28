@@ -134,10 +134,13 @@ test("tying the rope is no climb", async (t) => {
   assert.deepEqual([h.stage(f), held(f, ROPE), at(f), f.moves], [FOUND_CAVE, 0, BESIDE, []]);
 });
 
-test("after the quest the hole is climbed the same way, with no cave of one's own", async (t) => {
+test("after the quest the hole warns bare-eyed first, then climbs the same way, with no cave of one's own", async (t) => {
   const f = meet(t, { stage: COMPLETE });
-  await start(f);
-  h.ticks(f, 3);
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, "This area is extremely dangerous without protective eyewear!");
+  await h.continueLine(f);
+  await h.choose(f, "Yes.");
+  h.ticks(f, 6);
   assert.deepEqual([at(f), f.player.getPrivateArea()], [CAVE, null]);
 });
 

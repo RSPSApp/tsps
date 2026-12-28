@@ -158,6 +158,24 @@ export class Bank extends ItemContainer {
         return ItemDefinition.forId(identity.placeholderId).getPlaceholderId() >= 0 ? identity.placeholderId : -1;
     }
 
+    /**
+     * Whether a bank tab already holds the placeholder `itemId` would leave. A bank keeps one per
+     * family, whichever form left it; an item with a placeholder of its own and no family leaves one
+     * per stack (two abyssal tentacles with different charges leave two). The search tab only repeats
+     * the others.
+     */
+    public static hasPlaceholder(player: Player, itemId: number): boolean {
+        if (!Bank.placeholderIdentity(itemId)) return false;
+        const bankId = Bank.placeholderBankId(itemId);
+        if (bankId < 0) return false;
+        for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+            if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
+            if (player.getBank(tab)?.getItems().some((held) => held != null && held.getId() >= 0
+                && held.getAmount() === 0 && Bank.placeholderBankId(held.getId()) === bankId)) return true;
+        }
+        return false;
+    }
+
     /** Ends the client's bank search, as OSRS does on closing the bank or picking a tab. */
     public static closeSearch(player: Player): void {
         player.getPacketSender().sendClientScript(Bank.MESLAYER_CLOSE_SCRIPT, Bank.SEARCH_INPUT_MODE);
@@ -1353,10 +1371,12 @@ export class Bank extends ItemContainer {
             }
         }
         const removedSounds: Sound[] = [];
-        for (let item of from.getValidItems()) {
+        // What the container held as the deposit began: an item banked since is an emptied Item (id -1) in it.
+        const deposit = onlySlot === undefined ? { items: from.getValidItems() } : undefined;
+        for (let item of deposit?.items ?? from.getValidItems()) {
             const slot = from.getItems().indexOf(item);
             if (onlySlot !== undefined && slot !== onlySlot) continue;
-            if (getPluginManager().emitCanBankItem(player, item, { container: from, slot, bulk: onlySlot === undefined, emptyAll }) === false) {
+            if (getPluginManager().emitCanBankItem(player, item, { container: from, slot, bulk: onlySlot === undefined, emptyAll, deposit }) === false) {
                 continue;
             }
             // A worn item whose Remove is refused (a Giants' Foundry preform) cannot be banked off either.
@@ -1691,10 +1711,14 @@ export class Bank extends ItemContainer {
         if (room < item.getAmount()) item.setAmount(room);
 
         if (to instanceof Inventory && this.getPlayer().isPlaceholders()
-                && item.getAmount() >= this.getItems()[slot].getAmount()
-                && Bank.placeholderBankId(item.getId()) < 0) {
-            // rsprox_transcripts/227/00549.txt: a spam-filtered game message.
-            this.getPlayer().getPacketSender().sendTypedMessage(ChatType.SPAM, "This item cannot leave a placeholder.");
+                && item.getAmount() >= this.getItems()[slot].getAmount()) {
+            // Spam-filtered game messages: one when the item has no placeholder at all (227/549 t23),
+            // another when its family's placeholder is already in the bank (234/819 t807, 230/2856 t328).
+            if (Bank.placeholderBankId(item.getId()) < 0) {
+                this.getPlayer().getPacketSender().sendTypedMessage(ChatType.SPAM, "This item cannot leave a placeholder.");
+            } else if (Bank.hasPlaceholder(this.getPlayer(), item.getId())) {
+                this.getPlayer().getPacketSender().sendTypedMessage(ChatType.SPAM, "You already have a placeholder for that item.");
+            }
         }
         this.deleteItemContainer(item, slot, to instanceof Inventory ? false : refresh, to);
 

@@ -138,20 +138,10 @@ export class WebGPUUi {
 
     registerMinimapData(mapData: SdMapData): void {
         if (mapData.minimapInput) this.renderer.registerMinimapSource(mapData);
-        const osrsClient = this.renderer.osrsClient;
+        this.renderer.osrsClient.minimapFloors.install(mapData);
         const mapX = mapData.mapX | 0;
         const mapY = mapData.mapY | 0;
         for (let level = 0; level < Scene.MAX_LEVELS; level++) {
-            const blob = mapData.minimapBlobs?.[level];
-            if (blob) {
-                const url = URL.createObjectURL(blob);
-                if (typeof osrsClient.setMinimapImageUrl === "function") {
-                    osrsClient.setMinimapImageUrl(mapX, mapY, url, level);
-                } else {
-                    osrsClient.minimapImageUrls.set(getMapPlaneId(mapX, mapY, level), url);
-                }
-            }
-
             const key = getMapPlaneId(mapX, mapY, level);
             const icons = mapData.minimapIcons?.[level];
             if (icons === undefined) continue;

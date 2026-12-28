@@ -4,6 +4,7 @@ import { DrawRange } from "../DrawRange";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { NpcData } from "../npc/NpcData";
 import type { SdMapLoaderInput } from "./SdMapLoaderInput";
+import type { MinimapPlacements } from "../../rs/map/MinimapImageRenderer";
 
 /**
  * Minimap icon entry: position + sprite ID for dynamic rendering
@@ -114,7 +115,10 @@ export type SdMapData = {
     groundColors?: Uint32Array[][];
     collisionDatas: CollisionData[];
 
-    minimapBlobs?: Blob[];
+    /** Minimap ground per plane, for the planes this build drew (MinimapImageRenderer.renderTerrain). */
+    minimapTerrain?: (Uint32Array | undefined)[];
+    /** Minimap walls and map-scene sprites per plane. Door and loc builds replace them too. */
+    minimapPlacements?: MinimapPlacements[];
     minimapIcons: MinimapIcon[][];
     worldMapIcons: MinimapIcon[][];
 

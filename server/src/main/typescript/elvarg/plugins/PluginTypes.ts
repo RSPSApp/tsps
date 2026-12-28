@@ -589,6 +589,11 @@ export interface PluginCanBankItemEvent {
   bulk?: boolean;
   /** A scripted deposit that must empty the container (Peer the Seer's spell): the deposit locks don't apply. */
   emptyAll?: boolean;
+  /**
+   * The whole-container deposit this item is part of, the same object for each of its items: what the container held as it
+   * began. Those banked since are emptied Items (id -1).
+   */
+  deposit?: { items: any[] };
 }
 
 export interface PluginCanShopEvent {
@@ -1598,7 +1603,7 @@ export interface PluginApi {
   emitCanEat(player: any, itemId: number): boolean | null;
   emitCanDrink(player: any, itemId: number): boolean | null;
   emitCanBank(player: any, source?: string): boolean | null;
-  emitCanBankItem(player: any, item: any, options?: { quiet?: boolean; container?: any; slot?: number; bulk?: boolean; emptyAll?: boolean }): boolean | null;
+  emitCanBankItem(player: any, item: any, options?: { quiet?: boolean; container?: any; slot?: number; bulk?: boolean; emptyAll?: boolean; deposit?: { items: any[] } }): boolean | null;
   emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null;
   emitFiremakingBlocked(event: PluginFiremakingBlockedEvent): boolean;
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;

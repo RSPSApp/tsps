@@ -38,6 +38,7 @@ import {
   PlayerAppearance,
   PlayerSyncState,
   PlayerView,
+  SONG_FADE_DEFAULTS,
   SONG_NO_FADES,
   SongFades,
 } from "./protocol/ClientProtocol";
@@ -194,17 +195,28 @@ export class PlayerSession {
   private songSilent = true;
   /** The last song sent that was not silence, -1 for none. */
   private lastAudibleSong = -1;
+  /** How many songs and silences the client was sent: it tells whether another came in between. */
+  private songsSent = 0;
   /** The tick by which the track sent with a jingle over silence plays again, or -1. */
   private resumedTrackAt = -1;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
   /** The tick the playing area track ends on, or -1. */
   private musicTrackEndsAt = -1;
+  /** The tick the last song sent ends on, the session's current track or not, or -1. */
+  private sentSongEndsAt = -1;
+  /** The tick the jingle over the current track ends on, or -1. */
+  private jingleEndsAt = -1;
   /** The tick the next area track starts on, after the one that ended, or -1. */
   private musicNextTrackAt = -1;
   /** The area track that just ended, which the next pick skips; -1 otherwise. */
   private musicEndedTrack = -1;
   private musicTick = 0;
+  /**
+   * The tick a song sent now goes out on. Plugins and clicks send theirs before that tick's flush, when `musicTick` is
+   * still the tick before; the flush sends its own on the tick itself.
+   */
+  private songTick = 0;
   private startingAreaTrack = false;
   /** Whether `holdAreaMusicForWindow` keeps the next area's music waiting. */
   private musicWaitsForWindow = false;
@@ -220,6 +232,24 @@ export class PlayerSession {
     this.lastMusicTrack = trackId;
   }
 
+  /** What the client was last sent, by the area or by a plugin (a boss fight, a scene): a song, or `Music.SILENCE_TRACK`. */
+  public getSentSong(): number {
+    return this.songSilent ? Music.SILENCE_TRACK : this.lastAudibleSong;
+  }
+
+  /** Changes with every song or silence sent. */
+  public getSongsSent(): number {
+    return this.songsSent;
+  }
+
+  /**
+   * Silence once more, over a fight's or a scene's silence, as live sends when a volume is raised then. Nothing in the
+   * gap after a track that ended: its next one is due (rsprox 227/00239 ticks 2232 to 2234).
+   */
+  public repeatSilence(): void {
+    if (this.musicNextTrackAt < 0) this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, SONG_NO_FADES));
+  }
+
   /**
    * Keeps the music of an area entered from here on waiting until no window or talk is open, as after a quest's end:
    * rsprox.com a3ea7b13567246248821e3962dc67445 moves at tick 2725 with the quest's scroll up and has the new song at
@@ -229,15 +259,16 @@ export class PlayerSession {
     this.musicWaitsForWindow = true;
   }
 
-  /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
+  /** Starts an area track; it plays to its end (`areaTrackEnd`), then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
-    this.musicTrackEndsAt = this.areaTrackEnd(track);
+    const sent = fades ?? this.songFades(track) ?? SONG_FADE_DEFAULTS;
+    this.musicTrackEndsAt = this.sentTrackEnd(track, sent);
     this.startingAreaTrack = true;
     try {
-      player.getPacketSender().sendSong(track, fades ?? this.songFades(track));
+      player.getPacketSender().sendSong(track, sent);
     } finally {
       this.startingAreaTrack = false;
     }
@@ -268,12 +299,26 @@ export class PlayerSession {
   private startSingleTrack(player: Player): void {
     if (this.lastAudibleSong >= 0) this.startAreaTrack(player, this.lastAudibleSong);
     else this.startShuffleTrack(player, -1, false);
-    this.musicTrackEndsAt = -1;
   }
 
-  private areaTrackEnd(track: number): number {
+  /**
+   * The tick a track sent now ends on: its cache length and a tick later, or three ticks when it fades in. The fades
+   * decide, not the song before: of 3,212 recorded songs that faded in and played out 3,171 ended at length + 3, the
+   * five after silence or a jingle too (rsprox 226/01696 ticks 606 and 1009); 19,160 of 19,719 without fades at + 1.
+   */
+  private areaTrackEnd(track: number, fades: SongFades = SONG_NO_FADES): number {
     const length = Music.lengthTicks(track);
-    return length === undefined ? -1 : this.musicTick + length + 1;
+    return length === undefined ? -1 : this.songTick + length + (fades.fadeInDelay > 0 ? 3 : 1);
+  }
+
+  /**
+   * The end of a track sent now. The song already playing keeps its first one when it is sent again with a fade-in, as
+   * the client plays on; without fades it starts over (rsprox 223/01318 ticks 3185, 3237 and 3380, 238/01239 ticks
+   * 10701, 10736 and 11251). A song that has ended or is silenced, or that a jingle is over, is not playing.
+   */
+  private sentTrackEnd(track: number, fades?: SongFades): number {
+    const playing = this.getSentSong() === track && this.sentSongEndsAt > this.songTick && this.songTick >= this.jingleEndsAt;
+    return playing && (fades?.fadeInDelay ?? 0) > 0 ? this.sentSongEndsAt : this.areaTrackEnd(track, fades);
   }
 
   /**
@@ -287,7 +332,7 @@ export class PlayerSession {
 
   /** Whether the jingle over a plugin's silence has ended, so the track sent with it plays again. */
   private trackResumed(): boolean {
-    return this.resumedTrackAt >= 0 && this.musicTick >= this.resumedTrackAt;
+    return this.resumedTrackAt >= 0 && this.songTick >= this.resumedTrackAt;
   }
 
   /**
@@ -307,30 +352,43 @@ export class PlayerSession {
    * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
    * silence, does not undo it while the jingle plays, as a song that cuts it short starts at once (rsprox 227/01858
    * ticks 13440 and 13474). Once the jingle is over (`Music.jingleTicks`) that track plays again, and the next song
-   * fades in over it; so it does after a later jingle, which then plays over a song and not over silence. When the
-   * track ends does not change.
+   * fades in over it; so it does after a later jingle, which then plays over a song and not over silence. The track
+   * starts over as the jingle ends, so its length counts from then: all 1,060 recorded songs that came back after a
+   * jingle and played out ended their length and a tick later (rsprox 240/911348 ticks 1502, 1517 and 1793).
    */
   public noteJingleTrack(track: number, jingleId: number, lengthMs = 0): void {
-    this.songSilent = track === Music.SILENCE_TRACK;
+    this.noteSent(track);
     if (track === Music.SILENCE_TRACK || this.trackResumed()) this.lastSongSent = track;
     const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
     const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
-    this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.musicTick + 1 + jingleTicks : -1;
+    this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.songTick + jingleTicks : -1;
+    const length = Music.lengthTicks(track);
+    // Without a known jingle length, from now.
+    this.musicTrackEndsAt = length === undefined ? -1 : this.songTick + (jingleTicks ?? 0) + length + 1;
+    this.sentSongEndsAt = this.musicTrackEndsAt;
+    this.jingleEndsAt = jingleTicks === undefined ? -1 : this.songTick + jingleTicks;
+  }
+
+  private noteSent(track: number): void {
+    this.songsSent++;
+    this.songSilent = track === Music.SILENCE_TRACK;
+    if (!this.songSilent) this.lastAudibleSong = track;
   }
 
   /**
    * Any other song sent to the client (a boss fight, a minigame) takes over from the area until the
-   * next area change; the area track sent again from its start (the volume restart) runs anew.
+   * next area change; the area track sent again from its start (the volume restart) runs anew (`sentTrackEnd`).
    */
-  public noteSongSent(track: number): void {
+  public noteSongSent(track: number, fades?: SongFades): void {
+    this.sentSongEndsAt = track === Music.SILENCE_TRACK ? -1 : this.sentTrackEnd(track, fades); // silence has no length
+    this.jingleEndsAt = -1;
     this.lastSongSent = track;
-    this.songSilent = track === Music.SILENCE_TRACK;
-    if (!this.songSilent) this.lastAudibleSong = track;
+    this.noteSent(track);
     this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
-    this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track) : -1;
+    this.musicTrackEndsAt = track === this.lastMusicTrack ? this.sentSongEndsAt : -1;
   }
   private lastGroundItemRegion = -1;
   private lastGroundItemLevel = -1;
@@ -671,13 +729,11 @@ export class PlayerSession {
       const areaTracks = typeof privateArea?.getMusicTracks === "function"
         ? PluginManager.callArea(privateArea, "getMusicTracks", player)
         : null;
-      this.musicTick = tick;
+      this.musicTick = this.songTick = tick;
       const singleTrack = Number.isInteger(areaTrack) && areaTrack >= 0 && areaTrack < 0xffff;
       const ownPlaylist = !singleTrack && Array.isArray(areaTracks) && areaTracks.length > 0;
       const tracks: readonly number[] = singleTrack ? [areaTrack as number] : ownPlaylist ? areaTracks : musicArea;
       const selectionChanged = !sameTracks(tracks, this.lastResolvedMusicTracks);
-      // Area and Shuffle play one track after another; Single keeps the one chosen.
-      const timed = musicMode === Music.AREA_MODE || musicMode === Music.SHUFFLE_MODE;
       // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
       // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
       // Leaving Area mode is not held back: Shuffle and Single do not wait for the area.
@@ -712,34 +768,42 @@ export class PlayerSession {
         }
         if (musicMode === Music.SHUFFLE_MODE) {
           // Shuffle ignores areas. Switched to, it lets the playing track finish (one without an
-          // end time, a Single choice, gets its full length from now); with nothing playing, or only the
+          // end time gets its full length from now); with nothing playing, or only the
           // silence of a fight or scene, it starts one, as it does on an area change after another song
           // (a boss fight's) took over.
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
           if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && !this.songSilent && idle) {
-            this.musicTrackEndsAt = this.areaTrackEnd(this.lastMusicTrack);
+            this.musicTrackEndsAt = this.sentSongEndsAt = this.areaTrackEnd(this.lastMusicTrack);
           } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
             this.startShuffleTrack(player, -1, replay);
           }
-        } else if (musicMode !== 0 || track === undefined) {
+        } else if (musicMode === Music.SINGLE_MODE) {
+          // Single ignores areas too, and the song playing keeps its end when the mode is chosen.
+          if (previousMusicMode < 0) {
+            // The song sent at the login, before the first tick to count from.
+            this.musicTrackEndsAt = this.lastMusicTrack >= 0 ? this.areaTrackEnd(this.lastMusicTrack) : -1;
+            this.sentSongEndsAt = this.musicTrackEndsAt;
+          } else if (previousMusicMode !== musicMode && this.songSilent) {
+            this.startSingleTrack(player);
+          }
+        } else if (track === undefined) {
           this.musicTrackEndsAt = -1;
           this.musicNextTrackAt = -1;
           this.musicEndedTrack = -1;
-          if (musicMode === Music.SINGLE_MODE && previousMusicMode >= 0 && previousMusicMode !== musicMode && this.songSilent) {
-            this.startSingleTrack(player);
-          }
         } else if (opening || !keep) {
           this.startAreaTrack(player, track);
         }
-      } else if (timed && this.musicNextTrackAt >= 0 && tick >= this.musicNextTrackAt) {
+      } else if (this.musicNextTrackAt >= 0 && tick >= this.musicNextTrackAt) {
         if (musicMode === Music.SHUFFLE_MODE) {
           this.startShuffleTrack(player, this.musicEndedTrack, replay, SONG_NO_FADES);
         } else {
-          const track = Music.pickAreaTrack(tracks, this.musicEndedTrack, Math.random, replay);
+          // Single plays its one song again: rsprox 241/900125 ticks 2144, 2535, 2537, 2928 and 2930.
+          const choices = musicMode === Music.SINGLE_MODE ? [this.musicEndedTrack] : tracks;
+          const track = Music.pickAreaTrack(choices, this.musicEndedTrack, Math.random, replay);
           if (track === undefined) this.musicNextTrackAt = -1;
           else this.startAreaTrack(player, track, SONG_NO_FADES);
         }
-      } else if (timed && this.musicTrackEndsAt >= 0 && tick >= this.musicTrackEndsAt) {
+      } else if (this.musicTrackEndsAt >= 0 && tick >= this.musicTrackEndsAt) {
         // The track has finished: silence, no current track, and the next one two ticks later.
         this.musicTrackEndsAt = -1;
         this.musicNextTrackAt = tick + 2;
@@ -747,11 +811,12 @@ export class PlayerSession {
         this.lastMusicTrack = -1;
         this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, MUSIC_END_FADES));
         this.lastSongSent = Music.SILENCE_TRACK;
-        this.songSilent = true;
+        this.noteSent(Music.SILENCE_TRACK);
         this.resumedTrackAt = -1;
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }
     });
+    this.songTick = tick + 1;
     if (!this.isBinaryChannelOpen()) return;
 
     const initialSync = !this.playerSyncState;

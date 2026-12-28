@@ -9,6 +9,7 @@ const ColosseumRewards = require("../plugins/minigames/colosseum/Rewards.Colosse
 const Inferno = require("../plugins/minigames/inferno/Run.Inferno");
 const Sepulchre = require("../plugins/minigames/hallowedsepulchre/Run.HallowedSepulchre");
 const Nex = require("../plugins/bosses/nex/Instance.Nex");
+const Skotizo = require("../plugins/bosses/skotizo/Common.Skotizo");
 const NexChamber = require("../plugins/bosses/nex/Chamber.Nex");
 const { SKIP_WARNING_ATTRIBUTE } = require("../plugins/bosses/nex/Common.Nex");
 
@@ -77,6 +78,18 @@ function assertSwitch(f, mode, last) {
     assert.equal(f.player.getSession().getCurrentMusicTrack(), song);
   };
 }
+/** Turns the music and then the master volume off and on again; what is sent for each, on the tick and in the three after it. */
+function raiseVolumes(f, meanwhile = () => {}) {
+  return [168, 3796].map((varp) => {
+    f.heard();
+    f.player.applyAudioSettingFromClient(varp, 0);
+    f.player.applyAudioSettingFromClient(varp, 40);
+    const now = f.heard();
+    meanwhile();
+    f.turns(3);
+    return [now, f.heard()];
+  });
+}
 const clear = (npcs) => { for (const npc of [...npcs]) { api.removeNpc(npc); npcs.delete(npc); } };
 
 function colosseumWave(f, run) {
@@ -123,6 +136,82 @@ for (const mode of OWN_MODES) {
     assertOwn(f);
   });
 }
+test("Fortis Colosseum, Area: a volume raised from 0 is silent before a wave and starts the wave's own song over in it (rsprox 237/04119 t7939-t7964, 238/01221 t5667-t5676)", (t) => {
+  const f = listener(t, "Area", LOBBY), { SILENCE_TRACK } = h.core.Music, run = Colosseum.start(f.player, {});
+  f.turns(6);
+  assert.deepEqual(raiseVolumes(f), [[[SILENCE_TRACK], []], [[SILENCE_TRACK], []]], "silence and no song");
+  colosseumWave(f, run);
+  const song = f.heard().filter((id) => typeof id === "number").at(-1);
+  assert.ok(song >= 0 && song !== SILENCE_TRACK, `heard ${song}`);
+  assert.deepEqual(raiseVolumes(f), [[[SILENCE_TRACK], [song]], [[SILENCE_TRACK], [song]]]);
+});
+test("Fortis Colosseum, Area: the run's song, sent again at later waves, runs out every 552 ticks, 550 after the first, and is back two later (rsprox 237/01195 t181-t733)", (t) => {
+  const f = listener(t, "Area", LOBBY), run = Colosseum.start(f.player, {}), session = f.player.getSession();
+  const heard = [], waves = [];
+  let first = -1;
+  const turn = () => {
+    f.turns(1);
+    for (const id of f.heard()) if (typeof id === "number") heard.push([session.musicTick - first, id]);
+  };
+  /** The next wave from its own screen: Continue, and the run's delayed task five ticks later. */
+  const wave = () => {
+    clear(run.npcs);
+    for (let i = 0; i < 30 && run.stage !== "intermission"; i++) turn();
+    run.openIntermission();
+    run.selectModifier(1);
+    assert.ok(run.confirm());
+    heard.length = 0;
+    for (let i = 0; i < 10 && run.stage !== "wave"; i++) turn();
+    assert.equal(run.stage, "wave");
+    if (first < 0) first = session.musicTick;
+    waves.push(session.musicTick - first);
+    assert.deepEqual(heard.map(([, id]) => id), [782], "the wave sends the song");
+    heard.length = 0;
+  };
+  const until = (tick) => { while (session.musicTick < first + tick) turn(); return heard.splice(0); };
+  f.turns(6);
+  f.heard(); // the arena's silence
+  wave();
+  assert.deepEqual(until(30), []);
+  wave();
+  assert.deepEqual(until(600), [[550, 147], [552, 782]]);
+  wave();
+  assert.ok(waves[1] > 30 && waves[2] > 600, `waves at ${waves}`);
+  assert.deepEqual(until(1110), [[1102, 147], [1104, 782]]);
+  assert.deepEqual(until(2215), [[1654, 147], [1656, 782], [2206, 147], [2208, 782]]);
+});
+test("Fortis Colosseum, Area: the lobby's song, sent once without fades and twice with them on the way out, plays its length and a tick", (t) => {
+  const f = colosseum(t, "Area"), { Music } = h.core, LOBBY_SONG = 811, session = f.player.getSession();
+  f.heard();
+  f.run.end("left");
+  let sentAt = -1;
+  for (let i = 0; i < 12; i++) {
+    f.turns(1);
+    if (sentAt < 0 && f.music.includes(LOBBY_SONG)) sentAt = session.musicTick;
+  }
+  assert.deepEqual(f.heard(), [LOBBY_SONG, LOBBY_SONG, LOBBY_SONG]);
+  assert.equal(session.musicTrackEndsAt, sentAt + Music.lengthTicks(LOBBY_SONG) + 1);
+});
+test("Skotizo's song, which the area does not know, comes back after a volume raised from 0, held music or not", (t) => {
+  const f = listener(t, "Area", [3222, 3218, 0]), { SILENCE_TRACK } = h.core.Music, session = f.player.getSession();
+  const area = session.getCurrentMusicTrack();
+  Skotizo.playMusic(f.player);
+  const [song] = f.heard();
+  assert.notEqual(song, area);
+  assert.equal(session.getCurrentMusicTrack(), area, "a bare song leaves the area's as the current one");
+  assert.deepEqual(raiseVolumes(f), [[[SILENCE_TRACK], [song]], [[SILENCE_TRACK], [song]]]);
+  f.player.setAttribute("music:hold", true);
+  assert.deepEqual(raiseVolumes(f), [[[SILENCE_TRACK], [song]], [[SILENCE_TRACK], [song]]]);
+  f.player.getPacketSender().sendSong(SILENCE_TRACK);
+  assert.deepEqual(raiseVolumes(f), [[[SILENCE_TRACK], []], [[SILENCE_TRACK], []]], "a held silence stays");
+  f.player.setAttribute("music:hold", false);
+  Skotizo.playMusic(f.player);
+  const drop = () => f.player.applyAudioSettingFromClient(168, 0);
+  raiseVolumes(f, drop);
+  f.player.applyAudioSettingFromClient(168, 40);
+  f.turns(3);
+  assert.deepEqual(f.heard(), [SILENCE_TRACK, song], "turned off again before the song came: it is not forgotten");
+});
 for (const mode of OWN_MODES) {
   test(`Fortis Colosseum, Area to ${mode} before the first wave: a song at once, on through the wave and the way out`, (t) => {
     const f = listener(t, "Area", LOBBY), lobby = f.player.getSession().getCurrentMusicTrack();

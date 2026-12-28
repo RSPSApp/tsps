@@ -298,6 +298,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
    */
   const PYRE_XP_PER_DOSE = 5;
   const PYRE_LOG_TICKS = 4;
+  /** The cycle each player's next one may be made, so asking again and again makes them no faster. */
+  const nextMake = new WeakMap();
   const PYRE_LOG_RECIPES = new Map([
     [ItemIdentifiers.LOGS, { product: ItemIdentifiers.PYRE_LOGS, doses: 2 }],
     [ItemIdentifiers.OAK_LOGS, { product: ItemIdentifiers.OAK_PYRE_LOGS, doses: 2 }],
@@ -817,6 +819,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (oil.getId() !== oilId || log.getId() !== logId || oil.getAmount() !== 1 || log.getAmount() !== 1) return;
 
     event.handled = true;
+    // As the other makers do: a new use ends the one still running.
+    api.core.TaskManager.cancelTasks(player.getIndex());
     if (quest.getStage(player) < STAGE_CREATED_SACRED_OIL) {
       player.sendMessage("This sacred oil doesn't seem fresh. You should make your own.");
       return;
@@ -850,23 +854,28 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   /**
    * The menu's amount, one every 4 ticks (Wiki, Sacred oil; the menu is from 31 July 2024). The clicked vial and logs go
-   * first. No recording shows the menu, so the first coming with its answer is ours, as a single one comes with the click.
+   * first. No recording shows the menu, so the first coming with its answer is ours, as a single one comes with the click;
+   * it waits only when the last log was made less than 4 ticks ago.
    */
   function makeAllPyreLogs(player, logId, recipe, amount, firstOil, firstLog) {
     const inventory = player.getInventory();
+    // Keyed to the player's action: a walk or another use of the oil stops it.
+    const goOn = (ticks, left, oilAt, logAt) => api.core.TaskManager.submit(new api.core.CountdownTask(player.getIndex(), ticks, () => {
+      if (player.isRegistered() && player.getHitpoints() > 0) make(left, oilAt, logAt);
+    }));
     const make = (left, oilAt, logAt) => {
       const vials = oilSlots(player, recipe);
       const oilSlot = vials.includes(oilAt) ? oilAt : vials[0];
       const logSlot = inventory.forSlot(logAt)?.getId() === logId ? logAt : inventory.getSlotForItemId(logId);
       if (oilSlot === undefined || logSlot < 0) return;
       makePyreLogs(player, oilSlot, logSlot, recipe);
-      if (left <= 1) return;
-      // Keyed to the player's action: a walk or another click stops it.
-      api.core.TaskManager.submit(new api.core.CountdownTask(player.getIndex(), PYRE_LOG_TICKS, () => {
-        if (player.isRegistered() && player.getHitpoints() > 0) make(left - 1, oilSlot, logSlot);
-      }));
+      nextMake.set(player, api.core.World.getProcessCycle() + PYRE_LOG_TICKS);
+      if (left > 1) goOn(PYRE_LOG_TICKS, left - 1, oilSlot, logSlot);
     };
-    make(amount, firstOil, firstLog);
+    api.core.TaskManager.cancelTasks(player.getIndex());
+    const wait = (nextMake.get(player) ?? 0) - api.core.World.getProcessCycle();
+    if (wait > 0) goOn(wait, amount, firstOil, firstLog);
+    else make(amount, firstOil, firstLog);
   }
 
   function makePyreLogs(player, oilSlot, logSlot, recipe) {

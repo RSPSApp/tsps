@@ -439,6 +439,30 @@ test("sacred oil on several logs asks how many, then makes one every 4 ticks fro
   assert.equal(amount(f, I.LOGS), 2);
 });
 
+test("using the sacred oil again, or answering its menu again, makes the pyre logs no faster", async (t) => {
+  const f = actor(t, 85, [...Array(7).fill(I.SACRED_OIL_4_), ...Array(18).fill(I.LOGS)]);
+  // Each use clicks a vial and logs of its own, as the last one's may be used up on the tick of the click.
+  const useOil = (i) => f.connection.dispatch([{ type: "inventory_use_on", slot: i, itemId: I.SACRED_OIL_4_,
+    target: { kind: "inventory", slot: 7 + i, itemId: I.LOGS } }]);
+  const made = [];
+  let menus = 0;
+  for (let i = 0; i < 16; i++) {
+    if (i < 6) await useOil(i);
+    h.tick(f);
+    const menu = i < 6 && f.player.getCreationMenu();
+    if (menu) for (let answer = 0; answer < 2; answer++) menu.execute(I.PYRE_LOGS, 10);
+    if (menu) menus++;
+    made.push(amount(f, I.PYRE_LOGS));
+  }
+  assert.deepEqual(made, [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
+  assert.equal(menus, 6, "each use opened the menu");
+  await useOil(6);
+  h.tick(f);
+  const left = amount(f, I.PYRE_LOGS);
+  h.ticks(f, 10);
+  assert.equal(amount(f, I.PYRE_LOGS), left, "the use itself ends the one running");
+});
+
 test("closing a talk halfway loses nothing, and a relog leaves only the permanent cure", async (t) => {
   const f = actor(t, 40, [I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.SERUM_207_2_, I.SERUM_208_1_],
     { [attribute("perm-ulsquire")]: true });

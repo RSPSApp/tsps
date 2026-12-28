@@ -128,7 +128,7 @@ function holder(sdk, visit, main, attackers) {
   return held;
 }
 
-/** With nothing to fight in view, waits where the boss comes up (a lair larger than what the client shows). */
+/** With nothing to fight or no way out in view, goes where the boss comes up (a lair larger than what the client shows). */
 function goToCentre(sdk, boss, visit, me, tick) {
   const { centre } = boss;
   if (!centre || Math.max(Math.abs(me.x - centre.x), Math.abs(me.y - centre.y)) <= CENTRE_TILES) return;
@@ -140,15 +140,16 @@ function wouldWalkInto(memory, boss, { tick, me, target, main, reach }) {
   return target === main && !Cues.inReach(me, main, boss.size, reach) && Cues.landsNear(memory, me, tick, reach + boss.size);
 }
 
-/** The way out: the lair's exit, or for a boss in the open a walk to where the trip came in. */
-function clickExit(sdk, boss, visit, tick) {
+/** The way out: the lair's exit, or for a boss in the open a walk to where the trip came in. An exit too far to see is come nearer to first. */
+function clickExit(sdk, boss, visit, me, tick) {
   if (!boss.exit) {
     const { x, y } = boss.entrance.tile;
     if (clickDue(visit, "exit", tick)) sdk.client.write.walk(x, y, true);
     return;
   }
   const way = sdk.client.read.findNearbyLoc(boss.exit.object, { radius: SIGHT, option: boss.exit.option });
-  if (way && clickDue(visit, "exit", tick)) sdk.client.write.interactLoc(way.x, way.y, way.id, boss.exit.option);
+  if (!way) goToCentre(sdk, boss, visit, me, tick);
+  else if (clickDue(visit, "exit", tick)) sdk.client.write.interactLoc(way.x, way.y, way.id, boss.exit.option);
 }
 
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
@@ -209,7 +210,7 @@ function turn(ctx, boss, skill, random = Math.random) {
   if (why) {
     if (!visit.leaving) log(`Leaving: ${why}`);
     visit.leaving = why;
-    clickExit(sdk, boss, visit, tick);
+    clickExit(sdk, boss, visit, me, tick);
     return;
   }
   const target = holder(sdk, visit, main, attackers) ?? minions.sort((a, b) => a.distance - b.distance)[0] ?? main;

@@ -47,3 +47,18 @@ test("a whole trip: from Edgeville to the King Black Dragon, home poisoned, pack
   assert.equal(run.reached, true, run.why);
   assert.equal(food[1], 18, "it packed the trip it set out with again");
 });
+
+test("low on food at the north wall of the King Black Dragon's lair, too far to see the lever, it still gets out", async (t) => {
+  const params = { boss: "king-black-dragon", skill: "expert", minFood: 17 };
+  for (const [x, y] of [[2271, 4708], [2281, 4707], [2262, 4707]]) {
+    const s = await bossScenario(t, { at: [x, y], seed: 1, params });
+    const { lair } = bossTable(s.sdk.data, "king-black-dragon");
+    for (const item of s.sdk.client.read.getInventory().filter(({ name }) => name === "Shark").slice(3)) s.player.getInventory().deleteNumber(item.id, 1);
+    const run = await s.runScript("boss_fighter", params, {
+      maxTicks: 100,
+      until: (sdk) => { const me = sdk.client.read.getPlayer(); return me.x < lair.minX || me.x > lair.maxX || me.y < lair.minY || me.y > lair.maxY; },
+    });
+    assert.equal(run.reached, true, `from ${x},${y}: ${run.logs.join("; ")} at ${JSON.stringify(s.sdk.client.read.getPlayer(), ["x", "y"])}`);
+    assert.ok(s.sdk.client.read.getPlayer().hitpoints > 0);
+  }
+});

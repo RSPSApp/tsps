@@ -31,6 +31,7 @@
  * - The Shellbane specials are the post-quest boss's, which the capture's whirlwinds match.
  * - The at-sea Floopa lines were not recorded.
  */
+const { holdsHammer } = require("../../items/Hammers");
 const Saws = require("../../items/Saws");
 
 module.exports = function registerTroubledTortugansQuest(api) {
@@ -99,7 +100,6 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const LIST_OF_REPAIRS_ITEM_ID = ItemIdentifiers.LIST_OF_REPAIRS; // 31397
   const TORTUGAN_SHIELD_ITEM_ID = ItemIdentifiers.TORTUGAN_SHIELD; // 31398
   const JATOBA_LOGS_ITEM_ID = ItemIdentifiers.JATOBA_LOGS; // 32902
-  const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
 
   // Quest objects. The repaired walls/stalls/crates are cache multi-locs whose placed ids
   // have no cache names, so the base placement ids are constants here.
@@ -689,7 +689,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   // ==========================================================================
 
   function hasTools(player) {
-    return held(player, HAMMER_ITEM_ID) && Saws.holdsSaw(api.core, player);
+    return holdsHammer(api.core, player) && Saws.holdsSaw(api.core, player);
   }
 
   function hasMaterials(player, job) {

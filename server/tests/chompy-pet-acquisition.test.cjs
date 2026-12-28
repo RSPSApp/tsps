@@ -12,7 +12,7 @@ let core,quest,western,Progress,Pets,next=700,nextBaitTile=0;
 before(async()=>{
   await CachePipeline.initialize(path.resolve(__dirname,".."));
   PM.loadFromDirectory(path.resolve(__dirname,"../plugins"));core=PM.getCoreApi();
-  core.RegionManager.init();core.RegionManager.loadMapFiles(2635,2966);
+  core.RegionManager.init();core.RegionManager.loadMapFiles(2390,3040);
   PM.emitServerStartup({});
   quest=require("../plugins/quests/QuestRuntime").getRegisteredQuests().find(q=>q.key==="big_chompy_bird_hunting");
   western=require("../plugins/achievements/diaries/Data.AchievementDiaries").BY_KEY.get("western");
@@ -41,7 +41,8 @@ const isCorpse=n=>n?.getNpcTransformationId?.()===core.NpcIdentifiers.CHOMPY_BIR
 function award(f){PM.emitCustomEvent("npc-drops:roll",{player:f.p,drops:[{itemId:chick(),amount:1}]});}
 async function hunt(t,f,win=false){
   const offset=nextBaitTile++;
-  f.p.setLocation(new core.Location(2633+(offset%6),2965+Math.floor(offset/6)));
+  // The marsh by Castle Wars (rsprox 923344's baits): after the quest Rantz's clearing refuses toads.
+  f.p.setLocation(new core.Location(2392+(offset%3),3044+Math.floor(offset/3)));
   f.p.needsPlacement=false;
   f.baitsPlaced=(f.baitsPlaced??0)+1;
   const previousBirds=new Set([...core.World.getNpcs()].filter(n=>n?.getId?.()===core.NpcIdentifiers.CHOMPY_BIRD&&n.getOwner()===f.p));

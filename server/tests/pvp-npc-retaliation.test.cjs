@@ -130,6 +130,8 @@ for (const scenario of ["spare bolts", "no bolts", "frozen without food", "block
       const bag = bot.getInventory();
       const retreating = scenario === "frozen without food" || scenario === "blocked retreat";
       if (retreating) {
+        // The food runs out in the fight: a bot without any that nothing is attacking is put back as it logged in (the plan's onOutOfFood).
+        bot.getCombat().setUnderAttack(npc);
         bag.resetItems();
         bot.getTimers().registers(core.TimerKey.FREEZE, 30);
         if (scenario === "frozen without food") bot.performGraphic(new core.Graphic(369)); // Ice Barrage, visible to the client
@@ -149,6 +151,7 @@ for (const scenario of ["spare bolts", "no bolts", "frozen without food", "block
         assert.ok(bag.contains(core.ItemIdentifiers.RUNE_CROSSBOW), "the empty crossbow was put back in the bag");
       }
       assert.ok(npc.getHitpoints() < start, "the skeleton took damage");
+      if (retreating) assert.ok(bot.getHitpoints() < 50, "it fought hurt, not restored");
       if (scenario === "spare bolts") assert.equal(bot.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getId(), core.ItemIdentifiers.DRAGONSTONE_BOLTS_E_);
       if (!retreating) assert.ok(bot.getHitpoints() > 14, "ate when injured");
     } finally {

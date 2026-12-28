@@ -1,0 +1,28 @@
+// Run after `yarn build`: node --test tests/player-sdk-cooldowns.test.cjs
+//
+// When the SDK says the next bite or dose can go down, against when the server lets it.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario } = require("./helpers/scenario.cjs");
+
+for (const [kind, item] of [["potion", "Saradomin brew(4)"], ["food", "Shark"]]) {
+  test(`${kind}: clicked as soon as it is off cooldown, one goes down every three ticks, none in vain`, async (t) => {
+    const s = await scenario(t, { at: [3094, 3492], skills: { hitpoints: 99 }, inventory: Array(8).fill(item) });
+    s.player.setHitpoints(10);
+    const clicks = [];
+    const taken = [];
+    await s.run(async (sdk) => {
+      const { read, queries, write, actions } = sdk.client;
+      const doses = () => JSON.stringify(read.getInventory().map(({ id }) => id));
+      let before = doses();
+      for (let tick = 0; tick < 11; tick++) {
+        if (doses() !== before) { taken.push(read.tick()); before = doses(); }
+        if (!queries.onCooldown(read.self(), kind)) { clicks.push(read.tick()); write.useItem(read.getInventory()[0].slot, 1); }
+        await actions.waitForTicks(1);
+      }
+    }, { maxTicks: 40 });
+    assert.ok(taken.length >= 4, `only ${taken.length} went down`);
+    for (let index = 1; index < taken.length; index++) assert.equal(taken[index] - taken[index - 1], 3);
+    assert.ok(clicks.length - taken.length <= 1, `${clicks.length} clicks for ${taken.length}`);
+  });
+}

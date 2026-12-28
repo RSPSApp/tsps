@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/TzHaar-Ket-Rak's Challenges",
+  "note": "2026-12-28, fix/ket-rak-last-jad: the last JalTok-Jad down silences the arena's track and plays the victory jingle (76), with no other song until the player is outside, where Mor Ul Rek's track (502) starts at once. Shuffle and Area modes; Single keeps its song. The duration and personal best print two decimals with precise timing on, as a failure's already did. Sources: rsprox 227/00228 ticks 79-82 (Shuffle), 237/01151 ticks 451-454 and 237/01161 ticks 23735-23738 (Area), Leagues worlds; no main-game completion is recorded. Task statuses unchanged. Verification: see PR.",
+  "implementedIn": []
+}

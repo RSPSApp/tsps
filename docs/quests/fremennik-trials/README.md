@@ -41,8 +41,8 @@ Public rsprox.com recordings on normal worlds, with the ticks followed.
 - **open** Inga (3946) could not be reached from the street in the run ("I can't reach that!");
   her after-quest talk plays through the runner.
 - **fixed** The enchanted lyre's teleports, and its charges at Fossegrimen's altar, after the quest.
-- **open** Not implemented: the permanent lyre enchantment; Miscellania's
-  first-visit varbits; Brundt's Charos rename.
+- **fixed** The permanent lyre enchantment.
+- **open** Not implemented: Miscellania's first-visit varbits; Brundt's Charos rename.
 - **fixed** After the quest, Rellekka's NPCs spoke to the player as an outerlander; Olaf sold the
   Music cape from an invented menu; the running journal was ours; the reward's level-ups came under
   the scroll; Mord and Maria refused with the pre-Trials line; Lalli's fleece could be lost to a full

@@ -1,6 +1,7 @@
 // Fighting from a boat's deck with ordinary weapons (Wiki: Boat combat): a player aboard can
 // attack sea creatures with ranged and magic, measured from where the boat is on the sea (core's
-// CombatPosition), but not with melee, and nothing ashore. Core leaves any fight across a deck to
+// CombatPosition), but not with melee, and nothing ashore. So can an enemy ship's crew be, and those
+// of it with a bow shoot back (EnemyCrew.SeaCombat.js). Core leaves any fight across a deck to
 // content, so this says yes to those and nothing else. Only from the player's own boat: a creature
 // fights back by attacking that boat (Creatures.SeaCombat.js), which another ship's deck isn't.
 // A global hook, as the rule spans two areas (a deck and the sea); its first checks are the cheap
@@ -11,6 +12,7 @@
 // Combat resets the sequence and the facing of an attack it refuses; canAttack has the spells and what is no click.
 const common = require("./Common.SeaCombat");
 const { fightOf } = require("./Creatures.SeaCombat");
+const EnemyCrew = require("./EnemyCrew.SeaCombat");
 const { isSalvaging } = require("../Salvaging.Sailing");
 const { BUSY_AT_FACILITY, later } = require("../SailingContent.Sailing");
 const { isWorking } = require("../trawling/Operate.Trawling");
@@ -80,6 +82,13 @@ function canAttack(event) {
     if (!fightsBack(attacker, target)) event.allow = false;
     return;
   }
+  if (target?.isPlayer?.()) {
+    const ship = EnemyCrew.shipOf(attacker);
+    const { CombatPosition, Sailing } = common.core();
+    if (!ship || !CombatPosition.acrossDeck(attacker, target)) return;
+    event.allow = EnemyCrew.shoots(attacker, ship) && !!Sailing.instanceAboard(target);
+    return;
+  }
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
   const line = facilityRefusal(attacker, target);
   if (line) {
@@ -88,7 +97,7 @@ function canAttack(event) {
     if (!attacker.getCombat().isAutoRetaliating()) event.message = line;
     return;
   }
-  if (!common.creatureOf(target)) return;
+  if (!common.creatureOf(target) && !EnemyCrew.shipOf(target)) return;
   const { CombatPosition, CombatType, Sailing } = common.core();
   if (!CombatPosition.acrossDeck(attacker, target) || !Sailing.instanceAboard(attacker)) return;
   if (method?.type?.() === CombatType.MELEE) {
@@ -108,3 +117,4 @@ function attach(api) {
 
 module.exports = attach;
 module.exports.canAttack = canAttack;
+module.exports.atFacility = atFacility;

@@ -45,6 +45,18 @@ function loadMusicAreas(file: string): MusicAreas {
 const MODERN_AREAS = loadMusicAreas("music-areas.json");
 const CLASSIC_AREAS = loadMusicAreas("music-areas-classic.json");
 
+/** How long each jingle plays, in ms, as recorded (`jingle-lengths.json`). */
+function loadJingleLengths(): Record<string, number> {
+    try {
+        return JSON.parse(fs.readFileSync(path.resolve("data/definitions/jingle-lengths.json"), "utf8")).lengthsMs ?? {};
+    } catch (error) {
+        console.warn("[music] failed to load jingle-lengths.json", error);
+        return {};
+    }
+}
+
+const JINGLE_LENGTHS_MS = loadJingleLengths();
+
 /** Decoded region grids, by map, then plane << 16 | region: the area of each tile, or NO_AREA. */
 const DECODED_GRIDS = new Map<MusicAreas, Map<number, Int16Array | null>>();
 
@@ -179,6 +191,12 @@ export class Music {
             }
         }
         return this.lengthsById.get(trackId);
+    }
+
+    /** How many ticks a jingle plays for; `lengthMs` counts for one with no recorded length. Undefined when neither says. */
+    public static jingleTicks(jingleId: number, lengthMs = 0): number | undefined {
+        const ms = JINGLE_LENGTHS_MS[jingleId] ?? lengthMs;
+        return ms > 0 ? Math.ceil(ms / 600) : undefined;
     }
 
     /**

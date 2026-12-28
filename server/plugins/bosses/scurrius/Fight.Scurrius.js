@@ -841,7 +841,7 @@ function attach(pluginApi) {
 }
 
 module.exports = {
-  attach,
+  attach, PROJECTILE, ROCKFALL_LAND_TICKS,
   reset,
   stateOf,
   advancePhase,

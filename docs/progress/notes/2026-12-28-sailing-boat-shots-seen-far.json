@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-28: a boat's cannon shots are seen by everyone who sees the boat, up to 32 tiles off. Before, the cannon's animation, its flash and the cannonball went only to players within 15 tiles, so a boat further away fired without a sign. The same goes for everything else that plays on a deck: the helm, the sails and their Set and Un-set options, a gust on the sails, anchors, salvaging hooks, trawling nets, the crystal extractor, and the shots between a boat and an enemy ship. Evidence: rsprox 235/1016 tick 17257, where a sloop some 35 tiles away fires its two cannons and each loc animation and ball is sent. Core: BoatManager.viewersOf gives the players whose client has a boat, and Projectile.withViewers shows a shot to them from any distance; every other projectile goes as far as before. Not done: krakens' shots at a boat still show within 15 tiles, and a boat itself is shown at 32 tiles, where the recording has it at 35.",
+  "implementedIn": [
+    "server/tests/sea-combat.test.cjs",
+    "server/tests/sailing.test.cjs"
+  ]
+}

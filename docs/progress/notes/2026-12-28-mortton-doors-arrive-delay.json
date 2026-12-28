@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Shades of Mort'ton",
+  "note": "2026-12-28, fix/mortton-doors-arrive-delay: A player who walks up to the catacombs' wooden doors now unlocks them two ticks after coming in reach, not one, and varbit 12393 (busy) is set from the unlocking until they are inside. Recorded: rsprox 227/1858 ticks 15238-15242 (a League world; the doors are the same there). Verified by the `shades-*` test files: all 167 tests pass on 1a6da43b23 with this fix and unrelated ones that touch other files. One older check first failed because its stand-in player lacked a movement queue; its file ran again once it had one. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton.js",
+    "server/tests/shades-hillside-doors-capture.test.cjs",
+    "server/tests/shades-of-mortton.test.cjs"
+  ]
+}

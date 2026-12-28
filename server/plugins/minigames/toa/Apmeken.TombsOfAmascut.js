@@ -92,6 +92,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
+const { holdsHammer } = require("../../items/Hammers");
 
 const SPAWNS = [{ x: 3800, y: 5288 }, { x: 3808, y: 5288 }, { x: 3816, y: 5288 }, { x: 3816, y: 5272 }, { x: 3808, y: 5272 }, { x: 3800, y: 5272 }];
 const VENTS = [{ x: 3800, y: 5284 }, { x: 3816, y: 5284 }, { x: 3816, y: 5276 }, { x: 3800, y: 5276 }];
@@ -958,7 +959,7 @@ function isKeptClear(x, y) {
 
 function hasHammer(player) {
   const { ItemIdentifiers, Equipment } = Shared.core();
-  if (player.getInventory().contains(ItemIdentifiers.HAMMER) || player.getInventory().contains(ItemIdentifiers.DRAGON_WARHAMMER)) return true;
+  if (holdsHammer(Shared.core(), player) || player.getInventory().contains(ItemIdentifiers.DRAGON_WARHAMMER)) return true;
   return player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() === ItemIdentifiers.DRAGON_WARHAMMER;
 }
 

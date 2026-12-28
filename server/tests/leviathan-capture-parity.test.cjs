@@ -36,6 +36,8 @@ test('enrage telegraphs the pathfinder corner with 2298, then spawns it there wi
   assert.deepEqual([...new Set(telegraph.map(g => g.delay))], [0, 30, 60, 90]);
   assert.ok(telegraph.every(g => g.height === 124 && g.tick === 1));
   assert.deepEqual([...new Set(telegraph.map(g => g.at.join(',')))].sort(), ['2074,6378', '2075,6377', '2075,6378', '2075,6379', '2076,6378']);
+  assert.deepEqual(sent.sounds.map(({ id, loops, delay }) => [id, loops, delay]), [[7043, 1, 5], [7043, 1, 5], [1678, 5, 0]],
+    'the roar for the hit and the enrage\'s own (rsprox 1703 tick 8569)');
   const focus = m => m.includes('focuses on you intensely');
   assert.equal(h.messages.some(focus), false, 'no message on the roar tick');
   assert.equal(h.fight.hazards.pathfinder, null);
@@ -44,6 +46,39 @@ test('enrage telegraphs the pathfinder corner with 2298, then spawns it there wi
   h.step();
   assert.equal(h.messages.filter(focus).length, 1);
   assert.deepEqual(h.fight.hazards.pathCentre, [2075, 6378], 'the telegraphed corner');
+});
+
+test("the awakened boss's enrage: the hit's roar with the loop's end and the rocks, the roar a tick later, the first orb six ticks after the rocks", t => {
+  // rsprox 227/01751 ticks 12819 and 13093, 234/00788 23399 and 23663, 234/03285 17983.
+  const h = H.harness(t, true), seen = animations(t, h), sent = record(h);
+  const orbs = [];
+  const orb = h.fight.orb.bind(h.fight);
+  t.mock.method(h.fight, 'orb', (...args) => { orbs.push(h.fight.tick); return orb(...args); });
+  h.fight.nextAttack = Infinity;
+  h.fight.boss.setHitpoints(h.fight.stats.hitpoints * 0.2);
+  h.step(7);
+  assert.deepEqual(seen.filter(([, id]) => id === 10280 || id === 10282), [[1, 10280], [2, 10282]]);
+  const heard = id => sent.sounds.filter(s => s.id === id).map(s => s.tick);
+  assert.deepEqual([heard(7043), heard(1678)], [[1, 2], [1]]);
+  assert.deepEqual(sent.shakes.map(s => s.tick), [1, 1, 1]);
+  assert.deepEqual([...new Set(sent.graphics.filter(g => g.id >= 2475 && g.id <= 2480).map(g => g.tick))], [1], 'one set of rocks');
+  assert.deepEqual(orbs, [7]);
+});
+
+test("a volley a stun has cancelled doesn't end: the enrage on its tick still sounds both roars", t => {
+  for (const before of [1, 2]) { // stunned before and after the loop would have ended
+    const h = H.harness(t), sent = record(h);
+    h.fight.tier = 5;
+    h.fight.shots = h.fight.volley().shots - 1;
+    h.fight.nextAttack = 1;
+    h.step(before);
+    assert.equal(h.fight.stun(), true);
+    h.fight.boss.setHitpoints(180);
+    h.step();
+    assert.equal(h.fight.enraged, true);
+    assert.equal(sent.sounds.filter(s => s.id === 7043 && s.tick === before + 1).length, 2, `stunned after tick ${before}`);
+    h.fight.stop();
+  }
 });
 
 test('a looped one-tick volley ends with 10280 the next tick and roars the tick after, five before the next orb', t => {

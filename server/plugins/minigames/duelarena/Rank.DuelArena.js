@@ -107,6 +107,13 @@ function weeklyBuild(now = Date.now()) {
   return builds[((weeks % builds.length) + builds.length) % builds.length];
 }
 
+/** Mubariz's transcript lists every build where live names the week's; the colour is the Wiki's. */
+const BUILD_BLANK = "[Zerker/1 Def Pure/Max/Med]";
+function buildLine(event) {
+  if (typeof event.text !== "string" || !event.text.includes(BUILD_BLANK)) return;
+  event.text = event.text.replace(BUILD_BLANK, `<col=ff0000>${Common.data.builds[weeklyBuild()].name}</col>`);
+}
+
 function login({ player }) {
   Common.varbit(player, "pvpa_rank_points", rank(player));
   Common.varbit(player, "pvpa_points_currency", points(player));
@@ -133,6 +140,7 @@ function attachRank(api) {
   api.persistAttribute(Common.WIN_STREAK_ATTRIBUTE, 0);
   api.registerShopCurrency?.("PVP ARENA POINTS", REWARD_POINTS_CURRENCY);
   api.onCustomEvent("shop:delivery", rewardShopDelivery);
+  api.onCustomEvent("npc-dialogue:line", buildLine);
   api.onPlayerLogin(login);
   // By gameval id, not name: "Arena recruitment board" also has a View (767) that isn't modelled.
   api.onObjectThirdClick([Common.locId("pvpa_recruitment_board"), Common.locId("pvpa_recruitment_board02")].filter((id) => id != null), showRank);

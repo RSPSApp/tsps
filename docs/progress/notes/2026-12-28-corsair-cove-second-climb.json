@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-28, fix/corsair-cove-second-climb: on the way down the Corsair Cove Resource Area rocks the climb plays a second time two ticks into the move, without its sound, as recorded (rsprox 230/355 ticks 5208-5212). Verified by the shortcut's tick-by-tick test. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/agility.test.cjs"
+  ]
+}

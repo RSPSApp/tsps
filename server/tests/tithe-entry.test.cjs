@@ -57,7 +57,7 @@ function menu(f,labels){
 async function acquire(f){
   const td=core.ObjectDefinition.forPlayer(table.getId(),f.p); assert.ok(td.getActions()?.includes('Search'));
   await input(f,{type:'object_option',id:table.getId(),x:1802,y:3503,action:'Search'},()=>!!f.p.getDialogueManager().getCurrent());
-  const first=menu(f,['Golovanova seeds (level 34)','Bologano seeds (level 54)','Logavano seeds (level 74)']);
+  const first=menu(f,['Golovanova seed (level 34)','Bologano seed (level 54)','Logavano seed (level 74)','Nothing']);
   await input(f,{type:'dialogue_continue',widgetId:core.OptionDialogue.OPTIONS_WIDGET_ID,childIndex:1},()=>f.p.getDialogueManager().getCurrent()!==first);
   assert.ok(f.p.getEnteredAmountAction(),'the seed table asks how many (#6474)');
   const id=Data.itemId('Golovanova seed'), def=core.ItemDefinition.forId(id); assert.match(def.getName(),/^Golovanova seed$/i); assert.equal(def.isNoted(),false);

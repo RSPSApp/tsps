@@ -200,6 +200,13 @@ Regression checks drive the object interaction with real inventories and
 cache definitions, including every threshold, boost/drain, repeat clicks,
 missing spades, full inventory and dead/fruit-tree exclusions.
 
+### Tithe Farm seed table
+
+Search asks "What kind of crop will you grow?", with the three seeds and "Nothing", then how many (1-10000). The answer
+plays 832 and shows "You grab some seeds." in an item box; the seeds and the box's "Click here to continue" come a tick
+later (normal worlds, rsprox 243/971002 t201-t219, 243/976016 t1388-t1406). The refusals (level, another type of seed or
+fruit held, no room) are not recorded and keep their lines.
+
 ### Tithe Farm plots
 
 The farm has 41 plots: the 40 in `farming-data.json` and one in the south alcove at 1820,3482, a constant in

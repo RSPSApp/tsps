@@ -56,19 +56,19 @@ function makePlayer({ inventory = [], bank = [] } = {}) {
   return player;
 }
 
-function useOnBanker(hooks, player, slot = 0) {
+function useOnBanker(hooks, player, slot = 0, itemId = NOTE) {
   const event = {
     player, definition: NpcDefinition.forId(BANKER), npcId: BANKER, target: {}, targetIndex: 1, interfaceId: 149,
-    item: player.getInventory().forSlot(slot), itemId: NOTE, slot, handled: false,
+    item: player.getInventory().forSlot(slot), itemId, slot, handled: false,
   };
   for (const handler of hooks.onItemOnNpc) if (!event.handled) handler(event); // the manager skips hooks once handled
   return event;
 }
 
-function useOnBooth(hooks, player, slot = 0) {
+function useOnBooth(hooks, player, slot = 0, itemId = NOTE) {
   const event = {
     player, object: { getDefinition: () => ({ getName: () => 'Bank booth', getInteractions: () => [null, 'Bank', 'Collect'] }) }, objectId: 10355,
-    item: player.getInventory().forSlot(slot), itemId: NOTE, itemSlot: slot, handled: false,
+    item: player.getInventory().forSlot(slot), itemId, itemSlot: slot, handled: false,
   };
   for (const handler of hooks.onItemOnObject) if (!event.handled) handler(event);
   return event;
@@ -106,6 +106,30 @@ for (const [name, use] of [['banker', useOnBanker], ['bank booth', useOnBooth]])
     assert.equal(player.getInventory().getAmount(NOTE), 1);
     assert.equal(player.getInventory().getAmount(POUCH), 0);
     assert.deepEqual(player.messages, ['You already have one of those.']);
+  });
+}
+
+for (const [name, use] of [['banker', useOnBanker], ['bank booth', useOnBooth]]) {
+  test(`the looting bag note used on a ${name} becomes a looting bag, unless one is owned (Wiki)`, (t) => {
+    const BAG_NOTE = 24585;
+    const BAG = 11941;
+    let owned = false;
+    const emit = PluginManager.emitCustomEvent;
+    t.mock.method(PluginManager, 'emitCustomEvent', function (event, payload) {
+      if (event === 'looting-bag:owned') { payload.owned = owned; return undefined; }
+      return emit.call(this, event, payload);
+    });
+    const hooks = register();
+    const player = makePlayer({ inventory: [new Item(BAG_NOTE, 2)] });
+    assert.equal(use(hooks, player, 0, BAG_NOTE).handled, true);
+    assert.equal(player.getInventory().getAmount(BAG_NOTE), 1);
+    assert.equal(player.getInventory().getAmount(BAG), 1);
+    assert.equal(player.getInventory().getAmount(POUCH), 0);
+    owned = true;
+    assert.equal(use(hooks, player, 0, BAG_NOTE).handled, true);
+    assert.equal(player.getInventory().getAmount(BAG_NOTE), 1);
+    assert.equal(player.getInventory().getAmount(BAG), 1);
+    assert.deepEqual(player.messages, ['You exchange the promissory note.', 'You already have one of those.']);
   });
 }
 

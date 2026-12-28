@@ -104,21 +104,23 @@ function setBusy(player, busy) {
   sendVarbit(player, "busy", busy ? 1 : 0);
 }
 
+const musicMode = (player) => player.getAudioSettings?.()?.[core.Music.MODE_VARP];
+
 /** Shuffle, the music mode of the recordings the entry's songs are from: the other modes keep the area's own music. */
-function inShuffleMode(player) {
-  const { Music } = core;
-  return player.getAudioSettings?.()?.[Music.MODE_VARP] === Music.SHUFFLE_MODE;
-}
+const inShuffleMode = (player) => musicMode(player) === core.Music.SHUFFLE_MODE;
+
+/** Single: the one song picked plays on wherever the player is. */
+const inSingleMode = (player) => musicMode(player) === core.Music.SINGLE_MODE;
 
 /** Holds the area music back, or lets it go. */
 function holdMusic(player, held) {
   player.setAttribute(core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
 }
 
-function silence(player) {
+function silence(player, fades = data.music.silenceFades) {
   const { Music } = core;
   player.getSession().setCurrentMusicTrack(-1);
-  player.getPacketSender().sendSong(Music.SILENCE_TRACK, data.music.silenceFades).sendConfig(Music.CURRENT_TRACK_VARP, -1);
+  player.getPacketSender().sendSong(Music.SILENCE_TRACK, fades).sendConfig(Music.CURRENT_TRACK_VARP, -1);
 }
 
 /** Plays a song as the current track: Shuffle goes on to its next one when it ends. */
@@ -147,8 +149,8 @@ function formatCentis(ticks, keepZeros = false) {
   return centis % 100 === 0 && !keepZeros ? whole : `${whole}.${String(centis % 100).padStart(2, "0")}`;
 }
 
-/** How long a failed challenge lasted: "0:03.00" with precise timing on (rsprox.net 3886), else as the other lines. */
-function survivedTime(player, ticks) {
+/** How long a challenge of 1 to 6 lasted: "0:03.00" with precise timing on (rsprox 235/03886; won, 227/00228 tick 79). */
+function lastedTime(player, ticks) {
   const precise = player.getPacketSender().getVarbit?.(ids.varbits.preciseTiming) === 1;
   return precise ? formatCentis(ticks, true) : formatTicks(ticks);
 }
@@ -216,7 +218,7 @@ function honorific(player) {
 }
 
 module.exports = {
-  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, inShuffleMode, holdMusic, silence, playSong, survivedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
+  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, inShuffleMode, inSingleMode, holdMusic, silence, playSong, lastedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
   inLeague, leagueOf, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

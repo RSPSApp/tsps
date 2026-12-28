@@ -1,0 +1,9 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-28, branch fix/taste-of-hope-purchase-refusals: saying Yes to another Ivandis flail with a full pack now gets Vertida's \"I'm afraid you don't have enough room for it. Come back when you do.\" after the player's line. Before, Vertida said \"Here you go. Put it to good use\" first and handed nothing over. The two chat lines of our own beside the refusals (\"You need 20,000 coins to buy another flail.\" and \"You don't have enough inventory space.\") are gone: Vertida's replies already say it, and neither line is in a recording or in the Wiki's transcript. Source: OSRS Wiki, Transcript:A Taste of Hope, Talking to Vertida; no recording shows either refusal, so taking the full-pack reply in place of \"Here you go\" is our reading of the transcript. Too few coins already got \"I don't have that much on me.\" and \"I'll be here when you do.\", and still does. Verified by server/tests/qh728-q112.test.cjs and sins-lost-flail-medallion.test.cjs (the whole talk through real packets). Not tested in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/tests/qh728-q112.test.cjs",
+    "server/tests/sins-lost-flail-medallion.test.cjs"
+  ]
+}

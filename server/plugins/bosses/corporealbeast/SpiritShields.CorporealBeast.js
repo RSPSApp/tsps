@@ -17,6 +17,7 @@
  */
 
 const Shared = require("./Shared.CorporealBeast");
+const { holdsHammer } = require("../../items/Hammers");
 
 const ITEM = {
   SPIRIT_SHIELD: 12829,
@@ -68,7 +69,7 @@ function attach({ player, itemId }) {
     player.sendMessage("You need a blessed spirit shield to attach the sigil to.");
     return true;
   }
-  if (!inventory.contains(ITEM.HAMMER)) {
+  if (!holdsHammer(Shared.core(), player)) {
     player.sendMessage("You need a hammer to attach the sigil.");
     return true;
   }

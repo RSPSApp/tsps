@@ -19,6 +19,11 @@ function holdsOne(core, player, ids) {
   return ids.some((id) => wielded.includes(id));
 }
 
+/** Which hammer the player has, or undefined. */
+function heldHammer(core, player) {
+  return hammerIds(core).find((id) => holdsOne(core, player, [id]));
+}
+
 function holdsHammer(core, player) {
   return holdsOne(core, player, hammerIds(core));
 }
@@ -28,4 +33,4 @@ function holdsImcandoHammer(core, player) {
   return holdsOne(core, player, hammerIds(core).filter((id) => id !== core.ItemIdentifiers.HAMMER));
 }
 
-module.exports = { hammerIds, holdsHammer, holdsImcandoHammer };
+module.exports = { hammerIds, heldHammer, holdsHammer, holdsImcandoHammer };

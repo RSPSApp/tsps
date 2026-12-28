@@ -85,6 +85,21 @@ test('Protect from Melee blocks magical melee, and Protect from Magic does not',
   }
 });
 
+test('dust devils and choke devils roll their melee against Ranged defence, and only Protect from Melee blocks it', (t) => {
+  for (const key of ['DUST_DEVIL', 'DUST_DEVIL_2', 'DUST_DEVIL_3', 'CHOKE_DEVIL', 'BLOODTHIRSTY_CHOKE_DEVIL']) {
+    const id = N[key];
+    assert.match(NpcDefinition.forId(id).getName(), /^(dust|(bloodthirsty )?choke) devil$/i, key);
+    const { rolls, damage, max, played, npc, type } = attack(t, id, () => true);
+    assert.deepEqual(rolls, [CombatType.RANGED], key);
+    assert.equal(type, CombatType.MELEE, key);
+    assert.ok(max > 0, `${key} has a max hit`);
+    assert.equal(damage, max, `${key}'s max hit`);
+    assert.deepEqual(played, [npc.getAttackAnim()], key);
+    assert.equal(attack(t, id, () => true, PrayerHandler.PROTECT_FROM_MELEE).damage, 0, key);
+    assert.equal(attack(t, id, () => true, PrayerHandler.PROTECT_FROM_MISSILES).damage, max, key);
+  }
+});
+
 test('the ones that share a name but not the attack keep their own', (t) => {
   // The castle guard called Jelly, the Dreadnoth's jelly and an ordinary monster.
   for (const id of [N.JELLY_7, N.JELLY_13, N.HELLHOUND]) assert.notEqual(attack(t, id, () => true).rolls[0], CombatType.MAGIC, `${id}`);

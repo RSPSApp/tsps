@@ -6,7 +6,8 @@
  *                               milk bucket fills a use every 7 ticks (6 with the cowbell amulet).
  *                               With neither, Gillie Groats has a word at her own cows
  *   Dairy cow > Steal-cowbell   15 Thieving, 16 XP; success 50%@1 -> 78%@99; on failure the cow
- *                               kicks you a tile sideways, stuns you and says "MOO"
+ *                               kicks you a tile sideways, stuns you and says "MOO". The Zanaris
+ *                               cow talks about it and gives the bell
  *
  * The wiki's Cowbells page requires the Cold War quest to have been started;
  * completed players may keep stealing more. The option is in the cache before
@@ -85,6 +86,23 @@ const GILLIE_TALK = [
   ["gillie", 606, "You're from the city, aren't you... Try it again with an empty bucket."],
   ["player", 588, "Right, I'll do that."],
 ];
+
+/**
+ * The Zanaris cow talks, and gives its bell away: no roll, no Thieving XP, the bell and its line as the last page is
+ * clicked away (rsprox 424, a normal world: Talk-to ticks 12021, 12113 and 12116, Steal-cowbell ticks 12122-12141).
+ */
+const FAIRY_COW_LOC = 12111;
+const FAIRY_COW_BUSY = "What are yooo interrupting me for? Can't you see I'm working here?";
+const FAIRY_COW_TALK = [
+  ["cow", 614, "Moo, what do yoooou think you're doing?"],
+  ["player", 576, "Err... Nothing. Just checking that your cowbell was working. Don't want you to get lost!"],
+  ["cow", 615, "How exactly am I going to get lost when I'm tied down? What were yooo really doing?"],
+  ["player", 592, "I don't think you'll believe me."],
+  ["cow", 614, "I'm a talking cow, I'll believe almost anything."],
+  ["player", 611, "Fine. I need the bell to trick some penguins into helping me get into their secret lair."],
+  ["cow", 615, "Well why didn't you say so? I've got a ton of these things. Go ahead and take the bell."],
+];
+const FAIRY_COW_BELL_MESSAGE = "You take the cow's bell.";
 
 let TaskManager;
 let pluginApi;
@@ -208,6 +226,27 @@ function gillieTalk(player) {
       : new NpcDialogue(index, NpcIdentifiers.GILLIE_GROATS, text, GILLIE_NAME, animation))));
 }
 
+function talkToCow({ player, objectId }) {
+  if (objectId !== FAIRY_COW_LOC) return false;
+  const { DialogueChainBuilder, NpcDialogue } = pluginApi.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, COW_HEAD, FAIRY_COW_BUSY, COW_NAME, 615)));
+}
+
+function askForBell(player) {
+  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = pluginApi.core;
+  const pages = FAIRY_COW_TALK.map(([speaker, animation, text], index) => speaker === "player"
+    ? new PlayerDialogue(index, text, animation)
+    : new NpcDialogue(index, COW_HEAD, text, COW_NAME, animation));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(...pages, new ActionDialogue(pages.length, { execute: () => {
+    if (player.getInventory().isFull()) {
+      player.getInventory().full();
+      return;
+    }
+    player.getInventory().adds(ItemIdentifiers.COWBELLS, 1);
+    player.sendMessage(FAIRY_COW_BELL_MESSAGE);
+  } })));
+}
+
 /**
  * An inventory item action clears the player's interaction (Player.clearPendingAction), which
  * ends a milking under way, as it ends a chop or a mining action (Woodcutting, Mining).
@@ -248,6 +287,10 @@ function stealCowbell(event) {
   if (player.getTimers().has(TimerKey.STUN)) return;
   if (player.getInventory().isFull()) {
     player.getInventory().full();
+    return;
+  }
+  if (event.objectId === FAIRY_COW_LOC) {
+    askForBell(player);
     return;
   }
 
@@ -317,7 +360,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     TaskManager = api.getTaskManager();
-    const actions = { Milk: milkCow, "Steal-cowbell": stealCowbell };
+    const actions = { "Talk-to": talkToCow, Milk: milkCow, "Steal-cowbell": stealCowbell };
     api.onObjectInteraction("Dairy cow", actions);
     api.onObjectInteraction("Dairy Cow", actions);
     api.onItemOnObject("Bucket", "Dairy cow", milkCow, { noted: false });

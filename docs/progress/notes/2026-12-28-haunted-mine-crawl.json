@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-28, branch fix/haunted-mine-crawl: the crawl animation at the Haunted Mine's eight cart tunnels has its recorded delay: 5 client cycles at the crystal shortcut's two ends, 20 at the others (rsprox 231/3063 tick 4197, 231/3062 tick 1148). Before, it had none. loc-teleports.json entries can now carry `animDelay`. Verified by server/tests/loc-teleports.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/LocTeleports.plugin.js",
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/loc-teleports.test.cjs"
+  ]
+}

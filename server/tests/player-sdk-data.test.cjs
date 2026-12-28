@@ -61,6 +61,7 @@ test("the exported facts answer from JSON, with no content plugin loaded", () =>
   assert.ok(DataServer.wildernessHotspots().length > 0);
   assert.ok(DataServer.salvageSites().length > 0);
   assert.ok(DataServer.catalogObjectIds({ catalog: "tree", tier: "oak" }).length > 0);
-  assert.ok(DataServer.logIds().length > 0);
+  assert.equal(DataServer.bossFight("Scurrius").entrance.object, "Broken bars");
+  assert.equal(DataServer.bossFight("Cow"), null);
   assert.ok(DataServer.fireNames().size > 0);
 });

@@ -164,6 +164,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const COMPLETION_JINGLE = 154;
 
   const BAIT_HINT_TILE = { x: 2636, y: 2966, z: 0, height: 32 };
+  /** Rantz's hunting ground: ten tiles round him and the clearing's marked tile (the edges are ours; README, "Where a toad goes"). */
+  const RANTZ_GROUND = { minX: 2620, maxX: 2646, minY: 2956, maxY: 2991 };
+  /** The marsh by Castle Wars (Wiki: Chompy bird's map) and the Feldip Hills (the edges are ours). */
+  const OGRE_AREA = [{ minX: 2322, maxX: 2434, minY: 3029, maxY: 3077 }, { minX: 2435, maxX: 2680, minY: 2875, maxY: 3050 }];
+  const inBox = (at, box) => at.getX() >= box.minX && at.getX() <= box.maxX && at.getY() >= box.minY && at.getY() <= box.maxY;
   const BAIT_CAMERA_LOOK = { x: 2636, y: 2966, height: 25, rate: 7 };
   const BAIT_CAMERA_MOVE = { x: 2639, y: 2956, height: 900, rate: 2 };
   const SPIT_ROAST_TILE = { x: 2630, y: 2990, z: 0 };
@@ -909,6 +914,18 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     api.emitCustomEvent("chompy:killed", { player: killer, npc });
   }
 
+  /** Why a toad can't go down here, or null (Wiki: Transcript:Bloated toad, Transcript:Big Chompy Bird Hunting, Chompy bird's Trivia). */
+  function baitRefusal(player, stage) {
+    const at = player.getLocation();
+    if (!OGRE_AREA.some((box) => inBox(at, box))) return "You won't attract a chompy bird this far away from the ogre area.";
+    const onRantzGround = inBox(at, RANTZ_GROUND);
+    if (stage < STAGE_GIVEN_BOW && !onRantzGround) return "This is too far away for Rantz to shoot the chompy bird.";
+    if (stage >= STAGE_COMPLETE && onRantzGround) {
+      return "Rantz doesn't like it when you chompy hunt on his turf. But you can hunt for chompys in the rest of the ogre area.";
+    }
+    return null;
+  }
+
   /** Drop places bait; Release / Release All let the toads escape instead. */
   function handleItemAction(event) {
     const option = String(event.option ?? "").toLowerCase();
@@ -936,6 +953,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       return;
     }
     if (player.getInventory().getAmount(BLOATED_TOAD) <= 0) return;
+    const refusal = baitRefusal(player, stage);
+    if (refusal) {
+      player.sendMessage(refusal);
+      return;
+    }
     if (!hunt.place(player)) return;
     player.getInventory().deleteNumber(BLOATED_TOAD, 1);
     player.performAnimation(new Animation(PLACE_ANIMATION));

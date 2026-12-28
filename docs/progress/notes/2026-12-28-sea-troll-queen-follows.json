@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Swan Song",
+  "note": "2026-12-28, branch fix/sea-troll-queen-follows: the Sea Troll Queen follows a player who is past her reach, out of the water and down the beach, and stops once she can cast again; within ten tiles she still stays where she is, as recorded. Source: the Wiki (Sea Troll Queen, revision 15215925): \"it is possible to get her to move by running far away from her\". The distance is ours; no recording has a player that far from her. She does not yet destroy a dwarf multicannon. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Scenes.SwanSong.js",
+    "server/tests/swan-song-cutscenes.test.cjs"
+  ]
+}

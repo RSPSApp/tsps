@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Land of the Goblins",
+  "note": "2026-12-28, fix/goblin-mail-lost-teleport: A goblin who teleported out of the caves with a full pack kept wearing the goblin mail as a human. The mail is now destroyed, as the [Wiki](https://oldschool.runescape.wiki/w/Land_of_the_Goblins) warns twice. With room in the pack it still goes there. Leaving on foot or logging in never destroys it. Verified by the `goblin-mail*`, `land-of-the-goblins*` and `remaining-goblin-glouphrie-parity` test files: all 168 tests pass on 1a6da43b23 with this fix and other separate ones. The new check first failed on a mistake in its set-up; its file ran again once that was corrected. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/GoblinMail.plugin.js",
+    "server/plugins/quests/quests/LandOfTheGoblins.Quest.js",
+    "server/tests/land-of-the-goblins-recorded-gaps.test.cjs"
+  ]
+}

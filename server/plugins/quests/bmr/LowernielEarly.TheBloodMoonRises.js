@@ -31,8 +31,12 @@
  *   "Maybe if you weren't so busy eating, I could make us an opening!" (p1 only).
  * - Efaritay (myq6_efaritay_combat, at 3167,7851) casts her hallowed attack (projectile 3844, impact spotanim
  *   3845) at the boss about every six ticks; every recorded splat from it is a 0, so it is a visual only here.
- *   "Hallowed judgement!" about every 51 ticks (4288 siege: 25669, 25720, 25771, ...), and "Create some
- *   distance for me, <player>!" when he is on top of her (Wiki).
+ *   "Hallowed judgement!" about every 51 ticks (4288 siege: 25669, 25720, 25771, ...), the first 5-15 ticks into
+ *   each attempt, and "Create some distance for me, <player>!" when he is on top of her (Wiki). Two ticks after
+ *   the judgement the player and she glow (3991) and the player is healed 19, over the maximum too (99 to 118 at
+ *   24632, 25095 and 25671): all 33 of them, each with sound 11733 at her tile.
+ * - Veliaf's battleaxe shout, "Raarrrrrgggggghhhhhhh!" (4288 19321 and 19435): rampage 1056, sound 2538, and the
+ *   player shouts and glows (2112) with him. None of the player's levels changes.
  *
  * Random in the recordings (rolled here inside the recorded ranges):
  * - Which attack comes next and the gaps between them, combo length and jab order, stab versus swipe, where
@@ -42,7 +46,8 @@
  *
  * Ours (no source pins these down; kept minimal):
  * - Vanescula's coaching lines cycle on a timer (their exact triggers are not in the Wiki), the spear line
- *   fires on every third spear hit, the one-tile roll is recognised from the player's walk click, and the
+ *   fires on every third spear hit, Veliaf's shout comes 83-150 ticks after Drakan can be hurt and 114-150 after
+ *   the last one (83 and 114 recorded, and none in the 145 ticks of the lost attempt), the one-tile roll is recognised from the player's walk click, and the
  *   scripted melee tick (chip 1-3 through Protect from Melee, 7-20 without) stands in for his engine melee.
  */
 const ANIM = Object.freeze({
@@ -67,6 +72,9 @@ const COACHING = Object.freeze([
   "Almost there...", "One of you needs to start pulling your weight!",
   "Maybe if you weren't so busy eating, I could make us an opening!",
 ]);
+const JUDGEMENT = Object.freeze({ anim: 14062, spot: 3846, spotSlot: 20, glow: 3991, glowSlot: 11, heal: 19,
+  splat: Object.freeze({ mine: 6, others: 6 }), healDelay: 2, every: 51, sound: 11733, soundDelay: 10, soundRange: 11, soundSize: 2 });
+const RAMPAGE = Object.freeze({ anim: 1056, glow: 2112, glowSlot: 2, sound: 2538, line: "Raarrrrrgggggghhhhhhh!" });
 const SPEAR_LINE = "You're supposed to avoid the spear!";
 const DODGES_TO_UNLOCK = 4; // 4288: first damage right after the fourth dodged cycle in both attempts (Wiki 3-5)
 
@@ -80,7 +88,8 @@ module.exports = function createLowernielEarly({ api, hit }) {
       nextAt: World.getProcessCycle() + 3, meleeAt: 0, combo: null, aoe: null, orb: null,
       rolledAt: -99, spearHits: 0, coachAt: World.getProcessCycle() + 120, coachIndex: 0,
       lastLineAt: -999, spotSlot: 9,
-      hallowAt: World.getProcessCycle() + 6, judgementAt: World.getProcessCycle() + 51, distanceLineAt: 0,
+      hallowAt: World.getProcessCycle() + 6, judgementAt: World.getProcessCycle() + roll(5, 15), healAt: 0,
+      distanceLineAt: 0, rampageAt: 0,
     };
     return fight.lwEarly;
   }
@@ -152,6 +161,22 @@ module.exports = function createLowernielEarly({ api, hit }) {
     if (fight.mode !== "first-blood" || now < lw.coachAt) return;
     say(fight, now, fight.allies?.[0], COACHING[lw.coachIndex++ % COACHING.length]);
     lw.coachAt = now + roll(90, 140);
+  }
+
+  // --- Veliaf's battleaxe shout (First Blood) ---
+  function rampage(fight, now) {
+    const lw = state(fight), veliaf = fight.veliaf, player = fight.player;
+    if (!veliaf || fight.mode !== "first-blood" || !fight.damageUnlocked) return;
+    if (!lw.rampageAt) lw.rampageAt = now + roll(83, 150);
+    if (now < lw.rampageAt) return;
+    lw.rampageAt = now + roll(114, 150);
+    anim(veliaf, RAMPAGE.anim);
+    const at = veliaf.getLocation();
+    player.getPacketSender?.()?.sendAreaSound?.(RAMPAGE.sound, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+    for (const who of [veliaf, player]) {
+      who.forceChat?.(RAMPAGE.line);
+      who.performGraphicInSlot?.(RAMPAGE.glowSlot, new Graphic(RAMPAGE.glow));
+    }
   }
 
   // --- the spear combo ---
@@ -343,8 +368,21 @@ module.exports = function createLowernielEarly({ api, hit }) {
       spotOn(fight, boss, 3845, 17);
     }
     if (now >= lw.judgementAt) {
-      lw.judgementAt = now + 51;
+      lw.judgementAt = now + JUDGEMENT.every;
+      lw.healAt = now + JUDGEMENT.healDelay;
       ef.forceChat?.("Hallowed judgement!");
+      anim(ef, JUDGEMENT.anim);
+      ef.performGraphicInSlot?.(JUDGEMENT.spotSlot, new Graphic(JUDGEMENT.spot));
+    }
+    if (lw.healAt && now >= lw.healAt) {
+      lw.healAt = 0;
+      const player = fight.player, hp = player.getHitpoints();
+      for (const who of [ef, player]) who.performGraphicInSlot?.(JUDGEMENT.glowSlot, new Graphic(JUDGEMENT.glow));
+      const ceiling = player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS) + JUDGEMENT.heal;
+      player.setHitpoints(Math.max(hp, Math.min(ceiling, hp + JUDGEMENT.heal)));
+      player.showHitsplat(JUDGEMENT.heal, JUDGEMENT.splat);
+      const at = ef.getLocation();
+      player.getPacketSender?.()?.sendAreaSound?.(JUDGEMENT.sound, at.getX(), at.getY(), at.getZ(), 1, JUDGEMENT.soundDelay, JUDGEMENT.soundRange, JUDGEMENT.soundSize);
     }
     if (now >= lw.distanceLineAt) {
       const el = ef.getLocation(), fp = footprint(boss);
@@ -359,6 +397,7 @@ module.exports = function createLowernielEarly({ api, hit }) {
     const lw = state(fight), player = fight.player, boss = fight.boss;
     if (!boss || boss.getHitpoints?.() <= 0 || !player || player.getHitpoints?.() <= 0) return;
     coaching(fight, now);
+    rampage(fight, now);
     processEfaritay(fight, now);
     if (processCombo(fight, now) || processCleave(fight, now) || processOrb(fight, now)) return;
     // Ours: a scripted melee tick stands in for his engine melee (the area resets his attack timer).

@@ -90,6 +90,13 @@ test("Lord Trobin: every line to the scroll has its recorded head", async (t) =>
   assert.deepEqual(seen.slice(0, TROBIN_HEADS.length).map(([head]) => head), TROBIN_HEADS, JSON.stringify(seen));
 });
 
+// rsprox 243/970867 tick 8792.
+test("Lord Trobin's greeting after the quest has its recorded head", async (t) => {
+  const { f, npc } = meet(t, "LORD_TROBIN_ARCEUUS_2", TROBIN, 14);
+  await h.talk(f, npc);
+  assert.deepEqual([h.shown(f).text, f.heads[NPC_HEAD]], ["Good day friend.", 8202]);
+});
+
 // c8df92f4 tick 1786.
 test("the player's line over the smashed device has its recorded head", async (t) => {
   const f = h.actor(t, { stage: 12, at: [1577, 3819, 1], done: ["client_of_kourend"] });

@@ -123,6 +123,8 @@ test('signing up, pairing and the invitation\'s 15 up front', (t) => {
     assert.equal(Rank.rank(p), 2485);
     assert.equal(varbit(p, 'pvpa_upfront_paid'), 1);
     assert.equal(varbit(p, 'pvpa_rank_points'), 2485);
+    // Script 6269: the client's own world draws "Join fight", another one "Waiting for you on world N...".
+    assert.equal(varbit(p, 'pvpa_invitation_fightworld'), 301);
     assert.ok(p.sent.messages.includes('A <col=ef1020>Duel</col> awaits you! Come to the <col=ef1020>staging area</col>, upstairs in the Arena hospital.'));
   }
   tick(10);
@@ -248,6 +250,17 @@ test('Elo between unequal ranks, the streak\'s points, the titles and the weekly
   assert.notEqual(Rank.weeklyBuild(Date.parse('2026-11-11T00:30:00Z')), 1, 'rotated the next Wednesday');
 });
 
+test('Mubariz names the week\'s build, not every build', (t) => {
+  const lines = JSON.stringify(require('../data/definitions/npc-dialogues.json').Mubariz);
+  const [, text] = lines.match(/"npc":"(Every week, we'll rotate the active build[^"]+)"/);
+  for (const [now, build] of [['2026-11-04', 'Zerker'], ['2026-11-11', '1 Def Pure'], ['2026-11-18', 'Max/Med'], ['2026-11-25', 'Zerker']]) {
+    t.mock.method(Date, 'now', () => Date.parse(`${now}T12:00:00Z`));
+    const event = { text };
+    for (const handler of hooks.custom['npc-dialogue:line'] ?? []) handler(event);
+    assert.equal(event.text.split('This week, ')[1], `the active build is <col=ff0000>${build}</col>.`);
+  }
+});
+
 test('the Duels group: looking at it, signing up and an invitation, as the side panel draws them', (t) => {
   const a = realPlayer(t, 'Alpha', 2500);
   const b = realPlayer(t, 'Bravo', 4200);
@@ -267,6 +280,7 @@ test('the Duels group: looking at it, signing up and an invitation, as the side 
   choose('Official 1v1 Duels group');
   tick(1);
   assert.deepEqual(Group._test.channelSnapshot().users.map((u) => u.name), ['Alpha', 'Bravo'], 'everyone looking, the player too');
+  assert.deepEqual(Group._test.channelSnapshot().users.map((u) => u.world), [301, 301], 'on the client\'s own world');
   panel(a, 'left');
   tick(1);
   assert.equal(varbit(a, 'clan_guest_affinitystatus'), 1);

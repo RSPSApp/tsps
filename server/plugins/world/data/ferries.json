@@ -153,7 +153,7 @@
     "nCPA0F": "kourend-landsend",
     "uqNLqh": { "route": "waterbirth", "fare": 1000 },
     "dYxrnC": "waterbirth-back",
-    "vb-jLW": "waterbirth",
+    "vb-jLW": { "route": "waterbirth", "unlocks": "dag_island_quick_travel" },
     "xmoy5v": "waterbirth-back",
     "Zy03Vt": "pirates-cove",
     "-xhx3k": "ungael",

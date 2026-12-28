@@ -121,7 +121,8 @@ Tests: `server/tests/curse-of-arrav-*.test.cjs`.
 - **open** What Elias says to a player who left during the plan. Ours starts it again.
 - **open** Two camera turns are recorded with a duration of 0, which our protocol refuses; they are sent with 1.
 - **open** The words of three of the tablets are the Wiki's; only the granite one was read in the recording.
-- **open** Not built: the fort's bookcases (50506, 50507) and the Mahjarrat notes (30318), which only the Wiki describes.
+- **open** The four bookcases below the fort (50506, 50507) and the text of both Mahjarrat notes (30318, 30319) are the Wiki's; no recording has
+  them. What a bookcase says is ours, after the east table's lines in the transcript.
 - **open** What a wrong code does. Elias warns of an alarm after more than two, but no source shows it. Ours stays up until Back is pressed.
 - **open** The Wiki's one example of a code (DAFE is 9449) does not agree with the panel's table and Quest Helper (4994). The table is used.
 - **open** How the decoder strips move on the panel comes from the RuneScape 3 Wiki, and dragging them is not supported.

@@ -529,7 +529,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, kob, keef, mount }
 
   let quest;
-  let gloughEncounter, cave, nieve;
+  let gloughEncounter, cave, nieve, cages;
   let dukeTraining;
 
   // ==========================================================================
@@ -778,7 +778,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function spawnLabGorillas(player) {
     const state = playerState(player);
     const left = LAB_GORILLA_TILES.length - attribute(player, LAB_KILLS_ATTRIBUTE);
-    state.lab = state.lab.filter(alive);
+    state.lab = state.lab.filter((gorilla) => alive(gorilla) && !cages.isCaged(gorilla));
     for (let index = state.lab.length; index < left; index++) {
       const gorilla = spawnOwnerNpc(player, LAB_GORILLA_ID, LAB_GORILLA_TILES[index]);
       if (gorilla) state.lab.push(gorilla);
@@ -2188,16 +2188,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       play(player, NpcIdentifiers.KEEF, "chapter-iii-defeating-keef");
       return;
     }
-    if (npcId === LAB_GORILLA_ID) {
-      if (stageOf(player) !== STAGE_LAB_ARRIVED) return;
-      const kills = attribute(player, LAB_KILLS_ATTRIBUTE) + 1;
-      player.setAttribute(LAB_KILLS_ATTRIBUTE, kills);
-      if (kills >= LAB_GORILLA_TILES.length) {
-        advance(player, STAGE_LAB_GORILLAS);
-        play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-after-defeating-all-the-tortured-gorillas");
-      }
-      return;
-    }
     if (npcId === STRONGHOLD_GORILLA_ID) {
       if (stageOf(player) !== STAGE_NIEVE_RECRUITED) return;
       const kills = attribute(player, STRONGHOLD_KILLS_ATTRIBUTE) + 1;
@@ -2223,9 +2213,17 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
 
   const DIALOGUE_NPC_TRACKED = new Set([
     NpcIdentifiers.KRUK_3, NpcIdentifiers.KOB_2, NpcIdentifiers.KEEF_2,
-    LAB_GORILLA_ID, STRONGHOLD_GORILLA_ID, GLOUGH_DEMON_ID,
+    STRONGHOLD_GORILLA_ID, GLOUGH_DEMON_ID,
     ...CRASH_TORTURED_IDS, ...CRASH_DEMONIC_IDS,
   ]);
+
+  function handleLabGorillaBeaten(player) {
+    const kills = attribute(player, LAB_KILLS_ATTRIBUTE) + 1;
+    player.setAttribute(LAB_KILLS_ATTRIBUTE, kills);
+    if (kills < LAB_GORILLA_TILES.length) return;
+    advance(player, STAGE_LAB_GORILLAS);
+    play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-after-defeating-all-the-tortured-gorillas");
+  }
 
   function checkCrashSite(player) {
     if (attribute(player, CRASH_TORTURED_ATTRIBUTE) < 2) return;
@@ -2631,6 +2629,9 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       active: player => stageOf(player) === STAGE_NIEVE_RECRUITED,
       inside: inStronghold,
     });
+  cages = require("../monkeymadnessii/Cages.MonkeyMadnessII")(api, {
+    gorillaId: LAB_GORILLA_ID, counts: (player) => stageOf(player) === STAGE_LAB_ARRIVED, beaten: handleLabGorillaBeaten,
+  });
   cave = require("../monkeymadnessii/Cave.MonkeyMadnessII").attach(api, {
     active: player => stageOf(player) === STAGE_CRASH_ENTERED,
     progress: player => ({ tortured: attribute(player, CRASH_TORTURED_ATTRIBUTE), demonic: attribute(player, CRASH_DEMONIC_ATTRIBUTE) }),

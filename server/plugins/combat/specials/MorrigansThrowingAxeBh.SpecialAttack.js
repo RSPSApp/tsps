@@ -22,7 +22,8 @@ function buildMorrigansThrowingAxeBhSpecialAttack(api) {
       CombatSpecial.drain(character, DRAIN);
       super.start(character, target);
       character.performAnimation(SPECIAL_ANIMATION);
-      character.performGraphic(SPECIAL_VFX);
+      // In the launch graphic's slot, whose place it takes. Ours: no recording read shows this one's slot.
+      character.performGraphicInSlot(1, SPECIAL_VFX);
     }
 
     handleAfterHitEffects(hit) {

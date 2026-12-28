@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-28, branch fix/varrock-chemist-desk: searching the Varrock chemist's study desk (fai_varrock_chemisty_desk 2714 at 3194,3404) sends the game message \"Old fragments of formulae for mysterious compounds.\" (rsprox 3219 tick 4948). Before, the desk had no Search answer. The search is a fallback behind The Feud's own Study desk handler, which still answers for its desk (6275) first. Verified by server/tests/scenery-search-chemist-desk.test.cjs (2/2) and server/tests/scenery-search-books.test.cjs + server/tests/scenery-search.test.cjs (31/31). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/ScenerySearch.plugin.js",
+    "server/tests/scenery-search-chemist-desk.test.cjs"
+  ]
+}

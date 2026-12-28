@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Guardians of the Rift",
+  "note": "2026-12-28, fix/rift-robes-bonus: The robes gave bonus runes at the ordinary altars but none for guardian essence crafted during the minigame. They now give the same bonus there: 10% for each piece, 60% for the full set, with no extra experience or stones. Source: the Wiki's Raiments of the Eye page. Verified by `guardians-of-the-rift`, `abyssal-lantern` and `runecrafting-raiments` test files: 109 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/guardiansoftherift/Altars.GuardiansOfTheRift.js",
+    "docs/runecrafting.md",
+    "server/tests/guardians-of-the-rift.test.cjs"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "item": "Weapons & equipment/Dwarf multicannon",
+  "note": "2026-12-28, branch fix/dwarf-cannon-buff-timer: Setting up, a break and a repair start the buff bar's decay timer (buff_bar_start with structs 341 and 342), as recorded in rsprox 241/911556 and at every part in five other recordings from rev 241 and 243. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/dwarfcannon/Common.DwarfCannon.js",
+    "server/plugins/items/dwarfcannon/Data.DwarfCannon.js",
+    "server/plugins/items/dwarfcannon/Decay.DwarfCannon.js",
+    "server/plugins/items/dwarfcannon/Setup.DwarfCannon.js",
+    "server/tests/dwarf-cannon.test.cjs"
+  ]
+}

@@ -180,6 +180,7 @@ const BURNERS_ATTRIBUTE = "quest.beneath_cursed_sands.burners";
 const RIDDLE_ATTRIBUTE = "quest.beneath_cursed_sands.riddle";
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { playsOwnSong } = require("../QuestScenes");
 const LINES = require("./data/lines.json").lines;
 
 function createCommon(api) {
@@ -347,9 +348,11 @@ function createCommon(api) {
   const message = (player, text) => player.sendMessage(text);
   /**
    * A scripted track (the scenes' and the fights', e.g. Thrall of the Devourer at t3648, t5092 and t8746): sent, and
-   * the session's current track, so a jingle resumes it.
+   * the session's current track, so a jingle resumes it. In Area mode only (ours): in Single and Shuffle nothing would
+   * bring the player's own song back.
    */
   function song(player, id) {
+    if (playsOwnSong(api, player)) return;
     player.getSession?.()?.setCurrentMusicTrack?.(id);
     player.getPacketSender().sendSong(id);
   }

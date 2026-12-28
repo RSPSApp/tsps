@@ -1458,7 +1458,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const stage = quest.getStage(player);
     // 14281 stands only in the Moon Chamber, and only at stage 55.
     if (stage === STAGE_CAVERN && npcId === MOON_PUZZLE_ITZLA_ID) {
-      play(player, npcId, MOON_CHAMBER_TALK);
+      play(player, npcId, MOON_CHAMBER_TALK, moonChamberSteps(player));
       return true;
     }
     if (stage === STAGE_CAVERN && inSunRoom(player)) {
@@ -1513,6 +1513,23 @@ module.exports = function registerTheFinalDawnQuest(api) {
    */
   function heardSunIntro(player) {
     return hasBit(player, BIT_SUN_INTRO) || (Number(player.getAttribute(SUN_ATTRIBUTE)) || 0) > 0;
+  }
+
+  /**
+   * The Moon Chamber talk with its first-time or spoken-before lines picked as it starts. The Wiki has them as sibling
+   * conditions that each jump on to the shared tail, and the runtime judges the next sibling after a jump: the
+   * first-time branch's last line sets the bit, so judged then, the spoken-before lines would follow it in one talk.
+   */
+  function moonChamberSteps(player) {
+    const first = !hasBit(player, BIT_MOON_INTRO);
+    const pick = (steps) => steps.flatMap((step) => {
+      if (step.type !== "condition") return [step];
+      if (step.id === COND_MOON_FIRST || step.id === COND_MOON_SPOKEN) {
+        return (step.id === COND_MOON_FIRST) === first ? step.steps.filter((inner) => inner.type !== "jump") : [];
+      }
+      return [{ ...step, steps: pick(step.steps ?? []) }];
+    });
+    return pick;
   }
 
   /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
@@ -3843,8 +3860,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stepId === COND_SUN_FIRST) return sun === 0;
       if (stepId === COND_SUN_PROGRESS) return sun > 0;
       if (stepId === COND_MOON_NOT_MOVED) return moon === 0;
-      if (stepId === COND_MOON_FIRST) return !hasBit(player, BIT_MOON_INTRO);
-      if (stepId === COND_MOON_SPOKEN) return hasBit(player, BIT_MOON_INTRO);
       if (stepId === COND_MOON_MOVED_NO_KINDLING) return false;
       if (stepId === COND_MOON_KINDLING) return moon > 0;
       if (stepId === COND_SUN_NO_ESSENCE) return !held(player, KUHU_ESSENCE_ITEM);

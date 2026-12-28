@@ -305,7 +305,7 @@ test("a rolled snake stuns the Tar Bubbles it passes, on the recorded ticks", as
     return sent;
   };
   // 708 tick 3150's roll: two on one roll, 5 and 13 ticks after it. Live had bubbles at 3680, 3745, but at 3676, 3744
-  // an emerged Tar Monster (7804, not built): bubbles stand in for it. The third, ours, lies two squares off the path.
+  // an emerged Tar Monster (7804): bubbles stand in for it here, and tar-monster.test.cjs rolls at one. The third, ours, lies two squares off the path.
   const east = actor(t, [3672, 3744]), sent = flags(east);
   const row = [tar(t, 3676, 3744), tar(t, 3680, 3745), tar(t, 3676, 3746)];
   const rises = animationsOf(t, row);

@@ -36,8 +36,8 @@
  * tick 2N - 1 and catches a monster whose own (south-west) tile is within one square: five recorded stuns, 1, 5, 7, 9
  * and 13 ticks after the roll, all fit. Whom it catches is settled at the roll: the player's flag for it
  * (fossil_activity_stuntarmonster) is sent then, and bubbles that moved on meanwhile were still stunned (708 2470).
- * Not built: the Tar Monster coming out of its bubbles (7804), so neither is its own stun (animation 7679, spotanim 80
- * at height 150, area sound 2727).
+ * One already out of its bubbles (7804, TarMonster.plugin.js) does not rise at the roll; its stun shows animation 7679, the
+ * stunned spotanim at height 150 and area sound 2727 (708 3155, 709 91, 710 435).
  */
 
 const SNAKE_NAME = "Hoop Snake";
@@ -61,6 +61,12 @@ const TAR_STUN_TICKS = 22;
 const TAR_RISE_ANIMATION = 7675; // fossil_npc_lavabeast_spawn
 const TAR_SINK_ANIMATION = 7676; // fossil_npc_lavabeast_despawn
 const TAR_SINK_LEAD = 2;
+const TAR_STUN_ANIMATION = 7679; // fossil_npc_lavabeast_defend
+const TAR_STUN_HEIGHT = 150;
+const TAR_STUN_SOUND = 2727;
+const TAR_STUN_SOUND_RANGE = 10;
+/** Tells TarMonster.plugin.js to let go of a monster that is out, or rising. */
+const TAR_STUNNED_EVENT = "tar-monster:stunned";
 const CLIENT_CYCLES_PER_TICK = 30;
 const TAR_ATTRIBUTE = "hoop-snake:stunned-tar-monster";
 const TAR_VARBIT = "fossil_activity_stuntarmonster";
@@ -72,14 +78,16 @@ const MISS_MESSAGE = "The movement of the snake causes you to miss.";
 const RELEASE_MESSAGE = "You let the snake go.";
 const ROLL_QUESTION = "Roll the hoop snake forward?";
 
+let api = null;
 let core = null;
 /** Snakes that are stunned or picked up, with the movement block they had before. */
 const held = new WeakMap();
 /** Tar Bubbles a snake has stunned. */
 const stunnedTar = new WeakSet();
 
-function initialize(api) {
-  core = api.core;
+function initialize(pluginApi) {
+  api = pluginApi;
+  core = pluginApi.core;
 }
 
 function usesBluntAttack(player) {
@@ -177,12 +185,13 @@ function showTarFlag(player) {
   player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(TAR_VARBIT), 1);
 }
 
-/** Every Tar Bubbles along the roll rises with it, and is stunned as the snake gets to it. */
+/** Every Tar Bubbles along the roll rises with it, and is stunned as the snake gets to it; so is a Tar Monster that is out. */
 function stunTarOnTheWay(player) {
   const area = player.getPrivateArea?.() ?? null;
+  const { TAR_BUBBLES, TAR_MONSTER } = core.NpcIdentifiers;
   const bubbles = [];
   core.World.getNpcs().forEach((npc) => {
-    if (npc?.getId() === core.NpcIdentifiers.TAR_BUBBLES && (npc.getPrivateArea?.() ?? null) === area) bubbles.push(npc);
+    if ([TAR_BUBBLES, TAR_MONSTER].includes(npc?.getId()) && (npc.getPrivateArea?.() ?? null) === area) bubbles.push(npc);
   });
   let any = false;
   for (const npc of bubbles) {
@@ -197,7 +206,7 @@ function stunTarOnTheWay(player) {
     if (!first) continue;
     core.TaskManager.submit(new core.CountdownTask(npc, 2 * first - 1, () => stunTar(npc)));
     any = true;
-    npc.performAnimation(new core.Animation(TAR_RISE_ANIMATION, last * CLIENT_CYCLES_PER_TICK));
+    if (npc.getId() === TAR_BUBBLES) npc.performAnimation(new core.Animation(TAR_RISE_ANIMATION, last * CLIENT_CYCLES_PER_TICK));
   }
   if (!any || player.getAttribute(TAR_ATTRIBUTE) === true) return;
   player.setAttribute(TAR_ATTRIBUTE, true);
@@ -205,8 +214,14 @@ function stunTarOnTheWay(player) {
 }
 
 function stunTar(npc) {
-  if (!npc.isRegistered() || stunnedTar.has(npc)) return;
+  if (!npc.isRegistered() || npc.getHitpoints() <= 0 || stunnedTar.has(npc)) return;
   stunnedTar.add(npc);
+  if (npc.getId() === core.NpcIdentifiers.TAR_MONSTER) {
+    npc.performAnimation(new core.Animation(TAR_STUN_ANIMATION));
+    npc.performGraphic(core.Graphic.atHeight(STUNNED_GRAPHIC, TAR_STUN_HEIGHT));
+    core.Sounds.playAreaSoundAt(npc, new core.Sound(TAR_STUN_SOUND, 1, 0, 0), TAR_STUN_SOUND_RANGE);
+  }
+  api.emitCustomEvent(TAR_STUNNED_EVENT, { npc });
   const queue = npc.getMovementQueue();
   const blocked = queue.isMovementBlocked();
   queue.reset();
@@ -267,5 +282,5 @@ module.exports = {
     });
     api.onItemAction(ITEM_NAME, { Roll: askToRoll, Release: releaseSnake });
   },
-  _test: { STUN_CHANCE, STUN_TICKS, RESPAWN_TICKS, rollTarget },
+  _test: { STUN_CHANCE, STUN_TICKS, RESPAWN_TICKS, rollTarget, stunTar },
 };

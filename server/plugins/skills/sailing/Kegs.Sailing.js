@@ -15,8 +15,8 @@
  * Ours: the Check text of the kraken ink stout, perildance bitter and trawler's trust kegs (live's
  * wording for the other two, with Charles's effect lines); the lines for too few ales, for Fill
  * without them and for emptying (none recorded). Kraken ink stout shortens the ocean encounter
- * timer (ClueTurtle.Sailing.js); trawler's trust's extra fish do nothing: there is no deep sea
- * trawling yet.
+ * timer (ClueTurtle.Sailing.js) and trawler's trust gives a trawled catch one more fish now and then
+ * (trawling/Catch.Trawling.js).
  */
 const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
 const { BoatManager } = require("../../../src/main/typescript/elvarg/game/content/sailing/BoatManager");

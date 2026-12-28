@@ -49,6 +49,7 @@ const api = {
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerProcess() {},
   onNpcInteraction() {},
+  onNpcDialogueCondition() {},
   onCustomEvent() {},
   emitCustomEvent: (name, payload) => hooks.answers[name]?.(payload),
   onItemOnObject: (item, object, handler, filter) => hooks.itemOnObject.push({ item, object, handler, filter }),

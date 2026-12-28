@@ -19,13 +19,13 @@ test('the asylum is copied on every plane: its upper floor is not left out',t=>{
   }
   assert.ok(upper>0,'the upper floor brings its locs');
 });
-test('postquest heavy door reaches asylum gates without replaying the quest prison',t=>{
+test('postquest heavy door reaches the asylum without replaying the quest prison',t=>{
   const h=H.harness(t);const event={player:h.p,objectId:49513,location:{x:2926,y:10354,z:0},handled:false};
   h.p.setLocation(new h.core.Location(2925,10354,0));
   h.interact(event);assert.equal(event.handled,false);
   h.api.onCustomEvent('quest:is-complete',e=>{e.complete=true;});
   h.interact(event);assert.equal(event.handled,true);
-  assert.equal(h.p.getLocation().getX(),3039);assert.equal(h.p.getLocation().getY(),6432);
+  assert.equal(h.p.getLocation().getX(),3039);assert.equal(h.p.getLocation().getY(),6417,'beside the stairs, as rsprox 3285 (revision 234, a Grid Master world) lands');
   assert.equal(h.session,null);
 });
 test('actual object-hook coordinate payload opens the gate and dispatches preparation actions',t=>{
@@ -151,6 +151,7 @@ test('kill time runs from waking to the kill count message and adds to the exist
   h.step(4);s.fight.won(h.p); // counted by event: the death itself adds nothing
   assert.equal(h.p.getAttribute(h.C.KILLS),42);
   assert.equal(h.p.getAttribute(h.C.BEST),7);
+  assert.deepEqual(h.messages.filter(line=>/kill count is/.test(line)),['Your Duke Sucellus kill count is: <col=ff0000>42</col>.']); // rsprox 227/00091 tick 11014
   assert.ok(h.messages.includes('Fight duration: <col=ff0000>0:04.20</col> (new personal best)'));
 });
 test('actual NPC death task records once and respawns an asleep encounter',t=>{

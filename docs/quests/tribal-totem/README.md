@@ -21,6 +21,8 @@ lock, the trap, the chest and the hand-in. Not checked on a rendered client.
 
 Newest first.
 
+- **fixed** The totem on the completion scroll was sent without live's zoom. Seven rsprox.com recordings (normal worlds) send it at 400, placed at 78,128: `2276f7ac90cb4a36a739db56c2701ce4` t795, `b3ad9e0e3b004712aa75126a9c0300e8` t837, `5aa13e264b3e400e8ed3e20e2c9578d6` t910, `1b8a7d5f18914ed68a72fe7275a0ca5c` t6123, `b2614bb21a4d4a9c917e44aaf5e3671b` t16586, `76224f498a3f477ba7cd59ff7be580f8` t14440, `c5ebcfaaf93d46f9bb935590bfaf8742` t16652.
+- **fixed** Opening the chest always waited a tick between the message and the lid. On live (rsprox.com, normal worlds) only a player who has just walked up waits: `1b8a7d5f18914ed68a72fe7275a0ca5c` t5988-5991, `b2614bb21a4d4a9c917e44aaf5e3671b` t16451-16454, `76224f498a3f477ba7cd59ff7be580f8` t14293-14296, `c5ebcfaaf93d46f9bb935590bfaf8742` t16505-16508, `5aa13e264b3e400e8ed3e20e2c9578d6` t793-796. One already there opens it at once: `2276f7ac90cb4a36a739db56c2701ce4` t681-684, `b3ad9e0e3b004712aa75126a9c0300e8` t721-724.
 - **fixed** A death during the teleport cast moved the dying player into the mansion and released the death's movement hold. Found in review of [#7086](https://github.com/RSPSApp/tsps/pull/7086).
 - **fixed** The front door opened from outside: the lock let anyone on the door's own tile (2635,3321) through, though the wall is its north edge.
 - **fixed** The completion scroll showed a swordfish and played the default jingle; live shows the totem and plays jingle 154.

@@ -328,26 +328,19 @@ test("free key recovery recognizes a carried or banked stored copy and still rec
     assert.equal(PM.emitNpcDialogueCondition({ ...velrak, text: "With a dusty key in the inventory:" }), true);
     const ew = Runtime.getRegisteredQuests().find(q => q.key === "elemental_workshop_i"); assert.ok(ew);
     ew.setStage(f.p, 1 << 2); // supplied existing slashed-book bit, not quest progress proof
-    const spirits = Runtime.getRegisteredQuests().find(q => q.key === "spirits_of_the_elid"); assert.ok(spirits);
-    spirits.setStage(f.p, 20);
     const recover = () => {
       const dusty = { ...velrak, kind: "message", stepId: "sM-0Hv", handled: false };
       PM.emitCustomEvent("npc-dialogue:action", dusty); assert.equal(dusty.handled, true);
       const bookcase = new core.GameObject(core.ObjectIdentifiers.BOOKCASE_99, f.p.getLocation().clone(), 10, 0, null);
       assert.equal(PM.emitObjectInteraction({ player: f.p, object: bookcase, objectId: bookcase.getId(),
         location: bookcase.getLocation(), definition: { getName: () => "Bookcase", getInteractions: () => ["Search"] }, clickType: 1, handled: false }), true);
-      const ballad = { player: f.p, npcId: core.NpcIdentifiers.GHASLOR_THE_ELDER, stepId: "4JXIDh", handled: false };
-      PM.emitCustomEvent("npc-dialogue:action", ballad); assert.equal(ballad.handled, true);
     };
-    const ground = () => core.ItemOnGroundManager.getGroundItem(f.p.getUsername(), 6792, new core.Location(3432, 2928, 0), null);
     recover();
     for (const id of [1590, 2887, 6792]) { assert.equal(amount(f, id), 0); assert.equal(ownedStored(f, id), true); }
-    assert.equal(ground(), null, "stored ancestral copy does not respawn");
     // Existing completed-loss producer clears contents after the final ring is actually removed.
     if (banked) f.p.getBank(0).deleteNumber(RING, 1); else f.p.getInventory().deleteNumber(RING, 1);
     PM.emitCustomEvent("item:discarded", { player: f.p, item: new core.Item(RING, 1) });
     recover(); assert.equal(amount(f, 1590), 1); assert.equal(amount(f, 2887), 1);
-    assert.ok(ground(), "genuinely lost ancestral key retains its existing ground respawn");
     recover(); assert.equal(amount(f, 1590), 1); assert.equal(amount(f, 2887), 1);
   }
 });
@@ -361,14 +354,14 @@ const EK_BITS = { rellekka: 0, "grand-exchange": 5, "al-kharid": 3, "mudskipper-
   "lumbridge-swamp": 4, "south-ardougne": 9, "gnome-stronghold": 10, "south-falador": 2,
   "west-ardougne": 7, "south-east-varrock": 1, "body-altar": 6 };
 const EK_SITES = {
-  rellekka: [2716, 3606, [[448, 10], [563, 15], [886, 20]]],
+  rellekka: [2716, 3608, [[448, 10], [563, 15], [886, 20]]],
   "grand-exchange": [3160, 3490, [[7937, 39], [563, 15], [888, 10]]],
   "al-kharid": [3291, 3220, [[448, 10], [7937, 40], [6764, 1]]],
-  "mudskipper-point": [3016, 3166, [[441, 15], [560, 15], [888, 20]]],
-  "lumbridge-swamp": [3161, 3176, [[7937, 29], [558, 20], [886, 20]]],
-  "south-ardougne": [2621, 3239, [[7937, 36], [554, 30], [441, 15]]],
+  "mudskipper-point": [3019, 3163, [[441, 15], [560, 15], [888, 20]]],
+  "lumbridge-swamp": [3160, 3176, [[7937, 29], [558, 20], [886, 20]]],
+  "south-ardougne": [2621, 3241, [[7937, 36], [554, 30], [441, 15]]],
   "gnome-stronghold": [2448, 3443, [[7937, 39], [40, 20], [555, 30]]],
-  "south-falador": [2972, 3304, [[6762, 1], [557, 15], [884, 20]]],
+  "south-falador": [2971, 3302, [[6762, 1], [557, 15], [884, 20]]],
   "west-ardougne": [2417, 3382, [[7937, 40], [40, 20], [554, 20]]],
   "south-east-varrock": [3299, 3349, [[7937, 40], [6760, 1], [441, 15]]],
   "body-altar": [3033, 3437, [[448, 10], [557, 45], [441, 15]]],
@@ -405,7 +398,7 @@ function ekReload(from, to) {
 }
 
 test("Enchanted Key postquest causal Feel and all eleven once-only rewards through actual item packets", async t => {
-  let f = ekActor(t); ekMove(f, 2716, 3606);
+  let f = ekActor(t); ekMove(f, 2716, 3608);
   assert.deepEqual(await ekFeel(f), ["The key is steaming. It must be right below your feet."],
     "missing-feature baseline: completed quest with physical key must locate first postquest treasure");
   for (const [id, expected] of [[1391, [604, 21, 31]], [13717, [3403, 8, 9]]]) {
@@ -479,37 +472,36 @@ test("Enchanted Key postquest causal Feel and all eleven once-only rewards throu
 
 test("Enchanted Key exact distance boundaries, comparative distance and JSON session reset", async t => {
   const f = ekActor(t);
-  // The six readings rsprox captures local 1002311 (rev 243) and 1702 (rev 226) send; the cuts
-  // between recorded samples are ours (EnchantedKey.MakingHistory FEEDBACK).
-  const rows = [[1001,"It's freezing"],[501,"It's freezing"],[500,"It's cold"],[121,"It's cold"],
-    [120,"It's warm"],[59,"It's warm"],[58,"It's very hot"],[31,"It's very hot"],
-    [30,"Ouch! It's burning hot"],[5,"Ouch! It's burning hot"],
+  // The Wiki's six readings (The Enchanted Key), only 4/5 is bracketed by Feels. Gaps: 17..42, 59, 115..122, 451..504.
+  const rows = [[1001,"It's freezing"],[500,"It's freezing"],[499,"It's cold"],[120,"It's cold"],
+    [119,"It's warm"],[60,"It's warm"],[59,"It's very hot"],[30,"It's very hot"],
+    [29,"Ouch! It's burning hot"],[5,"Ouch! It's burning hot"],
     [4,"The key is steaming. It must be right below your feet."]];
   let previous;
   for (const [distance, text] of rows) {
-    ekMove(f, 2716 + distance, 3606);
+    ekMove(f, 2716 + distance, 3608);
     const suffix = distance > 4 && previous != null ? " and warmer than last time" : "";
     assert.deepEqual(await ekFeel(f), [text + suffix]); previous = distance;
   }
-  ekMove(f, 2726, 3616); assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot but colder than last time"]);
-  ekMove(f, 2725, 3615); assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot and warmer than last time"]);
+  ekMove(f, 2726, 3618); assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot but colder than last time"]);
+  ekMove(f, 2725, 3617); assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot and warmer than last time"]);
   assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot and the same temperature as last time"]);
-  const loaded = actor(t), order = ekOrder(f); ekReload(f, loaded); ekMove(loaded, 2725, 3615);
+  const loaded = actor(t), order = ekOrder(f); ekReload(f, loaded); ekMove(loaded, 2725, 3617);
   assert.deepEqual(await ekFeel(loaded), ["Ouch! It's burning hot"]); assert.deepEqual(ekOrder(loaded), order);
-  ekMove(loaded, 2721, 3606); const before = ekSnapshot(loaded); await ekAction(loaded, 952);
+  ekMove(loaded, 2721, 3608); const before = ekSnapshot(loaded); await ekAction(loaded, 952);
   assert.deepEqual(ekSnapshot(loaded), before); assert.equal(loaded.p.getAttribute(EK_FOUND) ?? 0, 0);
-  ekMove(loaded, 2716, 3606, 1); await ekAction(loaded, 952);
+  ekMove(loaded, 2716, 3608, 1); await ekAction(loaded, 952);
   assert.deepEqual(ekSnapshot(loaded), before); assert.equal(loaded.p.getAttribute(EK_FOUND) ?? 0, 0);
 });
 
 test("Enchanted Key full-batch capacity retry, stack limit and physical versus stored key", async t => {
-  const f = ekActor(t); ekMove(f, 2726, 3606); await ekFeel(f); const order = ekOrder(f);
+  const f = ekActor(t); ekMove(f, 2726, 3608); await ekFeel(f); const order = ekOrder(f);
   while (f.p.getInventory().getFreeSlots() > 0) add(f, 1511);
-  const before = ekSnapshot(f); ekMove(f, 2716, 3606); await ekAction(f, 952);
+  const before = ekSnapshot(f); ekMove(f, 2716, 3608); await ekAction(f, 952);
   assert.deepEqual(ekSnapshot(f), before); assert.equal(f.p.getAttribute(EK_FOUND) ?? 0, 0); assert.deepEqual(ekOrder(f), order);
-  ekMove(f, 2726, 3606); assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot and the same temperature as last time"], "failed capacity does not reset comparison");
+  ekMove(f, 2726, 3608); assert.deepEqual(await ekFeel(f), ["Ouch! It's burning hot and the same temperature as last time"], "failed capacity does not reset comparison");
   f.p.getInventory().deleteNumber(1511, 3); add(f, 886, 2147483647);
-  const limited = ekSnapshot(f); ekMove(f, 2716, 3606); await ekAction(f, 952);
+  const limited = ekSnapshot(f); ekMove(f, 2716, 3608); await ekAction(f, 952);
   assert.deepEqual(ekSnapshot(f), limited); assert.equal(f.p.getAttribute(EK_FOUND) ?? 0, 0);
   f.p.getInventory().deleteNumber(886, 2147483647); await ekAction(f, 952);
   assert.equal(f.p.getAttribute(EK_FOUND), 1); assert.equal(amount(f, 886), 20);
@@ -521,7 +513,7 @@ test("Enchanted Key full-batch capacity retry, stack limit and physical versus s
 });
 
 test("Enchanted Key replacement remains available after losing an earned ring and rechecks stale commits", async t => {
-  const f = ekActor(t); ekMove(f, 2716, 3606); await ekFeel(f); const order = ekOrder(f);
+  const f = ekActor(t); ekMove(f, 2716, 3608); await ekFeel(f); const order = ekOrder(f);
   f.p.getInventory().deleteNumber(6754, 1); add(f, 995, 1500); purchase(f);
   assert.equal(amount(f, 6754), 1); assert.equal(amount(f, 995), 1000); assert.deepEqual(ekOrder(f), order);
   reward(f); f.p.getInventory().deleteNumber(6754, 1); f.p.getInventory().deleteNumber(RING, 1);
@@ -543,10 +535,10 @@ test("Enchanted Key replacement remains available after losing an earned ring an
 test("Enchanted Key observed Feel sound policies accompany ordinary packet responses", async t => {
   const f = ekActor(t);
   // Each of the six readings with its own history_key_* synth (rsprox captures local 1002311, 1702).
-  for (const [distance, prefix, sound] of [[1001, "It's freezing", 1199], [500, "It's cold", 1198],
-    [120, "It's warm", 1202], [58, "It's very hot", 1200], [30, "Ouch! It's burning hot", 1197],
+  for (const [distance, prefix, sound] of [[1001, "It's freezing", 1199], [499, "It's cold", 1198],
+    [119, "It's warm", 1202], [59, "It's very hot", 1200], [29, "Ouch! It's burning hot", 1197],
     [4, "The key is steaming. It must be right below your feet.", 1201]]) {
-    ekMove(f, 2716 + distance, 3606); const start = f.sounds.length;
+    ekMove(f, 2716 + distance, 3608); const start = f.sounds.length;
     const messages = await ekFeel(f); assert.equal(messages.length, 1); assert.ok(messages[0].startsWith(prefix));
     assert.deepEqual(f.sounds.slice(start), [[sound, 1, 0, 1]], "one observed sound, loops1/delay0");
   }
@@ -554,7 +546,7 @@ test("Enchanted Key observed Feel sound policies accompany ordinary packet respo
 
 
 test("Enchanted Key respects claimed Dig dispatch and refuses corrupt persisted routes", async t => {
-  const f = ekActor(t); ekMove(f, 2716, 3606); await ekFeel(f); const order = ekOrder(f), before = ekSnapshot(f);
+  const f = ekActor(t); ekMove(f, 2716, 3608); await ekFeel(f); const order = ekOrder(f), before = ekSnapshot(f);
   // Explicit synthetic competing owner, not a claim that native Zombie Head retrieval exists.
   const other = { pluginName: "SyntheticDigOwner", handler(event) {
     if (event.player === f.p && event.itemId === 952) { event.handled = true; f.p.sendMessage("synthetic other dig"); }

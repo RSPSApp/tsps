@@ -456,3 +456,36 @@ test("the last player out resets it even when it was fighting nobody; a drained 
   assert.equal(npc.getDefenceBonus(MAGIC_DEFENCE_BONUS), before - 100, "the drained bonus is not a level, so it stays");
   cave.leave(npc, false);
 });
+
+test("Demonic Pacts: walking into the cave gives a private one with its own rabbit; others share", (t) => {
+  const spawned = [];
+  const real = api.spawnNpc;
+  api.spawnNpc = ({ x, y, z }) => {
+    const npc = core.NPC.create(RABBIT, at([x, y, z]));
+    spawned.push(npc);
+    return npc;
+  };
+  const league = (event) => { event.instanced = event.player.getUsername() === "pact"; };
+  (hooks["prif-rabbit:instanced"] ??= []).push(league);
+  t.after(() => { api.spawnNpc = real; delete hooks["prif-rabbit:instanced"]; });
+
+  const normal = player("normal", 31);
+  cave.enter(normal);
+  normal.setArea(cave);
+  cave.process(normal);
+  assert.equal(spawned.length, 0);
+  assert.ok(!normal.getPrivateArea());
+
+  const pact = player("pact", 32);
+  cave.enter(pact);
+  pact.setArea(cave);
+  cave.process(pact);
+  const own = pact.getPrivateArea();
+  assert.ok(own && own !== cave);
+  assert.equal(spawned.length, 1);
+  assert.equal(spawned[0].getPrivateArea(), own);
+  assert.deepEqual([spawned[0].getLocation().getX(), spawned[0].getLocation().getY()], SPAWN);
+  assert.ok(!cave.hasMember(pact), "left the shared cave");
+  cave.process(pact);
+  assert.equal(spawned.length, 1, "once");
+});

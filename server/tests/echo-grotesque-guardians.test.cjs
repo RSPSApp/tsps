@@ -63,7 +63,7 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
     setFaceAngle: (angle) => { npc.faceAngle = angle; },
     setFace: (direction) => { npc.spawnFace = direction; },
     setMobileInteraction: (mobile) => { npc.interacting = mobile; },
-    setHitpointsLocked: () => {},
+    setTakesNoDamage: () => {},
     getCombat: () => ({ reset: () => {} }),
     getMovementQueue: () => ({ setBlockMovement: () => {} }),
     isRegistered: () => true,
@@ -328,6 +328,7 @@ test('phase 2 on the hit that takes Dusk below a third (recorded): he leaps sout
   assert.equal(dusk.anims.at(-1), ids.seqs.special);
   assert.deepEqual(player.said, ['Arghhh!']);
   assert.equal(tasks.length > 0, true, 'the fling is a forced movement');
+  assert.equal(player.forced.getDirection(), 2, 'live sends angle 0 (south), which is direction 2');
   ticks(fight, player, 2);
   assert.deepEqual(player.locAnims.at(-1), [roof.bell, ids.seqs.bell], 'the bell swings');
   // His next attack 11 ticks after the leap: beside his new south side, the cone and the flames toward the player.
@@ -499,8 +500,10 @@ test("every style hurts Dusk (Echo) and Definitely Not Dusk; plain melee can't r
   for (const [npc, type, lands] of [[dusk, CombatType.MELEE, true], [dusk, CombatType.MAGIC, true], [dusk, CombatType.RANGED, true],
     [dawn, CombatType.MELEE, false], [dawn, CombatType.RANGED, true], [dnd, CombatType.MELEE, true], [dnd, CombatType.MAGIC, true]]) {
     const h = hit(type);
+    const event = { npc, hit: h, combatType: type, attacker, immune: false };
+    Roof.guardianImmune(event);
     Roof.guardianHit({ npc, hit: h });
-    assert.equal(h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
+    assert.equal(event.immune ? 0 : h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
   }
 });
 

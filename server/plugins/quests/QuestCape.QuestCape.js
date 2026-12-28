@@ -52,17 +52,19 @@ function getRequiredQuestNames() {
   return requiredQuestNames;
 }
 
+/**
+ * Every main quest in the cache is defined here and complete. A quest with no definition keeps the answer
+ * at no until it is built. Registered quests that aren't main quests in the cache (the miniquests) don't count.
+ */
 function allQuestsComplete(player) {
   const required = getRequiredQuestNames();
   if (!required) return false;
-  const registered = QuestRuntime.getRegisteredQuests();
   const byCanonicalName = new Map();
-  for (const quest of registered) {
+  for (const quest of QuestRuntime.getRegisteredQuests()) {
     const name = canonicalQuestName(quest.name);
     if (!name || byCanonicalName.has(name)) return false;
     byCanonicalName.set(name, quest);
   }
-  if (byCanonicalName.size !== required.length) return false;
   for (const name of required) {
     const quest = byCanonicalName.get(canonicalQuestName(name));
     if (!quest) return false;
@@ -71,6 +73,12 @@ function allQuestsComplete(player) {
     if (request.complete !== true) return false;
   }
   return true;
+}
+
+/** A main quest in the cache, so one the cape needs; a miniquest isn't. */
+function countsTowardsCape(quest) {
+  const name = canonicalQuestName(quest?.name);
+  return (getRequiredQuestNames() ?? []).some((required) => canonicalQuestName(required) === name);
 }
 
 function answerCapeRequirement(request) {
@@ -289,8 +297,9 @@ function removeInvalidCape({ player }) {
   player.getUpdateFlag().flag(pluginApi.core.Flag.APPEARANCE);
 }
 
-function onQuestCompleted({ player }) {
-  if (player && allQuestsComplete(player)) {
+function onQuestCompleted({ player, quest }) {
+  // A miniquest finished after the last quest doesn't earn the cape again.
+  if (player && countsTowardsCape(quest) && allQuestsComplete(player)) {
     player.sendMessage("You have completed every quest. Speak to the Wise Old Man to claim your Quest point cape.");
   }
 }
@@ -316,7 +325,7 @@ module.exports = function attachQuestCape(api) {
 };
 
 module.exports._test = {
-  allQuestsComplete, allDiariesComplete, answerCapeRequirement, canEquip, buyCape, sellCape, ownsCape,
+  allQuestsComplete, allDiariesComplete, countsTowardsCape, onQuestCompleted, answerCapeRequirement, canEquip, buyCape, sellCape, ownsCape,
   filterCapeMenu, answerCapeCondition, handleCapeAction, trimCape, untrimCape, teleport, removeInvalidCape,
-  canonicalQuestName, PURCHASED_ATTRIBUTE,
+  canonicalQuestName, getRequiredQuestNames, PURCHASED_ATTRIBUTE,
 };

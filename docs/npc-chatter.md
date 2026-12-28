@@ -16,6 +16,18 @@ collected, about 1,200 NPCs in all, then narrowed to the lines an NPC says unpro
   (71-233); GE experts about 295 (208-390); town criers about 39 (21-57); ToB orators 7-8,
   almost fixed.
 - **Some NPCs keep a cycle.** The five GE experts say their five lines in a fixed order.
+- **Some lines need company.** A female duck says "Quack?" with a duckling within 5 tiles. The nearest duckling
+  within 2 tiles answers "Eep!" two ticks later, with area sound 412 (range 5). Counted once with a script over the
+  1,663 recordings of revisions 242 and 243 that show a female duck, from the NPCs in view at the end of each tick:
+  - Beside a duckling (within 5 tiles) her lines were "Quack?" 6,169 times and "Quack!" 4,404 (58%). The plugin uses
+    these as weights, with her own spacing.
+  - With no duckling in view she said "Quack!" 3,457 times and "Quack?" 237 (6%; a recording shows only the NPCs in
+    view, so some of these had a duckling out of view). The plugin gives her the male duck's line and spacing then.
+  - 6,050 of the 6,169 "Quack?" lines beside a duckling (98%) were answered by a duckling exactly 2 ticks later, from
+    1 tile away in 87% and within 2 tiles in 99%.
+
+  `companions` in `plugins/npcs/data/npc-chatter.json` holds this. Ducklings do not follow their mother here, as they
+  do in live.
 - **Lines come with an animation or a sound.** A duck's quack plays area sound 413 (range 5),
   a sheep's 2053, a cow's or calf's 3044 (range 10) with animation 5854. The animation and sound
   together are the line's gesture, copied when it comes with 80% of the line's sightings.
@@ -95,8 +107,9 @@ ids of older revisions.
 belong to code that drives them or that only answer a player: bosses, minigames, cutscenes, the
 player-owned house and events, plus NPCs other plugins already make speak. Those are the Viking
 shouters, Sailing's current ducks, the Warriors' Guild's Shanomi and Kamfreena, the Keldagrim
-ticket vendors, the Mort Myre ghasts (Nature Spirit's attack shouts), and the Varlamore wealthy
-citizens, urchins and house owners (Thieving). An NPC whose data comes from its family is
+ticket vendors, the Mort Myre ghasts (Nature Spirit's attack shouts), the Varlamore wealthy
+citizens, urchins and house owners (Thieving), and Pete Kayer, whose own plugin has the fourth of
+his calls, which the data lacks. An NPC whose data comes from its family is
 excluded with any excluded member of that family (the hangman armours, the H.A.M. buyers). Also
 excluded:
 - the Tree Gnome Village chanters, whose "Su tana." / "En tania." belong to the quest's ceremony;
@@ -118,6 +131,12 @@ excluded:
   "Keep the temperature controlled.") stay;
 - town crier banners recorded before the update they announce went live ("Hardcore Worlds open
   November 4th!"). The same revision has the "now live" line.
+
+`shownAs` names the multi-NPCs of the world that say the lines of a form players see. The data is
+keyed by that form, so a multi-NPC without an entry here is silent. Only Sheep Herder's plague
+sheep (6179-6182) are listed so far. It also gives an NPC with too few recordings to be counted
+with its family the family's lines: green goblin soldier 664 (5 recordings, 4 of the 5 lines)
+says what the other green soldiers say.
 
 ## Ours
 

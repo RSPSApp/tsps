@@ -14,6 +14,7 @@
  * Eyatlalli (Wiki): an undamaged Moon armour piece used on her is sacrificed for a 1/50 chance at
  * any of the twelve pieces (no duplicate protection); sulphurous essence gives 50 Runecraft xp each.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Scoreboard = require("./Scoreboard.MoonsOfPeril");
 
@@ -107,9 +108,20 @@ function roll(player, moons) {
 
 // ------------------------------------------------------------------ the chest
 
+/** Before Perilous Moons is complete the chest stays shut (rsprox 1693 tick 3408, quest stage 29). */
+function questComplete(player) {
+  const request = { player, key: "perilous_moons", complete: false };
+  Common.api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
 function claim({ player, objectId, object }) {
   const spec = chest();
   if (objectId !== spec.loc && objectId !== spec.openLoc) return false;
+  if (!questComplete(player)) {
+    Common.core.StatementDialogue.send(player, spec.sealed, true);
+    return true;
+  }
   if (contents(player).length > 0) {
     open(player, object);
     return true;
@@ -121,6 +133,7 @@ function claim({ player, objectId, object }) {
   }
   for (const moon of moons) Common.setDead(player, moon, false);
   count(player);
+  CombatAchievements.chestOpened(player, moons);
   const loot = roll(player, moons);
   const tracked = [];
   for (const entry of loot) {
@@ -260,7 +273,8 @@ function bankFor(player, id) {
 }
 
 function bankAll({ player }) {
-  const { Item } = Common.core;
+  const { Item, Bank } = Common.core;
+  if (!Bank.takesDeliveries(player)) return true;
   const items = contents(player);
   for (const entry of items) {
     const bank = bankFor(player, unnoted(entry.id));

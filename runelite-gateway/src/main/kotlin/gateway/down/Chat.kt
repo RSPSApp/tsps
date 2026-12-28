@@ -32,26 +32,55 @@ class TspsChatMessage(
      * The speaker and text of the MESSAGE_GAME this goes out as. NPC_SAY's name lives in the text on
      * the real wire - "Name|Text" with no name field (live: 9 of 9 npc_say lines); passing the name
      * separately leaves the client to read the whole text as the speaker, and the line shows as
-     * "<text>:" (no pipe to split).
+     * "<text>:" (no pipe to split). A `<lt>`, `<gt>` or `<at>` in a game message, as `::yell` sends, stays:
+     * the client draws it as the character (RuneLite's Text.unescapeJagex reads all three).
      */
     val wireName: String? get() = if (isNpcSay) null else from.ifEmpty { null }
     val wireText: String get() = if (isNpcSay) "$from|$text" else text
 
     private val isNpcSay: Boolean get() = type == NPC_SAY && from.isNotEmpty()
 
-    /** The mod icon tsps puts in front of the name as `<img=N>`, or 0. */
-    val modIcon: Int get() = Regex("""<img=(\d+)>""").find(from)?.groupValues?.get(1)?.toInt()?.plus(1) ?: 0
+    /**
+     * The crown type of the first icon tsps puts in front of the name as `<img=N>` that has one, or 0
+     * for no crown. The client draws the icon of the type itself. A custom rank's sprite has no type.
+     */
+    val modIcon: Int get() = ICON.findAll(from).firstNotNullOfOrNull { CROWN_TYPES[it.groupValues[1].toIntOrNull()] } ?: 0
 
     /**
-     * The text with tsps's `<lt>` and `<gt>` turned back into the brackets typed. PLAYER_INFO chat
-     * carries plain text, which the OSRS client escapes itself as it decodes it.
+     * The text with tsps's `<lt>`, `<gt>` and `<at>` turned back into what was typed. PLAYER_INFO chat
+     * and the private, friends-chat and clan packets carry plain text, which the OSRS client
+     * escapes itself as it decodes it.
      */
-    val plainText: String get() = ESCAPED_BRACKET.replace(text) { if (it.value == "<lt>") "<" else ">" }
+    val plainText: String get() = ESCAPE.replace(text) { ESCAPED.getValue(it.value) }
 
     companion object {
         private const val NO_PLAYER = 0xFFFF
 
-        private val ESCAPED_BRACKET = Regex("<lt>|<gt>")
+        private val ICON = Regex("""<img=(\d+)>""")
+
+        /** Mod icon to crown type: the client's player types, as `client/rs/chat/PlayerType.ts` lists them. */
+        private val CROWN_TYPES =
+            mapOf(
+                0 to 1, // player moderator
+                1 to 2, // Jagex moderator
+                2 to 3, // Ironman
+                3 to 4, // Ultimate Ironman
+                10 to 5, // Hardcore Ironman
+                22 to 6, // league
+                41 to 7, // Group Ironman
+                42 to 8, // Hardcore Group Ironman
+                43 to 9, // Unranked Group Ironman
+                44 to 10,
+                45 to 11,
+                46 to 12,
+                47 to 13,
+                48 to 14,
+                49 to 15,
+                52 to 16,
+            )
+
+        private val ESCAPED = mapOf("<lt>" to "<", "<gt>" to ">", "<at>" to "@")
+        private val ESCAPE = Regex("<lt>|<gt>|<at>")
 
         /** tsps's NPC_SAY chat type (ClientProtocol.NPC_SAY = 116). */
         const val NPC_SAY = 116

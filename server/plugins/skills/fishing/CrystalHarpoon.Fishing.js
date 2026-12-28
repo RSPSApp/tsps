@@ -4,6 +4,8 @@
  * An empty harpoon turns inactive and fishes like a dragon harpoon. Wearing an
  * elven or celestial signet gives a 10% chance to save the charge.
  */
+const BankCharges = require("../../items/BankCharges");
+
 const START_CHARGES = 10000;
 const MAX_CHARGES = 20000;
 const SHARD_CHARGES = 100;
@@ -103,6 +105,12 @@ function addShardCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.CRYSTAL_TOOLS, max: MAX_CHARGES, step: SHARD_CHARGES, materials: [["CRYSTAL_SHARD", 1]],
+  items: ["CRYSTAL_HARPOON"],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, { charges: count }),
+};
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -120,6 +128,7 @@ function attach(pluginApi) {
   api.onItemAction("Crystal harpoon", { Check: checkCharges });
   api.onItemOnItem("Crystal shard", "Crystal harpoon", addShardCharges, { noted: false });
   api.onItemOnItem("Crystal shard", "Crystal harpoon (inactive)", addShardCharges, { noted: false });
+  BankCharges.register(api, BANK_CHARGES);
 }
 
 module.exports = { attach, tryUseCharge, charges, MAX_CHARGES, START_CHARGES };

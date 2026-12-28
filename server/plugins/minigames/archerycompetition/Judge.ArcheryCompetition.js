@@ -131,12 +131,22 @@ function accept(player) {
     ]);
     return;
   }
-  show(player, [
-    ["player", "Sure, I'll give it a go."],
-    ["npc", "Great! That will be 200 coins then please."],
-    ["statement", "You pay the judge and he gives you 10 bronze arrows."],
-  ]);
-  Session.startRound(player);
+  // 1003245 ticks 128-130: the judge's line, then on its continue the chat closes, the arrows and
+  // "You pay the judge and he gives you 10 bronze arrows." (spam) arrive and targetcount goes to 1.
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.PlayerDialogue(0, "Sure, I'll give it a go."));
+  chain.add(new core.NpcDialogue(1, judgeId, "Great! That will be 200 coins then please."));
+  chain.add(new core.ActionDialogue(2, { execute: () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (!Session.startRound(player)) return;
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You pay the judge and he gives you 10 bronze arrows.");
+  } }));
+  player.getDialogueManager().startDialogues(chain);
+}
+
+/** One line from the judge, wherever the player is (1003245: a target click with no bow or the wrong arrows). */
+function say(player, text) {
+  show(player, [["npc", text]]);
 }
 
 function finishing(player, session) {
@@ -155,4 +165,4 @@ module.exports = function registerJudge(pluginApi) {
   api.onNpcInteraction("Competition Judge", { "Talk-to": talkTo });
 };
 
-Object.assign(module.exports, { _test: { init, talkTo, accept } });
+Object.assign(module.exports, { say, finishing, _test: { init, talkTo, accept } });

@@ -169,6 +169,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "./DrawRange";
 import { InteractType } from "./InteractType";
 import { profiler } from "./PerformanceProfiler";
 import { PlayerChatheadFactory } from "./PlayerChatheadFactory";
+import { visibleMapArea } from "./MapAreas";
 import { resolveFogRange } from "./RenderDistancePolicy";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
@@ -664,6 +665,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public cachedObjIds: Set<string> = new Set();
     public cachedNpcIds: Set<number> = new Set();
     public cachedPlayerIds: Set<number> = new Set(); // For player deduplication
+    public cachedWorldEntityIds: Set<number> = new Set();
+    public cachedStackedTileOwners: Map<number, number> = new Map();
+    public cachedClanMemberNames: Set<string> = new Set();
     // OSRS X-ray menu: track sub-tile positions where entities were found
     // Key format: (x << 16) | y where x,y are sub-tile coordinates
     public cachedXRayPositions: Set<number> = new Set();
@@ -878,6 +882,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
             this.getWorldEntityTransformForMap(map);
         this.sceneRaycaster.deckToWorldProvider = (entityIndex, fineX, fineY) =>
             this.projectDeckToWorld(entityIndex, fineX, fineY);
+        this.sceneRaycaster.mapAreaProvider = () => visibleMapArea(this);
         this.sceneRaycaster.fogShapeProvider = () => ({
             fogEnd: this.frameFogEnd, fogHeight: this.frameFogHeight, fogBaseHeight: this.frameFogBaseHeight,
         });
@@ -1518,7 +1523,17 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.widgetsOverlay?.invalidateDefinitionCaches();
     }
 
+    protected override earlySquareInput(mapX: number, mapY: number, level: number): SdMapLoaderInput {
+        this.applyGamemodeWorldLocs();
+        return { ...render.squareInput(this, mapX, mapY), farOnly: false, loadNpcs: this.loadNpcs, minimapLevel: level };
+    }
+
+    protected override getMapDataLoader(): SdMapDataLoader {
+        return this.dataLoader;
+    }
+
     private cancelMapGeometryLoads(): void {
+        this.earlyScene.clear();
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();
         // A build started under the previous geometry settings must not reach the new grid.

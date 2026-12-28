@@ -1,6 +1,7 @@
 /**
  * Starting and leaving. New accounts start with the past-experience screen, as captured (the
- * display name and appearance screens before it are not part of this tutorial); the answer picks
+ * display name and appearance screens before it are DisplayName's and MakeOverMage's; the island
+ * only shows their text); the answer picks
  * the transcripts' "brand new" or "played before" lines later on. The island ends as captured:
  * the Magic Instructor sends you off with the Home Teleport, and arriving in Lumbridge clears
  * your items, gives the starter kit (`TutorialIsland:starterKit` replaces it) and finishes the tutorial. The Gielinor Guide also offers to
@@ -105,29 +106,24 @@ function starterKit() {
   return kit;
 }
 
-/** An Ultimate Ironman can't open the bank (Wiki: Tutorial Island), so overflow is dropped for them. */
-function canUseBank(player) {
-  const query = { player };
-  pluginApi.emitCustomEvent("ironman:mode", query);
-  return query.mode !== "ultimate";
-}
-
 /**
  * Gives the starter kit. What the inventory can't hold goes to the bank, un-noted as the bank
  * holds it. For a player who can't bank it is returned instead, to drop once they have arrived.
  */
 function giveStarterKit(player) {
   const inv = player.getInventory();
-  const banks = canUseBank(player);
+  const banks = T.canUseBank(player);
+  const kit = starterKit();
+  if (!banks) kit.push({ id: core.ItemIdentifiers.COINS, amount: T.takeBankCoins(player) });
   const toDrop = [];
-  for (const { id, amount } of starterKit()) {
+  for (const { id, amount } of kit) {
     const carried = inv.getAddableAmount(new core.Item(id, amount));
     if (carried > 0) inv.adds(id, carried);
     if (carried >= amount) continue;
     if (banks) player.getBank(0).adds(core.ItemDefinition.forId(id).unNote(), amount - carried);
     else toDrop.push({ id, amount: amount - carried });
   }
-  T.giveBankCoins(player);
+  if (banks) T.giveBankCoins(player);
   return toDrop;
 }
 
@@ -158,23 +154,28 @@ function isNearLumbridge(location) {
   return Math.abs(location.getX() - LUMBRIDGE.x) <= 32 && Math.abs(location.getY() - LUMBRIDGE.y) <= 32;
 }
 
+/** Players part-way through the island who logged in somewhere else: they left it on a world without it. */
+const elsewhere = new WeakSet();
+
 /**
  * Ends the tutorial where the player stands (or at the world's spawn when that isn't Lumbridge).
  * "tutorial-island:destination" { player, location, welcome } lets a mode send them elsewhere
  * (a Group Ironman goes to The Node) with its own welcome line. Lumbridge's box points to its
- * guide, so only a player who ends up there sees it.
+ * guide, so only a player who ends up there sees it. One who logged in `elsewhere` stays there, with
+ * what they carry: it isn't the island's.
  */
 function complete(player) {
+  const away = elsewhere.delete(player);
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
-  clearItems(player);
+  if (!away) clearItems(player);
   const toDrop = giveStarterKit(player);
   const destination = { player, location: null, welcome: null };
-  pluginApi.emitCustomEvent("tutorial-island:destination", destination);
+  if (!away) pluginApi.emitCustomEvent("tutorial-island:destination", destination);
   const spawn = core.GameConstants.DEFAULT_LOCATION;
   if (destination.location) {
     const { x, y, z = 0 } = destination.location;
     player.moveTo(new core.Location(x, y, z));
-  } else if (!isNearLumbridge(spawn) || T.atTutorial(player)) player.moveTo(spawn.clone());
+  } else if (!away && (!isNearLumbridge(spawn) || T.atTutorial(player))) player.moveTo(spawn.clone());
   dropStarterItems(player, toDrop);
   T.setProgress(player, STEP.COMPLETED);
   player.getPacketSender().sendVarbit(T.data.varbits.freeStuffCheck, 1);
@@ -195,8 +196,10 @@ function onLogin(event) {
   } else if (!T.isActive(player)) {
     // Done with the island (or from before it existed): the quest list reads the varp.
     player.getPacketSender().sendConfig(T.data.varps.progress, STEP.COMPLETED);
-  } else if (player.getAttribute(SKIP_PENDING_ATTRIBUTE) === true) {
+  } else if (player.getAttribute(SKIP_PENDING_ATTRIBUTE) === true || !T.atTutorial(player)) {
     // Left with the Ironman setup open: the skip was chosen, so finish it, once the gameframe is up.
+    // A player who is off the island already has finished with it too.
+    if (!T.atTutorial(player)) elsewhere.add(player);
     T.later(1, () => {
       if (T.isActive(player)) complete(player);
     });
@@ -229,18 +232,18 @@ function onExperience({ player, action }) {
 
 /**
  * The experience screen can't be closed without an answer: it opens again. It also opens once
- * the character design is confirmed, as captured.
+ * the character design is confirmed, as captured. The display name screen gives way to the
+ * design, whose text replaces "Setting your name".
  */
 function onInterfaceClosed({ player, interfaceId }) {
-  const { experience, appearance } = T.data.interfaces;
-  if (interfaceId === experience || interfaceId === appearance) resumeExperience({ player });
+  const { experience, appearance, displayName } = T.data.interfaces;
+  if ([experience, appearance, displayName].includes(interfaceId)) resumeExperience({ player });
 }
 
 function resumeExperience({ player }) {
   if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
   T.later(1, () => {
-    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === T.data.interfaces.appearance) return;
-    Interface.render(player, STEP.PAST_EXPERIENCE);
+    if (T.progress(player) === STEP.PAST_EXPERIENCE) Interface.render(player, STEP.PAST_EXPERIENCE);
   });
 }
 

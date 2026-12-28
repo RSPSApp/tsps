@@ -52,6 +52,8 @@ function crushOne(player) {
   }
   inventory.deleteNumber(S.obj(DEPOSIT), 1);
   inventory.addItem(output);
+  // The barronite head and the ancient relics are in the collection log (the broken hammer is not: Ramarno's repair is).
+  S.pluginApi().emitCustomEvent("collection-log:obtain", { player, itemId, amount });
   player.getSkillManager().addExperiences(S.core().Skill.SMITHING, 30);
   player.sendMessage("You crush a barronite deposit with your hammer.");
   player.sendMessage(itemId === S.obj("camdozaal_barronite_shard")

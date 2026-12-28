@@ -18,12 +18,14 @@ const NEW_STYLE_VARBIT = 15321;
 
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Skill } = require("../dist/game/model/Skill");
+const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
+const { ItemIds: ItemIdentifiers } = require("../dist/util/IdEnums");
 
 let clickHandler;
 let levelUpAnnounced;
 let claim = () => {};
 SkillGuide.register({
-  core: { CacheDefinitions, Skill },
+  core: { CacheDefinitions, Skill, ItemIdentifiers, ChatTextLayout },
   onInterfaceActionClick(handler) {
     clickHandler = handler;
   },
@@ -42,14 +44,21 @@ before(async () => {
 });
 
 /** A player whose sent packets are recorded; the new-style guide row is on unless `newStyle` is 0. */
-function player(newStyle = 1) {
+function player(newStyle = 1, items = new Map()) {
   const sent = [];
   const sender = new Proxy({}, {
     get: (_, method) => method === "getVarbit"
       ? (id) => (id === NEW_STYLE_VARBIT ? newStyle : 0)
       : (...args) => sent.push([method, ...args]),
   });
-  return { sent, getPacketSender: () => sender };
+  let mounted;
+  return {
+    sent,
+    mount: (group) => { mounted = group; },
+    getPacketSender: () => Object.assign(Object.create(sender), { isSubInterfaceOpen: (group) => group === mounted }),
+    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0 }),
+    sendMessage: (text) => sent.push(["message", text]),
+  };
 }
 
 /** A player whose varbits are kept and whose sends are recorded, at the given levels. */
@@ -113,7 +122,7 @@ test("View guide opens skill_guide_v2 in the floater with the skill's number, as
     assert.equal(click(account, 320, child).handled, true);
     assert.deepEqual(account.sent, [
       ["sendSubInterface", FLOATER_UID, GUIDE, 1],
-      ["sendInterfaceFlagsRange", (GUIDE << 16) | 21, -1, -1, 0],
+      ["sendInterfaceFlagsRange", (GUIDE << 16) | 21, -1, -1, skill === 24 ? 1 << 23 : 0],
       ["sendInterfaceFlagsRange", (GUIDE << 16) | 7, 0, 200, 1 << 1],
       ["sendInterfaceScript", SKILL_GUIDE_V2_INIT, [skill, 0, 0, 0]],
     ]);
@@ -132,12 +141,110 @@ test("with the new-style guide row off, View guide opens the old skill_guide wit
     assert.deepEqual(account.sent, [
       ["sendSubInterface", FLOATER_UID, OLD_GUIDE, 1],
       ["sendInterfaceScript", SKILL_GUIDE_CONTENT_INIT, [skill, 0, 0, 0]],
-      ["sendInterfaceFlagsRange", (OLD_GUIDE << 16) | 32, -1, -1, 0],
+      ["sendInterfaceFlagsRange", (OLD_GUIDE << 16) | 32, -1, -1, skill === 22 ? 1 << 23 : 0],
     ]);
   }
   account.sent.length = 0;
   assert.equal(click(account, OLD_GUIDE, 30, { action: 1 }).handled, true);
   assert.deepEqual(account.sent, [["closeInterface", OLD_GUIDE]]);
+});
+
+test("both Construction guides list materials for the display item sent by script 9345", () => {
+  // Surfaces and Rooms emit their display items, which are different from the build rows.
+  const chair = Buffer.concat([triggerInt(22), triggerInt(8309)]);
+  const parlour = Buffer.concat([triggerInt(22), triggerInt(8395)]);
+  for (const [group, child, newStyle] of [[860, 21, 1], [214, 32, 0]]) {
+    const account = player(newStyle);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, false);
+    click(account, 320, 8);
+    account.mount(group);
+    assert.ok(account.sent.some(([name, uid, , , flags]) => name === "sendInterfaceFlagsRange" && uid === ((group << 16) | child) && flags === 1 << 23));
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, true);
+    assert.match(account.sent.at(-1)[1], /^crude wooden chair: <col=ef1020>2\u00a0x\u00a0plank<\/col>/i);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: parlour }).handled, true);
+    assert.match(account.sent.at(-1)[1], /^parlour: <col=ef1020>1000\u00a0x\u00a0coins<\/col>$/i);
+  }
+});
+
+test("Construction material replies match the rug and armour checks in RSProx 3947, tick 634", () => {
+  const rug = Buffer.from([44, 0xa8, 0x8c, 0x03]);
+  const armour = Buffer.from([44, 0xaa, 0x7e]);
+  for (const [group, child, newStyle] of [[860, 21, 1], [214, 32, 0]]) {
+    const account = player(newStyle);
+    account.mount(group);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: rug }).handled, true);
+    assert.deepEqual(account.sent, [["message", "Trailblazer rug: <col=ef1020>4\u00a0x\u00a0Bolt of cloth</col>, <col=ef1020>1\u00a0x\u00a0Trailblazer rug</col>"]]);
+    account.sent.length = 0;
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: armour }).handled, true);
+    assert.deepEqual(account.sent, [
+      ["message", "Suit of armour: <col=ef1020>2\u00a0x\u00a0Oak plank</col>, <col=ef1020>1\u00a0x\u00a0Mithril platebody</col>, <col=ef1020>1\u00a0x\u00a0Mithril plateskirt</col>, <col=ef1020>1\u00a0x\u00a0Mithril"],
+      ["message", "<col=ef1020>full helm</col>"],
+    ]);
+  }
+});
+
+test("Construction checks distinguish enough carried materials from a short stack", () => {
+  const account = player(1, new Map([[8790, 4], [25096, 0]]));
+  account.mount(GUIDE);
+  assert.equal(click(account, GUIDE, 21, { scriptTrigger: true, argsData: Buffer.from([44, 0xa8, 0x8c, 0x03]) }).handled, true);
+  assert.deepEqual(account.sent, [["message", "Trailblazer rug: 4\u00a0x\u00a0Bolt of cloth, <col=ef1020>1\u00a0x\u00a0Trailblazer rug</col>"]]);
+});
+
+/** What Check materials says for a display item; `request` is the guide script's first int, 23 on the Sailing guide's rows. */
+function materialsOf(itemId, { items, request = 23, group = GUIDE, child = 21 } = {}) {
+  const account = player(1, items);
+  account.mount(group);
+  const { handled } = click(account, group, child, { scriptTrigger: true, argsData: Buffer.concat([triggerInt(request), triggerInt(itemId)]) });
+  assert.equal(handled, account.sent.length > 0);
+  return account.sent.map(([, text]) => text.replaceAll("\u00a0", " "));
+}
+
+const words = (lines) => lines.join(" ").replace(/<[^>]*>/g, "");
+/** Where the cache has changed since the recordings (rev 235); the longer titles move line breaks, so only the words are compared. */
+const CHANGED = new Map([
+  [32208, (text) => text.replace("8 x Steel bar", "6 x Steel bar")],
+  [32166, (text) => text.replaceAll("linen sails", "canvas sails")],
+  [32172, (text) => text.replaceAll("linen sails", "canvas sails")],
+  [32195, (text) => text.replace("10 x Cupronickel bar", "6 x Runite bar, 6 x Cupronickel bar")],
+]);
+
+test("the Sailing guide's materials are the recorded ones, a line for each boat type that has the part", () => {
+  const { replies } = require("./fixtures/skill-guide-boat-materials.json");
+  assert.equal(replies.length, 33);
+  for (const { item, from, held = {}, lines } of replies) {
+    const items = new Map(Object.entries(held).map(([id, amount]) => [Number(id), amount]));
+    const said = materialsOf(item, { items });
+    if (!CHANGED.has(item)) assert.deepEqual(said, lines, from);
+    else assert.equal(words(said), CHANGED.get(item)(words(lines)), from);
+  }
+});
+
+test("Mithril nails count for a boat's Steel nails, only when there are enough, and no other nails do", () => {
+  const { STEEL_NAILS, MITHRIL_NAILS, BRONZE_NAILS, IRON_NAILS, BLACK_NAILS, ADAMANTITE_NAILS, RUNE_NAILS, DRAGON_NAILS } = ItemIdentifiers;
+  const station = (...held) => materialsOf(32224, { items: new Map(held) })[0].replace(/^.*plank<\/col>, /, "");
+  const plain = "16 x Steel nails", red = `<col=ef1020>${plain}</col>`;
+  assert.equal(station([MITHRIL_NAILS, 16]), plain);
+  assert.equal(station([MITHRIL_NAILS, 15]), red);
+  assert.equal(station([STEEL_NAILS, 16]), plain);
+  assert.equal(station([STEEL_NAILS, 15]), red);
+  for (const nails of [BRONZE_NAILS, IRON_NAILS, BLACK_NAILS, ADAMANTITE_NAILS, RUNE_NAILS, DRAGON_NAILS]) assert.equal(station([nails, 1000]), red);
+});
+
+test("every item the Sailing guide checks has materials, from the Construction guide too", () => {
+  const table = CacheDefinitions.getDbTableId("skill_features");
+  const column = CacheDefinitions.getDbColumn(table, "otherdata_sailing");
+  const checked = CacheDefinitions.getDbTableRows(table).map((row) => row.int(column, -1)).filter((item) => item >= 0);
+  assert.ok(checked.length >= 70, `${checked.length} items`);
+  for (const item of checked) {
+    const said = materialsOf(item);
+    assert.match(said[0] ?? "", /^[A-Z][^:]*: <col=ef1020>\d+ x \S/, CacheDefinitions.getItem(item).name);
+    assert.doesNotMatch(said.join(" "), /undefined|null/);
+    assert.deepEqual(materialsOf(item, { request: 22 }), said);
+  }
+  assert.deepEqual(materialsOf(32213), ["Wooden cargo hold: <col=ef1020>8 x Plank</col>, <col=ef1020>32 x Bronze nails</col>"]);
+  assert.deepEqual(materialsOf(33421), ["Recolour sails: <col=ef1020>10 x Dyes</col>"]);
+  assert.deepEqual(materialsOf(32299, { group: OLD_GUIDE, child: 32 }), ["Trims: <col=ef1020>1 x Mystery ingredient</col>"]);
+  assert.deepEqual(materialsOf(32299, { request: 21 }), [], "no other guide asks");
 });
 
 test("op 2 is offered first: a click another plugin claims (the PvP level prompt) opens no guide", (t) => {

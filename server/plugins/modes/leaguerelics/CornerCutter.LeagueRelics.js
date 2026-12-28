@@ -10,6 +10,10 @@
  * Running in them pays Agility XP (Wiki "Sage's greaves", "Trickster"): about every 10 ticks of
  * running, 2/3 of the Agility level in Trailblazer Reloaded, 0.66 of it in Raging Echoes and 10 + 2/3 of it on
  * Grid Master.
+ *
+ * The run watch starts at every login and when either relic is unlocked. It listens to the player
+ * login, not `league:login`, which only league characters get: Grid Master characters own the
+ * greaves too.
  */
 const Common = require("./Common.LeagueRelics");
 const Hotfoot = require("./Hotfoot.LeagueRelics");
@@ -62,6 +66,7 @@ const runs = Hotfoot.runWatch({
   },
 });
 
+/** A login or an unlock: watches the player's running if it owns the greaves (`runs.watch` checks). */
 function watch({ player }) {
   runs.watch(player);
 }
@@ -71,11 +76,11 @@ module.exports = function attach(api) {
   effect = Common.data.effects.cornerCutter;
   api.onCustomEvent("agility:course-item", courseItem);
   api.onCustomEvent("minigame:points", minigamePoints);
-  api.onCustomEvent("league:login", watch);
+  api.onPlayerLogin(watch);
   api.onCustomEvent("league:relic-unlocked", watch);
   api.onCustomEvent("agility:roll", succeeds);
   api.onCustomEvent("agility:lap-reward", lapReward);
   api.onCustomEvent("agility:mark", markCoins);
 };
 
-Object.assign(module.exports, { runs, courseItem, minigamePoints });
+Object.assign(module.exports, { runs, watch, courseItem, minigamePoints });

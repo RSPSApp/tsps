@@ -14,12 +14,17 @@ const SPIDER_ROOM_LADDER_LANDING = [3069, 10255, 0];
 const SPIDER_ROOM_LEVER_LANDING = [3067, 10254, 0];
 const ENTRANCE_LEVER_TILE = [3067, 10253, 0];
 const LAVA_MAZE_LADDER_LANDING = [3016, 3849, 0];
-// The entrance lever's lines, both spam (rsprox_transcripts/242/900155.txt ticks 1109 and 1114). The
-// lair lever's pull line is every captured lever's; no capture records a line on its landing.
+// The entrance lever's lines, both spam (rsprox_transcripts/242/900155.txt ticks 1109 and 1114).
+// The lair lever's pull and landing lines are both spam (rsprox.com recording
+// 4e067f435fb347878b852d8f71da2924, rev 243, ticks 1455 and 1460).
 const PULL_MESSAGE = { spam: "You pull the lever..." };
 const INTO_LAIR_MESSAGE = { spam: "... and teleport into the Dragon's lair." };
+const OUT_OF_LAIR_MESSAGE = { spam: "... and teleport out of the Dragon's lair." };
 
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
+
+const Echo = require("./kingblackdragon/Echo.KingBlackDragon");
+const Instance = require("./kingblackdragon/Instance.KingBlackDragon");
 
 const Breath = {
   DRAGON: 0,
@@ -126,9 +131,14 @@ const ECHO_BOSS = "king-black-dragon";
 const ECHO_INSIDE_ATTRIBUTE = "king-black-dragon:echo-inside";
 const echoSessions = new Map();
 
-/** Echo placeholder: the normal King Black Dragon with its breath tables, protection and
- * effects; no Echo specials. Wiki does not specify an applicable Echo breath cap, so the normal
- * 65/50 tables remain. EchoBosses gives this instance the Echo HP, stats and attack speed. */
+function hasEchoSession(player) {
+  return echoSessions.has(player);
+}
+
+/** The Echo King Black Dragon: the normal one's breath tables, protection and effects, fighting as
+ * kingblackdragon/Echo.KingBlackDragon.js says (six breaths, no melee, the brood at half health, the enrage).
+ * Wiki does not specify an Echo breath cap, so the normal 65/50 tables remain. EchoBosses gives this instance the
+ * Echo HP, stats and attack speed. */
 function startEcho(request) {
   if (request.boss !== ECHO_BOSS || request.handled) return;
   request.handled = true;
@@ -150,26 +160,38 @@ function startEcho(request) {
   });
 }
 
-function beginEcho(player) {
-  if (echoSessions.has(player)) return;
+function echoLair(player) {
+  const { PrivateArea, Boundary } = core;
+  return new (class extends PrivateArea {
+    constructor() { super([new Boundary(2240, 2303, 4672, 4735, 0)]); }
+    isMulti() { return true; }
+    postLeave(mobile, logout) {
+      if (mobile === player) {
+        if (logout) player.setLocation(new Location(...SPIDER_ROOM_LEVER_LANDING));
+        const current = echoSessions.get(player);
+        if (current?.area === this) endEcho(current);
+      }
+      super.postLeave(mobile, logout);
+    }
+  })();
+}
+
+// Keep the lair and its loot, but give each King its own claim and combat state.
+// Old breath callbacks still point to the completed fight, even on a fast respawn.
+function beginEcho(player, previous) {
+  if (echoSessions.get(player) !== previous) return;
+  if (previous) {
+    if (previous.ended || player.getPrivateArea() !== previous.area || player.getHitpoints() <= 0) return;
+    api.emitCustomEvent("echo-boss:release", { player, token: previous.token });
+    previous.token = null;
+  }
   const claim = { player, boss: ECHO_BOSS, token: null };
   api.emitCustomEvent("echo-boss:claim", claim);
   if (!claim.token) return;
   const session = { player, token: claim.token, variant: "echo", role: "boss", npc: null, ended: false };
   echoSessions.set(player, session);
   try {
-    const { PrivateArea, Boundary } = core;
-    session.area = new (class extends PrivateArea {
-      constructor() { super([new Boundary(2240, 2303, 4672, 4735, 0)]); }
-      isMulti() { return true; }
-      postLeave(mobile, logout) {
-        if (mobile === player) {
-          if (logout) player.setLocation(new Location(...SPIDER_ROOM_LEVER_LANDING));
-          endEcho(session);
-        }
-        super.postLeave(mobile, logout);
-      }
-    })();
+    session.area = previous?.area ?? echoLair(player);
     session.npc = api.spawnNpc({ id: core.NpcIdentifiers.KING_BLACK_DRAGON, x: 2269, y: 4697, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
     if (!session.npc) throw new Error("Echo KBD spawn failed");
     session.npc.__skipDefaultRespawn = true;
@@ -178,6 +200,8 @@ function beginEcho(player) {
     const configure = { player, boss: ECHO_BOSS, role: "boss", npc: session.npc, token: session.token, configured: false };
     api.emitCustomEvent("echo-boss:configure", configure);
     if (!configure.configured) throw new Error("Echo KBD could not be configured");
+    Echo.begin(session);
+    if (previous) return;
     session.area.enter(player);
     player.moveTo(new Location(...KING_BLACK_DRAGON_LAIR));
     player.setAttribute(ECHO_INSIDE_ATTRIBUTE, true);
@@ -192,21 +216,28 @@ function beginEcho(player) {
 function endEcho(session) {
   if (!session || session.ended) return;
   session.ended = true;
+  if (session.pools) Echo.clearPools(session);
   echoSessions.delete(session.player);
   session.player.setAttribute(ECHO_INSIDE_ATTRIBUTE, null);
   session.player.getCombat().reset();
   session.player.getCombat().getHitQueue().clear();
   session.npc?.getCombat().reset();
   session.npc?.getCombat().getHitQueue().clear();
-  session.area?.destroy();
-  api.emitCustomEvent("echo-boss:release", { player: session.player, token: session.token });
+  if (session.area) {
+    core.TaskManager.cancelTasks(session.area);
+    session.area.destroy();
+  }
+  if (session.token) api.emitCustomEvent("echo-boss:release", { player: session.player, token: session.token });
 }
 
 function echoDeath({ npc }) {
   const session = npc?.__kbdEchoSession;
-  if (!session || session.ended || session.completed) return;
+  if (!session || session.ended || session.completed || npc !== session.npc) return; // the brood's deaths do not complete the fight
   session.completed = true;
+  Echo.clearPools(session);
+  Echo.clearBrood(session);
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
+  Instance.scheduleRespawn(session.area, npc, () => beginEcho(session.player, session));
 }
 function echoLogout({ player }) {
   const session = echoSessions.get(player);
@@ -214,6 +245,13 @@ function echoLogout({ player }) {
   endEcho(session);
 }
 function echoPlayerDeath({ player }) { endEcho(echoSessions.get(player)); }
+/** A death in the echo's copy leaves the grave by the lever (Wiki, Instance: a private King Black Dragon). */
+function graveOutside(request) {
+  if (!echoSessions.has(request.player)) return;
+  const [x, y, z = 0] = SPIDER_ROOM_LEVER_LANDING;
+  request.tile = { x, y, z };
+}
+
 function echoShutdown() { for (const session of [...echoSessions.values()]) echoLogout({ player: session.player }); }
 function echoLogin({ player }) {
   if (!player.getAttribute(ECHO_INSIDE_ATTRIBUTE)) return;
@@ -235,7 +273,8 @@ function climbUpToLavaMaze({ player }) {
 
 /**
  * The spider room's lever into the lair; a league character carrying the echo orb is asked first
- * ("echo-boss:entry"). Its Commune and Private options are not implemented.
+ * ("echo-boss:entry"). Its Private option is handled by kingblackdragon/Instance.KingBlackDragon.js;
+ * Commune is not implemented.
  */
 function pullEntranceLever({ player, object }) {
   const entry = { player, boss: "king-black-dragon", enter: () => teleportIntoLair(player, object), handled: false };
@@ -262,7 +301,15 @@ function teleportIntoLair(player, lever) {
 
 /** The lair's lever, back out beside the spider room's lever. */
 function pullLairLever({ player, object }) {
-  api.emitCustomEvent("lever:teleport", { player, object, message: PULL_MESSAGE, destination: new Location(...SPIDER_ROOM_LEVER_LANDING) });
+  const payload = {
+    player,
+    object,
+    message: PULL_MESSAGE,
+    landed: OUT_OF_LAIR_MESSAGE,
+    destination: new Location(...SPIDER_ROOM_LEVER_LANDING),
+  };
+  if (Instance.inInstance(player)) payload.onArrival = () => Instance.leave(player);
+  api.emitCustomEvent("lever:teleport", payload);
   return true;
 }
 
@@ -289,6 +336,14 @@ function combatClass(pluginApi) {
     }
 
     start(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character) {
+        // Standard dragonfire is a hit, so the method is a magic one; the other breaths act on their own ticks.
+        this.currentAttackType = CombatType.MAGIC;
+        this.currentBreath = Breath.DRAGON;
+        Echo.start(echo, character, target);
+        return;
+      }
       if (this.currentAttackType === CombatType.MAGIC) {
         character.performAnimation(new Animation(84));
         let projectileId = 393;
@@ -296,14 +351,15 @@ function combatClass(pluginApi) {
           case Breath.DRAGON:
             projectileId = 393;
             break;
+          // The cache names 395 dragon_ranged_ice_attack and 396 dragon_ranged_lightning_attack (Vorkath's icy breath is 395: rsprox 227/127).
           case Breath.ICE:
-            projectileId = 396;
+            projectileId = 395;
             break;
           case Breath.POISON:
             projectileId = 394;
             break;
           case Breath.SHOCK:
-            projectileId = 395;
+            projectileId = 396;
             break;
           default:
             break;
@@ -332,8 +388,10 @@ function combatClass(pluginApi) {
     }
 
     hits(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character && !Echo.isStandard(echo)) return [];
       // The burn lands when the fire does, not before it.
-      const hitDelay =
+      const hitDelay = echo?.npc === character ? Echo.flightTicks(echo) :
         this.currentAttackType === CombatType.MAGIC ? Projectile.arrivalTicks(character, target) : 1;
       if (this.currentAttackType !== CombatType.MAGIC) {
         return [new PendingHit(character, target, this, hitDelay)];
@@ -365,7 +423,7 @@ function combatClass(pluginApi) {
         if (Misc.randomInclusive(0, denominator) === 0) {
           switch (this.currentBreath) {
             case Breath.ICE:
-              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS);
+              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS, "You're chilled to the bone by the dragon's icy breath!", null, "icy-breath");
               break;
             case Breath.POISON:
               CombatFactory.poisonEntity(player, POISON_SEVERITY);
@@ -382,6 +440,11 @@ function combatClass(pluginApi) {
     }
 
     finished(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character) {
+        Echo.choose(echo);
+        return;
+      }
       // Distance from the dragon's body, not its south-west corner: standing at its east
       // side read as 5 tiles away, so it breathed on you point blank instead of biting.
       if (character.calculateDistance(target) <= 1) {
@@ -417,16 +480,33 @@ module.exports = {
       [NpcIdentifiers.KING_BLACK_DRAGON, NpcIdentifiers.KING_BLACK_DRAGON_2, NpcIdentifiers.KING_BLACK_DRAGON_3],
       combatClass(pluginApi),
     );
+    Echo.init(pluginApi, {
+      drain: (player, amount) => {
+        const skills = player.getSkillManager();
+        for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, skill === core.Skill.PRAYER ? 0 : 1);
+      },
+      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks, null, null, "icy-breath"),
+      envenom: (player) => CombatFactory.poisonEntity(player, 6, 2),
+      dragonfire: (player, attacker) => {
+        const shield = CombatEquipment.hasDragonProtectionGear(player);
+        const tier = getDragonfireProtectionTier(player);
+        sendBreathMessages(player, { shield, prayer: false, tier });
+        sendDragonfireMessages(player, emitDragonfireBreath(attacker, player, []));
+        return Misc.randomInclusive(0, breathMax(false, { shield, prayer: false, tier }));
+      },
+    });
     pluginApi.onObjectFirstClick(KBD_LADDER_DOWN_OBJECT_ID, climbDownToSpiderRoom);
     pluginApi.onObjectFirstClick(KBD_LADDER_UP_OBJECT_ID, climbUpToLavaMaze);
     pluginApi.onObjectFirstClick(KBD_ENTRANCE_LEVER_OBJECT_ID, pullEntranceLever);
     pluginApi.onObjectFirstClick(KBD_LAIR_LEVER_OBJECT_ID, pullLairLever);
-    pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
+    Instance.init(pluginApi, { hasOtherSession: hasEchoSession });
+    pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
     pluginApi.onCustomEvent("echo-boss:start", startEcho);
     pluginApi.onNpcDeath(echoDeath);
     pluginApi.onPlayerLogout(echoLogout);
     pluginApi.onPlayerDeath(echoPlayerDeath);
     pluginApi.onPlayerLogin(echoLogin);
+    pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
     pluginApi.onServerShutdown(echoShutdown);
   },
   _test: { breathMax, FIERY_BREATH_MAX, SPECIAL_BREATH_MAX, DragonfireProtectionTier },

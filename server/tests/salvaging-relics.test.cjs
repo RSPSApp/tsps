@@ -140,6 +140,7 @@ function makeWorld() {
     onNpcDialogueCondition(handler) { PluginManager.npcDialogueConditionHooks.push({ pluginName: "RelicTest", handler }); },
     onNpcDialogueVariant(handler) { PluginManager.npcDialogueVariantHooks.push({ pluginName: "RelicTest", handler }); },
     onInterfaceActionButton() {},
+    onItemDropPolicy() {},
     onAnyNpcInteraction(actions) { anyNpc = actions; },
     onPlayerLogin(handler) { login.push(handler); },
     registerArea() {},

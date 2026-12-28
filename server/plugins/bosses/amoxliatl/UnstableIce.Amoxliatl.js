@@ -182,7 +182,17 @@ function blockHitRoll(roll) {
   roll.forceMaxHit = true;
 }
 
-/** Only melee hurts them (Wiki). */
+/** onNpcImmune: only melee hurts them (Wiki), so any other style is a 0 as it is rolled. */
+function blockImmune(event) {
+  if (isBlock(event.npc) && !isMelee(event.combatType)) event.immune = true;
+}
+
+/** "magic:thrall-attack": so no thrall hurts them. */
+function blockThrall(event) {
+  if (isBlock(event.target)) event.cancelled = true;
+}
+
+/** The same as a hit lands. */
 function blockHitModify({ npc, hit }) {
   if (!isBlock(npc) || isMelee(hit.getCombatType?.())) return;
   for (const part of hit.getHits()) part.setDamage(0);
@@ -214,6 +224,8 @@ function blockDeath(event) {
 
 function attachUnstableIce(api) {
   api.onCombatHitRoll(blockHitRoll);
+  api.onNpcImmune(Common.data.npcs.iceBlock, blockImmune);
+  api.onCustomEvent("magic:thrall-attack", blockThrall);
   api.onNpcHitModify(blockHitModify);
   api.onAttackTiming(blockAttackTiming);
   api.onNpcBeforeDeath(blockBeforeDeath);

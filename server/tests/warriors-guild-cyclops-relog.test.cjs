@@ -14,7 +14,6 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const MINUTE_TICKS = 100;
-const ARRIVING_TICKS = 3;
 const TOP_ROOM_TILE = { x: 2852, y: 3545, z: 2 };
 const TOP_LOBBY_TILE = { x: 2842, y: 3540, z: 2 };
 const TOP_DOOR_TILE = { x: 2847, y: 3540, z: 2 };
@@ -42,9 +41,11 @@ function actor(t, name) {
   p.setAttribute("bot-skip-persistence", true);
   p.needsPlacement = false;
   const messages = [];
+  const typedMessages = [];
   t.mock.method(p.getPacketSender(), "sendMessage", (message) => { messages.push(message); return p.getPacketSender(); });
+  t.mock.method(p.getPacketSender(), "sendTypedMessage", (type, message) => { typedMessages.push({ type, message }); return p.getPacketSender(); });
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p); });
-  return { p, messages };
+  return { p, messages, typedMessages };
 }
 
 /** The cyclops rooms exactly as the plugin registers them. */
@@ -68,12 +69,13 @@ function cyclopesHandlers() {
 
 const at = (tile) => new core.Location(tile.x, tile.y, tile.z);
 
-/** Walks in through Kamfreena's door with the tokens and defender given, then stands in the room. */
+/** Walks in through Kamfreena's door (click 1: release tier, click 2: enter), then stands in the room. */
 function enterTopRoom(t, h, { tokens, defender }) {
   const f = actor(t, "cyclops");
   f.p.setLocation(at(TOP_LOBBY_TILE));
   f.p.getInventory().add(new core.Item(Guild.ITEMS.TOKEN, tokens));
   if (defender) f.p.getInventory().add(new core.Item(defender, 1));
+  h.doors[0]({ player: f.p, object: {}, location: TOP_DOOR_TILE });
   h.doors[0]({ player: f.p, object: {}, location: TOP_DOOR_TILE });
   f.p.setLocation(at(TOP_ROOM_TILE));
   return f;
@@ -122,19 +124,19 @@ test("tokens keep crumbling on the minute clock after a relog inside the room", 
   const h = cyclopesHandlers();
   const first = enterTopRoom(t, h, { tokens: 200 });
   assert.equal(tokensOf(first.p), 190, "ten tokens are taken at the door");
-  tick(h, first.p, ARRIVING_TICKS + MINUTE_TICKS - 20);
+  assert.ok(first.typedMessages.some((m) => m.type === core.ChatType.SPAM && /tokens crumble away/.test(m.message)));
+  tick(h, first.p, MINUTE_TICKS - 20);
   assert.equal(tokensOf(first.p), 190, "the first minute is not up yet");
 
   const second = relog(t, h, first);
   tick(h, second.p, 20);
   assert.equal(tokensOf(second.p), 180, "the minute that was running finishes after the relog");
-  assert.ok(second.messages.some((message) => /tokens crumble away/.test(message)));
+  assert.ok(second.typedMessages.some((m) => m.type === core.ChatType.SPAM && /tokens crumble away/.test(m.message)));
 });
 
 test("a relog does not restart the minute, so relogging cannot dodge the drain", (t) => {
   const h = cyclopesHandlers();
   let f = enterTopRoom(t, h, { tokens: 200 });
-  tick(h, f.p, ARRIVING_TICKS);
   for (let minute = 0; minute < 3; minute++) {
     tick(h, f.p, MINUTE_TICKS - 1);
     f = relog(t, h, f);
@@ -163,8 +165,11 @@ test("the grace minute after the tokens run out carries on across a relog", (t) 
   const h = cyclopesHandlers();
   const first = enterTopRoom(t, h, { tokens: 105 });
   assert.equal(tokensOf(first.p), 95);
-  tick(h, first.p, ARRIVING_TICKS + MINUTE_TICKS * 9); // nine minutes of drain leave 5: the grace minute starts
-  assert.ok(tokensOf(first.p) < 10);
+  tick(h, first.p, MINUTE_TICKS * 9); // nine minute crumbles pay for minute 10 and leave 5 tokens
+  assert.equal(tokensOf(first.p), 5);
+  assert.ok(!first.messages.includes("Your time is up, please make your way to the exit."));
+  tick(h, first.p, MINUTE_TICKS); // 10th minute boundary sees < 10 tokens: grace minute starts
+  assert.ok(first.messages.includes("Your time is up, please make your way to the exit."));
   tick(h, first.p, 50);
   const second = relog(t, h, first);
   tick(h, second.p, 49);
@@ -177,7 +182,7 @@ test("a player who logged out outside the room logs back in with no room state",
   const h = cyclopesHandlers();
   const first = enterTopRoom(t, h, { tokens: 200, defender: I.BRONZE_DEFENDER });
   first.p.setLocation(at(TOP_LOBBY_TILE));
-  tick(h, first.p, ARRIVING_TICKS + 1); // the room clock notices they left
+  tick(h, first.p, 2); // first tick consumes arriving, second notices they left
   const second = relog(t, h, first);
   assert.deepEqual(second.p.getAttribute("warriors-guild:room"), {}, "no clock was resumed for someone who was outside");
   // Put back in the room without the door, they are on a fresh clock from then (no entry fee, a minute to the first 10).
@@ -201,7 +206,7 @@ function saveWithoutLogout(t, h, f) {
 test("a save taken while still online (no logout hook) resumes the room clock", (t) => {
   const h = cyclopesHandlers();
   const first = enterTopRoom(t, h, { tokens: 200, defender: I.BRONZE_DEFENDER });
-  tick(h, first.p, ARRIVING_TICKS + MINUTE_TICKS - 20);
+  tick(h, first.p, MINUTE_TICKS - 20);
   const second = saveWithoutLogout(t, h, first);
   assert.deepEqual(dropsFor(t, h, second.p), [I.IRON_DEFENDER], "the tier chosen at the door survives");
   tick(h, second.p, 20);
@@ -211,7 +216,7 @@ test("a save taken while still online (no logout hook) resumes the room clock", 
 test("a save taken while still online keeps the grace minute running", (t) => {
   const h = cyclopesHandlers();
   const first = enterTopRoom(t, h, { tokens: 105 });
-  tick(h, first.p, ARRIVING_TICKS + MINUTE_TICKS * 9 + 50);
+  tick(h, first.p, MINUTE_TICKS * 10 + 50);
   const second = saveWithoutLogout(t, h, first);
   tick(h, second.p, 49);
   assert.equal(second.p.getLocation().getX(), TOP_ROOM_TILE.x, "still inside with a tick of grace left");
@@ -223,7 +228,7 @@ test("a save taken after leaving the room carries no room state", (t) => {
   const h = cyclopesHandlers();
   const first = enterTopRoom(t, h, { tokens: 200 });
   first.p.setLocation(at(TOP_LOBBY_TILE));
-  tick(h, first.p, ARRIVING_TICKS + 1);
+  tick(h, first.p, 2);
   const second = saveWithoutLogout(t, h, first);
   assert.deepEqual(second.p.getAttribute("warriors-guild:room"), {});
   second.p.setLocation(at(TOP_ROOM_TILE));

@@ -47,8 +47,7 @@ test('enrage telegraphs the pathfinder corner with 2298, then spawns it there wi
 });
 
 test('a looped one-tick volley ends with 10280 the next tick and roars the tick after, five before the next orb', t => {
-  const h = H.harness(t), seen = animations(t, h);
-  record(h);
+  const h = H.harness(t), seen = animations(t, h), sent = record(h);
   const orbs = [];
   const orb = h.fight.orb.bind(h.fight);
   t.mock.method(h.fight, 'orb', (...args) => { orbs.push(h.fight.tick); return orb(...args); });
@@ -59,6 +58,10 @@ test('a looped one-tick volley ends with 10280 the next tick and roars the tick 
   assert.deepEqual(orbs.slice(0, 2), [1, 8]);
   assert.deepEqual(seq(10280), [2]);
   assert.deepEqual(seq(10282), [3]);
+  // The rumble and the shake start with the loop's end (rsprox 100, ticks 4835 and 4851).
+  const heard = id => sent.sounds.filter(s => s.id === id).map(s => s.tick);
+  assert.deepEqual([heard(1678), heard(7043)], [[2], [3]]);
+  assert.deepEqual(sent.shakes.map(s => s.tick), [2, 2, 2]);
 });
 
 test('roars send their synths and a three-axis camera shake; orbs send their launch synth', t => {
@@ -84,13 +87,11 @@ test('enrage-phase debris shatters without the roar shake or synths', t => {
   assert.deepEqual(sent.sounds, []);
 });
 
-test('volley roars after the second drop no debris; the enrage roar still does', t => {
+test('every volley roar drops debris (rsprox 1751 tick 14023, the third), and so does the enrage roar', t => {
   const h = H.harness(t), sent = record(h);
   h.fight.nextAttack = Infinity;
   const rocks = () => sent.graphics.filter(g => g.id >= 2475 && g.id <= 2480).length;
-  h.fight.roar(); h.step(); assert.ok(rocks() > 0);
-  sent.graphics.length = 0; h.fight.roar(); h.step(); assert.ok(rocks() > 0);
-  sent.graphics.length = 0; h.fight.roar(); h.step(); assert.equal(rocks(), 0, 'third volley roar');
+  for (let n = 1; n <= 5; n++) { sent.graphics.length = 0; h.fight.roar(); h.step(); assert.ok(rocks() > 0, `volley roar ${n}`); }
   h.fight.boss.setHitpoints(100); sent.graphics.length = 0;
   h.step();
   assert.equal(h.fight.enraged, true);

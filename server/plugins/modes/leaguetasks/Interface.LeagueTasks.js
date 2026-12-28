@@ -49,6 +49,8 @@ function open({ player }) {
   sender.sendInterfaceScript(Common.data.interface.scripts.taskWipe, []);
   viewing.add(player);
   searching.delete(player);
+  // `league:task-list-opened` { player }: the Trailblazer Boon completes on it.
+  Common.api.emitCustomEvent("league:task-list-opened", { player });
   return true;
 }
 
@@ -126,5 +128,7 @@ module.exports = function attach(api) {
   api.onInterfaceActionButton(uid(group, Common.data.interface.search.component), searchClick);
   api.onInterfaceActionButton(uid(group, closeChild), close);
   api.onCustomEvent("league:login", login);
+  // Shattered Relics' side panel has its own Tasks button and asks for the list this way.
+  api.onCustomEvent("league:open-tasks", open);
   api.onCustomEvent("league:modal-opening", modalOpening);
 };

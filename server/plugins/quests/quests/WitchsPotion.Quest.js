@@ -217,7 +217,7 @@ module.exports = function registerWitchsPotionQuest(api) {
     if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
     pluginApi
       .getItemOnGroundManager()
-      .registerLocation(killer, new Item(ItemIdentifiers.RATS_TAIL, 1), npc.getLocation());
+      .registerLocation(killer, new Item(ItemIdentifiers.RATS_TAIL, 1), npc.getLocation(), npc.getPrivateArea?.());
   }
 
   function renderQuestLine(event) {
@@ -257,8 +257,11 @@ module.exports = function registerWitchsPotionQuest(api) {
     varpId: VARP_WITCHS_POTION,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
-    questPoints: 1,
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    questPoints: 1,
     xpRewards: [{ skillId: Skill.MAGIC.getIndex(), amount: 325, label: "Magic" }],
     scrollItemId: ItemIdentifiers.EYE_OF_NEWT,
     buildJournal,

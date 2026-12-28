@@ -48,11 +48,16 @@ function setForm(player, slot, expected, newId) {
   return true;
 }
 
+/** What this iteration pays for a duplicate, or undefined (data/iterations.json: only permanent, which has no Skull Store). */
+function cashOutCoins() {
+  return require("../../modes/deadman/Common.DeadmanMode").iteration(api).sigilCashOutCoins;
+}
+
 function cashOut(player, slot, itemId) {
   if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
   // The attuned copy may have been dropped, banked away or unattuned while the prompt was open.
   if (!Common.attunedSigils(player, core).includes(Common.lookup(itemId).sigil)) return;
-  const coins = DATA.cashOutCoins;
+  const coins = cashOutCoins();
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) > MAX_INT - coins) {
     player.sendMessage("You don't have enough space in your inventory for the coins.");
     return;
@@ -63,7 +68,7 @@ function cashOut(player, slot, itemId) {
 }
 
 function offerCashOut(player, slot, itemId) {
-  api.sendMultiChatboxPrompt(player, `You already have this sigil attuned. Cash it out for ${DATA.cashOutCoins.toLocaleString("en-US")} coins?`,
+  api.sendMultiChatboxPrompt(player, `You already have this sigil attuned. Cash it out for ${cashOutCoins().toLocaleString("en-US")} coins?`,
     "Cash it out", () => cashOut(player, slot, itemId), "Keep it", () => {});
 }
 
@@ -73,7 +78,13 @@ function attune(event) {
   if (blocked(player, "attune")) return true;
   const attuned = Common.attunedSigils(player, core);
   if (attuned.includes(sigil)) {
-    offerCashOut(player, slot, event.itemId);
+    if (cashOutCoins()) {
+      offerCashOut(player, slot, event.itemId);
+      return true;
+    }
+    // Only the iterations with the Skull Store hand out the skull.
+    const store = require("../../modes/deadman/Common.DeadmanMode").includes("Skull", api);
+    player.sendMessage(`You already have this sigil attuned.${store ? " Use it on your Deadman's skull to sell it back." : ""}`);
     return true;
   }
   const clash = conflictingSigil(sigil, attuned);

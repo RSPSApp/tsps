@@ -148,7 +148,7 @@ function drain(player, amount) {
   const manager = player.getSkillManager();
   const level = manager.getCurrentLevel(skill);
   if (level <= 1) {
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).setSplatTypes(DISEASE_SPLAT, DISEASE_SPLAT)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markStatusDamage().setSplatTypes(DISEASE_SPLAT, DISEASE_SPLAT)]);
     return;
   }
   manager.setCurrentLevel(skill, Math.max(1, level - amount), true);
@@ -189,7 +189,10 @@ function state(request) {
   if (request?.player?.isPlayer?.()) request.value = valueOf(request.player);
 }
 
-/** Wiki: death and respawn cure disease, safe minigames included. Immunity is left as it was. */
+/**
+ * Wiki: death and respawn cure disease, safe minigames included. Immunity is left as it was. Heard on
+ * player:died, so on every death: a first grave death is handled by Death's Office, which ends onPlayerDeath.
+ */
 function cureOnDeath({ player }) {
   if (player && valueOf(player) > 0) set(player, 0);
 }
@@ -225,7 +228,7 @@ module.exports = {
     api.onCustomEvent("disease:cure", cure);
     api.onCustomEvent("disease:state", state);
     api.onCustomEvent("rejuvenation-pool:restored", poolRestored);
-    api.onPlayerDeath(cureOnDeath);
+    api.onCustomEvent("player:died", cureOnDeath);
     api.onPlayerLogin(login);
     api.onPlayerLogout(logout);
   },

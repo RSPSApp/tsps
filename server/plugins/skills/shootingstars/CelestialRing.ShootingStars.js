@@ -21,6 +21,7 @@
  * The messages are not captured; the wording here is ours.
  */
 
+const BankCharges = require("../../items/BankCharges");
 const Common = require("./Common.ShootingStars");
 
 const { DATA } = Common;
@@ -199,6 +200,7 @@ function singSignet(player) {
   skills.addExperiences(Skill.SMITHING, SIGNET_XP);
   skills.addExperiences(Skill.CRAFTING, SIGNET_XP);
   player.sendMessage("You sing the crystal into a celestial signet.");
+  Common.api.emitCustomEvent("items:made", { player, itemId: ring.getId(), amount: 1 });
 }
 
 function useOnSingingBowl({ player }) {
@@ -224,9 +226,15 @@ function useOnSingingBowl({ player }) {
   return true;
 }
 
+const BANK_CHARGES = {
+  group: 4345, attribute: "bank-charges:celestial-ring", max: RING.maxCharges, materials: [["STARDUST", 1]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
+
 module.exports = function attachCelestialRing(api) {
   api.onCustomEvent("mining:level-boost", addBoost);
   api.onCustomEvent("mining:extra-ore", extraOre);
+  BankCharges.register(api, BANK_CHARGES);
   for (const name of ["Celestial ring", "Celestial signet"]) {
     api.onItemAction(`${name} (uncharged)`, { Charge: charge });
     api.onItemAction(name, { Charge: charge, Check: check, Uncharge: uncharge });

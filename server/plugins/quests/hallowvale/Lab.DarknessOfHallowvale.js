@@ -28,6 +28,9 @@
  *   "...here's a little something..." the quest completes, the tome takes the message's slot and
  *   ramble_npcs_visible 3412 = 1 (t7755).
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function attachLab(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, Location, Item, HitDamage, HitMask } = api.core;
@@ -637,7 +640,7 @@ module.exports = function attachLab(context) {
     });
     common.later(player, 4, (p) => {
       p.getMovementQueue().setBlockMovement(false);
-      p.moveTo(tileOf(down ? LAB_LANDING : LAB_SURFACE));
+      if (!died(p)) p.moveTo(tileOf(down ? LAB_LANDING : LAB_SURFACE));
       if (down) busy(p, false);
     });
     // The fade in: a tick after the landing going down (t7436), two going up (t7472); closed 2 later.

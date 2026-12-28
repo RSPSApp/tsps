@@ -127,8 +127,53 @@ function inCatherbyRocksArea(pos, obj) {
   return pos.y === obj.y && pos.x >= obj.x - 5 && pos.x <= obj.x - 3;
 }
 
+/**
+ * The Poison Waste's grapple tree (49908 pog_grapple_tree_base), south of Longramble: the Dorgesh-Kaan pylons' swing. Recorded
+ * northwards, rsprox 243/970523 ticks 5228-5235 and 226/01694: a tick after stepping up to the tree the swing, the grapple's
+ * graphic, the rope tree's swing and the shot's sounds; three ticks later across, five tiles a tick, landing with a sound.
+ */
+const WASTE_TREE = {
+  south: [2334, 3076, 0], middle: [2334, 3081, 0], north: [2334, 3086, 0],
+  rope: { id: 49589, x: 2334, y: 3077, face: 2 }, // pog_grapple_tree
+  swing: 10430, // pog_grapple_swing
+  ropeSwing: 6070, ropeSwingBack: 6072, // dorgesh_grapple_swing, dorgesh_grapple_swing_reverse
+  spot: 1036, // dorgesh_grapple_spot
+  ropeSound: 3503, landSound: 2455, // dorg_crossbow_grapple, fall_land
+};
+
 /** Kandarin shortcut scripts (agility-shortcuts.json). */
 module.exports = {
+  /** The Poison Waste's grapple tree, either way (see WASTE_TREE). */
+  poisonWasteTree: () => {
+    const { south, middle, north, rope } = WASTE_TREE;
+    const fromSouth = (pos) => pos.y < middle[1];
+    return {
+      route: ({ pos }) => (fromSouth(pos) ? south : north),
+      steps: ({ pos, core }) => {
+        const northwards = fromSouth(pos);
+        const dir = northwards ? "north" : "south";
+        const tree = {
+          getId: () => rope.id,
+          getLocation: () => new core.Location(rope.x, rope.y, 0),
+          getType: () => 10,
+          getFace: () => rope.face,
+        };
+        return [
+          { faceDir: dir },
+          { wait: 1 },
+          { anim: WASTE_TREE.swing, delay: 6 },
+          { gfx: WASTE_TREE.spot, delay: 6, height: 82 },
+          { run: ({ player }) => player.getPacketSender().sendObjectAnimation(tree, { id: northwards ? WASTE_TREE.ropeSwing : WASTE_TREE.ropeSwingBack }) },
+          { sound: FIRE_SOUND },
+          { sound: WASTE_TREE.ropeSound, delay: 6 },
+          { wait: 3 },
+          { move: middle, speed: [15, 29], dir, ticks: 1 },
+          { move: northwards ? north : south, speed: [0, 15], dir, ticks: 1 },
+          { sound: WASTE_TREE.landSound },
+        ];
+      },
+    };
+  },
   /** The Crossbow Tree from the Obelisk of Water island to the Catherby shore (rsprox 358). */
   catherbyCrossbowTree: () => ({
     route: ({ pos }) => (onCrossbowTreeIsland(pos) ? CROSSBOW_TREE.launch : [pos.x, pos.y, pos.z]),
@@ -176,6 +221,7 @@ module.exports = {
       { walk: [[2868, 3429]], arrive: true },
       { wait: 2 },
       { walk: [[2869, 3430]], arrive: true },
+      { run: (context) => context.untieGrapple?.() }, // tick 456, two before the tabs are back
       { wait: 2 },
       { run: (context) => tabs(context.player, false) },
     ],

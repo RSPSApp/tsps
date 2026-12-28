@@ -43,12 +43,12 @@ class Gateway private constructor(
             val huffman = DefaultHuffmanCodecProvider(HuffmanCodec.create(Unpooled.wrappedBuffer(huffmanTable)))
             // Cache directories are named osrs-<revision>_<date>.
             val revision = config.cacheDirectory.fileName.toString().substringAfter("osrs-").substringBefore('_').toInt()
-            val context = GatewayContext(config, cache, huffman, revision)
+            val sprites = CustomSprites.load(config.root.resolve(CustomSprites.DIRECTORY), cache)
+            if (sprites.isNotEmpty()) println("custom sprites: ${sprites.joinToString { it.group.toString() }}")
+            val servedCache = ServedCache(cache, sprites, TspsContent(config.definitionArchivesUrl), TspsContent(config.leagueContentUrl))
+            val context = GatewayContext(config, cache, huffman, revision, { servedCache.definitions })
             var network: NetworkService<*>? = null
             try {
-                val sprites = CustomSprites.load(config.root.resolve(CustomSprites.DIRECTORY), cache)
-                if (sprites.isNotEmpty()) println("custom sprites: ${sprites.joinToString { it.group.toString() }}")
-                val servedCache = ServedCache(cache, sprites, TspsContent(config.definitionArchivesUrl), TspsContent(config.leagueContentUrl))
                 network = GatewayNetwork(config.bindHost, config.gatewayPort, rsa, huffman, CacheJs5Provider(servedCache), GatewayConnections(context)).build()
                 UpdatePlayerModel.install(network)
                 network.start()

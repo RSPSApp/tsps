@@ -8,34 +8,20 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
-const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const Groups = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
+const { CLIENT_READS } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 const DIR = path.join(__dirname, "../plugins/player-sdk");
 
 /** Method name -> body text of a class in a source file (brace matching, strings and comments are not special-cased). */
-function bodies(file, className) {
-  const text = fs.readFileSync(path.join(DIR, file), "utf8");
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => line.startsWith(`class ${className}`));
-  const end = lines.findIndex((line, i) => i > start && line === "}");
-  const out = new Map();
-  for (let i = start + 1; i < end; i++) {
-    const match = /^ {2}(?:static )?(?:async )?(?:get )?([a-zA-Z_#]\w*)\(.*\) \{$/.exec(lines[i]);
-    if (!match || ["if", "for", "while", "switch", "catch"].includes(match[1])) continue;
-    let j = i + 1;
-    while (j < end && lines[j] !== "  }") j++;
-    out.set(match[1], lines.slice(i + 1, j).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, ""));
-    i = j;
-  }
-  return out;
-}
+const Files = require("./helpers/sdk-files.cjs");
+const bodies = (core) => Files.bodies(core);
 
-const sdkBodies = bodies("Sdk.PlayerSdk.js", "PlayerSDK");
-const queryBodies = bodies("Queries.PlayerSdk.js", "ClientQueries");
-const actionBodies = bodies("PlayerActions.PlayerSdk.js", "PlayerActions");
+const sdkBodies = bodies("Sdk.PlayerSdk.js");
+const queryBodies = bodies("Queries.PlayerSdk.js");
+const actionBodies = bodies("PlayerActions.PlayerSdk.js");
 const layout = Groups.layout(PlayerSDK, PlayerActions);
 const namesIn = (group) => [...layout[group].values()].filter((entry) => entry.owner === "sdk").map((entry) => entry.name);
 

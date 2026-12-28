@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -71,7 +72,7 @@ function player(varbits = {}) {
     getLocation: () => location,
     setLocation: (to) => { location = to; },
     moveTo: (to) => { location = to; log.push([tick, "tele", to.getX(), to.getY()]); },
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, resetFollow() {} }),
     getForceMovement: () => null,
     setForceMovement() {},
     getSkillAnimation: () => -1,
@@ -86,6 +87,8 @@ function player(varbits = {}) {
     isUntargetable: () => self.untargetable,
     setTeleporting: (value) => { self.teleporting = value; },
     getSkillManager: () => ({ stopSkillable() {} }),
+    getIndex: () => 1,
+    interactionCleared() {},
     getCombat: () => ({ reset: () => { self.combatResets++; } }),
     getUpdateFlag: () => ({ flag() {} }),
     performAnimation: (animation) => log.push([tick, "anim", animation.getId()]),
@@ -102,7 +105,7 @@ function player(varbits = {}) {
       sendInterfaceRemoval() {},
     }),
   };
-  return self;
+  return freeToAct(self);
 }
 
 /** Clicks `option` on the lever loc `name` at (x, y), a wall decoration of `shape` and `face`. */

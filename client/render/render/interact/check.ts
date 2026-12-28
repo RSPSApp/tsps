@@ -206,6 +206,12 @@ import { chatLineMenuEntriesAt } from "../../../game/widgets/interaction/chatLin
 /** OSRS adds no further player or NPC once the menu holds this many entries. */
 const MAX_ACTOR_MENU_ENTRIES = 400;
 
+/**
+ * RuneLite's checkClickbox leaves out locs and ground items more than this many tiles from the
+ * player on either axis, however far the world is drawn. NPCs and players have no such limit.
+ */
+export const SCENERY_PICK_RANGE = 50;
+
 /** What the last world interaction pass saw, per renderer host. */
 type InteractionPassInputs = {
     mouseX: number;
@@ -413,7 +419,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             // PERF: Reuse cached arrays/sets instead of allocating new ones each frame
             const locIds = host.cachedLocIds;
             locIds.clear();
-            const worldEntityIds = new Set<number>();
+            const worldEntityIds = ((host as any).cachedWorldEntityIds ??= new Set<number>());
+            worldEntityIds.clear();
             const objIds = host.cachedObjIds;
             objIds.clear();
             const npcIds = host.cachedNpcIds;
@@ -423,7 +430,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             // OSRS draws one actor per tile centre, so a stack is in the menu once: the drawn actor
             // lists its tile-mates, which are never hit on their own. Owners are player ECS
             // indices, and NPCs as -1 - server id.
-            const stackedTileOwners = new Map<number, number>();
+            const stackedTileOwners = ((host as any).cachedStackedTileOwners ??= new Map<number, number>());
+            stackedTileOwners.clear();
             const claimStackedTile = (worldSubX: number, worldSubY: number, owner: number): boolean => {
                 const key = ((worldSubX >> 7) << 15) | (worldSubY >> 7);
                 const current = stackedTileOwners.get(key);
@@ -505,6 +513,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     ? host.sceneRaycaster.raycast(ray, {
                         maxHits: 1000,
                         basePlane: interactionPlane,
+                        sceneryRange: SCENERY_PICK_RANGE,
                     })
                     : [];
             raycastHitCount = raycastHits.length | 0;
@@ -517,7 +526,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     .trim()
                     .toLowerCase();
             };
-            const clanMemberNames = new Set<string>();
+            const clanMemberNames = ((host as any).cachedClanMemberNames ??= new Set<string>());
+            clanMemberNames.clear();
             try {
                 const cs2Ctx: any = host.osrsClient.cs2Vm?.context;
                 const addName = (raw: unknown): void => {
@@ -816,7 +826,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     return;
                 }
 
-                const actions = getNpcMenuActions(npcType, host.osrsClient.varManager);
+                const actions = getNpcMenuActions(npcType, host.osrsClient.varManager, npcEcs.getEnabledOps(ecsId));
                 // The NPC 'Attack' options setting moves only Attack: a higher-level NPC's other
                 // options (Pickpocket, Talk-to) stay the left click.
                 const followerDeprioritized = isFollowerLowPriority;
@@ -1053,7 +1063,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     const opFlags = host.osrsClient.locOpFlagsAt?.(worldTileX, worldTileY, interactId);
                     const locLevel = hit.locLevel ?? interactionPlane;
                     for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
-                        const customAction = warpActions?.get(actionIdx);
+                        const customAction = warpActions?.get(actionIdx)
+                            ?? host.osrsClient.locOpOverrideAt?.(worldTileX, worldTileY, interactId, actionIdx);
                         const option = customAction ?? (resolvedLocType.entityOps
                             ? resolvedLocType.entityOps.opName(actionIdx, resolvedLocType.actions?.[actionIdx], host.osrsClient.varManager)
                             : resolvedLocType.actions?.[actionIdx]);

@@ -44,7 +44,9 @@
  *   (rotations 0 and 1) are checked for the west version (843, 3282) and the north one (820 for
  *   the crystals and centre, 3285, 3389), all with the room entered from the west or east. No
  *   capture has the east version, or a room entered from the south or north.
- * Not on the Wiki (to check against a capture): the boulder base (18) and its 3x3; the far half's
+ * Ours: the boulder base (21), the lowest that allows the 40 a raider takes at 820 t2241 by our scaling (its Tekton's
+ *   8,400 hitpoints are ours at a scale of 54 or 55; 20 gives 39 there).
+ * Not on the Wiki (to check against a capture): the boulders' 3x3; the far half's
  *   tiles beyond the one distance seen; "The crystal is currently invulerable to damage."; how
  *   long prayers stay blocked past 15 ticks.
  */
@@ -53,6 +55,7 @@ const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const NPC = { ROCKS: 7565, VASA: 7566, SIPHONING: 7567, CRYSTAL: 7568 };
 const OBJECT = { LIT: 29774, DARK: 29775, EXIT: 30016, FIRE: 30019 };
@@ -68,7 +71,8 @@ const WAKE = { FIRE: 4, SWIRL: 5 };
 const PULSE = 4;
 const BOULDER_EVERY = 3;
 const CRYSTAL_TIMER = [66, 67];
-const BOULDER_BASE = 18;
+const LEAVE_TICKS = 2;
+const BOULDER_BASE = 21;
 /** From the teleport: 3389 still refused a prayer 15 ticks after 7409. */
 const PRAYER_BLOCK_TICKS = 13;
 const SIPHON_HITSPLAT = 11;
@@ -92,6 +96,11 @@ const CRYSTAL_TURNS = [1, 2, 0, 3];
 const EXIT_TILES = [[{ x: 3268, y: 5295 }, { x: 3268, y: 5296 }], [{ x: 3311, y: 5307 }, { x: 3312, y: 5307 }], [{ x: 3355, y: 5295 }, { x: 3355, y: 5296 }]];
 const FIRE_TILES = [{ x: 3279, y: 5281 }, { x: 3311, y: 5281 }, { x: 3343, y: 5281 }];
 const CENTRE_TILES = [{ x: 3278, y: 5293 }, { x: 3309, y: 5294 }, { x: 3341, y: 5294 }];
+
+/** From its lighting until it is removed, a couple of ticks after Vasa has left it. */
+function isCrystal(npc) {
+  return Number.isInteger(npc.__coxCrystal);
+}
 
 class VasaRoom extends Raid.Room {
   constructor(raid, record) {
@@ -117,6 +126,7 @@ class VasaRoom extends Raid.Room {
     this.home = this.tile(CENTRE_TILES[variant].x, CENTRE_TILES[variant].y, SIZE.VASA);
     this.vasa = this.spawnNpc(NPC.ROCKS, this.home.clone());
     this.vasa?.setStatRestoreTicks(STAT_RESTORE_TICKS.VASA);
+    Shared.ownWalk(this.vasa);
     this.exits = EXIT_TILES[variant].map((spot, index) => {
       const object = new GameObject(OBJECT.EXIT, this.tile(spot.x, spot.y), 10, index, this.map);
       ObjectManager.register(object, true);
@@ -151,7 +161,7 @@ class VasaRoom extends Raid.Room {
     if (!this.alive()) return;
     if (this.state !== "asleep" && this.state !== "waking") {
       // Wiki: up to 8 a tick; Strategies: Protect from Melee when running through him.
-      for (const player of this.raiders()) if (this.under(player) && !Shared.isProtected(player, "melee")) Shared.damage(player, Shared.random(1, STOMP_MAX));
+      for (const player of this.raiders()) if (this.under(player) && !Shared.isProtected(player, "melee")) Shared.bossHit(player, Shared.random(1, STOMP_MAX));
     }
     switch (this.state) {
       case "asleep": return this.watch();
@@ -233,15 +243,16 @@ class VasaRoom extends Raid.Room {
     for (const player of raiders) (this.far.length < this.near.length ? this.far : this.near).push(player);
     const { CombatFactory, PrayerHandler } = Shared.core();
     const middle = this.centre();
-    for (const player of this.far) player.moveTo(this.tileAround(middle, FAR_RANGE[0], FAR_RANGE[1]));
+    const arena = this.arena(middle);
+    for (const player of this.far) player.moveTo(this.tileAround(arena, middle, FAR_RANGE[0], FAR_RANGE[1]));
     for (const player of this.near) {
-      player.moveTo(this.tileAround(middle, NEAR_RANGE, NEAR_RANGE));
+      player.moveTo(this.tileAround(arena, middle, NEAR_RANGE, NEAR_RANGE));
       CombatFactory.stun(player, 6, true);
       PrayerHandler.deactivatePrayers(player);
       this.raid.stateOf(player).noPrayerUntil = this.raid.ticks + PRAYER_BLOCK_TICKS;
       player.performGraphic(Shared.gfx(GFX.STUNNED, { height: 124 }));
       Shared.sound(player, SOUND.STUNNED);
-      this.blast += Math.max(0, Math.min(99, player.getHitpoints()) - 5);
+      this.blast += Math.max(0, player.getHitpoints() - 5);
     }
   }
 
@@ -263,22 +274,49 @@ class VasaRoom extends Raid.Room {
     const close = viewers.filter((player) => player.getLocation().getDistance(middle) <= 4);
     // The blast is shared between everyone caught in it.
     if (close.length > 0 && this.blast > 0) {
-      const damage = Math.min(99, Math.floor(this.blast / close.length));
+      const damage = Math.floor(this.blast / close.length);
       for (const player of close) {
         if (far.includes(player) && Shared.isProtected(player, "magic")) continue;
-        Shared.damage(player, damage);
+        this.blastHit(player, damage);
       }
     }
   }
 
-  tileAround(middle, min, max) {
-    const { Location, RegionManager } = Shared.core();
-    for (let tries = 0; tries < 50; tries++) {
-      const tile = new Location(middle.getX() + Shared.random(-max, max), middle.getY() + Shared.random(-max, max), middle.getZ());
-      if (tile.getDistance(middle) < min || RegionManager.blocked(tile, this.map) || this.raid.roomAt(tile) !== this) continue;
-      return tile;
+  /** His own hit, not an attack's: it asks for the rebounds itself (Wiki: "use Vengeance to rebound large amounts of damage back"). */
+  blastHit(player, damage) {
+    const { CombatFactory, HitDamage, HitMask } = Shared.core();
+    if (damage <= 0 || player.getHitpoints() <= 0) return;
+    const hit = blockNow(player, new HitDamage(damage, HitMask.RED).setSource(this.vasa));
+    const dealt = hit.getDamage(); // more than the player has left, if it is
+    hit.onApplied((taken) => {
+      if (taken <= 0 || !this.alive()) return;
+      if (CombatFactory.wearingRecoilRing(player)) CombatFactory.handleRecoil(player, this.vasa, taken);
+      if (player.hasVengeanceReturn()) CombatFactory.handleVengeance(player, this.vasa, dealt);
+    });
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
+  }
+
+  /** The room's tiles one can walk to from the middle; its map also has open tiles shut in by walls. */
+  arena(middle) {
+    const { RegionManager } = Shared.core();
+    const key = (tile) => `${tile.getX()},${tile.getY()}`;
+    const found = new Map([[key(middle), middle]]);
+    for (const tile of found.values()) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const next = tile.transform(dx, dy);
+        if (found.has(key(next)) || this.raid.roomAt(next) !== this) continue;
+        if (RegionManager.canMovestart(tile, next, 1, 1, this.map)) found.set(key(next), next);
+      }
     }
-    return middle;
+    return [...found.values()];
+  }
+
+  tileAround(arena, middle, min, max) {
+    const tiles = arena.filter((tile) => {
+      const away = tile.getDistance(middle);
+      return away >= min && away <= max;
+    });
+    return tiles.length ? Shared.randomOf(tiles) : middle;
   }
 
   /** A live crystal other than the last, or a new one lit when none is left. */
@@ -324,6 +362,7 @@ class VasaRoom extends Raid.Room {
     this.siphonTicks = 0;
     Shared.animate(this.vasa, ANIM.SIPHON);
     this.vasa.setNpcTransformationId(NPC.SIPHONING);
+    this.vasa.setTakesNoDamage(true);
     return undefined;
   }
 
@@ -364,18 +403,24 @@ class VasaRoom extends Raid.Room {
   }
 
   goHome(special = false) {
+    this.vasa.setTakesNoDamage(false);
     this.state = "returning";
     this.specialNext = special;
     this.waited = 0;
-    Shared.core().PathFinder.calculateWalkRoute(this.vasa, this.home.getX(), this.home.getY());
+    this.leaving = LEAVE_TICKS;
   }
 
+  /** Back to the centre, his first step 2 ticks after 7414: the timer run out (820 four times) or the crystal felled (3285, 3389). */
   returning() {
+    if (this.leaving > 0) {
+      if (--this.leaving === 0) Shared.core().PathFinder.calculateWalkRoute(this.vasa, this.home.getX(), this.home.getY());
+      return;
+    }
     if (this.vasa.getMovementQueue().isMovings()) {
       this.boulders();
       return;
     }
-    if (!this.vasa.getLocation().equals(this.home) && this.waited++ === 0) {
+    if (!this.vasa.getLocation().equals(this.home)) {
       Shared.walkStraight(this.vasa, this.home);
       return;
     }
@@ -416,25 +461,34 @@ class VasaRoom extends Raid.Room {
     });
   }
 
+  /**
+   * Vasa at a crystal or preparing his spell; a crystal he isn't at, and any crystal to Ranged, the ranged thrall's
+   * included (Wiki, Glowing crystal). Rebounds do nothing to him at a crystal alone (NPC.setTakesNoDamage): those of
+   * his spell's blast land in full (236/911325 t8576-8577, 239/930012 t1902-1903).
+   */
+  immune(npc, hit) {
+    if (npc === this.vasa) return this.casting() || npc.getNpcTransformationId() === NPC.SIPHONING;
+    return isCrystal(npc) && (this.crystalIdle(npc) || hit.getCombatType?.() === Shared.core().CombatType.RANGED);
+  }
+
+  casting() {
+    return this.state === "special" || this.state === "waking";
+  }
+
+  crystalIdle(crystal) {
+    return this.state !== "siphoning" || this.crystals[this.current] !== crystal;
+  }
+
   modifyHit(npc, hit) {
     const attacker = hit.getAttacker?.()?.isPlayer?.() ? hit.getAttacker().getAsPlayer() : null;
-    let factor = 1;
-    if (npc === this.vasa) {
-      if (this.state === "special" || this.state === "waking") {
-        factor = 0;
-        attacker?.sendMessage("Vasa Nistirio is preparing a powerful spell and can ignore your puny attack.");
-      } else if (npc.getNpcTransformationId() === NPC.SIPHONING) factor = 0;
-    } else if (this.crystals.includes(npc)) {
-      const { CombatType } = Shared.core();
-      if (npc.__coxCrystal !== this.current || this.state !== "siphoning") {
-        factor = 0;
-        attacker?.sendMessage("The crystal is currently invulerable to damage.");
-      } else if (hit.getCombatType?.() === CombatType.RANGED) factor = 0;
-      else if (!hit.rolledResistance) factor = this.resistance(npc, hit);
-    } else return;
+    const crystal = isCrystal(npc);
+    if (hit.getBlockedDamage() !== undefined && attacker && !hit.isStatusDamage()) {
+      if (npc === this.vasa && this.casting()) attacker.sendMessage("Vasa Nistirio is preparing a powerful spell and can ignore your puny attack.");
+      else if (crystal && this.crystalIdle(npc)) attacker.sendMessage("The crystal is currently invulerable to damage.");
+    }
+    const factor = crystal && !hit.rolledResistance ? this.resistance(npc, hit) : 1;
     if (factor === 1) return;
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
   }
 
   /** ::coxclear: he falls as he would (the fire and the exit crystals go), then the rest goes. */
@@ -445,7 +499,7 @@ class VasaRoom extends Raid.Room {
 
   /** A crystal takes a third from magic, off the rolled hitsplats (Room.resistance). */
   resistance(npc, hit) {
-    return this.crystals.includes(npc) && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? 1 / 3 : 1;
+    return isCrystal(npc) && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? 1 / 3 : 1;
   }
 
   onNpcDeath(npc, killer) {

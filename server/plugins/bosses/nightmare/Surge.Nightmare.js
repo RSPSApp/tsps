@@ -6,6 +6,7 @@
  * 76 surges in 10 captures). Her next attack comes 5 ticks after the surge (83 of 83).
  */
 const Common = require("./Common.Nightmare");
+const CombatAchievements = require("./CombatAchievements.Nightmare");
 
 const SIZE = 5;
 
@@ -48,6 +49,7 @@ function start(fight) {
       if (x < minX || x > maxX || y < minY || y > maxY) continue;
       player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, surge.message);
       Common.damage(player, Common.randomInt(Math.ceil(max / 2), max), fight);
+      CombatAchievements.imperfect(fight, player, "got hit by the Nightmare's surge.");
     }
   });
   return surge.surgeTicks + Common.data.specials.after.surge;

@@ -150,13 +150,24 @@ function projectile(player, from, to, spec) {
 
 // ------------------------------------------------------------------ the HUD and the portal
 
+/** Whether the Moons' HUD is up. */
+function hudOpen(player) {
+  return player.getPacketSender().isSubInterfaceOpen?.(data.hud.interface) === true;
+}
+
 function openHud(player) {
+  if (hudOpen(player)) return;
   player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, data.hud.interface, 1);
 }
 
 function closeHud(player) {
   if (player.getPacketSender().isSubInterfaceOpen?.(data.hud.interface) === false) return;
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
+}
+
+/** A fade or the portal overlay covers the screen (the atmosphere layer, which the HUD makes way for). */
+function screenCovered(player) {
+  return player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID) != null;
 }
 
 /** The portal overlay the statues and a kill show (gotr_overlay with its colours). */
@@ -202,9 +213,9 @@ module.exports = {
   tileAt, offsetOf, location, onGlyph,
   varbit, graphic, tileGraphic, animate, sound, sounds, areaSound,
   personalLoc, addLoc, removeLoc, locAnim, projectile,
-  openHud, closeHud, portal, closePortal, playMusic,
+  hudOpen, openHud, closeHud, screenCovered, portal, closePortal, playMusic,
   deadMask, isDead, setDead, sendDead, alive,
-  MOONS, DEAD_ATTRIBUTE, INSIDE_ATTRIBUTE, NO_WARNING_ATTRIBUTE,
+  MOONS, DEAD_ATTRIBUTE, INSIDE_ATTRIBUTE, NO_WARNING_ATTRIBUTE, OVERLAY_ATMOSPHERE_UID,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

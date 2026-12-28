@@ -19,10 +19,13 @@ function specialAccuracy(entity, roll) {
   return entity.isSpecialActivated?.() && active(entity) ? roll * effect.accuracyMultiplier : roll;
 }
 
-/** Each hitsplat of a special that fails its accuracy roll gives back a tenth of the bar (Wiki). */
+/**
+ * Each hitsplat of a special that fails its accuracy roll gives back a tenth of the bar (Wiki). A spell or an extra
+ * hit that misses while a special is armed is not the special's.
+ */
 function missRefund({ player, hit }) {
   const failed = hit.getFailedAccuracyChecks?.() ?? 0;
-  if (failed <= 0 || !player.isSpecialActivated() || !active(player)) return;
+  if (failed <= 0 || !hit.isSpecialAttack() || !active(player)) return;
   Common.restoreSpecial(player, effect.missRefundPercent * failed);
 }
 

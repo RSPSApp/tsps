@@ -54,7 +54,7 @@ test("native Bloom plants keep their grown base model after growth ends, with an
             return newDrawRange(baked.length * 3, 3);
         }};
         const [group] = [...addLocEntities(false, loader, {} as any, scene as any, [], [], buffer as any,
-            [{entity: {id, type: 10, rotation: 0, tileX: 1, tileY: 1, level: 0, seqId: type.seqId}, level: 0}] as any, smooth)];
+            [{sceneLoc: {}, entity: {id, type: 10, rotation: 0, tileX: 1, tileY: 1, level: 0, seqId: type.seqId}, level: 0}] as any, smooth)];
         assert.ok(group.anim.baseFrame !== undefined, `${id} has an unanimated fallback`);
         const animated = new LocAnimated(0, 0, 0, 0, -1, -1, -1, -1,
             group.anim, seq, 0, false, id, 1, 1, 0, 0);
@@ -96,7 +96,7 @@ test("native Brimhaven blades bake and expire once; their default maxLoops99 doe
         let count = 0;
         const buffer = { addModelAnimFrame: () => newDrawRange(count++ * 3, 3) };
         const [group] = [...addLocEntities(false, loader, {} as any, scene as any, [], [], buffer as any,
-            [{entity: {id, type: 10, rotation: 0, tileX: 1, tileY: 1, level: 0, seqId}, level: 0}] as any, false)];
+            [{sceneLoc: {}, entity: {id, type: 10, rotation: 0, tileX: 1, tileY: 1, level: 0, seqId}, level: 0}] as any, false)];
         assert.ok(group?.anim.frames.length > 1, `${id} has native animated geometry`);
         const animated = new LocAnimated(0, 0, 0, 0, -1, -1, -1, -1, group.anim, seq, 0, false, id, 1, 1, 0, 0);
         const duration = seq.frameLengths.reduce((a: number, b: number) => a + b, 0);
@@ -127,7 +127,7 @@ test("prepared course ropes submit the unanimated cache model before and after t
             return newDrawRange(baked.length * 3, 3);
         }};
         const [group] = [...addLocEntities(false, loader, {}, scene, [], [], buffer,
-            [{ entity: { id, type: 10, rotation, tileX: 1, tileY: 1, level: 0, seqId: -1 },
+            [{ sceneLoc: {}, entity: { id, type: 10, rotation, tileX: 1, tileY: 1, level: 0, seqId: -1 },
                 level: 0, sceneX: 192, sceneZ: 512 }])];
         const origin = group.locs[0].preparedOrigin!;
         const rest = group.anim.baseFrame!;

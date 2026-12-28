@@ -16,7 +16,6 @@
 // It takes no team: the game balances the teams by combat level for everyone. The account it is given has the demonstration done (its varbit).
 
 const M = require("./Minigame.BotScripts");
-const Briefing = require("../Briefing.BotScripts");
 
 const LOBBY = [2180, 2828, 2230, 2870];
 const ARRIVE = { x: 2206, y: 2858, z: 0 };
@@ -214,7 +213,7 @@ function play(ctx, nowMs) {
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
   const team = TEAM[varbit(ctx.sdk, "soul_wars_team")];
-  if (team && Briefing.instance(S, self) != null) {
+  if (team && ctx.params.briefing?.instance != null) {
     if (!memo.played) Object.assign(memo, { played: true, team, supplied: false, last: null, post: null, prey: null });
     return arena(ctx, here, nowMs);
   }
@@ -228,7 +227,6 @@ function play(ctx, nowMs) {
 
 
 const TIERS = ["novice", "intermediate", "veteran"];
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const soulWars = M.defineMinigameScript({
   id: "soul_wars",
@@ -242,22 +240,6 @@ const soulWars = M.defineMinigameScript({
     role: { type: "choice", label: "Role", choices: ["any", ...ROLES], default: "any" },
     tier: { type: "choice", label: "Kit tier", choices: ["any", ...TIERS], default: "any" },
     again: { type: "boolean", label: "Queue again after a game", default: false },
-  },
-  prepare({ state, params }) {
-    M.assignTierKit(state, { tier: params.tier in { novice: 1, intermediate: 1, veteran: 1 } ? params.tier : pick(TIERS), excludeF2p: true });
-  },
-  // No food or potions pass the waiting area's barrier: the kit carries neither.
-  adjustKit({ data }, kit) {
-    const consumable = (entry) => {
-      const actions = data.item(entry?.id)?.actions ?? [];
-      return actions.includes("Eat") || actions.includes("Drink") || data.isFood(entry?.id);
-    };
-    kit.inventory = (kit.inventory ?? []).filter((entry) => !consumable(entry));
-  },
-  // No food goes in, and in the arena there is no teleport out: the engine never retreats (in the
-  // lobby a retreat would undo its queueing every turn).
-  defensive() {
-    return { handled: false, status: "running" };
   },
   play,
 });

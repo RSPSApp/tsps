@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const Harness = require("./helpers/duke-sucellus.cjs");
+const Hazards = require("../plugins/bosses/dukesucellus/Hazards.DukeSucellus");
 
 before(Harness.initialize);
 
@@ -209,7 +210,7 @@ test("waking swaps the extremities to their awake locs and frozen feedback uses 
   assert.deepEqual(placed, h.C.data.extremities.map((eye) => eye.id + 3), "1751/3285: locs 47547-47549 a tick after waking");
   const graphics = [];
   t.mock.method(h.p, "performGraphicInSlot", (slot, graphic) => graphics.push({ slot, id: graphic.getId(), height: graphic.getHeight(), delay: graphic.getDelay() }));
-  h.fight.freeze(5, true);
+  h.fight.freeze(5, "eye");
   assert.ok(h.messages.includes("<col=ff3045>You've been frozen in place!"));
   assert.ok(h.packets.some(([name, id]) => name === "sendSoundEffect" && id === 7200));
   assert.ok(h.packets.some(([name, id]) => name === "sendSoundEffect" && id === 171));
@@ -253,13 +254,15 @@ test("the kill closes the extremities, plays its loot effect and music, and the 
   h.packets.length = 0;
   const eyeAnimations = () => h.packets.filter(([name]) => name === "sendObjectAnimation").map(([, , animation]) => animation.getId());
   fight.fell();
-  assert.deepEqual(eyeAnimations(), new Array(6).fill(10190));
+  assert.deepEqual(eyeAnimations(), [], "the lethal hit's tick keeps the idle loop");
+  h.step();
+  assert.deepEqual(eyeAnimations(), new Array(6).fill(10190), "10190 with his death animation, the tick after the lethal hit");
   h.step();
   assert.deepEqual(eyeAnimations(), new Array(12).fill(10190), "10190 is sent on two ticks");
   assert.deepEqual(placed, []);
   h.step();
-  assert.deepEqual(placed, h.C.data.extremities.map((eye) => eye.id + 6), "dead locs 47550-47552 two ticks after the lethal hit");
-  h.step(2);
+  assert.deepEqual(placed, h.C.data.extremities.map((eye) => eye.id + 6), "dead locs 47550-47552 two ticks after his death animation (72 of 72 kills)");
+  h.step();
   fight.won(h.p);
   assert.ok(h.messages.includes("Fight duration: <col=ff0000>0:03.60</col> (new personal best)"), "six ticks from wake to the kill count message");
   const loot = h.packets.find(([name, graphic]) => name === "sendGraphic" && graphic.getId() === 85);
@@ -269,8 +272,8 @@ test("the kill closes the extremities, plays its loot effect and music, and the 
   assert.ok(h.packets.some(([name, id]) => name === "sendSong" && id === 759), "Prison Break at the kill");
   placed.length = 0;
   h.packets.length = 0;
-  h.step(23 - 4);
-  assert.notEqual(h.fight, fight, "respawned 23 ticks after the lethal hit");
+  h.step(24 - 4);
+  assert.notEqual(h.fight, fight, "asleep again 23 ticks after his death animation, 24 after the lethal hit (67 of 67 respawns)");
   assert.deepEqual(placed.filter((id) => h.C.data.extremities.some((eye) => eye.id === id)), h.C.data.extremities.map((eye) => eye.id));
   assert.equal(session.boss.getAnimation()?.getId(), 10182);
   assert.ok(h.packets.some(([name, id]) => name === "sendSong" && id === 763), "Eye See You again at respawn");
@@ -297,4 +300,248 @@ test("combat sends its recorded sounds: magic impact, gas spit and the slam area
   assert.ok(h.packets.some(([name, id]) => name === "sendSoundEffect" && id === 5002));
   h.step(2);
   assert.ok(h.packets.some(([name, id, , , , , , radius]) => name === "sendAreaSound" && id === 2041 && radius === 3), "vent spawn");
+});
+
+test("the extremities' idle loop goes out on every tick from the one after waking until the kill (555, 3285)", (t) => {
+  const h = Harness.harness(t);
+  h.enter();
+  h.packets.length = 0;
+  h.fight.wake();
+  h.fight.nextAttack = Infinity;
+  const ids = () => h.packets.filter(([name]) => name === "sendObjectAnimation").map(([, , animation]) => animation.getId());
+  assert.deepEqual(ids(), new Array(6).fill(10186), "the wake tick sends the wake animation only");
+  for (let tick = 1; tick <= 3; tick++) {
+    h.packets.length = 0;
+    h.step();
+    assert.deepEqual(ids(), new Array(6).fill(10185), `idle on tick ${tick} after waking`);
+  }
+  h.packets.length = 0;
+  h.fight.fell();
+  h.step();
+  assert.deepEqual(ids(), new Array(6).fill(10190), "his death animation's tick sends the closing animation and no idle");
+});
+
+test("the lethal hit's tick has the idle loop, his death animation's tick only the closing one (91, 555, 1751, 1827, 3285: 72 of 72)", (t) => {
+  const h = Harness.harness(t);
+  h.enter();
+  h.fight.wake();
+  h.fight.nextAttack = Infinity;
+  h.step();
+  const ids = () => h.packets.filter(([name]) => name === "sendObjectAnimation").map(([, , animation]) => animation.getId());
+  // The world runs the session task before the hit queue: the idle goes out, then the lethal hit lands.
+  h.packets.length = 0;
+  h.step();
+  h.fight.boss.setHitpoints(0);
+  assert.equal(h.fight.over, true, "the death hook ran with the lethal hit");
+  assert.deepEqual(ids(), new Array(6).fill(10185), "the lethal hit's tick: the idle loop only");
+  h.packets.length = 0;
+  h.step();
+  assert.deepEqual(ids(), new Array(6).fill(10190), "the death animation's tick: the closing animation only");
+});
+
+test("he plays one positioned hit sound on his own tile on every tick the player's hit lands (5 captures, 657 of 657 hit ticks)", (t) => {
+  const h = Harness.harness(t);
+  h.enter();
+  h.fight.wake();
+  h.fight.nextAttack = Infinity;
+  const areaSounds = () => h.packets.filter(([name, id]) => name === "sendAreaSound" && id === 7181);
+  h.packets.length = 0;
+  for (let hit = 0; hit < 3; hit++)
+    h.dispatch("onCombatHitResolved", { attacker: h.p, target: h.fight.boss, hit: {} });
+  assert.equal(areaSounds().length, 1, "a scythe's three hits on one tick make one sound");
+  const tile = h.session.tile([3039, 6455, 0]);
+  assert.deepEqual(areaSounds()[0].slice(2), [tile.getX(), tile.getY(), tile.getZ(), 1, 0, 9]);
+  h.step();
+  h.dispatch("onCombatHitResolved", { attacker: h.p, target: h.fight.boss, hit: {} });
+  assert.equal(areaSounds().length, 2, "the next tick's hit sounds again");
+  h.packets.length = 0;
+  h.step();
+  h.dispatch("onCombatHitResolved", { attacker: {}, target: h.fight.boss, hit: {} });
+  assert.equal(areaSounds().length, 0, "only the fighting player's hits make it");
+});
+
+test("a splash on him makes no hit sound, an accurate spell does (the engine's rule, rsprox 226/01696)", (t) => {
+  const h = Harness.harness(t);
+  h.enter();
+  h.fight.wake();
+  h.fight.nextAttack = Infinity;
+  const { CombatType } = h.core;
+  const spell = (accurate) => ({ getCombatType: () => CombatType.MAGIC, isAccurate: () => accurate });
+  const areaSounds = () => h.packets.filter(([name, id]) => name === "sendAreaSound" && id === 7181).length;
+  h.packets.length = 0;
+  h.dispatch("onCombatHitResolved", { attacker: h.p, target: h.fight.boss, hit: spell(false) });
+  assert.equal(areaSounds(), 0, "splash");
+  h.dispatch("onCombatHitResolved", { attacker: h.p, target: h.fight.boss, hit: spell(true) });
+  assert.equal(areaSounds(), 1, "a spell that lands, even for 0");
+});
+
+test("the kill count, duration, drop and music come four ticks after the death animation (73 of 73 captured kills)", () => {
+  assert.equal(Harness.core.NpcDefinition.forId(12191).getDeathTicks(), 4);
+});
+
+/** The first tick, counted from `from`, of each room clock: eye rouse, icefall warning, icefall impact, vents. */
+function firstClockTicks(h, session, from, ticks) {
+  const count = (pick) => h.packets.filter(pick).length;
+  const seen = {
+    eye: () => count(([name, , animation]) => name === "sendObjectAnimation" && [10187, 10188, 10189].includes(animation.getId())),
+    warning: () => count(([name, graphic]) => name === "sendGraphic" && graphic.getId() === 1447),
+    impact: () => count(([name, graphic]) => name === "sendGraphic" && graphic.getId() === 538),
+    vent: () => [...session.passive].filter((npc) => npc.getId() === 12198).length,
+  };
+  h.packets.length = 0;
+  const first = { eye: null, warning: null, impact: null, vent: null };
+  while (session.tick - from < ticks) {
+    h.step();
+    for (const key of Object.keys(first))
+      if (first[key] === null && seen[key]() > 0) first[key] = session.tick - from;
+  }
+  return first;
+}
+
+test("the room's eye, icefall and vent clocks start at +4, +6 (impact +10) and +17 after the arrival's rebuild (16 of 16 captured entries)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.move([3039, 6434]);
+  t.mock.method(Math, "random", () => 0);
+  assert.deepEqual(firstClockTicks(h, session, 0, 20), { eye: 4, warning: 6, impact: 10, vent: 17 });
+});
+
+test("a respawn restarts the clocks from his sleep animation: eyes +2, icefall +9 (impact +13), vents +20 (101 of 101 respawns in 1751 and 1827)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.move([3039, 6434]);
+  t.mock.method(Math, "random", () => 0);
+  // Any phase the arrival's clocks were at: 37 ticks in, they would next fire at other offsets.
+  h.step(37);
+  session.reset(true);
+  const sleptAt = session.tick;
+  assert.deepEqual(firstClockTicks(h, session, sleptAt, 22), { eye: 2, warning: 9, impact: 13, vent: 20 });
+});
+
+test("the room's mushrooms, vats, salt and tools are placed two ticks after the arrival's rebuild (6 of 6 captured entries)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  const placed = [];
+  const place = session.place.bind(session);
+  t.mock.method(session, "place", (id, ...rest) => { placed.push(id); return place(id, ...rest); });
+  h.step();
+  assert.equal(placed.length, 0, "nothing at +1");
+  h.step();
+  assert.ok(placed.includes(h.C.data.objects.arder), "the room is placed at +2");
+  assert.ok(placed.includes(h.C.data.objects.vat));
+});
+
+test("Duke is in the client's NPC range from the room's entrance, and the world's range returns afterwards (6 of 6 captured entries)", (t) => {
+  const h = Harness.harness(t);
+  const before = h.p.getNpcViewDistance();
+  const session = h.enter();
+  const entrance = h.p.getLocation();
+  const duke = session.boss.getLocation();
+  const far = Math.max(Math.abs(entrance.getX() - duke.getX()), Math.abs(entrance.getY() - duke.getY()));
+  assert.ok(far > before, "he is out of the default range from the entrance");
+  assert.ok(h.p.getNpcViewDistance() >= far, "the player's range covers him");
+  session.end();
+  assert.ok(h.p.getNpcViewDistance() === before, "restored when the session ends");
+});
+
+test("leaving puts the player back on the world's NPC range, as it is when they leave, and keeps another area's own range", (t) => {
+  const h = Harness.harness(t);
+  const World = h.core.WorldDefinition;
+  const session = h.enter();
+  t.mock.method(World, "getNpcViewDistance", () => 20);
+  session.end();
+  assert.equal(h.p.getNpcViewDistance(), 20, "the operator's new world range, not the one saved on entry");
+  t.mock.restoreAll();
+  h.p.setNpcViewDistance(24);
+  h.enter().end();
+  assert.equal(h.p.getNpcViewDistance(), 24, "a range another area set is put back as it was");
+});
+
+/** Freeze effects and the tick `hurt` is called on, for one preparation hazard run from `start`. */
+function watchFreeze(t, h) {
+  const seen = { graphics: [], hurts: [] };
+  t.mock.method(h.p, "performGraphicInSlot", (slot, graphic) => seen.graphics.push([slot, graphic.getId()]));
+  const hurt = h.C.hurt;
+  t.mock.method(h.C, "hurt", (...args) => { seen.hurts.push(h.session.tick); return hurt(...args); });
+  seen.sounds = () => h.packets.filter(([name]) => name === "sendSoundEffect").map(([, id]) => id);
+  seen.frozen = () => h.messages.filter((m) => m === "<col=ff3045>You've been frozen in place!").length;
+  return seen;
+}
+
+test("an extremity catches four ticks after it rouses, with the ice barrage impact and the beam's sounds, and hurts a tick later (5 of 5 live catches)", (t) => {
+  const h = Harness.harness(t);
+  h.enter();
+  h.step(3);
+  h.move([3030, 6446]);
+  const seen = watchFreeze(t, h);
+  h.packets.length = 0;
+  const roused = h.session.tick;
+  Hazards.eye(h.fight, 0);
+  h.step(3);
+  assert.equal(seen.frozen(), 0);
+  h.step();
+  assert.equal(h.session.tick - roused, 4);
+  assert.equal(seen.frozen(), 1, "caught at +4");
+  assert.deepEqual(seen.graphics, [[4, 1575], [2, 369]]);
+  assert.deepEqual(seen.sounds().filter((id) => [7200, 171, 2727].includes(id)), [7200, 171]);
+  assert.deepEqual(seen.hurts, []);
+  h.step();
+  assert.deepEqual(seen.hurts, [roused + 5], "the damage a tick after the freeze");
+  const sleep = h.packets.filter(([name, , animation]) => name === "sendObjectAnimation" && animation.getId() === 10184);
+  assert.ok(sleep.length > 0, "the eye falls asleep again at +5");
+});
+
+test("icefall on the player's tile stuns without the ice barrage impact, with the stun sound only, and hurts a tick later (8 of 8 live hits)", (t) => {
+  const h = Harness.harness(t);
+  h.enter();
+  h.step(3);
+  h.move([3045, 6436]);
+  const seen = watchFreeze(t, h);
+  h.packets.length = 0;
+  const warned = h.session.tick;
+  Hazards.ice(h.fight, [3045, 6436]);
+  h.step(4);
+  assert.equal(h.session.tick - warned, 4);
+  assert.equal(seen.frozen(), 1, "frozen on the impact tick");
+  assert.deepEqual(seen.graphics, [[4, 1575]]);
+  assert.deepEqual(seen.sounds().filter((id) => [7200, 171, 2727].includes(id)), [2727]);
+  assert.deepEqual(seen.hurts, []);
+  h.step();
+  assert.deepEqual(seen.hurts, [warned + 5], "the damage a tick after the freeze");
+});
+
+test("the vent groups keep their order across a respawn: the first after a kill is the one after the last before it (1751, 1827)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.move([3039, 6434]);
+  const group = () => [...session.passive].filter((npc) => npc.getId() === 12198).map((npc) => h.C.source(session, npc.getLocation()));
+  h.step(17);
+  const first = group();
+  h.step(25);
+  const second = group().filter((tile) => !first.some((seen) => seen[0] === tile[0] && seen[1] === tile[1]));
+  assert.equal(second.length, 3, "a second group 25 ticks on");
+  session.reset(true);
+  h.step(20);
+  const afterRespawn = group().filter((tile) => !first.concat(second).some((seen) => seen[0] === tile[0] && seen[1] === tile[1]));
+  assert.equal(afterRespawn.length, 3, "the first vents after the respawn are the third group, not the first again");
+});
+
+test("he turns into his dead form on the tick of his death animation, and the kill still comes four ticks after it (73 of 73 kills)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.fight.wake();
+  h.fight.nextAttack = Infinity;
+  const animation = { npc: session.boss, npcId: session.boss.getId(), location: {} };
+  h.dispatch("onNpcDeathAnimation", animation);
+  assert.equal(session.boss.getNpcTransformationId(), h.C.data.npcs.awake, "nothing before the lethal hit");
+  h.fight.fell();
+  h.dispatch("onNpcDeathAnimation", animation);
+  assert.equal(session.boss.getNpcTransformationId(), h.C.data.npcs.dead, "12192 with his death animation (1751 tick 4175)");
+  assert.equal(Harness.core.NpcDefinition.forId(h.C.data.npcs.dead).getDeathTicks(), 4, "the death task reads its delay from the dead form");
+  h.fight.won(h.p);
+  assert.equal(session.boss.getNpcTransformationId(), h.C.data.npcs.dead);
+});
+
+test("the quest's dead Duke keeps the four ticks to the kill count, as the death task reads them from it (1703 ticks 11231, 11235)", () => {
+  assert.equal(Harness.core.NpcDefinition.forId(12196).getDeathTicks(), 4);
 });

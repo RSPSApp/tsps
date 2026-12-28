@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/free-claims-room.test.cjs
 //
 // A reward that doesn't fit must not be lost. The Overseer's bludgeon, Bardur's bought shield and the Staff of
-// Armadyl wait for room (physical staff pickup is covered in npc-dialogue-event-entrypoints).
+// Armadyl wait for room (physical staff pickup is covered in npc-dialogue-event-entrypoints-lost-tribe-ikov).
 // Tamayu's spear, Lubufu's vessel and Bardur's charmed shield go to the floor, as their
 // steps can't run twice.
 //
@@ -465,7 +465,7 @@ function ikov(t) {
 const talkGuardian = (f) => talk(f, core.NpcIdentifiers.GUARDIAN_OF_ARMADYL);
 
 // Physical staff acquisition, real Guardian death/permission and private-house
-// Lucien hand-in are covered by npc-dialogue-event-entrypoints.test.cjs.
+// Lucien hand-in are covered by npc-dialogue-event-entrypoints-lost-tribe-ikov.test.cjs.
 // The old free-claim shortcut must not be restored to make these cases green.
 test("Temple of Ikov: Guardian dialogue does not grant the staff or advance a legacy Lucien-side save", async (t) => {
   const f = ikov(t);

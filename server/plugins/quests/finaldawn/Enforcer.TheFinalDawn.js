@@ -283,7 +283,7 @@ function strike(fight, maxHit) {
 
 function trueDamage(player, amount, splat = null) {
   const { HitDamage, HitMask } = core;
-  const hit = new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE);
+  const hit = new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE).markAttack();
   if (splat != null) hit.setSplatTypes(splat, splat);
   player.getCombat().getHitQueue().addPendingDamage([hit]);
 }
@@ -463,7 +463,7 @@ function noPrayer(event) {
 function noGearChange(event) {
   if (!inFight(event.player)) return;
   event.allow = false;
-  event.player.sendMessage(MESSAGES.blocked);
+  if (!event.unprompted) event.player.sendMessage(MESSAGES.blocked);
 }
 
 function noTeleport(event) {

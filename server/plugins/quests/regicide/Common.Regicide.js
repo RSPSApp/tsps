@@ -285,13 +285,15 @@ function createCommon(api) {
   };
 
   // ---- timing and effects -------------------------------------------------------------------
-  /** Runs `fn` `ticks` ticks from now, unless the player has logged out by then. */
+  /** Runs `fn` `ticks` ticks from now, unless the player has logged out by then. Returns the timer, for a caller that may stop it. */
   function later(player, ticks, fn) {
     if (ticks <= 0) return fn(player);
-    TaskManager.submit(new CountdownTask({ player, unit: "regicide" }, ticks, () => {
+    const timer = new CountdownTask({ player, unit: "regicide" }, ticks, () => {
       if (player.isRegistered?.() === false) return;
       fn(player);
-    }));
+    });
+    TaskManager.submit(timer);
+    return timer;
   }
   /**
    * Whether a scene line due a few ticks on may still open: the player is alive (not mid-death or respawned) and

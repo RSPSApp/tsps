@@ -10,6 +10,7 @@ const sessions = new WeakMap();
 const CombatAchievements = require("./tzhaar/CombatAchievements.TzhaarFightCaves");
 const Resurrection = require("./tzhaar/Resurrection.TzhaarFightCaves");
 const Monsters = require("./tzhaar/Monsters.TzhaarFightCaves");
+const Entering = require("../combat/EnteringInCombat");
 
 const ATTR_WAVE = "tzhaar:fight-cave-wave";
 const ATTR_ROTATION = "tzhaar:fight-cave-rotation";
@@ -193,6 +194,9 @@ function give(player, itemId, amount) {
 // Each run is its own private copy of the cave, built on first use once api.core exists.
 function createArea() {
   FightCaveArea ??= class extends core.PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "TzhaarFightCaves";
+
     constructor() {
       super([new core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
     }
@@ -271,6 +275,7 @@ function spawnWave(player, session) {
   const { NpcIdentifiers: Npcs } = core;
   session.nextWaveAt = -1;
   player.sendMessage(`<col=${WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  api.emitCustomEvent("fight-caves:wave-started", { player, wave: session.wave });
   if (session.wavesStarted++ > 0) player.getPacketSender().sendJingle(WAVE_JINGLE);
   if (session.wave === FINAL_WAVE) {
     player.sendMessage(FINAL_WAVE_MESSAGE);
@@ -317,13 +322,11 @@ function tendJad(player, session) {
   for (const healer of session.healers) {
     const fighting = healer.getCombat().getTarget() != null;
     if (fighting) {
-      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat is also the one healing Jad,
-      // on its own attack turn.
+      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat heals in place of an attack on
+      // the player, its combat method's (Monsters' hurKotHeal), so only with them in its reach.
       if (healer.calculateDistance(player) >= HEALER_LOSES_PLAYER_AT
           && cycle - Number(healer.getAttribute(ATTR_HEALER_LAST_HIT) ?? 0) >= HEALER_LOSES_PLAYER_TICKS) {
         healer.getCombat().reset();
-      } else {
-        Monsters.hurKotTurn?.(healer, player);
       }
       continue;
     }
@@ -420,7 +423,6 @@ function processRun({ player }) {
     if (npc.isRegistered()) {
       if (npc.getHitpoints() <= 0) continue;
       keepAfterPlayer(player, npc);
-      if (Monsters.isMejKot?.(npc)) Monsters.mejKotTurn(npc, player);
       continue;
     }
     session.npcs.delete(npc);
@@ -654,11 +656,11 @@ function setNextWave({ player, parts }) {
 }
 
 function enterCave({ player }) {
+  if (Entering.refused(player)) return true;
   const wave = Number(player.getAttribute(ATTR_START_WAVE) ?? 1);
   player.setAttribute(ATTR_START_WAVE, null);
   const session = startRun(player, wave, rotationAt(Date.now()), ENTRY);
   session.walkInAt = core.World.getProcessCycle() + 1;
-  api.emitCustomEvent("fight-caves:entered", { player });
   openIntro(player, session);
   return true;
 }
@@ -827,6 +829,13 @@ function splitTzKek(player, session, npc) {
   spawn(session, player, Npcs.TZ_KEK_5, landing());
 }
 
+/** Wiki (Dynamite(p)): refused from the inventory and on a monster; one lit on the ground still works. */
+function refuseDynamite(request) {
+  if (request.way === "ground" || !inCave(request.player)) return;
+  request.allowed = false;
+  request.message = "It's probably dangerous to set dynamite in so much heat and fire.";
+}
+
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
   for (let wave = 1; wave < FINAL_WAVE; wave++) for (const id of waveMonsters(wave)) npcIds.add(id);
@@ -864,6 +873,7 @@ module.exports = {
     pluginApi.onCustomEvent("slayer:task-kill", jadSlayerXp);
     pluginApi.onCustomEvent("slayer:on-task-match", onTaskMatch);
     pluginApi.onCustomEvent("player:bootstrap-complete", resumeIntro);
+    pluginApi.onCustomEvent("firemaking:dynamite", refuseDynamite);
     pluginApi.onCustomEvent("welcome-screen:skip", skipWelcomeScreen);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi.registerCommand("fightcavewave", setNextWave, core.PlayerRights.DEVELOPER, "Set the next Fight Cave wave");

@@ -13,12 +13,14 @@
  * - The Icelords' pen door (21167) opens from the first kill (t3535); the chasm (21035) is the way out: "You escape
  *   back to the surface." on 2630,4013,1 (t3567-3576). Before the kill: "The Ice Lords prevent your escape."
  * - The penguin bongos: the leather on a mahogany plank (t3254, seq 5140), at an unboosted 30 Crafting (the Wiki); made the
- *   tick after the click with 25 Crafting XP (normal-world 243/930053, click t3254, made t3255); the instruments outside the suit: "You must
- *   be wearing the penguin suit to play these." (t2156). The clockwork book opens its page (503, t603).
+ *   tick after the click with 25 Crafting XP (normal-world 243/930053, click t3254, made t3255). Play on the instruments
+ *   is Instruments.ColdWar.js's. The clockwork book opens its page (503, t603).
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Crafting = require("../../skills/crafting/Shared.Crafting");
+const { tileOf } = require("../../world/LastClick");
 const { STAGE, ATTRIBUTE } = require("./State.ColdWar");
+const { died } = require("../../world/Landing");
 
 const SNOW_SPOT = [2669, 3991, 1];
 const HALL = [2658, 10371, 0];
@@ -40,7 +42,7 @@ const ICEBERG = { minX: 2600, maxX: 2700, minY: 3960, maxY: 4100 };
 const OUTPOST = { minX: 2600, maxX: 2700, minY: 10360, maxY: 10440 };
 const COURSE = { minX: 2620, maxX: 2680, minY: 4030, maxY: 4090 };
 
-module.exports = function createWorld(api, ids, state, suit, scenes, talk, course) {
+module.exports = function createWorld(api, ids, state, suit, scenes, talk, course, instruments) {
   const { Animation, Graphic, Location } = api.core;
   const { NPC, ITEM, LOC, SEQ, GFX, IF } = ids;
   const { Scenes } = scenes;
@@ -62,8 +64,10 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.controls(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
-      if (message) player.sendMessage(message);
-      move();
+      if (!died(player)) {
+        if (message) player.sendMessage(message);
+        move();
+      }
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });
@@ -164,7 +168,7 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
       api.emitCustomEvent("music:unlock-track", { player, trackId: ESPIONAGE_TRACK });
-      player.moveTo(tile(HALL));
+      if (!died(player)) player.moveTo(tile(HALL));
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });
@@ -230,8 +234,10 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.controls(player, true);
     Scenes.later(player, 2, () => Scenes.fade(player, true));
     Scenes.later(player, 5, () => {
-      player.sendMessage("You escape back to the surface.");
-      player.moveTo(tile(SURFACE));
+      if (!died(player)) {
+        player.sendMessage("You escape back to the surface.");
+        player.moveTo(tile(SURFACE));
+      }
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });
@@ -247,10 +253,17 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
 
   function boat(event, objectId) {
     const { player } = event;
+    const location = event.location;
+    if (objectId === LOC.COAST_BOAT && location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) {
+      const voyage = { player, route: "larry-rellekka", from: tileOf(player), handled: false };
+      api.emitCustomEvent("ferries:travel", voyage);
+      return voyage.handled === true;
+    }
     if (stage(player) < STAGE.STARTED) return false;
     if (objectId === LOC.ICEBERG_BOAT) return scenes.sail(player, false), true;
-    const location = event.location;
-    if (location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) return false;
+    const trip = { player, handled: false };
+    api.emitCustomEvent("larry:coast-boat", trip); // Making Friends with My Arm sails it to Weiss
+    if (trip.handled) return true;
     scenes.sail(player, true);
     return true;
   }
@@ -324,9 +337,9 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
       player.getPacketSender().sendInterface(IF.BOOK);
       return;
     }
-    if ((itemId === ITEM.COWBELLS || itemId === ITEM.BONGOS) && event.option === "Play") {
+    if (instruments.isInstrument(itemId) && event.option === "Play") {
       event.handled = true;
-      if (!suit.transformed(player)) player.sendMessage("You must be wearing the penguin suit to play these.");
+      instruments.play(player, itemId);
     }
   }
 

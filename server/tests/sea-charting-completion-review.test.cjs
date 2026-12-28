@@ -152,6 +152,10 @@ test('review: two queued actual PendingHits spend one life then award only one d
     type: 'inventory_action', widgetId: core.CacheDefinitions.getComponentId('inventory:items'),
     slot: p.getInventory().getSlotForItemId(id), itemId: id, option: 'Drink',
   });
+  // A potent drink always asks first, whatever the general opt-out says (1d74a39d71): answer "Yes.".
+  const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+  for (let i = 0; i < 5 && !MultiChatboxPrompt.getPending(p); i++) p.getDialogueManager().advance();
+  MultiChatboxPrompt.handleInterfaceActionClick({ player: p, groupId: 219, childId: 1, buttonId: (219 << 16) | 1, slot: 1, action: 1 });
   tick(2); const npc = [...effects.effects.get(p).get('drink_crate_corpse_reviver').npcs][0];
   npc.setNeedsPlacement(false); p.setNeedsPlacement(false);
   const queue = npc.getCombat().getHitQueue(), applied = [], method = core.CombatFactory.getMethod(p);

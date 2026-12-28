@@ -46,6 +46,8 @@ const TIMING = {
   PORTAL_OPEN: 44,
   CHARGED_TO_CLOSE: 32,
   CHARGED_LINES: [[2, 0], [18, 1], [27, 2]],
+  /** Rev 242 captures (05fd6b26, 62d9bedf, 2e9b54c6, 97cd0690): surge + beam + sound 3 ticks before close. */
+  CHARGED_BEAM: 29,
   GRACE: 51,
   CLOSE_TO_OPEN: 104,
 };
@@ -110,8 +112,9 @@ const game = {
 // ------------------------------------------------------------------ in-plugin events
 
 /**
- * Units listen for the game's moments: open, attack, surge, charged, closed (per player), lost,
- * ended (once, won or lost), rifts-closed, portal-open, portal-close, altars, tick, join, leave.
+ * Units listen for the game's moments: open, attack, surge, charged, close-beam, closed (per
+ * player), lost, ended (once, won or lost), rifts-closed, portal-open, portal-close, altars,
+ * tick, join, leave.
  */
 function on(event, handler) {
   if (!game.listeners.has(event)) game.listeners.set(event, []);
@@ -205,17 +208,27 @@ function setPower(percent) {
 
 // ------------------------------------------------------------------ energy
 
-/** Wiki: 1,000 of each type and 1,200 in all; reaching the cap ends any more for the game. */
+/**
+ * Wiki: 1,000 of each type and 1,200 in all; reaching the cap ends any more for the game. A lantern with oak, yew or
+ * redwood logs has a 5% or 10% chance to double a gain and raises the 1,200 as much, 1,320 with yew.
+ * Recorded: the two types double apart from each other (a cell's 9 and 9 paid 9 and 18), with the lantern's spotanim on
+ * the player on that tick and no line or sound (rsprox.com, 29cc2cad91574fd5bd67d21fd0ad7532 tick 3105, a power-up).
+ */
 function addEnergy(player, type, amount) {
   const state = stateOf(player);
   if (!state || amount <= 0) return 0;
-  const room = Math.min(Shared.MAX_ENERGY_PER_TYPE - state[type], Shared.MAX_ENERGY_TOTAL - state.elemental - state.catalytic);
-  const gained = Math.max(0, Math.min(amount, room));
+  const lantern = { player, energy: 0, spotanim: null };
+  Shared.api().emitCustomEvent("runecrafting:lantern-rift", lantern);
+  const doubled = lantern.energy > 0 && Math.random() * 100 < lantern.energy;
+  const most = Math.floor((Shared.MAX_ENERGY_TOTAL * (100 + lantern.energy)) / 100);
+  const room = Math.min(Shared.MAX_ENERGY_PER_TYPE - state[type], most - state.elemental - state.catalytic);
+  const gained = Math.max(0, Math.min(doubled ? amount * 2 : amount, room));
   if (gained <= 0) {
     player.sendMessage("You are fully attuned with runic energy and cannot earn anymore until the rift has been closed.");
     return 0;
   }
   state[type] += gained;
+  if (doubled) Shared.graphic(player, lantern.spotanim);
   syncEnergy(player);
   return gained;
 }
@@ -507,6 +520,7 @@ function tickCharged() {
   for (const [at, line] of TIMING.CHARGED_LINES) {
     if (since === at) greatGuardian()?.forceChat(GREAT_GUARDIAN_LINES[line]);
   }
+  if (since === TIMING.CHARGED_BEAM) emit("close-beam", {});
   if (since >= TIMING.CHARGED_TO_CLOSE) closeRift();
 }
 

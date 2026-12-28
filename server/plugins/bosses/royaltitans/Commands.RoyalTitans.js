@@ -41,7 +41,7 @@ function setTitanHitpoints({ player, parts }) {
   for (const npc of titans) npc.setHitpoints(hitpoints);
   // Setting HP at or below the threshold by hand must teleport exactly like a real hit.
   Specials.teleportTitans(titans[0]);
-  const teleported = titans[0].getAttribute(Shared.TELEPORTED_ATTRIBUTE) === true ? " (teleported)" : "";
+  const teleported = Shared.sessionOfNpc(titans[0])?.teleported === true ? " (teleported)" : "";
   player.sendMessage(`The Royal Titans now have ${hitpoints} hitpoints${teleported}.`);
   return true;
 }

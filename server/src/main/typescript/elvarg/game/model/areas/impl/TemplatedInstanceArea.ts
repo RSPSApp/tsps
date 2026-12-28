@@ -29,6 +29,26 @@ const SLOT_COLUMNS = 6;
 const SLOT_ROWS = 70;
 const usedSlots = new Array<boolean>(SLOT_COLUMNS * SLOT_ROWS).fill(false);
 
+/** Whether a tile is in the range copies are made in (no real map is there). */
+export function inInstanceRange(x: number, y: number): boolean {
+    const column = Math.floor(((x >> 3) - FIRST_SLOT_CHUNK_X) / SLOT_STRIDE);
+    const row = Math.floor(((y >> 3) - FIRST_SLOT_CHUNK_Y) / SLOT_STRIDE);
+    return column >= 0 && column < SLOT_COLUMNS && row >= 0 && row < SLOT_ROWS;
+}
+
+/**
+ * After the login handlers have run: a player standing in the range copies are made in but in no private area is on a tile
+ * with no map (the copy they were saved in closed with the logout or the server stop, and a new copy may be on that place by
+ * now, which is not theirs). They start at the home tile, not in the void. Anyone a plugin's own login put in a copy, or
+ * that put them back on the real map, is in an area or outside the range and is left alone. One function for every login
+ * path (the client's and the bot host's).
+ */
+export function sendHomeIfStranded(player: Player): void {
+    const at = player.getLocation();
+    if (!inInstanceRange(at.getX(), at.getY()) || player.getPrivateArea()) return;
+    const { GameConstants } = require('../../../GameConstants');
+    player.moveTo(GameConstants.DEFAULT_LOCATION.clone());
+}
 /** Settings bits (cache terrain) and the collision flags they set. */
 const SETTING_BLOCKED = 1;
 const SETTING_BRIDGE = 2;

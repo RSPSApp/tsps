@@ -23,6 +23,46 @@ function describe(dream) {
   return `${MODE_NAMES[dream.mode]}${difficulty}`;
 }
 
+const COINS = 995;
+
+/** "nightmare-zone:point-price" { player, coins }: content may have Dominic sell reward points, at `coins` each. */
+function pointPrice(player) {
+  const request = { player, coins: null };
+  Common.api.emitCustomEvent("nightmare-zone:point-price", request);
+  return request.coins > 0 ? request.coins : null;
+}
+
+/**
+ * The sale as recorded on a League world (rsprox 1150; Leagues VI, none exists of Trailblazer): Talk-to goes straight
+ * to the opening line, the refund warning, the amount, the "Convert" question and the handover.
+ */
+function buyPoints(player, coins) {
+  const { commas } = Common;
+  const inventory = player.getInventory();
+  const most = () => Math.max(0, Math.min(Common.data.pointsCap - Common.points(player), Math.floor(inventory.getAmount(COINS) / coins)));
+  const convert = (amount) => {
+    if (amount > most()) return;
+    inventory.delete(COINS, amount * coins);
+    Common.addPoints(player, amount);
+    Common.talk(player, [["item", `You hand over ${commas(amount * coins)} coins and you now have ${commas(Common.points(player))} Nightmare Zone Points.`, COINS]]);
+  };
+  const ask = () => {
+    player.setEnteredAmountAction?.({ execute: (asked) => {
+      const amount = Math.min(Math.floor(Number(asked) || 0), most());
+      if (amount <= 0) return;
+      Common.choose(player, `Convert ${commas(amount * coins)} coins to ${commas(amount)} Nightmare Zone Points?`, [
+        ["Yes", () => convert(amount)],
+        ["No", () => {}],
+      ]);
+    } });
+    player.getPacketSender().sendEnterAmountPrompt(`How many Nightmare Zone Points would you like? (0 - ${commas(most())})`);
+  };
+  Common.talk(player, [
+    ["npc", "I'm afraid the Nightmare Zone is unavailable on a League world. However, if you give me some Coins I can give you an equivalent amount of Nightmare Zone Points to spend in the shop.", 613],
+    ["npc", "Just so you know, once I've converted your coins into Nightmare Zone points, I will not be offering any refunds.", 590],
+  ], { done: ask });
+}
+
 function mainMenu(player) {
   return ["Select an option", [
     ["Who are you?", () => Common.talk(player, lines("whoAreYou"), { menu: mainMenu(player) })],
@@ -34,6 +74,11 @@ function mainMenu(player) {
 }
 
 function talkTo({ player }) {
+  const coins = pointPrice(player);
+  if (coins) {
+    buyPoints(player, coins);
+    return true;
+  }
   if (Common.preparedDream(player)) {
     Common.talk(player, lines("notStarted"), {
       menu: ["Select an option", [

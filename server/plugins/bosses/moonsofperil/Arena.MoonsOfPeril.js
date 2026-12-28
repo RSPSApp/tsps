@@ -9,12 +9,14 @@
  * The arenas are shared rooms (not instances), multi-combat. Logging out or dying inside puts the
  * player in the antechamber; a grave from a death there is left there too.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Cycle = require("./Cycle.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
 const { Fight } = require("./Fight.MoonsOfPeril");
 const Kill = require("./Kill.MoonsOfPeril");
 const Scoreboard = require("./Scoreboard.MoonsOfPeril");
+const { died } = require("../../world/Landing");
 
 const QUEST = "perilous_moons";
 const ALREADY_SUBDUED = (name) => `You have already subdued the ${name}. Claim your reward from the Lunar Chest first.`;
@@ -167,7 +169,7 @@ function enter(player, moon) {
   Common.portal(player, spec.portal);
   Common.later(Common.data.portal.moveTicks, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(arrival(arena));
+    if (!died(player)) player.moveTo(arrival(arena));
     Common.closePortal(player);
   });
 }
@@ -200,7 +202,7 @@ function leaveByStairs({ player, objectId }) {
   Common.portal(player, Common.data.portal.leave);
   Common.later(Common.data.portal.moveTicks, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(Common.location(Common.data.exit));
+    if (!died(player)) player.moveTo(Common.location(Common.data.exit));
     Common.closePortal(player);
   });
   return true;
@@ -212,10 +214,14 @@ function approachStairs(event) {
 
 // ------------------------------------------------------------------ hits on the Moon
 
+/** The splats of attacks, which hitMoon has already taken off their fight when they reach the Moon's locked health. */
+const attacks = new WeakSet();
+
 /** A player's hit on a Moon comes off their own fight; the shared Moon keeps its health. */
 function hitMoon({ npc, hit }) {
   const arena = Cycle.arenaOfNpc(npc);
   if (!arena) return;
+  for (const part of hit.getHits()) attacks.add(part);
   const attacker = hit?.getAttacker?.();
   const fight = attacker?.isPlayer?.() ? arena.fights.get(attacker.getAsPlayer()) : null;
   if (!fight || !fight.canHit()) {
@@ -223,12 +229,40 @@ function hitMoon({ npc, hit }) {
     hit.updateTotalDamage();
     return;
   }
+  CombatAchievements.attacked(fight, hit);
   const damage = Curses.onPlayerHit(fight, hit);
   const sound = arena.spec.hitSound;
   if (sound) Common.sound(fight.player, sound);
   fight.damage(damage);
   // Every hitsplat, a miss too, shows the hitter's own Moon on the head bar.
   fight.showHeadBar();
+}
+
+/**
+ * "combat:locked-damage": what a player deals a Moon without attacking it (a ring of recoil, Vengeance, a thrall) comes
+ * off their own fight too. It is no attack to the Combat Achievements (docs/moons-of-peril.md), nor to the curses.
+ */
+function hurtMoon({ target, hit }) {
+  const arena = Cycle.arenaOfNpc(target);
+  if (!arena || attacks.has(hit)) return;
+  const source = hit.getSource();
+  const fight = source?.isPlayer?.() ? arena.fights.get(source.getAsPlayer()) : null;
+  if (!fight?.canHit()) {
+    hit.setDamage(0);
+    return;
+  }
+  fight.damage(hit.getDamage());
+  fight.showHeadBar();
+}
+
+/** The Moons are immune to strong burns (Wiki, on each Moon). The one that fights has no name to go by. */
+function burnImmune(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.immune = true;
+}
+
+/** The Demonic Pacts' fire burn asks too: the same Moons, and only them. */
+function pactBurnAllowed(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.allow = false;
 }
 
 // ------------------------------------------------------------------ logging in, dying
@@ -256,7 +290,7 @@ function graveOutside(request) {
 
 function attachArena(api) {
   api.persistAttribute(Common.DEAD_ATTRIBUTE, 0);
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(Common.NO_WARNING_ATTRIBUTE, false);
   for (const moon of Common.MOONS) {
     const area = new (areaClass(moon))();
@@ -267,6 +301,9 @@ function attachArena(api) {
   api.onObjectInteraction("Stairs", { "Quick-escape": leaveByStairs, Escape: leaveByStairs });
   api.onObjectRoute(approachStairs);
   api.onNpcHitModify(hitMoon);
+  api.onCustomEvent("combat:locked-damage", hurtMoon);
+  api.onCustomEvent("combat:burn-immune", burnImmune);
+  api.onCustomEvent("league-pacts:burn", pactBurnAllowed);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogin(Kill.resendKills);
   api.onPlayerDeath(endOnDeath);

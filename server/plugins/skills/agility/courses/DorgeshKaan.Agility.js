@@ -16,7 +16,7 @@ const { Anim } = require("../Constants.Agility");
  * crosses each Agility obstacle towards the old generator and the pylons towards the power station
  * (the north-east pylon both ways); the other direction of each is its mirror (docs/agility-courses.md).
  * Not here (no source for them): the cable and ladder falls (Wiki: about 10 damage, down to the
- * cavern floor, the part broken), the mith grapple breaking (Wiki: 1 in 25) and the lap count.
+ * cavern floor, the part broken) and the lap count.
  * Marks of grace (Wiki: since 8 May 2024, at one spot south of the eastern monkey bars) roll on a
  * delivery, the course's lap (Turgall's plugin, through the Agility plugin's "agility:roll-mark").
  */

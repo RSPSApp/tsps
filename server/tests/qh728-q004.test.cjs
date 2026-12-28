@@ -41,6 +41,7 @@ function harness(name) {
     core: { ...core, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcsInteraction: (names, actions) => names.forEach(n => attach(namedNpcs, n, actions)),
     onItemAction: (item, actions) => itemActions.set(item, actions),
     onNpcInteraction: (npc, actions) => attach(namedNpcs, npc, actions),
@@ -82,8 +83,9 @@ function harness(name) {
       while (!predicate()) {
         assert.ok(limit-- > 0, `dialogue stalled at ${p.text}`);
         // A line's pauseTicks (Atza's pile) holds the chat on a timer: let it run, as the client can't continue it.
-        if (tasks.some(task => task.isRunning())) { h.tick(1); continue; }
-        assert.ok(p.manager.getCurrent(), `dialogue ended at ${p.text}`);
+        const current = p.manager.getCurrent();
+        if ((!current || current instanceof core.ActionDialogue) && tasks.some(task => task.isRunning())) { h.tick(1); continue; }
+        assert.ok(current, `dialogue ended at ${p.text}`);
         p.manager.advance();
       }
     },
@@ -101,6 +103,9 @@ function player() {
   const packet = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return packet; }, getVarbit: id => varbits.get(id) ?? 0,
     getChatboxGroupId: () => -1,
+    // The chatbox a chain opens is its own, as PacketSender keeps it.
+    getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(),
+    hasModalInterface: () => false, getInterruptibleInterfaceOpens: () => 0,
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
@@ -111,7 +116,7 @@ function player() {
     getEquipment: () => ({ get: slot => {
       const id = slot === core.Equipment.AMULET_SLOT ? p.amulet : equipment.get(slot);
       return id ? { getId: () => id } : null;
-    } }),
+    }, getAmount: () => 0 }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => 3,
       getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
@@ -161,7 +166,8 @@ test('AFL mandatory route runs stage 0 to 12 through the real NPC, object, item 
   p.items.set(I.TOY_MOUSE, 0); p.items.set(I.TOY_MOUSE_WOUND_, 1);
   h.hooks.onItemOnNpc[0]({ player: p, itemId: I.TOY_MOUSE_WOUND_, npcId: N.GUILD_HUNTER_KIKO });
   assert.equal(p.items.get(I.TOY_MOUSE_WOUND_), 0); assert.equal(p.varbits.get(9839), 1);
-  h.continueUntil(p, () => p.text === 'A mouse? Fantastic!'); h.finish(p);
+  // No catspeak on this route: the mouse's item box, not Kiko's "A mouse? Fantastic!" (#8549, local 1002820 tick 852).
+  h.continueUntil(p, () => p.text === 'Kiko happily starts playing with the toy mouse.'); h.finish(p);
 
   objectClick(h, p, 53011);
   assert.match(p.text, /You check the cat's bed/); assert.equal(p.varbits.get(9837), 1); assert.equal(h.quest.getStage(p), 3);
@@ -238,6 +244,7 @@ test('AFL Kiko petting understands inventory and equipped catspeak amulets durin
   const petMessage = 'You pet the cat, who leans into your hand in return.';
 
   petKiko(h, p); assert.ok(p.messages.includes(petMessage), 'no amulet shows the ordinary pet message');
+  assert.ok(!p.text.startsWith('Can you scratch my belly'), 'and Kiko says nothing without catspeak (#8549)');
   for (const id of [I.CATSPEAK_AMULET, I.CATSPEAK_AMULET_E_, I.CATSPEAK_AMULET_2, I.CATSPEAK_AMULET_E__2]) {
     p.items.set(id, 1); p.amulet = undefined;
     petKiko(h, p); assert.ok(!p.messages.includes(petMessage), `inventory amulet ${id} understands Kiko`);
@@ -280,7 +287,7 @@ test('AFL recovery branches replace the lost mouse advice, sample, trimmed fur a
 
   h.quest.setStage(p, 7); p.attrs.set('at-first-light:vars', 1 << 12);
   talkName(h, p, 'Guild Hunter Fox', N.GUILD_HUNTER_FOX);
-  h.continueUntil(p, () => /fur sample/.test(p.text));
+  h.continueUntil(p, () => /gives you a fur sample/.test(p.text));
   assert.equal(p.items.get(I.FUR_SAMPLE), 1, 'Fox replaces the lost fur sample');
   assert.equal(p.varbits.get(9842), 1); h.finish(p);
 

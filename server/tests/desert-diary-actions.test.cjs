@@ -113,6 +113,9 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
   const potion = actor(3300, 3000);
   send("herblore:made", { player: potion, itemId: core.ItemIdentifiers.COMBAT_POTION_3_ });
   assert.equal(done(potion, "create-a-combat-potion-in-the-desert"), true);
+  const fourDose = actor(3179, 2798);
+  send("herblore:made", { player: fourDose, itemId: core.ItemIdentifiers.COMBAT_POTION_4_ });
+  assert.equal(done(fourDose, "create-a-combat-potion-in-the-desert"), true, "an amulet of chemistry's fourth dose (rsprox 227/1757)");
   const outsidePotion = actor(3000, 3000);
   send("herblore:made", { player: outsidePotion, itemId: core.ItemIdentifiers.COMBAT_POTION_3_ });
   assert.equal(done(outsidePotion, "create-a-combat-potion-in-the-desert"), false);
@@ -138,12 +141,20 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
   wrongDust.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.SLAYER_HELMET));
   kill(wrongDust, "Dust devil", 1708, 10014);
   assert.equal(done(wrongDust, "slay-a-dust-devil-in-the-desert-cave-with-a-slay"), false);
-  const locust = actor(3280, 9245);
-  kill(locust, "Locust rider", 3280, 9245);
+  const locust = actor(2143, 4357, 2);
+  kill(locust, "Locust rider", 2143, 4357, 2);
   assert.equal(done(locust, "defeat-a-locust-rider-with-keris"), false, "Keris must be equipped");
   locust.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.KERIS));
-  kill(locust, "Locust rider", 3280, 9245);
-  assert.equal(done(locust, "defeat-a-locust-rider-with-keris"), true);
+  kill(locust, "Locust rider", 2143, 4357, 2);
+  assert.equal(done(locust, "defeat-a-locust-rider-with-keris"), true, "rsprox 227/1788, tick 6954");
+  const lower = actor(2388, 4255);
+  lower.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.KERIS));
+  kill(lower, "Locust rider", 2388, 4255);
+  assert.equal(done(lower, "defeat-a-locust-rider-with-keris"), true, "the lower floor");
+  const tomb = actor(3411, 9240);
+  tomb.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.KERIS));
+  kill(tomb, "Locust rider", 3410, 9239);
+  assert.equal(done(tomb, "defeat-a-locust-rider-with-keris"), true, "the Beneath Cursed Sands tomb's riders");
 
   // Five potato cactus pickups in the Kalphite Lair.
   const cactus = actor(3460, 9484, 2);
@@ -191,12 +202,13 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
   assert.equal(done(otherRoom, "open-the-sarcophagus-in-the-first-room-of-pyrami"), false);
   assert.equal(done(otherRoom, "steal-from-the-grand-gold-chest-in-the-final-roo"), false);
 
-  // Menaphite Thug: a knock-out followed by a pickpocket.
+  // Menaphite Thug: the knock-out completes it, before any pickpocket (rsprox 227/1788, tick 9213).
   const thug = actor(3340, 2950);
   send("thieving:success", { player: thug, method: "pickpocket", target: "Menaphite Thug" });
   assert.equal(done(thug, "knock-out-and-pickpocket-a-menaphite-thug"), false, "without a knock-out");
-  send("thieving:blackjack-knockout", { player: thug, npcId: core.NpcIdentifiers.MENAPHITE_THUG });
-  send("thieving:success", { player: thug, method: "pickpocket", target: "Menaphite Thug" });
+  send("thieving:blackjack-knockout", { player: thug, npcId: core.NpcIdentifiers.BANDIT_8 });
+  assert.equal(done(thug, "knock-out-and-pickpocket-a-menaphite-thug"), false, "a Pollnivneach bandit");
+  send("thieving:blackjack-knockout", { player: thug, npcId: core.NpcIdentifiers.MENAPHITE_THUG_2 });
   assert.equal(done(thug, "knock-out-and-pickpocket-a-menaphite-thug"), true);
 
   // Desert Phoenix: Grab-feather is a pickpocket target; its success completes the task.

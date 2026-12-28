@@ -532,6 +532,12 @@ export class CustomInterfaceRuntime {
         return this.focused;
     }
 
+    /** The search box's text while it takes the keys (see handleSearchKeyEvents). */
+    getSearchText(): string | undefined {
+        return this.declaration?.search && this.focused && this.pendingTab === undefined && this.isAttached()
+            ? this.query : undefined;
+    }
+
     /**
      * True when this group is server-declared, i.e. the runtime owns its behaviour. `remount`
      * is the same open mounted again by the client; a new open from the server starts afresh.
@@ -1126,7 +1132,7 @@ export class CustomInterfaceRuntime {
         });
     }
 
-    handleSearchKeyEvents(keyEvents: Array<{ keyTyped: number; keyPressed: number }>): boolean {
+    handleSearchKeyEvents(keyEvents: Iterable<{ keyTyped: number; keyPressed: number }>): boolean {
         const search = this.declaration?.search;
         if (!search || !this.focused || this.pendingTab !== undefined) {
             return false;
@@ -1137,7 +1143,6 @@ export class CustomInterfaceRuntime {
         }
 
         const maxLength = search.maxLength ?? DEFAULT_MAX_LENGTH;
-        let query = this.query;
         let changed = false;
 
         for (const keyEvent of keyEvents) {
@@ -1150,25 +1155,24 @@ export class CustomInterfaceRuntime {
                 continue;
             }
             if (typed === OSRS_KEY_BACKSPACE) {
-                if (query.length > 0) {
-                    query = query.slice(0, -1);
+                if (this.query.length > 0) {
+                    this.query = this.query.slice(0, -1);
                     changed = true;
                 }
                 continue;
             }
-            if ((keyEvent.keyPressed | 0) <= 0 || query.length >= maxLength) {
+            if ((keyEvent.keyPressed | 0) <= 0 || this.query.length >= maxLength) {
                 continue;
             }
             const char = String.fromCharCode(keyEvent.keyPressed | 0);
             if (!/^[ -~]$/.test(char)) {
                 continue;
             }
-            query += char;
+            this.query += char;
             changed = true;
         }
 
         if (changed) {
-            this.query = query;
             this.syncInput();
             this.scheduleFetch();
         }

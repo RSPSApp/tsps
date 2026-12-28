@@ -33,7 +33,7 @@ Shared.bind({
 
 /** A landed hit, as onNpcHitModify sees it. */
 function landedHit(type, damage) {
-  const player = { messages: [], isPlayer: () => true, sendMessage: (text) => player.messages.push(text) };
+  const player = { messages: [], isPlayer: () => true, getAsPlayer: () => player, sendMessage: (text) => player.messages.push(text) };
   let total = damage;
   const hit = {
     player,
@@ -49,7 +49,10 @@ function landedHit(type, damage) {
 
 function applyKrakenHit(type, damage) {
   const hit = landedHit(type, damage);
-  MagicOnly.magicOnly({ npc: { getId: () => 494 }, hit });
+  const event = { npc: { getId: () => 494 }, hit, combatType: type, attacker: hit.player, immune: false };
+  MagicOnly.meleeImmune(event);
+  if (event.immune) hit.setTotalDamage(0);
+  else MagicOnly.rangedSeventh({ npc: event.npc, hit });
   return hit;
 }
 

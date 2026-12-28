@@ -1,5 +1,5 @@
 {
-  "$comment": "Bosses whose kill is counted only by Combat Achievements' NPC-death count (plugins/achievements/combatachievements/Kills.CombatAchievements.js) and whose own plugin says nothing. Live OSRS tells the player \"Your <boss> kill count is: N.\" on every kill (Wiki, each boss's page). Keys are the dying NPC's name; values the Combat Achievements monster whose count is told. A boss whose plugin tells its own count (Zulrah, Cerberus, the GWD generals, Nex, Muspah, ...) must not be listed here.",
+  "$comment": "Bosses whose kill is counted only by Combat Achievements' NPC-death count (plugins/achievements/combatachievements/Kills.CombatAchievements.js) and whose own plugin says nothing. Live OSRS tells the player \"Your <boss> kill count is: N.\" on every kill (Wiki, each boss's page). Keys are the dying NPC's name; values the Combat Achievements monster whose count is told. A boss whose plugin tells its own count (Zulrah, Cerberus, the GWD generals, Nex, Muspah, ...) must not be listed here. `told` is the name in the message where live writes it otherwise than the NPC's own: rsprox 237/01158 tick 404 (Thermonuclear Smoke Devil), 227/00080 tick 562 (Deranged Archaeologist); the Crazy Archaeologist follows the latter, unrecorded.",
   "monsters": {
     "Vorkath": "Vorkath",
     "Kraken": "Kraken",
@@ -15,6 +15,11 @@
     "Chaos Elemental": "Chaos Elemental",
     "Chaos Fanatic": "Chaos Fanatic",
     "Scorpia": "Scorpia",
+    "Crazy archaeologist": "Crazy Archaeologist",
+    "Deranged archaeologist": "Deranged Archaeologist"
+  },
+  "told": {
+    "Thermonuclear smoke devil": "Thermonuclear Smoke Devil",
     "Crazy archaeologist": "Crazy Archaeologist",
     "Deranged archaeologist": "Deranged Archaeologist"
   }

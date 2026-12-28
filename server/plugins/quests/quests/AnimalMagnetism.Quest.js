@@ -65,8 +65,11 @@ module.exports = function registerAnimalMagnetismQuest(api) {
       { skillId: Skill.FLETCHING.getIndex(), amount: 1000, label: "Fletching" },
       { skillId: Skill.SLAYER.getIndex(), amount: 1000, label: "Slayer" },
     ],
-    // The scroll shows the accumulator (model 10499, zoom 400) on the capture's 50+ Ranged account.
-    scrollItemId: (player) => (common.level(player, Skill.RANGED) >= 50 ? ITEM.ACCUMULATOR : ITEM.ATTRACTOR),
+    // The scroll shows the accumulator whichever device is given: rsprox.com 6a2e12566b9e46298af1fce846130f3c
+    // tick 2449 hands out the attractor (below 50 Ranged) under the same model, zoom and place.
+    scrollItemId: ITEM.ACCUMULATOR,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardItemLabel: "An Ava's Device",
     journalAsSent: true,
     buildJournal: (player) => journal.build(player),
@@ -100,8 +103,6 @@ module.exports = function registerAnimalMagnetismQuest(api) {
   api.onInterfaceActionButton(devices.DEVICE_BUTTONS, devices.handleDevicesButton);
   api.onCustomEvent("interface:closed", items.interfaceClosed);
   api.onCanEquip(items.canEquip);
-  api.onCustomEvent("interface:close", scene.protect);
-  api.onCustomEvent("player:world-input", scene.protect);
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(loggedOut);
 };

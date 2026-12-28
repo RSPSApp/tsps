@@ -310,6 +310,19 @@ test("the Crombwick deed writes all twelve handwritten lines before the scroll o
   assert.deepEqual(state.animations, []);
 });
 
+test("Buried Alive opens the same scroll with the Wiki picture's line breaks", () => {
+  const { player, state } = reader();
+  assert.deepEqual(Object.keys(itemActions.get("Buried Alive")), ["Read"]);
+  itemActions.get("Buried Alive").Read({ player });
+  assert.equal(state.open, 95);
+  const lines = Array.from({ length: 12 }, (_, n) => state.texts.get((95 << 16) | (n + 1)));
+  assert.equal(lines[0], "", "the picture's text starts on the second line");
+  assert.equal(lines[1], "The elders haven't woken for almost a fortnight");
+  assert.equal(lines[7], "themselves.");
+  assert.deepEqual(lines.slice(8), ["", "~A", "", ""]);
+  assert.equal(state.texts.size, 12);
+});
+
 test("the Entomologist's diary reads as Buggie's Diary across three spreads (#6871)", () => {
   const { player, state } = reader();
   assert.deepEqual(Object.keys(itemActions.get("Entomologist's diary")), ["Read"]);
@@ -456,6 +469,33 @@ test("the Moonclan manual has the player comment first, then opens Basics of Mag
   assert.equal(state.texts.get(uid(9)), "15");
   assert.equal(state.texts.get(uid(44)), "By regular concentrated");
   assert.equal(state.texts.get(uid(60)), "");
+});
+
+// rsprox recording 1849 ticks 761-885; the last two spreads follow the Wiki's pictures of pages 25-28.
+test("the Brewin' guide opens its contents, and the chapters and pages turn as recorded", () => {
+  const { player, state } = reader();
+  itemActions.get("Brewin' guide").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "Brewin' Guide");
+  assert.equal(state.texts.get(indexed(95)), "1: Ingredients");
+  assert.equal(state.texts.get(indexed(105)), "5: Plunder");
+
+  pressIndexed(player, 95); // Ingredients, pages 3-4
+  assert.equal(state.texts.get(indexed(10)), "3");
+  pressIndexed(player, 110);
+  assert.equal(state.texts.get(indexed(45)), "Bitternuts");
+  assert.deepEqual(state.objects.get(indexed(16)), { item: 8976, zoom: 200 });
+  pressIndexed(player, 9);
+  pressIndexed(player, 105); // Plunder, pages 23-24
+  assert.equal(state.texts.get(indexed(11)), "24");
+  assert.equal(state.texts.get(indexed(61)), "Plunder");
+  pressIndexed(player, 108); // back: Makin' More Repair Items and The Steam Pump
+  assert.equal(state.texts.get(indexed(45)), "Makin' More Repair Items.");
+  assert.equal(state.texts.get(indexed(61)), "The Steam Pump");
+  for (let i = 0; i < 3; i++) pressIndexed(player, 110);
+  assert.equal(state.texts.get(indexed(11)), "28");
+  assert.deepEqual(state.objects.get(indexed(34)), { item: 8988, zoom: 200 });
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
 });
 
 // rsprox capture of Gianne's cook book (rev 303): a contents page of thirteen links in three groups, then a spread per

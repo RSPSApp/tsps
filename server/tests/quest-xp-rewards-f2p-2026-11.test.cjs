@@ -99,7 +99,10 @@ test('rubbing a lamp: any skill for 500, a combat skill or Prayer for 1,000; the
     const removed = [];
     const gained = [];
     let experience = 0;
+    const attributes = new Map();
     const p = {
+      getAttribute: (key) => attributes.get(key),
+      setAttribute: (key, value) => attributes.set(key, value),
       getInventory: () => ({ get: () => item, deleteAtSlot: (slot, n) => removed.push([slot, n]) }),
       getSkillManager: () => ({ getExperience: () => experience, addExperience: (skill, amount) => { experience += amount; gained.push([skill, amount]); } }),
       sendMessage() {},

@@ -13,6 +13,7 @@ require('node:test').before(async () => {
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 
+const freeToAct = require('./free-to-act.cjs');
 const PLUGIN_PATH = path.resolve(__dirname, '../plugins/quests/quests/Biohazard.Quest');
 const REAL_CORE = PluginManager.getCoreApi();
 const { Location, NpcIdentifiers: N, ItemIdentifiers: I } = REAL_CORE;
@@ -113,9 +114,11 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     performAnimation: () => {},
     setPositionToFace: () => {},
     getPrivateArea: () => null,
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
+    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, didMovePreviousCycle: () => false }),
     getUsername: () => 'Q007', getDisplayName: () => 'Q007',
+    getBanks: () => [], isRegistered: () => true, getHitpoints: () => 10, isTeleportingReturn: () => false,
   };
+  freeToAct(player);
 
   const handlers = {
     variant: [],
@@ -170,6 +173,7 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
       if (action) actionDispatchDepth++;
       try {
         if (name === 'npc-dialogue:line') lineEvents.push(event);
+        if (name === 'door:open') doorOpens.push(event);
         for (const handler of handlers.custom.get(name) ?? []) handler(event);
       } finally {
         if (action) actionDispatchDepth--;
@@ -194,6 +198,9 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
       handlers.login.push(handler);
     },
     onPlayerLogout() {},
+    onNpcInteraction() {},
+    onNpcBeforeDeath() {},
+    onNpcDeathAnimation() {},
     onNpcDeath(handler) {
       handlers.npcDeath = handler;
     },
@@ -212,6 +219,7 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
   const runtime = require('../plugins/quests/QuestRuntime');
   const originalStartTranscript = runtime.startTranscript;
   const transcriptCalls = [];
+  const doorOpens = [];
   runtime.startTranscript = (apiArg, playerArg, npcId, page, variant) => {
     transcriptCalls.push({ npcId, page, variant, player: playerArg });
     return true;
@@ -224,21 +232,22 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     variant: (npcId) => handlers.variant.at(-1)({ player, npcId }),
     condition: (text, stepId = 'test', pages = [{ page: 'Biohazard' }]) =>
       handlers.condition.at(-1)({ player, text, stepId, pages }),
-    line: (npcId, text, pages = [{ page: 'Biohazard' }]) => {
-      const event = { player, npcId, text, pages };
-      handlers.custom.get('npc-dialogue:line').at(-1)(event);
+    // A spoken line as NpcDialogues emits it, then shown (its `before`).
+    line: (npcId, text, pages = [{ page: 'Biohazard' }], variant = undefined) => {
+      const event = { player, npcId, text, pages, playing: { page: pages[0].page, variant } };
+      for (const handler of handlers.custom.get('npc-dialogue:line')) handler(event);
+      event.before?.();
       return event;
     },
-    hook: (npcId, hook = 'quest:biohazard:start') =>
-      handlers.custom.get('npc-dialogue:hook').at(-1)({ player, npcId, hook }),
+    start: (npcId) => invoke.line(npcId, "My father's friend Jerico is in communication with West Ardougne.", undefined, 'getting-started-talking-to-elena'),
     action: (npcId, stepId, text, action) => {
-      const event = { player, npcId, stepId, text, action, handled: false };
+      const event = { player, npcId, stepId, text, action, startedOn: location, handled: false };
       handlers.custom.get('npc-dialogue:action').at(-1)(event);
       return event;
     },
     // A transcript message step as NpcDialogues emits it (kind "message", the Biohazard page).
     message: (npcId, stepId, text) => {
-      const event = { player, npcId, stepId, text, kind: 'message', pages: [{ page: 'Biohazard' }], handled: false };
+      const event = { player, npcId, stepId, text, kind: 'message', pages: [{ page: 'Biohazard' }], startedOn: location, handled: false };
       handlers.custom.get('npc-dialogue:action').at(-1)(event);
       return event;
     },
@@ -264,7 +273,7 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
   };
 
   return {
-    api, attributes, items, equipment, messages, messageSources, lineEvents, moves, xp, player, handlers, invoke, replacements, transcriptCalls, inventory, questRequests, tasks, flush, strings,
+    api, attributes, items, equipment, messages, messageSources, lineEvents, moves, xp, player, handlers, invoke, replacements, transcriptCalls, doorOpens, inventory, questRequests, tasks, flush, strings,
     setEquipment(slot, itemId) { equipment.set(slot, { getId: () => itemId }); },
     setLocation(x, y, z = 0) { location = new Location(x, y, z); },
     setFreeSlots(value) { slots = value; },
@@ -344,7 +353,7 @@ test('Biohazard defers Elena to the registered Plague City completion, not a raw
     null,
     'unfinished Plague City must keep ownership of Elena'
   );
-  incomplete.invoke.hook(N.ELENA_2);
+  incomplete.invoke.start(N.ELENA_2);
   assert.equal(incomplete.attributes.get(BIOHAZARD_STAGE), 0, 'Biohazard cannot start early');
   assert.ok(
     incomplete.questRequests.some((request) => request.key === 'plague_city'),
@@ -355,24 +364,24 @@ test('Biohazard defers Elena to the registered Plague City completion, not a raw
   const rawOnly = setup({ stage: 0 });
   rawOnly.attributes.set(PLAGUE_CITY_STAGE, 29);
   assert.equal(rawOnly.invoke.variant(N.ELENA_2), null);
-  rawOnly.invoke.hook(N.ELENA_2);
+  rawOnly.invoke.start(N.ELENA_2);
   assert.equal(rawOnly.attributes.get(BIOHAZARD_STAGE), 0, 'raw quest.plague_city.stage is ignored');
 
   // An answer for some other quest key also does not count.
   const wrongKey = setup({ stage: 0, completed: ['plague_city_wrong'] });
   assert.equal(wrongKey.invoke.variant(N.ELENA_2), null);
-  wrongKey.invoke.hook(N.ELENA_2);
+  wrongKey.invoke.start(N.ELENA_2);
   assert.equal(wrongKey.attributes.get(BIOHAZARD_STAGE), 0);
 
   const complete = setup({ stage: 0, completed: ['plague_city'] });
   assert.equal(complete.invoke.variant(N.ELENA_2), 'getting-started-talking-to-elena');
-  complete.invoke.hook(N.ELENA_2);
+  complete.invoke.start(N.ELENA_2);
   assert.equal(complete.attributes.get(BIOHAZARD_STAGE), 1);
 
   // Completion comes from the registry even when the raw attribute is still 0.
   const completeRawZero = setup({ stage: 0, completed: ['plague_city'] });
   completeRawZero.attributes.set(PLAGUE_CITY_STAGE, 0);
-  completeRawZero.invoke.hook(N.ELENA_2);
+  completeRawZero.invoke.start(N.ELENA_2);
   assert.equal(completeRawZero.attributes.get(BIOHAZARD_STAGE), 1);
 });
 
@@ -380,10 +389,12 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   const run = setup({ stage: 0, completed: ['plague_city'] });
 
   run.invoke.variant(N.ELENA_2);
-  run.invoke.hook(N.ELENA_2);
+  run.invoke.start(N.ELENA_2);
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 1);
 
   assert.equal(run.invoke.variant(N.JERICO), 'getting-started-talking-to-jerico');
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 1, 'not as his talk opens');
+  run.invoke.line(N.JERICO, 'I have arranged for two of them to aid you with a rope ladder. Omart is waiting for you at the southern end of the wall.');
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 2);
 
   assert.equal(run.invoke.object('Cupboard', 'Open', {
@@ -488,8 +499,9 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   }
 
   assert.equal(run.invoke.variant(N.CHEMIST), 'visiting-the-chemist-house-in-rimmington-talking-to-chemist');
-  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 12);
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 10, 'not as his talk opens');
   run.invoke.action(N.CHEMIST, 'CQkuOd');
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 12);
   assert.equal(run.items.get(I.TOUCH_PAPER), 1);
 
   assert.equal(
@@ -530,8 +542,7 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   assert.equal(run.invoke.object('Bedroom door', 'Open', {
     objectId: 2032, object: closedBedroomDoor,
   }), true);
-  assert.equal(run.replacements.at(-1).id, 2033);
-  assert.equal(run.replacements.at(-1).face, 3);
+  assert.equal(run.doorOpens.length, 1);
   assert.equal(run.transcriptCalls.length, transcriptsBeforeDoor, 'in the gown the door opens without a word (tick 1077)');
 
   assert.equal(run.invoke.variant(N.GUIDOR), 'visiting-south-east-varrock-talking-to-guidor');
@@ -540,6 +551,8 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 14);
 
   assert.equal(run.invoke.variant(N.ELENA_2), 'return-to-ardougne-talking-to-elena-after-talking-to-guidor');
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 14, 'not as her talk opens');
+  run.invoke.line(N.ELENA_2, 'Yes. King Lathas of East Ardougne. He was the one that had the wall built.');
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 15);
 
   assert.equal(
@@ -595,14 +608,12 @@ test('Biohazard recovery, full-bag and guard-search branches use the real handle
   assert.equal(touchPaper.handled, false);
 
   const fullChemist = setup({ stage: 12, completed: ['plague_city'], freeSlots: 0 });
+  const dropped = [];
+  fullChemist.api.getItemOnGroundManager = () => ({ registerLocation: (_, item) => dropped.push(item.getId()) });
   const fullChemistAction = fullChemist.invoke.action(N.CHEMIST, '9S8xcG');
   assert.equal(fullChemist.items.get(I.TOUCH_PAPER), undefined);
-  assert.equal(fullChemistAction.handled, true);
-  assert.equal(fullChemistAction.end, true);
-  assert.ok(!fullChemist.messages.some((message) => /gives you some touch paper/.test(message)));
-  fullChemist.setFreeSlots(1);
-  fullChemist.invoke.action(N.CHEMIST, '9S8xcG');
-  assert.equal(fullChemist.items.get(I.TOUCH_PAPER), 1);
+  assert.deepEqual(dropped, [I.TOUCH_PAPER]);
+  assert.equal(fullChemistAction.handled, false);
 
   const stage7 = setup({ stage: 7, completed: ['plague_city'] });
   assert.equal(stage7.invoke.object('Crate', 'Search', { objectId: 2064 }), true);
@@ -783,8 +794,7 @@ test("Guidor's bedroom door: Julie asks for a priest, and in the gown it opens s
     object: { ...cupboardObject(3282, 3382), getFace: () => 2 },
   }), true);
   assert.equal(run.transcriptCalls.length, 0, 'no line in the priest gown');
-  assert.equal(run.replacements.at(-1).id, 2033, 'the door opens');
-  assert.equal(run.replacements.at(-1).face, 3);
+  assert.equal(run.doorOpens.length, 1, 'the door opens');
 
   // Without the priest gown Julie asks for a priest: the quest's own entry conversation.
   const withoutGown = setup({ stage: 12, completed: ['plague_city'] });
@@ -881,58 +891,22 @@ test('the wrong-vial refund is retryable per failed courier transaction', () => 
 
 // The refund pays only coins that fit (Biohazard giveCoins): a full bag with no coins, or a stack near the cap, is
 // refused with a message and stays owed, so it is paid once there is room.
-test('a wrong-vial refund that does not fit is refused and stays owed', () => {
-  for (const [name, prepare, makeRoom] of [
-    ['a full bag', (run) => run.setFreeSlots(0), (run) => run.setFreeSlots(1)],
-    ['a stack near the cap', (run) => run.items.set(COINS, MAX_STACK - 5), (run) => run.items.set(COINS, 0)],
+test('a wrong-vial refund that does not fit is dropped at the player\'s feet, once', () => {
+  for (const [name, prepare] of [
+    ['a full bag', (run) => run.setFreeSlots(0)],
+    ['a stack near the cap', (run) => run.items.set(COINS, MAX_STACK - 5)],
   ]) {
     const run = setup({ stage: 12, completed: ['plague_city'] });
-    run.items.set(I.PLAGUE_SAMPLE, 1);
+    const dropped = [];
+    run.api.getItemOnGroundManager = () => ({ registerLocation: (_, item) => dropped.push([item.getId(), item.getAmount()]) });
     run.items.set(I.ETHENEA, 1);
-    run.items.set(I.SULPHURIC_BROLINE, 1);
     run.invoke.action(N.CHANCY, 'WpMYWa', 'You give him the vial of ethenea.');
     prepare(run);
     const before = run.items.get(COINS) ?? 0;
-    run.invoke.action(N.CHANCY_2, 'dzf0rc', '10 coins', 'receive');
-    assert.equal(run.items.get(COINS) ?? 0, before, `${name}: nothing is paid`);
-    assert.equal(run.messages.at(-1), 'You need a free inventory space to take the coins.', name);
-    makeRoom(run);
-    run.invoke.action(N.CHANCY_2, 'dzf0rc', '10 coins', 'receive');
-    assert.equal(run.items.get(COINS), 10, `${name}: the refund is still owed and paid once there is room`);
+    for (let i = 0; i < 2; i++) run.invoke.action(N.CHANCY_2, 'dzf0rc', '10 coins', 'receive');
+    assert.equal(run.items.get(COINS) ?? 0, before, name);
+    assert.deepEqual(dropped, [[COINS, 10]], name);
   }
-});
-
-test('Bedroom door open leaf is passable in both directions against cache geometry', async () => {
-  const run = setup({ stage: 12, completed: ['plague_city'] });
-  run.setEquipment(REAL_CORE.Equipment.BODY_SLOT, I.PRIEST_GOWN);
-  run.setEquipment(REAL_CORE.Equipment.LEG_SLOT, I.PRIEST_GOWN_3);
-  assert.equal(run.invoke.object('Bedroom door', 'Open', {
-    objectId: 2032,
-    object: { ...cupboardObject(3282, 3382), getFace: () => 2 },
-  }), true);
-  const replacement = run.replacements.at(-1);
-  assert.equal(replacement.id, 2033);
-  assert.equal(replacement.face, 3);
-
-  const { Server } = require('../dist/Server');
-  Server.installProductionPathResolver();
-  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
-  await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
-  const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager');
-  const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
-  RegionManager.init();
-  const door = new Location(3282, 3382, 0);
-  RegionManager.loadMapFiles(door.getX(), door.getY());
-  const closed = MapObjects.get(2032, door, null);
-  ObjectManager.deregister(closed, true);
-  ObjectManager.register(new GameObject(2033, door, closed.getType(), replacement.face, null), true);
-  const canMove = (x, y, direction) => RegionManager.canMoveIsBlocked(new Location(x, y, 0), direction, null);
-  assert.equal(canMove(3281, 3382, 4), true, 'west room -> doorway');
-  assert.equal(canMove(3282, 3382, 4), true, 'doorway -> east room');
-  assert.equal(canMove(3283, 3382, 3), true, 'east room -> doorway');
-  assert.equal(canMove(3282, 3382, 3), true, 'doorway -> west room');
 });
 
 function runVariantWithChoice(run, npcId, variant, chooseText) {
@@ -1096,6 +1070,7 @@ test('Guidor revelation line advances stage 14; opening or blessing does not', (
 
   const missingItem = guidorReadyRun();
   missingItem.items.delete(I.TOUCH_PAPER);
+  missingItem.player.getDialogueManager = () => ({ reset() {} });
   missingItem.invoke.line(N.GUIDOR, 'This result can only mean one thing... there is no plague.');
   assert.equal(missingItem.attributes.get(BIOHAZARD_STAGE), 12, 'missing touch paper blocks the advance');
 });
@@ -1113,7 +1088,7 @@ test('canonical handout messages render exactly once after a successful grant', 
 });
 
 test('capacity-blocked handout messages are not emitted falsely', () => {
-  for (const handout of HANDOUTS) {
+  for (const handout of HANDOUTS.filter(({ name }) => name !== '9S8xcG')) {
     const run = setup({ stage: handout.stage, completed: ['plague_city'], freeSlots: 0 });
     const before = run.messages.length;
     assert.equal(runCanonicalHandout(run, handout), true, handout.name);

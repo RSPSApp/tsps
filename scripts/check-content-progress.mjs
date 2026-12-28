@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readProgressNotes } from './collect-progress-notes.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../docs/progress/osrs-progress.json', import.meta.url), 'utf8'));
 const statuses = new Set(['todo', 'in-progress', 'done']);
@@ -37,4 +39,5 @@ for (const category of data.categories) {
     count++;
   }
 }
-console.log(`Content progress valid: ${data.categories.length} categories, ${count} items. Gameplay claims require review.`);
+const notes = readProgressNotes(data, fileURLToPath(new URL('../docs/progress/notes', import.meta.url)));
+console.log(`Content progress valid: ${data.categories.length} categories, ${count} items, ${notes.length} progress note(s) waiting. Gameplay claims require review.`);

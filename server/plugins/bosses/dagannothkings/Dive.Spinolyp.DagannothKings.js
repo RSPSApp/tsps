@@ -6,9 +6,9 @@
  * Wiki (Spinolyp): they turn into level-34 suspicious water, becoming non-attackable
  * ("You can't attack this npc."), and emerge again after a while; the Wiki pairs the
  * surfaced and submerged forms in order (5947/5961/5963 with 5946/5948/5962).
- * Trigger chances, style odds, wait lengths and the dive/emerge anims have no Wiki or
- * capture source: they follow the only available implementation (ReasonPS) as
- * behavior-oracle estimates, stated as such in the PR.
+ * Trigger chances, the wait and the dive/emerge anims follow the only available
+ * implementation (ReasonPS) as behavior-oracle estimates. The 5-tick wait is known to be
+ * short: captures show them under for 35, 45 or 50 ticks (docs/dagannoth-kings.md).
  */
 const Common = require("./Common.DagannothKings");
 

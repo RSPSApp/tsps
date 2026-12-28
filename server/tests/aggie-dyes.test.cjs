@@ -316,6 +316,24 @@ test("asking for dyes during Prince Ali Rescue (its typed line) sets gobdip_met_
   assert.ok(actions().includes("Dyes"), JSON.stringify(actions()));
 });
 
+test("Land of the Goblins, the priests' keys: her talk still makes red dye, says what it needs and sets gobdip_met_aggie", async (t) => {
+  const { click, choose, player, inv, turn, menu, pick, scripts, continueAll } = setUp(t, { redberries: 3, coins: 5, met: false });
+  quest("land_of_the_goblins").setStage(player, 34);
+  await click("Talk-to");
+  await choose("Can you make dyes for me please?");
+  await choose("What do you need to make red dye?");
+  await choose("Okay, make me some red dye please.");
+  await continueAll();
+  for (let n = 0; n < 4 && !menu(); n++) turn();
+  assert.ok(menu(), "the red dye menu opened");
+  assert.equal(menuScript(scripts).args[1], "How many bottles would you like?|Red dye");
+  assert.equal(player.getAttribute(plugin._test.MET_AGGIE_ATTRIBUTE), true);
+  assert.equal(player.getPacketSender().getVarbit(ids.met), 1);
+  pick(ids.red, 1);
+  assert.equal(inv.getAmount(ids.red), 1);
+  assert.equal(inv.getAmount(ids.redberries) + inv.getAmount(COINS), 0);
+});
+
 test("One Small Favour's \"Can you make dyes for me, please?\" goes straight to Aggie's dye question", async (t) => {
   for (const stage of [20, 100, 260]) {
     await t.test(`stage ${stage}`, async (st) => {

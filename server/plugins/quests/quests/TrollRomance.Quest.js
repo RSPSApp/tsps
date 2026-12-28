@@ -111,6 +111,9 @@ module.exports = function registerTrollRomanceQuest(api) {
   const WAXING_SOUND_ID = 1871;
   const QUEST_COMPLETE_JINGLE_ID = 152;
 
+  /** Live's animation for a line the player only thinks: the head keeps still. */
+  const STILL_HEAD = -1;
+
   /** Chathead animations by spoken line, from the capture. */
   const CHATHEADS = new Map(Object.entries({
     "Arrrghhh, die man-thing!": 614,
@@ -126,11 +129,13 @@ module.exports = function registerTrollRomanceQuest(api) {
     "Errrr... thanks... I think?": 589,
     "I will go and talk to Aga.": 588,
     "What you want, man-thing?": 614,
+    "(I can't believe I am asking a troll about her love life!!)": STILL_HEAD,
     "So... how's your... um... love life?": 588,
     "It ok, I with Arrg, he very strong and mighty but sometimes...": 589,
     "I not know if he love Aga, He say he will show he love by bringing me flower Trollweiss.": 612,
     "It a very rare, beautiful flower, it very special!": 567,
     "It grow somewhere in these mountains.": 567,
+    "(Maybe trolls DO have a romantic streak!)": STILL_HEAD,
     "And Arrg said he would get you the flower?": 588,
     [AGA_TOLD_LINE]: 588,
     "Errr... I've got to go.": 588,
@@ -164,6 +169,10 @@ module.exports = function registerTrollRomanceQuest(api) {
     "Haha, very funny! Aren't you a bit old for rolling around in the snow?": 568,
     "Yes.": 567,
     "So why do you need a sled then?": 567,
+    "No.": 567,
+    "Hahahaha.": 567,
+    "No, I actually still like rolling around in the snow.": 588,
+    "Well, I guess some of us never grow up!": 567,
     "I need the sled to get to a certain location in the mountains.": 589,
     "Well, since you've helped my family out a couple of times, I'd be glad to build a sled for you.": 568,
     "Let me think...": 554,
@@ -565,20 +574,20 @@ module.exports = function registerTrollRomanceQuest(api) {
         player.sendMessage("You need a cake tin to store the wax in.");
         return;
       }
-      player.getInventory().deleteNumber(SWAMP_TAR_ITEM_ID, 1);
-      player.getInventory().deleteNumber(BUCKET_OF_WAX_ITEM_ID, 1);
-      player.getInventory().deleteNumber(CAKE_TIN_ITEM_ID, 1);
-      player.getInventory().adds(WAX_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      inventory.deleteAtSlot(event.usedItemSlot, 1);
+      inventory.deleteAtSlot(event.usedWithItemSlot, 1);
+      inventory.deleteNumber(CAKE_TIN_ITEM_ID, 1);
+      inventory.adds(WAX_ITEM_ID, 1);
       player.sendMessage("You make some sled wax.");
       return;
     }
     if (!pair(WAX_ITEM_ID, SLED_ITEM_ID)) return;
     event.handled = true;
-    const waxFirst = usedItemId === WAX_ITEM_ID;
     const inventory = player.getInventory();
-    // The tin the wax was in comes back where the wax was.
-    inventory.setItem(waxFirst ? event.usedItemSlot : event.usedWithItemSlot, new Item(CAKE_TIN_ITEM_ID, 1));
-    inventory.setItem(waxFirst ? event.usedWithItemSlot : event.usedItemSlot, new Item(WAXED_SLED_ITEM_ID, 1));
+    // The finished sled goes in the earlier slot even when it held the wax (8fa6a718 t1570).
+    inventory.setItem(Math.min(event.usedItemSlot, event.usedWithItemSlot), new Item(WAXED_SLED_ITEM_ID, 1));
+    inventory.setItem(Math.max(event.usedItemSlot, event.usedWithItemSlot), new Item(CAKE_TIN_ITEM_ID, 1));
     inventory.refreshItems();
     player.performAnimation(new Animation(WAXING_ANIMATION_ID));
     Sounds.sendSound(player, new Sound(WAXING_SOUND_ID, 1, 0, 0));
@@ -616,7 +625,10 @@ module.exports = function registerTrollRomanceQuest(api) {
     ],
     rewardText: ["2 Quest Points", "8,000 Agility XP", "4,000 Strength XP", "7 Uncut Gems"],
     scrollItemId: TROLLWEISS_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     completionJingleId: QUEST_COMPLETE_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

@@ -22,9 +22,9 @@ const USED_AT_PORT_SARIM = Object.freeze([
 const PORT_SARIM_REACH = 3;
 /**
  * The crab statue on Wintumber Island also hands over a Medallion fragment (rsprox 944: the
- * collection log line, then this object box, with the fragment in the inventory). Charting it
- * while ashore unlocks the crab dance emote (Wiki: Wintumber Island). A later Chart while ashore
- * still unlocks it if the monument was already charted. Charting from the boat does not.
+ * collection log line, then this object box, with the fragment in the inventory) and unlocks the
+ * crab dance emote. Both take charting it on the island (Wiki: Wintumber Island, oldid=15396919):
+ * charting from the boat gives neither, and a later Chart ashore still gives what is missing.
  */
 const CRAB_STATUE = Object.freeze({
   key: "generic_crab_statue",
@@ -46,20 +46,30 @@ function spotsByLoc() {
   return byLoc;
 }
 
-/** Ashore at the monument, not on a boat. The Wiki only unlocks the emote from the island. */
+/** Ashore, not on a boat, their own or one they are a guest on. */
 function ashore(player) {
-  return common.core().Sailing.instanceAboard(player) == null;
+  return common.core().BoatManager.getBoatAboard(player) == null;
+}
+
+/** On Wintumber Island at the crab statue: what charting it gives besides the charting. */
+function atCrabStatue(player, spot) {
+  return spot.key === CRAB_STATUE.key && ashore(player);
 }
 
 /** Charting the monument while ashore unlocks the crab dance. No unlock line is recorded. */
 function unlockCrabDance(player) {
-  if (!ashore(player)) return;
   common.api().emitCustomEvent("emotes:unlock", { player, varbit: "emote_crab" });
 }
 
 function chart(player, spot) {
   if (common.isCharted(player, spot)) {
-    if (spot.key === CRAB_STATUE.key) unlockCrabDance(player);
+    if (atCrabStatue(player, spot)) {
+      unlockCrabDance(player);
+      if (lostFragment(player)) {
+        if (roomForReward(player, spot)) crabFragment(player);
+        return;
+      }
+    }
     player.sendMessage(ALREADY_CHARTED);
     return;
   }
@@ -67,7 +77,7 @@ function chart(player, spot) {
   common.afterHelm(player, () => {
     if (common.isCharted(player, spot) || !roomForReward(player, spot)) return;
     player.performAnimation(new (common.core().Animation)(SEQ_WRITING));
-    if (!common.complete(player, spot) || spot.key !== CRAB_STATUE.key) return;
+    if (!common.complete(player, spot) || !atCrabStatue(player, spot)) return;
     crabFragment(player);
     unlockCrabDance(player);
   });
@@ -78,9 +88,16 @@ function chart(player, spot) {
  * it again later still hands the fragment over (ours: the full-inventory case isn't captured).
  */
 function roomForReward(player, spot) {
-  if (spot.key !== CRAB_STATUE.key || player.getInventory().getFreeSlots() > 0) return true;
+  if (!atCrabStatue(player, spot) || player.getInventory().getFreeSlots() > 0) return true;
   player.sendMessage(NO_ROOM);
   return false;
+}
+
+/** Whether the medallion still needs the fragment and the player has it no more (MedallionOfTheDeep.plugin answers). */
+function lostFragment(player) {
+  const query = { player, itemId: CRAB_STATUE.item, due: false };
+  common.api().emitCustomEvent("medallion-of-the-deep:fragment-due", query);
+  return query.due;
 }
 
 function crabFragment(player) {

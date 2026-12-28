@@ -4,8 +4,8 @@
  * Zulrah's Combat Achievements (plugins/achievements/combatachievements/): its kill count and best time are
  * the shrine's own, the speed tasks are timed by the fight when the player is not on a slayer
  * task for it, Perfect Zulrah counts the damage the task names (snakelings, venom clouds, its
- * green form's attacks and its crimson form's tail) and three snakelings killed on one tick is a
- * task of its own.
+ * green form's attacks and its crimson form's tail), three snakelings killed on one tick is a
+ * task of its own, and Snake Rebound is a kill whose finishing blow is the player's Vengeance.
  */
 
 const Shared = require("./Shared.Zulrah");
@@ -43,6 +43,12 @@ function npcDeath({ npc, killer }) {
   if (count >= SNAKELINGS_AT_ONCE) emit("combat-achievements:complete", { player: killer, task: "Snake. Snake!? Snaaaaaake!" });
 }
 
+/** Snake Rebound, if this player's Vengeance took Zulrah's last hitpoints (the last hit it took is the killing blow). */
+function rebounded(player, zulrah) {
+  const blow = zulrah.getCombat().getHitQueue().getLastAppliedHit?.();
+  if (blow?.getOrigin() === "vengeance" && blow.getSource() === player) emit("combat-achievements:complete", { player, task: "Snake Rebound" });
+}
+
 /** Zulrah dead: `kills` its count now, `ticks` the fight's length. */
 function killed(player, fight, kills, ticks) {
   const complete = (task) => emit("combat-achievements:complete", { player, task });
@@ -50,6 +56,7 @@ function killed(player, fight, kills, ticks) {
   // Leagues' timed kills ("Defeat Zulrah at the Poison Waste in 1:30 or less").
   emit("boss:timed", { player, boss: "Zulrah", ticks });
   if (!fight.avoidableDamage) complete("Perfect Zulrah");
+  rebounded(player, fight.zulrah);
   const slayer = { player, npc: fight.zulrah, onTask: false };
   emit("slayer:on-task", slayer);
   if (!slayer.onTask) for (const [task, limit] of SPEED) if (ticks * 0.6 < limit) complete(task);

@@ -33,7 +33,7 @@ function world() {
     name: (h) => h.name, resolve: (h) => h, isBot: (h) => h.bot === true,
     core: { ItemIdentifiers: { COINS, BLOOD_MONEY } },
   };
-  Plans.startKeeper(S, { setup() {}, removeBot() {}, unplay() {}, restore() {}, restoreWait() {} });
+  Plans.startKeeper(S, { setup() {}, removeBot() {}, unplay() {}, restore() {} });
   return handlers;
 }
 const start = (plan) => { Plan.save({ id: "crew", name: "Crew", ...plan }); return Plan.deploy("crew", { location: AT, trigger: "now" }); };

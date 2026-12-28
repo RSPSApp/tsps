@@ -61,6 +61,7 @@
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
+const { attackWeaponId, isLingering } = require("../../combat/effects/AttackWeapon");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
@@ -354,7 +355,7 @@ class IceDemonRoom extends Raid.Room {
     this.attack(Shared.randomOf(targets));
   }
 
-  /** Wiki: a third of all damage, except fire spells (250%) and demonbane weapons and spells. */
+  /** Wiki: a third of all damage, except fire spells (250%) and demonbane weapons and spells; a burn is whole. */
   modifyHit(npc, hit) {
     if (npc !== this.demon) return;
     const attacker = hit.getAttacker?.();
@@ -362,8 +363,7 @@ class IceDemonRoom extends Raid.Room {
     const player = attacker.getAsPlayer();
     const { factor, fire } = this.hitFactor(player, hit);
     if (!hit.rolledResistance) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(factor);
     }
     if (hit.getTotalDamage() >= npc.getHitpoints()) this.fireFinisher = fire ? player : null;
   }
@@ -382,11 +382,12 @@ class IceDemonRoom extends Raid.Room {
       ? combat.getSelectedSpell?.() ?? combat.getPreviousCast?.()
       : combat.getPreviousCast?.() ?? combat.getSelectedSpell?.());
     const magic = hit.getCombatType?.() === Shared.core().CombatType.MAGIC;
-    const weapon = player.getEquipment().getItems()[Shared.core().Equipment.WEAPON_SLOT]?.getId?.();
-    const fire = magic && isFireSpell(spell);
+    const weapon = attackWeaponId(hit, player);
+    const lingering = isLingering(hit);
+    const fire = magic && !lingering && isFireSpell(spell);
     let factor = 1 / 3;
     if (fire) factor = 2.5;
-    else if (magic ? isDemonbaneSpell(spell) : DEMONBANE.has(weapon)) factor = 1;
+    else if (lingering || (magic ? isDemonbaneSpell(spell) : DEMONBANE.has(weapon))) factor = 1;
     return { factor, fire };
   }
 

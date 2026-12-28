@@ -173,8 +173,9 @@ test("free-world NPC drops cannot create members clues", () => {
 
 test("real mining and woodcutting award boxes after the quest and empty nests land on the ground", () => {
   const f = fixture(), ground = [];
-  f.api.core.ItemOnGroundManager = {registers: (_player, item) => ground.push(item)};
+  f.api.core.ItemOnGroundManager = {registerLocation: (_player, item, _at, _area, options) => ground.push(Object.assign(item, options))};
   f.player.getSkillManager = () => ({getCurrentLevel: () => 99});
+  f.player.getLocation = () => new core.Location(3222, 3218, 0);
   const nests = require("../plugins/skills/woodcutting/ClueNests.Woodcutting");
   const geodes = require("../plugins/skills/mining/ClueGeodes.Mining");
   nests.attach(f.api); geodes.attach(f.api);
@@ -185,6 +186,19 @@ test("real mining and woodcutting award boxes after the quest and empty nests la
   assert.equal(f.inventory.getAmount(core.ItemIdentifiers.SCROLL_BOX_BEGINNER_), 2);
   assert.equal(f.inventory.getAmount(core.ItemIdentifiers.CLUE_GEODE_BEGINNER_), 0);
   assert.deepEqual(ground.map(item => item.getId()), Array(5).fill(core.ItemIdentifiers.BIRD_NEST_6));
+  assert.deepEqual(ground.map(item => item.despawnDelay), Array(5).fill(200), "2 minutes (Wiki: Clue nest)");
+});
+
+test("a whole clue nest lies on the ground for 2 minutes too (Wiki: Clue nest)", () => {
+  const f = fixture(false), ground = [];
+  f.api.core.ItemOnGroundManager = {registerLocation: (_player, item, _at, _area, options) => ground.push(Object.assign(item, options))};
+  f.player.getSkillManager = () => ({getCurrentLevel: () => 99});
+  f.player.getLocation = () => new core.Location(3222, 3218, 0);
+  const nests = require("../plugins/skills/woodcutting/ClueNests.Woodcutting"); nests.attach(f.api);
+  const original = Math.random;
+  try { Math.random = () => 0; nests.rollClueNests(f.player, {petBase: 10000}); }
+  finally { Math.random = original; }
+  assert.ok(ground.length > 0 && ground.every(item => /^Clue nest/.test(item.getDefinition().getName()) && item.despawnDelay === 200));
 });
 
 test("legacy vessels honor active clues before the quest and yield boxes after it", () => {
@@ -311,7 +325,7 @@ test("case registration retains consumed bonuses through the actual player save/
 test("retrieval owners expose stored items without consuming or changing them, and boxes respect them", () => {
   require("../plugins/skills/farming/Core.Farming").init({core});
   const sources = [
-    [require("../plugins/bosses/zulrah/Shrine.Zulrah"), "zulrah:retrieval", {items: [[23182, 1]]}],
+    [require("../plugins/bosses/zulrah/Retrieval.Zulrah"), "zulrah:retrieval", {items: [[23182, 1]]}],
     [require("../plugins/bosses/nightmare/Retrieval.Nightmare"), "nightmare:held-items", {holder: "shura", items: [[23182, 1]]}],
     [require("../plugins/bosses/yama/Voice.Yama"), "yama:held-items", {items: [[23182, 1]]}],
     [require("../plugins/minigames/tob/Retrieval.TheatreOfBlood"), "tob:retrieval", {items: [{id: 23182, amount: 1}], paid: false}],

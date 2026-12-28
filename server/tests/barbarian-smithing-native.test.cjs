@@ -17,7 +17,10 @@ const Training = require('../plugins/npcs/BarbarianTraining.plugin');
 const Runtime = require('../plugins/quests/QuestRuntime');
 const Sessions = require('../plugins/skills/smithing/Sessions.Smithing');
 const TOPIC_SPEAR = 'Tell me more about the use of spears.';
-const TOPIC_HASTA = 'What of the one-handed spears of which you spoke?';
+// rsprox 243/970002: the hasta lesson keeps the spear topic's option (tick 5059), and a made weapon has its own (5025, 5144).
+const TOPIC_HASTA = TOPIC_SPEAR;
+const SPEAR_MADE = "I've created a spear!";
+const HASTA_MADE = "I've created a hasta!";
 const SPEAR_FINAL = 'Note well that you will require wood for the spear shafts; the quality of wood must be similar to that of the metal involved.';
 const HASTA_FINAL = 'Indeed. You may use our special anvil for this spear type too. The ways of black and dragon spears are beyond our knowledge, however; these spears may not be created.';
 const TAMAYU = 'quest.tai_bwo_wannai_trio.tamayu';
@@ -182,7 +185,6 @@ test('eligible native Otto menu offers spear teaching without completing other s
   const f = fixture(t, true);
   await f.talk();
   assert.ok(f.current().getOptions().includes(TOPIC_SPEAR));
-  assert.ok(!f.current().getOptions().includes(TOPIC_HASTA));
   await f.choose(TOPIC_SPEAR);
   assert.equal(Training._test.state(f.p).spear, 0, 'selecting topic alone does not teach');
   await until(f, SPEAR_FINAL);
@@ -215,7 +217,7 @@ test('native manufacture and reports complete two independent lessons; inventory
   assert.equal(Training._test.state(p).spear, 2);
   assert.equal(f.current().getText(), Training._test.LEARNED);
   roundTrip(t, p, 2, 0);
-  await learn(f, TOPIC_SPEAR, 'The manufacture of spears is now yours as a speciality. Use your skill well. In addition I am ready to reveal one-handed spear crafts.');
+  await learn(f, SPEAR_MADE, 'The manufacture of spears is now yours as a speciality. Use your skill well.');
   assert.equal(Training._test.state(p).spear, 3);
   assert.equal(p.getInventory().getAmount(I.BRONZE_SPEAR), 2, 'report does not consume a spear');
   await learn(f, TOPIC_HASTA, HASTA_FINAL);
@@ -226,7 +228,7 @@ test('native manufacture and reports complete two independent lessons; inventory
   assert.equal(Training._test.state(p).hasta, 2);
   assert.equal(p.getInventory().getAmount(I.BRONZE_HASTA), 1);
   roundTrip(t, p, 3, 2);
-  await learn(f, TOPIC_HASTA, "To live life to it's fullest of course - that you may be a peaceful spirit when your time ends.");
+  await learn(f, HASTA_MADE, "To live life to it's fullest of course - that you may be a peaceful spirit when your time ends.");
   assert.equal(Training._test.state(p).hasta, 3);
   assert.equal(p.getInventory().getAmount(I.BRONZE_HASTA), 1);
   roundTrip(t, p, 3, 3);
@@ -424,7 +426,7 @@ test('report interruption and Otto leaving before the final reply preserve unrep
     const f = fixture(t, true), p = f.p;
     Training._test.setStage(p, 'spear', section === 'spear' ? 2 : 3);
     Training._test.setStage(p, 'hasta', section === 'hasta' ? 2 : 0);
-    const topic = section === 'spear' ? TOPIC_SPEAR : TOPIC_HASTA;
+    const topic = section === 'spear' ? SPEAR_MADE : HASTA_MADE;
     await f.talk(); await f.choose(topic);
     p.getPacketSender().sendInterfaceRemoval(); await f.resume();
     assert.equal(Training._test.state(p)[section], 2);

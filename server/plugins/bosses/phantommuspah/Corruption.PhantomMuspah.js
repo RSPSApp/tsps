@@ -48,6 +48,10 @@ function step(player, state) {
 
 /** Corrupts the player with `base` (3 from the magic attack, 4 from the shockwave). */
 function corrupt(player, base, data = Common.data) {
+  // Content may keep the player from being corrupted at all (a league relic).
+  const status = { target: player, kind: "corruption", allow: true };
+  Common.api?.emitCustomEvent?.("combat:status-apply", status);
+  if (status.allow === false) return;
   const { corruption } = data;
   const state = { base, iteration: 1, data };
   running.set(player, state);

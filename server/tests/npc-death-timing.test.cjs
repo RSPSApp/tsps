@@ -349,3 +349,28 @@ test("World.process clears the fatal in-range chase step before the NPC's moveme
   World.process();
   assert.equal(animations.at(-1) - start, 5, "T+2 death animation after the last step on T-1");
 });
+
+// Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4: animation to key drop and removal, not killing hit to removal.
+for (const [npcId, key, animation, drop] of [
+  [3969, "red", 19128, 19134],
+  [3975, "orange", 19169, 19173],
+  [3972, "yellow", 19233, 19238],
+  [3982, "green", 19416, 19422],
+]) {
+  test(`Melzar's Maze: the ${key} key carrier emits its death event and disappears ${drop - animation} ticks after animating`, (t) => {
+    const drops = [];
+    let carrier, currentTick;
+    t.mock.method(PluginManager, "emitNpcDeath", event => {
+      if (event.npc === carrier) drops.push(currentTick);
+    });
+    const seen = shootMan({
+      npcId,
+      configure(npc) { carrier = npc; },
+      onTick(tick) { currentTick = tick; },
+    });
+    assert.equal(seen.diedOn, 0);
+    assert.equal(seen.animatedOn, 1);
+    assert.equal(seen.removedOn - seen.animatedOn, drop - animation);
+    assert.deepEqual(drops, [seen.removedOn]);
+  });
+}

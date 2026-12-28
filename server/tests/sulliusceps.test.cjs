@@ -210,3 +210,14 @@ test('woodcutting:success names the yield, and none when a felling axe skips it 
   assert.equal(skipped.logAmount, 0, 'the felling axe skipped it');
   assert.equal(skipped.itemId, null);
 });
+
+test('content may keep the mushrooms out of the pack (woodcutting:sulliuscep-mushroom)', (t) => {
+  const p = chopper(t);
+  PM.createApi('NoMushrooms').onCustomEvent('woodcutting:sulliuscep-mushroom', (event) => { if (event.player === p) event.blocked = true; });
+  click(p, 0, 'Cut');
+  const before = xp(p);
+  ticks(4);
+  assert.equal(p.getInventory().getAmount(I.MUSHROOM), 0);
+  assert.ok(xp(p) - before >= 127, 'the chop still pays');
+  assert.ok(!p.msgs.includes('You get some mushrooms.'));
+});

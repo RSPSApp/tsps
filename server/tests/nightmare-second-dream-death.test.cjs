@@ -42,7 +42,7 @@ function dreamer(t) {
 }
 
 const die = (p) => PlayerDeathTask.dropItems(p, null, p.getLocation().clone());
-const heldIds = (p) => (p.getAttribute(Common.HELD_ITEMS_ATTRIBUTE)?.items ?? []).map(([id, amount]) => [id, amount]);
+const heldIds = (p) => (p.getAttribute(Common.HELD_ITEMS_ATTRIBUTE)?.items ?? []).map(({ id, amount }) => [id, amount]);
 
 test("a second dream death loses the first death's items; Shura holds only the second death's", (t) => {
   const f = dreamer(t);

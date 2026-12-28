@@ -102,6 +102,22 @@ test("style rules refuse the styles a champion forbids, with the captured wordin
   assert.equal(Rules.styleRefusal(champion("imp"), CombatType.MAGIC), null);
 });
 
+test("no thrall rises in the basement, with or without a challenge on", (t) => {
+  let ask;
+  const api = new Proxy({}, { get: (_, hook) => (name, handler) => { if (hook === "onCustomEvent" && name === "magic:can-resurrect-thrall") ask = handler; } });
+  Rules.attachRules(api);
+  const refusalFor = (session) => {
+    const mocked = t.mock.method(Gallery, "sessionOf", () => session);
+    const request = { player: player(), refusal: null };
+    ask(request);
+    mocked.mock.restore();
+    return request.refusal;
+  };
+  assert.equal(refusalFor(null), null, "outside");
+  assert.equal(refusalFor({ challenge: null }), "You can't resurrect a thrall here.");
+  assert.equal(refusalFor({ challenge: champion("giant") }), "You can't resurrect a thrall here.");
+});
+
 test("the statue lets in only what each fight allows", () => {
   const weapon = item(WEAPON_SLOT);
   const armour = item(4);

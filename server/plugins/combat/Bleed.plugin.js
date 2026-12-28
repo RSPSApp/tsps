@@ -44,9 +44,10 @@ function ranLastTick(target) {
   return target.getMovementQueue?.()?.didRunThisCycle?.() === true;
 }
 
+/** Every source is a monster, so each hit is a monster's (HitDamage.markMonsterHit). */
 function hit(target, state) {
   const { HitDamage, HitMask } = core;
-  const damage = new HitDamage(state.damage, state.damage > 0 ? HitMask.RED : HitMask.BLUE);
+  const damage = new HitDamage(state.damage, state.damage > 0 ? HitMask.RED : HitMask.BLUE).markMonsterHit().markStatusDamage();
   damage.setSplatTypes(HITSPLAT, HITSPLAT);
   if (state.onDamage) damage.onApplied(state.onDamage);
   target.getCombat().getHitQueue().addPendingDamage([damage]);
@@ -68,6 +69,10 @@ function startBleed(event) {
   const running = bleeds.get(target);
   if (running && core.World.getProcessCycle() - running.start >= LAST_TICK) running.task.execute();
   if (bleeds.has(target)) return;
+  // Content may keep the target from bleeding at all ("combat:status-apply" { target, kind: "bleed", allow }).
+  const status = { target, kind: "bleed", allow: true };
+  pluginApi?.emitCustomEvent?.("combat:status-apply", status);
+  if (status.allow === false) return;
   target.sendMessage(START_MESSAGE);
   target.getPacketSender().sendSound(START_SOUND, 1, 0);
   const state = { damage: Math.max(0, Math.floor(damage)), onDamage, start: core.World.getProcessCycle(), elapsed: 0, ran: false, task: null };

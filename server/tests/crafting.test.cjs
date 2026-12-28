@@ -1101,6 +1101,27 @@ test('oven always opens its quantity menu and fires at six ticks then every seve
   assert.equal(player.amounts.get(ItemIds.UNFIRED_BOWL), 1);
 });
 
+// rsprox.com 3fb34705c86849ce9aa3354f17c92055 (pie dish) t2673-t2675, t2765-t2778; 7f3bb30ef5774ffe830869429df59511
+// (pot lid) t5341-t5346, t5354-t5361.
+test('pie dishes and pot lids have their own shaping and oven lines, on the spam channel', t => {
+  membersWorld(t, true);
+  const SPAM = PluginManager.getCoreApi().ChatType.SPAM;
+  for (const [unfired, name] of [[ItemIds.UNFIRED_PIE_DISH, 'pie dish'], [ItemIds.UNFIRED_POT_LID, 'pot lid']]) {
+    const { player, getMenu } = playerWith([[ItemIds.SOFT_CLAY, 2]]);
+    player.questStage = 235;
+    openPottery(player);
+    const shaped = craft(player, getMenu(), unfired, 2, 6);
+    assert.deepEqual(madeOn(shaped, `You make the clay into a ${name}.`), [2, 5]);
+    openPottery(player, true);
+    const fired = craft(player, getMenu(), unfired, 2, 14);
+    assert.deepEqual(madeOn(fired, `You put a ${name} in the oven.`), [0, 7]);
+    assert.deepEqual(madeOn(fired, `You remove the ${name} from the oven.`), [6, 13]);
+    const lines = [...shaped, ...fired].flat().filter(row => row[0] === 'message');
+    assert.equal(lines.length, 6);
+    assert.ok(lines.every(row => row[2] === SPAM));
+  }
+});
+
 test('unfired pottery used on an oven opens the same menu without consuming the item', t => {
   membersWorld(t, true);
   const { player, getMenu } = playerWith([[ItemIds.UNFIRED_BOWL, 2]]);

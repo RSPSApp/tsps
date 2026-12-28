@@ -125,8 +125,9 @@ click lets go of it (`facility_lockedin` 3->0, `player_at_helm` 1->0, `helm_stat
 - An item used on it: `Nothing interesting happens.` (core).
 - The Port Sarim task board (Inspect) and salvaging station (Sort-salvage) chart their task
   before doing what they do.
-- The crab statue on Wintumber Island also adds a Medallion fragment, with its collection log
-  line and an object box.
+- The crab statue on Wintumber Island also adds a [Medallion fragment](medallion-of-the-deep.md), with its collection log
+  line and an object box, and the crab dance emote. Both only on the island, not from a boat, and charting it again there
+  gives what is missing ([Wiki](https://oldschool.runescape.wiki/w/Wintumber_Island?oldid=15396919)).
 
 **Spyglass** (rsprox 3455, 3467 and others): Look-through near an uncharted view's hint marker.
 From the helm, the click lets go of it and the rest starts a tick later.
@@ -269,8 +270,8 @@ Fremennik Strait view, 2366,3890, is a typo for the marker's 2366,3777).
 - A mermaid's wrong answer (the Wiki): `I don't think that's right... You should try again.` and
   the riddle again. Under 38 Sailing (the Wiki): `I don't think you are practised enough to dive
   here. I don't want you getting swept away!` and `You need a Sailing level of 38 to dive here.`
-  Talk-to follows the Wiki's transcript. The Medallion of the deep (which also lets you dive) isn't
-  in our cache. Turtle Belt's riddle (no recording) is Selina's clue from the Wiki in the other
+  Talk-to follows the Wiki's transcript. The [Medallion of the Deep](medallion-of-the-deep.md) does in place of the helmet
+  and the apparatus (Wiki). Turtle Belt's riddle (no recording) is Selina's clue from the Wiki in the other
   clues' words. Mermaids are used from the deck within 12 tiles.
 - Charles with nothing owed or under an ocean's level: his transcript's lines. Get-training
   plays the same lines without the menu. `sailing_charting_tutor_met` is set once anything is
@@ -331,7 +332,7 @@ No generated definitions are changed, and this is not a claim of exact parity.
 | Mechanic | Source-backed behavior | Explicit approximation |
 | --- | --- | --- |
 | Corpse revival | Wiki: full90HP, up to9revivals. RSProx235/948: sameNPC, no death animation, unchanged cadence, regeneration message/overhead. | Uniform0..9 revival budget chosen once per encounter. Only final death awards ordinary kill credit/drops; intermediate revivals preserve damage ownership. Distribution/credit policy unverified. |
-| Dinky damage | Wiki51+,4tickattack, full melee protection,140HP. | Per-instance maximum51 uses a lower bound as a provisional ceiling, replacing fallback1. May underestimate real maximum. |
+| Dinky damage | Wiki51+,4tickattack, full melee protection,140HP. | The monster data's maximum of 51 (`monsters-complete.json`), the Wiki's lower bound. May underestimate the real maximum. |
 | Rocks damage/style | Wiki melee23; normally magic, melee against ProtectMagic and sometimes adjacent. Magic maximum unknown. | Magic maximum23; one-in-three melee selection when cardinally adjacent. Diagonal adjacency retains magic unless ProtectMagic. Shared accuracy/prayer remain intact. |
 | Rocks freezing | Captured284attack,369impactdelay10 and attack interruption; release near3ticks is inconclusive. | Magic hit delay1tick, freeze3ticks on accurate magic including accurate0. Misses do not freeze. Shared freeze/immunity rules apply; combat/pending action interrupted on application. |
 | Rocks teleport | Wiki chance to teleport beside distant player, apparently absent when diagonally adjacent. Captured353graphic. | One-in-four per distant attack, valid unoccupied adjacent tile in same arena; none while already adjacent. |
@@ -343,7 +344,7 @@ logout and invalidates on teleport, scene replacement, death and late collision/
 After its own knockback placement clears, Daddy resumes attacking the same living arena
 owner. The delayed re-engagement is cancelled with the scene and respects another target.
 Corpse state belongs to its existing drink/boat effect and is removed on leave/logout/boat
-teleport/replacement. Dinky's ceiling changes only its spawned instance.
+teleport/replacement.
 
 A generic combat correction records actual HP loss before death hooks can heal/transform the
 target. Applied-damage observers retain the damage preceding revival; protected developers,

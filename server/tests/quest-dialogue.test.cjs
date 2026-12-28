@@ -83,10 +83,12 @@ function fakePlayer(stage, attributes = {}) {
       isFull: () => false,
       contains: () => false,
       adds: () => true,
+      forceAdd: () => {},
       deleteNumber: () => true,
       addItem: () => true,
+      forceAdd: () => true,
     }),
-    getEquipment: () => ({ get: () => equipmentItem, getAmount: amount, getItems: () => [], hasItem: () => false }),
+    getEquipment: () => ({ get: () => equipmentItem, getAmount: amount, getItems: () => [], hasItem: () => false, contains: () => false }),
     getBanks: () => [],
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, getCombatLevel: () => 126 }),
     getLocation: () => ({ getX: () => 0, getY: () => 0, getZ: () => 0,
@@ -122,9 +124,11 @@ function loadQuest(name) {
   let targetStageKey = null;
   const base = {
     core: PluginManager.getCoreApi(),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcDialogueVariant: (h) => handlers.variant.push(h),
     onNpcDialogueCondition: (h) => handlers.condition.push(h),
     onCustomEvent: noop,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     persistAttribute: (key) => {
       if (!targetStageKey && /^quest\..+\.stage$/.test(String(key))) targetStageKey = key;
     },

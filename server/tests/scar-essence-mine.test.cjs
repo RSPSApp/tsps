@@ -475,3 +475,12 @@ test("during Desert Treasure II the mine opens from the player's own Scar and re
   assert.ok(back && back !== camp, "a fresh copy of the camp");
   assert.deepEqual(at(f), [back.getBaseX() + 40, back.getBaseY() + 24, 0]);
 });
+
+test("a server stop on the stone saves the player on the far shore", async (t) => {
+  const f = character(t, [2041, 6429]);
+  scarOpen(f);
+  await click(f, 49924, 2041, 6427, "Jump", 3);
+  assert.notDeepEqual(at(f), [2041, 6425, 0], "still on the way");
+  PM.emitServerShutdown({ timestamp: 0 });
+  assert.deepEqual(at(f), [2041, 6425, 0]);
+});

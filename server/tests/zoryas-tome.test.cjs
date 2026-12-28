@@ -43,7 +43,7 @@ function playerWithTome({ id = I.ZORYAS_TOME, charges = 0, special = 0 } = {}) {
         getAsPlayer: () => player,
         getLocation: () => ({ getX: () => 0, getY: () => 0 }),
         getEquipment: () => ({ getItems: () => equipment, refreshItems: () => {} }),
-        getCombat: () => ({ setCastSpell: (spell) => { castSpell = spell; }, reset: () => {} }),
+        getCombat: () => ({ setCastSpell: (spell) => { castSpell = spell; }, setPreviousCast: () => {}, reset: () => {} }),
         getUpdateFlag: () => ({ flag: () => {} }),
         isSpecialActivated: () => special > 0,
         getSpecialPercentage: () => special,
@@ -102,7 +102,7 @@ test("each delayed tome hit retains its cast spell and impact graphic", () => {
         method.canAttack(built.player, NPC);
         const normalHit = method.hits(built.player, NPC)[0];
         const normalSpell = built.castSpell;
-        assert.equal(normalHit.getSpell(), normalSpell);
+        assert.ok(normalHit.getSpell() === normalSpell);
         assert.equal(normalSpell.endGraphic().id, 4429);
 
         built.player.isSpecialActivated = () => true;
@@ -110,8 +110,8 @@ test("each delayed tome hit retains its cast spell and impact graphic", () => {
         method.canAttack(built.player, NPC);
         const specialHit = method.hits(built.player, NPC)[0];
         const specialSpell = built.castSpell;
-        assert.equal(specialHit.getSpell(), specialSpell);
-        assert.notEqual(specialSpell, normalSpell, "the second cast has its own spell state");
+        assert.ok(specialHit.getSpell() === specialSpell);
+        assert.ok(specialSpell !== normalSpell, "the second cast has its own spell state");
         assert.equal(normalHit.getSpell().endGraphic().id, 4429, "a later special cast cannot rewrite the earlier impact");
         assert.equal(specialHit.getSpell().endGraphic().id, 4430);
     } finally {
@@ -127,7 +127,11 @@ test('every cast spends a charge, base max hit is 18 at 3 ticks, and the last ch
     assert.equal(method.attackDistance(built.player), 7);
     assert.equal(method.canAttack(built.player, NPC), true);
     assert.equal(built.castSpell.maximumHit(), 18);
-    assert.equal(built.tome.getId(), I.ZORYAS_TOME_UNCHARGED_);
+    // The charge is paid when the cast is done, after its hit is rolled (finished), not when it is allowed.
+    assert.deepEqual([built.tome.getId(), Zorya._test.chargesOf(built.tome)], [I.ZORYAS_TOME, 1]);
+    method.finished(built.player, NPC);
+    assert.deepEqual([built.tome.getId(), Zorya._test.chargesOf(built.tome)], [I.ZORYAS_TOME_UNCHARGED_, 0]);
+    assert.match(built.messages.at(-1), /run out of charges/);
     assert.equal(method.canAttack(built.player, NPC), false);
     assert.match(built.messages.at(-1), /no charges/);
     assert.equal(specials[0].drainAmount, 50);

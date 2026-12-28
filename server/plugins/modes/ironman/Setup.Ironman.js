@@ -264,12 +264,16 @@ function giveArmour({ player }) {
   return true;
 }
 
-/** Adam's talk: the Wiki transcript for an Ironman, or for everyone else. */
+/**
+ * Adam's talk: the Wiki transcript for an Ironman. Live shows his talking variant to Iron accounts only, so the Wiki
+ * keeps the talk for everyone else as historical; it is still played for a non-Iron player who reaches him (no
+ * recording shows what live does then).
+ */
 function adamVariant({ player, npcId }) {
   if (!isAdam(npcId)) return null;
   return Ironman.isIron(player)
     ? "standard-dialogue-dialogue-with-iron-man-woman-status"
-    : "standard-dialogue-dialogue-without-iron-man-woman-status";
+    : "standard-dialogue-dialogue-without-iron-man-woman-status-historical";
 }
 
 /** "Have you any armour for me, please?": the transcript says the line; hand the armour over with it. */

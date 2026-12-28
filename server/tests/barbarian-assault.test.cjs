@@ -194,7 +194,8 @@ test("the lobby forms one team at a time: queued group-mates start together, in 
   const { Lobby } = BarbarianAssault._test;
   const { ATTACKER, COLLECTOR, DEFENDER, HEALER } = data.ROLE;
   const roles = [ATTACKER, COLLECTOR, DEFENDER, HEALER, ATTACKER];
-  const team = roles.map((_role, index) => createPlayer(`lobby${index}`));
+  const visitor = (name) => Object.assign(createPlayer(name), { location: new core.Location(2534, 3570, 0) });
+  const team = roles.map((_role, index) => visitor(`lobby${index}`));
   t.after(() => {
     Lobby.cancelCountdown();
     for (const player of team) Lobby.leave(player);
@@ -202,7 +203,7 @@ test("the lobby forms one team at a time: queued group-mates start together, in 
   team.forEach((player, index) => assert.equal(Lobby.join(player, roles[index]), true));
   assert.ok(Lobby.queue.length === data.TEAM_SIZE && team.every((player, index) => Lobby.queue[index].player === player));
   assert.ok(data.ROLES.every((role) => !Lobby.canAdd(role)), "a full team takes nobody else");
-  const groupMate = createPlayer("lobby-mate");
+  const groupMate = visitor("lobby-mate");
   assert.equal(Lobby.join(groupMate, HEALER), false, "a sixth player waits for the next team");
   assert.ok(!Lobby.inQueue(groupMate), "so the starting team is the whole queue: no pick can split a group");
 });
@@ -486,6 +487,31 @@ test("every supplied arrow resolves as bow ammunition and the shot consumes it",
   ItemOnGroundManager.registerLocation = registerLocation;
   match.finish(false);
 });
+
+// Arena arrows are taken when the shot is fired, like worn ammunition.
+for (const [change, move] of [
+  ["left alone", () => {}],
+  ["taken off", (player) => EquipPacketListener.unequip(player, Equipment.AMMUNITION_SLOT)],
+  ["swapped", (player) => { Items.give(player, data.ITEM.FIELD_ARROW, 3); equipFromInventory(player, data.ITEM.FIELD_ARROW, 3); }],
+]) {
+  test(`an arena arrow is used once, on the shot's own tick: stack ${change}`, (t) => {
+    const { match, players: [attacker] } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);
+    t.after(() => match.finish(false));
+    const arrow = data.ITEM.BULLET_ARROW;
+    const left = () => attacker.getInventory().getAmount(arrow)
+      + attacker.getEquipment().getItems().filter((item) => item.getId() === arrow).reduce((sum, item) => sum + item.getAmount(), 0);
+    assert.equal(equipFromInventory(attacker, SHORTBOW), true);
+    Items.give(attacker, arrow, 5);
+    assert.equal(equipFromInventory(attacker, arrow, 5), true);
+    assert.equal(CombatFactory.getMethod(attacker), CombatFactory.RANGED_COMBAT);
+    CombatFactory.decrementAmmo(attacker, null, 1, 3);
+    const fired = left();
+    move(attacker);
+    if (change !== "left alone") assert.notEqual(attacker.getEquipment().get(Equipment.AMMUNITION_SLOT).getId(), arrow, "moved");
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+    assert.deepEqual([fired, left()], [4, 4]);
+  });
+}
 
 test("the active combat method, not leftover arrows, decides an attacker's style", () => {
   const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);

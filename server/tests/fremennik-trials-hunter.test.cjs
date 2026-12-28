@@ -6,6 +6,7 @@
 // Draugen spawning next to the player within 3 tiles, its smoke-puff death that charges the
 // talisman, and the return to Sigli that passes the trial on the continue of "Thanks!". Real
 // Player, session and connection, the real plugins, cache and map: clicks are packets.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -48,6 +49,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   for (let x = AREA.minX; x <= AREA.maxX + 64; x += 64) for (let y = AREA.minY; y <= AREA.maxY + 64; y += 64) core.RegionManager.loadMapFiles(x, y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -278,6 +280,10 @@ test("within 3 tiles: 'here', the Draugen beside the player facing them, attacki
   place(f, ...spot);
   fly.getMovementQueue().reset();
   const swings = [];
+  const heard = [];
+  const sender = f.player.getPacketSender();
+  const sound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, ...rest) => { heard.push({ tick: f.tick, id }); return sound(id, ...rest); };
   const realSpawn = PM.spawnNpc;
   PM.spawnNpc = function (...args) {
     const npc = realSpawn.apply(this, args);
@@ -301,6 +307,8 @@ test("within 3 tiles: 'here', the Draugen beside the player facing them, attacki
   ticks(f, 3);
   // 1002236 t5535 "here" -> t5537 the first swing, before the player's own attack.
   assert.equal(swings[0]?.tick, hereTick + 2, JSON.stringify({ hereTick, swings }));
+  // Each swing sends the fighter unarmed_punch (rsprox.com b1a6e22d t2915-2959, the player casting spells).
+  assert.ok(heard.some((s) => s.id === 2566 && s.tick === swings[0].tick), JSON.stringify(heard));
   assert.equal(draugen.getCombat().getTarget(), f.player, "aggressive: it attacks first");
   // One per hunt: another Locate does not spawn a second.
   assert.deepEqual(await locate(f), ["The Draugen is here! Beware!"]);
@@ -433,4 +441,15 @@ test("a banked talisman is kept: Sigli's 'Laziness' line and no second one (rspr
   assert.equal(lines[1], "Not yet...");
   assert.ok(lines[2].startsWith("Hmmm. Laziness is not a trait that I admire."));
   assert.equal(held(f, TALISMAN), 0, "no new talisman while one is in the bank");
+});
+
+test("Sigli's new talisman with a full pack lies at the player's feet", async (t) => {
+  const f = actor(t, { hunter: 1, sigli: true });
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(core.ItemIdentifiers.LOBSTER, 1), false);
+  await talk(f);
+  await readAll(f);
+  assert.equal(held(f, TALISMAN), 0);
+  const at = f.player.getLocation();
+  assert.ok(core.World.getItems().some((item) => item.getItem().getId() === TALISMAN && item.getPosition().equals(at)), "on the floor");
 });

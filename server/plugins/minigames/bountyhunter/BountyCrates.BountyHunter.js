@@ -8,6 +8,7 @@
 const CRATES = require("./data/bounty-crates.json");
 
 let core;
+let api;
 
 function between([min, max], random) {
   return min + Math.floor(random() * (max - min + 1));
@@ -42,12 +43,15 @@ function openCrate({ player, itemId, slot }) {
   for (const [name, amount, noted] of rollCrate(tier)) {
     const id = core.ItemIdentifiers[name];
     inventory.forceAdd(player, new core.Item(noted ? core.ItemDefinition.forId(id).getNoteId() : id, amount));
+    // The ancient artefacts are in the collection log.
+    api.emitCustomEvent("collection-log:obtain", { player, itemId: id, amount });
   }
   inventory.refreshItems();
   return true;
 }
 
-module.exports = function attachBountyHunterCrates(api) {
+module.exports = function attachBountyHunterCrates(pluginApi) {
+  api = pluginApi;
   core = api.core;
   for (let tier = 1; tier <= CRATES.tiers.length; tier++) {
     api.onItemAction(`Bounty crate (tier ${tier})`, { Open: openCrate });

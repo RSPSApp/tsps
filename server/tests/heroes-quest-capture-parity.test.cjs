@@ -195,6 +195,30 @@ test("Katrine's hand-in (Wiki): the candlestick for the armband box, stage 12 to
   assert.deepEqual([stage(p), count(p, items.PETES_CANDLESTICK), count(p, items.THIEVES_ARMBAND)], [13, 0, 1]);
 });
 
+test("Katrine replaces a lost armband (Wiki, Thieves' armband), during the quest and after it", (t) => {
+  for (const at of [13, 15]) {
+    const p = player(t, BLACK_ARM, at);
+    const steps = talk(t, p, "KATRINE");
+    assert.deepEqual(steps.map((step) => [step.kind, step.text]), [["ItemStatementDialogue", "Katrine gives you a master thief armband."]]);
+    assert.deepEqual([stage(p), count(p, items.THIEVES_ARMBAND)], [at, 1]);
+    const again = talk(t, p, "KATRINE");
+    assert.equal(find(again, "master thief armband"), undefined, "her ordinary talk with the armband carried");
+    p.getInventory().deleteNumber(items.THIEVES_ARMBAND, 1);
+    p.getBank(0).adds(items.THIEVES_ARMBAND, 1);
+    assert.equal(find(talk(t, p, "KATRINE"), "master thief armband"), undefined, "or banked");
+    assert.equal(count(p, items.THIEVES_ARMBAND), 0);
+  }
+});
+
+test("Katrine gives no armband to a player who hasn't earned hers", (t) => {
+  for (const [gang, at] of [[BLACK_ARM, 1], [BLACK_ARM, 12], [PHOENIX, 6], [PHOENIX, 15]]) {
+    const p = player(t, gang, at);
+    const steps = talk(t, p, "KATRINE");
+    assert.ok(steps.length && !find(steps, "master thief armband."), `gang ${gang}, stage ${at}`);
+    assert.equal(count(p, items.THIEVES_ARMBAND), 0);
+  }
+});
+
 test("the hand-in (Pt2 tick 1513): the three proofs go, no item comes, the experience is paid once", (t) => {
   const p = player(t, PHOENIX, 6);
   for (const id of [items.FIRE_FEATHER, items.LAVA_EEL, items.THIEVES_ARMBAND]) p.getInventory().adds(id, 1);

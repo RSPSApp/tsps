@@ -19,6 +19,7 @@
 const Shared = require("./Shared.Tempoross");
 const { Cove } = require("./Cove.Tempoross");
 const { Fight } = require("./Fight.Tempoross");
+const { died, onTheWay } = require("../../world/Landing");
 
 const { DATA, LOC, INTERFACE, LOBBY_HUD, JINGLE, SOUND, ANIM } = Shared;
 const LOBBY = DATA.lobby;
@@ -97,6 +98,10 @@ function tickLobby() {
 // ------------------------------------------------------------------ boarding
 
 function canBoard(player) {
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player: player, name: "Tempoross", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return false;
   if (Shared.baseLevel(player, "FISHING") >= DATA.fishingLevel) return true;
   const { DialogueChainBuilder, NpcDialogue, StatementDialogue, EndDialogue } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -116,7 +121,7 @@ function climbLadder(player, after) {
   player.getMovementQueue().reset();
   Shared.later(player, 1, () => Shared.animate(player, ANIM.LADDER));
   Shared.later(player, 2, () => {
-    if (player.isRegistered()) after();
+    if (player.isRegistered() && !died(player)) after();
   });
 }
 
@@ -167,16 +172,19 @@ function soloStart({ player, objectId }) {
 function depart(players) {
   const crew = players.filter((player) => player.isRegistered());
   if (crew.length === 0) return;
+  const onWay = new Map(crew.map((player) => [player, onTheWay(player)]));
   for (const player of crew) {
     lobby.aboard.delete(player);
-    player.sendMessage("The Spirit Anglers weigh anchor and sail you out to face Tempoross.");
+    Shared.spam(player, "The Spirit Anglers weigh anchor and sail you out to face Tempoross.");
     player.getPacketSender().sendJingle(JINGLE.BOAT, 0);
     player.getPacketSender().sendSound(SOUND.BOAT, 100, 10);
     closeLobbyHud({ player });
     Shared.fade(player, true);
   }
   Shared.later(lobby, SAIL_TICKS, () => {
-    const sailing = crew.filter((player) => player.isRegistered());
+    const present = crew.filter((player) => player.isRegistered());
+    const sailing = present.filter((player) => onWay.get(player)());
+    for (const player of present) if (!sailing.includes(player)) Shared.fade(player, false);
     if (sailing.length === 0) return;
     const cove = new Cove();
     sailing.forEach((player, index) => cove.arrive(player, index));
@@ -196,13 +204,14 @@ function routeToLadder(event) {
 
 // ------------------------------------------------------------------ ferries
 
-function ferry(player, tile, message) {
+function ferry(player, tile, arrive) {
   Shared.stopAction(player);
   Shared.fade(player, true);
   Shared.later(player, FERRY_TICKS, () => {
     if (!player.isRegistered()) return;
+    if (died(player)) return void Shared.fade(player, false);
     player.moveTo(Shared.loc(tile));
-    player.sendMessage(message);
+    arrive();
     player.getPacketSender().sendJingle(JINGLE.BOAT, 0);
     player.getPacketSender().sendSound(SOUND.BOAT, 100, 10);
     Shared.fade(player, false);
@@ -210,12 +219,12 @@ function ferry(player, tile, message) {
 }
 
 function toRuins({ player }) {
-  ferry(player, LOBBY.ferryArrival, "You ride the little boat south to the Ruins of Unkah.");
+  ferry(player, LOBBY.ferryArrival, () => Shared.spam(player, "You ride the little boat south to the Ruins of Unkah."));
   return true;
 }
 
 function toAlKharid({ player }) {
-  ferry(player, LOBBY.alKharidArrival, "You ride the little boat north to Al Kharid.");
+  ferry(player, LOBBY.alKharidArrival, () => Shared.spam(player, "You ride the little boat north to Al Kharid."));
   return true;
 }
 

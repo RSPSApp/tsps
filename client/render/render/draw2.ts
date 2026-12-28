@@ -161,7 +161,8 @@ import { profiler } from "../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../PlayerChatheadFactory";
 import { MAX_HD_DRAW_DISTANCE, resolveTerrainCutoff } from "../RenderDistancePolicy";
 import { WebGLMapSquare } from "../WebGLMapSquare";
-import { sceneryBatchVisibility, sceneryRangeVisible } from "../SceneryVisibility";
+import { mapSquareInArea, visibleMapArea } from "../MapAreas";
+import { sceneryBatchVisibility, sceneryRangeInArea, sceneryRangeVisible } from "../SceneryVisibility";
 import { hdTerrainGapsActive } from "../../game/plugins/hd/HdSceneArea";
 import { environmentViewPlane } from "./environment";
 import { WorldEntityAnimator } from "../WorldEntityAnimator";
@@ -337,6 +338,12 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         const distance = resolveTerrainCutoff(renderDistance, host.frameFogEnd, host.frameFogHeight);
         const lodDistance = map ? host.getFrameLodThresholdTiles() : 0;
         const baseX = map?.getRenderBaseTileX() ?? 0, baseZ = map?.getRenderBaseTileY() ?? 0;
+        const area = map && !moving ? visibleMapArea(host) : undefined;
+        const squareInArea = area === undefined ? 1 : mapSquareInArea(area, baseX, baseZ);
+        if (squareInArea < 0) {
+            host.frameRoofFilteredRangeCount += totalRanges;
+            return;
+        }
         let fillTerrainGaps: boolean | undefined;
         const hdBlendReady = (slot: number) => host.osrsClient.clientPlugins.hdAuthoredAlphaReady(host, slot);
         let hdActive: boolean | undefined;
@@ -358,6 +365,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
             if (drawRanges[i].hdTerrainGap && (moving || !(fillTerrainGaps ??= hdTerrainGapsActive(host,
                 host.playerPosUni[0], host.playerPosUni[1], environmentViewPlane(host),
                 host.osrsClient.clientPlugins.hdSettings?.())))) continue;
+            if (squareInArea === 0 && !sceneryRangeInArea(drawRanges[i], baseX, baseZ, area!)) continue;
             // Missing plane metadata should never happen, but default to visible to avoid
             // accidentally dropping geometry.
             const plane = cullPlanes && i < drawRangePlanes!.length ? drawRangePlanes![i] : 0;

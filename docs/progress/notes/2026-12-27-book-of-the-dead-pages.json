@@ -1,0 +1,12 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-27, branch fix/book-of-the-dead-pages: the Book of the Dead takes the five torn pages of Kharedst's memoirs, so a city whose page was not added before the upgrade can still be opened, and every page shows the box recorded for the Hosidius one. Lost pages: after A Kingdom Divided King Artur gives Lunch by the Lancalliums (Lord Kandur is gone), Lord Shiro gives History and Hearsay, Lord Trobin counts a worn book, and Asteros gives A Dark Disposition only while it is neither added nor kept anywhere. Verified by server/tests: kharedsts-memoirs-read-check, depths-of-despair-capture, tale-of-the-righteous-stages, ascent-of-arceuus-tower-talks and qh728-q003. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/KourendTravelItems.plugin.js",
+    "server/plugins/quests/OwnedItems.Quests.js",
+    "server/plugins/quests/quests/DepthsOfDespair.Quest.js",
+    "server/plugins/quests/quests/TaleOfTheRighteous.Quest.js",
+    "server/plugins/quests/quests/AscentOfArceuus.Quest.js",
+    "server/plugins/quests/quests/AKingdomDivided.Quest.js"
+  ]
+}

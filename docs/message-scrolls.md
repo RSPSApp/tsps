@@ -3,7 +3,8 @@
 `server/plugins/objects/MessageScrolls.plugin.js` handles `Read` on locs whose only effect is
 the plain message scroll (`messagescroll`, 220). Each entry in
 `server/plugins/objects/data/message-scrolls.json` lists its locs, the recordings, an optional
-`readRange` and the fifteen lines.
+`readRange` and the fifteen lines. `open(core, player, lines)` opens the same scroll for an item
+that reads as one (Santa's letter in the Christmas 2026 event).
 
 - **Falador bank notice boards** (`fai_falador_noticeboard` 24098, `fai_falador_noticeboard2`
   24099; Falador east and west banks and their Kourend copies): Bank PIN advice. Read from up

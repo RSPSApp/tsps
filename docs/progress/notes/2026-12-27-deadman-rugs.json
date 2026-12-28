@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch cursor/deadman-rugs-ace1: the Deadman rug is ordinary POH furniture on rug and hall/dungeon stair spaces (cache row 5527 poh_rug_deadman; Wiki: Deadman rug). It is 28 Construction, 283 experience, 4 bolts of cloth and an Armageddon rug (item 29619). The build menu lists it after the opulent rug on rug spaces and after the staircases on stair spaces, greyed when the materials are missing. Building fills that room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. Locs 54116 centre, 54115 edge, 54114 corner. The League hall rug space does not take it. rsprox 229/00263 t4761-t4768: Remove returns item 29619 once and the menu lists the Deadman rug after the opulent rug, level 28, 4 bolts of cloth and the Armageddon rug; rsprox 225/01579 t1026: locs 54114-54116 on rug spaces. Wiki: deleting the room does not return the rug; no recording shows that case. Verified by server/tests/construction-deadman-rugs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/data/furniture.json",
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/construction-deadman-rugs.test.cjs",
+    "docs/construction.md"
+  ]
+}

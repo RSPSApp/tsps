@@ -55,7 +55,7 @@ test("after Plague City the spell waits for Edmond's scroll; reading it teaches 
  const scroll=core.ItemIdentifiers.ARDOUGNE_TELEPORT_SCROLL;
  f.p.getInventory().add(new core.Item(scroll,2),false);
  await readScroll(f);
- assert.ok(f.messages.includes('You memorise what is written on the scroll. You can now use the Ardougne Teleport Spell.'));
+ assert.match(f.p.getDialogueManager().getCurrent().getText(),/^You memorise what is written on the scroll\. You can now use the Ardougne Teleport Spell\.$/);
  assert.equal(f.p.getInventory().getAmount(scroll),1,'the read scroll is used up');
  await readScroll(f);
  assert.equal(f.p.getInventory().getAmount(scroll),0,'a further scroll explodes');

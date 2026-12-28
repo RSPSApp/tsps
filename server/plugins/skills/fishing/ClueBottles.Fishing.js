@@ -41,12 +41,20 @@ function rollClueBottles(player, base, random = Math.random) {
     const reward = { player, itemId: tier.itemId, box: false };
     api.emitCustomEvent("treasure-trails:clue-item", reward);
     player.getInventory().forceAdd(player, new core.Item(reward.itemId, 1));
+    // Captures: a spam line after the catch's own lines (227/00075 bottles, 234/00788 boxes).
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, reward.box ? "You catch a scroll box!" : "You catch a clue bottle!");
   }
+}
+
+/** "fishing:clue-bottles" { player, base }: a catch of another plugin's (a trawling net's) at its fish's base. */
+function rollForCatch({ player, base }) {
+  rollClueBottles(player, base);
 }
 
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
+  api.onCustomEvent?.("fishing:clue-bottles", rollForCatch);
   const I = core.ItemIdentifiers;
   tiers = [
     { name: "beginner", tenths: 2, itemId: I.CLUE_BOTTLE_BEGINNER_ },

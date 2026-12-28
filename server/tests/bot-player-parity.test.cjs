@@ -85,3 +85,25 @@ test("a script's raw message carries only what a client's packet can: no fractio
   assert.throws(() => s.sdk.client.write.send({ type: "item_drop", slot: Number.NaN }), /slot = NaN/);
   assert.doesNotThrow(() => s.sdk.client.write.send({ type: "move", worldX: 3223, worldY: 3218 }));
 });
+
+test("entering an area is noticed for a bot: The Golem's ruins are marked as seen", async (t) => {
+  const s = await scenario(t, { at: [3491, 3090] });
+  assert.equal(s.sdk.client.read.getVarbit(356), 0, "golem_seen_underground starts unset");
+  const stairs = s.sdk.client.read.getNearbyLocs({ radius: 6 }).find((loc) => loc.id === 6373);
+  assert.ok(stairs, "the ruins' stairs are in view");
+  s.sdk.client.write.interactLoc(stairs.x, stairs.y, stairs.id, "Climb-down");
+  await s.ticks(6);
+  assert.deepEqual([s.player.getLocation().getX(), s.player.getLocation().getY()], [2721, 4886]);
+  assert.equal(s.sdk.client.read.getVarbit(356), 1);
+});
+
+test("the plugins' turn each tick comes for a bot as for a player", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+  const emit = PM.emitPlayerProcess;
+  const seen = [];
+  PM.emitPlayerProcess = (event) => { seen.push(event.player); return emit.call(PM, event); };
+  t.after(() => { PM.emitPlayerProcess = emit; });
+  await s.ticks(3);
+  assert.equal(seen.filter((player) => player === s.player).length, 3, "once a tick");
+});

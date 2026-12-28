@@ -1,9 +1,9 @@
 // Run after `yarn build`: node --test tests/ice-troll-king-engine.test.cjs
 //
 // The Ice Troll King's combat in the real engine: every plugin loaded, the real map and NPC
-// definitions, the King spawned as The Fremennik Isles spawns him (owner-only, on his lair tile
-// 2392,10244,1, TheFremennikIsles.Quest spawnTrollKing), and World.process() ticks. Only the
-// network is stubbed; Math.random and AccuracyFormulasDpsCalc.rollAccuracy are pinned.
+// definitions, an owner-only King in his lair, and World.process() ticks. Only the network is
+// stubbed; Math.random and AccuracyFormulasDpsCalc.rollAccuracy are pinned. How The Fremennik Isles
+// brings him out is fremennik-isles-troll-king-lair.test.cjs.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
@@ -14,7 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
-/** TheFremennikIsles.Quest KING_LAIR_TILE; the player stands west of his 2x2 body. */
+/** Open floor in the lair; the player stands west of his 2x2 body. */
 const KING = { x: 2392, y: 10244, z: 1 };
 const PLAYER = { x: 2391, y: 10244, z: 1 };
 const SEQ = { punch: 284, throw: 5779, flyback: 12212 };

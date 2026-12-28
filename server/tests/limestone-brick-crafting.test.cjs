@@ -1,6 +1,7 @@
 /**
  * A chisel on limestone (plugins/skills/crafting/Limestone.Crafting.js), against the rsprox
- * captures (recordings 261 and 690, rev 229) and the Wiki (Limestone brick: 12 Crafting, 6 XP).
+ * captures (recordings 261 and 690, rev 229) and the Wiki (Limestone brick: 12 Crafting, 6 XP;
+ * Limestone and Rock (limestone): about 33% failures at 12, none from 40, a rock and 1.5 XP).
  * Real Player, every plugin loaded, the real item-on-item hooks.
  */
 const assert = require("node:assert/strict");
@@ -118,9 +119,46 @@ test("below level 12 nothing is carved", (t) => {
 
 test("level 12 is enough", (t) => {
   const f = actor(t, { level: 12 });
+  t.mock.method(Math, "random", () => 0.34);
   hold(f, I.LIMESTONE, I.CHISEL);
   useOn(f, 1, 0);
   assert.equal(f.inv.getAmount(I.LIMESTONE_BRICK), 1);
+});
+
+/** Carves one limestone at `level` with Math.random fixed at `roll`; the slot's item id and the XP gained. */
+function carve(t, level, roll) {
+  const f = actor(t, { level });
+  hold(f, I.LIMESTONE, I.LIMESTONE, I.CHISEL);
+  const random = t.mock.method(Math, "random", () => roll);
+  const xp = crafting(f);
+  useOn(f, 2, 1);
+  random.mock.restore();
+  return { f, made: f.inv.get(0)?.getId(), xp: crafting(f) - xp };
+}
+
+test("below level 40 a carve can fail: a rock in the limestone's slot and 1.5 XP", (t) => {
+  const { f, made, xp } = carve(t, 12, 0.32);
+  assert.equal(made, 968, "Wiki, Rock (limestone): item 968");
+  assert.equal(xp, 1, "getExperience shows whole experience");
+  assert.equal(f.inv.get(1)?.getId(), I.LIMESTONE, "one limestone per use");
+  assert.equal(f.inv.getAmount(I.CHISEL), 1);
+  assert.equal(f.inv.getAmount(I.LIMESTONE_BRICK), 0);
+  assert.equal(f.log.spam.length, 1);
+  assert.notEqual(f.log.spam[0], CARVE);
+  const before = crafting(f);
+  t.mock.method(Math, "random", () => 0.32);
+  useOn(f, 2, 1);
+  assert.equal(f.inv.get(1)?.getId(), 968);
+  assert.equal(crafting(f) - before + xp, 3, "1.5 XP each");
+});
+
+test("the failure chance falls from 33% at level 12 to none at 40", (t) => {
+  assert.equal(carve(t, 12, 0.34).made, I.LIMESTONE_BRICK);
+  assert.equal(carve(t, 26, 0.16).made, I.ROCK, "halfway between the two levels, half the chance");
+  assert.equal(carve(t, 26, 0.17).made, I.LIMESTONE_BRICK);
+  assert.equal(carve(t, 39, 0).made, I.ROCK);
+  assert.equal(carve(t, 40, 0).made, I.LIMESTONE_BRICK);
+  assert.equal(carve(t, 99, 0).made, I.LIMESTONE_BRICK);
 });
 
 test("a free-to-play world does not carve limestone", (t) => {

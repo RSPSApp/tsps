@@ -4,10 +4,15 @@
  * 5184 and 5481): an empty first line, finished entries struck through, the current ones in blue with
  * their key words in red. The words and colours are the capture's.
  *
- * Ours (not captured): Toban's entry before the dragon bones, the stage 5 page (the riddle; it shows
- * the stage 4 page), the map line when the map is not carried, the two skavid words the capture
- * learned last ('Cur bidith' - 'Ig', 'Tanath gor' - 'Nod', in the same form as the two it shows, in
- * skavid order), the shaman count once some are dead, and everything from all the shamans dead on.
+ * Not captured, from Quest Helper's own texts (Watchtower.java), which it compares with the live journal: Toban's entry before he
+ * has the dragon bones, the rock cake, 'Cur bidith' and 'Gor nod'. The rest of those lines follows Og's, Grew's and the two words
+ * captured; 'Gor nod' - 'Tanath' is the pair the mad skavid takes (the fourth skavid itself says "Tanath gor").
+ *
+ * From all the shamans dead on: the RuneScape Wiki's "Transcript:Watchtower/Journal", RuneScape 3's journal of the same quest,
+ * whose earlier lines are the capture's word for word.
+ *
+ * Ours (not captured): the stage 5 page (the riddle; it shows the stage 4 page), the map line when the map is not carried, the
+ * shaman count once some are dead, and the pillars line.
  */
 const { STAGES } = require("./State.Watchtower");
 
@@ -22,7 +27,7 @@ const WORDS = [
   ["learnedIg", "'Cur bidith' - 'Ig'"],
   ["learnedAr", "'Gor cur' - 'Ar'"],
   ["learnedCur", "'Bidith tanath' - 'Cur'"],
-  ["learnedNod", "'Tanath gor' - 'Nod'"],
+  ["learnedNod", "'Gor nod' - 'Tanath'"],
 ];
 
 /**
@@ -38,8 +43,8 @@ const NOT_STARTED = [
 
 /**
  * The journal for `stage` (before the quest, the start line the native overview reads). `facts` says what the
- * player carries and has done: { fingernails, gold, tooth, map, spokenOg, helpedOg, spokenGrew,
- * helpedGrew, helpedToban, eastGatePaid, learning, learnedIg, learnedAr, learnedCur, learnedNod,
+ * player carries and has done: { fingernails, gold, tooth, bones, map, spokenOg, helpedOg, spokenGrew,
+ * helpedGrew, spokenToban, helpedToban, eastGatePaid, rockCakeGiven, learning, learnedIg, learnedAr, learnedCur, learnedNod,
  * shamansLeft }.
  */
 function journal(stage, facts = {}) {
@@ -73,8 +78,12 @@ function journal(stage, facts = {}) {
       push(`${BLUE}I have ${RED}one of Gorad's teeth${BLUE}; I should give it to ${RED}Grew${BLUE} for a`, `${BLUE}reward.`);
     } else if (facts.spokenGrew) push(`${BLUE}Grew wants me to give him ${RED}one of Gorad's teeth.`);
     if (facts.helpedToban) push(...struck("I gave the dragon bones to Toban."));
+    else if (facts.spokenToban && facts.bones) {
+      push(`${BLUE}I have the ${RED}dragon bones${BLUE}; I should give them to ${RED}Toban${BLUE} for a`, `${BLUE}reward.`);
+    } else if (facts.spokenToban) push(`${BLUE}Toban wants me to give him ${RED}some dragon bones.`);
     if (facts.eastGatePaid) push(...struck("I gave the gold to the east guard."));
     if (stage >= STAGES.GUTANOTH) push(...struck("I gave the ogre relic to the north west guard."));
+    if (facts.rockCakeGiven) push(...struck("I gave the north-east guard a rock cake."));
     return out;
   }
 
@@ -119,19 +128,20 @@ function journal(stage, facts = {}) {
     push(`${BLUE}Now I need to ${RED}kill ${left} ogre shaman(s).`);
     return out;
   }
-  // Ours from here on: not captured.
-  push(...struck("Now I need to kill 6 ogre shaman(s)."));
+  // Not captured from here on: RuneScape 3's lines, but for the pillars.
+  push(...struck("I killed all the ogre shamans."));
   if (stage === STAGES.MAGIC_POTION) {
-    push(`${BLUE}I have destroyed the ogre shamans. I should take the ${RED}crystals${BLUE} to the`,
-      `${RED}Watchtower wizard${BLUE}.`);
+    push(`${BLUE}I need to return all the ${RED}crystals${BLUE} to the ${RED}Watchtower wizard${BLUE}.`);
     return out;
   }
+  push(...struck("I need to return all the crystals to the Watchtower wizard."));
   if (stage < STAGES.COMPLETE) {
     push("", `${BLUE}I need to put the ${RED}crystals${BLUE} on the ${RED}pillars${BLUE} and pull the ${RED}lever${BLUE}.`);
     return out;
   }
-  push("", ...struck("I need to put the crystals on the pillars and pull the lever."), "",
-    "<col=ff0000>QUEST COMPLETE!</col>");
+  push("", ...struck("I helped the wizards in Yanille, and rescued the lost crystals.", "I defeated the ogres and their minions."));
+  if (stage >= STAGES.READ_SCROLL) push(...struck("I read the scroll and gained a new teleport spell."));
+  push(...struck("I can return to the Watchtower at any time.", "My task here is done."), "", "<col=ff0000>QUEST COMPLETE!");
   return out;
 }
 

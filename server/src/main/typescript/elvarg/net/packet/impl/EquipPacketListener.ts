@@ -62,6 +62,18 @@ export class EquipPacketListener {
     return true;
   }
 
+  /** The worn slots `item` would push into the pack: its own, and the other hand's when either item takes both. */
+  private static displacedSlots(equipment: any, item: any, equipmentSlot: number): number[] {
+    const { WEAPON_SLOT, SHIELD_SLOT } = getEquipmentCtor();
+    const slots = [equipmentSlot];
+    if (equipmentSlot === WEAPON_SLOT && item.getDefinition().isDoubleHanded()) {
+      slots.push(SHIELD_SLOT);
+    } else if (equipmentSlot === SHIELD_SLOT && equipment.getItems()[WEAPON_SLOT].getDefinition().isDoubleHanded()) {
+      slots.push(WEAPON_SLOT);
+    }
+    return slots.filter((slot) => equipment.isSlotOccupied(slot));
+  }
+
   public static resolveEquipmentSlot(groupId: number, childId: number): number {
     // Bankmain's worn slots (enum 2777) follow the same order as the equipment screens.
     const firstChild = groupId === 387 ? 15 : groupId === 84 ? 10 : groupId === 12 ? 68 : -1;
@@ -70,18 +82,25 @@ export class EquipPacketListener {
       : EquipPacketListener.EQUIPMENT_SLOTS[childId - firstChild] ?? -1;
   }
 
+  /**
+   * Update of 25 March 2026: "In PvP areas, if you have not attacked another player in the last 20 ticks (12 seconds),
+   * swapping between weapons will retain any autocast settings that have been set."
+   */
+  private static readonly PVP_AUTOCAST_TICKS = 20;
+
   public static resetWeapon(player: any, deactivateSpecialAttack: boolean) {
     if (deactivateSpecialAttack) {
       player.setSpecialActivated(false);
     }
     player.getPacketSender().sendSpecialAttackState(false);
     const autocastSpell = player.getCombat().getAutocastSpell();
-    const inWilderness = Wilderness.isIn(player);
-    if (autocastSpell != null && inWilderness) {
+    const forgotten = autocastSpell != null && Wilderness.isIn(player)
+      && player.getCombat().ticksSinceSwingAtPlayer() < EquipPacketListener.PVP_AUTOCAST_TICKS;
+    if (forgotten) {
       getAutocasting().setAutocast(player, null);
     }
     WeaponInterfaceManager.assign(player);
-    if (autocastSpell != null && !inWilderness && player.getEquipment().hasStaffEquipped()) {
+    if (autocastSpell != null && !forgotten && player.getEquipment().hasStaffEquipped()) {
       getAutocasting().setAutocast(player, autocastSpell);
     }
   }
@@ -151,7 +170,7 @@ export class EquipPacketListener {
     const item = itemInSlot.clone();
     const unmetRequirement = EquipmentRequirements.getUnmet(player, item.getDefinition());
     if (unmetRequirement != null) {
-      player.sendMessage(EquipmentRequirements.message(unmetRequirement));
+      player.sendMessage(EquipmentRequirements.refusal(player, item.getDefinition(), unmetRequirement));
       return;
     }
 
@@ -171,6 +190,12 @@ export class EquipPacketListener {
     const stackableAndSameItem =
       EquipPacketListener.sameStack(currentlyEquipped, item) &&
       item.getDefinition().isStackable();
+
+    // What can't be taken off can't be pushed off either. Asked after onCanEquip, whose rules may empty a slot.
+    if (!stackableAndSameItem && EquipPacketListener.displacedSlots(equipment, item, equipmentSlot).some((worn) =>
+      PluginManager.emitCanUnequip(player, worn, equipment.getItems()[worn], item) === false)) {
+      return;
+    }
 
     if (stackableAndSameItem) {
       if (equipment.getAddableAmount(item) < item.getAmount()) {

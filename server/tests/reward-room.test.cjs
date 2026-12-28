@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/reward-room.test.cjs
 //
-// Rewards that move into a stack near its cap keep what doesn't fit, and a logout during a reward's
-// delay pays nothing and keeps what is owed.
+// Rewards that move into a stack near its cap keep what doesn't fit, a raid's notes are banked as the
+// items they stand for, an Ultimate Ironman's Bank-all leaves the chest as it is, a logout during a reward's delay pays nothing and keeps what is owed, and a
+// reward search asks for its free slots before it is rolled.
 //
 // Evidence level: native fixture. Buttons go through ClientConnection.dispatch. Loot is seeded in the
 // attribute or run that holds it, since the raids themselves aren't under test.
@@ -22,7 +23,10 @@ const GauntletRewards = require("../plugins/minigames/gauntlet/Rewards.Gauntlet"
 const ColosseumRun = require("../plugins/minigames/colosseum/Run.Colosseum");
 const CoxRaid = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
 const { VaultRoom } = require("../plugins/minigames/tfa/Vault.FracturedArchive");
+const RiftRecords = require("../plugins/minigames/guardiansoftherift/Records.GuardiansOfTheRift");
+const RiftRewards = require("../plugins/minigames/guardiansoftherift/RewardsGuardian.GuardiansOfTheRift");
 const TemporossRecords = require("../plugins/minigames/tempoross/Records.Tempoross");
+const TemporossRewards = require("../plugins/minigames/tempoross/Rewards.Tempoross");
 const TemporossShared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const WintertodtRound = require("../plugins/minigames/wintertodt/Round.Wintertodt");
 const WintertodtCart = require("../plugins/minigames/wintertodt/Cart.Wintertodt");
@@ -136,16 +140,18 @@ const PATHS = [
   },
   {
     name: "Theatre chest",
+    raid: true,
     // At the chest: its interface (23) is open, as the buttons need.
-    seed: (t, f, amount) => { f.p.setInterfaceId(23); f.p.setAttribute("tob:loot", [{ id: I.COINS, amount }]); },
+    seed: (t, f, amount, id = I.COINS) => { f.p.setInterfaceId(23); f.p.setAttribute("tob:loot", [{ id, amount }]); },
     left: (f) => f.p.getAttribute("tob:loot")?.[0]?.amount ?? 0,
     takeAll: (f) => button(f, 23, 8),
     bankAll: (f) => button(f, 23, 6),
   },
   {
     name: "Tombs chest",
-    seed: (t, f, amount) => {
-      f.p.setAttribute("toa:loot", [{ id: I.COINS, amount }]);
+    raid: true,
+    seed: (t, f, amount, id = I.COINS) => {
+      f.p.setAttribute("toa:loot", [{ id, amount }]);
       t.mock.method(f.p.getPacketSender(), "isSubInterfaceOpen", () => true);
     },
     left: (f) => f.p.getAttribute("toa:loot")?.[0]?.amount ?? 0,
@@ -166,8 +172,9 @@ const PATHS = [
   },
   {
     name: "Chambers chest",
-    seed: (t, f, amount) => {
-      f.raid = { rewards: new Map([[f.p.getUsername(), [{ id: I.COINS, amount }]]]) };
+    raid: true,
+    seed: (t, f, amount, id = I.COINS) => {
+      f.raid = { rewards: new Map([[f.p.getUsername(), [{ id, amount }]]]) };
       const real = CoxRaid.raidOf;
       t.mock.method(CoxRaid, "raidOf", (player) => (player === f.p ? f.raid : real(player)));
     },
@@ -221,6 +228,65 @@ for (const route of PATHS) {
   });
 }
 
+// ---------------------------------------------------------------------------- an Ultimate Ironman
+
+const NO_BANK = "As an Ultimate Ironman, you cannot use the bank.";
+
+for (const route of PATHS) {
+  test(`${route.name}: an Ultimate Ironman's Bank-all leaves the loot there, and a Bank PIN doesn't`, async (t) => {
+    const f = actor(t);
+    f.p.setAttribute("ironman:mode", "ultimate");
+    const told = [];
+    t.mock.method(f.p, "sendMessage", (text) => { told.push(text); });
+    route.seed(t, f, 500);
+    await route.bankAll(f);
+    assert.deepEqual([banked(f), route.left(f), told.filter((text) => text === NO_BANK).length], [[], 500, 1]);
+    await route.takeAll(f);
+    assert.deepEqual([f.inv.getAmount(I.COINS), route.left(f)], [500, 0], "Take-all is still theirs");
+
+    const other = actor(t);
+    other.p.setAttribute("bank-pin:hash", "set");
+    assert.equal(PM.emitCanBank(other.p), false, "the PIN is asked for");
+    route.seed(t, other, 500);
+    await route.bankAll(other);
+    assert.deepEqual([banked(other), route.left(other)], [[[I.COINS, 500]], 0]);
+  });
+}
+
+// ---------------------------------------------------------------------------- noted loot
+
+const bankTabs = (f) => Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => f.p.getBank(tab));
+/** What the bank holds, as [id, amount] of each stack in any tab. */
+const banked = (f) => bankTabs(f).flatMap((bank) => bank.getValidItems().map((stack) => [stack.getId(), stack.getAmount()]));
+const noteOf = (id) => core.ItemDefinition.forId(id).getNoteId();
+
+for (const route of PATHS.filter(({ raid }) => raid)) {
+  test(`${route.name}: Bank-all banks notes as the items they stand for, Take-all hands over the notes`, async (t) => {
+    const note = noteOf(I.RUNE_PLATEBODY);
+    assert.equal(core.ItemDefinition.forId(note).isNoted(), true);
+    const f = actor(t);
+    route.seed(t, f, 3, note);
+    await route.bankAll(f);
+    assert.deepEqual(banked(f), [[I.RUNE_PLATEBODY, 3]]);
+    assert.equal(route.left(f), 0, "and the chest is empty");
+
+    const other = actor(t);
+    route.seed(t, other, 3, note);
+    await route.takeAll(other);
+    assert.deepEqual([other.inv.getAmount(note), other.inv.getAmount(I.RUNE_PLATEBODY)], [3, 0]);
+  });
+
+  test(`${route.name}: banked notes join the stack the player has, in whichever tab, up to its cap`, async (t) => {
+    const f = actor(t);
+    f.p.getBank(0).add(item(I.COINS, 1), false);
+    f.p.getBank(3).add(item(I.RUNE_PLATEBODY, NEAR), false);
+    route.seed(t, f, 500, noteOf(I.RUNE_PLATEBODY));
+    await route.bankAll(f);
+    assert.deepEqual(banked(f), [[I.COINS, 1], [I.RUNE_PLATEBODY, MAX_STACK]]);
+    assert.equal(route.left(f), 400, "the other 400 stay in the chest");
+  });
+}
+
 test("Lunar Chest, Doom pile and Theatre chest buttons do nothing with the chest closed", async (t) => {
   for (const route of PATHS.slice(0, 3)) {
     const f = actor(t);
@@ -240,6 +306,7 @@ test("Gauntlet chest: shards past the cap land on the floor, not nowhere", (t) =
   const control = actor(t);
   GauntletRewards.setReward(control.p, "regular", "completed");
   GauntletRewards.openChest(control.p, low);
+  ticks(control, 1); // the loot a tick after the open
   const paid = control.inv.getAmount(shard);
   assert.ok(paid > 0, "control: the chest pays shards");
 
@@ -247,6 +314,7 @@ test("Gauntlet chest: shards past the cap land on the floor, not nowhere", (t) =
   f.inv.add(item(shard, MAX_STACK - 1), false);
   GauntletRewards.setReward(f.p, "regular", "completed");
   GauntletRewards.openChest(f.p, low);
+  ticks(f, 1); // the loot a tick after the open
   assert.equal(f.inv.getAmount(shard), MAX_STACK, "the stack fills");
   assert.equal(onGround(f, shard), paid - 1, "the rest is on the floor");
 });
@@ -304,4 +372,90 @@ test("Wintertodt reward cart: a logout during the search pays nothing and keeps 
   assert.equal(items(), held, "and nothing arrived after the logout");
   const g = reload(t, f);
   assert.equal(WintertodtRound.rewardsOwed(g.p), 3, "the save agrees");
+});
+
+// ---------------------------------------------------------------------------- free slots before a search
+
+const LAST = 0.999; // every roll its table's last entry, and no unique or pet
+const TWO_SLOTS = "You'll need two free inventory spaces to keep searching the rift.";
+const riftLoc = () => core.CacheDefinitions.getLocId("gotr_reward_rift");
+/** The Rewards Guardian asks for two free slots (rsprox 1840 t9559), the reward pool for one. */
+const SEARCHES = [
+  {
+    name: "Rewards Guardian", slots: 2, loc: riftLoc, ops: ["Search", "Big-search"], refusal: TWO_SLOTS,
+    rolls: (f) => core.CacheDefinitions.getObjId(RiftRewards.rollSearch(f.p)[0].item),
+    seed: (f, count) => RiftRecords.setPoints(f.p, count, count),
+    left: (f) => RiftRecords.points(f.p).elemental,
+  },
+  {
+    name: "Tempoross reward pool", slots: 1, loc: () => REWARD_POOL, ops: ["Net", "Big-search"], refusal: "Not enough space in your inventory.",
+    rolls: (f) => TemporossRewards.roll(f.p).id,
+    seed: (f, count) => TemporossRecords.setPermits(f.p, count),
+    left: (f) => TemporossRecords.permits(f.p),
+  },
+];
+
+/** Fills the pack to `free` empty slots and puts the reward object beside the player; `told` collects messages and boxes. */
+function beside(t, f, id, free) {
+  while (f.inv.getFreeSlots() > free) f.inv.add(item(I.SHARK), false);
+  const told = [];
+  t.mock.method(f.p.getPacketSender(), "sendMessage", function (text) { told.push(text); return this; });
+  t.mock.method(f.p.getDialogueManager(), "startDialogues", (chain) => {
+    for (const dialogue of chain.getDialogues().values()) if (dialogue.getText) told.push(dialogue.getText());
+  });
+  const object = new core.GameObject(id, new core.Location(HOME[0] + 1, HOME[1], 0), 10, 0, null);
+  core.ObjectManager.register(object, true);
+  t.after(() => core.ObjectManager.deregister(object, true));
+  return told;
+}
+
+/** Clicks `op` with `free` empty slots and five searches owed, holding a stack. */
+async function searchWith(t, search, op, free) {
+  t.mock.method(Math, "random", () => LAST);
+  const f = actor(t);
+  search.seed(f, 5);
+  const stack = search.rolls(f);
+  assert.ok(core.ItemDefinition.forId(stack).isStackable(), "the reward joins a stack");
+  f.inv.add(item(I.SMALL_FISHING_NET), false);
+  f.inv.add(item(stack, 30), false);
+  const told = beside(t, f, search.loc(), free);
+  await send(f, { type: "object_option", id: search.loc(), x: HOME[0] + 1, y: HOME[1], action: op });
+  ticks(f, 8);
+  return { f, told, stack };
+}
+
+for (const search of SEARCHES) {
+  for (const op of search.ops) {
+    test(`${search.name}, ${op}: refused with too few free slots`, async (t) => {
+      const { f, told, stack } = await searchWith(t, search, op, search.slots - 1);
+      assert.ok(told.includes(search.refusal), JSON.stringify(told));
+      assert.equal(search.left(f), 5, "every search is still owed");
+      assert.equal(f.inv.getAmount(stack), 30, "and nothing was given");
+    });
+
+    test(`${search.name}, ${op}: its free slots are enough`, async (t) => {
+      const { f, told, stack } = await searchWith(t, search, op, search.slots);
+      assert.ok(search.left(f) < 5, "searches were spent");
+      assert.ok(f.inv.getAmount(stack) > 30, "and paid out");
+      assert.equal(told.includes(search.refusal), false);
+    });
+  }
+}
+
+test("Rewards Guardian: 25 pearls used on the rift wait for two free slots, then buy one search", async (t) => {
+  t.mock.method(Math, "random", () => LAST);
+  const pearl = core.CacheDefinitions.getObjId("abyssal_pearl");
+  const f = actor(t);
+  f.inv.add(item(pearl, 60), false);
+  const told = beside(t, f, riftLoc(), 1);
+  const use = async () => {
+    await send(f, { type: "item_on_object", itemId: pearl, slot: 0, widgetId: core.Inventory.INTERFACE_ID, objectId: riftLoc(), x: HOME[0] + 1, y: HOME[1] });
+    ticks(f, 8);
+  };
+  await use();
+  assert.ok(told.includes(TWO_SLOTS), JSON.stringify(told));
+  assert.equal(f.inv.getAmount(pearl), 60);
+  f.inv.delete(I.SHARK, 1);
+  await use();
+  assert.equal(RiftRecords.searches(f.p), 1);
 });

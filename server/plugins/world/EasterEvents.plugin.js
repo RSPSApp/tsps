@@ -5,6 +5,7 @@
 // "easter-2026" window opens and closes it; docs/easter-2026-event.md has the sources.
 const Progress = require("./seasonal/Progress.EasterEvents");
 const Scene = require("./seasonal/Scene.EasterEvents");
+const Change = require("./seasonal/Change.SeasonalEvents");
 const Hunt = require("./seasonal/Hunt.EasterEvents");
 const Lock = require("./seasonal/Lock.EasterEvents");
 const Church = require("./seasonal/Church.EasterEvents");
@@ -12,14 +13,17 @@ const Rewards = require("./seasonal/Rewards.EasterEvents");
 const EVENT_KEY = "easter-2026";
 
 function calendar(api, event) {
-  if (event.key !== EVENT_KEY) return;
+  if (event.key === EVENT_KEY) Change.change(api, event, "Easter 2026 scene", () => setScene(api, event));
+}
+function setScene(api, event) {
   if (!event.active) { Hunt.activate(false); Hunt.cancelAll(api); Church.clearAll(api); }
   const result = event.active ? Scene.open(api) : Scene.close(api);
   if (result.handled && event.active) Hunt.activate(true);
-  if (!result.handled) { Hunt.activate(false); Hunt.cancelAll(api); api.log("Easter 2026 scene: " + result.error); }
+  if (!result.handled) { Hunt.activate(false); Hunt.cancelAll(api); }
   syncAll(api);
+  return result;
 }
-function shutdown(api) { calendar(api, { key: EVENT_KEY, active: false }); }
+function shutdown(api) { calendar(api, { key: EVENT_KEY, active: false, shutdown: true }); }
 function regionLoaded(api, event) {
   const result = Scene.replay(api, event);
   if (!result.handled) api.log("Easter 2026 scene: " + result.error);

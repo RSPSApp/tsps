@@ -283,6 +283,7 @@ function donateBond(event) {
   if (!item || !BOND_IDS.has(item.getId())) {
     return;
   }
+  event.handled = true;
   // Wiki: an untradeable bond cannot be donated.
   if (item.getId() !== TRADEABLE_BOND) {
     player.sendMessage("You cannot donate an untradeable bond.");
@@ -292,13 +293,21 @@ function donateBond(event) {
     player.sendMessage(`${target.getDisplayName()} does not have enough inventory space.`);
     return;
   }
-  player.getInventory().deleteNumber(TRADEABLE_BOND, 1).refreshItems();
+  // As a trade: when one of the two can't be saved, nothing changes hands.
+  const saving = { players: [player, target], allowed: true };
+  pluginApi.emitCustomEvent("persistence:can-save", saving);
+  if (!saving.allowed) {
+    player.sendMessage("The bond could not be given. You keep it."); // Ours
+    return;
+  }
+  const inventory = player.getInventory();
+  const held = inventory.getAmount(TRADEABLE_BOND);
+  inventory.deleteNumber(TRADEABLE_BOND, 1).refreshItems();
+  if (inventory.getAmount(TRADEABLE_BOND) !== held - 1) return;
   target.getInventory().adds(UNTRADEABLE_BOND, 1);
-  pluginApi.emitCustomEvent("persistence:save", { player, reason: "bond-transfer" });
-  pluginApi.emitCustomEvent("persistence:save", { player: target, reason: "bond-transfer" });
+  pluginApi.emitCustomEvent("persistence:save", { players: [player, target], reason: "bond-transfer" });
   player.sendMessage(`You give ${target.getDisplayName()} a bond.`);
   target.sendMessage(`${player.getDisplayName()} gives you a bond.`);
-  event.handled = true;
 }
 
 /** Wiki: a traded bond becomes untradeable for whoever receives it. */

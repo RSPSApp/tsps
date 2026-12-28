@@ -626,6 +626,7 @@ test("the kill is 132 at once; the escape, the hideout and completion at 138", a
   near(f.tick - out, 18, "134");
   until(f, () => one(f, 9535) && where(f)[1] > 9000, 14, "the hideout");
   near(f.tick - out, 28, "hideout rebuild");
+  assert.equal(f.player.heldPose, null, "no longer folded away by Ivan's teleport");
   assert.deepEqual(where(f), [3598, 9613, 0]);
   assert.deepEqual(where(f, one(f, 9535)), [3600, 9614, 0]);
   assert.deepEqual(where(f, one(f, 9526)), [3600, 9612, 0]);
@@ -735,6 +736,9 @@ test("a death in the fight leaves the items with Veliaf for 50,000", async (t) =
   const click = () => h.PM.emitInterfaceActionButton?.({ player: f.player, buttonId: button, opId: 1, action: 1, slot: -1 })
     ?? f.connection.dispatch([{ type: "widget_action", widgetId: button, slot: -1, itemId: -1, option: 1 }]);
   await click();
+  tick(f);
+  assert.equal(has(f, COINS), 100000, "nothing taken before the answer");
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
   tick(f);
   assert.ok(f.player.getAttribute(HELD).paid, "paid");
   assert.equal(has(f, COINS), 50000, "50,000 taken");

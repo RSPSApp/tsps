@@ -8,6 +8,8 @@
 // `nearby` is the agent MCP's read-only world scan: it already knows private areas, boat decks,
 // owner-only NPCs and removed objects, so the helper and the agent see the same scene.
 
+const { cacheWidgets } = require("./CacheWidgets.QuestHelper");
+
 const SCENE_TILES = 104;
 const MAX_WIDGETS = 2000;
 
@@ -19,7 +21,7 @@ const sceneBase = (tile) => ((tile >> 3) - 6) * 8;
  * modal's root (component 0), so a WidgetPresenceRequirement on a text-less interface sees it open:
  * Dwarf Cannon's repair puzzle steps need McannonInterface.ROOT_RECT0 (409:0).
  */
-function widgetTexts(player) {
+function widgetTexts(player, looksOf) {
   const widgets = [];
   const modal = Number(player.getInterfaceId?.());
   const modalRoot = Number.isInteger(modal) && modal > 0 && modal < 0x10000 ? modal << 16 : -1;
@@ -32,8 +34,21 @@ function widgetTexts(player) {
       }
     });
   }
+  const open = player.getPacketSender?.()?.getOpenSubInterfaces?.() ?? [];
+  if (looksOf) widgets.push(...cacheWidgets(open.map((mount) => mount.groupId), widgets, looksOf));
   if (modalRoot >= 0 && !widgets.some((widget) => widget.id === modalRoot)) widgets.push({ id: modalRoot });
   return widgets;
+}
+
+/**
+ * What an NPC faces, as the guide decodes `interactingIndex`: an NPC's index below 65536, this player as 65536 + index.
+ * NPCs and players are numbered apart, so the index alone does not say which. The bridge refuses a snapshot that names an
+ * actor it does not hold, so an NPC out of view and another player are both nothing.
+ */
+function facedActor(npc, held, me) {
+  const index = npc.interactingIndex ?? -1;
+  if (npc.interactingPlayer) return index === me ? 65536 + index : -1;
+  return held.has(index) ? index : -1;
 }
 
 /** The 4 x 13 x 13 palette the client holds as `instanceTemplateChunks` inside a template instance. */
@@ -44,7 +59,7 @@ function instanceTemplateChunks(player, x, y) {
 }
 
 function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
-  const { nearby, items, skills, tick } = deps;
+  const { nearby, items, skills, tick, interfaceLooks } = deps;
   const location = player.getLocation();
   const x = location.getX();
   const y = location.getY();
@@ -56,6 +71,8 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
     throw new Error(`Quest Helper scene base ${baseX},${baseY} does not contain ${x},${y}`);
   }
   const scene = nearby(player, radius);
+  const held = new Set(scene.npcs.map((npc) => npc.index));
+  const me = player.getIndex();
   const containers = (container) => items(container).map((item) => ({ id: item.id, quantity: item.amount, slot: item.slot }));
   return {
     hintArrowNpcIndex: -1,
@@ -65,13 +82,18 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
     questStates: {},
     inventory: containers(player.getInventory()),
     equipment: containers(player.getEquipment()),
-    localPlayer: { index: player.getIndex(), name: player.getUsername(), x, y, plane },
+    // gender (0 male, 1 female) and combatLevel are read by steps and requirements (Lunar Diplomacy, Dream Mentor).
+    localPlayer: {
+      index: player.getIndex(), name: player.getUsername(), x, y, plane,
+      gender: player.getAppearance?.()?.getLook?.()?.[0] === 1 ? 1 : 0,
+      combatLevel: player.getSkillManager?.()?.getCombatLevel?.() ?? 3,
+    },
     skills: skills(player),
     npcs: scene.npcs.map((npc) => ({
       index: npc.index,
       ecsIndex: npc.index,
       id: npc.id,
-      transformedId: npc.id,
+      transformedId: npc.shownId ?? npc.id,
       name: npc.name ?? "",
       x: npc.x,
       y: npc.y,
@@ -79,7 +101,7 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
       animation: npc.animation ?? -1,
       orientation: npc.orientation ?? 0,
       combatLevel: npc.combatLevel ?? 0,
-      interactingIndex: npc.interactingIndex ?? -1,
+      interactingIndex: facedActor(npc, held, me),
     })),
     objects: scene.objects.map((object) => ({
       id: object.id,
@@ -97,7 +119,8 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
       y: item.y,
       plane: item.z,
     })),
-    widgets: widgetTexts(player),
+    widgets: widgetTexts(player, interfaceLooks),
+    weight: player.getWeightKg?.() ?? 0,
     baseX,
     baseY,
     plane,

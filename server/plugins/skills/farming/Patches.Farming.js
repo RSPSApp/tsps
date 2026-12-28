@@ -10,11 +10,15 @@ const Guild = require("./Guild.Farming");
 const Vault = require("./Vault.Farming");
 const SeedBox = require("./SeedBox.Farming");
 const Hespori = require("./Hespori.Farming");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+const { heldNotice } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
 const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
+const Charcoal = require("./Charcoal.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
 const { pauseForLevelUp, actionInterval, actionExperience } = require("../SkillActions");
+const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
 const FARM_ATTRIBUTE = "farming:state";
 const GROWTH_MULTIPLIER_CONFIG = "Farming:growthMultiplier";
@@ -33,8 +37,10 @@ const FALADOR_FARM_PATCHES = new Set(Data.CACHE.patches.filter(p => p.z === 0
 /** Gricoller's can's doses of water (item meta, as Rewards.Farming saves it). */
 const GRICOLLER_WATER_META = "farming:water";
 const ANIM = { RAKE: 2273, PLANT: 2291, PLANT_BARE_HANDED: 10721, SAPLING: 830, FILL_POT: 11121, WATER: 2293, DIG: 830,
-    PICK_LOW: 2282, PICK_HIGH: 2280, PICK_MUSHROOM: 2292, COMPOST: 2283, CURE: 2288, PRUNE: 2275, PRUNE_BRANCH: 2277 };
-const SOUND = { PRUNE_BRANCH: 2440, RAKE: 2442, PLANT: 2432, DIG: 1470, PICK: 2437, COMPOST: 2427, CRYSTAL_SHATTER: 2541 };
+    PICK_LOW: 2282, PICK_HIGH: 2280, PICK_MUSHROOM: 2292, COMPOST: 2283, CURE: 2288, PRUNE: 2275, PRUNE_BRANCH: 2277,
+    TROWEL_DIG: 2272 };
+const SOUND = { PRUNE_BRANCH: 2440, RAKE: 2442, PLANT: 2432, DIG: 1470, PICK: 2437, PICK_HERB: 2581, COMPOST: 2427, CRYSTAL_SHATTER: 2541,
+    SALTPETRE: 2433 };
 // Rev 241 gameval human_pickuptable; rsprox recording 1858 pairs it with sound 2441.
 const FILL_BIN_ANIMATION = 832;
 const FILL_BIN_SOUND = 2441;
@@ -49,14 +55,14 @@ const PATCH_NOUNS = { ALLOTMENT: "allotment", HERB: "herb patch", FLOWER: "flowe
     BUSH: "bush patch", TREE: "tree patch", FRUIT_TREE: "fruit tree patch", HARDWOOD_TREE: "hardwood tree patch",
     SPIRIT_TREE: "spirit tree patch", CALQUAT: "calquat tree patch", CACTUS: "cactus patch", MUSHROOM: "bittercap mushroom patch",
     BELLADONNA: "belladonna patch", ANIMA: "anima patch", HESPORI: "hespori patch", REDWOOD: "redwood patch",
-    CRYSTAL_TREE: "crystal tree patch", SEAWEED: "seaweed patch", CELASTRUS: "celastrus patch", GRAPES: "vine patch", CORAL: "coral patch" };
+    CRYSTAL_TREE: "crystal tree patch", SEAWEED: "seaweed patch", CELASTRUS: "celastrus patch", GRAPES: "grapevine patch", CORAL: "coral patch" };
 const TREE_TYPES = new Set(["TREE", "FRUIT_TREE", "HARDWOOD_TREE", "CALQUAT", "SPIRIT_TREE", "CELASTRUS", "REDWOOD", "CRYSTAL_TREE"]);
 // How a grown crop is picked: the animation (with its sound) every three ticks, the produce `delay`
 // ticks later, and the lines said. Types not listed pick with the low pick and no line.
 const PICKS = {
     ALLOTMENT: { anim: ANIM.DIG, sound: SOUND.DIG, delay: 1, begin: true },
     HOPS: { anim: ANIM.DIG, sound: SOUND.DIG, delay: 1, begin: true },
-    HERB: { anim: ANIM.PICK_LOW, delay: 1, begin: true },
+    HERB: { anim: ANIM.PICK_LOW, resultSound: SOUND.PICK_HERB, delay: 1, begin: true },
     FRUIT_TREE: { anim: ANIM.PICK_HIGH, pickSound: SOUND.PICK, delay: 2, each: true },
     MUSHROOM: { anim: ANIM.PICK_MUSHROOM, sound: SOUND.PICK, delay: 2, each: "a Bittercap mushroom" },
     BELLADONNA: { anim: ANIM.PICK_LOW, sound: SOUND.PICK, delay: 3, each: "some Deadly Nightshade" },
@@ -70,12 +76,17 @@ const STUMP_REGROWN = "You are too late - the tree has already regrown.";
 /** settings_farming_dig_disable_warning: All Settings "Warning on digging up a farming patch" off. */
 const DIG_WARNING_DISABLED_VARBIT = 17797;
 const COMPOST_NAMES = ["", "compost", "supercompost", "ultracompost"];
+/** Farming XP for each bucket of sulphurous fertiliser on a vine (rsprox 4223 rev 238, world 367, ticks 2227, 2455, 2480). */
+const SULPHUROUS_XP = 22;
+/** The vine's lines ask for saltpetre and a trowel together (rsprox 4223 rev 238, world 367, tick 2113). */
+const VINE_NEEDS_SALTPETRE = "You can treat the patch by digging saltpetre into it with<br>a trowel.";
 const RENDERED = new WeakMap();
 const LLETYA_FRUIT_PATCH = Data.CACHE.patches.find(p => p.type === "FRUIT_TREE" && p.x === 2346 && p.y === 3161 && p.z === 0);
 // A patch can be visible from its own 64-tile region or one of its neighbours.
+// The charcoal furnaces draw on two of the patches' varbits, so they are looked up with them.
 const PATCHES_BY_REGION = new Map();
 const HARMONY_HERB_PATCH = Data.CACHE.patches.find(p => p.type === "HERB" && p.x === 3789 && p.y === 2837 && p.z === 0);
-for (const patch of Data.CACHE.patches) {
+for (const patch of [...Data.CACHE.patches, ...Charcoal.FURNACES]) {
     const rx = Math.floor((Data.patchMinX(patch) + patch.maxX) / 128), ry = Math.floor((Data.patchMinY(patch) + patch.maxY) / 128);
     for (let x = rx - 1; x <= rx + 1; x++) {
         for (let y = ry - 1; y <= ry + 1; y++) {
@@ -118,6 +129,10 @@ function queryPatches(event) {
 function retrievalItems(request) {
     for (const {id: itemId, amount} of request.player.getAttribute(FARM_ATTRIBUTE)?.deathbank ?? [])
         request.items.push({itemId, amount});
+}
+/** The Items Kept on Death screen while Arno holds something from the Hespori's cave. */
+function deathNotice({ player, held }) {
+    if (player.getAttribute(FARM_ATTRIBUTE)?.deathbank?.length > 0) held.push(heldNotice());
 }
 function stateFor(player, patch) {
     const farm = farmFor(player);
@@ -452,7 +467,7 @@ function harvestStep(player, work) {
     if (work.swung) {
         work.swung = false;
         sound(player, pick.pickSound);
-        let again = harvest(player, work.patch);
+        let again = harvest(player, work.patch, pick.resultSound);
         // Content may pick several times an action ("farming:harvests-per-action", a league relic's faster harvests).
         if (again) {
             const request = { player, patch: work.patch, crop: stateFor(player, work.patch).crop, harvests: 1 };
@@ -492,6 +507,8 @@ function hasLevel(player, required, kind, refusal = `You need level ${required} 
     else player.sendMessage(refusal);
     return false;
 }
+/** Said as either of Otto's Farming tasks is done. */
+const BARBARIAN_LEARNED = "You feel you have learned more of barbarian ways. Otto might wish to talk to you more.";
 /** Where the seeds come from: the inventory, or a seed box used on the patch. */
 const inventorySeeds = (player, id) => ({
     amount: () => player.getInventory().getAmount(id),
@@ -505,7 +522,9 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
     if (state.weeds) { player.sendMessage("This patch needs weeding first."); return; }
     if (!crop) { player.sendMessage("That cannot be planted in this patch."); return; }
     if (crop.type !== patch.type) {
-        player.sendMessage(`You can only plant ${crop.sapling ? saplingNoun(crop) : seedNoun(crop)}s in ${article(PATCH_NOUNS[crop.type] ?? "patch")}.`); return;
+        // Wiki (Grape seed, Changes, 31 October 2019) quotes live's grape seed line with "a vine patch", not the grapevine noun.
+        const noun = crop.type === "GRAPES" ? "vine patch" : PATCH_NOUNS[crop.type] ?? "patch";
+        player.sendMessage(`You can only plant ${crop.sapling ? saplingNoun(crop) : seedNoun(crop)}s in ${article(noun)}.`); return;
     }
     if (patch === TROLL_HERB_PATCH && crop.key === "GOUTWEED") { player.sendMessage("Regular goutweed cannot grow in this patch."); return; }
     if (!hasLevel(player, crop.level, "plant", `You need level ${crop.level} Farming to plant that.`)) return;
@@ -553,14 +572,20 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
         if (!keepSeed && crop.sapling) {
             if (!player.getInventory().contains(id)) return;
             player.getInventory().deleteNumber(id, seedCount);
-            if (barbarian?.smashing && barbarian.autoSmash) {
+            if (barbarian?.smashing === 1 && crop.type !== "SPIRIT_TREE") {
+                // Otto's task, as it is planted (rsprox 243/970002 tick 3286): from now on pots are smashed (9614).
+                barbarian.smashing = 2;
+                barbarian.autoSmash = true;
+                player.getPacketSender().sendVarbit(9610, 2).sendVarbit(9614, 1);
+                player.sendMessage(BARBARIAN_LEARNED);
+            } else if (barbarian?.smashing && barbarian.autoSmash) {
                 player.sendMessage("You smash the empty plant pot to dust.");
-                if (barbarian.smashing === 1 && crop.type !== "SPIRIT_TREE") barbarian.smashing = 2;
             } else player.getInventory().addItem(new core.Item(Data.itemId("Empty plant pot"))); // rsprox local 1001562 (rev 241): plantpot_empty
         }
         if (bareHanded && barbarian.planting === 1) {
             barbarian.planting = 2;
-            player.sendMessage("You feel you have learned more of barbarian ways. Otto might wish to talk to you more.");
+            player.getPacketSender().sendVarbit(9609, 2); // as it takes root: rsprox 243/970002 tick 2458
+            player.sendMessage(BARBARIAN_LEARNED);
         }
         const plantedAt = Date.now(), offset = farmFor(player).offset;
         Object.assign(state, { crop: crop.key, stage: 0, status: "growing", checked: false, protected: false, watered: false,
@@ -649,6 +674,12 @@ function isWateringCan(item, id) {
     if (!item || (id && item.getId() !== id)) return false;
     return /^Watering can\([1-8]\)$|^Gricoller's can$/.test(core.CacheDefinitions.getItem(item.getId())?.name ?? "");
 }
+/** Live's line for an empty can used on a potted seedling (rsprox captures 127 tick 15008, 912044 tick 164). */
+const EMPTY_CAN_ON_POT = "You need to fill the watering can first.";
+function hasWater(can) {
+    return isWateringCan(can) && (core.CacheDefinitions.getItem(can.getId()).name !== "Gricoller's can"
+        || Number(can.getMetaValue(GRICOLLER_WATER_META) ?? 0) > 0);
+}
 /** Pours one charge from `can`; false when it is Gricoller's can with none left. */
 function pour(player, can) {
     const name = core.CacheDefinitions.getItem(can.getId()).name;
@@ -666,22 +697,23 @@ function pour(player, can) {
 function water(player, id, slot, animated = true) {
     const inventory = player.getInventory();
     const can = slot === undefined ? inventory.getItems().find(item => isWateringCan(item, id)) : inventory.forSlot(slot);
+    if (!animated && !hasWater(can)) { player.sendMessage(EMPTY_CAN_ON_POT); return false; }
     if (!isWateringCan(can, id)) { player.sendMessage("You need a watering can containing water."); return false; }
     if (!pour(player, can)) { player.sendMessage("Your can is empty."); return false; }
     if (animated) animate(player, ANIM.WATER);
     return true;
 }
 /**
- * "farming:use-water" `{ player, check?, used }`: watering for content outside Farming (a POH
- * garden plant). Pours one charge from the first carried can that has water and sets `used`;
- * with `check` it only says whether one would pour. Silent, no animation: the caller owns both.
+ * "farming:use-water" `{ player, slot?, check?, used }`: watering for content outside Farming (a POH
+ * garden plant). Pours one charge from the can in inventory `slot`, the one the player used, or without
+ * a slot from the first carried can that has water, and sets `used`; with `check` it only says whether
+ * one would pour. Silent, no animation: the caller owns both.
  */
 function useWater(event) {
     if (event.used) return;
-    const cans = event.player.getInventory().getItems().filter(item => isWateringCan(item));
-    const wet = cans.find(can => core.CacheDefinitions.getItem(can.getId()).name !== "Gricoller's can"
-        || Number(can.getMetaValue(GRICOLLER_WATER_META) ?? 0) > 0);
-    if (!wet) return;
+    const inventory = event.player.getInventory();
+    const wet = event.slot === undefined ? inventory.getItems().find(hasWater) : inventory.forSlot(event.slot);
+    if (!hasWater(wet)) return;
     event.used = event.check ? true : pour(event.player, wet);
 }
 function waterPatch(player, patch, id, slot) {
@@ -791,7 +823,10 @@ function cure(player, patch, useItem = true, usedId) {
                 return false;
             }
         }
-        animate(player, pruning ? ANIM.PRUNE : ANIM.CURE);
+        const working = new core.Animation(pruning ? ANIM.PRUNE : ANIM.CURE);
+        player.performAnimation(working);
+        // Ours: three ticks, as live ends the same animation at the Garden of Death's vines (rsprox 1692 t349-352).
+        if (pruning) after(player, 3, () => player.cancelOwnedAnimation(working));
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
     }
     state.status = "growing";
@@ -815,10 +850,19 @@ function healthCheck(player, patch) {
     Services.cropRewards(player, crop);
     core.PluginManager.emitCustomEvent("farming:check-health", { player, crop: crop.key, type: crop.type, patch, experience: crop.check });
 }
+function canHold(player, id) {
+    const inventory = player.getInventory();
+    return !inventory.isFull() || (core.CacheDefinitions.getItem(id).stackability !== 0 && inventory.contains(id));
+}
 function hasSpaceFor(player, state) {
     const crop = Data.CROPS.get(state.crop);
     const inventory = player.getInventory();
     if (!inventory.isFull()) return true;
+    // Content may still have somewhere to put it ("storage:room": a noted stack).
+    // `containers` false: an open sack or pouch takes nothing from a harvest (no `storage:gather`).
+    const room = { player, itemId: crop?.produce, skill: core.Skill.FARMING, room: false, containers: false };
+    core.PluginManager.emitCustomEvent("storage:room", room);
+    if (room.room) return true;
     // An open herb sack takes the herbs itself (Guild.storeCrop).
     if (crop?.type === "HERB" && Guild.openHerbSack(player)) return true;
     return crop?.produce > 0 && core.CacheDefinitions.getItem(crop.produce).stackability !== 0 && inventory.contains(crop.produce);
@@ -853,7 +897,7 @@ function flowerYield(player, crop, level, attas) {
     return 3 + Math.floor(Math.floor(Math.random() * level) * (hasTool(player, "Magic secateurs") ? 1.1 : 1) * (attas ? 1.05 : 1) / 10);
 }
 
-function harvest(player, patch) {
+function harvest(player, patch, resultSound) {
     const state = stateFor(player, patch);
     const crop = Data.CROPS.get(state.crop);
     if (!crop || state.status !== "grown" || crop.produce < 0 || state.lives <= 0) return false;
@@ -868,15 +912,29 @@ function harvest(player, patch) {
     const blessing = crop.type === "GRAPES" && player.getInventory().contains(Data.itemId("Bologa's blessing"));
     if (blessing) produce = Data.itemId("Zamorak's grapes");
     // Content may change what one pick yields and its XP ("farming:pick", a league relic's triple, noted harvests),
-    // or take some of it itself (`stored`, a league fragment's banked harvests).
+    // or take some of it itself (`stored`, a league fragment's banked harvests). `sackRoom`: how many of the herb the open herb
+    // sack takes, before the inventory.
     const experience = crop.harvest * (["FLOWER", "BELLADONNA"].includes(crop.type) ? 1 : amount);
-    const pick = { player, crop: crop.key, patch, itemId: produce, amount, experience, stored: 0 };
+    const herbSack = crop.type === "HERB" ? Guild.openHerbSack(player) : undefined;
+    const sackRoom = herbSack ? Guild.storeRoom(player, herbSack, produce) : 0;
+    const pick = { player, crop: crop.key, patch, itemId: produce, amount, experience, stored: 0, sackRoom };
     core.PluginManager.emitCustomEvent("farming:pick", pick);
     const picked = Number.isInteger(pick.itemId) && pick.itemId > 0 ? pick.itemId : produce;
     const pickedAmount = Number.isSafeInteger(pick.amount) && pick.amount > 0 ? pick.amount : amount;
     const left = pickedAmount - (Number.isSafeInteger(pick.stored) ? Math.min(pickedAmount, Math.max(0, pick.stored)) : 0);
-    const sack = crop.type === "HERB" && picked === produce && Guild.openHerbSack(player);
-    if (left > 0 && !(sack && Guild.storeCrop(player, sack, produce, left)) && !give(player, picked, left)) return false;
+    // A noted herb that fits nowhere (Stockpiling, full inventory) still goes into the sack as a herb.
+    const sack = crop.type === "HERB" && (picked === produce || !canHold(player, picked)) && Guild.openHerbSack(player);
+    const sacked = left > 0 && sack ? Guild.storeCrop(player, sack, produce, left) : 0;
+    let rest = left - sacked;
+    // The sack took part of the pick: what the inventory has no room for lies on the floor.
+    if (sacked > 0 && rest > 0) {
+        const fit = !canHold(player, picked) ? 0 : core.CacheDefinitions.getItem(picked).stackability !== 0 ? rest
+            : Math.min(rest, player.getInventory().getFreeSlots());
+        for (let spare = fit; spare < rest; spare++) core.ItemOnGroundManager.registerNonGlobals(player, new core.Item(picked, 1), player.getLocation().clone());
+        rest = fit;
+    }
+    if (rest > 0 && !give(player, picked, rest)) return false;
+    sound(player, resultSound);
     // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss"); `experience`: the pick's Farming XP;
     // `baseExperience`: its XP before the `farming:pick` modifiers (Soul Harvest's shards, Wiki: "prior to XP multipliers").
     const harvestXp = Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience;
@@ -918,7 +976,8 @@ function saveLifeChance(player, patch, crop, level, attas) {
     const diary = crop.type !== "HERB" ? 0 : patch.x === 2813 && patch.y === 3463
         ? vars.getVarbit(4478) ? 25 : vars.getVarbit(4477) ? 17 : vars.getVarbit(4476) ? 10 : 0
         : [1738, 1238].includes(patch.x) && vars.getVarbit(7927) ? 10 : 0;
-    return Model.saveLifeChance(crop, level, hasTool(player, "Magic secateurs"), cape, diary, attas);
+    const sulphurous = crop.type === "GRAPES" && stateFor(player, patch).sulphurous === true;
+    return Model.saveLifeChance(crop, level, hasTool(player, "Magic secateurs"), cape, diary, attas, sulphurous);
 }
 function dig(player, patch) {
     const state = stateFor(player, patch);
@@ -977,6 +1036,7 @@ function onlyOneCropFits(patch) {
 /** The captured one-paragraph inspect line, and the gardener's when one protects the patch. */
 function inspect(player, patch) {
     const state = stateFor(player, patch);
+    if (patch.type === "GRAPES") { player.sendMessage(vineInspectLine(state)); return; }
     const crop = Data.CROPS.get(state.crop);
     const soil = state.compost ? `The soil has been treated with ${COMPOST_NAMES[state.compost]}.` : "The soil has not been treated.";
     const name = crop && (TREE_TYPES.has(crop.type) ? (/ tree$/i.test(crop.name) ? crop.name : `${crop.name} tree`) : crop.name.toLowerCase());
@@ -985,6 +1045,61 @@ function inspect(player, patch) {
         : state.scarecrow ? "A scarecrow protects nearby sweetcorn." : state.weeds ? "The patch needs weeding." : "The patch is empty and weeded.";
     player.sendMessage(`This is ${article(patchNoun(patch))}. ${soil} ${growth}`);
     if (state.protected) player.sendMessage("A nearby gardener is looking after this patch for you.");
+}
+/**
+ * A vine patch's inspect line (rsprox 4223 rev 238, world 367, ticks 2186, 2217, 2230, 2487): the patch, then the
+ * fertiliser, then the protection every vine has. Ours: a grown or dead vine is said to have something growing, and a
+ * patch with both saltpetre and fertiliser names both.
+ */
+function vineInspectLine(state) {
+    const growth = state.crop ? "The patch has something growing in it." : state.compost ? "The patch has been treated with saltpetre." : "The patch is empty.";
+    const fertiliser = state.sulphurous ? " The soil has been treated with sulphurous fertiliser." : "";
+    return `This is a grapevine patch. ${growth}${fertiliser}<br>These patches are automatically protected.`;
+}
+/**
+ * Saltpetre dug into an empty vine patch by its Dig option (rsprox 4223 rev 238, world 367: ticks 2176-2183 walking up,
+ * 2462-2469 already standing there), or by analogy the saltpetre used on it: the trowel digs with its sound two ticks after
+ * the click (after arriving when walking), and seven ticks after it the saltpetre is gone and the patch treated, with no
+ * line or XP. Both are queued at the click, so a logout still completes them. Without a trowel the patch shows how in a
+ * box with both on the click (tick 2113; ours: the same box without saltpetre).
+ */
+function digSaltpetre(player, patch) {
+    const state = stateFor(player, patch);
+    const saltpetre = Data.itemId("Saltpetre");
+    if (!hasTool(player, "Gardening trowel") || !player.getInventory().contains(saltpetre)) {
+        player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+            .add(new core.DoubleItemStatementDialogue(0, Data.itemId("Gardening trowel"), saltpetre, VINE_NEEDS_SALTPETRE)));
+        return;
+    }
+    const untreated = () => stateFor(player, patch) === state && !state.crop && !state.compost;
+    after(player, 2, () => {
+        if (!untreated()) return;
+        animate(player, ANIM.TROWEL_DIG);
+        sound(player, SOUND.SALTPETRE);
+    });
+    after(player, 7, () => {
+        if (!untreated() || !player.getInventory().contains(saltpetre)) return;
+        player.getInventory().deleteNumber(saltpetre, 1);
+        state.compost = 1;
+        syncPatch(player, patch);
+    });
+}
+/**
+ * Sulphurous fertiliser on a vine patch, empty, treated or growing (rsprox 4223 rev 238, world 367, ticks 2225-2227,
+ * 2451-2455, 2478-2480): poured with compost's animation and sound, and two ticks later the bucket is empty, the patch
+ * named and 22 Farming XP given. A second bucket is refused on the click (tick 2355).
+ */
+function pourFertiliser(player, patch, id) {
+    const state = stateFor(player, patch);
+    if (state.sulphurous) { player.sendMessage(`This ${patchNoun(patch)} has already been treated with sulphurous fertiliser.`); return; }
+    animate(player, ANIM.COMPOST);
+    sound(player, SOUND.COMPOST);
+    after(player, 2, () => {
+        if (stateFor(player, patch) !== state || state.sulphurous || !useTreatmentItem(player, patch, id, "Bucket", "sulphurous-fertiliser")) return;
+        state.sulphurous = true;
+        player.sendMessage(`You treat the ${patchNoun(patch)} with sulphurous fertiliser.`);
+        award(player, SULPHUROUS_XP, patch);
+    });
 }
 function fillPlantPot(player, patch, state, id) {
     if (state.crop || state.scarecrow) { player.sendMessage("You can only fill a plantpot from an empty farming patch."); return; }
@@ -1054,6 +1169,7 @@ function objectInteraction(event) {
     else if (action === "water") waterPatch(player, patch);
     else if (action === "cure" || action === "prune") cure(player, patch);
     else if (action === "clear" && state.hesporiLoot) Hespori.harvestHespori(player, patch);
+    else if (action === "dig" && patch.type === "GRAPES" && !state.crop && !state.compost) digSaltpetre(player, patch);
     else if (["clear", "dig-up", "dig", "remove"].includes(action)) dig(player, patch);
     else if (action === "travel" && state.checked) spiritTravel(player, patch);
     else if (action === "chop-down" && patch.type === "CRYSTAL_TREE") startWork(player, patch, "harvest");
@@ -1183,9 +1299,10 @@ function itemOnObject(event) {
         player.sendMessage("You bind the amulet to this patch.");
     }
     else if (compostTier) pourCompost(player, patch, compostTier, () => useTreatmentItem(player, patch, id, "Bucket", "compost"));
-    else if (id === Data.itemId("Saltpetre") && patch.type === "GRAPES" && !state.crop && !state.compost && requireTool(player, "Gardening trowel")) {
-        player.getInventory().deleteNumber(id, 1); state.compost = 1;
-    } else if (id === Data.itemId("Scarecrow") && patch.type === "FLOWER" && !state.crop && !state.weeds && !state.scarecrow) {
+    else if (id === Data.itemId("Saltpetre") && patch.type === "GRAPES" && !state.crop && !state.compost) digSaltpetre(player, patch);
+    // bucket_sulphurous_fertiliser (33437), as live uses it; the older 13419 became supercompost in January 2024 (Wiki).
+    else if (id === core.ItemIdentifiers.SULPHUROUS_FERTILISER_3 && patch.type === "GRAPES" && state.status !== "dead") pourFertiliser(player, patch, id);
+    else if (id === Data.itemId("Scarecrow") && patch.type === "FLOWER" && !state.crop && !state.weeds && !state.scarecrow) {
         if (!hasLevel(player, SCARECROW_LEVEL, "scarecrow")) return;
         player.getInventory().deleteNumber(id, 1); state.scarecrow = true;
         core.PluginManager.emitCustomEvent("farming:scarecrow", { player, patch });
@@ -1272,7 +1389,9 @@ function depleteTree(event) {
     state.stump = true;
     // Wiki (Willow tree (Farming)): chopped to a stump, a willow loses its branches.
     if (state.crop === "WILLOW") state.branches = 0;
-    state.nextAt = Date.now() + event.respawnTicks * 600;
+    // The main game's wait on league worlds too: a magic patch's stump stood 96 ticks and more in Leagues V (rsprox 910435
+    // ticks 4324-4420) and a yew's 43 before it was dug up (910375 ticks 831-874), where wild ones return in 19.
+    state.nextAt = Date.now() + event.patchTicks * 600;
     // The chop ends as a wild tree's does: the tree-down sound, then idle (Woodcutting's depleteTree).
     // A fruit tree also says so (rsprox 1853 tick 616, Leagues V); a willow patch says nothing more (local 1000118 tick 600).
     event.felled = true;
@@ -1482,7 +1601,7 @@ function grow(player, allowAuto = true) {
     farm.boundStatus = status;
 }
 const squareKey = (pos) => `${Math.floor(pos.getX() / 64)}:${Math.floor(pos.getY() / 64)}:${pos.getZ()}`;
-/** Shows the nearest patch within 64 tiles for each varbit indexed around the player. */
+/** Shows the nearest patch or charcoal furnace within 64 tiles for each varbit indexed around the player. */
 function syncNearby(player) {
     const pos = player.getLocation();
     const nearest = new Map();
@@ -1490,7 +1609,10 @@ function syncNearby(player) {
         const distance = Math.max(Math.abs((Data.patchMinX(patch) + patch.maxX) / 2 - pos.getX()), Math.abs((Data.patchMinY(patch) + patch.maxY) / 2 - pos.getY()));
         if (distance <= 64 && (!nearest.has(patch.varbit) || nearest.get(patch.varbit).distance > distance)) nearest.set(patch.varbit, { patch, distance });
     }
-    for (const { patch } of nearest.values()) syncPatch(player, patch);
+    for (const { patch } of nearest.values()) {
+        if (patch.furnace) Charcoal.show(player, patch);
+        else syncPatch(player, patch);
+    }
 }
 function unschedule(player) {
     const minute = dueMinuteOf.get(player);
@@ -1523,6 +1645,7 @@ function farmingTick() {
     workTick++;
     Geomancy.tick();
     for (const [player, due] of redwoodRegrowth) if (due <= Date.now()) refresh(player);
+    for (const player of Charcoal.tick()) syncNearby(player);
     for (const player of [...PENDING.keys()]) runPending(player);
     for (const [player, work] of WORK) workStep(player, work);
     for (const player of dirty) schedule(player);
@@ -1574,6 +1697,7 @@ function advanceTime(event) {
         }
     }
     seedlingDue.delete(player);
+    Charcoal.advanceTime(player, ms);
     refresh(player);
     event.handledBy.push("Farming");
 }
@@ -1647,6 +1771,7 @@ function attach(api) {
     api.onServerStartup(startTicking);
     api.onPlayerLogin(login);
     api.onPlayerLogin(Tithe.titheLogin);
+    api.onCustomEvent("gravestones:grave-location", Tithe.graveOutside);
     api.onPlayerLogin(Rewards.login);
     api.onPlayerLogin(Services.settingsLogin);
     api.onCustomEvent("group-ironman:wipe-tradeables", Vault.wipeForGroupIronman);
@@ -1710,31 +1835,39 @@ function attach(api) {
     api.onCustomEvent("magic:humidified", Services.humidified);
     api.onCustomEvent("agent:advance-time", advanceTime);
     api.onCustomEvent("farming:growth-clock", growthClock);
+    ignoreInputWhenDue(api);
     api.onCustomEvent("player:world-input", Hespori.hesporiInput);
     api.onCustomEvent("npc-dialogue:action", Hespori.reentryAction);
-    api.onCustomEvent("npc-dialogue:action", Services.gardenerProtection);
     api.onCustomEvent("npc-dialogue:action", Services.gardenerTalkAction);
     api.onCustomEvent("interface:changed", Hespori.warningInterfaceChanged);
     api.onCustomEvent("player:world-input", cancelWork);
     api.onCustomEvent("player:interaction-cleared", cancelWork);
     api.onCustomEvent("npc-drops:generated", Hespori.hesporiLoot);
+    api.onCustomEvent("npc-drops:claim", Hespori.questHesporiClaim);
     Hespori.attachEcho(api);
+    Hespori.attachAchievements(api);
     Commands.attach(api);
     Gardeners.attach(api);
     api.onCustomEvent("bestiary:encounters", Hespori.describeEncounters);
     api.onCustomEvent("hespori:quest-challenge", Hespori.challengeHespori);
     api.onCustomEvent("item-retrieval:items", retrievalItems);
+    api.onCustomEvent("items-kept-on-death:notice", deathNotice);
     api.onCustomEvent("group-ironman:wipe-tradeables", Hespori.wipeForGroupIronman);
+    api.onCustomEvent("hespori:quest-music", Hespori.answerQuestMusic);
     api.onCustomEvent("hespori:quest-process", Hespori.hesporiProcess);
     api.onCustomEvent("hespori:quest-can-attack", Hespori.hesporiCanAttack);
     api.onCustomEvent("hespori:quest-leave", Hespori.hesporiLogout);
     api.onNpcDeath(Hespori.questHesporiDeath);
     api.onCombatHitRoll(Hespori.hesporiHitRoll);
     api.onCustomEvent("combat:npc-poison", Hespori.hesporiNpcPoison);
+    api.onNpcImmune([core.NpcIdentifiers.HESPORI, core.NpcIdentifiers.HESPORI_2], Hespori.hesporiImmune);
+    api.onCustomEvent("magic:thrall-attack", Hespori.hesporiThrallAttack);
     api.onCombatHitResolved(Hespori.hesporiHit);
     api.onPlayerDealtDamage(Hespori.hesporiDamage);
     api.onCustomEvent("combat:damage-apply", Hespori.echoDamageApply);
     api.onPlayerDeathItemDrop(Hespori.hesporiDeathDrop);
+    api.onPlayerDeathDrops(Hespori.hesporiDeathDrops);
+    api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => Hespori.loseArnosItems(player));
     api.onPlayerDeath(Hespori.hesporiPlayerDeath);
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI, Hespori.HesporiCombat, { singleton: false });
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });

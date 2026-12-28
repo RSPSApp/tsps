@@ -15,6 +15,7 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Common = require("./Common.GiantLairs");
 const Lair = require("./Lair.GiantLairs");
+const CombatAchievements = require("./CombatAchievements.GiantLairs");
 
 let DATA = null;
 const BUSY_VARBIT = 12393;
@@ -113,6 +114,7 @@ function knockbackPath(npc, target) {
 function knockback(npc, target) {
   const { tile, moved, facing } = knockbackPath(npc, target);
   if (moved === 0) return false;
+  CombatAchievements.knockedBack(npc, moved);
   const sender = target.getPacketSender();
   sender.sendVarbit(BUSY_VARBIT, 1);
   const [start, end] = DATA.knockback.cycles;
@@ -137,9 +139,7 @@ function rangedDamage(hit, target) {
   const { CombatFactory, PrayerHandler } = core;
   CombatFactory.applyStyleDamage(hit, DATA.maxHit.ranged, { bypassProtectionPrayer: true });
   if (!target.isPlayer?.() || !PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MISSILES)) return;
-  const damage = hit.getHits()[0];
-  if (damage) damage.setDamage(Math.floor(damage.getDamage() / 2));
-  hit.updateTotalDamage();
+  hit.multiplyRolls(0.5);
 }
 
 function defineOborCombatMethod() {

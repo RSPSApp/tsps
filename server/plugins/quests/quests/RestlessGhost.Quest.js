@@ -9,6 +9,7 @@ const { setCutsceneInterface } = require("../QuestScenes");
 module.exports = function registerRestlessGhostQuest(api) {
   const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, TemplatedInstanceArea, TaskManager, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const VARP_RESTLESS_GHOST = 107;
   const STAGE_STARTED = 1;
@@ -25,6 +26,8 @@ module.exports = function registerRestlessGhostQuest(api) {
   /** Skull altar in the Wizards' Tower: a varbit loc that resolves to one of these. */
   const SKULL_ALTAR_IDS = [SKULL_ALTAR_OBJECT_ID, ObjectIdentifiers.ALTAR_41, ObjectIdentifiers.ALTAR_42];
 
+  const GOODBYE_BEFORE_ASKING = "BMkvmv";
+  const GOODBYE_AFTER_ASKING = "lHju5O";
   const QUEST_START_HOOK = "quest:the-restless-ghost:start";
   /** "Father Urhney hands you an amulet." on page "The Restless Ghost". */
   const URHNEY_GIVE_AMULET_MESSAGE_ID = "-lD7kh";
@@ -50,17 +53,23 @@ module.exports = function registerRestlessGhostQuest(api) {
   function statement(player, text, item) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(item === undefined ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, item, text)));
   }
-  const bankedAmulet = player => (player.getBanks?.() ?? []).some(bank => bank?.getAmount(GHOSTSPEAK_AMULET_ID) > 0);
-  const ownsGhostspeakAmulet = (player) => {
+  const carriesGhostspeakAmulet = (player) => {
     if (player.getInventory().getAmount(GHOSTSPEAK_AMULET_ID) > 0) return true;
     return player.getEquipment().get(Equipment.AMULET_SLOT)?.getId?.() === GHOSTSPEAK_AMULET_ID;
   };
+
+  /**
+   * Carried, worn, banked, in a grave, at Death's Office or with an item retrieval service (Wiki, Transcript:Father Urhney:
+   * "stored in a bank, Death's Office, Item Retrieval Service"). One on the ground does not count: the Wiki's drop trick
+   * gets a second one.
+   */
+  const ownsGhostspeakAmulet = (player) => ownsAnywhere(api, player, GHOSTSPEAK_AMULET_ID, { ground: false });
 
   const wearingGhostspeakAmulet = (player) =>
     player.getEquipment().get(Equipment.AMULET_SLOT)?.getId?.() === GHOSTSPEAK_AMULET_ID;
 
   function giveGhostspeakAmulet(player) {
-    if (ownsGhostspeakAmulet(player) || bankedAmulet(player)) return false;
+    if (ownsGhostspeakAmulet(player)) return false;
     if (player.getInventory().isFull()) {
       player.sendMessage("You need some free inventory space before Father Urhney can give you the amulet.");
       return false;
@@ -255,9 +264,8 @@ module.exports = function registerRestlessGhostQuest(api) {
   function answerCondition({ npcId, player, text }) {
     if (npcId !== NpcIdentifiers.FATHER_URHNEY) return null;
     const value = String(text).toLowerCase();
-    if (value.includes("currently has it in their inventory")) return ownsGhostspeakAmulet(player);
-    // shortcut: Death's Office/retrieval storage has no common lookup; add it here when exposed.
-    if (value.includes("stored in a bank")) return bankedAmulet(player);
+    if (value.includes("currently has it in their inventory")) return carriesGhostspeakAmulet(player);
+    if (value.includes("stored in a bank")) return ownsGhostspeakAmulet(player);
     if (value.includes("does not have inventory space")) return player.getInventory().isFull();
     if (value.includes("has inventory space")) return !player.getInventory().isFull();
     return null;
@@ -267,6 +275,13 @@ module.exports = function registerRestlessGhostQuest(api) {
     if (event.npcId === NpcIdentifiers.FATHER_AERECK && event.prompt === "Start The Restless Ghost quest?" && event.player.getSkillManager().getCombatLevel() < 10) {
       event.warning = "Before starting this quest, be aware that your combat level is lower than the recommended level of 10.";
     }
+  }
+
+  /** Aereck's "Thank you, but I'd better be going." is for a player who has asked him nothing yet (Wiki transcript). */
+  function goodbyeOption(notice) {
+    if (notice.npcId !== NpcIdentifiers.FATHER_AERECK) return;
+    const unused = notice.chosen ? GOODBYE_BEFORE_ASKING : GOODBYE_AFTER_ASKING;
+    if (notice.options.some((option) => option.id === unused)) notice.options = notice.options.filter((option) => option.id !== unused);
   }
 
   function handleStartHook({ player, npcId, hook }) {
@@ -282,10 +297,12 @@ module.exports = function registerRestlessGhostQuest(api) {
     if (stepId === URHNEY_GIVE_AMULET_MESSAGE_ID || stepId === "xk28r_" || URHNEY_GIVE_AMULET_ACTION_IDS.has(stepId)) {
       event.handled = true;
       if (stepId === "xk28r_") event.text = "Father Urhney hands you an amulet of ghostspeak.";
-      if (giveGhostspeakAmulet(player)) {
-        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_URHNEY);
-        event.box = { items: [GHOSTSPEAK_AMULET_ID] };
-      }
+      // An amulet the player already owns counts as given: without this the stage stayed at the start and
+      // every later talk replayed Urhney's whole introduction.
+      const owned = ownsGhostspeakAmulet(player);
+      const given = !owned && giveGhostspeakAmulet(player);
+      if (given) event.box = { items: [GHOSTSPEAK_AMULET_ID] };
+      if ((owned || given) && quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_URHNEY);
     }
   }
 
@@ -466,8 +483,11 @@ module.exports = function registerRestlessGhostQuest(api) {
     varpId: VARP_RESTLESS_GHOST,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
-    questPoints: 1,
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    questPoints: 1,
     varpValue: (stage, player) => player.getAttribute(FINISH_ATTRIBUTE) ? STAGE_COMPLETE : stage,
     xpRewards: [{ skillId: Skill.PRAYER.getIndex(), amount: 1125, label: "Prayer" }],
     scrollItemId: GHOSTS_SKULL_ID,
@@ -481,6 +501,7 @@ module.exports = function registerRestlessGhostQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
+  api.onCustomEvent("npc-dialogue:menu", goodbyeOption);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.persistAttribute(FINISH_ATTRIBUTE, 0);

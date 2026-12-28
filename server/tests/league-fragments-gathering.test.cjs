@@ -129,6 +129,7 @@ function character(name, { league = 3, profile = "league" } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   return Object.assign(player, { messages });
 }
@@ -299,6 +300,26 @@ test("Personal Banker: half the resources at two pieces, all of them at three, t
   assert.equal(emit("storage:room", { player, itemId: I.RAW_PYRE_FOX, skill: core.Skill.HUNTER, room: false }).room, false);
 });
 
+test("Personal Banker: what the bank's stack can't hold goes to the inventory or the floor instead", (t) => {
+  const MAX = 2147483647;
+  t.mock.method(core.ItemOnGroundManager, "registers", (player, item) => ground.push([player, item.getId(), item.getAmount()]));
+  const player = shattered("fullstack");
+  equip(player, F.messageInABottle, F.justDruid, F.smithingDouble, F.alchemaniac, F.deeperPockets); // two of each, all banked
+  Math.random = () => 0.3;
+  const room = () => emit("storage:room", { player, itemId: I.TIN_ORE, skill: core.Skill.MINING, room: false }).room;
+  player.getBank(0).add(new core.Item(I.TIN_ORE, MAX - 1), false);
+  assert.equal(room(), false, "two ores to bank and room for one");
+  gather(player, "MINING", I.TIN_ORE, 17.5);
+  assert.deepEqual([banked(player, I.TIN_ORE), player.getInventory().getAmount(I.TIN_ORE)], [MAX - 1, 2]);
+  player.getInventory().adds(I.BRONZE_BAR, player.getInventory().getFreeSlots());
+  gather(player, "MINING", I.TIN_ORE, 17.5);
+  assert.deepEqual([banked(player, I.TIN_ORE), ground.reduce((sum, [, id, amount]) => sum + (id === I.TIN_ORE ? amount : 0), 0)], [MAX - 1, 2]);
+  player.getBank(0).deleteNumber(I.TIN_ORE, 1);
+  assert.equal(room(), true);
+  gather(player, "MINING", I.TIN_ORE, 17.5);
+  assert.equal(banked(player, I.TIN_ORE), MAX, "both fit to the limit exactly");
+});
+
 test("the effects compose: Chef's Catch cooks every piece Greedy Gatherer brings, and Personal Banker banks them", () => {
   const player = shattered("composer");
   equip(player, F.chefsCatch, F.messageInABottle, F.smithingDouble, F.alchemaniac, F.deeperPockets);
@@ -452,4 +473,43 @@ test("Message In A Bottle: clue vessels x3 at level 1; Catch Of The Day rolls th
   assert.deepEqual(level3.rewards, [[I.CHINCHOMPA, 2]]);
   const ferret = emit("hunter:rewards", { player: hunter.owner, kind: "box", npcId: core.NpcIdentifiers.FERRET, rewards: [[I.FERRET, 1]], xp: 115 });
   assert.equal(ferret.xp, 115, "not a chinchompa");
+});
+
+test("Seedy Business: a seed sown in a plant pot may be kept (farming:sow-pot)", () => {
+  const { owner, unequipped } = cases(F.seedyBusiness);
+  Math.random = () => 0;
+  assert.equal(emit("farming:sow-pot", { player: owner, keepSeed: false }).keepSeed, true);
+  assert.equal(emit("farming:sow-pot", { player: unequipped, keepSeed: false }).keepSeed, false);
+});
+
+test("Chef's Catch's fish and Slash & Burn's logs are reported to the tasks", () => {
+  const seen = [];
+  (custom["league:food-cooked"] ??= []).push((event) => seen.push(["cooked", event.itemId, event.amount]));
+  (custom["league:log-burnt"] ??= []).push((event) => seen.push(["burnt", event.itemId, event.tasks]));
+  const fisher = shattered("taskFisher");
+  equip(fisher, F.chefsCatch);
+  const cutter = shattered("taskCutter");
+  equip(cutter, F.slashAndBurn);
+  Math.random = () => 0.1;
+  gather(fisher, "FISHING", I.RAW_SHARK, 110);
+  gather(cutter, "WOODCUTTING", I.YEW_LOGS, 175);
+  assert.deepEqual(seen, [["cooked", I.SHARK, 1], ["burnt", I.YEW_LOGS, true]]);
+});
+
+test("Greedy Gatherer answers minigame catches too (Tempoross, aerial fishing)", () => {
+  const player = shattered("minigamer");
+  equip(player, F.messageInABottle, F.justDruid);
+  Math.random = () => 0.99;
+  const request = emit("league:minigame-gather", { player, itemId: I.RAW_SHARK, amount: 1, stored: 0, skill: core.Skill.FISHING, xp: 10 });
+  assert.equal(request.stored, 1);
+  assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
+});
+
+test("Personal Banker leaves a catch that must stay in the pack (noBank, Tempoross)", () => {
+  const player = shattered("harpooner");
+  equip(player, F.messageInABottle, F.justDruid, F.smithingDouble, F.alchemaniac);
+  Math.random = () => 0;
+  const request = emit("league:minigame-gather", { player, itemId: I.RAW_SHARK, amount: 1, stored: 0, skill: core.Skill.FISHING, xp: 10, noBank: true });
+  assert.equal(request.stored, 1);
+  assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
 });

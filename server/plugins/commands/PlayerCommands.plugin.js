@@ -54,17 +54,13 @@ function staff({ player }) {
   return true;
 }
 
+/** The quest journals share this button: closed by name, `interface:closed` lets them clean up too. */
 function closeStaff({ player }) {
-  player.getPacketSender().closeSubInterface(FLOATER_OVERLAY);
+  player.getPacketSender().closeInterface(JOURNAL_GROUP);
 }
 
 function commandTail(raw, parts) {
   return raw.substring(parts[0].length).trim();
-}
-
-function parseIntArg(value) {
-  const parsed = Number.parseInt(value, 10);
-  return Number.isNaN(parsed) ? null : parsed;
 }
 
 function sendOnlinePlayers(player) {
@@ -124,14 +120,16 @@ function canChangeSkull(player) {
 /**
  * A self-skull only adds to a skull already there: a red one stays red and the longer timer stays (Wiki, Skull
  * (status): nothing shortens a PvP skull but death), so these commands never shed a real skull's item loss.
- * When that changes nothing (the same skull, with at least as long left), nothing is sent either.
+ * When that changes nothing (the same skull, with at least as long left), nothing is sent either. The Forinthry
+ * surge's skull is a white one with its own icon, so ::skull leaves it as it is.
  */
 function skullAtLeast(player, type, duration) {
   const wasSkulled = player.isSkulled();
   const before = wasSkulled ? player.getSkullTimer() : 0;
-  const keepRed = wasSkulled && player.getSkullType() === SkullType.RED_SKULL;
-  const skull = keepRed ? SkullType.RED_SKULL : type;
-  if (wasSkulled && player.getSkullType() === skull && before >= core.Misc.getTicks(duration)) return;
+  const current = wasSkulled ? player.getSkullType() : null;
+  const keep = current === SkullType.RED_SKULL || (current === SkullType.FORINTHRY_SURGE && type === SkullType.WHITE_SKULL);
+  const skull = keep ? current : type;
+  if (current === skull && before >= core.Misc.getTicks(duration)) return;
   CombatFactory.skull(player, skull, duration);
   if (player.getSkullTimer() < before) player.setSkullTimer(before);
 }
@@ -192,16 +190,6 @@ module.exports = {
       return true;
     }, undefined, "Purchase-claim information");
 
-    api.registerCommand("store", ({ player }) => {
-      player.getPacketSender().sendURL("http://www.deadlypkers.net");
-      return true;
-    }, undefined, "Open the store");
-
-    api.registerCommand("donate", ({ player }) => {
-      player.getPacketSender().sendURL("http://www.deadlypkers.net");
-      return true;
-    }, undefined, "Open the store");
-
     api.registerCommand("timeplayed", ({ player }) => {
       // The Character Summary's Time Played: the saved total plus this session.
       const time = { player, milliseconds: 0 };
@@ -260,29 +248,6 @@ module.exports = {
       return true;
     }, undefined, "Toggle experience lock");
 
-    api.registerCommand("thread", async ({ player, parts }) => {
-      if (parts.length !== 2) {
-        player.sendMessage("Please enter a valid command.");
-        return true;
-      }
-      const id = parseIntArg(parts[1]);
-      if (id === null) {
-        player.sendMessage("Please enter a valid command.");
-        return true;
-      }
-      try {
-        const url = new URL(`https://www.deadlypkers.net/server_data/fetch_thread_link.php?ID=${id}`);
-        const con = await fetch(url.toString());
-        const data = await con.text();
-        if (data) {
-          player.getPacketSender().sendURL(data);
-        }
-      } catch (error) {
-        console.error(error);
-      }
-      return true;
-    }, undefined, "Open a forum thread");
-
     api.registerCommand("title", ({ player, parts }) => {
       if (parts.length < 2) {
         player.sendMessage("Usage: ::title text");
@@ -339,7 +304,8 @@ module.exports = {
       if (!yellMessage.length) {
         return true;
       }
-      if (Misc.blockedWord(yellMessage)) {
+      // As in the chats: read without its brackets, and shown as typed.
+      if (Misc.blockedWord(yellMessage.replace(/[<>]/g, ""))) {
         return true;
       }
 
@@ -347,7 +313,7 @@ module.exports = {
         .map((icon) => `<img=${icon}>`)
         .join("");
       const prefix = yellPrefix(player);
-      const yell = `<col=7f0000>${prefix} ${sprite} ${player.getUsername()}: ${yellMessage}</col>`.trim();
+      const yell = `<col=7f0000>${prefix} ${sprite} ${player.getUsername()}: ${Misc.escapeTags(yellMessage)}</col>`.trim();
       World.getPlayers().forEach((p) => p?.sendMessage(yell));
 
       const delaySeconds = yellDelaySeconds(player);

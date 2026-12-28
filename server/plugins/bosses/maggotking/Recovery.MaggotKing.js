@@ -7,9 +7,6 @@ const Supplies = require("./Supplies.MaggotKing");
 const KILLS_ATTRIBUTE = "maggot-king:kills";
 const BEST_TICKS_ATTRIBUTE = "maggot-king:best-ticks";
 const MONSTER = "Maggot King";
-// Live times the fight from the boss's add to the kill message, both as a recording shows them: the
-// add shows two ticks after the spawn task runs, the message one tick after it, so one tick is lost.
-const SPAWN_SYNC_TICKS = 1;
 
 function answerKillCount({ player, counts }) {
   const value = player.getAttribute(KILLS_ATTRIBUTE);
@@ -69,7 +66,7 @@ function kill({ npc, killer }) {
   // One number: the shared count (what the boss page shows) when it is ahead of the saved one.
   const kills = Math.max(count, countedKills(killer));
   require("../../interface/BossKillCount.plugin").sendBossKillCount(killer, `Your Maggot King kill count is: <col=ff0000>${kills}</col>.`);
-  const ticks = Common.core().World.getProcessCycle() - session.spawnCycle - SPAWN_SYNC_TICKS;
+  const ticks = session.fightTicks();
   Scoreboard.killed(ticks);
   tellDuration(killer, ticks);
 }

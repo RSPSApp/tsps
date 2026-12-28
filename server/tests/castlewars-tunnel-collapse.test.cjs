@@ -300,7 +300,7 @@ test('native Castle Wars tunnel drops use the current rock state through equipme
           if (layersLeft === 0) await potion(core.ObjectIdentifiers.ROCKS_22, patch);
           assert.equal(carrier.p.isDyingReturn(), true, 'clearing happens before the death completes');
           assert.equal(match.flagStatus[team], 1);
-          for (let i = 0; i < 5 && carrier.p.isDyingReturn(); i++) World.process();
+          for (let i = 0; i < 12 && carrier.p.isDyingReturn(); i++) World.process();
           assert.equal(carrier.p.isDyingReturn(), false, 'actual Castle Wars death/respawn completes');
           if (layersLeft) {
             assert.equal(match.flagStatus[team], 0, 'either remaining rock layer safes the standard');

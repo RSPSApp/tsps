@@ -65,6 +65,25 @@ test("item 1: the parrot's lines carry its own head", (t) => {
   assert.equal(line.speakerId, 3853);
 });
 
+test("the captain's parrot is drawn with its own head and animation, 7, as recorded (rsprox 243/975238)", (t) => {
+  const { p } = actor(t, [2224, 3796, 2], { stage: 30 });
+  const sender = p.getPacketSender();
+  const heads = [];
+  const sendHead = sender.sendNpcHeadOnInterface.bind(sender);
+  t.mock.method(sender, "sendNpcHeadOnInterface", (id, uid) => { heads.push({ id }); return sendHead(id, uid); });
+  const sendAnimation = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, animation) => {
+    if (uid === (231 << 16 | 2) && heads.length) heads.at(-1).animation = animation;
+    return sendAnimation(uid, animation);
+  });
+  const captain = new core.NPC(core.NpcIdentifiers.CAPTAIN_BENTLEY, new core.Location(2224, 3797, 2));
+  captain.setRegistered(true);
+  PM.emitNpcInteraction({ player: p, npc: captain, npcId: captain.getId(), clickType: 1, handled: false });
+  const dialogues = p.getDialogueManager();
+  for (let i = 0; i < 12 && dialogues.isActive() && !core.MultiChatboxPrompt.getPending(p); i++) dialogues.advance();
+  assert.deepEqual(heads.filter(({ id }) => id === 3853).map(({ animation }) => animation), [7, 7]);
+});
+
 test("item 6: the wallchart's sigil is faced on its wall, north of the tile the player stands on", (t) => {
   const { p, turn } = actor(t, [2222, 3790, 2], { stage: STAGE_SYMBOLS });
   const object = { getId: () => 17017, getLocation: () => new core.Location(2222, 3790, 2), getDefinition: () => null };
@@ -130,6 +149,12 @@ test("item 17: Jack's booth has nobody at it until Dream Mentor brings him; the 
   }
   assert.deepEqual(messages.filter((line) => line === closed).length, 2);
   assert.equal(core.Bank.isOpen(p), false);
+  const { COINS } = core.ItemIdentifiers;
+  p.getInventory().adds(COINS, 5000);
+  const object = core.MapObjects.mapObjects.get(core.MapObjects.getHash(2099, 3920, 0)).find((loc) => loc.getId() === 16700);
+  PM.emitItemOnObject({ player: p, item: p.getInventory().getItems()[0], itemId: COINS, itemSlot: 0, objectId: 16700, object, location: object.getLocation() });
+  assert.equal(messages.filter((line) => line === closed).length, 3, "coins used on it");
+  assert.equal(p.getDialogueManager().getCurrent() ?? null, null, "no offer to exchange them");
   click(16700, 2098, 3920, "Bank");
   turn(4);
   assert.equal(core.Bank.isOpen(p), true);
@@ -138,5 +163,5 @@ test("item 17: Jack's booth has nobody at it until Dream Mentor brings him; the 
   click(16700, 2099, 3920, "Bank");
   turn(4);
   assert.equal(core.Bank.isOpen(p), true);
-  assert.equal(messages.filter((line) => line === closed).length, 2);
+  assert.equal(messages.filter((line) => line === closed).length, 3);
 });

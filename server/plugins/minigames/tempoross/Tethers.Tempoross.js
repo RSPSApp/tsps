@@ -12,12 +12,13 @@
  * washes over you." (+10 points). Repair: `human_poh_build`, sound 938, "You repair the mast."
  * and without a hammer the mesbox "You need a hammer to repair the mast.".
  * Wiki: a rope or the full spirit angler outfit tethers; each site breaks 15-25% of waves,
- * scaling with the storm; repairing gives 40 points and 4 x Construction level XP.
+ * scaling with the storm; repairing gives 40 points and 4 x Construction level XP, the XP only to the owner of a house.
  */
 
 const Shared = require("./Shared.Tempoross");
 const CombatAchievements = require("./CombatAchievements.Tempoross");
 const { coveOf } = require("./Cove.Tempoross");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 
 const { DATA, ITEM, VARBIT, ANIM, GFX, SOUND, SCRIPT } = Shared;
 const F = DATA.fight;
@@ -77,7 +78,7 @@ class Tethers {
       });
     });
     Shared.later(player, 2, () => {
-      if (this.tethered.get(player) === entry) player.sendMessage(`You securely tether yourself to the ${site.data.kind}.`);
+      if (this.tethered.get(player) === entry) Shared.spam(player, `You securely tether yourself to the ${site.data.kind}.`);
     });
   }
 
@@ -95,7 +96,7 @@ class Tethers {
     Shared.animate(player, ANIM.UNTETHER);
     Shared.graphic(player, GFX.UNTETHER, TETHER_HEIGHT);
     sender.sendSound(SOUND.UNTETHER, 100, 0);
-    Shared.later(player, 1, () => player.sendMessage(`You untether yourself from the ${entry.site.data.kind}.`));
+    Shared.later(player, 1, () => Shared.spam(player, `You untether yourself from the ${entry.site.data.kind}.`));
     return true;
   }
 
@@ -121,10 +122,10 @@ class Tethers {
   repair(player, site) {
     site.broken = false;
     site.loc = this.cove.replaceLoc(site.loc, site.data.loc);
-    player.sendMessage(`You repair the ${site.data.kind}.`);
+    Shared.spam(player, `You repair the ${site.data.kind}.`);
     this.fight.addPoints(player, DATA.points.repair);
     CombatAchievements.repaired(player);
-    Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
+    if (Shared.ownsHouse(player)) Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
   }
 }
 
@@ -148,7 +149,15 @@ function tetherSite(event) {
   tethers.untether(player);
   if (site.broken) return true;
   if (!hasRope(player)) {
-    player.sendMessage(`You need a rope to tether yourself to the ${site.data.kind}.`);
+    // Live rev 243 capture ac6a503575c8445fb84175431d244b4b@4187: sends both gamemessage and
+    // OBJECTBOX_DOUBLE (interface 11) with Rope (954) and Spirit angler headband (25592).
+    player.sendMessage(`You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the ${site.data.kind}.`);
+    Shared.doubleItemStatement(
+      player,
+      ITEM.ROPE,
+      Shared.core().ItemIdentifiers.SPIRIT_ANGLER_HEADBAND,
+      `You need a rope or must be wearing a complete Spirit<br>Angler outfit to tether yourself to the ${site.data.kind}.`,
+    );
     return true;
   }
   tethers.tether(player, site);
@@ -162,6 +171,9 @@ function untetherSite(event) {
   return true;
 }
 
+/** Player -> the site their running repair is on. */
+const repairing = new WeakMap();
+
 function repairSite(event) {
   const { player, object } = event;
   const tethers = coveOf(player)?.fight?.tethers;
@@ -169,13 +181,20 @@ function repairSite(event) {
   if (!site) return false;
   untetherFor(player);
   if (!site.broken) return true;
-  if (!player.getInventory().contains(ITEM.HAMMER)) {
+  // A second click leaves the running repair alone: no new sound, and it ends on its own tick (rsprox
+  // d02b70914fed4bcdbca06ced647950ac@2661-2665, 4399f2c5f87048d18fc15430e5959947@1286-1290,
+  // e0b3f7529ba940e1a44e0531cbc12f83@3047-3051).
+  if (Shared.actionOf(player) === "repair" && repairing.get(player) === site) {
+    player.sendMessage("You're already repairing that.");
+    return true;
+  }
+  if (!holdsHammer(Shared.core(), player)) {
     Shared.statement(player, `You need a hammer to repair the ${site.data.kind}.`);
     return true;
   }
   Shared.stopAction(player);
   player.setPositionToFace(object.getLocation());
-  Shared.animate(player, ANIM.REPAIR);
+  Shared.animate(player, holdsImcandoHammer(Shared.core(), player) ? ANIM.REPAIR_IMCANDO : ANIM.REPAIR);
   player.getPacketSender().sendSound(SOUND.REPAIR, 100, 0);
   Shared.startAction(player, "repair", (ticks) => {
     if (!site.broken) return false;
@@ -183,6 +202,7 @@ function repairSite(event) {
     tethers.repair(player, site);
     return false;
   });
+  repairing.set(player, site);
   return true;
 }
 

@@ -1,15 +1,16 @@
+const godswordAnimation = require("./GodswordAnimation.SpecialAttack");
 module.exports = function registerArmadylGodswordSpecialAttack(api) {
-  const { Animation, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Sound, Sounds } = api.core;
+  const { CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Sound, Sounds } = api.core;
 
   const DRAIN = 50;
   const SLASH_DEFENCE_BONUS_INDEX = 1;
-  const ANIMATION = new Animation(7644);
+  const animationOf = godswordAnimation(api.core, 7644, ItemIdentifiers.ARMADYL_GODSWORD_OR_, 7645);
   const GRAPHIC = new Graphic(1211, Priority.HIGH);
 
   class ArmadylGodswordCombatMethod extends MeleeCombatMethod {
     start(character, target) {
       CombatSpecial.drain(character, DRAIN);
-      character.performAnimation(ANIMATION);
+      character.performAnimation(animationOf(character));
       character.performGraphic(GRAPHIC);
       Sounds.playAreaSoundAt(character, Sound.GODSWORD_SPECIAL);
     }

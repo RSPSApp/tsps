@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { audit, table } = require("../scripts/player-sdk-audit.cjs");
 const { REASONS } = require("../scripts/player-sdk-api.cjs");
-const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 // Open: methods whose body still reads a server object for the script's own player, each with the blocker. There are none: every
 // remaining server read is a handle or an admin/plan branch (tests/player-sdk-debt.test.cjs). A new one fails until it is built from packets.
@@ -48,7 +48,7 @@ test("drill: a method with its reason deleted is caught", () => {
 });
 
 test("drill: a read moved to the wrong source category is caught", () => {
-  const moved = Object.fromEntries(Object.entries(READ_SOURCES).map(([source, names]) => [source, source === "packets" ? names.filter((name) => name !== "getSkills") : source === "static" ? [...names, "getSkills"] : names]));
+  const moved = Object.fromEntries(Object.entries(READ_SOURCES).map(([source, names]) => [source, source === "packets" ? names.filter((name) => name !== "getSkills") : source === "rule" ? [...names, "getSkills"] : names]));
   assert.deepEqual(audit({ sources: moved }).filter((row) => row.problems.length).map((row) => row.key), ["read.getSkills"]);
 });
 

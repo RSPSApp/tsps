@@ -8,6 +8,9 @@
  * None of them recovers anything while the player wears a metal torso from the Wiki's
  * Metallic interference table (data/avas-metallic-interference.json); Dizana's quiver, which
  * answers for itself, is not affected.
+ * The Skillcapes plugin gathers metal items for the worn device as it does for a Ranging or max cape
+ * (MetalAttraction.SkillCapes.js), and asks here which one that is and whether the torso stops it
+ * ("avas-device:worn").
  * OSRS Wiki: Ava's device, Ava's assembler, Ranging cape, Max cape.
  */
 
@@ -54,6 +57,20 @@ function recoveryFor(player) {
   return interferingTorsos.has(worn(player, Equipment.BODY_SLOT)) ? 0 : recovery;
 }
 
+/**
+ * "avas-device:worn" `{ player, device, blocked }`: the device in the cape slot ("attractor",
+ * "accumulator" or "assembler", its max cape and locked forms included; null without one), and
+ * whether the worn torso stops it, or the Ranging or max cape worn instead.
+ */
+function describeWorn(request) {
+  const capeId = worn(request.player, Equipment.CAPE_SLOT);
+  if (attractors.has(capeId)) request.device = "attractor";
+  else if (accumulators.has(capeId)) request.device = "accumulator";
+  else if (assemblers.has(capeId)) request.device = "assembler";
+  else request.device = null;
+  request.blocked = interferingTorsos.has(worn(request.player, Equipment.BODY_SLOT));
+}
+
 module.exports = {
   name: "AvasAccumulator",
   description: "Ava's attractor, accumulator and assembler: recover 60% to 80% of fired ammunition, blocked by metal body armour.",
@@ -70,9 +87,10 @@ module.exports = {
     assemblers = ids(ItemIdentifiers, [
       "AVAS_ASSEMBLER", "AVAS_ASSEMBLER_2", "AVAS_ASSEMBLER_L_",
       "MASORI_ASSEMBLER", "MASORI_ASSEMBLER_2", "MASORI_ASSEMBLER_L_",
-      "ASSEMBLER_MAX_CAPE", "ASSEMBLER_MAX_CAPE_2",
-      "MASORI_ASSEMBLER_MAX_CAPE", "MASORI_ASSEMBLER_MAX_CAPE_2",
+      "ASSEMBLER_MAX_CAPE", "ASSEMBLER_MAX_CAPE_2", "ASSEMBLER_MAX_CAPE_L_",
+      "MASORI_ASSEMBLER_MAX_CAPE", "MASORI_ASSEMBLER_MAX_CAPE_2", "MASORI_ASSEMBLER_MAX_CAPE_L_",
     ]);
     api.registerRangedAmmoRecovery({ recovery: recoveryFor });
+    api.onCustomEvent("avas-device:worn", describeWorn);
   },
 };

@@ -18,6 +18,7 @@
  * (live strikes out the menu option).
  */
 
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const Shared = require("./Shared.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 
@@ -93,4 +94,5 @@ function spectateBoard({ player }) {
 module.exports = function registerSpectate(api) {
   Shared.bind(api);
   api.onObjectInteraction("Strategy board", { Spectate: spectateBoard });
+  shutRemoteSupplies(api, (player) => Boolean(Raid.watchedBy(player))); // spectators carry nothing
 };

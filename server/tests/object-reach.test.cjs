@@ -315,7 +315,7 @@ test('stage 6 canvas dispatches on the painting through the real item-on-object 
     getPacketSender: () => ({ getVarbit: id => id === 16663 ? 6 : 0, getVarp: () => 0, sendDestination: noop }),
     getInventory: () => ({ capacity: () => 28, getItems: () => [new Item(30950, 1)] }),
     getPacketSender: () => ({ getVarbit: () => 0, getVarp: () => 0, sendDestination: noop }),
-    getFollowing: () => null, getTimers: () => ({ has: () => false }), getHitpoints: () => 10,
+    getFollowing: () => null, getTimers: () => ({ has: () => false }), getHitpoints: () => 10, busy: () => false,
     getCombat: () => ({ setCastSpell: noop, reset: noop, isAnimationStalled: () => false }), getSkillManager: () => ({ stopSkillable: noop }),
     getDueling: () => ({ getButtonDelay: () => ({ finished: () => true }), inDuel: () => false }),
     getTrading: () => ({ getButtonDelay: () => ({ finished: () => true }) }),
@@ -554,7 +554,7 @@ test('ladder click waits for arrival before animating and changes plane one tick
     getSkillManager: () => ({ stopSkillable: noop }),
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: noop,
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: noop,
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: noop,
     performAnimation: (animation) => events.push(['anim', World.getProcessCycle(), animation.getId()]),
     moveTo: (destination) => { queue.reset(); location = destination.clone(); events.push(['tele', World.getProcessCycle()]); },
   };
@@ -652,7 +652,7 @@ test('a frozen player climbs a ladder in reach, and gets "I can\'t reach that!" 
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: (location) => faces.push(location),
     forcePositionToFace: (location) => faces.push(location),
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: (message) => messages.push(message),
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: (message) => messages.push(message),
     getPacketSender: () => new Proxy({}, { get: (_target, key) => (key === 'sendTypedMessage' ? (type, message) => messages.push([type, message]) : () => {}) }),
     performAnimation: (animation) => events.push(['anim', animation.getId()]),
     moveTo: (destination) => { queue.reset(); location = destination.clone(); events.push(['tele']); },
@@ -733,7 +733,7 @@ test('an inventory item action cancels the queued object op but keeps the walk',
     getSkillManager: () => ({ stopSkillable: noop }),
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: noop,
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: noop, performAnimation: noop,
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: noop, performAnimation: noop,
     moveTo: (destination) => { queue.reset(); location = destination.clone(); },
   };
   const queue = new MovementQueue(player);
@@ -822,7 +822,7 @@ function parityScene(t, start, blocked) {
     getSkillManager: () => ({ stopSkillable: noop }),
     setFollowing: noop, setCombatFollowing: noop, setPositionToFace: noop, setMobileInteraction: noop,
     setDirection: noop, setWalkingDirection: noop, setRunningDirection: noop,
-    isRunningReturn: () => false, sendMessage: (message) => messages.push(message),
+    isRunningReturn: () => false, endHeldPose: noop, sendMessage: (message) => messages.push(message),
     getArea: () => null,
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
@@ -943,7 +943,7 @@ test('item-on-NPC use checks the scene before routing and while approaching', (t
   const { player, tick, where } = parityScene(t, new Location(100, 100, 0), []);
   const npc = {
     isNpc: () => true, getId: () => 2693, getContentId: () => 2693, getSize: () => 1,
-    isRegistered: () => true, getPrivateArea: () => null,
+    isRegistered: () => true, canBeObservedBy: () => true, getPrivateArea: () => null,
     getLocation: () => new Location(108, 100, 0), getCurrentDefinition: () => null,
   };
   const item = new Item(1735, 1);

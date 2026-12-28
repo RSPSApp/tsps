@@ -755,6 +755,21 @@ test("the enclave scene: a teleport during its fade calls it off and gives the c
   assert.equal(varbit(f, V.SCENE), 0);
 });
 
+test("the shamans: the potion works for a player who has died since logging in", async (t) => {
+  const f = actor(t, { at: [2596, 9433, 0], stage: S.MAGIC });
+  f.player.appendDeath();
+  for (let i = 0; i < 30 && (f.player.isDyingReturn() !== false || f.player.busy()); i++) h.tick(f);
+  assert.equal(f.player.isDyingReturn(), false, "back on their feet");
+  f.player.moveTo(new h.core.Location(2596, 9433, 0));
+  f.player.getInventory().add(new h.core.Item(I.MAGIC_OGRE_POTION, 1), false);
+  h.ticks(f, 3);
+  const shaman = h.spawn(f, 6208, [2597, 9433, 0]);
+  await useOnNpc(f, shaman, I.MAGIC_OGRE_POTION);
+  for (let i = 0; i < 12 && varbit(f, V.SHAMANS[0]) === 0; i++) h.tick(f);
+  assert.equal(varbit(f, V.SHAMANS[0]), 1);
+  assert.ok(messages(f).includes("The ogre dissolves into spirit form."));
+});
+
 test("the shamans: a potion dropped during the pour destroys nothing", async (t) => {
   const f = actor(t, { at: [2596, 9433, 0], stage: S.MAGIC, items: [[I.MAGIC_OGRE_POTION]] });
   const shaman = h.spawn(f, 6208, [2597, 9433, 0]);

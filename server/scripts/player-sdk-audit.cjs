@@ -7,12 +7,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
 const { REASONS, classified, planMethods, llmMethods } = require("./player-sdk-api.cjs");
-const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const FILES = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"];
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""'); // comments and string literals: a message that names sdk.admin is not a call
-const lines = FILES.map((file) => ({ file, lines: fs.readFileSync(path.join(SDK, file), "utf8").split("\n") }));
+// A core and the topic classes installed on it (scripts/player-sdk-sources.cjs).
+const Sources = require("./player-sdk-sources.cjs");
+const lines = FILES.flatMap((file) => Sources.blocks(file).map((block) => ({ file: path.relative(SDK, block.file), lines: block.lines.slice(block.start, block.end + 1) })));
 const flatOf = (signature) => signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
 
 /** The source of method `name` (from its declaration to the closing brace at the class's indent). */
@@ -35,7 +37,7 @@ const SERVER_KINDS = [
   ["ownTile", /(?<!\bobject\??)\.getLocation\??\.?\(\)/, "a live tile read from the server instead of player or NPC sync"],
 ];
 // The own player answered from the client's mirror before any server branch.
-const SELF_GUARD = /#ownScene\(|#shown\(|#clientState\(|this\.actor === "self"/;
+const SELF_GUARD = /[#_]ownScene\(|[#_]shown\(|[#_]clientState\(|this\.actor === "self"/;
 // Reached only for another player through the admin engine, or identity plumbing: declared design, not debt.
 const DESIGN = /getMovementQueue|getCombat\(\)|TaskManager|getSkillManager|getHitpoints\(\)|World\.getPlayerByName|isPlayerBot|getAttribute|emitCustomEvent|\.ask\(/;
 
@@ -48,7 +50,7 @@ const NEVER = {
 };
 const BRAIN_NEVER = [[/\b(read|queries|write|actions)\.\w+\(|\bcall\(/, "sdk.plan.brain calls the model or a client group"], [/\badmin\b|World\./, "sdk.plan.brain reaches admin or the server"]];
 const LLM_NEVER = [[/\.admin\b|\bsdk\.plan\b|adminEngine|World\.|getPlayerByName|process\.env|require\("(?:node:)?(?:fs|child_process|net|http|https)"\)/, "sdk.llm reaches beyond the bot's four client groups"]];
-const SENDS = /\bthis\.send\(|#dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
+const SENDS = /\bthis\.send\(|[#_]dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
 
 function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
   const { items, admin } = classified();
@@ -93,7 +95,7 @@ function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
     rows.push({ key, namespace: "plan", verdict: "fits", blocker: null, problems });
   }
   // sdk.llm reaches the bot's own client groups through the tools boundary, and nothing else.
-  const llm = strip(["ScriptLlm.PlayerSdk.js", "LlmTools.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, file), "utf8")).join("\n"));
+  const llm = strip(["ScriptLlm.PlayerSdk.js", "LlmTools.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, "llm", file), "utf8")).join("\n"));
   const llmProblem = LLM_NEVER.find(([pattern]) => pattern.test(llm))?.[1];
   for (const item of llmMethods()) {
     const key = `llm.${item.name}`;

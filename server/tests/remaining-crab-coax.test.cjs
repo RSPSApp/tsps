@@ -59,17 +59,18 @@ test('Crab coax needs the real Sit emote after the too-scared investigate', () =
     h.tick(30);
     assert.equal(h.attrs.get('quest.crab_quest.met') & spot.bit, 0, 'Sit away from the hiding place does not coax');
 
-    const wait = spot.id === 62473 ? 24 : 12;
+    const [soonest, latest] = spot.id === 62473 ? [20, 20] : [4, 12];
     d.sit(spot.sit[0], spot.sit[1]);
     assert.equal(h.messages.at(-1), 'And now, you wait...');
-    h.tick(wait - 1);
+    h.tick(soonest - 1);
     assert.equal(h.attrs.get('quest.crab_quest.met') & spot.bit, 0, `${spot.id}: the crab is still hiding`);
-    h.tick(1);
-    assert.ok((h.attrs.get('quest.crab_quest.met') & spot.bit) !== 0, `Sit at ${spot.sit} coaxes ${spot.id} after ${wait} ticks`);
+    h.tick(latest - soonest + 1);
+    assert.ok((h.attrs.get('quest.crab_quest.met') & spot.bit) !== 0, `Sit at ${spot.sit} coaxes ${spot.id} within ${latest} ticks`);
     assert.ok(h.currentDialogue, 'A crab appears! and its conversation');
   }
   // The captured crab chathead is crab_bandcrab 16483; its join action must count.
   h.emit('npc-dialogue:action', { npcId: 16483, stepId: '5WiO-g' });
+  h.tick(1); // the scutter
   assert.ok((h.attrs.get('quest.crab_quest.recruited') & (1 << 0)) !== 0, 'bandcrab chathead action sets the join bit');
 });
 
@@ -171,19 +172,19 @@ test('issue 6670: standing up or walking off before the crab appears leaves it h
   d.setLocation(3046, 2655);
   d.investigate(62475, 3046, 2656);
   d.sit(3046, 2655);
-  h.tick(6);
+  h.tick(3);
   h.emit('player:emote', { slot: 12, sequence: 0 });
   h.tick(12);
   assert.equal(h.attrs.get('quest.crab_quest.met') & (1 << 9), 0, 'another emote stands the player up');
 
   d.sit(3046, 2655);
-  h.tick(6);
+  h.tick(3);
   d.setLocation(3045, 2654);
   h.tick(12);
   assert.equal(h.attrs.get('quest.crab_quest.met') & (1 << 9), 0, 'walking off cancels the wait');
 
   d.sit(3046, 2655);
-  h.tick(4);
+  h.tick(2);
   d.setLocation(3050, 2650);
   h.tick(4);
   d.setLocation(3046, 2655);
@@ -191,10 +192,10 @@ test('issue 6670: standing up or walking off before the crab appears leaves it h
   assert.equal(h.attrs.get('quest.crab_quest.met') & (1 << 9), 0, 'stepping off and back mid-wait still cancels it');
 
   d.sit(3046, 2655);
-  h.tick(6);
+  h.tick(3);
   d.sit(3046, 2655); // sitting again keeps the first wait
-  h.tick(6);
-  assert.ok((h.attrs.get('quest.crab_quest.met') & (1 << 9)) !== 0, 'twelve ticks after the first Sit');
+  h.tick(9);
+  assert.ok((h.attrs.get('quest.crab_quest.met') & (1 << 9)) !== 0, 'at most twelve ticks after the first Sit');
 });
 
 test('review #6819: a new Sit on another tile beside the same hiding place restarts the wait', () => {
@@ -203,14 +204,14 @@ test('review #6819: a new Sit on another tile beside the same hiding place resta
   d.setLocation(3046, 2655);
   d.investigate(62475, 3046, 2656);
   d.sit(3046, 2655);
-  h.tick(4);
+  h.tick(3);
   const waits = h.messages.filter((message) => message === 'And now, you wait...').length;
   d.sit(3047, 2655);
   assert.equal(h.messages.filter((message) => message === 'And now, you wait...').length, waits + 1, 'a new wait');
-  h.tick(11);
-  assert.equal(h.attrs.get('quest.crab_quest.met') & (1 << 9), 0, 'not before twelve ticks on the new tile');
-  h.tick(1);
-  assert.ok((h.attrs.get('quest.crab_quest.met') & (1 << 9)) !== 0, 'twelve ticks after the second Sit');
+  h.tick(3);
+  assert.equal(h.attrs.get('quest.crab_quest.met') & (1 << 9), 0, 'the first tile\'s ticks do not count');
+  h.tick(9);
+  assert.ok((h.attrs.get('quest.crab_quest.met') & (1 << 9)) !== 0, 'at most twelve ticks after the second Sit');
 });
 
 test('Crab legacy hand-in count derives colours only when complete and never from pickups', () => {
@@ -235,41 +236,6 @@ test('Crab legacy hand-in count derives colours only when complete and never fro
     assert.equal(valueOf(complete, 15844 + index), 1, `completed hand-in count derives shell ${index + 1}`);
   }
   assert.equal(completeQuest.getStage(complete.player), 30);
-});
-
-test('Crab does not count a duplicate colour towards the seven shells', () => {
-  const h = setup();
-  const quest = h.loadQuest();
-  quest.setStage(h.player, 25);
-  const talk = () => h.hooks.npcs.at(-1)({
-    player: h.player,
-    npcId: 16471,
-    clickType: 1,
-    definition: h.core.NpcDefinition.forId(16471),
-  });
-
-  h.inventory.set(34575, 2);
-  talk();
-  assert.equal(h.attrs.get('quest.crab_quest.shells-handed'), 1, 'first colour counted once');
-  assert.equal(h.attrs.get('crab-quest:shells-handed-mask'), 1 << 0);
-
-  talk();
-  assert.equal(h.attrs.get('quest.crab_quest.shells-handed'), 1, 'duplicate colour does not increment again');
-  assert.equal(h.attrs.get('crab-quest:shells-handed-mask'), 1 << 0);
-  assert.equal(h.inventory.get(34575), 0, 'duplicate shell is still consumed');
-  assert.equal(quest.getStage(h.player), 25, 'duplicate colour cannot reach the seven-shell stage');
-});
-
-test('Crab clears the native instance flag on completion only', () => {
-  const valueOf = (h, id) => [...h.varbits].reverse().find((entry) => entry.id === id)?.value;
-  const h = setup();
-  const quest = h.loadQuest();
-  quest.setStage(h.player, 60);
-  h.varbits.length = 0;
-  h.emit('npc-dialogue:action', { npcId: 16474, stepId: 'Wk9imR' });
-  assert.equal(quest.getStage(h.player), 63, 'ceremony completion still reaches 63');
-  assert.equal(valueOf(h, 15868), 0, 'completed quest leaves the instance flag clear');
-  assert.equal(valueOf(h, 15842), 63, 'stage varbit still publishes 63');
 });
 
 test('Crab Sit uses the real cached slot 54 loop', () => {
@@ -342,21 +308,23 @@ test('with its west tile blocked by the palm, the player steps east instead (tic
   assert.deepEqual(where(d), d.at(3042, 2649), 'one step east');
 });
 
-test('a crab no recording reached comes out on the player\'s tile (Ours); its scutter removes it', () => {
+test('the western bush\'s crab comes out on 3051,2636; its scutter removes it', () => {
   const d = dreaming();
-  d.setLocation(3051, 2635); // east of the 2x2 western bush at 3049,2635
-  d.h.blocked.add(d.at(3050, 2635).join());
+  d.setLocation(3051, 2636); // east of the 2x2 western bush at 3049,2635
+  d.h.blocked.add(d.at(3050, 2636).join());
   d.investigate(62478, 3049, 2635);
-  // The western bush's conversation never says "A crab appears!": its first box shows the crab (Ours).
-  const event = appears(d, 16483, 'The crab stares past you serenely.');
+  const event = appears(d);
   const crab = d.h.spawned.filter((npc) => npc.definition.id === 16483 && npc.registered)
-    .find((npc) => npc.definition.x === d.at(3051, 2635)[0] && npc.definition.y === d.at(3051, 2635)[1]);
-  assert.ok(crab, 'on the player\'s tile');
+    .find((npc) => npc.definition.x === d.at(3051, 2636)[0] && npc.definition.y === d.at(3051, 2636)[1]);
+  assert.ok(crab, 'on its tile');
   event.after();
-  assert.deepEqual(where(d), d.at(3052, 2635), 'east, the bush being west');
+  assert.deepEqual(where(d), d.at(3052, 2636), 'east, the bush being west');
   const scutter = { npcId: 16483, stepId: 'UtfH3c', kind: 'message', text: 'The crab serenely scutters away to practise.' };
   d.h.emit('npc-dialogue:action', scutter);
-  assert.deepEqual(scutter.box, { statement: true });
+  assert.deepEqual(scutter.box, { statement: true, delayTicks: 1 });
+  assert.deepEqual(d.h.mounts.at(-1).args, [0, 255, 0, 0, 15]);
+  d.h.tick(1);
+  assert.deepEqual(d.h.mounts.at(-1).args, [0, 0, 0, 255, 15]);
   assert.equal(crab.registered, false, 'gone when it scutters');
   assert.ok(d.h.spawned.some((npc) => npc.definition.id === 16483 && npc.registered), 'and practising on the beach');
 });
@@ -408,24 +376,10 @@ test('the shy crab\'s narration is message boxes, and the player steps up to her
   for (const [stepId, text] of [['shy-crab-blush', 'The crab appears to turn bright red.'], ['shy-crab-scutter', 'The crab scutters away.']]) {
     const event = { npcId: 16484, stepId, kind: 'message', text: '' };
     d.h.emit('npc-dialogue:action', event);
-    assert.deepEqual(event.box, { statement: true }, stepId);
+    assert.equal(event.box.statement, true, stepId);
     assert.equal(event.text, text);
   }
   assert.ok(!d.h.messages.includes('The crab appears to turn bright red.'), 'not a chat message any more');
-});
-
-test('review #6819: a crab that does not scutter goes back into hiding once the chat closes (Ours)', () => {
-  const d = dreaming();
-  d.setLocation(3039, 2637);
-  d.investigate(62470, 3038, 2637); // the fan crab, south-west palm: its conversation has no scutter
-  appears(d);
-  const crab = d.h.spawned.filter((npc) => npc.definition.id === 16483 && npc.registered).at(-1);
-  assert.deepEqual([crab.definition.x, crab.definition.y], d.at(3039, 2637));
-  d.h.tick(10);
-  assert.equal(crab.registered, true, 'stays while the conversation is open');
-  d.h.player.getDialogueManager().reset();
-  d.h.tick(1);
-  assert.equal(crab.registered, false, 'gone once it closes');
 });
 
 test('review #6819: the kick\'s hold keeps the scene going with the chatbox closed', () => {

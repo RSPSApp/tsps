@@ -25,6 +25,7 @@
  */
 
 const Shared = require("./Shared.Mimic");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 const RewardScreen = require("../../treasuretrails/CasketRewardScreen.plugin");
 const Lair = require("./Lair.Mimic");
 const State = require("./State.Mimic");
@@ -164,6 +165,8 @@ function onDropsGenerated(event) {
   if (!session) return;
   if (session.owner && player !== session.owner && player.getAsPlayer?.() !== session.owner) return;
   event.handled = true;
+  // The casket pays, not the floor; a Deadman sigil the kill rolled (Drops.Sigils.js) lies by the Mimic, as a Slayer key does.
+  if (Array.isArray(event.drops)) leaveOnFloor(pluginApi, event, npc.getPrivateArea?.() ?? undefined);
   Shared.markDefeated(player, session.casketId);
 }
 

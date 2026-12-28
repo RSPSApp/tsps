@@ -111,7 +111,7 @@ test('the client result is tapped without changing what the browser receives',as
 function scenePlayer(overrides={}) {
  const at={x:3206,y:3214,z:0,...overrides};
  return {
-  getLocation:()=>({getX:()=>at.x,getY:()=>at.y,getZ:()=>at.z}),getIndex:()=>7,getUsername:()=>'Fixture',
+  getLocation:()=>({getX:()=>at.x,getY:()=>at.y,getZ:()=>at.z}),getIndex:()=>7,getUsername:()=>'Fixture',getWeightKg:()=>12,
   getInventory:()=>({getItems:()=>[{getId:()=>1933,getAmount:()=>1}]}),getEquipment:()=>({getItems:()=>[]}),
   getFrameUpdater:()=>({interfaceTextMap:new Map([[65536,{currentState:'Hello'}]])}),
  };
@@ -139,6 +139,13 @@ test('the snapshot uses the client scene base and the bridge field names',()=>{
  assert.deepEqual(snapshot.skills,{HITPOINTS:{real:10,boosted:10,xp:1154}});
  assert.equal(snapshot.instanceTemplateChunks,undefined);
  assert.equal(snapshot.hintArrowNpcIndex,-1);
+ assert.equal(snapshot.weight,12);
+});
+
+test('a multi-NPC keeps its type id and gives the shown form as its composition',()=>{
+ const shown={...scene(),npcs:[{...scene().npcs[0],shownId:4626}]};
+ const [npc]=collectQuestHelperSnapshot(sceneDeps(()=>shown),scenePlayer()).npcs;
+ assert.deepEqual([npc.id,npc.transformedId],[2,4626]);
 });
 
 test('the scene base always contains the player tile',()=>{
@@ -165,6 +172,16 @@ test('every mapped widget survives the bridge protocol shape',()=>{
  const noUpdater=scenePlayer();
  noUpdater.getFrameUpdater=undefined;
  assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),noUpdater).widgets,[]);
+});
+
+test('an open puzzle screen shows the text, models and titles the cache gives it',()=>{
+ const looks={471:[[1,{x:0,y:-2,parent:0,text:'Balloon Controls'}]],588:[[1,{x:251,y:128,parent:null,model:27214}]],739:[[2,{x:0,y:0,parent:1,title:'Select Your Goblin'}]]};
+ const deps={...sceneDeps(()=>({npcs:[],objects:[],groundItems:[]})),interfaceLooks:group=>new Map(looks[group])};
+ const open=(...groups)=>{const player=scenePlayer();player.getPacketSender=()=>({getOpenSubInterfaces:()=>groups.map(groupId=>({groupId}))});player.getFrameUpdater=undefined;return collectQuestHelperSnapshot(deps,player).widgets;};
+ assert.deepEqual(open(),[]);
+ assert.deepEqual(open(470,471).map(widget=>[widget.id,widget.text]),[[471<<16|1,'Balloon Controls']],'470 is no puzzle');
+ assert.equal(open(588)[0].modelId,27214);
+ assert.deepEqual(open(739)[0].dynamicChildren,[{id:739<<16|2,index:1,text:'Select Your Goblin'}]);
 });
 
 test('an open text-less modal lists its root component (Dwarf Cannon repair, 409:0)',()=>{
@@ -266,11 +283,12 @@ test('describe carries the contract and flags a disagreement',async()=>{
  assert.equal(lying.describe(f.player,'cooks_assistant').contract.agrees,false,'wire complete but stage 1');
 });
 
-const {classify,fillRequested}=require('../plugins/quests/questhelper/Requests.QuestHelper');
+const {classify,fillRequested,locDefinition}=require('../plugins/quests/questhelper/Requests.QuestHelper');
 
 test('requested state is split into what the server can answer and what it cannot',()=>{
  assert.deepEqual(classify([{kind:'varbit',id:1788},{kind:'varbitDefinition',id:1788},{kind:'geometry',id:0},{kind:'itemDefinitions',id:5}]).varbits,[1788]);
- assert.deepEqual(classify([{kind:'geometry',id:0},{kind:'objectDefinitions',id:7}]).unsupported,[{kind:'geometry',id:0},{kind:'objectDefinitions',id:7}]);
+ assert.deepEqual(classify([{kind:'geometry',id:0},{kind:'objectDefinitions',id:7}]).unsupported,[{kind:'geometry',id:0}]);
+ assert.deepEqual(classify([{kind:'objectDefinitions',id:7},{kind:'objectDefinitions.impostorIds',id:3},{kind:'objectDefinitions',id:7}]).objects,[3,7],'a loc definition is answerable, a missing field of one too');
  assert.deepEqual(classify([{kind:'varbit',id:-1},{kind:'varbit',id:'x'},null]).varbits,[]);
  assert.equal(classify(undefined).varbits.length,0);
 });
@@ -284,6 +302,56 @@ test('a requested varbit is filled with its cache definition and packs into its 
  assert.deepEqual(filled.unsupported,[{kind:'geometry',id:0}]);
  assert.equal(fillRequested({varbits:{}}, [{kind:'varbit',id:9999}], {varbit:()=>0,definition:()=>null}),null,'no definition, no guess');
  assert.equal(fillRequested({varbits:{}}, [{kind:'geometry',id:0}], {varbit:()=>0,definition:()=>null}),null);
+});
+
+test('a requested loc definition is filled from the cache, and none is guessed',()=>{
+ // Live 2026-12-22, A Ruff Situation stage 25: "Snapshot requires 165 known cache definitions" on every
+ // headless call, so every bot past the stray dog stood still with "Quest Helper shows no step".
+ const read={varbit:()=>Number.NaN,definition:()=>null,objectDefinition:id=>id===7?{id:7,name:'Crate',actions:['Search',null,null,null,null]}:null};
+ const filled=fillRequested({objectDefinitions:{1:{id:1,name:'Kept'}}},[{kind:'objectDefinitions',id:7},{kind:'objectDefinitions',id:8}],read);
+ assert.deepEqual(filled.snapshot.objectDefinitions,{1:{id:1,name:'Kept'},7:{id:7,name:'Crate',actions:['Search',null,null,null,null]}});
+ assert.deepEqual(filled.objectIds,[7]);
+ assert.deepEqual(filled.ids,[]);
+ assert.equal(fillRequested({},[{kind:'objectDefinitions',id:8}],read),null,'no definition, no guess');
+ assert.equal(fillRequested({},[{kind:'objectDefinitions',id:7}],{varbit:()=>0,definition:()=>null}),null,'a server without a loc reader answers nothing');
+});
+
+test('a loc definition carries the bridge field names and its multi-loc resolved for the player',()=>{
+ const locs={
+  10:{name:'Door',actions:['Open',null,null,null,null],sizeX:1,sizeY:1,mapSceneId:-1,mapFunctionId:-1,transforms:[11,12,-1],transformVarbit:500,transformVarp:-1},
+  11:{name:'Open door',actions:['Close'],sizeX:1,sizeY:2,mapSceneId:3,mapFunctionId:-1,transformVarbit:-1,transformVarp:-1},
+  12:{name:'Broken door',actions:[],sizeX:1,sizeY:1,mapSceneId:-1,mapFunctionId:-1,transformVarbit:-1,transformVarp:-1},
+ };
+ const getObject=id=>{if(!locs[id])throw new Error('no loc '+id);return locs[id];};
+ const at=value=>({varbit:id=>id===500?value:0,varp:()=>0});
+ const door=locDefinition(getObject,10,at(0));
+ assert.deepEqual(door.impostorIds,[11,12,-1]);
+ assert.equal(door.name,'Door');
+ assert.deepEqual(door.actions,['Open',null,null,null,null]);
+ assert.equal(door.impostor.name,'Open door','varbit 0 picks the first transform');
+ assert.deepEqual(door.impostor.actions,['Close',null,null,null,null],'five slots, as the client holds them');
+ assert.equal(door.impostor.impostorIds,null);
+ assert.equal(locDefinition(getObject,10,at(1)).impostor.name,'Broken door');
+ assert.equal(locDefinition(getObject,10,at(2)).impostor,null,'out of range falls to the last transform, here none');
+ assert.equal(locDefinition(getObject,99,at(0)),null,'no loc, no guess');
+});
+
+test('a headless call answers loc definitions and remembers them for the next call',async()=>{
+ const f=fixture();
+ f.bridge.evaluate=async request=>{
+  f.calls.push(request);
+  const missing=[7,9].filter(id=>!request.snapshot.objectDefinitions?.[id]);
+  return missing.length?{status:'unavailable',activeStep:null,requests:missing.map(id=>({kind:'objectDefinitions',id}))}:bridgeResult(request);
+ };
+ const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],bridge:f.bridge,send:()=>{},
+  fillRequests:(_p,requests,snapshot)=>fillRequested(snapshot,requests,{varbit:()=>0,definition:()=>null,objectDefinition:id=>({id,name:'Loc '+id})})});
+ const result=await runtime.evaluateHeadless(f.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{}}});
+ assert.equal(f.calls.length,2,'asked once, answered, asked again');
+ assert.equal(result.activeStep.id,'step-1');
+ assert.equal(result.requestsUnresolved,undefined);
+ const before=f.calls.length;
+ await runtime.evaluateHeadless(f.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{}}});
+ assert.equal(f.calls.length,before+1,'the next call carries them from the start');
 });
 
 test('a headless call answers MISSING_STATE and evaluates again',async()=>{

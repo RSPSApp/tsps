@@ -12,24 +12,44 @@
  */
 
 const Cave = require("./Cave.TearsOfGuthix");
+const Talk = require("../../quests/tearsofguthix/Talk.TearsOfGuthix");
 
 const JUNA_LOC_NAME = "<col=ffff00>Juna</col>";
 const QUEST_COMPLETE_VARBIT = 451;
 const QUEST_COMPLETE = 2;
 /**
  * tog_juna_stories. Live sets it 0 -> 1 when Juna's first introduction ends ("Then you can drink of
- * the power of balance ...", rsprox local 1001964 tick 19407, 1002071 tick 5719), and every
- * recorded login after the quest sends 1 or 2. Ours: the count of her own stories she has told
- * rides on it, never below 1 once she has introduced herself.
+ * the power of balance ...", rsprox local 1001964 tick 19407, 1002071 tick 5719), and 1 -> 3 as her story of the
+ * light creatures begins (effb0007 t20358). Every recorded login after the quest sends 1 or 2. Inferred: it is one
+ * more than the last of her stories heard, in the order the Wiki gives them (the Tears, the light creatures, the
+ * cave goblins), so 2 and 4 are ours.
  */
 const STORIES_VARBIT = 452;
+/** How many of them the player has heard, 0-3. */
 const STORIES_ATTRIBUTE = "tears-of-guthix:stories";
+const LIGHT_CREATURES_TOLD = 2;
+const GOBLINS_TOLD = 3;
+const LIGHT_CREATURES_LINE = "I will tell you the story of the light-creatures.";
 /** Juna has introduced herself, so her opening menu shows (the first Talk-to goes straight to "A story?"). */
 const INTRO_ATTRIBUTE = "tears-of-guthix:heard-intro";
-const REMINDERS_ATTRIBUTE = "tears-of-guthix:reminders";
+/**
+ * Reminders are on until she is told to stop: a first visit straight after the quest is already offered
+ * "I don't want any messages ..." (133b499a t18, 303ae327 t21, both under a minute after 100229f7 and 97d9f5be).
+ */
+const REMINDERS_OFF_ATTRIBUTE = "tears-of-guthix:reminders-off";
 const LAST_REMINDER_ATTRIBUTE = "tears-of-guthix:last-reminder";
 /** Set while a conversation came from right-click "Story" rather than Talk-to. */
 const VIA_STORY_ATTRIBUTE = "tears-of-guthix:via-story";
+
+/**
+ * tog_snake_sleep and tog_snake_ready. A player talking to her wakes her (133b499a t14, 100229f7 t378); she sleeps again
+ * once nobody is near her or in her cave (Wiki, Juna: Trivia; 162a4e1e t19477-19479, 55eb9510 t5756-5758, 100229f7
+ * t441-443, 97d9f5be t553-555, e03768d8 t13127-13129). Those five players walk from 3 tiles away, where she stays
+ * awake, to 5, and she sleeps the tick after; 4 is ours.
+ */
+const JUNA_SLEEP = 2056;
+const JUNA_READY = 2057;
+const NEAR_JUNA_TILES = 4;
 
 const COOLDOWN_DAYS = 7;
 const XP_SINCE_LAST_VISIT = 100000;
@@ -59,6 +79,7 @@ const REMINDERS_OFF_OPTION = "I don't want any messages reminding me to return h
 
 let api;
 let junaNpcId;
+let awake = false;
 
 const sender = (player) => player.getPacketSender();
 const isJuna = (event) => event.npcId === junaNpcId;
@@ -66,11 +87,13 @@ const stories = (player) => Number(player.getAttribute(STORIES_ATTRIBUTE)) || 0;
 /** A save from before the flag existed that has started the quest has met her too. */
 const introHeard = (player) => player.getAttribute(INTRO_ATTRIBUTE) === true ||
   require("../../quests/QuestRuntime").getRegisteredQuests().some((quest) => quest.key === "tears_of_guthix" && quest.isStarted(player));
-const storiesVarbit = (player) => Math.max(stories(player), introHeard(player) ? 1 : 0);
+const storiesVarbit = (player) => (introHeard(player) ? stories(player) + 1 : 0);
 
 function questDone(player) {
   return sender(player).getVarbit(QUEST_COMPLETE_VARBIT) >= QUEST_COMPLETE;
 }
+
+const remindersOn = (player) => player.getAttribute(REMINDERS_OFF_ATTRIBUTE) !== true;
 
 /** What Juna weighs: days to wait and XP still due since the last visit. */
 function eligibility(player) {
@@ -121,7 +144,7 @@ function answerProse(player, text) {
   if (/tell them a story once before/.test(text)) return told === 1;
   if (/tell them a new story twice before/.test(text)) return told === 2;
   if (/tell them a new story thrice before/.test(text)) return told >= 3;
-  const reminders = player.getAttribute(REMINDERS_ATTRIBUTE) === true;
+  const reminders = remindersOn(player);
   if (/turned off the weekly reminders/.test(text)) return !reminders;
   if (/turned on the weekly reminders/.test(text)) return reminders;
   return null;
@@ -140,12 +163,19 @@ function markIntroHeard(player) {
   sender(player).sendVarbit(STORIES_VARBIT, storiesVarbit(player));
 }
 
-function onChoice({ npcId, player, option }) {
-  if (npcId !== junaNpcId) return;
+/** Her story of the light creatures is heard, in the quest or after it, as the player continues past its first line. */
+function markLightCreaturesHeard(player) {
+  if (stories(player) < LIGHT_CREATURES_TOLD) setStories(player, LIGHT_CREATURES_TOLD);
+}
+
+function onChoice(event) {
+  if (!isJuna(event) || Talk.endsAt(event)) return;
+  const { player, option, playing } = event;
   if (option === OKAY_OPTION) player.setAttribute(VIA_STORY_ATTRIBUTE, false);
-  else if (option === NEW_STORY_OPTION) setStories(player, Math.min(3, stories(player) + 1));
-  else if (option === REMINDERS_ON_OPTION) player.setAttribute(REMINDERS_ATTRIBUTE, true);
-  else if (option === REMINDERS_OFF_OPTION) player.setAttribute(REMINDERS_ATTRIBUTE, false);
+  // Before the quest the same words get "I have already told you my story"; the light creatures count from their own line.
+  else if (option === NEW_STORY_OPTION && playing?.page !== Talk.QUEST_PAGE && stories(player) >= LIGHT_CREATURES_TOLD) setStories(player, GOBLINS_TOLD);
+  else if (option === REMINDERS_ON_OPTION) player.setAttribute(REMINDERS_OFF_ATTRIBUTE, false);
+  else if (option === REMINDERS_OFF_OPTION) player.setAttribute(REMINDERS_OFF_ATTRIBUTE, true);
 }
 
 function onConditionChosen({ npcId, player, stepId }) {
@@ -153,7 +183,7 @@ function onConditionChosen({ npcId, player, stepId }) {
 }
 
 function onAction(event) {
-  if (!isJuna(event)) return;
+  if (!isJuna(event) || Talk.endsAt(event)) return;
   const { player, stepId } = event;
   if (stepId === STEP.ENTER) {
     event.handled = true;
@@ -187,6 +217,32 @@ function fillLine(request) {
   request.text = request.text.replace("[tomorrow/in [amount] days]", daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`);
 }
 
+// --- Awake and asleep
+
+function anyoneNearJuna() {
+  for (const player of api.core.World.getPlayers()) {
+    if (player && player.getPrivateArea() === null && Cave.distanceToJuna(player) <= NEAR_JUNA_TILES) return true;
+  }
+  return false;
+}
+
+/** A player talks to Juna: she wakes, until nobody is about. The quest calls this with the minigame plugin off too. */
+function wake() {
+  if (!api || awake) return;
+  awake = true;
+  Cave.animateJuna(JUNA_READY);
+  const { Task, TaskManager } = api.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1); }
+    execute() {
+      if (Cave.isOccupied() || anyoneNearJuna()) return;
+      this.stop();
+      awake = false;
+      Cave.animateJuna(JUNA_SLEEP);
+    }
+  })());
+}
+
 // --- Right-click Story
 
 /** The verdict half of "Okay...": every condition after the stories are told. */
@@ -197,6 +253,7 @@ function verdictSteps(steps) {
 }
 
 function tellStory({ player }) {
+  wake();
   if (Cave.isPlaying(player)) {
     api.emitCustomEvent("npc-dialogue:start", { player, npcId: junaNpcId, variant: STORY_IN_CAVE });
     return;
@@ -207,11 +264,12 @@ function tellStory({ player }) {
 
 function login({ player }) {
   if (storiesVarbit(player) > 0) sender(player).sendVarbit(STORIES_VARBIT, storiesVarbit(player));
-  if (!questDone(player) || player.getAttribute(REMINDERS_ATTRIBUTE) !== true ||
+  if (!questDone(player) || !remindersOn(player) ||
     player.getAttribute(LAST_REMINDER_ATTRIBUTE) === Cave.today()) return;
   const { daysLeft, adventures } = eligibility(player);
   if (daysLeft > 0 || !adventures) return;
-  player.sendMessage("You are eligible to drink from the Tears of Guthix.");
+  // Red, on a day's first login only (609f0313 t0 and not 133b499a t0 minutes later; d6035f9f t0 and not 303ae327 t0).
+  player.sendMessage(api.core.resolveChatHighlights("@mes_hl_red@You are eligible to drink from the Tears of Guthix.</col>"));
   player.setAttribute(LAST_REMINDER_ATTRIBUTE, Cave.today());
 }
 
@@ -230,7 +288,7 @@ module.exports = function registerJuna(pluginApi) {
   junaNpcId = api.core.NpcIdentifiers.JUNA;
   api.persistAttribute(STORIES_ATTRIBUTE, 0);
   api.persistAttribute(INTRO_ATTRIBUTE, false);
-  api.persistAttribute(REMINDERS_ATTRIBUTE, false);
+  api.persistAttribute(REMINDERS_OFF_ATTRIBUTE, false);
   api.persistAttribute(LAST_REMINDER_ATTRIBUTE);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -246,4 +304,7 @@ module.exports = function registerJuna(pluginApi) {
 module.exports.INTRO_ATTRIBUTE = INTRO_ATTRIBUTE;
 module.exports.introHeard = introHeard;
 module.exports.markIntroHeard = markIntroHeard;
+module.exports.markLightCreaturesHeard = markLightCreaturesHeard;
+module.exports.LIGHT_CREATURES_LINE = LIGHT_CREATURES_LINE;
+module.exports.wake = wake;
 module.exports._test = { eligibility, answerCondition, verdictSteps, setApi: (value) => { api = value; junaNpcId = value.core.NpcIdentifiers.JUNA; } };

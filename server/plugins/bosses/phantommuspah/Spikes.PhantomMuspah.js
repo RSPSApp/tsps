@@ -26,6 +26,7 @@
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Common = require("./Common.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 
 const LOC_SHAPE = 10;
 const CARDINAL = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -252,6 +253,7 @@ class SpikeField {
       this.stuckKnock = this.fight.tick;
     }
     const dealt = Hits.damage(player, Common.randomInt(knock.minDamage, knock.maxDamage));
+    if (dealt > 0) Achievements.avoidable(this.fight, "spike");
     this.fight.spikeHealed(Math.floor(dealt * knock.heal));
   }
 

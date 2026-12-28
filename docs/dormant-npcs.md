@@ -3,7 +3,7 @@
 `server/plugins/npcs/DormantNpcs.plugin.js`, with data in `server/data/definitions/dormant-npcs.json`: NPCs that lie dormant until woken, rise as their awake form, fight, and sink back after resting. Each family in the data has its dormant and awake ids, its rise and sink animations (with their lengths in ticks), and what wakes it:
 - `approach`: the disguised crabs below, woken by a player stepping next to them;
 - `attacked`: wyrms and wyrmlings, superior Shadow Wyrms included, woken when a player attacks them; they never attack while dormant ([wyrms.md](wyrms.md));
-- `picked`: Zanaris' zygomites, woken when a player picks their Fungi (below).
+- `picked`: Zanaris' zygomites and the Ancient Zygomites, woken when a player picks their Fungi (below).
 
 Anything still rising can't attack (a `canAttack` check). Before this, the plugin only handled crabs (`DisguisedCrabs`); the persisted rock-crab kill count keeps its old name, `disguised-crabs:rock-crab-kills`.
 
@@ -95,11 +95,47 @@ Picking needs no Slayer level: the capture's player had under 57 Slayer and stil
 - a second cap picked before the first zygomite's opening hit isn't refused ("in combat" starts with the fight), so both rise;
 - out of combat, a zygomite rests like the other families (20 ticks), walks home, and turns back into its cap with no animation, its fight's damage forgotten. The recording only shows the start: after the player ran off, the zygomite chased them for 3 ticks, stood still for 6, then took two steps (one of them away from its tile) before leaving view. It never shows one turning back. One left on 0 hitpoints without fungicide (Finishers keeps it alive) does the same, healed, and its last-legs line is said again in its next fight (`dormant-npcs:slept`).
 
-**Captured but not modelled yet:** the zygomite's combat itself. In the capture it attacks with `zygomite_attack` (3326) both ways:
-- melee, with sound `unarmed_punch` (2566);
-- ranged, with the spore projectile `slayer_zygomite_spores_spotanim` (576; start 35, end 40-45, heights 92 to 124) and sounds `zygo_spore_cast_and_fire` (1965) and `zygo_spore_impact` (1966, delay 40-45).
+### Their attacks
 
-Fossil Island's Ancient Fungi (471 to 7797) work the same way, but have only Leagues captures, so they aren't in the data yet.
+`server/plugins/npcs/Zygomites.plugin.js`, data in `server/plugins/npcs/data/zygomites.json`; the Ancient Zygomites' too. From 431 attacks on
+a player beside them in three rsprox.com recordings, all revision 243 on normal worlds:
+
+| Recording | Zygomites | Ticks | Blows | Spores |
+| --- | --- | --- | --- | --- |
+| [0f640796](https://rsprox.com/recordings/0f6407961d144893b71c463a2e93497a/?from=6430&to=6440#t6434) | level 86 | 6434-7228 | 82 | 83 |
+| [e03768d8](https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=5925&to=5935#t5931) | level 86 | 5931-6721 | 87 | 63 |
+| [72d0bbd4](https://rsprox.com/recordings/72d0bbd4ec4a45cb8606077c22ea3690/?from=6950&to=6960#t6954) | level 74 | 6954-7540 | 66 | 50 |
+
+That is 235 blows and 196 spores. The Wiki's Zygomite page says "mostly" headbutts and "occasionally" spores; live recordings come first
+here, so it is half and half.
+
+| | Blow | Spores |
+| --- | --- | --- |
+| When | beside the player, about half the attacks | beside the player, and from further away |
+| Animation | `zygomite_attack` 3326 | the same |
+| Sounds | `unarmed_punch` 2566 | `zygo_spore_cast_and_fire` 1965; `zygo_spore_impact` 1966 as they land, only if they get through |
+| Projectile | none | `slayer_zygomite_spores_spotanim` 576: start 35, end 35 + 5 a tile, heights 92 to 124, progress 64 |
+| Hit | the same tick | the next tick, or the one after from five tiles away, counted from its south-west tile |
+| Prayer (Wiki) | Protect from Melee | Protect from Missiles |
+| Max hit (Wiki): level 74 / 86 / Ancient | 7 / 8 / 9 | 6 / 10 / 10 |
+
+Both roll against Magic defence (Wiki: Magical melee, Magical ranged), and there are four ticks from one attack to the next. An Ancient
+Zygomite shooting from four tiles away shows the flight's length and that its hit too is on the next tick
+([f3b3009c](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=20640&to=20645#t20642), a normal world); its shot reaches five tiles (Wiki).
+
+**Ours:** the Zanaris zygomites' spores reach as far as the Ancient ones'. In rsprox 86 (a Leagues V world) the Ancient Zygomites don't
+animate as they shoot; in the revision 242 recording above one does, and here they all do.
+
+## Ancient Zygomites (Fossil Island and the Stalker Den)
+
+Both places spawn only the caps, 471, which show "Ancient Fungi" (8690) with Pick and stand still: 27 in Fossil Island's Mushroom Forest and nine in the Stalker Den. The Wiki's Ancient Zygomite page says they first appear as fungi in both. A cap turns into the zygomite (7797, level 109) in place.
+
+**Picking** is from Leagues V recordings (rsprox 86, 572 and 1844, rev 227; eight picks on Fossil Island): no normal-world recording shows one. A normal-world recording (3040, rev 231) does show the pair, 471 transformed to 7797 and fighting. Tick 0 is the player's arrival next to the cap:
+1. Tick 1: the player plays 3335 with sound 2581, as at Zanaris.
+2. Tick 2: the cap, still a cap, plays `zygomite_fade_out` (3329) with spotanim `slayer_ancient_zygomite_jump_out_spotanim_large` (1391) and sound `zygo_grow` (1963): `capRise` in the data.
+3. Tick 4: it transforms into the zygomite, facing the picker, with no animation of its own and its options on. It attacks on that same tick in four of the eight picks (`revealTicks` 0).
+
+**Ours:** the refusal while fighting and the rest rules are Zanaris'. No recording shows a cap picked during a fight, or an unkilled Ancient Zygomite turning back.
 
 ## Aggression tolerance (core)
 

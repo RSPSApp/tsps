@@ -17,6 +17,7 @@
  * The refusals for a missing 99 and the raft's making have no capture.
  */
 const Capes = require("./Common.SkillCapes");
+const { died } = require("../../world/Landing");
 
 const OBSTACLE_TICKS = 2;
 const STUMP_TICKS = 10;
@@ -123,8 +124,10 @@ function cross(player, to, moveTicks, onArrival) {
   movement.setBlockMovement(true).reset();
   fade(player, true);
   Capes.later(player, moveTicks, () => {
-    player.moveTo(new Capes.core.Location(...to));
-    onArrival();
+    if (!died(player)) {
+      player.moveTo(new Capes.core.Location(...to));
+      onArrival();
+    }
     fade(player, false);
     movement.setBlockMovement(false);
     Capes.later(player, 2, () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));

@@ -1,12 +1,18 @@
 {
-  "$comment": "Untradeable quest rewards with combat stats, bought from an NPC, that a PvP death turns into coins for the killer. item: the ItemIdentifiers name of the wearable item (the broken barrelchest anchor and other copies with the same name are not listed); coins: the amount the killer gets.",
+  "$comment": "Untradeable items that a PvP death turns into coins for the killer. item: the ItemIdentifiers name of the wearable item (the broken barrelchest anchor and other copies with the same name are not listed); coins: the amount the killer gets; wildernessLevel: only from this Wilderness level on (any PvP death when left out).",
   "source": [
     "https://oldschool.runescape.wiki/w/Items_Kept_on_Death",
     "https://oldschool.runescape.wiki/w/Barrows_gloves",
-    "https://oldschool.runescape.wiki/w/Barrelchest_anchor"
+    "https://oldschool.runescape.wiki/w/Barrelchest_anchor",
+    "https://oldschool.runescape.wiki/w/Infernal_axe?oldid=15372562",
+    "https://oldschool.runescape.wiki/w/Infernal_harpoon?oldid=15372684"
   ],
   "items": [
     { "item": "BARROWS_GLOVES", "coins": 78000 },
-    { "item": "BARRELCHEST_ANCHOR", "coins": 230000 }
+    { "item": "BARRELCHEST_ANCHOR", "coins": 230000 },
+    { "item": "INFERNAL_AXE", "coins": 11976, "wildernessLevel": 20 },
+    { "item": "INFERNAL_AXE_UNCHARGED_", "coins": 11976, "wildernessLevel": 20 },
+    { "item": "INFERNAL_HARPOON", "coins": 11000, "wildernessLevel": 20 },
+    { "item": "INFERNAL_HARPOON_UNCHARGED_", "coins": 11000, "wildernessLevel": 20 }
   ]
 }

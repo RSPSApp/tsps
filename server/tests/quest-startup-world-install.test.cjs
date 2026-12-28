@@ -17,8 +17,9 @@ const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager
 
 const WORLD_INSTALLER_QUESTS = [
   'AKingdomDivided', 'CurseOfArrav', 'DesertTreasureI',
-  'EnakhrasLament', 'GrimTales', 'Pandemonium', 'SwanSong',
+  'GrimTales', 'Pandemonium',
 ];
+// SwanSong installs no world object: the colony's press, firebox, walls and fishing spot are the cache map's own.
 // BeneathCursedSands installs no world object: the camp, the ruins, Nardah's river and the necropolis entry are the
 // cache map's own multilocs on bcs and bcs_excavation_status, and the tomb's extra locs are placed in each copy.
 // PryingTimes installs no world object since #7518: its grog crate is sea charting's drink crate (59283, placed by
@@ -34,6 +35,8 @@ const WORLD_INSTALLER_QUESTS = [
 // DeathToTheDorgeshuun installs no world object: its startup hook only spawns the mill's workers.
 // DefenderOfVarrock installs no world object: the Sacred Forge (41411), the invaded library's scrolls (50118) and
 // census (50116) and the base's locked door (50152) are all cache map locs, which the recording uses.
+// EnakhrasLament installs no world object: the temple's and the quarry's scenery is the cache map's own multilocs and
+// multi NPCs, driven per player by the quest's varbits.
 // InAidOfTheMyreque installs no world object: Burgh de Rott's repairable scenery is the cache map's own multilocs, driven
 // per player by the quest's varbits, as live sends them.
 
@@ -92,7 +95,8 @@ test('PryingTimes places no crate over sea charting\'s Pry-open drink crate (#75
 test('EyesOfGlouphrie uses the cache map machine and exchanger instead of startup objects', () => {
   const { api, hooks } = capturingApi();
   assert.equal(countRegistrations(() => require('../plugins/quests/quests/EyesOfGlouphrie.Quest')(api)), 0);
-  assert.equal(hooks.onServerStartup?.length ?? 0, 0, 'no startup hook is left to add duplicate locs');
+  assert.deepEqual((hooks.onServerStartup ?? []).map((hook) => hook.name), ['inheritCombat'],
+    'the one startup hook gives the creatures their combat fields: none is left to add duplicate locs');
 
   const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
   const { Location } = require('../dist/game/model/Location');

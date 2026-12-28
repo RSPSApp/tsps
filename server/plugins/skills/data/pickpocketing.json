@@ -75,6 +75,7 @@
       "first": [
         {"clue": "easy", "rate": "1/50"}
       ],
+      "duringQuest": {"key": "death_to_the_dorgeshuun", "rate": "1/5", "ids": [4310, 4304, 4308, 4302, 4306, 4300, 4298]},
       "table": [
         {"id": 4310, "name": "Ham boots", "amount": 1, "rate": "1/102", "steal": "You steal some HAM boots."},
         {"id": 4304, "name": "Ham cloak", "amount": 1, "rate": "1/102", "steal": "You steal a HAM cloak."},
@@ -137,12 +138,12 @@
       "petBase": 257211,
       "lootQuest": {"key": "the_dig_site", "name": "The Dig Site"},
       "table": [
-        {"id": 995, "name": "Coins", "amount": 10, "rate": "1/11", "rateAfterQuest": "4/11"},
+        {"id": 995, "name": "Coins", "amount": 10, "rate": "1/11", "rateAfterQuest": "4/11", "steal": "You steal some money."},
         {"id": 670, "name": "Specimen brush", "amount": 1, "rate": "3/11", "steal": "You find a specimen brush."},
         {"id": 954, "name": "Rope", "amount": 1, "rate": "1/11", "steal": "You steal some rope."},
         {"id": 1925, "name": "Bucket", "amount": 1, "rate": "1/11", "steal": "You steal a bucket."},
-        {"id": 1059, "name": "Leather gloves", "amount": 1, "rate": "1/11"},
-        {"id": 952, "name": "Spade", "amount": 1, "rate": "1/11"},
+        {"id": 1059, "name": "Leather gloves", "amount": 1, "rate": "1/11", "steal": "You steal a pair of leather gloves."},
+        {"id": 952, "name": "Spade", "amount": 1, "rate": "1/11", "steal": "You steal a spade."},
         {"id": 671, "name": "Animal skull", "amount": 1, "rate": "3/11", "rateAfterQuest": "0"}
       ],
       "petBaseFrom": "warrior"

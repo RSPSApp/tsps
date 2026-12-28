@@ -22,7 +22,8 @@ before(async () => {
 });
 
 function eventApi(events) {
-  return { emitCustomEvent: (name, payload) => events.push([name, payload]) };
+  // What was reported: the question which game mode they play isn't.
+  return { emitCustomEvent: (name, payload) => { if (name !== "ironman:mode") events.push([name, payload]); } };
 }
 
 function trawlerPlayer({ room = 2, rewardCount = 2 } = {}) {

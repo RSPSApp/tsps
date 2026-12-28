@@ -648,7 +648,7 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
     return Math.max(dx, dy);
   }
 
-  api.persistAttribute(EXIT_ATTRIBUTE, null);
+  api.persistAttribute(EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.registerNpcCombatMethodProvider([AGRITH], agrithMethod(), { singleton: false });
   api.registerNpcCombatMethodProvider([KARAMEL], karamelMethod(), { singleton: false });
   api.onObjectInteraction(usePortal);

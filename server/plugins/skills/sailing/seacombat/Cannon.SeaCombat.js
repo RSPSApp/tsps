@@ -18,6 +18,9 @@
 //   cannon (46 + 5 per tile cycles; heights 30 to a quarter of the creature's impact height, as
 //   rsprox prints map_projanim_v2 heights four times over: 120 -> 210 for an osprey), its impact
 //   (3541) delayed to land with it, and the hit floor(cycles / 30) ticks later with sound 10927.
+// - Attack on an enemy aboard another ship (its crew) while a crewmate on a cannon follows the
+//   captain's target: "That enemy cannot be fired on by boats.", and no cannon takes it (rsprox:
+//   The Red Reef tick 640, Mute Jack 15681). Ours: said on each such click; live says it on some.
 // - Max hit: the player's ranged max hit with the cannon's and cannonball's strength added to the
 //   worn gear the cannon counts (not the weapon, shield or ammo slots); accuracy the same way
 //   against the creature's heavy ranged defence. XP: 1 Sailing and 4 Ranged per point of the
@@ -27,14 +30,14 @@
 const common = require("./Common.SeaCombat");
 const cargo = require("../Cargo.Sailing");
 const facilities = require("../BoatFacilities.Sailing");
-const { animateDeckLoc, playSound } = require("../SailingContent.Sailing");
+const Effects = require("./Effects.SeaCombat");
+const { animateDeckLoc, playSound, HANDS_TAKEN_EVENTS } = require("../SailingContent.Sailing");
 const { STAT } = require("../crew/Common.Crew");
 
 const ANIM = Object.freeze({ ENGAGE: 13325, ATTACK: 13326, IDLE: 13327 });
 const LOC_ANIM = Object.freeze({ DISENGAGED: 13321, ENGAGE: 13322, ATTACK: 13323, ENGAGED: 13324 });
 /** vfx_sailing_cannon01_small01_attack01: the flash for a cannon of rotation 0; +1 per rotation. */
 const GRAPHIC_FIRE0 = 3537;
-const GRAPHIC_IMPACT = 3541;
 const SOUND_IMPACT = 10927;
 const PROJECTILE = Object.freeze({ startHeight: 30, angle: 15, progress: 0, baseCycles: 46, cyclesPerTile: 5 });
 /** A projectile's end height is a quarter of the impact spotanim's (v2 projectile heights are 4x, rsprox). */
@@ -70,6 +73,7 @@ const PREFERRED_RESET = "Your preferred ammunition type has been reset.";
 const CREW_NO_AMMO = "Your crewmate on the cannon can't find any ammo in the cargo hold.";
 const CREW_NO_AMMO_LINE = "I can't find any ammo in the cargo hold.";
 const WATCHING = "You gain some experience by watching your crew work.";
+const NOT_FIRED_ON = "That enemy cannot be fired on by boats.";
 
 /** `${boat}:${hotspot}` -> the cannon's gunner: the player or a crewmate. */
 const gunners = new Map();
@@ -138,9 +142,9 @@ function ammoFor(gunner) {
   const preferred = common.ballByType(sender.getVarbit(common.VARBIT.PREFERRED_AMMUNITION));
   const countOf = (ball) => cargo.countIn(gunner.owned, ball.item)
     + (gunner.crew ? 0 : gunner.captain.getInventory().getAmount(ball.item));
-  const usable = (ball) => ball && ball.type <= gunner.stats.maxTier && countOf(ball) > 0;
+  const usable = (ball) => ball && ball.tier <= gunner.stats.maxTier && countOf(ball) > 0;
   if (usable(preferred)) return { ball: preferred, count: countOf(preferred) };
-  const best = [...common.DATA.cannonballs].sort((a, b) => b.type - a.type).find(usable);
+  const best = common.ballsByTier.find(usable);
   return best ? { ball: best, count: countOf(best) } : undefined;
 }
 
@@ -258,7 +262,7 @@ function cannonMethod() {
 
 /**
  * Fires one shot at a target: a creature (`npc`) or a static ship (`ship`, whose damage the caller
- * applies). Returns the rolled damage, or undefined when there was no ammunition.
+ * applies: `onShipHit(damage, ball)`). Returns the rolled damage, or undefined when there was no ammunition.
  */
 function fire(gunner, { npc, ship, onShipHit } = {}) {
   const ammo = ammoFor(gunner);
@@ -288,15 +292,18 @@ function fire(gunner, { npc, ship, onShipHit } = {}) {
   setHasTarget(gunner, true);
   if (!gunner.crew) sender.sendVarbit(common.VARBIT.LAST_FIRED_AMMUNITION, ammo.ball.type);
   if (npc) {
-    npc.performGraphic(new Graphic(GRAPHIC_IMPACT, cycles, impactHeight));
+    npc.performGraphic(new Graphic(Effects.impactGraphic(ammo.ball), cycles, impactHeight));
     CombatFactory.addPendingHit(new PendingHit(gunner.captain, npc, cannonMethod(), {
-      delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, handleAfterHitEffects: false, damage,
+      delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, noWeapon: true, handleAfterHitEffects: false, damage,
     }));
-    later(gunner.captain, hitTicks, () => playSound(gunner.captain, SOUND_IMPACT));
+    later(gunner.captain, hitTicks, () => {
+      playSound(gunner.captain, SOUND_IMPACT);
+      Effects.landed(gunner.captain, npc, ammo.ball, damage);
+    });
     common.core().PluginManager.emitCustomEvent("sea-combat:creature-attacked", { player: gunner.captain, npc, boat: gunner.boat });
     rewardXp(gunner, damage);
   } else if (onShipHit) {
-    later(gunner.captain, hitTicks, () => onShipHit(damage));
+    later(gunner.captain, hitTicks, () => onShipHit(damage, ammo.ball));
   }
   return damage;
 }
@@ -387,8 +394,8 @@ function man(player, boat, owned, loc, stats) {
   });
 }
 
-/** Leaves the cannon: everything manning set goes back (with the message when asked to). */
-function disengage(player, { message = false } = {}) {
+/** Leaves the cannon: everything manning set goes back (with the message when asked to, and without the reset for another sequence). */
+function disengage(player, { message = false, reset = true } = {}) {
   const key = manned.get(player.getIndex());
   manned.delete(player.getIndex());
   const gunner = key && gunners.get(key);
@@ -406,9 +413,20 @@ function disengage(player, { message = false } = {}) {
   sender.sendConfig(common.VARP.COM_MODE, gunner.previous.comMode);
   if (message) common.spam(player, DISENGAGE);
   if (player.isRegistered?.() !== false) {
-    player.performAnimation(common.core().Animation.DEFAULT_RESET_ANIMATION);
+    if (reset) player.performAnimation(common.core().Animation.DEFAULT_RESET_ANIMATION);
     if (common.core().Sailing.instanceAboard(player) === gunner.boat) animateCannon(gunner, LOC_ANIM.DISENGAGED);
   }
+}
+
+/** The gunner took something else in hand without a step, as a salvaging station across the deck. */
+function handsTaken({ player, by = player, hotspot }) {
+  const gunner = mannedBy(by);
+  if (gunner && gunner.hotspot !== hotspot) disengage(by, { reset: false });
+}
+
+/** Their teleport takes the gunner off the cannon as it starts. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") disengage(player, { reset: false });
 }
 
 /** A crewmate takes a cannon (crew/Cannon.Crew.js): they fire by the captain's orders. */
@@ -485,6 +503,11 @@ function attackOption(event) {
   const boat = common.core().Sailing.instanceAboard(player);
   if (boat && validTarget(npc)) captainTargets(player, boat, npc);
   const gunner = mannedBy(player);
+  if (!gunner && boat && common.creatureOf(npc) === undefined && aboardAnotherShip(npc, boat) && crewFollows(boat)) {
+    // The recorded answer at the helm too (The_Red_Reef.txt tick 640): no facility line after it.
+    player.sendMessage(NOT_FIRED_ON);
+    event.handled = true;
+  }
   if (!gunner) return;
   event.handled = true;
   player.getMovementQueue().reset();
@@ -505,6 +528,20 @@ function captainTargets(player, boat, npc) {
     called = true;
   }
   if (called) player.forceChat("Fire!");
+}
+
+/** Whether an NPC stands on another ship's deck (an enemy crew), not on this boat or the sea. */
+function aboardAnotherShip(npc, boat) {
+  const ship = common.core().BoatManager.getBoatAboard(npc);
+  return ship !== undefined && ship !== null && ship !== boat;
+}
+
+/** Whether a crewmate on one of the boat's cannons follows the captain's target. */
+function crewFollows(boat) {
+  for (const gunner of gunners.values()) {
+    if (gunner.boat === boat && gunner.crew && orderOf(boat, gunner.hotspot) === ORDER.CAPTAINS_TARGET) return true;
+  }
+  return false;
 }
 
 /** A target for a crewmate firing at will: the nearest creature the cannon reaches. */
@@ -679,6 +716,8 @@ function attach(api) {
   api.onNpcAttackOption(attackOption);
   api.onCustomEvent("sailing:left", onLeft);
   api.onCustomEvent("sailing:cargo-changed", onCargoChanged);
+  for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
   api.onPlayerLogout(onLogout);
   startTicking(api);
 }

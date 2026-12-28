@@ -29,6 +29,9 @@ const variants = require("../../../data/definitions/npc-encounter-variants.json"
  */
 const ROLES = [
   // rsprox.net 1140 (7 of 7): the row's model in place of her body (54438), her 54437, and 60339.
+  // Raging Echoes' Varlamore Echo (Demonic Pacts' is Amoxliatl): the normal Sol Heredit (npc 12821) with the Wiki's Echo
+  // profile, which only data/league-5-echo-profiles.json has. The look is the normal Sol's (the cache has no Echo Sol stub).
+  { boss: "sol-heredit", role: "boss", normalId: 12821, echo: null, profileFile: "league-5-echo-profiles.json" },
   { boss: "amoxliatl", role: "boss", normal: "amoxliatl", echo: null, echoRow: "leagues_echo_amoxliatl", models: [60338, 54437, 60339] },
   { boss: "cerberus", role: "boss", normal: "cerberus_attacking", echo: "league_6_cerberus" },
   { boss: "corrupted-hunllef", role: "boss", normal: "crystal_hunllef_melee_hm", echo: "league_6_crystal_hunllef_melee" },
@@ -78,7 +81,7 @@ function roleOf(boss, role) {
 }
 
 function profileOf(entry) {
-  const profile = variants.bosses?.[entry.boss]?.profiles?.[entry.profile];
+  const profile = entry.profileFile ? require(`../data/${entry.profileFile}`)[entry.boss] : variants.bosses?.[entry.boss]?.profiles?.[entry.profile];
   if (!profile || !Number.isSafeInteger(profile.hitpoints) || profile.hitpoints < 1) {
     throw new Error(`Echo bosses: no usable ${entry.boss} ${entry.profile} profile`);
   }
@@ -130,7 +133,7 @@ function resolve() {
     return value;
   };
   resolved = new Map(ROLES.map((entry) => {
-    const normalId = id(entry.normal), echoId = entry.echo ? id(entry.echo) : null, profileData = profileOf(entry);
+    const normalId = entry.normalId ?? id(entry.normal), echoId = entry.echo ? id(entry.echo) : null, profileData = profileOf(entry);
     const rowModel = entry.echoRow ? rowModelOf(entry.echoRow) : undefined;
     const custom = typeCustomisation(entry, CacheDefinitions.getNpc(normalId), echoId === null ? null : CacheDefinitions.getNpc(echoId), profileData, rowModel);
     return [`${entry.boss}:${entry.role}`, { ...entry, normalId, custom, profileData }];

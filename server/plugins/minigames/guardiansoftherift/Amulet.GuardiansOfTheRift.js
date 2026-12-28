@@ -16,8 +16,9 @@ const ARRIVAL_TILE = { x: 3615, y: 9460 };
 // Cache params for equipment actions, shared with Jewellery.plugin.js.
 const WORN_OPTION_PARAM = 451;
 const FIRST_WORN_OPTION_CLICK = 2;
-const NO_SPACE = "9nafop";
-const RECLAIM = "xm3rMD";
+// Step ids in Transcript:Lumbridge Guide's standard dialogue ("I lost that amulet you gave me.") and the locket exchange.
+const NO_SPACE = "ZSerBk";
+const RECLAIM = "z2W5bj";
 const EXCHANGE = "HnwS8y";
 
 /**

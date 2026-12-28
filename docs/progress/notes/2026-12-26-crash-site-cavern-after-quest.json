@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-26, branch fix/mm2-cavern-after-quest: once Glough is beaten, the Crash Site Cavern's entrance leads to the public cavern, with its demonic gorillas. It used to put players who had finished the quest in the quest's own copy, which has none. Players still at the cave part of the quest get their own copy as before. Checked by server/tests/monkey-madness-ii-glough-native.test.cjs. Task statuses unchanged."
+}

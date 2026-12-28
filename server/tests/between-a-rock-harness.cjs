@@ -3,6 +3,7 @@
 // runs as World.process does. Every packet sender call is recorded with its tick.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("between-a-rock");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -117,13 +118,22 @@ function tick(f) {
   core.TaskManager.process();
   for (const npc of core.World.getNpcs()) {
     if (!npc) continue;
+    // An NPC a test adds to `f.wanderers` runs its whole process: it wanders, and is held by a talk.
+    if (f.wanderers?.has(npc)) {
+      npc.process();
+      npc.resetUpdating();
+      continue;
+    }
     npc.getMovementQueue().process();
     npc.getCombat?.()?.process?.();
   }
   f.connection.processTurnPackets();
   AreaManager.process(f.player);
+  // `f.serverOrder`: the player steps, then looks for an arrival, as Player.process does. The order without it looks
+  // first, so an op after a walk runs a tick later there than on the server.
+  if (f.serverOrder) f.player.getMovementQueue().process();
   core.TaskManager.processWalkTo(f.player.getIndex());
-  f.player.getMovementQueue().process();
+  if (!f.serverOrder) f.player.getMovementQueue().process();
   f.player.getCombat?.()?.process?.();
   f.player.getCombat?.()?.getHitQueue?.()?.process?.(core.World.processCycle);
   f.player.getSession().flushClient(core.World.processCycle);

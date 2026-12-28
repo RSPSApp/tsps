@@ -17,8 +17,13 @@
  *   171 and fades out; the minimap goes a tick later, the player lands on the ship's deck (the
  *   row's port_coord) on the third tick, the screen fades back in on the fourth and the overlay
  *   closes on the sixth. The gangplank (Ladders) takes them ashore.
- * - A voyage is cut short by any teleport but its own landing, by logout and by death; a dying
- *   passenger stays where they fell and keeps the death's movement lock.
+ * - A voyage is cut short by any teleport but its own landing and by death; a dying passenger
+ *   stays where they fell and keeps the death's movement lock. Ours, as on the ferries: whoever
+ *   leaves on the way (a logout, a lost connection, a server stop) has paid, and is on the deck
+ *   when they come back.
+ * - Trade and Talk-to open that port's own Trading Post: the same goods everywhere, but what is
+ *   bought or sold at one port changes nothing at another (portShops). League additions
+ *   (ShopStock.LeagueMode.js) go by the shop's name, so every port's copy has them.
  *
  * Fares are not in the cache (chartering_costs is empty): data/charter-ships.json is the Wiki's
  * directed fare table. A worn ring of charos(a) and Cabin Fever each halve a fare; the table's
@@ -27,6 +32,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { maySetOff, talkMaySetOff, tileOf } = require("./LastClick");
 
 const TABLE = "chartering_destinations";
 const ROW_PREFIX = "chartering_destination_";
@@ -65,6 +71,8 @@ const SKIP_CONFIRMATION_SETTING = 294;
 
 const CABIN_FEVER = "cabin_fever";
 const TRADING_POST_SHOP_ID = 1354; // shops.json "Trader Stan's Trading Post"
+/** Each port's copy of the Trading Post is this plus its table row: clear of shops.json, custom shops and plugin shops. */
+const PORT_SHOP_BASE_ID = 900000;
 const TRADERS = ["Trader Crewmember", "Trader crewmember", "Trader Stan"];
 const CHARTER_TO = "Charter-to ";
 const CURRENT_PORT_VARIANT = "right-click-charter-to-current-location";
@@ -107,9 +115,9 @@ let core = null;
 let pluginApi = null;
 let rows = null;
 let fareData = null;
-/** Each player's voyage under way ({ landing }); a second trip waits until it ends. */
-const voyages = new WeakMap();
-/** The trader each player is chartering with ({ npc, npcId }), for their lines. */
+/** Each player's voyage under way ({ landing, landed }); a second trip waits until it ends. */
+const voyages = new Map();
+/** The trader each player is chartering with ({ npc, npcId }), for their lines, and the tile they asked on (`from`). */
 const traders = new WeakMap();
 
 function loadFares() {
@@ -263,7 +271,7 @@ function findCondition(steps, test) {
 
 /** The trader as this player sees them: the multi-NPC's variant carries the name and lines. */
 function traderOf(event) {
-  return { npc: event.npc ?? null, npcId: event.definition?.getId?.() ?? event.npcId ?? event.npc?.getId?.() };
+  return { npc: event.npc ?? null, npcId: event.definition?.getId?.() ?? event.npcId ?? event.npc?.getId?.(), from: tileOf(event.player) };
 }
 
 /** Plays the trader's lines from the transcript condition `test` picks; false if none played. */
@@ -351,12 +359,39 @@ function voyageInterrupted(mobile) {
   if (voyage && !voyage.landing) cancelVoyage(mobile);
 }
 
+/** Puts the passenger on the deck of the port they paid for. */
+function land(player, voyage) {
+  const { from, to } = voyage;
+  voyage.landed = true;
+  voyage.landing = true;
+  player.moveTo(new core.Location(to.deck.x, to.deck.y, to.deck.z));
+  voyage.landing = false;
+  pluginApi.emitCustomEvent("charter-ships:arrived", { player, from, to, fromPort: from?.name, toPort: to.name });
+}
+
+/** A passenger who leaves on the way (a logout, a lost connection) lands at once: the fare is paid. */
+function landNow({ player }) {
+  const voyage = voyages.get(player);
+  if (!voyage) return;
+  if (!voyage.landed && !dying(player)) land(player, voyage);
+  cancelVoyage(player);
+}
+
+/** A server stop saves the passengers without a logout. They land first, free to play on if it is called off. */
+function landEveryone() {
+  for (const player of [...voyages.keys()]) landNow({ player });
+}
+
 /**
  * The captured trip: pay, fade out, land on the deck on the third tick, fade back in. Its ticks
  * act only while the voyage is still the player's own and they are alive and logged in.
  */
 function sail(player, destination, fare, dontAskAgain = false) {
   if (voyages.has(player)) return;
+  if (!maySetOff(player, { from: traders.get(player)?.from })) {
+    setVarbit(player, BUSY_VARBIT, 0);
+    return;
+  }
   // The fare was worked out when the question was asked; a ring of charos taken off since makes it dearer, so
   // ask again at the fare it is now rather than charge the old one. Away from any port there is no fare to charge.
   const port = portOf(player);
@@ -385,7 +420,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   if (!core.TeleportHandler.destinationAllowed(player, new core.Location(destination.deck.x, destination.deck.y, destination.deck.z))) {
     return;
   }
-  const voyage = { landing: false, from: port };
+  const voyage = { landing: false, landed: false, from: port, to: destination };
   voyages.set(player, voyage);
   setPreviousDestination(player, destination);
   if (dontAskAgain) setSkipConfirmation(player, true);
@@ -424,10 +459,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
         setVarbit(player, BUSY_VARBIT, 1);
       }
       if (tick === LAND_TICKS) {
-        voyage.landing = true;
-        player.moveTo(new core.Location(destination.deck.x, destination.deck.y, destination.deck.z));
-        voyage.landing = false;
-        pluginApi.emitCustomEvent("charter-ships:arrived", { player, from: voyage.from, to: destination, fromPort: voyage.from?.name, toPort: destination.name });
+        land(player, voyage);
       }
       if (tick === FADE_IN_TICKS) {
         setVarbit(player, MINIMAP_STATE_VARBIT, 0);
@@ -578,7 +610,7 @@ function mapClosed({ player, interfaceId }) {
 function transcriptOpensMap(event) {
   if (!TRADERS.includes(event.definition?.getName?.())) return;
   const opens = (event.action === "open_interface" && event.target === "Charter ship") || /charter map/i.test(event.text ?? "");
-  if (!opens) return;
+  if (!opens || !talkMaySetOff(event)) return;
   event.handled = true;
   event.end = true;
   const { player } = event;
@@ -613,6 +645,26 @@ function openTradingPost({ player }) {
   return core.ShopManager.open(player, TRADING_POST_SHOP_ID);
 }
 
+/**
+ * A Trading Post for every port, each with its own stock, for the shop loader: "There is a separate shop instance at each
+ * of the charter ship locations", all with the same goods (Wiki: Trader Stan's Trading Post, revision 15361626).
+ * rsprox.net 3467 opens Port Sarim's as inventory trader_stan_shop, 1695 the Cothon's as trader_shop_fortis.
+ */
+function portShops() {
+  const file = path.join(core.GameConstants.DEFINITIONS_DIRECTORY, "shops.json");
+  const base = JSON.parse(fs.readFileSync(file, "utf8")).find((shop) => shop.id === TRADING_POST_SHOP_ID);
+  if (!base) return [];
+  return destinations().filter((port) => port.zone)
+    .map((port) => ({ ...base, id: PORT_SHOP_BASE_ID + port.index, npcInteractions: [] }));
+}
+
+/** The Trading Post, however it is opened (Trade, Talk-to), is the one of the port the player is at. */
+function openPortShop(event) {
+  if (event.shopId !== TRADING_POST_SHOP_ID) return;
+  const port = portAt(event.player.getLocation?.());
+  if (port && core.ShopManager.open(event.player, PORT_SHOP_BASE_ID + port.index, true)) event.allow = false;
+}
+
 function restore({ player }) {
   if (!player) return;
   setVarbit(player, PREVIOUS_DESTINATION_VARBIT, Number(player.getAttribute(PREVIOUS_DESTINATION_ATTRIBUTE) ?? 0));
@@ -631,6 +683,7 @@ module.exports = {
   _test: {
     destinations, portAt, portOf, available, fareBetween, fareFor, choose, sail, offerFare, openMap,
     charter, charterToLast, chooseOnMap, mapClosed, transcriptOpensMap, answerTranscriptCondition, confirmationSettingClicked,
+    traders, portShops,
     reset: () => { rows = null; fareData = null; },
     PREVIOUS_DESTINATION_ATTRIBUTE, SKIP_CONFIRMATION_ATTRIBUTE,
   },
@@ -639,8 +692,12 @@ module.exports = {
     api.persistAttribute(PREVIOUS_DESTINATION_ATTRIBUTE, 0);
     api.persistAttribute(SKIP_CONFIRMATION_ATTRIBUTE, false);
     api.onPlayerLogin(restore);
+    api.onPlayerLogout(landNow);
+    api.onServerShutdown(landEveryone);
     api.onCustomEvent("settings:setting-clicked", confirmationSettingClicked);
     api.core.Mobile.onBeforeTeleport(voyageInterrupted);
+    api.registerDefinitionSource("shops", { name: "charter-ships", load: portShops });
+    api.onCanShop(openPortShop);
     api.onNpcsInteraction(TRADERS, { Charter: charter, Trade: openTradingPost });
     api.onNpcInteraction(charterToLast);
     api.onInterfaceActionClick(chooseOnMap);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-27: the front doors of Janus's house in Civitas illa Fortis answer Open, which did nothing: the lock's sound (2402) and the message box \"The doors are securely locked.\" on one tick, a tick after the last step, on either leaf (rsprox 243/923118 ticks 2110-2161, 243/975121 ticks 1037-1175). Ours: the same answer at every stage and from inside; both recorded players had not started the quest. Covered by server/tests/final-dawn-front-doors.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
+    "server/tests/final-dawn-front-doors.test.cjs"
+  ]
+}

@@ -42,6 +42,7 @@ before(async () => {
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     onServerStartup: () => {},
     onPlayerLogout: () => {},
+    onCustomEvent: () => {},
     emitCustomEvent,
   });
   // The real NpcDrops answers npc-drops:roll-shared with its shared tables.

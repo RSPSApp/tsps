@@ -30,7 +30,7 @@ const House = require("./House.Construction");
  * "You can only remove this kit in building mode."). Each one then reloads the house behind
  * poh_loading with that style's loading jingle, the same as a room build (260/261).
  *
- * Not covered: the decorate animation itself, lighting a decorated fireplace.
+ * Not covered: the decorate animation itself. Lighting a decorated fireplace is in Fireplaces.
  */
 
 const ITEM = Ids.obj("xmas20_decor");

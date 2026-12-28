@@ -12,8 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * One player's tsps WebSocket, opened the way the browser client opens it.
  *
- * `X-Real-IP` carries the official client's address; tsps trusts it from loopback, so IP bans
- * and mutes apply per player rather than to the gateway.
+ * `X-Real-IP` carries the official client's address; tsps trusts it from loopback
+ * and from its TRUSTED_PROXY_ADDRESSES, so IP bans and mutes apply per player rather than to the gateway.
  */
 class TspsSocket private constructor(
     private val socket: WebSocket,

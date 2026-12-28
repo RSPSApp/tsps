@@ -2,6 +2,9 @@
 module.exports = function registerPiratesTreasureQuest(api) {
   const { Equipment, Item, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, GameObject, Animation, Task, TaskManager, CountdownTask, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, questNamed } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
+  const { ObjectActionPacketListener } = require("../../../src/main/typescript/elvarg/net/packet/impl/ObjectActionPacketListener");
 
   const FRANK_NPC_ID = NpcIdentifiers.REDBEARD_FRANK;
   const WYDIN_NPC_ID = NpcIdentifiers.WYDIN;
@@ -35,6 +38,8 @@ module.exports = function registerPiratesTreasureQuest(api) {
 
   const PLANTATION_CRATE_ID = ObjectIdentifiers.CRATE_15;
   const STORE_CRATE_ID = ObjectIdentifiers.CRATE_14;
+  /** Every crate in Wydin's stock room: the bananas, and the potatoes, cabbages and raw chickens of ScenerySearch. */
+  const STOCK_ROOM_CRATE_IDS = [STORE_CRATE_ID, ObjectIdentifiers.CRATE_113, ObjectIdentifiers.CRATE_114, ObjectIdentifiers.CRATES_29];
   const STOCK_ROOM_DOOR_ID = ObjectIdentifiers.DOOR_56;
   const CHEST_ID = ObjectIdentifiers.CHEST_4;
   const OPEN_CHEST_ID = 2080; // piratechestopen, cache241/capture.
@@ -52,7 +57,6 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /** digspade, on both digs (rev 242 capture, ticks 1197 and 1226). */
   const DIG_SOUND = 1470;
   const STOCK_ROOM_DOOR_TILE = { x: 3012, y: 3204 };
-  const STORE_CRATE_TILE = { x: 3009, y: 3207 };
   /** The store crate: "There are a lot of bananas", the rum 4 ticks later, the banana question 4 ticks after (rev 242 capture, ticks 942-950; rsprox index grocerycrate). */
   const STORE_CRATE_STEP_TICKS = 4;
   /** pick2 and human_pickuptable, when the rum or a banana comes out of the store crate (rev 242 capture, ticks 946 and 953). */
@@ -187,7 +191,10 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /**
    * The journal. Stage 1 and 2 are the captured lines (rev 242 capture PiratesTreasure ticks 111, 556, 748, 858;
    * the user's rev 240 recording 1001335 for the shipped crate and stage 2); "I have taken employment as  the"
-   * keeps live's double space. Stages 3 and 4 have no capture. Ours: stage 2's lines struck, then the note's clue.
+   * keeps live's double space. No recording shows the filled crate, the job at Wydin's store, the rum off Karamja, a lost
+   * key, the note or the end: those are RuneScape 3's lines (RuneScape Wiki, "Transcript:Pirate's Treasure/Journal"), whose
+   * other pages match the captured ones closely, and Quest Helper compares four of them. OSRS may word them differently, so
+   * they and all their line breaks count as ours. Its "I had some rum, but I lost it" is left out: a lost bottle isn't saved.
    */
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
@@ -212,6 +219,25 @@ module.exports = function registerPiratesTreasureQuest(api) {
       `${BLUE}the ${RED}treasure${BLUE} is hidden in the chest in the upstairs room of`,
       `${BLUE}the ${RED}Blue Moon Inn${BLUE} in ${RED}Varrock${BLUE}.`,
     ];
+    const struck = [...keyLines,
+      `${STRUCK}I have given the rum to Redbeard Frank. He has told me that`,
+      `${STRUCK}the treasure is hidden in the chest in the upstairs room of`,
+      `${STRUCK}the Blue Moon Inn in Varrock.`,
+      "",
+    ];
+    // The chest is open and its message still unread: the stage moves on with the reading.
+    if (stage === STAGE_KEY && hasItem(player, MESSAGE_ITEM_ID)) {
+      return [...struck,
+        `${BLUE}I have opened the chest in the ${RED}Blue Moon${BLUE}, and found a ${RED}note${BLUE}`,
+        `${BLUE}inside. I think it will tell me where to dig.`,
+      ];
+    }
+    if (stage === STAGE_KEY && !hasItem(player, KEY_ITEM_ID)) {
+      return [...keyLines, ...toldLines, "",
+        `${BLUE}I have lost the ${RED}key${BLUE} that ${RED}Redbeard Frank${BLUE} gave me. I should see`,
+        `${BLUE}if he has another.`,
+      ];
+    }
     if (stage === STAGE_KEY) {
       return [...keyLines, ...toldLines, "",
         `${BLUE}I have a ${RED}key${BLUE} that can be used to unlock the chest that holds`,
@@ -219,32 +245,43 @@ module.exports = function registerPiratesTreasureQuest(api) {
         `${BLUE}${RED}Blue Moon Inn${BLUE} in ${RED}Varrock${BLUE}.`,
       ];
     }
-    const struck = [...keyLines,
-      `${STRUCK}I have given the rum to Redbeard Frank. He has told me that`,
-      `${STRUCK}the treasure is hidden in the chest in the upstairs room of`,
-      `${STRUCK}the Blue Moon Inn in Varrock.`,
+    const chestLines = [
+      `${STRUCK}I have opened the chest in the Blue Moon, and found a note`,
+      `${STRUCK}inside. I think it will tell me where to dig.`,
       "",
     ];
     if (stage === STAGE_NOTE) {
-      // Ours: no capture opens the journal after the note is read.
-      return [...struck,
-        `${BLUE}The ${RED}pirate message${BLUE} says the treasure is buried in ${RED}Falador Park${BLUE},`,
-        `${BLUE}where Saradomin points to the X. I should bring a ${RED}spade${BLUE}.`,
+      return [...struck, ...chestLines,
+        `${BLUE}The note reads ${RED}'Visit the city of the White Knights. In the`,
+        `${RED}park, Saradomin faces the X which marks the spot.'`,
       ];
     }
-    // Ours: no capture opens the completed journal.
-    return [...struck,
-      `${STRUCK}I dug up One-Eyed Hector's treasure in Falador Park.`,
+    return [...struck, ...chestLines,
+      `${STRUCK}The note reads 'Visit the city of the White Knights. In the`,
+      `${STRUCK}park, Saradomin faces the X which marks the spot.'`,
+      "",
+      `${STRUCK}I found the treasure.`,
       "",
       "<col=ff0000>QUEST COMPLETE!</col>",
     ];
   }
 
+  /** Bought rum never leaves Karamja (it is confiscated or breaks), so a bottle held elsewhere came off the island in the crate. */
+  const onKaramja = ({ x, y }) => x >= 2688 && x <= 2964 && y >= 2879 && y <= 3235;
+
   /** Stage 1's second paragraph: the rum's way off Karamja, as far as the player has got. */
   function rumLines(player) {
     const employed = isEmployed(player, 1);
     const rum = attr(player, RUM_ATTRIBUTE);
+    if (hasItem(player, RUM_ITEM_ID) && !onKaramja(player.getLocation())) {
+      return [`${BLUE}I have the ${RED}Karamja Rum${BLUE}. I should take it to ${RED}Redbeard Frank${BLUE}.`];
+    }
     if (rum >= 2) {
+      const shipped = [
+        `I have spoken to ${RED}Luthas${BLUE}, and the crate has been shipped to`,
+        `${RED}Wydin's store${BLUE} in ${RED}Port Sarim${BLUE} north of the jail. Now all I have to`,
+        "do is get to it...",
+      ];
       return [
         `${STRUCK}I have taken employment on the banana plantation, as  the`,
         `${STRUCK}Customs Officers might not notice the rum if it is covered in`,
@@ -253,9 +290,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
         `${STRUCK}I have hidden my rum in the crate. I should fill it with bananas`,
         `${STRUCK}and speak to Luthas to have it shipped over.`,
         "",
-        `${BLUE}I have spoken to ${RED}Luthas${BLUE}, and the crate has been shipped to`,
-        `${BLUE}${RED}Wydin's store${BLUE} in ${RED}Port Sarim${BLUE} north of the jail. Now all I have to`,
-        `${BLUE}do is get to it...`,
+        ...(isEmployed(player, 2) ? [
+          ...shipped.map((text) => STRUCK + text.replaceAll(RED, "").replaceAll(BLUE, "")),
+          "",
+          `${BLUE}I have taken a job at ${RED}Wydin's store${BLUE}. I now have access to the`,
+          `${BLUE}back room of his shop where the ${RED}rum${BLUE} is hidden...`,
+        ] : shipped.map((text) => BLUE + text)),
       ];
     }
     if (!employed && rum === 0) {
@@ -269,7 +309,10 @@ module.exports = function registerPiratesTreasureQuest(api) {
       `${BLUE}${RED}Customs Officers${BLUE} might not notice the ${RED}rum${BLUE} if it is covered in`,
       `${BLUE}${RED}bananas${BLUE}.`,
       "",
-      ...(rum === 1 ? [
+      ...(rum === 1 && attr(player, BANANA_ATTRIBUTE) >= 10 ? [
+        `${BLUE}I have hidden my ${RED}rum${BLUE} in the crate and filled it with ${RED}bananas${BLUE}.`,
+        `${BLUE}I should speak to ${RED}Luthas${BLUE} and have it shipped over.`,
+      ] : rum === 1 ? [
         `${BLUE}I have hidden my ${RED}rum${BLUE} in the crate. I should fill it with ${RED}bananas${BLUE}`,
         `${BLUE}and speak to ${RED}Luthas${BLUE} to have it shipped over.`,
       ] : [
@@ -459,6 +502,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       event.handled = true;
       return;
     }
+    const returnFare = SAIL_BACK_FARES.get(stepId);
+    const sails = SAIL_TO_KARAMJA_STEP_IDS.has(stepId) || stepId === SAIL_TO_PANDEMONIUM_STEP_ID || returnFare !== undefined;
+    if (sails && !talkMaySetOff(event)) return;
     if (SAIL_TO_KARAMJA_STEP_IDS.has(stepId)) {
       sailToKaramja(player);
       event.handled = true;
@@ -471,7 +517,6 @@ module.exports = function registerPiratesTreasureQuest(api) {
       event.end = true;
       return;
     }
-    const returnFare = SAIL_BACK_FARES.get(stepId);
     if (returnFare !== undefined) {
       // The talked-through crossing pays and sails as the Travel click does; the transcript's
       // "The ship arrives at Port Sarim." box is the pre-fade voyage's, so the chain ends here.
@@ -493,12 +538,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
   function handleItemOnObject(event) {
     const { objectId, itemId } = event;
     if (objectId === PLANTATION_CRATE_ID && itemId === BANANA_ITEM_ID) {
-      packBanana(event.player);
+      packBanana(event.player, event.itemSlot);
       event.handled = true;
       return;
     }
     if (objectId === PLANTATION_CRATE_ID && itemId === RUM_ITEM_ID) {
-      stashRum(event.player);
+      stashRum(event.player, event.itemSlot);
       event.handled = true;
       return;
     }
@@ -590,6 +635,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
     varpId: VARP_PIRATES_TREASURE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 126],
     questPoints: 2,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     rewardItemId: CASKET_ITEM_ID,
@@ -739,8 +787,11 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /** Talk-to: the destination the player names in Seaman Morris's dialogue sails once they continue past it. */
   function handleMorrisDestination(event) {
     if (event.npcId !== SEAMAN_MORRIS_NPC_ID || !event.step?.player) return;
-    if (event.text === MORRIS_PORT_SARIM_LINE) event.after = () => travelFromPandemoniumToPortSarim(event);
-    else if (event.text === MORRIS_MUSA_POINT_LINE) event.after = () => travelFromPandemoniumToMusaPoint(event);
+    const travel = event.text === MORRIS_PORT_SARIM_LINE ? travelFromPandemoniumToPortSarim
+      : event.text === MORRIS_MUSA_POINT_LINE ? travelFromPandemoniumToMusaPoint : null;
+    if (travel) event.after = () => {
+      if (maySetOff(event.player, placeOf(event))) travel(event);
+    };
   }
 
   /**
@@ -774,10 +825,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
     player.setUntargetable(true);
     sender.sendSong(SEA_SONG).sendJingle(SEA_JINGLE, 0);
     sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 255, 0, 0, FADE_CYCLES] }] });
+    const stillAboard = aboard(player);
     const trip = { landed: false };
     trip.land = () => {
       if (trip.landed) return;
       trip.landed = true;
+      if (!stillAboard()) return;
       player.moveTo(destination);
       api.emitCustomEvent("ferries:arrived", { player, route });
     };
@@ -819,7 +872,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
     if (attr(player, RUM_ATTRIBUTE) === 1) setAttr(player, RUM_ATTRIBUTE, 2);
   }
 
-  function packBanana(player) {
+  function packBanana(player, slot) {
     if (!isEmployed(player, 1)) {
       player.sendMessage("Why would I want to do that?");
       return;
@@ -829,8 +882,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       player.sendMessage("The crate is already full.");
       return;
     }
-    if (!hasItem(player, BANANA_ITEM_ID)) return;
-    player.getInventory().deleteNumber(BANANA_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== BANANA_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
     setAttr(player, BANANA_ATTRIBUTE, stored + 1);
     player.performAnimation(new Animation(PACK_BANANA_ANIMATION));
     player.getPacketSender().sendSoundEffect(PACK_BANANA_SOUND);
@@ -864,7 +918,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
       : "You pack all your bananas into the crate.");
   }
 
-  function stashRum(player) {
+  function stashRum(player, slot) {
     if (!isEmployed(player, 1)) {
       player.sendMessage("Why would I want to do that?");
       return;
@@ -874,8 +928,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       player.sendMessage("There's already some rum in here...");
       return;
     }
-    if (!hasItem(player, RUM_ITEM_ID)) return;
-    player.getInventory().deleteNumber(RUM_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== RUM_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
     setAttr(player, RUM_ATTRIBUTE, 1);
     StatementDialogue.send(player, "You stash the rum in the crate.");
   }
@@ -948,14 +1003,13 @@ module.exports = function registerPiratesTreasureQuest(api) {
   }
 
   /**
-   * The closed stock-room door breaks the crate's route from the shop, so a crate click that
-   * starts inside the shop is stepped through the door first, then walked to the crate.
-   * The step is a placement: until it lands, getMobility() is INVALID and walkToTile drops
-   * a walk, so a route destination set in the same tick was lost and only a second click
-   * searched. The walk waits for the placement instead (a new click cancels it, as any walk).
+   * The closed stock-room door breaks a crate's route from the shop, so a crate click that
+   * starts inside the shop is stepped through the door first, then clicked again from there.
+   * The step is a placement: until it lands, getMobility() is INVALID and a walk is dropped, so
+   * the second click waits for the placement (a new click cancels it, as any walk).
    */
   function handleObjectRoute(event) {
-    if (event.objectId !== STORE_CRATE_ID) return;
+    if (!STOCK_ROOM_CRATE_IDS.includes(event.objectId)) return;
     const { player, sourceLocation } = event;
     const x = STOCK_ROOM_DOOR_TILE.x;
     const y = STOCK_ROOM_DOOR_TILE.y;
@@ -963,19 +1017,16 @@ module.exports = function registerPiratesTreasureQuest(api) {
       && sourceLocation.y >= y - 3 && sourceLocation.y <= y + 4;
     if (!inShop || !isEmployed(player, 2) || !wearingApron(player)) return;
     const z = player.getLocation().getZ();
-    const search = String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "").toLowerCase().includes("search");
+    const crate = event.object.getLocation();
     player.moveTo(new Location(x - 1, y, z));
-    const walkToCrate = (tries) => TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
+    const clickCrate = (tries) => TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
       if (player.isNeedsPlacement() && tries < 3) {
-        walkToCrate(tries + 1);
+        clickCrate(tries + 1);
         return;
       }
-      player.getMovementQueue().walkToTile(new Location(STORE_CRATE_TILE.x + 1, STORE_CRATE_TILE.y, z), () => {
-        player.setPositionToFace(new Location(STORE_CRATE_TILE.x, STORE_CRATE_TILE.y, z));
-        if (search) searchStoreCrate(player);
-      });
+      new ObjectActionPacketListener().executeAction(player, event.objectId, crate.getX(), crate.getY(), event.clickType);
     }));
-    walkToCrate(0);
+    clickCrate(0);
   }
 
   function closeChest(player) {

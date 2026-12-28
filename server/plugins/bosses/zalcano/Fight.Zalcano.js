@@ -15,6 +15,7 @@
  * removeObject(object) - Prison.Zalcano.js gives the real ones.
  */
 const Common = require("./Common.Zalcano");
+const Achievements = require("./CombatAchievements.Zalcano");
 
 const ARMOURED = "armoured";
 const DOWN = "down";
@@ -152,10 +153,15 @@ class Fight {
         + removeWieldedImbued(player);
       if (destroyed > 0) player.sendMessage(Common.message("rises"));
       if (Common.distanceToNpc(player.getLocation(), this.npc) > 1) continue;
-      Common.hurtPlayer(player, shockwave.damage);
+      this.hazard(player, shockwave.damage);
       this.pushAway(player, shockwave.push);
       bind(player, shockwave.stunTicks);
     }
+  }
+
+  /** Damage from a hazard that can be dodged: Perfect Zalcano is lost with it. */
+  hazard(player, amount) {
+    if (Common.hurtPlayer(player, amount) > 0) Achievements.hazardHit(this, player);
   }
 
   pushAway(player, tiles) {
@@ -252,7 +258,7 @@ class Fight {
     const max = Common.data.attacks.boulders.max;
     for (const boulder of this.boulders.filter((b) => b.lands <= this.tickCount)) {
       for (const player of players) {
-        if (Common.chebyshev(player.getLocation(), boulder.tile) === 0) Common.hurtPlayer(player, Common.randomInt(Math.floor(max * 0.75), max));
+        if (Common.chebyshev(player.getLocation(), boulder.tile) === 0) this.hazard(player, Common.randomInt(Math.floor(max * 0.75), max));
       }
     }
     this.boulders = this.boulders.filter((b) => b.lands > this.tickCount);
@@ -290,7 +296,7 @@ class Fight {
       const centre = blast.tile.transform(1, 1);
       Common.tileGraphic(players, centre, Common.ids.spotanims.fireAttack);
       for (const player of players) {
-        if (Common.chebyshev(player.getLocation(), centre) <= 2) Common.hurtPlayer(player, Common.randomInt(Math.floor(max * 0.75), max));
+        if (Common.chebyshev(player.getLocation(), centre) <= 2) this.hazard(player, Common.randomInt(Math.floor(max * 0.75), max));
       }
     }
     this.blasts = this.blasts.filter((b) => b.lands > this.tickCount);
@@ -353,7 +359,7 @@ class Fight {
         symbol.standing.set(player, ticks);
         player.setRunEnergy?.(Math.max(0, (player.getRunEnergy?.() ?? 0) - symbols.runDrain));
         if (active) {
-          Common.hurtPlayer(player, Math.min(symbols.max, ticks * symbols.step));
+          this.hazard(player, Math.min(symbols.max, ticks * symbols.step));
           Common.spam(player, Common.message("burning"));
           player.forceChat?.(Common.message("agh"));
           player.performGraphic?.(new Common.core.Graphic(Common.ids.spotanims.burning));

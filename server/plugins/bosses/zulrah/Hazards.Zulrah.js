@@ -9,13 +9,16 @@
  * - Snakelings attack with melee or magic, never both, and envenom like Zulrah. They have 1
  *   hitpoint, die after 40 seconds and die with Zulrah.
  * Wiki ("Snakeling"): melee (2045) max 15, magic (2046) max 13, attack speed 3.
- * rsprox 820/1161/3276/1157: the cloud lasts 30 ticks and hits for 1-4 a tick; a snakeling is
- * magic about half the time (38 of 77), rises with anim 2413 and stays put until it wakes 3 ticks
- * after landing, then walks or attacks;
- * the magic one's projectile 1230 flies from cycle 10 to 30 at heights 15 to 16, slope 0, from
- * 92/128 along its tile. On Zulrah's death each snakeling turns into 2047 as it dies.
- * Near-Reality: the magic snakeling's 6-tile reach, melee hits landing at once, and the
- * snakelings' attack sounds.
+ * rsprox 820/1161/3276/1157 & sampled ticks of Kills 1, 2, 5, and 7 in normal-world 241/911521
+ * (c3e724855b63454b9477ec92b5ecc275): each cloud lasts 30 ticks (69/69 unbroken natural
+ * expirations, with 0/69 expiry sounds) and lands with area sound 1930 range 4 (122/122); a
+ * snakeling is magic about half the time (38/77 in 1161/3276), rises with anim 2413 and area sound
+ * 797 range 3 (43/43), stays put until it wakes 3 ticks after landing, then walks or attacks; melee snakelings play synth sound 794 (23/23); the
+ * magic one's projectile 1230 flies from cycle 10 to 30 at heights 15 to 16, slope 0, from 92/128
+ * along its tile, with area sound 224 range 3 (73/73) and no impact sound (0/73). On Zulrah's
+ * death each snakeling turns into 2047 as it dies.
+ * Near-Reality: the 1-4 per-tick cloud damage range, the magic snakeling's 6-tile reach, and melee
+ * hits landing at once.
  */
 
 const Shared = require("./Shared.Zulrah");
@@ -75,8 +78,7 @@ function snakelingMethod() {
       const p = this.def.projectile;
       const end = p.end;
       Projectile.createProjectile(npc, target, p.id, p.start, end, p.from, p.to).withAngle(p.angle).withProgress(p.progress).sendProjectile();
-      Shared.sound(target, Shared.SOUND.SNAKELING_MAGIC);
-      Shared.sound(target, Shared.SOUND.SNAKELING_MAGIC_IMPACT, end);
+      Shared.areaSound(target, Shared.SOUND.SNAKELING_MAGIC, npc.getLocation());
       this.hitDelay = Math.max(1, Math.ceil(end / 30));
     }
 
@@ -116,7 +118,7 @@ class Hazards {
     }
     const object = new GameObject(Shared.OBJECT.VENOM_CLOUD, new Location(centre.x - 1, centre.y - 1, 0), 10, 0, this.fight.area);
     ObjectManager.register(object, true);
-    Shared.sound(this.fight.player, Shared.SOUND.CLOUD_LAND);
+    Shared.areaSound(this.fight.player, Shared.SOUND.CLOUD_LAND, centre);
     this.clouds.push({ object, centre, left: CLOUD.ticks });
   }
 
@@ -126,7 +128,6 @@ class Hazards {
     for (const cloud of [...this.clouds]) {
       if (cloud.left-- <= 0) {
         this.removeCloud(cloud);
-        Shared.sound(player, Shared.SOUND.CLOUD_GONE[Math.floor(this.fight.random() * 2)]);
         continue;
       }
       if (player.getHitpoints() <= 0) continue;
@@ -153,7 +154,7 @@ class Hazards {
     if (!npc) return null;
     npc.__zulrahLeft = SNAKELING.lifeTicks;
     npc.performAnimation(new Animation(SNAKELING.anim.spawn));
-    Shared.sound(this.fight.player, Shared.SOUND.SNAKELING_LAND);
+    Shared.areaSound(this.fight.player, Shared.SOUND.SNAKELING_LAND, tile);
     // rsprox 3276: it stays where it landed, facing the player, until it wakes 3 ticks later;
     // only then does it walk or attack.
     npc.__zulrahWakesAt = SNAKELING.lifeTicks - SNAKELING.wakeTicks;

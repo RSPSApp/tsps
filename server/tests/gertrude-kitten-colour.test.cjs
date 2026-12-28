@@ -170,7 +170,7 @@ test("ring choice selects a free initial kitten exactly once",async t=>{
   await pick(f,picker.getOptions().indexOf("Black")+1); settle();
   assert.equal(f.quest.isComplete(f.player),true);
   assert.deepEqual(kittenItems(f),[core.ItemIdentifiers.PET_KITTEN_4]);
-  assert.deepEqual(scroll, [[SCROLL_KITTEN(),1]], "the scroll shows live's kitten model");
+  assert.deepEqual(scroll, [[SCROLL_KITTEN(),400]], "the scroll shows live's kitten model, at its zoom");
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS),200);
   const after=snapshot(f); assertReward(before,after);
   await pick(f,picker.getOptions().indexOf("Black")+1); settle(); assert.deepEqual(snapshot(f),after,"replayed choice has no effect");

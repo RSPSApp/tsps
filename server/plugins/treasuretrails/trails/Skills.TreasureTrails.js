@@ -4,7 +4,8 @@
 // the tier's challenge scroll, carried beside the clue like any challenge, with a task from the cache
 // (cluehelper_clue_skillchallenge) on it; the task counts only when done with that scroll in the
 // inventory, and talking to him then gives the next clue. Master has no challenge scroll: its clue
-// is the task (one of the tier's skill-challenge rows), done with the clue itself held. data/skill-challenges.json says which event a task is: a task without an entry is
+// is one of the tier's skill-challenge rows and reads "Show this to Sherlock." until he sets that task,
+// which is then done with the clue itself held (rsprox 1034, 1035). data/skill-challenges.json says which event a task is: a task without an entry is
 // content this server lacks, and Sherlock never sets it.
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
@@ -21,10 +22,18 @@ const TALKED_TO_EVENT = "treasure-trails:npc-talked-to";
 const HAND_OVER = "Ah, just what I was looking for. I have a challenge for you. If you complete it, I'll give you something.";
 const THANKS = "Fantastic! Here, have this.";
 const DONE = "You have completed your elite/master level challenge!";
+// Master's own words and Sherlock's chatheads (rsprox 1034 ticks 1408-1901, 1035 ticks 367 and 542-554).
+const MASTER_DONE = "<col=ff0000>You have completed your master level challenge!</col>";
+const MASTER_NOT_DONE = "Come back to me when you've completed your challenge.";
+const MASTER_NEXT_CLUE = "You've been given a new clue!";
+const CHATHAP1 = 567;
+const CHATHAP2 = 568;
 let api;
 let core;
 // The transcript's completion message, kept from the last talk to him.
 let doneMessage = null;
+// Players who have not yet continued past the line in which Sherlock sets their master task: the clue's trail and revision.
+const unheard = new WeakMap();
 
 const pick = (entries, random = Math.random) => entries[Math.floor(random() * entries.length)];
 
@@ -69,6 +78,7 @@ function talk(event) {
   const steps = Dialogue.transcript(player, npc, npcId, VARIANT);
   const said = (steps ?? []).filter(step => typeof step.npc === "string").map(step => ({ npc: step.npc }));
   doneMessage = Dialogue.message(steps) ?? doneMessage;
+  if (Runtime.isMasterTask(trail)) { talkMaster(player, npcId, trail, said); return; }
   const scroll = scrollOf(player, trail);
   if (!scroll) {
     Dialogue.play(player, npcId, [said[0] ?? { npc: HAND_OVER }], () => handOut(player, npcId, trail));
@@ -82,6 +92,31 @@ function talk(event) {
     return;
   }
   Dialogue.play(player, npcId, [said[1] ?? { npc: THANKS }], () => Runtime.advance(player, trail));
+}
+
+/**
+ * Master's clue: his first talk sets the task the clue then reads. No public recording shows whether the task is
+ * set by his line or by continuing past it; it is set with the line, so closing the chat can't lose it.
+ */
+function talkMaster(player, npcId, trail, said) {
+  if (trail.state.taskDone === true) {
+    Dialogue.play(player, npcId, [{ npc: said[1]?.npc ?? THANKS, animation: CHATHAP1 }], () => {
+      // A clue dropped meanwhile gives nothing and opens nothing: end the chat, or it stays up.
+      if (!Runtime.advance(player, trail, undefined, { clue: MASTER_NEXT_CLUE })) player.getDialogueManager().advance();
+    });
+    return;
+  }
+  const step = `${trail.state.token}:${trail.state.revision}`;
+  // Not yet heard out (a double click closes his first line at once): he says it again. Our choice; no public recording shows it.
+  if (trail.state.assigned === true && unheard.get(player) !== step) {
+    Dialogue.play(player, npcId, [{ npc: MASTER_NOT_DONE, animation: CHATHAP2 }]);
+    return;
+  }
+  trail.item.setMetaValue(Runtime.metaKey(trail.tier), { ...trail.state, assigned: true });
+  player.getInventory().refreshItems();
+  unheard.set(player, step);
+  Dialogue.play(player, npcId, [{ npc: said[0]?.npc ?? HAND_OVER, animation: CHATHAP2 }],
+    () => { unheard.delete(player); player.getDialogueManager().advance(); });
 }
 
 /** Like any challenge scroll, Sherlock's goes in a free slot beside the clue. */
@@ -136,20 +171,22 @@ function matches(challenge, player, payload) {
   return Object.entries(challenge.match ?? {}).every(([field, rule]) => fieldMatches(payload[field], rule));
 }
 
-/** A done task marks the scroll, with the transcript's completion message. */
+/** A done task marks the scroll (master: the clue, once Sherlock has set its task), with the completion message. */
 function performed(event, player, payload) {
   if (!player?.getInventory) return;
   for (const trail of Runtime.trails(player)) {
     const scroll = scrollOf(player, trail);
     const meta = scroll?.getMetaValue(Runtime.metaKey(trail.tier));
     if (!meta || meta.taskDone === true) continue;
+    const master = Runtime.isMasterTask(trail);
+    if (master && meta.assigned !== true) continue;
     const task = taskOf(trail, meta);
     const challenge = task && CHALLENGES[task.key];
     if (!challenge || challenge.event !== event || !matches(challenge, player, payload)) continue;
     // The scroll keeps its trail's revision, which is what links it to the clue (and master's clue to its talk).
     scroll.setMetaValue(Runtime.metaKey(trail.tier), { ...meta, taskDone: true });
     player.getInventory().refreshItems();
-    player.sendMessage(doneMessage ?? DONE);
+    player.sendMessage(master ? MASTER_DONE : doneMessage ?? DONE);
   }
 }
 

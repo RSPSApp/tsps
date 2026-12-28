@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 h.key = "big_chompy_bird_hunting";
 const RANTZ_AT = [2630, 2980, 0];
@@ -136,8 +137,9 @@ test("the bait: refused before Rantz shows where (transcript), placed with its m
     await itemOp(f, I.BLOATED_TOAD, "Drop");
     assert.ok(messages(f).includes("You carefully place the bloated toad bait."));
     assert.ok(f.animations.some((a) => a.id === 827));
-    assert.equal(stage(f), 30);
     assert.equal(amount(f, I.BLOATED_TOAD), 1);
+    h.tick(f);
+    assert.equal(stage(f), 30);
     // A bait that bursts unanswered leaves the quest at 30 (943: no varp change).
     h.ticks(f, 101);
   });
@@ -385,9 +387,10 @@ test("stage 0 to 65 with real clicks: start, arrows, chest, toads, demonstration
 
   f.player.moveTo(new core.Location(...CLEARING));
   await withRandom(0.99, () => itemOp(f, I.BLOATED_TOAD, "Drop"));
+  h.tick(f);
   assert.equal(stage(f), 30);
   f.player.moveTo(new core.Location(2630, 2976, 0));
-  await withRandom(0.99, () => h.ticks(f, 23));
+  await withRandom(0.99, () => h.ticks(f, 22));
   await withRandom(0.01, () => h.ticks(f, 3));
   until(f, () => stage(f) === 40, 60);
 
@@ -492,7 +495,7 @@ test("a logout mid-inflate leaves the toad free for the next player (review)", a
   const toad = h.spawn(f, N.SWAMP_TOAD, TOAD_AT);
   await h.dispatch(f, { type: "npc_option", index: toad.getIndex(), clickType: 1 });
   h.ticks(f, 1);
-  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.player.onLogout();
   const g = actor(t, { stage: 45, items: [[I.OGRE_BELLOWS_3_, 1]], tile: BY_TOAD });
   await h.dispatch(g, { type: "npc_option", index: toad.getIndex(), clickType: 1 });
   h.ticks(g, 6);
@@ -516,14 +519,15 @@ test("bellows from a chest someone else opened still move stage 15 to 20 (review
   h.ticks(f, 101);
 });
 
-for (const loggingOut of [false, true]) {
-  test(`a roast that lost a seasoning never loses the raw chompy, even into a full pack${loggingOut ? " at logout" : ""} (#6201 review)`, async (t) => {
+for (const [when, loggingOut, mode] of [["", false, null], [" at logout", true, null], [" at an Ultimate Ironman's logout", true, "ultimate"]]) {
+  test(`a roast that lost a seasoning never loses the raw chompy, even into a full pack${when} (#6201 review)`, async (t) => {
     const f = actor(t, { stage: 55, tile: BY_SPIT, items: [[I.RAW_CHOMPY, 1], [I.ONION, 1], [I.TOMATO, 1], [I.EQUA_LEAVES, 1]],
       attributes: {
         "big-chompy-bird-hunting:rantz-ingredient": I.ONION,
         "big-chompy-bird-hunting:fycie-ingredient": I.TOMATO,
         "big-chompy-bird-hunting:bugs-ingredient": I.EQUA_LEAVES,
       } });
+    f.player.setAttribute("ironman:mode", mode);
     const inventory = f.player.getInventory();
     while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(I.RAKE, 1), false);
     await h.dispatch(f, { type: "item_on_object", objectId: 6895, x: SPIT[0], y: SPIT[1], itemId: I.RAW_CHOMPY,
@@ -538,6 +542,16 @@ for (const loggingOut of [false, true]) {
     if (loggingOut) h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
     else h.ticks(f, 6);
     assert.equal(amount(f, I.SEASONED_CHOMPY), 0);
+    if (mode === "ultimate") {
+      assert.deepEqual([amount(f, I.RAW_CHOMPY), onGround(), banked()], [0, 0, 0], "no bank to send it to");
+      const back = actor(t, { stage: 55, tile: BY_SPIT });
+      PlayerSave.fromPlayer(f.player).applyToPlayer(back.player);
+      back.player.getInventory().deleteNumber(I.RAKE, 1);
+      h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+      h.ticks(back, 2);
+      assert.equal(amount(back, I.RAW_CHOMPY), 1, "it waited for the next login");
+      return;
+    }
     assert.equal(amount(f, I.RAW_CHOMPY) + onGround() + banked(), 1, "the raw chompy is somewhere the player can get it");
     if (loggingOut) assert.equal(banked(), 1, "banked at logout");
     else assert.equal(onGround(), 1, "on the player's tile");

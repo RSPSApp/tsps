@@ -106,7 +106,7 @@ function fillBucket(player) {
   inventory.delete(ITEM.BUCKET, 1);
   inventory.adds(ITEM.BUCKET_OF_WATER, 1);
   inventory.refreshItems();
-  player.sendMessage("You fill the bucket with water.");
+  Shared.spam(player, "You fill the bucket with water.");
   return true;
 }
 

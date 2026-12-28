@@ -9,9 +9,11 @@
 //     Fire:  water steam 19 (10), air smoke 15 (9.5), earth lava 23 (10.5)
 //   Needs the talisman of the used rune's element (consumed) or an active Magic Imbue (no talisman then). Every rune
 //   binds on a 50% chance, a Binding necklace worn (16 uses, one per altar use) binds them all.
-// rsprox 1757 (rev 227) tick 18626: earth rune on the water altar with 6 pure essence -> 2 mud runes, "You partially
-// succeed to bind the temple's power into mud runes.", anim 791, spotanim 186, synth 2710.
-// Not captured, so ours: the all-bound / none-bound lines and the refusals. The necklace's Check and last-charge lines
+// rsprox 1757 (rev 227) tick 18626: earth rune on the water altar with 6 pure essence -> 2 mud runes, anim 791, spotanim
+// 186, synth 2710. The lines are the newer recordings' (rsprox.com, rev 243), which name the rune as the item is: "You bind
+// the temple's power into Lava rune." (772 times) and "You partially succeed to bind the temple's power into Lava rune."
+// (6716ae588f4c4d748f0df3d763c3df09 tick 1673).
+// Not captured, so ours: the none-bound line and the refusals. The necklace's Check and last-charge lines
 // are RuneLite's item charges patterns (until runelite 9729eaa495): "You have ([0-9]+|one) charges? left before your
 // Binding necklace disintegrates." and "Your Binding necklace has disintegrated.".
 const assert = require('node:assert/strict'), path = require('node:path');
@@ -132,17 +134,17 @@ test('the captured case: 6 essence, earth runes, water altar, 2 of 6 bind -> "pa
   await use(f, WATER, I.EARTH_RUNE);
   assert.equal(count(f, I.MUD_RUNE), 2);
   assert.equal(count(f, I.PURE_ESSENCE), 0, 'all six essence gone');
-  assert.ok(f.all().includes("You partially succeed to bind the temple's power into mud runes."));
+  assert.ok(f.all().includes("You partially succeed to bind the temple's power into Mud rune."));
   assert.equal(f.p.getAnimation()?.getId?.() ?? 791, 791);
   assert.ok(sounds.length >= 1, 'the craft sound plays');
 });
 
-test('every rune binding says so (our wording, not captured) and none binding says so too, still spending everything', async (t) => {
+test('every rune binding says so in the recorded words, and none binding says so in ours, still spending everything', async (t) => {
   const all = actor(t); chance(t, [0.1]);
   give(all, I.PURE_ESSENCE, 2); give(all, I.EARTH_RUNE, 2); give(all, I.EARTH_TALISMAN, 1);
   await use(all, WATER, I.EARTH_RUNE);
   assert.equal(count(all, I.MUD_RUNE), 2);
-  assert.ok(all.all().some((m) => /succeed/.test(m) && !/partially/.test(m) && /mud runes/.test(m)));
+  assert.deepEqual(all.all().filter((m) => /temple/.test(m)), ["You bind the temple's power into Mud rune."]);
   const none = actor(t); chance(t, [0.9]);
   give(none, I.PURE_ESSENCE, 2); give(none, I.EARTH_RUNE, 2); give(none, I.EARTH_TALISMAN, 1);
   const before = xpOf(none);
@@ -150,6 +152,7 @@ test('every rune binding says so (our wording, not captured) and none binding sa
   assert.equal(count(none, I.MUD_RUNE), 0);
   assert.equal(count(none, I.PURE_ESSENCE), 0); assert.equal(count(none, I.EARTH_RUNE), 0); assert.equal(count(none, I.EARTH_TALISMAN), 0);
   assert.equal(xpOf(none), before, 'no XP for runes that did not bind');
+  assert.deepEqual(none.all().filter((m) => /temple/.test(m)), ["You fail to bind the temple's power into Mud rune."]);
 });
 
 test('the amount is the lesser of the pure essence and the runes; the rest stays', async (t) => {
@@ -249,7 +252,8 @@ test('the last charge turns the necklace to dust after the batch', async (t) => 
   await use(f, WATER, I.EARTH_RUNE);
   assert.equal(count(f, I.MUD_RUNE), 2, 'that batch still binds');
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.AMULET_SLOT].getId(), -1);
-  assert.ok(f.all().includes('<col=7f007f>Your Binding necklace has disintegrated.</col>'), f.all().join(' | '));
+  // 6716ae588f4c4d748f0df3d763c3df09 tick 1665 sends the necklace's line first, then the binding's.
+  assert.deepEqual(f.all().slice(-2), ['<col=7f007f>Your Binding necklace has disintegrated.</col>', "You bind the temple's power into Mud rune."]);
   assert.equal(f.p.getAttribute(CHARGES) ?? 16, 16, 'a new necklace starts full');
 });
 

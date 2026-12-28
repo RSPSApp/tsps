@@ -14,7 +14,7 @@ function setup({ nativeSpawns = false } = {}) {
   let tick = 0; const executed = new Set();
   const core = { ...PluginManager.getCoreApi(),
     CountdownTask: class { constructor(key, ticks, run) { Object.assign(this, { key, ticks, run }); } },
-    ForceMovementTask: class { constructor(player, ticks, movement) { Object.assign(this, { ticks, run() { player.moveTo(new core.Location(movement.start.x + movement.end.x, movement.start.y + movement.end.y, 0)); } }); } },
+    ForceMovementTask: class { constructor(player, ticks, movement) { Object.assign(this, { ticks, execute() { player.moveTo(new core.Location(movement.start.x + movement.end.x, movement.start.y + movement.end.y, 0)); }, run() { this.execute(); } }); } },
     TaskManager: { submit(task) { task.due = tick + task.ticks; tasks.push(task); } },
     ObjectManager: { register(object) { objects.push(object); }, deregister(object) { objects.splice(objects.indexOf(object), 1); object.getPrivateArea()?.detach(object); } },
   };
@@ -22,7 +22,7 @@ function setup({ nativeSpawns = false } = {}) {
     persistAttribute() {}, onNpcDialogueVariant(fn) { hooks.variants.push(fn); }, onNpcDialogueCondition() {},
     onNpcInteraction(target, actions) { if (typeof target === 'string') hooks.namedNpcs.set(target, actions); },
     onObjectInteraction(target, actions) { if (typeof target === 'function') hooks.objects.push(target); else if (typeof target === 'string') hooks.namedObjects.set(target, actions); },
-    onItemOnItem(first, second, fn) { hooks.items.push({ first, second, fn }); }, onPlayerLogout(fn) { hooks.logout.push(fn); }, onNpcDeath(fn) { hooks.npcDeath.push(fn); },
+    onItemOnItem(first, second, fn) { hooks.items.push({ first, second, fn }); }, onPlayerLogin(fn) { (hooks.login ??= []).push(fn); }, onPlayerLogout(fn) { hooks.logout.push(fn); }, onNpcDeath(fn) { hooks.npcDeath.push(fn); },
     onCustomEvent(name, fn) { const list = hooks.custom.get(name) ?? []; list.push(fn); hooks.custom.set(name, list); },
     emitCustomEvent(name, event) { for (const fn of hooks.custom.get(name) ?? []) fn(event); },
     spawnNpc(def) {
@@ -74,6 +74,8 @@ function setup({ nativeSpawns = false } = {}) {
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => ({ getAmount: id => inventory.get(id) ?? 0, isFull: () => false,
       forceAdd(owner, item) { inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()); },
+      get(slot) { return { getId: () => [...inventory.keys()][slot] }; },
+      deleteAtSlot(slot, count) { this.deleteNumber(this.get(slot).getId(), count); },
       deleteNumber(id, count) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)); },
       adds(id, count) { inventory.set(id, (inventory.get(id) ?? 0) + count); }, refreshItems() {} }),
     getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
@@ -125,7 +127,7 @@ test('sandwich recipe requires learning; knife on bread makes it at once, or off
   const h = setup(), I = h.core.ItemIdentifiers, recipe = h.hooks.items.find(x => x.second === 'Bread').fn;
   h.quest.setStage(h.player, 1); h.attrs.set(MARLEY, 5);
   for (const id of [I.KNIFE, I.BREAD, I.COOKED_MEAT]) h.inventory.set(id, 2);
-  const event = () => ({ player: h.player, usedItemId: I.KNIFE, usedWithItemId: I.BREAD });
+  const event = () => ({ player: h.player, usedItemId: I.KNIFE, usedItemSlot: 0, usedWithItemId: I.BREAD, usedWithItemSlot: 1 });
   assert.equal(recipe(event()), false);
   h.line(h.core.NpcIdentifiers.COOK_2, 'Then, you take some bread. I recommend making it fresh.').after();
   assert.equal(h.varbits.get(12064), 10);
@@ -347,6 +349,7 @@ test('the bag shows coins before completion; Ramarno finishes and rewards exactl
   assert.equal(h.attrs.get('quest.points'), 1);
   assert.equal(h.quest.scrollItemId, I.STEAK_SANDWICH);
   assert.equal(h.quest.completionJingleId, 152);
+  assert.equal(h.varbits.get(12068), 0, 'he waits at the entrance until his talk is over (rsprox 226/01636 t2253-t2285)');
   h.emit('interface:closed', { interfaceId: 153 });
   assert.equal(h.attrs.get('below-ice-mountain:reward-pending'), 0);
   assert.equal(h.quest.complete(h.player), false);
@@ -355,6 +358,18 @@ test('the bag shows coins before completion; Ramarno finishes and rewards exactl
   assert.equal(depart.steps[0].text, 'Ramarno departs for his workshop.');
   assert.equal(h.tasks.at(-1).ticks, 3); h.tasks.at(-1).run();
   assert.equal(h.varbits.get(12068), 1);
+});
+test('Ramarno stands at his forge for a finished save without his flag, and after a logout with the reward up', () => {
+  for (const pending of [0, 1]) {
+    const h = setup();
+    h.quest.setStage(h.player, 5);
+    h.attrs.set('below-ice-mountain:reward-pending', pending);
+    h.varbits.delete(12068);
+    h.attrs.delete('quest.below_ice_mountain.met-ramarno');
+    for (const login of h.hooks.login) login({ player: h.player });
+    assert.equal(h.varbits.get(12068), 1);
+    assert.equal(h.attrs.get('quest.below_ice_mountain.met-ramarno'), 1, 'at the forge he is talked to as one already met');
+  }
 });
 
 

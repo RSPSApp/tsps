@@ -9,6 +9,7 @@ const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { CombatType } = require("../dist/game/content/combat/CombatType");
 const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
@@ -31,6 +32,9 @@ function fakeNpc(id, x, y, z) {
     getLocation: () => npc.location,
     setScriptedMovement(value) { npc.scripted = value; },
     setHitpointsLocked(value) { npc.locked = value; },
+    setUntargetable(value) { npc.untargetable = value; },
+    getCombat: () => ({ getHitQueue: () => ({ holdIncomingFor(ticks) { npc.held = ticks; } }) }),
+    setDisplayedHealth(value) { npc.shown = value; },
     setMaxHitpoints(value) { npc.max = value; },
     setHitpoints(value) { npc.hitpoints = value; },
     getHitpoints: () => npc.hitpoints,
@@ -44,7 +48,7 @@ function fakeNpc(id, x, y, z) {
 }
 
 const spawned = [];
-const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], commands: {} };
+const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], login: [], logout: [], commands: {}, persisted: new Map() };
 const GemstoneCrab = require("../plugins/bosses/GemstoneCrab.plugin");
 // The HUD is the BossHud plugin's, reached through custom events.
 const customHandlers = new Map();
@@ -52,14 +56,22 @@ const events = {
   core: require("../dist/plugins/PluginManager").PluginManager.getCoreApi(),
   onCustomEvent: (name, handler) => customHandlers.set(name, [...(customHandlers.get(name) ?? []), handler]),
   emitCustomEvent: (name, payload) => { for (const handler of customHandlers.get(name) ?? []) handler(payload); },
+  onPlayerLogout() {},
 };
 require("../plugins/interface/BossHud.plugin").register(events);
 GemstoneCrab.register({
   emitCustomEvent: events.emitCustomEvent,
   getItemOnGroundManager: () => ({ registerNonGlobals() {} }),
+  persistAttribute: (key, defaultValue) => {
+    hooks.persisted.set(key, defaultValue);
+    PlayerSave.persistAttribute(key, defaultValue);
+  },
   onServerStartup() {},
+  onPlayerLogin: (handler) => hooks.login.push(handler),
+  onPlayerLogout: (handler) => hooks.logout.push(handler),
   onPlayerDealtDamage: (handler) => hooks.dealt.push(handler),
-  onNpcInteraction: (handler) => hooks.npc.push(handler),
+  onNpcInteraction: (npc, actions) => { if (!actions) hooks.npc.push(npc); }, // Ru Merald's options are registered by name
+  onNpcDialogueCondition() {},
   onObjectInteraction: (name, actions) => { hooks.objects[name] = actions; },
   onCustomEvent: (name, handler) => { hooks.events = { ...hooks.events, [name]: handler }; },
   onZoneEnter: (zone, handler) => hooks.zonesEnter.push({ zone, handler }),
@@ -73,15 +85,18 @@ const { state, tick, attack, inReach, rollGem, spawnCrab, topDealers, SPOTS } = 
 function player(name, x, y, z = 0) {
   const messages = [];
   const varbits = new Map();
+  const attrs = new Map();
   const items = [];
   const scripts = [];
   const hidden = new Map();
   return {
-    messages, varbits, items, scripts, hidden, location: new Location(x, y, z),
+    messages, varbits, attrs, items, scripts, hidden, location: new Location(x, y, z),
     getUsername: () => name,
     getLocation() { return this.location; },
     getHitpoints: () => 99,
     isRegistered: () => true,
+    getAttribute: (key) => attrs.get(key),
+    setAttribute: (key, value) => attrs.set(key, value),
     sendMessage: (message) => messages.push(message),
     getPacketSender() {
       const sender = {
@@ -163,19 +178,25 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   assert.deepEqual([crab.location.getX(), crab.location.getY()], SPOTS[state.spot].crab);
   assert.equal(crab.locked, true, "hits never lower its hitpoints");
   assert.equal(crab.scripted, true, "core combat doesn't move it or attack with it");
-  assert.equal(crab.max, 918, "its lifetime");
-  assert.deepEqual(crab.bar, { id: 20, width: 120 });
+  assert.equal(state.lifetime, 902, "its lifetime lower bound (captured rev 243 basehp=902)");
+  assert.deepEqual([crab.hitpoints, crab.max], [300, 300], "what a ruby bolt counts");
+  assert.deepEqual(crab.shown, { current: 120, max: 120, bar: { id: 20, width: 120 } }, "it rises with its bar full");
   assert.equal(crab.xp, undefined, "its -12.5% comes from npc-combat-xp-bonuses.json, not the plugin");
   assert.deepEqual(crab.animations, [12481]);
   assert.deepEqual(crab.graphics, [3454], "it rises with vfx_crab_boss_death");
 
   tick();
-  assert.equal(crab.hitpoints, 917, "a tick of its time gone");
+  assert.equal(crab.shown.current, 119, "a tick of its time gone");
+  assert.equal(crab.hitpoints, 300);
+  assert.notEqual(crab.untargetable, true);
   const firstSpot = state.spot;
-  for (let t = 0; t < 917; t++) tick();
+  for (let t = 0; t < 901; t++) tick();
   assert.deepEqual(crab.animations.slice(-1), [12482], "it burrows when its time is up");
   assert.deepEqual(crab.graphics.slice(-1), [3454]);
-  assert.equal(crab.hitpoints, 1, "never 0, which would kill it (a death, drops, a respawn)");
+  assert.equal(crab.shown.current, 0, "its bar empty");
+  assert.equal(crab.hitpoints, 300, "never 0, which would kill it (a death, drops, a respawn)");
+  assert.equal(crab.untargetable, true, "out of everyone's reach");
+  assert.equal(crab.held, 29, "and later splats wait past its going");
   for (let t = 0; t < 2; t++) tick();
   assert.equal(state.shell.blocker.getId(), 32740, "its blocking loc goes down 2 ticks in");
   assert.equal(state.shell.npc, null);
@@ -195,6 +216,27 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   for (let t = 0; t < 4; t++) tick();
   assert.equal(shell.removed, true);
   assert.equal(state.shell, null);
+});
+
+test("its bar and HUD count down to 9, then show 5 for four ticks and 0 for the last four, as recorded", () => {
+  withRandom(0, () => spawnCrab());
+  const [x, y] = SPOTS[state.spot].crab;
+  const zone = (list) => list.find(({ zone }) => zone.minX <= x && x <= zone.maxX && zone.minY <= y && y <= zone.maxY);
+  const p = player("p", x - 3, y); // out of its reach
+  zone(hooks.zonesEnter).handler({ player: p });
+  const { crab } = state;
+  state.endsAt = state.tick + 13;
+  const shown = [];
+  while (!state.burrow) {
+    tick();
+    if (!state.burrow) shown.push([crab.shown.current, p.varbits.get(6099)]);
+    assert.ok(crab.hitpoints > 0, "still up, and hits still count");
+  }
+  // The bar's fill, of 120, is 1 + floor(time x 119 / lifetime) in every recorded one: 2 for 8 of 902 and up.
+  assert.deepEqual(shown, [[2, 12], [2, 11], [2, 10], [2, 9], [1, 5], [1, 5], [1, 5], [1, 5], [0, 0], [0, 0], [0, 0], [0, 0]]);
+  assert.deepEqual([crab.shown.max, crab.shown.bar], [120, { id: 20, width: 120 }]);
+  assert.equal(p.varbits.get(6099), 0);
+  zone(hooks.zonesExit).handler({ player: p });
 });
 
 test("it reaches players beside or under its 5x5, but not on its centre tile", () => {
@@ -265,6 +307,33 @@ test("the 16 top damage dealers may mine the shell, once each, for three gems", 
   assert.match(top.messages.at(-1), /^You mine an uncut [a-z ]+ from the crab shell\.$/);
   mine(top);
   assert.equal(top.messages.at(-1), "You have already taken your share of this crab's shell.");
+});
+
+test("logging out once it has burrowed loses the right to mine its shell", () => {
+  const mine = (p) => hooks.npc.forEach((handler) => handler({ player: p, npc: state.shell.npc, clickType: 1 }));
+  const burrowed = (leave) => {
+    withRandom(0, () => spawnCrab());
+    const names = ["stays", "leaves"];
+    const players = names.map((name) => player(name, 0, 0));
+    for (const p of players) hooks.dealt.forEach((handler) => handler({ player: p, target: state.crab, hit: { getTotalDamage: () => 5 } }));
+    state.endsAt = state.tick;
+    for (let t = 0; t < 5; t++) {
+      if (t === leave) hooks.logout.forEach((handler) => handler({ player: players[1] }));
+      tick();
+    }
+    if (leave === 5) hooks.logout.forEach((handler) => handler({ player: players[1] }));
+    players.forEach(mine);
+    return players.map((p) => p.messages.at(-1));
+  };
+  const refused = "Your understanding of the gemstone crab is not great enough to mine its shell.";
+  for (const leave of [1, 3, 5]) {
+    const [stays, leaves] = burrowed(leave);
+    assert.notEqual(stays, refused);
+    assert.equal(leaves, refused, `${leave} ticks in`);
+    state.shell.expiresAt = state.tick;
+    tick();
+    Object.assign(state, { crab: null, burrow: null, damage: new Map() });
+  }
 });
 
 test("the burrow messages go to the players at its mine, not the whole world", () => {
@@ -352,6 +421,61 @@ test("the next mine is one draw among the others: a constant Math.random never l
       assert.notEqual(spot, not, `random ${value}, not ${not}`);
       assert.ok(spot >= 0 && spot < SPOTS.length);
     }
+    t.mock.restoreAll();
+  }
+});
+
+test("Mine 2 cave crawl lands at captured (1352, 3122), lifetime spans [902, 1100], and varp 4825 persists across save/load", (t) => {
+  assert.deepEqual(SPOTS[1].exit, [1352, 3122], "Mine 2 exit matches rev 241/243 live captures");
+  assert.equal(hooks.persisted.get("gemstone-crab:kills"), 0, "kill count attribute is registered for PlayerSave with default 0");
+
+  withRandom(0, () => spawnCrab());
+  assert.equal(state.lifetime, 902, "lifetime lower bound covers captured rev 243 basehp=902");
+  withRandom(0.999999, () => spawnCrab());
+  assert.equal(state.lifetime, 1100, "lifetime upper bound covers captured rev 241 basehp=1100");
+
+  const { locate } = GemstoneCrab._test;
+  state.spot = 1;
+  const req = {};
+  locate(req);
+  assert.deepEqual(req.tile, [1352, 3122, 0]);
+
+  const fresh = realPlayer("fresh", 1352, 3122);
+  PlayerSave.applyAttributeDefaults(fresh);
+  assert.equal(fresh.getAttribute("gemstone-crab:kills"), 0, "fresh player defaults to 0 kills");
+  assert.equal(PlayerSave.fromPlayer(fresh).attributes["gemstone-crab:kills"], undefined, "default 0 is omitted from save");
+
+  const { World } = require("../dist/game/World");
+  const eligible = realPlayer("eligible", 1352, 3122);
+  const sentConfigs = [];
+  const baseSender = eligible.getPacketSender();
+  eligible.getPacketSender = () => new Proxy(baseSender, {
+    get: (target, key) => (key === "sendConfig" ? (id, value) => { sentConfigs.push([id, value]); return target; } : target[key]),
+  });
+  const bystander = player("bystander", 1352, 3122);
+  t.mock.method(World, "getPlayerByName", (name) => (name === "eligible" ? eligible : name === "bystander" ? bystander : null));
+  try {
+    hooks.dealt.forEach((handler) => handler({ player: eligible, target: state.crab, hit: { getTotalDamage: () => 25 } }));
+    state.endsAt = state.tick;
+    for (let i = 0; i < 5; i++) tick();
+    assert.equal(eligible.getAttribute("gemstone-crab:kills"), 1);
+    assert.deepEqual(sentConfigs, [[4825, 1]], "varp 4825 increments at burrow + 4 for eligible players");
+    assert.equal(bystander.varbits.get("varp4825"), undefined, "ineligible players do not increment varp 4825");
+
+    const saved = PlayerSave.fromPlayer(eligible);
+    assert.equal(saved.attributes["gemstone-crab:kills"], 1, "non-zero kill count is written to PlayerSave");
+    const reloaded = realPlayer("eligible", 1352, 3122);
+    saved.applyToPlayer(reloaded);
+    assert.equal(reloaded.getAttribute("gemstone-crab:kills"), 1, "kill count survives save/load round trip");
+
+    const loginConfigs = [];
+    const reloadedSender = reloaded.getPacketSender();
+    reloaded.getPacketSender = () => new Proxy(reloadedSender, {
+      get: (target, key) => (key === "sendConfig" ? (id, value) => { loginConfigs.push([id, value]); return target; } : target[key]),
+    });
+    hooks.login.forEach((handler) => handler({ player: reloaded }));
+    assert.deepEqual(loginConfigs, [[4825, 1]], "varp 4825 syncs persisted count on login");
+  } finally {
     t.mock.restoreAll();
   }
 });

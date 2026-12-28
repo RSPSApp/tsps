@@ -1,4 +1,5 @@
 import { CacheSystem } from "../../rs/cache/CacheSystem";
+import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
 import { IndexType } from "../../rs/cache/IndexType";
 import { isGroupMissingError } from "../../rs/cache/js5/GroupMissingError";
 import { retryOnMissingGroup } from "../../rs/cache/js5/retryOnMissingGroup";
@@ -14,6 +15,8 @@ const CHAT_INPUT_SCRIPT_ID = 73;
 
 export type ClientScriptLoaderDeps = {
     getCacheSystem: () => CacheSystem;
+    /** A script a server bundle carries in place of the cache's (or beside it), if any. */
+    getArchivedScript?: (scriptId: number) => Int8Array | undefined;
 };
 
 /**
@@ -28,6 +31,7 @@ export class ClientScriptLoader {
     private readonly cache: Map<number, Cs2Script> = new Map();
     private readonly overrides = new Map<number, Cs2Script>();
     private readonly pendingLoads = new Map<number, Promise<Cs2Script | null>>();
+    private archiveKey = getDefinitionArchiveKey();
 
     constructor(private readonly deps: ClientScriptLoaderDeps) {}
 
@@ -49,9 +53,18 @@ export class ClientScriptLoader {
         }, 20, 250).then(bytes => bytes ?? null);
     }
 
+    /** Bundles that came or went may carry any script, so what was parsed before them is dropped. */
+    private followArchives(): void {
+        const key = getDefinitionArchiveKey();
+        if (key === this.archiveKey) return;
+        this.archiveKey = key;
+        this.cache.clear();
+    }
+
     private tryLoad(scriptId: number): Cs2Script | null {
         const override = this.overrides.get(scriptId);
         if (override) return override;
+        this.followArchives();
         const cached = this.cache.get(scriptId);
         if (cached) {
             this.cache.delete(scriptId);
@@ -59,12 +72,14 @@ export class ClientScriptLoader {
             return cached;
         }
 
-        const scriptIdx = this.deps.getCacheSystem().getIndex(IndexType.DAT2.clientScript);
-        const arch = scriptIdx.getArchive(scriptId);
-        const file = arch?.getFile(0);
-        if (!file?.data) return null;
+        let data = this.deps.getArchivedScript?.(scriptId);
+        if (!data) {
+            const scriptIdx = this.deps.getCacheSystem().getIndex(IndexType.DAT2.clientScript);
+            data = scriptIdx.getArchive(scriptId)?.getFile(0)?.data;
+        }
+        if (!data) return null;
 
-        const script = this.parse(scriptId, file.data);
+        const script = this.parse(scriptId, data);
         this.cacheClientScript(scriptId, script);
         return script;
     }
@@ -96,24 +111,11 @@ export class ClientScriptLoader {
     }
 
     loadIfExists(scriptId: number): Cs2Script | null {
-        const override = this.overrides.get(scriptId);
-        if (override) return override;
-        const cached = this.cache.get(scriptId);
-        if (cached) {
-            this.cache.delete(scriptId);
-            this.cache.set(scriptId, cached);
-            return cached;
-        }
-
         try {
             const scriptIdx = this.deps.getCacheSystem().getIndex(IndexType.DAT2.clientScript);
-            if (!scriptIdx.archiveExists(scriptId | 0)) return null;
-            const arch = scriptIdx.getArchive(scriptId | 0);
-            const file = arch?.getFile(0);
-            if (!file?.data) return null;
-            const script = this.parse(scriptId | 0, file.data);
-            this.cacheClientScript(scriptId | 0, script);
-            return script;
+            if (!this.overrides.has(scriptId) && !this.deps.getArchivedScript?.(scriptId) &&
+                !scriptIdx.archiveExists(scriptId | 0)) return null;
+            return this.tryLoad(scriptId | 0);
         } catch {
             return null;
         }

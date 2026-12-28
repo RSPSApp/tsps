@@ -16,8 +16,8 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const DIALOGUES = require("../data/definitions/npc-dialogues.json");
 
 /** The spawns (npc-spawns.json): the Stronghold multi-NPC and the Piscatoris form. */
-const STRONGHOLD = { id: 6207, at: [2368, 3486, 0], stand: [2367, 3485, 0] };
-const PISCATORIS = { id: 4299, at: [2357, 3640, 0], stand: [2356, 3639, 0] };
+const STRONGHOLD = { id: 6207, at: [2368, 3486, 0], stand: [2368, 3485, 0] };
+const PISCATORIS = { id: 4299, at: [2357, 3640, 0], stand: [2357, 3639, 0] };
 const NORTH_LANDING = [2357, 3641, 0];
 const SOUTH_LANDING = [2368, 3486, 0];
 const NORTH_TEXT = "Kathy Corkat rows you down the river to the sea...";
@@ -71,7 +71,7 @@ function actor(t, { dock = STRONGHOLD, stage = 0, coins = 200, ring = false } = 
     return sender;
   });
   // The fade overlay's mounts (fade out, fade in), by trip tick (`clock`, advanced by trip()).
-  const f = { p, connection, messages, dock, clock: 0, fades: [] };
+  const f = { p, connection, messages, dock, clock: 0, fades: [], npcs: [] };
   const mount = sender.mountSubInterface.bind(sender);
   t.mock.method(sender, "mountSubInterface", (target, group, ...rest) => {
     if (group === FADE_OVERLAY) f.fades.push({ tick: f.clock, args: rest[1]?.postScripts?.[0]?.args });
@@ -80,6 +80,7 @@ function actor(t, { dock = STRONGHOLD, stage = 0, coins = 200, ring = false } = 
   t.after(() => {
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
+    for (const npc of f.npcs) core.World.getNpcs().remove(npc);
     core.TaskManager.cancelTasks(p.getIndex());
     core.TaskManager.cancelTasks(p);
   });
@@ -112,6 +113,8 @@ function options(f, npc = npcFor(f)) {
 
 function click(f, option) {
   const npc = npcFor(f);
+  core.World.getNpcs().add(npc);
+  f.npcs.push(npc);
   const definition = npc.getCurrentDefinition(f.p);
   return PM.emitNpcInteraction({
     player: f.p, npc, npcId: npc.getContentId(f.p), definition,
@@ -263,8 +266,13 @@ test("with a Ring of Charos(a) worn, the charm option rows for free", async (t) 
   }
   assert.deepEqual(lines, ["A lady this beautiful shouldn't be so afraid!", "Oooh, you shouldn't tease a poor girl so! But I'll take you downstream if you like!"]);
   assert.equal(heldBox(f), true);
-  trip(f);
-  assert.deepEqual(at(f), NORTH_LANDING);
+  const seen = trip(f);
+  assert.equal(firstTick(seen, (s) => s.at === NORTH_LANDING.join(",")), 3, JSON.stringify(seen));
+  assert.equal(firstTick(seen, (s) => s.box && !s.held), 8, `the continue on tick 8 (${JSON.stringify(seen)})`);
+  assertFade(f, seen);
+  assert.equal(shownText(f), NORTH_TEXT);
+  await send(f);
+  assert.equal(chatbox(f), -1, "the continue closes it");
   assert.equal(coinsOf(f), 200, "free");
 });
 

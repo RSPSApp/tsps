@@ -10,6 +10,7 @@
 const Common = require("./Common.LeagueMode");
 const Fragments = require("./Fragments.LeagueMode");
 const { data, isShattered } = require("./Shattered.LeagueMode");
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 
 /** Where the character's last teleport began, kept for the crystal. */
 const RECALL_ATTRIBUTE = "league:last-recall";
@@ -33,19 +34,10 @@ function itemName(itemId) {
 /**
  * Whether the character holds the item anywhere: inventory, worn, banked (not a placeholder), in
  * its grave or Death's Office (`gravestones:state`), or kept by an item-retrieval NPC after a
- * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Voice of Yama, ...).
+ * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Nightmare's Shura, ...).
  */
 function holds(player, itemId) {
-  const containers = [player.getInventory(), player.getEquipment()];
-  for (let tab = 0; tab < core().Bank.TOTAL_BANK_TABS; tab++) containers.push(player.getBank(tab));
-  const held = (id, amount) => id === itemId && amount > 0;
-  if (containers.some((container) => container?.getItems?.().some((item) => item && held(item.getId(), item.getAmount())))) return true;
-  const storage = { player, grave: null, office: [] };
-  Common.api.emitCustomEvent("gravestones:state", storage);
-  if ([...(storage.grave?.items ?? []), ...(storage.office ?? [])].some((entry) => entry && held(entry.id, entry.amount))) return true;
-  const retrieval = { player, items: [] };
-  Common.api.emitCustomEvent("item-retrieval:items", retrieval);
-  return retrieval.items.some((entry) => entry && held(entry.itemId, entry.amount));
+  return ownsAnywhere(Common.api, player, itemId, { ground: false });
 }
 
 /** Each active set's item, to a character who holds none: into the inventory, else the bank, else the floor. */
@@ -143,13 +135,12 @@ function goToWaystone(player, place) {
 }
 
 /** A paged chatbox menu of the waystones; "More..." shows the next page, the last page leads back to the first. */
-function waystoneMenu(player, from = 0) {
-  const places = effects().waystone.places;
+function waystoneMenu(player, from = 0, places = effects().waystone.places) {
   const room = PAGE_SIZE - 1;
   const page = places.slice(from, from + room);
   const options = page.flatMap((place) => [place.name, () => goToWaystone(player, place)]);
   const next = from + room < places.length ? from + room : 0;
-  options.push(data.messages.waystoneMore, () => waystoneMenu(player, next));
+  if (places.length > room) options.push(data.messages.waystoneMore, () => waystoneMenu(player, next, places));
   Common.api.sendMultiChatboxPrompt(player, data.messages.waystoneChoose, ...options);
 }
 
@@ -169,4 +160,5 @@ module.exports = function attach(api) {
 };
 
 module.exports.recallAllowed = recallAllowed;
+module.exports.waystoneMenu = waystoneMenu;
 module.exports._test = { grantItems, holds, rememberTeleport, teleportBack, checkMemory, goToWaystone, waystoneMenu, RECALL_ATTRIBUTE };

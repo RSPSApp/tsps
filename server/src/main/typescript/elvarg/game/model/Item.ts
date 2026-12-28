@@ -232,6 +232,12 @@ export class Item {
         return this.isUntradeable();
     }
 
+    /** Turns a fresh item (an ensouled head where it dropped) into its plain form, as banking or offering it does. */
+    public toPlainForm(): Item {
+        const plain = getItemDefinition().getPlainForm(this.id);
+        return plain ? this.setId(plain.id).setMetaValue(plain.metaKey, undefined) : this;
+    }
+
     public clone(): Item {
         return new Item(this.id, this.amount, this.meta);
     }

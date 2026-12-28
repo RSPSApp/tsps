@@ -1,0 +1,24 @@
+{
+  "displays": [
+    [6018, 1735, 4954], [6013, 1735, 4964], [6012, 1742, 4954], [6007, 1742, 4964],
+    [6011, 1740, 4979], [6017, 1750, 4979], [6015, 1765, 4979], [6016, 1775, 4979],
+    [6010, 1774, 4954], [6009, 1774, 4964], [6008, 1781, 4954],
+    [6014, 1752, 4938]
+  ],
+  "lectures": [
+    { "case": "lizard", "enter": "KtHqr9", "pose": "WRo8qY", "leave": "nIu79_", "sequence": "vm_natural_historian_lizard_hop", "historian": [1741, 4977], "player": [1741, 4975], "audience": [["teacher", 1739, 4975], ["boy", 1743, 4975]] },
+    { "case": "tortoise", "enter": "-EhYcl", "pose": "h16g2k", "leave": "KV0opL", "sequence": "vm_natural_historian_battle_tortoise", "historian": [1752, 4977], "player": [1752, 4975], "audience": [["teacher", 1750, 4975], ["girl", 1754, 4975]] },
+    { "case": "dragon", "enter": "ZXEG-S", "pose": "SHMLah", "leave": "uyPhL6", "sequence": "vm_natural_historian_dragon_flap", "historian": [1767, 4977], "player": [1767, 4975], "audience": [["teacher", 1765, 4975]] },
+    { "case": "wyvern", "enter": "cSGHxh", "pose": "zV7BrM", "leave": "qYvceh", "sequence": "vm_natural_historian_wyvern", "historian": [1776, 4977], "player": [1776, 4975], "audience": [["teacher", 1774, 4975], ["girl", 1778, 4975]] },
+    { "case": "snail", "enter": "FX7a2I", "pose": "5eYqXQ", "leave": "B1hUSW", "sequence": "vm_natural_historian_snail_antenna", "historian": [1775, 4962], "player": [1775, 4960], "audience": [["boy", 1773, 4960], ["girl", 1777, 4960]] },
+    { "case": "monkey", "enter": "wEVNAB", "pose": "ZOAK5d", "leave": "Sse_Tu", "sequence": "vm_natural_historian_monkey_hop", "historian": [1775, 4958], "player": [1775, 4960], "audience": [["teacher", 1773, 4960], ["boy", 1777, 4960]] },
+    { "case": "sea slug", "enter": "GP_WUd", "pose": "chUsSd", "leave": "tmwieZ", "sequence": "vm_natural_historian_seaslug_twist", "historian": [1782, 4958], "player": [1782, 4960], "audience": [["teacher", 1780, 4960], ["girl", 1784, 4960]] },
+    { "case": "snake", "enter": "hhEw6M", "pose": "9KOOHF", "leave": "EpAaba", "sequence": "vm_natural_historian_snake_twist", "historian": [1782, 4962], "player": [1782, 4960], "audience": [["teacher", 1780, 4960], ["girl", 1784, 4960]] },
+    { "case": "terrorbird", "enter": "CCVy-R", "pose": "QYw0u1", "leave": "e9mSH9", "sequence": "vm_natural_historian_terror_bird", "historian": [1756, 4939], "player": [1758, 4939], "audience": [["teacher", 1758, 4937], ["girl", 1758, 4941]] },
+    { "case": "Kalphite Queen", "enter": "zOaI9w", "pose": "TmWsYm", "leave": "iKGmiE", "sequence": "vm_natural_historian_kalphite_queen_pincers", "historian": [1761, 4939], "player": [1759, 4939], "audience": [["teacher", 1759, 4937], ["girl", 1759, 4941]] },
+    { "case": "camel", "enter": "0_mEu5", "pose": "6RAs9H", "leave": "y2j9Nn", "sequence": "vm_natural_historian_camel_hump", "historian": [1736, 4962], "player": [1736, 4960], "audience": [["teacher", 1734, 4960], ["girl", 1738, 4960]] },
+    { "case": "leech", "enter": "6Yk9Dc", "pose": "iiDUKY", "leave": "QXuTaW", "sequence": "vm_natural_historian_leech_twist", "historian": [1743, 4962], "player": [1743, 4960], "audience": [["teacher", 1741, 4960], ["girl", 1745, 4960]] },
+    { "case": "mole", "enter": "tq7UAo", "pose": "v3Ze90", "leave": "hrOFnn", "sequence": "vm_natural_historian_mole_tunnel", "historian": [1736, 4958], "player": [1736, 4960], "audience": [["teacher", 1734, 4960], ["girl", 1738, 4960]] },
+    { "case": "penguin", "enter": "69QOE_", "pose": "MUWung", "leave": "Tv-Arz", "sequence": "vm_natural_historian_penguin_waddle", "historian": [1743, 4958], "player": [1743, 4960], "audience": [["teacher", 1741, 4960], ["girl", 1745, 4960]] }
+  ]
+}

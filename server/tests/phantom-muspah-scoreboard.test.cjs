@@ -236,7 +236,7 @@ test('a death outside the lair (in the fade in, or with no lair) is not counted'
   assert.equal(text(p, 17), '0');
 });
 
-test("a lair death moves its floor loot to the exit, but not a stack already picked up this tick", (t) => {
+test("a lair death moves what the player dropped to the exit, but not a stack already picked up this tick", (t) => {
   const { World } = PluginManager.getCoreApi();
   const p = realPlayer(t);
   const area = {};
@@ -249,9 +249,9 @@ test("a lair death moves its floor loot to the exit, but not a stack already pic
   assert.deepEqual(moved.map(([ground]) => ground.getItem().getId()), [4151], "the picked-up stack is in the inventory already");
 });
 
-// Wiki (Drops): tradeable loot lasts 200 ticks. Carried out on a death, it is the same stack: the time it has
+// Wiki (Drops): a tradeable drop lasts 200 ticks. Dropped by the player and carried out on a death, it is the same stack: the time it has
 // already lain in the lair counts, and it is not given a fresh 300.
-test("loot moved out of the lair on a death keeps its drop timer", (t) => {
+test("a stack moved out of the lair on a death keeps its drop timer", (t) => {
   const { World, ItemOnGroundManager, Item, Location } = PluginManager.getCoreApi();
   const p = realPlayer(t);
   t.mock.method(p, 'getUsername', () => 'MuspahMover');

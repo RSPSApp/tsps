@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: Echned Zekin takes the glowing dagger from the hand as well as from the pack, as his last line is continued and Nezikchened comes, whose opening starts with \"A terrible fear comes over you...\" (rsprox.com e3c9417b worn t1356, fa746e61 pack t7199 after Continue t7198). Attack on adjacent Viyeldi changes the equipped dagger in place (e3c9417b t1174, fa746e61 t6852). Each dagger handed to him, Ungadulu or Viyeldi is the one offered (ours). Verified by server/tests/legends-quest-talk-caves.test.cjs and server/tests/legends-quest-exits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/TalkCaves.LegendsQuest.js",
+    "server/plugins/quests/legendsquest/Common.LegendsQuest.js",
+    "server/tests/legends-quest-talk-caves.test.cjs",
+    "server/tests/legends-quest-exits.test.cjs"
+  ]
+}

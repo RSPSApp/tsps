@@ -1,0 +1,11 @@
+{
+  "item": "World, NPCs & transport/Darkness & light sources",
+  "note": "2026-12-27, branch fix/helmet-lights-carried: a lit mining helmet lights a dark area from the inventory as well as worn, and the last one cannot be dropped or put out there. A bot with a light the dark areas count, carried or worn (an abyssal lantern only worn), goes into the dark swamp caves. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/Darkness.plugin.js",
+    "server/plugins/items/LightSources.plugin.js",
+    "server/tests/light-sources.test.cjs",
+    "server/plugins/player-sdk/runtime/PlayerActions.PlayerSdk.js",
+    "server/tests/player-sdk-warning-screen.test.cjs"
+  ]
+}

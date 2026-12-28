@@ -4,6 +4,7 @@ import { COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, FightType } from "./FightType";
 import { CombatSpecial } from "./CombatSpecial";
 import { Autocasting } from "./magic/Autocasting";
 import { WeaponInterfaces } from "./WeaponInterfaces";
+import { PluginManager } from "../../../plugins/PluginManager";
 
 export class WeaponInterfaceManager {
     private static readonly WEAPON_CATEGORY_VARBIT = 357;
@@ -23,7 +24,7 @@ export class WeaponInterfaceManager {
         13: "Polestaff", 14: "Scythe", 15: "Spear", 16: "Spiked", 17: "Stab Sword", 18: "Staff",
         19: "Thrown", 20: "Whip", 21: "Bladed Staff", 22: "Bladed Staff", 23: "2h Sword",
         24: "Powered Staff", 25: "Banner", 26: "Polearm", 27: "Blunt", 28: "Bulwark", 30: "Partisan",
-        33: "Cannon", 34: "Multi-melee", 35: "Flail", 36: "Extending Chain Mace",
+        31: "Multi-style", 33: "Cannon", 34: "Multi-melee", 35: "Flail", 36: "Extending Chain Mace",
     };
 
     /**
@@ -65,10 +66,14 @@ export class WeaponInterfaceManager {
         // leaves the spell alone (Wiki, Autocast: the setting survives every weapon that isn't a staff that
         // can't cast it).
         if (Autocasting.isActive(player)) Autocasting.clearForStyle(player);
+        const from = player.getFightType();
         player.setFightType(fightType);
         WeaponInterfaceManager.rememberStyle(player, fightType);
         player.getPacketSender().sendConfig(fightType.getParentId(), fightType.getChildId());
         Autocasting.refreshIndicators(player);
+        if (from !== fightType) {
+            PluginManager.emitCustomEvent("combat:style-changed", { player, from, to: fightType });
+        }
         return true;
     }
 

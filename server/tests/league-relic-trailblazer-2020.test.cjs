@@ -200,6 +200,15 @@ test("Double Cast: +125% magic accuracy against an NPC, +50% against a player; b
   assert.equal(roll(npc), true, "+60 Magic attack: a sure bind on a creature");
   assert.equal(roll(who.main), false, "not against a player");
   bonuses[3] = 0;
+
+  // Tumeken's shadow multiplies the bonuses for its own spell only: +35 counts for a bind clicked with it in hand.
+  require("../plugins/items/TumekensShadow.plugin").register(PluginManager.createApi("TrailblazerShadowTest"));
+  const shadow = new core.Item(core.ItemIdentifiers.TUMEKENS_SHADOW, 1);
+  shadow.setMetaValue("tumekens-shadow-charges", 10);
+  who.relic.getEquipment().set(core.Equipment.WEAPON_SLOT, shadow);
+  core.BonusManager.update(who.relic);
+  assert.equal(who.relic.getBonusManager().getAttackBonus()[3], 105, "worn");
+  assert.equal(roll(npc), false, "35 with the shadow: no sure bind");
 });
 
 test("Fluid Strikes: melee speed halved rounding up and +25% accuracy", () => {

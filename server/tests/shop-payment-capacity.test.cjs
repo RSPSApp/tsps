@@ -1,6 +1,8 @@
 // Plugins load with the player bots off: a booted bot plugin may rescan the map and write
 // server/data/saves/bot-object-index.json, which a test has no need for.
 process.env.DISABLE_PLAYER_BOTS = "1";
+// The world config page takes any free port: a server already running here holds 49600, and that error would fail the test.
+process.env.WORLD_ADMIN_PORT = "0";
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {before, after, test} = require('node:test');
@@ -165,7 +167,7 @@ test('Pete sells one saved vessel capacity upgrade through the registered shop',
     for(let n=0;n<count;n++) {
       const before=game.points.get(player), messageStart=messages.length; throwWater();
       assert.equal(game.points.get(player),before+1,`successful throw ${n+1}`);
-      if(n===0 || n===5) {
+      if(n<10 && (count-n-1)%5===0) { // At every multiple of five left (recordings 227/910571, 910574, 910587).
         const remaining=`${count-n-1} more throws`;
         assert.ok(messages.slice(messageStart).some(text=>text.includes(remaining)),'automatic cadence reports remaining uses');
         const prior=messages.length;

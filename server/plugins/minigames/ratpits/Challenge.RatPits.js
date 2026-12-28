@@ -209,10 +209,22 @@ function cancelFor(player, message = Common.MESSAGES.challengeCancelled) {
   return changed;
 }
 
+/** Whether someone is there to answer the challenge ("player:can-answer"). */
+function canAnswer(player) {
+  const query = { player, canAnswer: true };
+  api.emitCustomEvent("player:can-answer", query);
+  return query.canAnswer;
+}
+
 function validatePair(player, target, ignoreInvite = null) {
   const pit = Common.playerPit(player);
   if (!pit || Common.playerPit(target) !== pit) return { ok: false, message: Common.MESSAGES.samePitOnly };
+  // A world mode may shut the matches (Deadman): neither side may be closed, whoever challenged and whoever answers.
+  const shut = Common.closedLine(player);
+  if (shut) return { ok: false, message: shut };
+  if (Common.closedLine(target)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (player === target) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
+  if (!canAnswer(target)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (isBusy(player, ignoreInvite)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (isBusy(target, ignoreInvite)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   const own = Common.playerEligibility(player, pit);
@@ -226,7 +238,6 @@ function challenge(player, target) {
   if (!player || !target) return false;
   pruneInvites();
   if (!Common.playerPit(player)) return false;
-
   // Challenge back on an incoming request accepts it (a player who dismissed the prompt
   // can still use the right-click option).
   const incoming = invites.get(target);

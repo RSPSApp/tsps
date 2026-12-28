@@ -245,7 +245,7 @@ class VespulaRoom extends Raid.Room {
         const skills = player.getSkillManager();
         const prayer = skills.getCurrentLevel(Skill.PRAYER);
         if (prayer > 0) skills.setCurrentLevel(Skill.PRAYER, Math.max(0, prayer - PORTAL.DRAIN), true);
-        else Shared.damage(player, PORTAL.DRAIN);
+        else Shared.bossHit(player, PORTAL.DRAIN);
       }
     });
   }
@@ -321,7 +321,7 @@ class VespulaRoom extends Raid.Room {
     for (const player of this.raiders()) {
       const x = player.getLocation().getX() - at.getX();
       const y = player.getLocation().getY() - at.getY();
-      if (x >= 0 && x < 5 && y >= 0 && y < 5) Shared.damage(player, Shared.random(2, 8));
+      if (x >= 0 && x < 5 && y >= 0 && y < 5) Shared.bossHit(player, Shared.random(2, 8));
     }
     if (form !== NPC.ENRAGED) {
       vespula.getCombat().reset();
@@ -356,7 +356,7 @@ class VespulaRoom extends Raid.Room {
     Shared.later(this.raid, 1, () => {
       if (this.completed) return;
       for (const player of this.raiders()) {
-        if (player.getLocation().equals(tile)) Shared.damage(player, Shared.random(5, 20));
+        if (player.getLocation().equals(tile)) Shared.bossHit(player, Shared.random(5, 20));
       }
     });
   }
@@ -370,7 +370,7 @@ class VespulaRoom extends Raid.Room {
     Shared.graphicAt(this.raiders(), 1368, at);
     for (const player of this.raiders()) {
       Shared.sound(player, 1021);
-      if (player.getLocation().getDistance(at) <= 3) Shared.damage(player, Shared.random(15, 30));
+      if (player.getLocation().getDistance(at) <= 3) Shared.bossHit(player, Shared.random(15, 30));
     }
     this.removeNpc(soldier);
   }
@@ -406,19 +406,20 @@ class VespulaRoom extends Raid.Room {
     }
   }
 
-  modifyHit(npc, hit) {
+  /** Landed, Vespula and the soldiers can't be hurt by Ranged or Magic. */
+  immune(npc, hit) {
+    const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
+    if (form !== NPC.LANDED && form !== NPC.SOLDIER_LANDED) return false;
     const { CombatType } = Shared.core();
     const type = hit.getCombatType?.();
+    return type === CombatType.RANGED || type === CombatType.MAGIC;
+  }
+
+  modifyHit(npc, hit) {
     const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
     if (npc === this.portal) {
       this.portalHitAt = this.raid.ticks;
       this.closeTendrils();
-      return;
-    }
-    // Landed, Vespula and the soldiers can't be reached by Ranged or Magic.
-    if ((form === NPC.LANDED || form === NPC.SOLDIER_LANDED) && (type === CombatType.RANGED || type === CombatType.MAGIC)) {
-      for (const part of hit.getHits()) part.setDamage(0);
-      hit.updateTotalDamage();
       return;
     }
     if (npc === this.vespula && form !== NPC.LANDED) {
@@ -623,7 +624,10 @@ function vespulaCombat(api) {
   };
 }
 
-/** Wiki: flying, she and her soldiers can't be meleed except with a halberd. */
+/**
+ * Wiki: flying, she and her soldiers can't be meleed except with a halberd, nor hit with the eldritch nightmare staff's
+ * special without an autocast spell (`reachesFlyers`).
+ */
 function flyingTooHigh(event) {
   const target = event.target;
   const room = target?.__coxRoom;
@@ -635,8 +639,8 @@ function flyingTooHigh(event) {
   const form = target.getNpcTransformationId() > 0 ? target.getNpcTransformationId() : target.getId();
   if (![NPC.VESPULA, NPC.ENRAGED, NPC.SOLDIER].includes(form)) return;
   const { CombatType, Equipment } = Shared.core();
-  if (event.method?.type?.() !== CombatType.MELEE) return;
   const player = event.attacker.getAsPlayer();
+  if (event.method?.type?.() !== CombatType.MELEE && event.method?.reachesFlyers?.(player) !== false) return;
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   const name = weapon >= 0 ? Shared.core().ItemDefinition.forId(weapon)?.getName?.() ?? "" : "";
   if (HALBERD.test(name)) return;

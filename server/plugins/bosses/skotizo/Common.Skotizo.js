@@ -3,6 +3,7 @@
  * the captured fade and the saved attributes.
  */
 const DATA = require("../data/skotizo.json");
+const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 
 const KILLS_ATTRIBUTE = "skotizo:kills";
 /** Set while the player is in their lair, so a login there puts them back by the altar. */
@@ -83,8 +84,14 @@ function weaponName(player) {
   return weapon?.isValid?.() ? String(weapon.getDefinition().getName() ?? "") : "";
 }
 
+/** Whether a player's hit was made with one of the named weapons. */
+function madeWith(hit, names) {
+  const weapon = attackWeaponName(hit);
+  return names.some((name) => name.toLowerCase() === weapon);
+}
+
 module.exports = {
-  init, later, sequence, randomInt, toLocation, fade, closeFade, playMusic, npcName, weaponName,
+  init, later, sequence, randomInt, toLocation, fade, closeFade, playMusic, npcName, weaponName, madeWith,
   DATA, KILLS_ATTRIBUTE, INSIDE_ATTRIBUTE, OVERLAY_HUD_UID,
   get api() { return api; },
   get core() { return core; },

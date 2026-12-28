@@ -102,10 +102,12 @@ test("Royal Trouble enforces later skill requirements without trapping players",
   assert.equal(low.getSkillManager().getExperience(Skill.AGILITY), lowXp);
   // Direct registered-handler seam with cache definitions and seeded quest state; not natural map walking.
   low.getInventory().add(new Item(core.ItemIdentifiers.PULLEY_BEAM, 1), true);
-  for (const [inside, outside, from, to, exit] of [
-    [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2512, 10287, 1]],
-    [15194, 15195, [2585, 10263, 0], [2580, 10268, 0], [2585, 10263, 0]],
-    [15196, 15197, [2617, 10270, 0], [2617, 10275, 0], [2617, 10270, 0]],
+  for (const [inside, outside, from, to, exit, outwardLines = []] of [
+    [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2510, 10287, 1]],
+    [15194, 15195, [2585, 10259, 0], [2580, 10268, 0], [2585, 10259, 0]],
+    // The snake's crack out is the recorded squeeze: its line at once, the move to 2617,10271 a tick later (rsprox 91
+    // t21893-t21894). Before the kill, as here, the line is the way in's.
+    [15196, 15197, [2617, 10270, 0], [2617, 10275, 0], [2617, 10271, 0], ["You squeeze through the crack in the wall."]],
   ]) {
     at(low, ...from); const before = snapshot(low), xp = low.getSkillManager().getExperience(Skill.AGILITY);
     click(low, inside, ...from); assert.deepEqual(lowMessages.splice(0), ["You need an Agility level of 40 to go further into the dungeon."]); assert.deepEqual(snapshot(low), before); assert.equal(low.getSkillManager().getExperience(Skill.AGILITY), xp);
@@ -114,16 +116,24 @@ test("Royal Trouble enforces later skill requirements without trapping players",
     click(high, inside, ...from); assert.deepEqual(pos(high), to);
     assert.equal(high.getSkillManager().getExperience(Skill.AGILITY) - prior, core.GameConstants.EXPERIENCE_MULTIPLIER);
     at(low, ...to); const outward = snapshot(low); click(low, outside, ...to);
+    if (outside === 15197) TaskManager.process();
     assert.deepEqual(pos(low), exit); assert.deepEqual({ ...snapshot(low), pos: outward.pos }, outward);
-    assert.deepEqual(lowMessages.splice(0), [], "outward passage does not send an Agility refusal");
+    assert.deepEqual(lowMessages.splice(0), outwardLines, "outward passage does not send an Agility refusal");
   }
   const firstScene = actor("royalscene", 39, 39, 40, 40);
-  firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10263, 0);
+  firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10259, 0);
   const sceneBefore = snapshot(firstScene), sender = firstScene.getPacketSender(), originalMove = sender.sendCameraMoveTo, originalLook = sender.sendCameraLookAt; let cameras = 0;
   sender.sendCameraMoveTo = function (...args) { cameras++; return originalMove.apply(this, args); };
   sender.sendCameraLookAt = function (...args) { cameras++; return originalLook.apply(this, args); };
-  try { click(firstScene, 15194, 2585, 10263, 0); } finally { sender.sendCameraMoveTo = originalMove; sender.sendCameraLookAt = originalLook; }
+  try { click(firstScene, 15194, 2585, 10259, 0); } finally { sender.sendCameraMoveTo = originalMove; sender.sendCameraLookAt = originalLook; }
   assert.deepEqual(snapshot(firstScene), sceneBefore); assert.equal(cameras, 0, "a refused entry does not start the scene");
+  // Let in, the scene plays Meddling Kids, which unlocks it (243/975876 tick 3901).
+  const meddling = 508;
+  const watcher = actor("royalwatcher", 40, 40, 40, 40), songs = [];
+  watcher.setAttribute("royal-trouble:kids-cutscene", false); at(watcher, 2585, 10259, 0);
+  t.mock.method(watcher.getPacketSender(), "sendSong", (id) => songs.push(id));
+  click(watcher, 15194, 2585, 10259, 0);
+  assert.deepEqual(pos(watcher), [2571, 10276, 0]); assert.deepEqual(songs, [meddling]);
   const snake = NPC.create(1101, new Location(2733, 3415, 0)); npcs.push(snake); snake.setScriptedMovement(true);
   assert.equal(World.getNpcs().add(snake), true); snake.needsPlacement = false;
   assert.equal(snake.getCurrentDefinition().getName(), "Giant Sea Snake"); assert.ok(snake.getHitpoints() > 0);

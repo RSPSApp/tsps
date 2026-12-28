@@ -1073,6 +1073,21 @@ test("stacked diagonal terraces and roof flags leave the uncovered corner of the
     assert.ok(coverage(ground, x + 0.875, z + 0.875, 1) > 120);
 });
 
+test("a roof that Hide roofs leaves standing still shelters the floors under it", () => {
+    // 1815,3079 in Civitas illa Fortis: a roof on plane 2 flagged to show from below culls with the
+    // ground, which says nothing about how high it is.
+    const x = 7, z = 6;
+    const scene = new Scene(Scene.MAX_LEVELS, span, span);
+    for (const plane of [0, 1]) scene.newTileModel(plane, x, z, { faces: [terrainTriangle(x, z, -240 * plane)] } as SceneTileModel);
+    const cover = (planeCullLevel: number) => {
+        const roof = Object.assign(face(x, -480), { level: 2, planeCullLevel, doubleSided: true, sceneZ: z * 128 });
+        const tops = finishBuild(buildWeatherObjectTops([roof], span, { isTransparent: () => false }, { scene, border: 0, maxLevel: 1 }));
+        return [0, 1, 2, 3].map((plane) => tops.sceneryRoofCoverage![plane * span ** 2 + z * span + x]);
+    };
+    assert.ok(cover(2)[0] > 0 && cover(2)[1] > 0);
+    assert.deepEqual(cover(0), cover(2));
+});
+
 test("roof edges retain sheltered ground heights separately from the roof's snow", () => {
     const terrain = testTerrain();
     const x = 7, z = 6;

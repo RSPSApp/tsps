@@ -63,7 +63,7 @@ Ticks count from the action named; captured gamevals are in brackets.
 
 - 14205 and 14206 ("Food Pile", Eat), 2x2 each: north (3298, 9876), east (3307, 9867), south (3298, 9858).
 - Out of combat, once every ten minutes: +0 `human_pickupfloor` (827); +1 `human_eat` (829), sound 2393, "You take food from the food pile and eat it, restoring your hitpoints.", hitpoints to full, varbit 9581 (`rat_boss_food_pile_player_eat_delay`) = 10, counting down a minute at a time.
-- Refusals: "You cannot eat from the food pile while in combat.", "You ate from the food pile recently. The foul stench prevents you eating from it for another # minutes." and "You already have full Hitpoints.".
+- Refusals: "You cannot eat from the food pile while in combat." (while attacking, and through 7 ticks after the last hit taken, even when the monster that hit is dead: rsprox 1839 t802-809, 2155 t2894-2902), "You ate from the food pile recently. The foul stench prevents you eating from it for another # minutes." and "You already have full Hitpoints.".
 
 ## Historian Aldo
 

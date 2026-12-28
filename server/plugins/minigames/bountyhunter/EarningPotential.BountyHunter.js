@@ -78,11 +78,12 @@ function leftArena({ player }) {
   inArena.delete(player);
 }
 
-function targetKilled({ killer }) {
+function targetKilled({ killer, victim }) {
+  if (core.PlayerDeathTask.costsNothing(victim)) return; // No crate, so the potential stays.
   const tier = crateTier(getEp(killer));
   if (!tier) return;
   killer.setAttribute(EP_ATTRIBUTE, 0);
-  killer.getInventory().forceAdd(killer, new core.Item(CRATE_IDS[tier - 1], 1));
+  core.PlayerDeathTask.giveKiller(killer, new core.Item(CRATE_IDS[tier - 1], 1));
   // Best guess: no capture of this message exists.
   killer.sendMessage(`You receive a tier ${tier} bounty crate.`);
 }

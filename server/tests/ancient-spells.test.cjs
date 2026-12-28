@@ -264,3 +264,20 @@ test("an NPC caster keeps its own speed unless its content named the spell as th
   target.getCombat().setPreviousCast(CombatSpells.ICE_BARRAGE);
   assert.equal(method.attackSpeed(target), 5, "a content-set previous cast keeps the old rule");
 });
+
+
+test('all ice spells hold each accurate victim at cast time, before delayed damage', t => {
+ for(const [spell,ticks] of [[CombatSpells.ICE_RUSH,8],[CombatSpells.ICE_BURST,16],[CombatSpells.ICE_BLITZ,24],[CombatSpells.ICE_BARRAGE,32]]) {
+  const f=scene(t,spell,0);
+  rolls(t,new Map([[f.target,true],[f.bystander,false]]));
+  const hits=f.method.hits(f.p,f.target);
+  assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),ticks);
+  if(spell.spellRadius()>0) {
+   assert.equal(hits.length,2);
+   assert.equal(f.bystander.getTimers().has(core.TimerKey.FREEZE),false,'a secondary splash never freezes');
+  }
+  f.target.getTimers().process();
+  f.method.handleAfterHitEffects(hits[0]);
+  assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),ticks-1,'impact does not renew ice');
+ }
+});

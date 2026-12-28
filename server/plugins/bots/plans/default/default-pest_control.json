@@ -1,0 +1,24 @@
+{
+  "id": "default-pest_control",
+  "name": "Pest Control (default setup)",
+  "description": "A PvP kit for its lander's combat level.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "pest_control"
+    ]
+  },
+  "rows": [
+    {
+      "script": "pest_control",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "pvpKit": {
+          "game": "pest_control",
+          "lander": "$lander"
+        }
+      }
+    }
+  ]
+}

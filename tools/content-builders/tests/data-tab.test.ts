@@ -104,6 +104,11 @@ test('native reference search includes noted drops without changing the Build li
     const preview=cache.dropTable(655);assert.ok(preview.tables.length);assert.match(preview.notice,/not final per-kill odds/);
     assert.ok(preview.tables.every(table=>table.rows.length<=80));preview.tables[0].rows[0].name='changed';assert.notEqual(cache.dropTable(655).tables[0].rows[0].name,'changed');
     assert.equal(cache.dropTable(6594).tables.length,0,'removed NPC table mappings stay removed');
+    const hydra=cache.dropTable(8622).tables.flatMap(table=>table.rows),legs=hydra.find(row=>row.itemId===1079),body=hydra.find(row=>row.itemId===1127&&row.conditions.includes('Comes with Rune platelegs'));
+    assert.ok(legs&&body,'an item that comes with another has its own row');assert.equal(body.chance,legs.chance);
+    assert.ok(cache.dropTable(7792).tables.some(table=>table.rows.some(row=>row.itemId===21555)),'a long-tailed wyvern lists its numulite');
+    const snake=cache.dropTable(1098).tables.flatMap(table=>table.rows).filter(row=>row.conditions.includes('Only for a player on its south-west tile as it dies'));
+    assert.deepEqual(snake.map(row=>[row.name,row.chance]),[['herb','5 in 128 source rolls'],['uncommonSeed','14 in 128 source rolls']],'a sea snake lists its herbs and seeds');
 });
 
 // Browser modules are loaded with only their existing absolute module imports

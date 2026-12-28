@@ -68,7 +68,7 @@ function appliesTo(raid, task) {
 
 /** Combat Achievements sends it to each, as their failure settings allow. */
 function announceFailure(raid, task, reason) {
-  for (const player of raid.players) Shared.api().emitCustomEvent("combat-achievements:failed", { player, task, reason });
+  for (const player of raid.raiders()) Shared.api().emitCustomEvent("combat-achievements:failed", { player, task, reason });
 }
 
 function failed({ raid, task, reason }) {
@@ -91,7 +91,7 @@ function playerDied({ raid, player }) {
 /** Every tick: the weapon restrictions, as the raid runs (captured the tick they're equipped). */
 function checkGear({ raid }) {
   const { Equipment, ItemDefinition } = Shared.core();
-  for (const player of raid.players) {
+  for (const player of raid.raiders()) {
     const id = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
     if (id <= 0) continue;
     const name = ItemDefinition.forId(id)?.getName?.() ?? "";
@@ -110,7 +110,8 @@ function counted({ raid, player, mode, count }) {
   Shared.api().emitCustomEvent("combat-achievements:kill", { player, monster: MONSTER[mode], count });
   const complete = (task) => completed({ raid, task, players: [player] });
   if (mode === "entry") complete("Theatre of Blood: SM Adept");
-  const anyDeaths = [...raid.members.values()].some((member) => member.deaths > 0);
+  // The raid's own record: a member who died and is logged out at the end is in no list of members.
+  const anyDeaths = raid.hadDeath || [...raid.members.values()].some((member) => member.deaths > 0);
   // Speed: the challenge time for Entry and Normal, the overall time for Hard (Wiki's wording).
   const time = mode === "hard" ? raid.overallTicks : raid.totalTicks;
   for (const [task, limit] of SPEED[mode]?.[raid.size] ?? []) if (time < limit) complete(task);

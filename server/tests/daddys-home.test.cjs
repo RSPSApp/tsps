@@ -553,10 +553,11 @@ test("everything built: Yarlo's status 10; Marlo's 11, his reminder, the reward 
   assert.equal(xp(f) - before, 400);
   const crate = objId("daddyshome_reward");
   assert.equal(f.player.getInventory().getAmount(crate), 1);
-  const strings = since(f, from, "sendString").map((s) => s.args[0]);
-  for (const line of ["1 Quest Point", "400 Construction XP", "1,000 Coins", "A crate of supplies"]) {
-    assert.ok(strings.includes(line), `the scroll says ${line} (capture tick 2158)`);
-  }
+  // Already owns a house: fee9dc5a58874755b306308624739243 t24637.
+  const scrollLines = since(f, from, "sendString").filter(({ args: [, uid] }) =>
+    (uid >>> 16) === 153 && (uid & 65535) >= 9 && (uid & 65535) <= 12);
+  assert.deepEqual(scrollLines.map(({ args }) => args[0]), ["1 Quest Point", "400 Construction XP", "1,000 Coins", "A crate of supplies"]);
+  assert.deepEqual(since(f, from, "sendJingle").map(call => call.args), [[154, 5869]]);
 
   stopTalking(f);
   const opened = f.tick;

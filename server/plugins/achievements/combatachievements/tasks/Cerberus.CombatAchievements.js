@@ -9,9 +9,7 @@
  *   attack's last hit among them) and the melee soul's hit both count.
  * Her kill-count tasks are counted with her kills (Kills.Cerberus.js).
  */
-const { lifeOf } = require("../../../bosses/cerberus/Fight.Cerberus");
-
-const GHOST_BUSTER_NEGATED = 6;
+const { lifeOf, GHOST_BUSTER_NEGATED } = require("../../../bosses/cerberus/Fight.Cerberus");
 
 const life = (fight) => lifeOf(fight.npc);
 const mine = (map, player) => map?.get(player) ?? 0;

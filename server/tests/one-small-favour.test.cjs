@@ -312,6 +312,21 @@ test("every everyday option the page leaves empty is handed back to its NPC's ow
   }
 });
 
+test("Horvik's option for too few pigeon cages says how many the player has", () => {
+  const variant = Object.keys(record.variants).find((name) => /without-enough-pigeon-cages/.test(name));
+  const shown = (cages) => {
+    const p = player(osf.STAGE.MEDICINE);
+    if (cages) p.getInventory().adds(core.ItemIdentifiers.PIGEON_CAGE, cages);
+    const { options } = record.variants[variant].find((step) => step.type === "choice");
+    const notice = { player: p, npcId: osf.NPC.HORVIK, options };
+    for (const handler of handlers["npc-dialogue:menu"]) handler(notice);
+    const option = notice.options.find(({ text }) => /pigeon cage/.test(text));
+    return [option.text, option.steps[0].player];
+  };
+  assert.deepEqual(shown(1), ["I only have a single pigeon cage.", "I only have a single pigeon cage."]);
+  assert.deepEqual(shown(3), ["I only have 3 pigeon cages.", "I only have 3 pigeon cages."]);
+});
+
 test("Captain Shanks's empty boat-trip option at 10 and 15 is handed back to his own talk", () => {
   const p = player(osf.STAGE.SHANKS);
   const started = [];
@@ -383,15 +398,18 @@ test("a pick handed back plays the NPC's own option under a condition or one men
   }
 });
 
-test("the third vane part fitted sets 185 at once, so an Escape before its box cannot strand the quest at 180", () => {
+test("the third vane part fitted cannot strand the quest at 180: a logout before its box is continued sets 185", () => {
   const { STAGE, BIT, ITEM, state } = osf;
   const p = player(STAGE.VANE_PARTS, [[ITEM.PILLAR], [ITEM.HAMMER]]);
   state.setBit(p, BIT.VANE_ORNAMENT); state.setBit(p, BIT.VANE_DIRECTIONALS);
   const event = { player: p, itemId: ITEM.PILLAR, objectId: 5811, location: { x: 2702, y: 3476, z: 3 } };
   assert.equal(osf.onItemOnObject(event), true);
   assert.equal(p.getInventory().getAmount(ITEM.PILLAR), 0);
-  assert.equal(state.getStage(p), STAGE.VANE_FIXED, "185 with the fitting, not only on the last box's continue");
   assert.equal(osf.vaneComplete(p), true);
+  assert.equal(state.getStage(p), STAGE.VANE_PARTS, "185 waits for the part's own box (c5626bac t777)");
+  osf.onLogout(p);
+  assert.equal(state.getStage(p), STAGE.VANE_FIXED);
+  assert.equal(state.bit(p, BIT.VANE_FIXED), 1);
 });
 
 test("the quest completes for other quests at 285; at 280 Yanni gives back lamps dropped and not used", () => {
@@ -453,12 +471,13 @@ test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts c
   const level = (skill, value) => { skills.setMaxLevels(skill, value, false); skills.setCurrentLevels(skill, value, false); };
   level(core.Skill.SMITHING, 29);
   level(core.Skill.AGILITY, 35);
-  const anvil = { player: p, itemId: ITEM.BROKEN_PILLAR, objectId: 2097 };
+  const anvil = { player: p, itemId: ITEM.BROKEN_PILLAR, itemSlot: 2, objectId: 2097 };
   assert.equal(osf.onItemOnObject(anvil), true);
   assert.equal(p.getInventory().getAmount(ITEM.BROKEN_PILLAR), 1, "Smithing 29: the pillar stays broken");
   assert.equal(p.getInventory().getAmount(ITEM.STEEL_BAR), 1, "and the bar isn't taken");
   skills.setCurrentLevels(core.Skill.SMITHING, 30, false);
   assert.equal(osf.onItemOnObject({ ...anvil }), true);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
   assert.equal(p.getInventory().getAmount(ITEM.PILLAR), 1, "boosted to 30, it is repaired");
 
   const climb = handlers.objectActions.Ladder["Climb-up"];
@@ -468,6 +487,7 @@ test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts c
   assert.equal(p.getLocation().getZ(), 1, "Agility 35: no climb");
   skills.setCurrentLevels(core.Skill.AGILITY, 36, false);
   assert.equal(climb(ladder()), true);
+  for (let i = 0; i < 2; i++) core.TaskManager.process();
   assert.equal(p.getLocation().getZ(), 3, "boosted to 36, onto the roof");
 });
 

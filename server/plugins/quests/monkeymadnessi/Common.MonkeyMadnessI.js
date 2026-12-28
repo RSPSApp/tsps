@@ -75,7 +75,7 @@ module.exports = function createCommon(api, { stageOf, atollStage, questComplete
     step();
   }
 
-  const asObject = ([id, x, y, type, face]) => new GameObject(id, new Location(x, y, 0), type, face, null);
+  const asObject = ([id, x, y, type, face, z = 0]) => new GameObject(id, new Location(x, y, z), type, face, null);
 
   /** Swaps a door's closed leaves for its open ones for `ticks`; opening it again meanwhile changes nothing. */
   function openDoor(key, closed, open, ticks) {

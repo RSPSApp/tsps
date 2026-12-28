@@ -42,11 +42,13 @@ From the rsprox capture of recording 1862 (rev 227, Leagues V, ticks 9670-10030)
 - **Sounds:** 4210 (delay 6) and 157 (delay 12), then 158 delayed to the projectile's end.
 - **The hit** shows when the projectile lands (`Projectile.ticksToLand`: 2 ticks at 60, 3 at 63-75).
 
+The Basilisk Sentinel (9258, 12566), the superior, fights the same way, every 4 ticks, and also throws a stone orb:
+[superior-slayer-monsters.md](superior-slayer-monsters.md#basilisk-sentinel).
+
 Without a mirror shield or V's shield their hits are `skills/slayer/Equipment.Slayer.js`'s (`slayer-gear.json`).
 
 ## Not covered
 
-- **The Basilisk Sentinel** (9258, 12566), the superior: it has its own attacks (`basilisk_knight_entomb_travel`).
 - **Retaliation:** the Wiki says that out of range a knight "will only retaliate with Magic whenever
   attacked by the player". Here it attacks on its own timer at the player's speed, and isn't synced to the player's attacks.
 - **Sources:** the only recordings with these attacks are Leagues V (rev 227). No main-game capture yet.

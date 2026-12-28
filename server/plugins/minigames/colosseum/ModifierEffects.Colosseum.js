@@ -89,10 +89,10 @@ function doomed(run) {
     player.getPacketSender().setBusyModal(true);
     player.performAnimation(new Animation(10873));
     player.performGraphicInSlot?.(1, new Graphic(2711));
-    Shared.later(run, 4, () => {
+    Shared.later(run, 2, () => {
       // Capture (R4 t1025-1034): the death lands nine ticks after the line, and tsps's
-      // PlayerDeathTask takes five of them (a start delay and four ticks), so the death goes out
-      // here to land on the ninth.
+      // PlayerDeathTask takes seven of them (its animation on the third, the respawn on the seventh), so
+      // the death goes out here to land on the ninth.
       if (player.isRegistered() && run.stage !== "ended") player.appendDeath();
     });
   });

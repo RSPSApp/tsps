@@ -56,6 +56,18 @@ start to completion through the agent MCP.
 - **fixed** The temple ladder, the cellar trapdoor and the chasm ladder play the climb (827) a tick
   before the move (ticks 1162, 2402). The bank guard gives the full warning on the first trip
   and only "Be careful down there!" after that.
+- **fixed** After the quest the temple ladder lands beside the Sophanem bank, at 2799,5160 (rsprox.net 331,
+  rev 230, a normal world, ticks 15010 and 15165), not in the quest's cellar, which has no bank
+  (`server/tests/sophanem-temple-ladder.test.cjs`).
+- **fixed** The cellar's own ladder up (20280 at 2765,5130) did nothing. It leads to the temple, at
+  3315,2796, where the bank's ladder lands.
+- **fixed** The bank served anyone who came up the dungeon's ladder during the quest. Its booths, bankers
+  and deposit box are shut until the quest is complete (Wiki, Sophanem Dungeon: "access to the bank
+  itself requiring full completion of the quest"). An item used on a booth or a banker
+  there is refused too, and nothing is taken or exchanged. The refusal's words are ours.
+- **open** Where the dungeon's ladder up (20281) leads during the quest. The recordings that climb it are of
+  players who had finished the quest, and the Wiki and Quest Helper don't say. It still leads to the bank's
+  room, whose ladder goes on to the temple.
 - **fixed** The opening "Yes." set the "menu seen" bit, so after the bridge the High Priest
   skipped "starting-out-talking-to-high-priest-after-the-cutscene" and opened with "Hello again".
   Only the after-the-cut-scene menu sets it now (found in the playthrough;
@@ -122,6 +134,33 @@ start to completion through the agent MCP.
     fail to evade the trap!", is by analogy (no spike failure recorded). A walk that keeps going
     for 30 ticks still gets the hit. The spike trap at 2138,4408 is crossed east-west, like the
     three recorded ones.
+- **fixed (#7978)** The dungeon's other hazards (`server/plugins/quests/contact/Hazards.Contact.js`, test
+  `server/tests/contact-hazards.test.cjs`). Each acts on its loc's own tile when a player's tick ends there; a tile a run
+  only passes over does nothing. Before the fix, all three did nothing. From rsprox captures:
+  - **Wall crushers** (`deserttreasure_wall_crusher` 6629; `server/plugins/quests/QuestWallCrushers.js`, shared with
+    Klenter's Pyramid). The tick after the step: "You run into a wall crusher!", an exact move (10 to 30 cycles) back to the
+    tile the crusher faces, looking at it, sequence 9439 (delay 10) and synth 1181; 8 damage a tick later; a click works
+    again from the tick after the hit (rec 3015, rev 231, ticks 3360, 4138, 4347, 4353, 4663-4675, 6009 and 6013; rec 3016, rev
+    231, tick 1360; the pyramid: local 1002681, rev 242, ticks 1003 and 2249, and local 1003078, rev 243, tick 288). Rec
+    1788's hits of 7 are from a Leagues world. Its run over 2138,4379 (tick 6904) set nothing off, as the Wiki's note says.
+  - **Sand pits** (`contact_floor_trap` 20335, four). The tick after the step: "You've disturbed a swarm of scarabs!",
+    synth 1478 and a Scarab Swarm (4192) two or three tiles off with sequence 1949 and the ground cracking under it (spotanim
+    356), which first moves or bites four ticks
+    later (rec 3016 ticks 17-21; local 1002026, rev 242, ticks 2288-2292). Stepping on it again 22 to 47 ticks after the
+    swarm did nothing, at 50 ticks it did (rec 3016 ticks 39-68). The swarm goes a tick after it gives up on a player who is
+    away (local 1002026 tick 2298). It is aggressive only to that player (Wiki, Scarab Swarm).
+  - **Scarab traps** (`quest_contact_scarab` 20336, eight wall symbols). Ticks after the arrival, the same both times (rec
+    3015 arrivals 5871 and 6074): 1 "You accidentally trigger a trap..."; 2 sequence 2311, the pitfall (6521) opening (1939),
+    synth 2478; 6 spotanim 354 and synth 2476; 7 the fade out; 8 the minimap off; 9 the pitfall gone; 10 the cavern below
+    (256 east, 128 south, plane 0); 12 the fade in, the light source out (synth 2412) and 5 damage. The Wiki does not
+    mention the damage.
+  - Ours: the swarm's tile among those the pit reaches in two or three steps, and one swarm a player at a time; the player
+    held for the whole fall, unable to attack or hit back; the minimap back on with the fade in, as this dungeon has no
+    darkness here; how far away a player must be for the swarm to give up (15 tiles, or once it is five from where it
+    came up and not beside them).
+  - Not covered: the darkness itself (`darkness_level`), the scarab mages' "Your lights have been magically
+    extinguished." (rec 3015 tick 5862), and two swarms in rec 101 (Leagues V, ticks 7855 and 7952) that came up with no
+    message and away from any pit.
 
 ## Runs
 

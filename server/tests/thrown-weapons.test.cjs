@@ -84,10 +84,12 @@ function wielding(weapon, extra = {}) {
     flags: [],
     messages: [],
     isPlayer: () => true,
+    isNpc: () => false,
     getAsPlayer: () => player,
     getLocation: () => new Location(3200, 3200, 0),
     getEquipment: () => equipment,
     getSpecialPercentage: () => player.special,
+    isSpecialActivated: () => true,
     getBaseAttackSpeed: () => 5,
     getUpdateFlag: () => ({ flag: (flag) => player.flags.push(flag) }),
     sendMessage: (message) => player.messages.push(message),
@@ -178,6 +180,8 @@ test("Duality throws two knives that roll separately, for 25% energy and two kni
   assert.equal(method.canAttack(wielding(new Item(ItemIdentifiers.RUNE_KNIFE, 50)), target), false, "only dragon knives");
   method.start(player, target);
   const hits = method.hits(player, target);
+  assert.deepEqual(consumed, [], "the knives are paid once both are rolled");
+  method.finished(player, target);
 
   assert.deepEqual(drains, [25], "energy drains exactly once");
   assert.equal(player.special, 75);
@@ -289,6 +293,9 @@ test("Phantom Strike drains 50% once, uses one javelin and bleeds 75% of the hit
   const submitted = [];
   t.mock.method(TaskManager, "submit", (task) => submitted.push(task));
   t.mock.method(TaskManager, "cancelTasks", () => {});
+  t.mock.method(WeaponProfiles, "hitDelays", () => [2]);
+  const consumed = [];
+  t.mock.method(CombatFactory, "decrementAmmo", (player, pos, amount) => consumed.push(amount));
   require("../plugins/combat/specials/MorrigansJavelin.SpecialAttack")(specialApi);
   const special = CombatSpecial.getById("morrigans_javelin");
   assert.equal(special.getDrainAmount(), 50);
@@ -313,8 +320,9 @@ test("Phantom Strike drains 50% once, uses one javelin and bleeds 75% of the hit
   const method = special.getCombatMethod();
 
   method.start(player, victim);
+  method.finished(player, victim);
   assert.deepEqual(drains, [50]);
-  assert.equal(javelins.getAmount(), 4, "one javelin per throw");
+  assert.deepEqual(consumed, [1], "one javelin per throw");
 
   const hit = { isAccurate: () => true, getTotalDamage: () => 40, getAttacker: () => attacker, getTarget: () => victim };
   method.handleAfterHitEffects(hit);
@@ -441,7 +449,7 @@ const ZULRAH_SCALES = 12934;
 const BLOWPIPE_STATE_KEY = "toxic-blowpipe";
 
 /** The real plugin on a fake pipe holding `scales` scales and `darts` rune darts. */
-function blowpipeScene(t, { scales, darts, recovery = 0, special = false }) {
+function blowpipeScene(t, { scales, darts, recovery = 0, special = false, emit = () => {} }) {
   quiet(t);
   t.mock.method(CombatFactory, "ammoRecovery", () => recovery);
   let resolver = null;
@@ -449,6 +457,7 @@ function blowpipeScene(t, { scales, darts, recovery = 0, special = false }) {
   const api = new Proxy({}, {
     get: (_, name) => {
       if (name === "core") return core;
+      if (name === "emitCustomEvent") return emit;
       if (name === "onCombatHitDamage") return (handler) => { damageHandler = handler; };
       if (name === "registerCombatMethodResolver") return (entry) => { resolver = entry; };
       if (name === "getBonusManager") return () => BonusManager;
@@ -502,6 +511,15 @@ test("the blowpipe spends a dart a shot, saves the Ava's share and two scales in
     assert.equal(scene.state().dartAmount, expectedDarts[shot], `darts after shot ${shot + 1}`);
     assert.equal(scene.state().scales, expectedScales[shot], `scales after shot ${shot + 1}`);
   });
+});
+
+test("content may save a scaled blowpipe's dart on its own roll (combat:dart-saving), the scale on another", (t) => {
+  let asked = 0;
+  const emit = (name, event) => { if (name === "combat:dart-saving") { asked++; event.saved = true; } };
+  const scene = blowpipeScene(t, { scales: 10, darts: 10, emit });
+  t.mock.method(Misc, "getRandom", () => 0);
+  for (let shot = 1; shot <= 3; shot++) throwOnce(scene);
+  assert.deepEqual([scene.state().dartAmount, scene.state().scales, asked], [10, 10, 6]);
 });
 
 test("with no Ava's the blowpipe spends a dart on every shot", (t) => {
@@ -602,6 +620,7 @@ test('Chainhit owns its projectile, sounds per hit and consumes only one axe', (
   scene.player.performGraphic = (graphic) => graphics.push(graphic);
   scene.method.start(scene.player, scene.target);
   const hits = scene.method.hits(scene.player, scene.target);
+  scene.method.finished(scene.player, scene.target);
   assert.equal(projectiles.length, hits.length);
   assert.deepEqual(projectiles[0].args.slice(2), [258, 41, 71, 40, 36]);
   for (const projectile of projectiles) {

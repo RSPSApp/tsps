@@ -80,11 +80,12 @@ function open(event) {
   if (plan.getAddableAmount(new Item(COINS, prize)) < prize) {
     return player.sendMessage("You don't have enough inventory space."), true;
   }
+  if (!House.canSaveBoth(house, player)) return player.sendMessage("The prize could not be taken. It stays in the chest."), true; // Ours
   if (keyed) player.getInventory().delete(PRIZE_KEY, 1);
   house.save.prize = 0;
   offeredTo.delete(house);
   player.getInventory().adds(COINS, prize);
-  House.saveHouse(house);
+  House.saveHouse(house, player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new ItemStatementDialogue(0, PRIZE_MODEL, "You take the prize.")
   ));

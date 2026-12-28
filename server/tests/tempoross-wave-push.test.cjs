@@ -43,7 +43,7 @@ function playerAt(templateX, templateY, z = 0) {
     setAttribute: (key, value) => attributes.set(key, value),
     getPacketSender: () => ({ sendVarbit() {} }),
     getCombat: () => ({ reset() {} }),
-    getMovementQueue: () => ({ reset() {} }),
+    getMovementQueue: () => ({ reset() {}, holdStepsFor() {} }),
     getInventory: () => ({ contains: () => false, getAmount: () => 0, delete() {}, refreshItems() {} }),
     moveTo: (to) => {
       player.moved.push(to);

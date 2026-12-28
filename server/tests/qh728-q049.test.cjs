@@ -9,6 +9,7 @@ const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
@@ -136,12 +137,15 @@ function harness(extraPlugins = []) {
         fn({ player, npcId, hook: 'quest:getting-ahead:start' }));
     },
     itemOnObject(player, itemId, objectId, x, y) {
-      const event = { player, itemId, objectId, location: new core.Location(x, y, 0), handled: false };
+      const event = { player, itemId, itemSlot: player.getInventory().getSlotForItemId(itemId), objectId, location: new core.Location(x, y, 0), handled: false };
       (hooks.onItemOnObject ?? []).forEach(fn => fn(event));
       return event;
     },
     itemOnItem(player, usedItemId, usedWithItemId) {
-      const event = { player, usedItemId, usedWithItemId, handled: false };
+      const inventory = player.getInventory();
+      const event = { player, usedItemId, usedWithItemId, handled: false,
+        usedItemSlot: inventory.getSlotForItemId(usedItemId),
+        usedWithItemSlot: inventory.getSlotForItemId(usedWithItemId) };
       (hooks.onItemOnItem ?? []).forEach(fn => fn(event));
       return event;
     },
@@ -260,13 +264,14 @@ function player() {
     sendMessage: message => messages.push(message),
     getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
+    getBanks: () => [],
     setOffline(value) { offline = value; },
   };
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'prompt', { get: () => prompt, set: value => { prompt = value; } });
   Object.defineProperty(p, 'manager', { get: () => manager });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 test('Getting Ahead wire contract and fresh stage 0 -> Mary', () => {
@@ -297,7 +302,7 @@ test('Getting Ahead wire contract and fresh stage 0 -> Mary', () => {
 });
 
 test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
-  const h = harness(), p = player();
+  const h = harness(), p = inventoryPlayer();
   h.quest.setStage(p, STAGE.mary);
   p.inventory.adds(I.POT_OF_FLOUR, 1);
 
@@ -315,8 +320,8 @@ test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
   assert.equal(h.quest.getStage(p), STAGE.trail);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail);
   h.tick(4);
-  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 1,
-    'the night transition statement is displayed once');
+  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 2,
+    'the night statement shows while the screen fades, and again with its continue line in the morning');
   h.loginReplay(p);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail, 'login replay sends the saved stage in varbit 693');
 
@@ -332,8 +337,15 @@ test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
   assert.equal(q.varbits.get(VARBIT), STAGE.trail);
 });
 
+function inventoryPlayer() {
+  const p = player();
+  p.inventory = new Inventory(p);
+  p.getInventory = () => p.inventory;
+  return p;
+}
+
 test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
-  const h = harness(), p = player();
+  const h = harness(), p = inventoryPlayer();
   h.quest.setStage(p, STAGE.maryFake);
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -352,7 +364,7 @@ test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
   h.choose(p, 'Yes.');
   assert.equal(p.inventory.getAmount(I.CLAY_HEAD), 0);
   assert.equal(p.inventory.getAmount(I.FUR), 0);
-  assert.equal(p.inventory.getAmount(I.THREAD), 0);
+  assert.equal(p.inventory.getAmount(I.THREAD), 1, 'the thread is kept');
   assert.equal(p.inventory.getAmount(I.NEEDLE), 1, 'the needle is reusable');
   assert.equal(p.inventory.getAmount(I.FUR_HEAD), 1);
   h.action(p, GORDON, '9iNdir');
@@ -370,12 +382,12 @@ test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
 });
 
 test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
-  const h = harness(), p = player();
+  const h = harness(), p = inventoryPlayer();
 
   // Stage 22: the clay head was shown and then lost. The same knife + soft-clay
   // recipe must still make the clay head needed for the fur-head step.
   h.quest.setStage(p, STAGE.clayShown);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -395,7 +407,7 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
 
   // Stage 26: the fur head was shown and lost, and no clay head is left.
   h.quest.setStage(p, STAGE.furShown);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -416,7 +428,7 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
 
   // Stage 30: the bloody head was shown and lost.
   h.quest.setStage(p, STAGE.bloodyShown);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.FUR_HEAD, 1);
   p.inventory.adds(I.RED_DYE, 1);
@@ -429,7 +441,7 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
   // Negatives: no head crafting after mounting, and each recipe stays closed
   // before its helper window.
   h.quest.setStage(p, STAGE.mounted);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -442,17 +454,17 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
   assert.notEqual(h.itemOnItem(p, I.FUR_HEAD, I.RED_DYE).handled, true, 'no bloody head after mounting');
 
   h.quest.setStage(p, STAGE.clayMade);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.CLAY_HEAD, 1);
   p.inventory.adds(I.FUR, 1);
   assert.notEqual(h.itemOnItem(p, I.CLAY_HEAD, I.FUR).handled, true, 'fur before the clay head is shown');
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.FUR_HEAD, 1);
   p.inventory.adds(I.RED_DYE, 1);
   assert.notEqual(h.itemOnItem(p, I.FUR_HEAD, I.RED_DYE).handled, true, 'dye before the fur head is shown');
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.CLAY, 1);
@@ -595,17 +607,17 @@ test('Getting Ahead post-quest Mary unlocks tanning and the Trade route', () => 
   const h = harness(), p = player();
   h.quest.setStage(p, STAGE.complete);
   const variant = h.variant(p, MARY);
-  assert.deepEqual(variant, { page: 'Mary (Getting Ahead)', variant: 'standard-dialogue-after-completing-getting-ahead' });
+  assert.deepEqual(variant, { page: 'Mary (Kebos Lowlands)', variant: 'standard-dialogue-after-completing-getting-ahead' });
   h.line(p, MARY, "Not to worry. If it keeps Gordon happy, so be it. Anyway, thank you for keeping our farm safe. With the beast dealt with, I've been able to get back to tanning again.");
   assert.equal(p.attrs.get('getting-ahead:tanning-unlocked'), 1);
   assert.equal(p.varbits.get(696), 1);
   const tanning = [];
   (h.events['tanning:open'] ??= []).push(event => tanning.push(event));
-  h.action(p, MARY, 'cUU4Bn');
+  h.action(p, MARY, 'UxVUZJ');
   h.tick(1);
   assert.equal(tanning.length, 1);
   assert.deepEqual(h.variant(p, MARY), {
-    page: 'Mary (Getting Ahead)', variant: 'standard-dialogue-after-completing-getting-ahead-after-unlocking-tanning',
+    page: 'Mary (Kebos Lowlands)', variant: 'standard-dialogue-after-completing-getting-ahead-after-unlocking-tanning',
   });
   h.tradeMary(p);
   assert.equal(tanning.length, 2, 'the Trade option opens the same tanning route');

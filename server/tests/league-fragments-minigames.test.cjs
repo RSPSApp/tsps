@@ -90,6 +90,7 @@ function character(name, { league = 3, profile = "league" } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   return player;
 }
@@ -137,6 +138,7 @@ test("Barbarian Pest Wars: Pest Control's commendation points and Soul Wars' zea
   const { owner, others } = cases(F.barbarianPestWars);
   assert.equal(points(owner, "pest-control", 4), 8);
   assert.equal(points(owner, "soul-wars", 5), 10);
+  assert.equal(points(owner, "barbarian-assault", 80), 160, "honour points");
   assert.equal(points(owner, "tithe-farm", 5), 5, "Rogues' Chompy Farm's");
   level(owner, F.barbarianPestWars, 3);
   assert.equal(points(owner, "pest-control", 4), 16);
@@ -150,6 +152,11 @@ test("Rogues' Chompy Farm: the Tithe Farm's points x2-x4, a chompy kill counted 
   level(owner, F.roguesChompyFarm, 2);
   assert.equal(emit("big-chompy-bird-hunting:kill-credit", { player: owner, kills: 1 }).kills, 3);
   for (const player of others) assert.equal(emit("big-chompy-bird-hunting:kill-credit", { player, kills: 1 }).kills, 1);
+  const safe = (player) => emit("minigame:chance", { player, minigame: "rogues-den", kind: "maze-safe", multiplier: 1 }).multiplier;
+  assert.equal(safe(owner), 1.2, "level 2: the maze safe 20% likelier");
+  level(owner, F.roguesChompyFarm, 3);
+  assert.equal(safe(owner), 1.4);
+  for (const player of others) assert.equal(safe(player), 1);
 });
 
 test("Mother's Magic Fossils: the Mage Training Arena's own points x2; the Motherlode Mine's own nugget roll and fossils twice as likely", () => {
@@ -180,4 +187,12 @@ test("Mother's Magic Fossils: the Mage Training Arena's own points x2; the Mothe
     core.ItemIdentifiers.UNIDENTIFIED_RARE_FOSSIL].includes(DriftNets.fossil(owner, 3, 14, 2)?.[0]), "inside twice them");
   Math.random = () => numulite * 1.5;
   assert.equal(DriftNets.fossil(owner, 3, 14, 2), null, "numulite's chance is not raised");
+});
+
+test("Mother's Magic Fossils: no mushrooms from a sulliuscep while equipped", () => {
+  const owner = shattered("mushroomless");
+  const ask = () => emit("woodcutting:sulliuscep-mushroom", { player: owner, blocked: false }).blocked;
+  assert.equal(ask(), false);
+  equip(owner, 53);
+  assert.equal(ask(), true);
 });

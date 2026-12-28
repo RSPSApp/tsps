@@ -21,6 +21,7 @@ const path = require("path");
 const fs = require("fs");
 const Shared = require("./Shared.FracturedArchive");
 const { createQuestScenes } = require("../../quests/QuestScenes");
+const { died } = require("../../world/Landing");
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "fractured-archive.json"), "utf8")).intro;
 
@@ -74,6 +75,7 @@ function crawlThrough(event) {
   Shared.fade(player, true);
   Shared.later(player, CRAWL_MOVE_TICKS, () => {
     player.getMovementQueue().setBlockMovement(false);
+    if (died(player)) return void Shared.fade(player, false);
     if ((Number(player.getAttribute(ATTR.MINIQUEST)) || 0) < STAGE.INTRO_SEEN) {
       playIntro(player);
       return;
@@ -95,7 +97,7 @@ function leaveToChasm(event) {
   Shared.fade(player, true);
   Shared.later(player, CRAWL_MOVE_TICKS, () => {
     player.getMovementQueue().setBlockMovement(false);
-    Shared.api().emitCustomEvent("wgs:enter-chasm", { player, tile: Shared.loc(Shared.TILE.CHASM_EXIT) });
+    if (!died(player)) Shared.api().emitCustomEvent("wgs:enter-chasm", { player, tile: Shared.loc(Shared.TILE.CHASM_EXIT) });
     Shared.later(player, 1, () => Shared.fade(player, false));
   });
   return true;

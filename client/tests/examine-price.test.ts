@@ -17,13 +17,15 @@ const DEFS: Record<number, ExaminePriceDefinition & { price: number }> = {
     314: { name: "Feather", price: 2, isTradable: true },
     333: { name: "Trout", price: 10, isTradable: true },
     334: { name: "Trout", price: 10, isTradable: true, noteTemplate: 799, note: 333 },
+    2357: { name: "Gold bar", price: 100, isTradable: true },
+    13890: { name: "Gold bar", price: 0, isTradable: false, placeholderTemplate: 14401, placeholder: 2357 },
     455: { name: "Barcrawl card", price: 0, isTradable: false },
     995: { name: "Coins", price: 1, isTradable: true },
     13190: { name: "Old school bond", price: 2_000_000, isTradable: true },
 };
-const GUIDE: Record<number, number> = { 1325: 67, 314: 3, 333: 19, 13190: 9_968_614 };
+const GUIDE: Record<number, number> = { 1325: 67, 314: 3, 333: 19, 2357: 78, 13190: 9_968_614 };
 // The world's /api/item-alchemy table: no entry for the bond, which the spells refuse.
-const ALCHEMY: Record<number, [number, number]> = { 1325: [240, 160], 314: [1, 0], 333: [6, 4] };
+const ALCHEMY: Record<number, [number, number]> = { 1325: [240, 160], 314: [1, 0], 333: [6, 4], 2357: [180, 120] };
 
 function line(
     itemId: number, amount: number, ge: number, alch: number,
@@ -48,6 +50,8 @@ assert.equal(line(314, 100, 1, 1), `Price of 100 x Feather: GE ${r(300)} (${r(3)
     "a stack shows the total and each; a zero LA is left out");
 assert.equal(line(334, 10, 1, 1), `Price of 10 x Trout: GE ${r(190)} (${r(19)}ea)  HA ${r(60)} (${r(6)}ea)  LA ${r(40)} (${r(4)}ea)`,
     "a note is priced as the item it notes");
+assert.equal(line(13890, 1, 1, 1), `Price of Gold bar: GE ${r(78)}  HA ${r(180)}  LA ${r(120)}`,
+    "a bank placeholder is priced as the item it stands in for");
 assert.equal(line(1325, 1, 0, 0), null, "both settings off");
 assert.equal(line(455, 1, 1, 1), null, "untradeable");
 assert.equal(line(995, 1000, 1, 1), null, "coins have no quote and no alchemy value");

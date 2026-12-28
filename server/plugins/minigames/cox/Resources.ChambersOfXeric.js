@@ -329,7 +329,7 @@ function patchesOf(raid) {
 /** Every patch grows a stage each 12 ticks until it is grown. */
 function growPatches(raid) {
   for (const patch of patchesOf(raid).values()) {
-    if (patch.stage >= GROWN_STAGE || ++patch.ticks < STAGE_TICKS) continue;
+    if (patch.planting || patch.stage >= GROWN_STAGE || ++patch.ticks < STAGE_TICKS) continue;
     patch.ticks = 0;
     patch.stage++;
     patch.object = Shared.replaceObject(raid.map, patch.object, patch.herb.patch + patch.stage * 3);
@@ -576,7 +576,7 @@ function chopSapling(event) {
     player.sendMessage("Not enough space in your inventory.");
     return true;
   }
-  player.sendMessage("You swing your axe...");
+  Shared.spam(player, "You swing your axe...");
   let ticks = 0;
   Shared.action(player, {
     first: 1,

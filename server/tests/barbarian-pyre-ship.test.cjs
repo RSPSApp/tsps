@@ -209,6 +209,60 @@ test("constructing needs bones and a tinderbox or bow, and takes nothing without
   assert.equal(stationId(), L.BOAT_STATION);
 });
 
+// Wiki, Barbarian Training: "The player must kill the spirit before building another pyre ship."
+const ALIVE = "You must defeat the ferocious barbarian spirit before you can build another pyre ship.";
+const ENDINGS = {
+  "is killed": (f, spirit) => {
+    spirit.setHitpoints(0);
+    spirit.appendDeath();
+    turn(f);
+  },
+  "has gone by itself": (f, spirit) => {
+    for (let n = 0; n < 300 && spirit.isRegistered(); n++) turn(f);
+    assert.equal(spirit.isRegistered(), false, "gone after three minutes");
+  },
+  "has killed its builder": (f) => {
+    f.p.setHitpoints(0);
+    f.p.appendDeath();
+    for (let n = 0; n < 20 && f.p.getHitpoints() <= 0; n++) turn(f);
+    assert.ok(f.p.getHitpoints() > 0, "respawned");
+    for (let n = 0; n < 3; n++) turn(f);
+    f.p.moveTo(tile(START));
+  },
+  "saw its builder log out": (f) => PM.emitPlayerDisconnect({ player: f.p, username: f.p.getUsername() }),
+};
+for (const [ending, end] of Object.entries(ENDINGS)) {
+  test(`a living ferocious spirit holds up its builder's next ship until it ${ending}`, async (t) => {
+    const f = actor(t, [BRONZE_AXE, LOGS, MANGLED, TINDERBOX]);
+    await useOnSite(f, LOGS);
+    for (let n = 0; n < 27; n++) turn(f);
+    assert.equal(stationId(), L.BOAT_STATION);
+    const spirit = spiritsNear(core.NpcIdentifiers.FEROCIOUS_BARBARIAN_SPIRIT).find((s) => s.getOwner?.() === f.p);
+    assert.ok(spirit?.isRegistered());
+    t.after(() => { if (spirit.isRegistered()) PM.removeNpc(spirit); });
+
+    const restock = () => {
+      for (const id of [BRONZE_AXE, LOGS, CHEWED, TINDERBOX]) if (!f.inv.contains(id)) f.inv.add(new core.Item(id, 1), false);
+      f.messages.length = 0;
+    };
+    restock();
+    await useOnSite(f, LOGS);
+    assert.deepEqual(f.messages, [ALIVE]);
+    assert.equal(f.inv.getAmount(LOGS), 1);
+    assert.equal(stationId(), L.BOAT_STATION);
+    // Another player is not held up by it.
+    const other = actor(t, [BRONZE_AXE, LOGS, CHEWED, TINDERBOX]);
+    await useOnSite(other, LOGS);
+    assert.deepEqual(other.messages, ["You place the logs on the pyre."]);
+    for (let n = 0; n < 27; n++) turn(other);
+
+    end(f, spirit);
+    restock();
+    await useOnSite(f, LOGS);
+    assert.deepEqual(f.messages, ["You place the logs on the pyre."]);
+  });
+}
+
 // All six recorded peaceful ships: the spirit rises on one tile per station (2503,3499 for the
 // face-0 station at 2503,3498), whichever site of the pair was used.
 test("the peaceful spirit and its reward appear on the station's spirit tile when the other site is used", async (t) => {
@@ -230,3 +284,30 @@ test("the peaceful spirit and its reward appear on the station's spirit tile whe
   assert.deepEqual([peaceful.getLocation().getX(), peaceful.getLocation().getY()], [SITE.x, SITE.y]);
   assert.deepEqual(drops.map((d) => [d.getX(), d.getY()]), [[SITE.x, SITE.y]]);
 });
+
+// Normal world 9d2729d2b4e6440a9ecc7e8781d5c267, ticks 9387–9405.
+// Compare against the station stages: the first carved log lasts 3 or 4 ticks across captures.
+for (const [option, axe, carve] of [["Construct", BRONZE_AXE, 6744], ["Use logs", 1359, 6738]]) {
+  test(`${option} animates the builder at each carve and when lighting starts (#6439)`, async t => {
+    const f = actor(t, [axe, LOGS, CHEWED, TINDERBOX]);
+    const seen = [];
+    const perform = f.p.performAnimation.bind(f.p);
+    t.mock.method(f.p, "performAnimation", animation => {
+      perform(animation);
+      if (animation.getId() === carve || animation.getId() === 733) {
+        seen.push([stationId(), f.p.getAnimation().getId(), f.p.getAnimation().getDelay()]);
+      }
+    });
+    if (option === "Construct") {
+      await f.c.dispatch([{ type: "object_option", id: L.PYRE_SITE, ...SITE, clickType: 1 }]);
+      for (let n = 0; n < 20 && !f.messages.length; n++) turn(f);
+    } else await useOnSite(f, LOGS);
+    assert.equal(stationId(), L.CARVED_LOG);
+    for (let n = 0; n < 27; n++) turn(f);
+    assert.equal(stationId(), L.BOAT_STATION);
+    assert.deepEqual(seen, [
+      [L.CARVED_LOG, carve, 0], [L.CARVED_LOG_SHAPED, carve, 1],
+      [L.PYRE_BOAT, carve, 2], [L.PYRE_BOAT_BONES, 733, 0],
+    ]);
+  });
+}

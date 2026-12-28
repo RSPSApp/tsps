@@ -10,9 +10,10 @@
  * - Magic "Spellbook": change spellbook up to five times a day ("Choose spellbook: (5/5 left)",
  *   varbit sb_swap_check; with none left, a message box says so); "Check" says how many changes
  *   were used.
- * - Ranging "Commune": the undead chicken's metal-gathering, on or off. Worn, the cape saves
- *   ammunition as Ava's accumulator (72%), or 80% once Vorkath's head has been used on a Ranging
- *   or max cape; the head is used up and the upgrade covers every such cape the player owns.
+ * - Ranging and Ava's devices "Commune": the undead chicken's metal-gathering, on or off, one
+ *   setting for all of them. Worn, the cape saves ammunition as Ava's accumulator (72%), or 80%
+ *   once Vorkath's head has been used on a Ranging or max cape; the head is used up and the upgrade
+ *   covers every such cape the player owns.
  * - Defence "Toggle Effect" (the ring of life effect, varbit rol_toggle) and "Toggle Respawn"
  *   (the save teleports to the Ardougne marketplace after the medium Ardougne Diary).
  *
@@ -194,8 +195,14 @@ function checkSpellbook(player) {
   player.sendMessage(spellbookChanges(player));
 }
 
-// --- Commune (Ranging) ----------------------------------------------------------------------
+// --- Commune (Ranging, Ava's devices) -------------------------------------------------------
 
+/** The Ava's devices with a Commune option, worn and carried. The max cape forms answer with the max cape. */
+const AVAS_DEVICES = [
+  "Ava's attractor", "Ava's accumulator", "Ava's assembler", "Ava's assembler (l)", "Masori assembler", "Masori assembler (l)",
+];
+
+/** The lines are a max cape's (rsprox recording 3139, ticks 9845-9848 and 10078-10081). */
 function commune(player) {
   const gathering = player.getAttribute(JUNK_OFF_ATTRIBUTE) !== true;
   Capes.talk(player, [
@@ -203,9 +210,18 @@ function commune(player) {
       ? "The undead chicken can protect some of your ammunition while you're ranging, and will also gather random metal items for you."
       : "The undead chicken understands that you currently don't want it to accumulate random metal items while you've got it equipped." },
     () => api.sendMultiChatboxPrompt(player, gathering ? "Ask it to stop gathering junk?" : "Ask it to start gathering junk?",
-      "Yes", () => player.setAttribute(JUNK_OFF_ATTRIBUTE, gathering),
+      "Yes", () => {
+        player.setAttribute(JUNK_OFF_ATTRIBUTE, gathering);
+        Capes.messageBox(player, "You somehow communicate your message to the undead chicken. Henceforth it will "
+          + `${gathering ? "no longer " : ""}gather up random metal items while you've got it equipped.`);
+      },
       "No", () => {}),
   ]);
+}
+
+function communeWithDevice({ player }) {
+  commune(player);
+  return true;
 }
 
 // --- Ring of life (Defence) -----------------------------------------------------------------
@@ -336,6 +352,7 @@ module.exports = function attachOptions(pluginApi) {
   api.persistAttribute(VORKATH_UPGRADE_ATTRIBUTE, false);
   api.persistAttribute(Capes.DAILY_ATTRIBUTE, null);
   api.onItemAction(capeOption);
+  for (const name of AVAS_DEVICES) api.onItemAction(name, { Commune: communeWithDevice });
   // A mounted cape (house cape hanger) runs its option as the item would: { player, itemId, option }.
   api.onCustomEvent("skillcape:operate", (request) => { if (!request.handled) capeOption(request); });
   api.onCustomEvent("skillcape:ring-of-life", ringOfLife);

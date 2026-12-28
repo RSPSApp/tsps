@@ -18,6 +18,12 @@ const TELEPORTS = require("../plugins/world/data/loc-teleports.json");
 const T = KalphiteCave._test;
 let core;
 let area;
+/** Transcript:Entomologist, one variant per ghostspeak amulet worn or not. */
+const VARIANTS = {
+  understood: "attempting-to-attack-a-kalphite-in-the-kalphite-cave-while-not-on-task-while-wearing-a-ghostspeak-amulet",
+  ghostly: "attempting-to-attack-a-kalphite-in-the-kalphite-cave-while-not-on-task-without-wearing-a-ghostspeak-amulet",
+};
+/** Buggie's lines shown, as NpcDialogue entries. */
 const dialogues = [];
 const npcActions = new Map();
 const boxes = [];
@@ -35,7 +41,6 @@ before(async () => {
     },
     emitCustomEvent: (name, payload) => {
       if (name === "slayer:on-task") payload.onTask = payload.player.onTask === true;
-      if (name === "npc-dialogue:start") dialogues.push(payload);
     },
     registerArea: (registered) => { area = registered; },
     onNpcInteraction: (name, actions) => npcActions.set(name, actions),
@@ -45,7 +50,7 @@ before(async () => {
   KalphiteCave.register(api);
 });
 
-function fakePlayer({ onTask = false, retaliating = false, target = null, amulet = -1, legs = -1 } = {}) {
+function fakePlayer({ onTask = false, target = null, amulet = -1, legs = -1 } = {}) {
   const equipment = new core.Equipment();
   equipment.set(core.Equipment.AMULET_SLOT, new core.Item(amulet));
   equipment.set(core.Equipment.LEG_SLOT, new core.Item(legs));
@@ -57,7 +62,8 @@ function fakePlayer({ onTask = false, retaliating = false, target = null, amulet
     isNpc: () => false,
     getAsPlayer: () => player,
     sendMessage: (text) => player.messages.push(text),
-    getCombat: () => ({ isAutoRetaliating: () => retaliating, getTarget: () => player.target ?? null }),
+    getCombat: () => ({ getTarget: () => player.target ?? null }),
+    getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(...chain.entries) }),
     getEquipment: () => equipment,
   };
   return player;
@@ -92,9 +98,8 @@ test("an attack without a task is refused with Buggie's message and line", () =>
     assert.equal(area.canAttack(player, npc), false, `npc ${id}`);
     assert.deepEqual(player.messages, ["Buggie wants you to stick to your Slayer assignments."]);
     assert.equal(dialogues.length, 1);
-    assert.equal(dialogues[0].npcId, core.NpcIdentifiers.ENTOMOLOGIST);
-    assert.equal(dialogues[0].variant, T.BUGGIE_VARIANTS.ghostly);
-    assert.equal(dialogues[0].exact, true);
+    assert.equal(dialogues[0].getNpcId(), core.NpcIdentifiers.ENTOMOLOGIST);
+    assert.equal(dialogues[0].getText(), T.BUGGIE_LINES.ghostly);
   }
 });
 
@@ -103,7 +108,7 @@ test("Buggie is understood with a ghostspeak amulet on (Transcript:Entomologist)
     dialogues.length = 0;
     const npc = fakeNpc(958);
     area.canAttack(fakePlayer({ target: npc, amulet }), npc);
-    assert.equal(dialogues[0].variant, T.BUGGIE_VARIANTS.understood);
+    assert.equal(dialogues[0].getText(), T.BUGGIE_LINES.understood);
   }
 });
 
@@ -113,7 +118,7 @@ test("worn Morytania legs 2-4 replace ghostspeak without granting attack permiss
     const npc = fakeNpc(958);
     const player = fakePlayer({ target: npc, legs });
     assert.equal(area.canAttack(player, npc), false);
-    assert.equal(dialogues[0].variant, T.BUGGIE_VARIANTS.understood);
+    assert.equal(dialogues[0].getText(), T.BUGGIE_LINES.understood);
     assert.deepEqual(player.messages, [T.BUGGIE_MESSAGE]);
     const tasked = fakePlayer({ onTask: true, target: npc, legs });
     assert.equal(area.canAttack(tasked, npc), null);
@@ -131,14 +136,14 @@ test("legs 1 and merely carrying ghostspeak equipment leave Buggie ghostly", () 
     inventory.setItem(1, new core.Item(core.ItemIdentifiers.GHOSTSPEAK_AMULET));
     player.getInventory = () => inventory;
     assert.equal(area.canAttack(player, npc), false);
-    assert.equal(dialogues[0].variant, T.BUGGIE_VARIANTS.ghostly);
+    assert.equal(dialogues[0].getText(), T.BUGGIE_LINES.ghostly);
   }
 });
 
-test("both of Buggie's variants are in the generated transcript", () => {
+test("both of Buggie's lines are the generated transcript's", () => {
   const page = DIALOGUES.Entomologist?.variants ?? {};
-  assert.equal(page[T.BUGGIE_VARIANTS.understood]?.[0]?.text, "I didn't... create this cave for... you to do that... sorry, it's not for you.");
-  assert.equal(page[T.BUGGIE_VARIANTS.ghostly]?.[0]?.text, "wooooo ooo woo-woo");
+  assert.equal(page[VARIANTS.understood]?.[0]?.text, T.BUGGIE_LINES.understood);
+  assert.equal(page[VARIANTS.ghostly]?.[0]?.text, T.BUGGIE_LINES.ghostly);
 });
 
 test("a player on a kalphite task is left alone", () => {
@@ -150,10 +155,10 @@ test("a player on a kalphite task is left alone", () => {
   assert.equal(dialogues.length, 0);
 });
 
-test("auto-retaliation and permission probes are refused silently", () => {
+test("permission probes are refused silently", () => {
   const npc = fakeNpc(958);
   dialogues.length = 0;
-  for (const player of [fakePlayer({ retaliating: true, target: npc }), fakePlayer(), fakePlayer({ target: fakeNpc(956) })]) {
+  for (const player of [fakePlayer(), fakePlayer({ target: fakeNpc(956) })]) {
     assert.equal(area.canAttack(player, npc), false);
     assert.deepEqual(player.messages, []);
   }

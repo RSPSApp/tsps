@@ -23,7 +23,7 @@ Each entry in `agility-shortcuts.json`'s `shortcuts`:
 | `refusalTiming` | Optional `"click"`: a player below `level` (or missing a requirement's gear or item) is refused from where they are as soon as the loc is in reach (within 10 tiles with a clear line), an approach op, instead of on arrival; captured for the Fremennik Slayer Dungeon and Taverley Dungeon strange floors, the Shilo Village stepping stone and Catherby Rocks. `"arrival"` (the default) refuses at the obstacle |
 | `refuseFirst` | Optional `true`: check the entry's precondition (the script's "can't do that from here" check) before its level and gear requirements |
 | `busy` | Optional `true`: the client's BUSY varbit (12393) is 1 while the crossing plays, as captured, and 0 as it ends |
-| `keepAnimation` | Optional `true`: the last animation plays out after a successful crossing instead of being reset on landing |
+| `keepAnimation` | Optional `true`: the last animation plays out after a successful crossing instead of being reset on landing. A script's `fail` can set it too, for the failure |
 | `start`, `end` | Optional messages at the start and on success |
 | `confirm` | Optional `{ "mesbox": text }`: a message box shown first; the crossing starts (and its requirements are checked again) when the player continues it |
 | `render` | Optional walk animation for the whole crossing (`"BALANCE_WALK"`) |
@@ -65,7 +65,7 @@ With `low` and `high`, success is the OSRS skilling roll the Wiki's success char
 ### Steps
 
 The runner's steps (see the top of `ObstacleRunner.Agility.js`): `anim`, `render`, `walk`, `move`, `tele`,
-`wait`, `face`, `faceDir`, `hit`, `msg`, `sound`, `areaSound`, `gfx`, `objAnim`, `varbit`, `fade` (`"out"` or `"in"`: the screen fade, closed as the crossing ends), `xp` (Agility XP part-way through, on top of the entry's `xp` at the end; paid too when a logout fast-forwards the crossing), `complete`. A `msg`,
+`wait`, `face`, `faceDir`, `hit`, `msg`, `sound`, `areaSound`, `gfx`, `objAnim`, `varbit`, `fade` (`"out"` or `"in"`: the screen fade, closed as the crossing ends), `busy` (`true`: BUSY from this step on, for a crossing that sets it after its first tick), `letGo` (`true`: BUSY and the full stall end here, so the player's clicks count while the last move is still being sent), `xp` (Agility XP part-way through, on top of the entry's `xp` at the end; paid too when a logout fast-forwards the crossing), `complete`. A `msg`,
 and an obstacle's `start` and `end`, is a game message, or `{ "spam": text }` or `{ "mesbox": text }`. A requirement's
 `message` may also be `{ "npc": { "id": npc, "name": text, "text": text, "expression": seq, "then": message } }`: a line
 said by that NPC's chathead (Gu'Tanoth's guards), with `then` sent once the player continues it. In the data:
@@ -73,7 +73,7 @@ said by that NPC's chathead (Gu'Tanoth's guards), with `then` sent once the play
 - **Animations by name**, from `Constants.Agility.js` (`Anim`) and `shortcuts/Builders.Agility.js` (`ShortcutAnim`):
   `{ "anim": "CLIMB_ROCKS" }`; `-1` resets.
 - **Builders as macros**: `{ "use": "hops", "args": ["object", "to"] }`. `climbOver`, `jump`,
-  `hops`, `pipe`, `tunnel`, `underwall`, `hole`, `crevice`, `crawlDown`, `crawlUp`, `ropeSwing`, `hurdle`, `climb`.
+  `hops`, `stoneHops`, `pipe`, `tunnel`, `underwall`, `hole`, `crevice`, `crawlDown`, `crawlUp`, `ropeSwing`, `hurdle`, `climb`.
 - **Tokens**: `"object"` (the clicked loc's tile), `"to"` and `"from"` (a crossing's ends),
   `"via0"`, `"via1"` ... and `"...via"` (its `via` tiles in travel order), single coordinates
   (`"pos.x"`, `"object.y"`).

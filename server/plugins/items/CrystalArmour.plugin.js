@@ -22,7 +22,8 @@
  * Demonic Pacts League/Echo bosses and echo equipment). A Raging Echoes character's blessing works with
  * melee only (the old version): no powered staves and no magic bonuses.
  */
-const { promptShards, chargesWith } = require("./CrystalShards");
+const BankCharges = require("./BankCharges");
+const { promptShards, chargesWith, CHARGES_PER_SHARD } = require("./CrystalShards");
 const { isPoweredStaffSpell } = require("./PoweredStaff");
 const { inDemonicPacts, inRagingEchoes } = require("./EchoItems");
 
@@ -285,6 +286,12 @@ function attach(api) {
   signetIds = new Set([ELVEN_SIGNET, CELESTIAL_SIGNET, CELESTIAL_SIGNET_UNCHARGED_].filter((id) => id != null));
 }
 
+/** Every piece and colour shares one amount. */
+const BANK_CHARGES = {
+  group: 4337, attribute: "bank-charges:crystal-armour", max: MAX_CHARGES, step: CHARGES_PER_SHARD, materials: [["CRYSTAL_SHARD", 1]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, { charges: count }),
+};
+
 module.exports = {
   name: "CrystalArmour",
   description: "Crystal armour in every colour: boosts crystal bow and Faerdhinen accuracy and damage (melee and powered staves too with the crystal blessing), loses charges when hit, takes shards and reverts to seeds.",
@@ -299,6 +306,7 @@ module.exports = {
     api.registerMagicHitModifier(blessedMagicDamage);
     api.registerBonusProvider({ apply: blessingBonuses });
     api.onCustomEvent("equipment:effects", addSetText);
+    BankCharges.register(api, BANK_CHARGES);
     api.registerIncomingDamageModifier((entity, hitDamage) => onIncomingDamage(entity, hitDamage));
     for (const piece of PIECES) {
       api.onItemAction(piece.itemName, { Check: checkCharges, Revert: dismantle });

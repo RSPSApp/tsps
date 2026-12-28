@@ -21,6 +21,7 @@ const ATTRIBUTES = {
   loadouts: "last-man-standing:loadouts",
   coffer: "last-man-standing:coffer",
   stash: "last-man-standing:stash",
+  owed: "last-man-standing:owed",
   winnings: "last-man-standing:winnings",
   freeHighStakes: "last-man-standing:free-high-stakes",
   forfeits: "last-man-standing:forfeits",

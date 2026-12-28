@@ -34,6 +34,7 @@ const TUTORIAL_COMPONENT = (GROUP << 16) | 21;
 const CLOSE_COMPONENT = (GROUP << 16) | 3;
 const CLOSE_SLOT = 11;
 const ORB_COMPONENT = (160 << 16) | 1;
+const FLAG_OP1 = 1 << 1;
 const FLAG_SCRIPT_TRIGGER = 1 << 23;
 const COMPLETE_COLOUR = "<col=035920>";
 /** The tutorial tile's task row (action_bingo_tutorial), and the first `bingo_tutorial` value without the tutorial. */
@@ -110,6 +111,29 @@ function xpMultiplier(player) {
   return 1 + (Common.DATA.xpBasePercent + extra) / 100;
 }
 
+/** Slots claimed but not delivered yet. Not saved: a login in between sends every claimed perk. */
+const undelivered = new WeakMap();
+
+/** The delivered perks as the client's scripts test them: each relic struct's bit, 32 to a varp. */
+function perkFlags(player) {
+  const { enum: enumId, varps } = Common.DATA.perkFlags;
+  const bitOf = Common.core.CacheDefinitions.getEnumValues(enumId);
+  const values = varps.map(() => 0);
+  const { slots } = grid();
+  for (const [slot, taken] of Object.entries(state(player).claimed)) {
+    if (undelivered.get(player)?.has(Number(slot))) continue;
+    const reward = slots[slot]?.[taken - 1];
+    const bit = reward?.relic ? bitOf.get(reward.relic) : undefined;
+    if (bit !== undefined) values[bit >> 5] |= 1 << (bit % 32);
+  }
+  return values;
+}
+
+function sendPerkFlags(player) {
+  const { varps } = Common.DATA.perkFlags;
+  perkFlags(player).forEach((value, index) => player.getPacketSender().sendConfig(Common.core.CacheDefinitions.getVarpId(varps[index]), value));
+}
+
 /** Everything the client's grid scripts read. */
 function variables(saved) {
   const { tiles } = grid();
@@ -124,11 +148,13 @@ function variables(saved) {
 function sync(player) {
   const { CacheDefinitions } = Common.core;
   const sender = player.getPacketSender();
-  const { varp, bit } = Common.DATA.featureFlag;
+  const { featureFlag, perkFlags: perks } = Common.DATA;
   const saved = state(player);
   const values = variables(saved);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"), tutorial(player).stage);
-  sender.sendConfig(CacheDefinitions.getVarpId(varp), 1 << bit);
+  sender.sendConfig(CacheDefinitions.getVarpId(featureFlag.varp), featureFlag.value);
+  sender.sendConfig(CacheDefinitions.getVarpId(perks.enumVarp), perks.enum);
+  sendPerkFlags(player);
   sender.sendInterfaceFlagsRange(ORB_COMPONENT, 0, 0, FLAG_SCRIPT_TRIGGER);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_initial_setup_done"), 1);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_icon_flash"), saved.flash || tutorial(player).stage === 2 ? 1 : 0);
@@ -252,9 +278,11 @@ function unlockKind(reward) {
   return reward.xpAllStats || / XP Lamp$/.test(reward.name) ? "experience" : "relic";
 }
 
-/** Five ticks after the claim: the message box, and the grid back. */
-function deliver(player, reward) {
+/** Five ticks after the claim: the perk's bit, the message box, and the grid back (rsprox 3275 ticks 1409 and 1414). */
+function deliver(player, slot, reward) {
   if (player.isRegistered?.() === false) return;
+  undelivered.get(player)?.delete(slot);
+  if (reward.relic) sendPerkFlags(player);
   const text = claimedText(reward);
   player.getPacketSender().sendMessage(text);
   open(player);
@@ -286,10 +314,12 @@ function claim(player, slot, choice) {
     Common.api.emitCustomEvent("league:complete-quests", { player, quests, items: false, announce: false });
   }
   Common.api.emitCustomEvent("gridmaster:reward-claimed", { player, slot, reward });
+  if (!undelivered.has(player)) undelivered.set(player, new Set());
+  undelivered.get(player).add(slot);
   sync(player);
   const sender = player.getPacketSender();
   sender.closeSubInterface(FLOATER_UID);
-  Common.unlock(player, unlockKind(reward), () => deliver(player, reward));
+  Common.unlock(player, unlockKind(reward), () => deliver(player, slot, reward));
   return true;
 }
 
@@ -326,6 +356,8 @@ function gridTrigger(event) {
   }
   if (event.buttonId === CLOSE_COMPONENT && Common.isPlaying(event.player)) {
     event.handled = true;
+    // Only the X (slot 11), the one slot live enables (rsprox 3275).
+    if (Number(event.slot) !== CLOSE_SLOT) return;
     event.player.getPacketSender().closeInterface(GROUP);
     return;
   }
@@ -348,7 +380,10 @@ function gridTrigger(event) {
   if (args.length === 3 && args[0] === 0 && args[1] >= 0 && args[2] >= 0) askThenClaim(event.player, args[1], args[2]);
 }
 
-/** The grid's X is child 11 of component 3 (live sets its op in IfSetEventsV2); a close request (Esc) closes it too. */
+/**
+ * A close request (IF_CLOSE) closes the grid too. Esc itself does not send one while the grid is in
+ * the floater (script 2068): the frame's onKey (script 8184) clicks the X instead, as gridTrigger gets.
+ */
 function closeRequest(event) {
   const sender = event.player.getPacketSender();
   if (!Common.isPlaying(event.player) || !sender.isSubInterfaceOpen(GROUP)) return;
@@ -460,7 +495,8 @@ function open(player) {
   sync(player);
   const sender = player.getPacketSender();
   sender.sendSubInterface(FLOATER_UID, GROUP, 1);
-  sender.sendInterfaceFlagsRange(CLOSE_COMPONENT, CLOSE_SLOT, CLOSE_SLOT, 1);
+  // OP1 on the X only, as live (rsprox 3275): the client sends a click, Esc's included, only where it is enabled.
+  sender.sendInterfaceFlagsRange(CLOSE_COMPONENT, CLOSE_SLOT, CLOSE_SLOT, FLAG_OP1);
   sender.sendInterfaceFlagsRange(CLAIM_COMPONENT, -1, -1, FLAG_SCRIPT_TRIGGER);
   sender.sendInterfaceFlagsRange(TUTORIAL_COMPONENT, -1, -1, FLAG_SCRIPT_TRIGGER);
 }

@@ -6,6 +6,8 @@
  * "one charge being depleted for each item that is chopped using it", and empty it "will act like a dragon felling
  * axe").
  */
+const BankCharges = require("../../items/BankCharges");
+
 const START_CHARGES = 10000;
 const MAX_CHARGES = 20000;
 const SHARD_CHARGES = 100;
@@ -105,6 +107,12 @@ function addShardCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.CRYSTAL_TOOLS, max: MAX_CHARGES, step: SHARD_CHARGES, materials: [["CRYSTAL_SHARD", 1]],
+  items: ["CRYSTAL_AXE", "CRYSTAL_FELLING_AXE"],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, { charges: count }),
+};
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -127,6 +135,7 @@ function attach(pluginApi) {
   api.onItemAction("Crystal felling axe", { Check: checkCharges });
   api.onItemOnItem("Crystal shard", "Crystal felling axe", addShardCharges, { noted: false });
   api.onItemOnItem("Crystal shard", "Crystal felling axe (inactive)", addShardCharges, { noted: false });
+  BankCharges.register(api, BANK_CHARGES);
 }
 
 module.exports = { attach, tryUseCharge, charges, MAX_CHARGES, START_CHARGES };

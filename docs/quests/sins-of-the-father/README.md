@@ -21,8 +21,11 @@ Vyrewatch, door and text findings below.
 
 ## Findings
 
-- **open** Vyrewatch Sentinels attack a player wearing the full vyre noble disguise (Wiki:
-  unaggressive). Not this quest's plugin.
+- **fixed** Vyrewatch Sentinels attacked a player wearing the full vyre noble disguise. Now
+  (`server/plugins/npcs/VyrewatchSentinels.plugin.js`, Wiki: Vyrewatch Sentinel, Garlic cocktail) they leave one in the
+  scented top, legs and shoes alone and never grow tolerant of anyone else; after The Blood Moon Rises they attack
+  nobody on sight but a player who carries a garlic cocktail. The Wiki says the cocktail works on the plain vyrewatch
+  too; that part is **open**.
 - **open** The Rat & Bat's south door (39507) does nothing on Open; the other entrance works. No
   capture uses it.
 - **open** Generator (osrsreboxed-db) text: the woods meeting's "formally" (live "formerly"),
@@ -191,6 +194,59 @@ rsprox captures: the user's local 1000270 (rev 227, ticks 6281-6344), rsprox.net
   ticks (evenly), one spell in six at Veliaf, poison from 4, and the big fire at (3722, 3357, 1)
   (`myq5_damien_fire_noop` 37994 before the fight, `myq5_damien_fire` 37995 during it; its
   Escape/Quick-escape options were never recorded and do nothing).
+
+## The laboratories' double door
+
+The door from the laboratories to the tunnels south of them (`myq3_lab_door_locked_l`/`_r`, 17911/17912 at
+3629-3630,9680), covered by `server/tests/sins-lab-door.test.cjs`. The opening is an entry of
+`server/plugins/objects/Doors.plugin.js`; who may open it is `server/plugins/quests/quests/Access.SinsOfTheFather.js`.
+
+- **Open:** the tick after the player reaches it, `inviswall` (38848) stands in both doorway tiles and the open leaves
+  (38098/38099) on the tiles north of them, with `door_open` (62), and the player steps across that same tick. Two
+  ticks later the door is back, without a sound. The clicked side always gets the `_l_open` leaf and the other one
+  `_r_open`. Across to the north the player turns back to face the door on the next tick; to the south they don't turn
+  (one northward crossing is recorded, 395 tick 23403). Recordings, all normal worlds with quest varbit 138: rsprox 241/900105 (revision 241) ticks 4008-4016 and
+  14947-14950; rsprox.net 395 (231) ticks 23338-23346, 23400-23404 (from the south) and 23423-23426; 1636 (226) ticks
+  4990-4996.
+- **Damaged:** "The door is damaged and can't be opened." in a messagebox, the tick after the player reaches it:
+  rsprox.net 101 (revision 227, Leagues V) ticks 23394-23402, at quest varbit 0. The Wiki (Meiyerditch Laboratories)
+  gives the turning point: "Access to the complete laboratory is granted after the player kills the mutated bloodveld",
+  which is varbit 64.
+- **Ours:** from the south it opens at every stage, so nobody is shut in. No recording is south of it before the quest.
+- **Ours:** the damaged text between the quest's start and the bloodveld's death. At stages 60-62 it follows Safalaan
+  saying he has fixed the doors; that it stays shut there is the Wiki's, the words are not recorded. The one recorded
+  click in that stretch, rsprox.net 102 (revision 227, Leagues V) tick 3093 at stage 60, settles nothing: his
+  "Indeed. Let's head in." had already started the scene's fade, and the click got no answer of its own.
+
+## The laboratory's bookshelves
+
+`server/plugins/quests/quests/Lab.SinsOfTheFather.js`, covered by
+`server/tests/sins-graveyard-lab.test.cjs`. The laboratory has one shelf with Haemalchemy volume 2
+(`myq5_lab_shelf`, 38017) and decoys (`myq5_lab_shelf_fake`, 38018, and `myq5_lab_shelf_fake_2`, 38019).
+
+- **Nothing there:** "You search the bookshelf but find nothing of interest.", with no animation. rsprox 395
+  (revision 231, a normal world, quest varbit 138) ticks 23498, 23687 and 23727: one search of each kind.
+- **Ours:** the decoys answer the same at every stage, and so does the real shelf outside stages 66-68 and
+  while the book is carried. Only searches after the quest are recorded without the book.
+
+## The prison's cell doors
+
+`server/plugins/quests/quests/Darkmeyer.SinsOfTheFather.js`, covered by
+`server/tests/sins-darkmeyer.test.cjs`. Lord Jovkai's two cell doors never open. Open walks to the
+bars and talks to whoever is behind them, as their own Talk-to does.
+
+- **`myq5_prisoner_door`** (38012 at 3620,3379): the prisoner's six lines (`Prisoner (Darkmeyer)`), with
+  chat heads 567, 554, 567, 554, 576 and 588; he turns to the player. rsprox 3052 (revision 231, a normal
+  world, quest varbit 138) ticks 7087-7095.
+- **`myq5_prisoner_door_2`** (38013 at 3618,3378): Maria's talk while she is held, from "Hello. Is your name
+  Gadderanks?". rsprox 1140 (revision 237, Leagues) ticks 21325-21327: the line is on screen before the
+  player's own click on Maria takes effect.
+- **Ours:** with nobody the player can see behind it (Maria outside stages 96-100, the prisoner after The
+  Blood Moon Rises) a door stays shut with "Nothing interesting happens."; the prisoner answers the same
+  during the quest as after it. Live turns him a tick after his first line, ours with it.
+- **Recorded difference:** at Maria's door live talks from (3619,3378), the tile at the end of the door's wall
+  (1140 ticks 21326-21327). The shared wall-door route (`routeWallDoor`, `Doors.plugin.js`) only uses the
+  tiles across a door's face, so ours walks on to (3618,3378) first. Not changed here: it covers every wall door.
 
 ## The finale
 

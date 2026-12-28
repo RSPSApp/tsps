@@ -16,24 +16,44 @@
  * - Spears: each statue's own phase in a 10 tick cycle, counted from "Challenge started" (231/00389,
  *   every statue, 43 cycles; 223/00014 ticks 248-258 agrees). 9563 at the phase; the spear 9565 and
  *   sound 6493 (radius 5, delay 14) 3 ticks on, 9562 again at 6 and 7. It hurts for the 3 ticks after
- *   the spear, across all 5 tiles of its row (96 of 110 hits; dx 0 and 4 from either side; last tick's tile).
- *   Live hits on the row's far side as well as the trap's own column (25 of the 42 classified hits in 46 live
- *   rooms are off it, 223/00014 tick 192 among them), so the room keeps the whole row; why live converts only
- *   9.4% of the row's exposures is not explained by where on it the player stands.
+ *   the spear (since 4, 5, 6), on its own row only, from the spear tile to two tiles past it, and at
+ *   most once an activation (the 3 tick cooldown): the tiles behind the spear and the rows beside it are
+ *   never hit; a spear that kept its whole row hurts on 189 ticks of the 45 public rooms that live never
+ *   does (docs/tombs-of-amascut.md). Both traps read the tile the player ended the previous tick on
+ *   (see `trapTile`). A run's middle tile counts too: one tick after the tick the run starts and two ticks
+ *   after the tick that ends it (see `spearTiles`), so a player who runs through a firing row is hit even
+ *   though the tiles they stopped on and started from are cold. That lands all 74 of the 74 public trap
+ *   hits, on 4 false ones, against 67 and 3 with no run rule at all.
  * - Waterfalls: refill by party size: 1: 129 (223/00014), 3: 29 (48 samples), 5: 19 (11), 6: 14 (29),
  *   8: 4 (15). Filling: anim 827 and 6522 delayed 10. A fill below half energy gives 25% more and
  *   "While you're there..." (223/00014 ticks 186, 319: 47% and 17%; not at 51% or 72%).
  * - Watering: 827, sounds 6534 and 6516 delayed 15, hitsplat 11 with the amount on the palm's bar
- *   (type 11, out of 120); its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
+ *   (type 11, out of 120), which is over the palm every other tick from the first, empty until watered; the boss
+ *   HUD counts the water, from 0/175 (3 private captures). Its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
  *   100 is "a lot...!", 85 and 50 are "a reasonable amount." (235/03429 tick 272, 223/00014 tick 172).
  *   The "Water" option lands a tick later than using the container does, at every matched gap
  *   (op1 3 samples, item-on 15; the Wiki's "this saves 1 tick on each interaction").
  * - Crocodiles: one spawn corner per two players, rounded up, its own timer of 46-50 ticks from the
- *   start (44 rooms, sizes 1-8; 234/03280 and 231/00389 agree). They wait 5 ticks and step every other
- *   tick (223/00014 ticks 187-206). Each bite on the palm is 9804 with sound 386 (radius 4) and hitsplat
- *   15, every 7 ticks. They die (2038) 3 ticks after the palm is grown (235/03431 tick 145).
+ *   start (44 rooms, sizes 1-8; 234/03280 and 231/00389 agree), at most 8 alive (231/00389 reaches 8 in
+ *   eight waves 46-50 apart; 227/01838, seven players, spawns 4 and then 4). They wait 5 ticks and step
+ *   every other tick (223/00014 ticks 187-206). Each bite on the palm is 9804 with sound 386 (radius 4) and
+ *   hitsplat 15, every 7 ticks, and takes 2-5 from a solo palm (the public rooms' solo bites are 3-5). They
+ *   die (2038) 3 ticks after the palm is grown (235/03431 tick 145).
+ *   They bite the first player in the party carrying water within 3 tiles, else a watered palm, else
+ *   (the Wiki's third target) a player without a container who hit them. A player holding an empty
+ *   container is never bitten, even one who hits them: live's crocodile turns to face them and resets
+ *   (ten hits in one capture), and the combat method refuses the swing as well. A bite takes half of what
+ *   that player carries, the larger half staying (25 % reads 13 % after one), with no spill line and no
+ *   sound (a trap's hit is the one that spills loudly); it still costs Perfect Crondis, which the Wiki
+ *   fails on anyone losing water. Live crocodiles keep crawling toward a player carrying none; the room's
+ *   wait while the palm is dry and nobody carries water (no rule for that crawl is measured).
+ * - Water lost to a trap or a bite: half goes, the larger half staying, so a container is never emptied
+ *   that way (a player filled once takes 21 trap hits, each with its spill line, before filling again; a
+ *   player with no water gets no line).
  * - A trap's hit plays the player's own block pose (52 live hits: block, spear, shield or parry,
  *   following the weapon) and spills the water as a filtered spam line (10 of 10 captures).
+ * - A failed attempt leaves the container in the inventory, emptied: the capture's stays through the reset and goes as
+ *   the raid is left, with nothing sent for the pair on the floor, and the next attempt's 16 trap hits spill nothing.
  * Wiki (numbers):
  * - 175 water and 125 for each extra player. 2025 recordings agree for solo (100 fills 69/120: 234/00844,
  *   234/03280, 235/03431); the 2024 party recordings show the old 200 a player.
@@ -43,7 +63,7 @@
  * Estimates:
  * - Trap damage 4-7 before scaling, both kinds (fit: 71 hits, Entry to raid level 555, solo and party;
  *   hits of 8-10 appear, in parties only, and aren't modelled).
- * - A bite takes 3-5 from a solo palm, 6-9 for three, 10-11 for six (fit, 25 samples, whatever the raid
+ * - A bite takes 2-5 from a solo palm (31 live bites), 6-9 for three, 10-11 for six (fit, 25 samples, whatever the raid
  *   level): +1.5 and +2 per extra player.
  * - Refill for 2 players, between solo and three: 79. No capture sees one (still dry after 55 ticks); 4
  *   and 7 follow the line through 3, 5, 6 and 8.
@@ -76,8 +96,11 @@ const SPEAR_ROWS = [{ x: 3925, y: 5293 }, { x: 3939, y: 5293 }, { x: 3925, y: 52
 /** Each statue's phase in the 10 tick cycle from "Challenge started": five west, five east, south to north (231/00389). */
 const SPEAR_PHASES = [[3, 5, 7, 9, 1, 3, 5, 7, 9, 1], [5, 8, 1, 4, 7, 5, 8, 1, 4, 7], [5, 4, 4, 3, 3, 5, 5, 4, 4, 3], [4, 5, 6, 7, 8, 8, 7, 6, 5, 4]];
 const SPEAR_CYCLE = 10;
-/** A spear covers its whole corridor: this many tiles from the row's statue. */
-const SPEAR_REACH = { FROM: 2, TO: 6 };
+/**
+ * A spear hurts only its own row, from its spear tile to two tiles past it (counted from the spear tile, not the statue).
+ * Live: the tiles behind the spear and the rows beside it are never hit.
+ */
+const SPEAR_REACH = { FROM: 0, TO: 2 };
 // The corners crocodiles come in by, picked when the room is built; each has two wall openings
 // (toa_wall02_crocodiles04), there from the start (223/00014 tick 135; 227/01838 tick 150, all four).
 const CROCODILE_WALL = 45434;
@@ -112,6 +135,7 @@ const SOUND_DELAY = { FILL: 10, SPILL: 10, PALM: 15, SPEAR: 14 };
 const SOUND_RADIUS = { ACID: 14, SPEAR: 5, CROCODILE_BITE: 4, CROCODILE_DEATH: 8 };
 const SPLAT = { WATER: { mine: 11, others: 11 }, BITE: { mine: 15, others: 15 } };
 const PALM_BAR = { id: 11, width: 120 };
+const PALM_BAR_PERIOD = 2;
 // Each corner spawns every 46-50 ticks; the first after a reset 10 sooner (OpenRune). Wiki: at most
 // 8, biting every 7 ticks, going for anyone carrying water within reach, then a watered palm, then
 // anyone without a container who hit them.
@@ -123,7 +147,7 @@ const CROCODILE_DEATH_TICKS = 3;
 const CROCODILE_LIMIT = 8;
 const CROCODILE_ATTACK_TICKS = 7;
 const CROCODILE_SIGHT = 3;
-const PALM_BITE = { MIN: 3, MIN_PER_PLAYER: 1.5, MAX: 5, MAX_PER_PLAYER: 2 };
+const PALM_BITE = { MIN: 2, MIN_PER_PLAYER: 1.5, MAX: 5, MAX_PER_PLAYER: 2 };
 // Wiki: 18, and 3 more for each acid or spear hit in the last 30 seconds, up to 36.
 const CROCODILE_BITE = 18;
 const CROCODILE_BITE_PER_HAZARD = 3;
@@ -137,7 +161,15 @@ const SPILL_MESSAGE = "Water spills out of your container.";
 const PERFECT = "Perfect Crondis";
 const PERFECT_TICKS = 100;
 
+const PATH_TRACK = 733;
+const AMBIENCE_TRACK = 730;
+
 class CrondisPuzzleRoom extends Raid.Room {
+  /** `toa_path_crondis` while the challenge is on; the ambience before it and once it is beaten, as live. */
+  getMusicTrack() {
+    return this.isStarted() ? PATH_TRACK : AMBIENCE_TRACK;
+  }
+
   build() {
     const { NpcIdentifiers } = Shared.core();
     this.water = new Map();
@@ -147,7 +179,8 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.acid = [];
     this.crocodiles = new Set();
     this.recentHits = new Map();
-    this.floorContainers = new Map();
+    this.floorContainers ??= new Map(); // a failed attempt leaves them lying
+    this.steps = new Map();
     for (const tile of STATUE_SOUTH) this.setObject(STATUE, { ...tile, z: 0 }, 10, 0);
     for (const tile of STATUE_NORTH) this.setObject(STATUE, { ...tile, z: 0 }, 10, 2);
     this.palm = this.spawn(NpcIdentifiers.COL_00FFFF_PALM_OF_RESOURCEFULNESS_COL, PALM_TILE, { scale: false, points: 0 });
@@ -170,15 +203,27 @@ class CrondisPuzzleRoom extends Raid.Room {
   }
 
   onPlayerArrive(player) {
-    this.placeContainers(player);
+    // Back from a logout after the party grew the palm: the container goes, as it did for everyone else.
+    if (this.isCompleted()) player.getInventory().delete(CONTAINER, 28);
+    else this.placeContainers(player);
   }
 
-  /** Each player sees their own pair of containers to pick up (untradeables only show to their owner). */
+  /**
+   * Each player sees their own pair of containers to pick up (untradeables only show to their owner). The pair belongs to
+   * the name, as the raid knows a member who logs back in (`rejoin`): a new Player finds the pair still lying.
+   */
   placeContainers(player) {
     const { ItemOnGroundManager, Item } = Shared.core();
+    const name = player.getUsername();
+    if (this.floorContainers.has(name)) return;
     const items = CONTAINER_TILES.map((tile) =>
       ItemOnGroundManager.registerLocation(player, new Item(CONTAINER, 1), Shared.loc(tile, 0), this.area));
-    this.floorContainers.set(player, items);
+    this.floorContainers.set(name, items);
+  }
+
+  /** The HUD counts the water, from 0/175: the palm itself never holds less than 1 hitpoint (see `updatePalm`). */
+  hudValues(player) {
+    return { ...super.hudValues(player), current: this.watered };
   }
 
   onStart() {
@@ -194,6 +239,7 @@ class CrondisPuzzleRoom extends Raid.Room {
     if (Shared.cycle() - this.startCycle < PERFECT_TICKS) this.raid.completeTask(PERFECT);
     this.killCrocodiles();
     this.clear();
+    this.removeContainers();
     for (let y = 0; y < 3; y++) this.setObject(-1, { x: END_BARRIER.x, y: END_BARRIER.y + y, z: 0 }, 10);
   }
 
@@ -205,21 +251,25 @@ class CrondisPuzzleRoom extends Raid.Room {
     }
     this.build();
     for (const corner of this.corners) corner.ticks -= CROCODILE_RESET_SOONER;
-    for (const player of this.roomPlayers()) this.placeContainers(player);
   }
 
   clear() {
     for (const crocodile of this.crocodiles) this.despawn(crocodile);
     this.crocodiles.clear();
     this.acid = [];
-    for (const player of this.roomPlayers()) player.getInventory().delete(CONTAINER, 28);
+    this.steps.clear();
     this.water.clear();
-    const { ItemOnGroundManager } = Shared.core();
-    for (const items of this.floorContainers.values()) for (const item of items) ItemOnGroundManager.deregister(item);
-    this.floorContainers.clear();
     for (const tiles of [WATERFALL_SOUTH, WATERFALL_NORTH]) {
       tiles.forEach((tile) => this.setObject(WATERFALL_FULL, { ...tile, z: 0 }, 10, tiles === WATERFALL_SOUTH ? 0 : 2));
     }
+  }
+
+  /** Only a grown palm takes the containers back; leaving the raid takes them too (`Raid.registerRaidItems`). */
+  removeContainers() {
+    for (const player of this.roomPlayers()) player.getInventory().delete(CONTAINER, 28);
+    const { ItemOnGroundManager } = Shared.core();
+    for (const items of this.floorContainers.values()) for (const item of items) ItemOnGroundManager.deregister(item);
+    this.floorContainers.clear();
   }
 
   /** They die a few ticks after the palm is grown (235/03431 tick 145). */
@@ -309,6 +359,11 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.updatePalm();
   }
 
+  showPalmWater() {
+    this.palm.setDisplayedHealth({ current: this.watered, max: this.goal, bar: PALM_BAR });
+    this.palm.showHealthBar();
+  }
+
   /** A splat on the palm that changes nothing: its water is `watered`, shown on its own bar. */
   palmSplat(amount, splat) {
     this.palm.showHitsplat(amount, splat, { current: this.watered, max: this.goal, bar: PALM_BAR });
@@ -334,14 +389,29 @@ class CrondisPuzzleRoom extends Raid.Room {
     if (stage === 4 && this.isStarted()) this.complete();
   }
 
-  /** A hit on the way spills half of the water carried, and Perfect Crondis with it. */
+  /** A trap's hit spills half of the water carried, out loud, and Perfect Crondis with it. */
   spill(player) {
-    const amount = this.waterOf(player);
-    if (amount <= 0) return;
+    if (this.waterOf(player) <= 0) return;
     // Live sends the spill as a spam line, so the chat filter hides it (10 of 10 captures).
     player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, SPILL_MESSAGE);
     Shared.sound(player, SOUND.SPILL, SOUND_DELAY.SPILL);
-    this.setWater(player, amount - Math.ceil(amount / 2));
+    this.halveWater(player);
+  }
+
+  /**
+   * Half of the water carried goes and the larger half stays, for a trap's hit and, silently, a crocodile's bite: live's
+   * container reads 25 % and then 13 % across a bite, and a player filled once takes 21 trap hits, each with its spill
+   * line, before filling again, so it is never emptied this way (a player with no water gets no line).
+   */
+  halveWater(player) {
+    const amount = this.waterOf(player);
+    if (amount <= 0) return;
+    this.setWater(player, Math.ceil(amount / 2));
+    this.loseWater(player);
+  }
+
+  /** Wiki: Perfect Crondis fails on anyone losing water from their container, a tick after the loss. */
+  loseWater(player) {
     this.later(1, () => this.raid.failTask(PERFECT, `${Shared.displayName(player)} lost water from their container.`));
   }
 
@@ -381,6 +451,8 @@ class CrondisPuzzleRoom extends Raid.Room {
     for (const items of this.floorContainers.values()) for (const item of items) item.setTick(0);
     if (!this.isStarted()) return;
     const now = Shared.cycle();
+    // Live puts the palm's water bar over it every other tick from the first, empty until it is watered.
+    if ((now - this.startCycle) % PALM_BAR_PERIOD === 1) this.showPalmWater();
     this.acid = this.acid.filter((trail) => now - trail.born <= ACID_TIMING.HIT_BASE_TICKS + Math.floor(ACID_TIMING.TILES / ACID_TIMING.TILES_PER_TICK));
     for (const player of this.challengePlayers()) for (const trail of this.acid) this.checkAcid(player, trail, now);
     if (--this.acidTicks <= 0) {
@@ -415,9 +487,18 @@ class CrondisPuzzleRoom extends Raid.Room {
     }
   }
 
+  /**
+   * The tile a trap reads: the one the player ended the previous tick on, as live does. The room ticks from the area
+   * hook of the first mobile processed, the palm (NPCs before players), so the player has not moved yet and this is
+   * also `getLocation()`; `lastTile` keeps it so whichever mobile runs the room's tick.
+   */
+  trapTile(player) {
+    return this.raid.member(player).lastTile ?? player.getLocation();
+  }
+
   /** The dark cloud passes each tile at its own tick (see the header). */
   checkAcid(player, trail, now) {
-    const location = player.getLocation();
+    const location = this.trapTile(player);
     if (location.getX() !== trail.x) return;
     const along = trail.north ? location.getY() - trail.y : trail.y - location.getY();
     if (along < 1 || along > ACID_TIMING.TILES) return;
@@ -438,20 +519,49 @@ class CrondisPuzzleRoom extends Raid.Room {
           else if (since === 3) {
             this.animateLoc(SPEAR_STATUE + 1, spear, face, ANIMATION.SPEAR);
             this.soundAt(SOUND.SPEAR, spear, SOUND_RADIUS.SPEAR, { delay: SOUND_DELAY.SPEAR });
-          } else if (since === 4 || since === 5) active.push({ row, y: tileY });
+          } else if (since === 4 || since === 5) active.push({ x: spear.x, y: tileY });
           else if (since === 6) {
             this.animateLoc(SPEAR_STATUE + 1, spear, face, ANIMATION.SPEAR_END);
-            active.push({ row, y: tileY });
+            active.push({ x: spear.x, y: tileY });
           } else if (since === 7) this.animateLoc(SPEAR_STATUE, statue, face, ANIMATION.SPEAR_END);
         }
       }
     });
     for (const player of this.challengePlayers()) {
-      const location = player.getLocation();
-      const caught = active.some(({ row, y }) => location.getY() === y
-        && location.getX() >= row.x + SPEAR_REACH.FROM && location.getX() <= row.x + SPEAR_REACH.TO);
+      const caught = this.spearTiles(player).some((tile) => active.some(({ x, y }) => tile.getY() === y
+        && tile.getX() >= x + SPEAR_REACH.FROM && tile.getX() <= x + SPEAR_REACH.TO));
       if (caught) this.trapHit(player, "spear");
     }
+  }
+
+  /**
+   * The tiles a spear catches the player on this tick.
+   *
+   * The trap reads the tile the player ended the previous tick on (see `trapTile`). On a 2-tile run that tile is the
+   * one the run started from or the one it stopped on, so the tile between the two steps counts as well: one tick
+   * after the run starts, and two ticks after the tick that ends it (see the header). Both are read from `onStep`,
+   * which the raid calls after the room has ticked, so every fact here is a past one.
+   */
+  spearTiles(player) {
+    const trail = this.steps.get(player) ?? [];
+    const now = Shared.cycle();
+    const at = (cycle) => trail.find((entry) => entry.cycle === cycle);
+    const tiles = [this.trapTile(player)];
+    const started = at(now - 1);
+    if (started && started.tiles.length === 2 && !at(now - 2)) tiles.push(started.tiles[0]);
+    const ended = at(now - 2);
+    if (ended && ended.tiles.length === 2 && !at(now - 1)) tiles.push(ended.tiles[0]);
+    return tiles;
+  }
+
+  /** Raid hook: the tiles entered this tick, per player. A run enters two, in order, so the first is its middle tile. */
+  onStep(player, _from, step) {
+    const now = Shared.cycle();
+    let trail = this.steps.get(player);
+    if (!trail) this.steps.set(player, (trail = []));
+    if (!trail.length || trail[trail.length - 1].cycle !== now) trail.push({ cycle: now, tiles: [] });
+    trail[trail.length - 1].tiles.push(step);
+    while (trail.length > 5) trail.shift();
   }
 
   animateLoc(id, tile, face, animation) {
@@ -471,7 +581,10 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.crocodiles.add(crocodile);
   }
 
-  /** Only someone without a container who hit it is worth chasing once nobody nearby carries water. */
+  /**
+   * Wiki: once nobody nearby carries water and the palm is dry, someone without a container who hit it. A player holding
+   * an empty container is not one: live's crocodile only turns to face them.
+   */
   mayRetaliate(crocodile, player) {
     return crocodile.__toaCrocodile.attackers.has(player) && !player.getInventory().contains(CONTAINER)
       && this.challengePlayers().includes(player);
@@ -496,6 +609,8 @@ class CrondisPuzzleRoom extends Raid.Room {
         if (crocodile.getCombat().getTarget?.() !== carrier) crocodile.getCombat().attack(carrier);
         continue;
       }
+      // Nobody carries water and the palm has none: they keep only someone without a container who hit them. Live ones
+      // crawl on toward a dry player (no rule for it is measured); here they wait.
       const target = crocodile.getCombat().getTarget?.();
       if (this.watered <= 0) {
         if (target && !this.mayRetaliate(crocodile, target)) crocodile.getCombat().reset();
@@ -557,7 +672,7 @@ class CrondisPuzzleRoom extends Raid.Room {
     }
     for (const part of hit.getHits()) part.setDamage(damage);
     hit.updateTotalDamage();
-    if (damage > 0) this.spill(player);
+    if (damage > 0) this.halveWater(player);
     return hit;
   }
 
@@ -668,10 +783,12 @@ function takeContainer(event) {
     player.sendMessage("You already have a container.");
   } else if (player.getInventory().getFreeSlots() < 1) {
     player.sendMessage("You do not have enough space to pick this up.");
+  } else if (event.casting) {
+    event.handled = false; // Nothing against it: the spell may be cast.
   } else {
     player.getInventory().adds(CONTAINER, 1);
     Shared.sound(player, SOUND.TAKE);
-    player.performAnimation(new (Shared.core().Animation)(ANIMATION.FILL));
+    if (event.source !== "telegrab") player.performAnimation(new (Shared.core().Animation)(ANIMATION.FILL));
   }
 }
 
@@ -687,18 +804,24 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.CROCODILE_5]) npcIds.add(id);
 }
 
+/** Back from a logout with the party gone on: the container stays behind, as everyone else's did. */
+function rejoined({ raid, player }) {
+  if (raid.roomKey !== "CRONDIS_PUZZLE") player.getInventory().delete(CONTAINER, 28);
+}
+
 module.exports = function registerCrondisPuzzle(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("CRONDIS_PUZZLE", CrondisPuzzleRoom);
   Raid.registerRaidItems(CONTAINER);
+  api.onCustomEvent("toa:rejoined", rejoined);
   Shared.onObject(api, "Waterfall", useWaterfall);
   api.onNpcInteraction("<col=00ffff>Palm of Resourcefulness</col>", { Water: waterPalm });
   api.onItemOnNpc(containerOnPalm);
   api.onItemOnObject(containerOnWaterfall);
   api.onItemAction("Water container", { Check: checkContainer, Empty: emptyContainer });
   api.onPlayerDealtDamage(crocodileStruck);
-  api.onGroundItemPickup(takeContainer);
+  api.onGroundItemPickup(takeContainer, { atCast: true });
   registerCrocodileCombat(api);
 };
 
@@ -717,6 +840,16 @@ function registerCrocodileCombat(api) {
     start(npc) {
       const animation = npc.getAttackAnim?.();
       if (animation >= 0) npc.performAnimation(new Animation(animation));
+    }
+
+    /**
+     * A player carrying no water is bitten only as the Wiki's third target (no container, hit it); one holding an empty
+     * container never is, even when the engine has made them the target by hitting it.
+     */
+    canAttack(npc, target) {
+      const room = npc.__toaRoom;
+      return !(room instanceof CrondisPuzzleRoom) || !target.isPlayer?.() || room.waterOf(target) > 0
+        || room.mayRetaliate(npc, target);
     }
 
     hits(npc, target) {

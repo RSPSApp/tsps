@@ -23,6 +23,7 @@ const Common = require("./Common.DuelArena");
 const Loadouts = require("./Loadouts.DuelArena");
 const Battle = require("./Battle.DuelArena");
 const Matchmaking = require("./Matchmaking.DuelArena");
+const Entering = require("../../combat/EnteringInCombat");
 
 const SCREEN = "pvp_arena_unrankedduel";
 const PVP_ARENA_WORLD = "DuelArena:pvpArenaWorld";
@@ -191,7 +192,8 @@ function acceptLoadout({ player }) {
   if (session.acceptedLoadout.size < 2) return true;
   // Checked as the challenge was: either one may have died, started another duel or walked off.
   const ready = session.players.every((p) => !Battle.fightFor(p) && !legacy.busy(p) && p.getHitpoints() > 0 && !p.isDying)
-    && nearby(...session.players);
+    && nearby(...session.players)
+    && session.players.filter((p) => Entering.refused(p)).length === 0;
   for (const p of session.players) sessions.delete(p);
   if (!ready || !Battle.start(session.players, session.build)) {
     for (const p of session.players) p.getPacketSender().sendInterfaceRemoval();

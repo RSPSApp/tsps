@@ -359,10 +359,11 @@ class EchoFight {
 
   // ------------------------------------------------------------------ the end
 
-  /** The pool is empty: `killed` dies of its hit, the poison goes, and the other two die a tick later. */
+  /** The pool is empty: `killed` dies of its hit, the poison goes, and the other two die on the same tick. */
   finish(killed) {
     if (this.over) return;
     this.over = true;
+    this.killed = killed;
     this.events = [];
     this.session.onKilled?.();
     this.clearPoison();
@@ -373,16 +374,27 @@ class EchoFight {
       king.getCombat().reset?.();
       king.getCombat().setAttackDelay?.(64);
     }
-    this.at(ECHO.death.othersAfterTicks, () => {
-      for (const role of ROLES) {
-        const king = this.kings[role];
-        if (king !== killed && king.getHitpoints() > 0) king.setHitpoints(0);
-      }
-    });
+    for (const role of ROLES) {
+      const king = this.kings[role];
+      if (king === killed || king.getHitpoints() <= 0) continue;
+      king.setHitpoints(0);
+      king.showHealthBar?.();
+    }
     this.at(ECHO.death.completeAfterTicks, () => {
       this.session.onComplete?.(killed);
       this.stopped = true;
     });
+  }
+
+  /**
+   * Whether `king` falls on the tick the pool ran out instead of the tick after, so goes a tick sooner. As
+   * recorded: Supreme does when another king was struck last, and Rex when it was Prime, unless Rex was walking.
+   */
+  fallsAtOnce(king) {
+    const { supreme, rex, prime } = this.kings;
+    if (!this.over || king === this.killed || this.killed === supreme) return false;
+    if (king === supreme) return true;
+    return king === rex && this.killed === prime && this.core.NPCDeathTask.ticksUntilAnimation(king) === 0;
   }
 
   // ------------------------------------------------------------------ helpers

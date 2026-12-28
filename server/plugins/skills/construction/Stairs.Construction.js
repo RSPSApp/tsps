@@ -1,5 +1,6 @@
 "use strict";
 
+const { died } = require("../../world/Landing");
 const { api, Animation, CountdownTask, ItemIdentifiers, Location, Skill, TaskManager, DialogueChainBuilder, StatementDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const Data = require("./Data.Construction");
@@ -112,7 +113,7 @@ function climb(event, direction) {
   }
   player.performAnimation(new Animation(CLIMB_LADDER));
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (House.houseFor(player) === house) player.moveTo(arrive);
+    if (House.houseFor(player) === house && !died(player)) player.moveTo(arrive);
   }));
   return true;
 }
@@ -228,7 +229,7 @@ function climbDown(event) { return climb(event, "down"); }
 
 function climbEither(event) {
   if (!House.houseFor(event.player)) return false;
-  api.sendMultiChatboxPrompt(event.player, "Climb up or down the stairs?", "Climb up.", () => climbUp(event), "Climb down.", () => climbDown(event));
+  api.sendMultiChatboxPrompt(event.player, "Climb up or down the stairs?", "Climb up the stairs.", () => climbUp(event), "Climb down the stairs.", () => climbDown(event));
   return true;
 }
 

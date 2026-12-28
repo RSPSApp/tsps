@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-27, branch fix/throne-of-miscellania-journal: the journal was our own text. It now sends live's page at stage 50, the awful anthem taken (rsprox 227/910365 and 227/910508, Leagues V world, as quoted by the PR review; not in our local copy of the database), and from the signed treaty on the page rsprox 227/91 (Leagues V world) sends at stage 90 after courting Princess Astrid (plugins/quests/throneofmiscellania/Journal.ThroneOfMiscellania.js, journalAsSent). Ours: stages 10 to 40 and 60 to 80 have no recorded page, so they keep our wording; the completed page strikes the recorded parts and leaves out the support line; with Prince Brand courted the Princess's line is left out. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/throneofmiscellania/Journal.ThroneOfMiscellania.js",
+    "server/tests/throne-of-miscellania-journal.test.cjs"
+  ]
+}

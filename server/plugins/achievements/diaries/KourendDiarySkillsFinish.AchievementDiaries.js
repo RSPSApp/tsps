@@ -53,8 +53,9 @@ function tabletMade({ player, itemId }) {
   if (itemId === item.APE_ATOLL_TELEPORT) complete(player, TASKS.apeAtollTablet);
 }
 
-function harvested({ player, crop, patch, itemId, amount }) {
-  if (!eligible(player) || crop !== "CELASTRUS" || itemId !== item.CELASTRUS_BARK || !(amount > 0)) return;
+// No item id check: the crop says it, and a harvest may arrive noted.
+function harvested({ player, crop, patch, amount }) {
+  if (!eligible(player) || crop !== "CELASTRUS" || !(amount > 0)) return;
   if (patch?.z === 0 && patch.x >= FARMING_GUILD[0] && patch.x <= FARMING_GUILD[1]
     && patch.y >= FARMING_GUILD[2] && patch.y <= FARMING_GUILD[3]) {
     if (player.getAttribute(CELASTRUS_HARVESTED_ATTRIBUTE) !== true) {

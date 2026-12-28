@@ -14,6 +14,7 @@
  */
 
 const Shared = require("./Shared.Mixology");
+const { died } = require("../../world/Landing");
 
 const ENTRANCE_VARIANT = "standard-dialogue-attempting-to-enter-the-alchemical-society-for-the-first-time";
 /** "Transcript:Clanila" steps, by id. */
@@ -48,7 +49,7 @@ function climb(player, tile) {
         this.stop();
         return;
       }
-      if (ticks === MOVE_TICKS) player.moveTo(new Location(tile.x, tile.y, Shared.LAB.z));
+      if (ticks === MOVE_TICKS && !died(player)) player.moveTo(new Location(tile.x, tile.y, Shared.LAB.z));
       if (ticks === FADE_IN_TICKS) {
         movement.setBlockMovement(false);
         fade(player, false);

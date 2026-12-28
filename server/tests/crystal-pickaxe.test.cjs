@@ -12,7 +12,9 @@ const CrystalPickaxe = require("../plugins/skills/mining/CrystalPickaxe.Mining")
 
 const itemActions = new Map();
 CrystalPickaxe.attach({
-  core: { Equipment, ItemIds, ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers },
+  core: { Equipment, ItemIds, ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers, Bank: {} },
+  persistAttribute() {},
+  onCustomEvent() {},
   onItemAction: (name, actions) => itemActions.set(name, actions),
   onItemOnItem() {},
 });

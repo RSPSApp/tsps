@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-26, branch cursor/poh-combat-ring-climb-ace1: a combat-ring Climb-over to the south now sends exactmove angle 0, matching rsprox.net 2772 tick 1253. The climb stored direction 0, and PlayerSession sends a stored 0 as north 1024, so entering from the north or leaving to the south swung the player backward over the fence. The same south climb is used by the boxing ring, fencing ring and ranging barrier. Verified by server/tests/construction-combat-rings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/CombatRings.Construction.js",
+    "server/tests/construction-combat-rings.test.cjs",
+    "docs/construction.md"
+  ]
+}

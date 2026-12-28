@@ -195,7 +195,7 @@ function mineRocks(event) {
     player.sendMessage("You do not have a pickaxe which you have the Mining level to use.");
     return true;
   }
-  player.sendMessage("You swing your pick at the rocks...");
+  Shared.spam(player, "You swing your pick at the rocks...");
   let ticks = 0;
   Shared.action(player, {
     first: 1,

@@ -133,10 +133,7 @@ function wandsCarried(player, wandId) {
 /** Any rune pouch: the ordinary, divine and Trouver-locked ones (Wiki: "does not already own a pouch"). */
 function ownsRunePouch(player) {
   const { items } = Common.ids;
-  const pouches = [items.runePouch, items.runePouchLocked, items.divinePouch, items.divinePouchLocked];
-  if (pouches.some((id) => player.getInventory().contains(id))) return true;
-  const searchTab = Common.core.Bank?.BANK_SEARCH_TAB_INDEX;
-  return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && pouches.some((id) => bank?.contains?.(id)));
+  return Common.core.Bank.owns(player, [items.runePouch, items.runePouchLocked, items.divinePouch, items.divinePouchLocked]);
 }
 
 /** Takes one of the previous wand, from the pack first, then the hand. */

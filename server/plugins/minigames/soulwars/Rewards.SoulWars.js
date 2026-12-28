@@ -88,6 +88,10 @@ function open(player) {
 /** The generic shop bound to the Nomad gives way to the recorded one. */
 function canShop(event) {
   if (event.shopId !== SHOP_ID || !event.player) return;
+  // "content:closed" { player, shopId, closed }: a world mode that shuts the shop (Deadman) refuses it with its own onCanShop.
+  const request = { player: event.player, shopId: SHOP_ID, closed: false };
+  Common.api.emitCustomEvent("content:closed", request);
+  if (request.closed) return;
   open(event.player);
   event.allow = false;
 }
@@ -133,8 +137,12 @@ function xpList({ player, slot }) {
 function buyXp({ player, slot }) {
   const row = Math.floor(slot / 4);
   if (row < 0 || row >= rewards().xpRows.length) return true;
-  const cost = slot % 4 === 3 ? choiceOf(player).xpTokens : enumOf("xpTokens").get(slot);
+  let cost = slot % 4 === 3 ? choiceOf(player).xpTokens : enumOf("xpTokens").get(slot);
   if (!(cost > 0)) return true;
+  // "soul-wars:spend-cap" { player, max }: the most tokens content lets one purchase of experience use.
+  const spend = { player, max: Infinity };
+  Common.api.emitCustomEvent("soul-wars:spend-cap", spend);
+  cost = Math.min(cost, spend.max);
   const per = xpPerToken(player, row);
   if (per <= 0 || tokens(player) < cost) return clientRefused();
   // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.
@@ -203,10 +211,10 @@ function imbue({ player, slot }) {
 }
 
 /**
- * "soul-wars:refund-imbue" { player, imbuedItemId, refunded }: an item imbued here and lost to a PvP death gets its
- * Zeal Tokens back (Wiki, Black mask (i): the player is reimbursed the "Zeal Tokens"), the price the shop shows now
- * (halved with the Hard rewards, as the Nightmare Zone's refund). `refunded` is the tokens paid, left null when the
- * shop doesn't imbue that item.
+ * "soul-wars:refund-imbue" { player, imbuedItemId, refunded }: an item imbued here and uncharged, or lost to a PvP
+ * death, gets its Zeal Tokens back (Wiki, Black mask (i): "will refund 100% of the points/zeal"), the price the shop
+ * shows now (halved with the Hard rewards, as the Nightmare Zone's refund). `refunded` is the tokens paid, left null
+ * when the shop doesn't imbue that item.
  */
 function refundImbue(request) {
   const slot = enumOf("imbueIndex").get(Number(request?.imbuedItemId));

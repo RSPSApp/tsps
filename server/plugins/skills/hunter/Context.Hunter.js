@@ -17,6 +17,13 @@ function requireLevel(player, required, skill = H.core.Skill.HUNTER) {
   return false;
 }
 
+/** Live's refusal of a creature above the player's Hunter level, for the catches it is recorded on. */
+function requireCatchLevel(player, required, what) {
+  if (level(player) >= required) return true;
+  player.sendMessage(`You need a Hunter level of at least ${required} to catch ${what}.`);
+  return false;
+}
+
 function hasTool(player, id) {
   const I = H.core.ItemIdentifiers;
   // A saw: Saws.js's saws (Amy's saw in either hand), carried or worn like the rest.
@@ -305,15 +312,24 @@ function removeObject(object) {
   if (index !== -1) removed.splice(index, 1);
 }
 
-function ownsClue(player, tier) {
-  const request = { player, tier, allowed: null };
+/** Can the player hold no more of the tier's clues, with `pending` of them already won in the same reward? */
+function ownsClue(player, tier, pending = 0) {
+  const request = { player, tier, pending, allowed: null };
   H.api?.emitCustomEvent?.("treasure-trails:can-receive", request);
   if (typeof request.allowed === "boolean") return !request.allowed;
+  if (pending > 0) return true;
   const names = [`Clue scroll (${tier.toLowerCase()})`, `Clue bottle (${tier.toLowerCase()})`,
     `Clue nest (${tier.toLowerCase()})`, `Scroll box (${tier.toLowerCase()})`];
   const contains = container => container?.getItems?.().some(item => item?.getAmount() > 0
     && names.includes(H.core.ItemDefinition.forId(item.getId()).getName()));
   return contains(player.getInventory()) || Array.from({ length: H.core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(contains);
+}
+
+/** The item a won clue comes as: `itemId`, or its tier's scroll box once boxes are unlocked ("treasure-trails:clue-item"). */
+function clueItem(player, itemId) {
+  const request = { player, itemId, box: false };
+  H.api?.emitCustomEvent?.("treasure-trails:clue-item", request);
+  return request.itemId;
 }
 
 function questComplete(player, key) {
@@ -327,5 +343,5 @@ function questStage(player, key) {
   return Number.isFinite(value) ? value : 0;
 }
 
-module.exports = { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
-  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue };
+module.exports = { H, ANIM, level, requireLevel, requireCatchLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
+  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue, clueItem };

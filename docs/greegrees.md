@@ -12,6 +12,11 @@ the monkey whose bones went into it, by an NPC transmogrification in the player'
   also retain the form. The revision-242 hot-room floor and its exit corridor occupy
   x 3054–3069, y 5478–5491, plane 0; adjacent map space and other planes are excluded.
   Both zombie greegrees stay equipped on crack entry, while cooking and after login.
+- **Kruk's Dungeon and Glough's laboratory** (Monkey Madness II). Wiki (Kruk's Dungeon): they work
+  "only around the monkeybars, around the exit rope, a part of the room where you fight Kruk, and in
+  Glough's laboratory/hunter training area". The dungeon's block is x 2500-2515, y 9185-9214, plane 1;
+  its south edge is ours, and Kruk's room is left out, as no source shows which part it is. The
+  laboratory is x 2196-2223, y 5441-5495, and the hunter area x 2880-2943, y 9088-9151.
 - **Leaving** by any means (walking, a boat, a teleport) takes the greegree off: into the
   inventory, or onto the ground when it is full (Wiki, Ninja monkey greegree (small): teleporting
   off with a full inventory drops it "where they teleport"). Logging out keeps it on; logging back
@@ -56,8 +61,13 @@ Wielding one in combat is refused with "You cannot use this whilst in combat." (
   island become non-aggressive"), through the Area's `npcAggression`.
 - The zombie forms can only walk (Wiki: "Only the small and big zombie greegrees force slow
   movement"); running is turned off each tick they try.
-- The player can't attack ("You can't attack while you're a monkey.", the Area's `canAttack`); they
-  can still be attacked.
+- The player can't attack: a text box says "You cannot attack as a monkey." and the player turns to the
+  target (rsprox 237/1157 tick 3253, 243/930086 tick 2259; the Area's `canAttack`). Hitting back by
+  auto-retaliate is refused without the box (ours). They can still be attacked.
+  Content can lift this and the monsters' calm through the custom event `greegree:fights`
+  (`{ player, fights }`): on the stunted gorilla in Glough's laboratory the player fights.
+- Content can show a form as another NPC through `greegree:look` (`{ player, form, npc }`), and asks for a
+  redraw with `greegree:refresh` (`{ player }`): Kruk on a stunted gorilla is drawn as rider and gorilla.
 - The spellbook comes back when the player turns back.
 - **The equipment tab:** the client draws it from the player's appearance, and a transformed
   appearance carries the NPC instead of the items (the OSRS format). So while a player is
@@ -98,7 +108,6 @@ No capture or Wiki text covers these. From RSPS code:
 
 Chosen here:
 
-- Kruk's form NPC;
-- the attack refusal's text.
+- Kruk's form NPC.
 
 Monkey Madness I still checks the Karamjan greegree itself for its disguise steps.

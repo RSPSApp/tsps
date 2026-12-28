@@ -31,6 +31,7 @@ let core;
 const hooks = {};
 const custom = {};
 const itemActions = {};
+const objectActions = {};
 let worldLeague = 3;
 let prompt = null;
 const completedQuests = new Set();
@@ -74,6 +75,7 @@ before(async () => {
     },
     // Item actions chain as the core's do: a handler returning false passes the click on.
     onItemAction: (name, actions) => (itemActions[name] ??= []).push(actions),
+    onObjectInteraction: (name, actions) => (objectActions[name] = actions),
     onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)),
     emitCustomEvent: (name, payload) => emit(name, payload),
   }, { get: (target, key) => (key in target ? target[key] : on(String(key))) });
@@ -98,10 +100,15 @@ function character(name, { profile = "league" } = {}) {
   player.setProfile(profile);
   player.setLocation(new core.Location(3222, 3218, 0));
   const messages = [];
-  const sender = new Proxy({}, { get: () => () => sender });
+  const varbits = new Map();
+  const sender = new Proxy({
+    sendVarbit: (id, value) => (varbits.set(id, value), sender),
+    getVarbit: (id) => varbits.get(id) ?? 0,
+  }, { get: (target, key) => target[key] ?? (() => sender) });
   player.getPacketSender = () => sender;
   player.sendMessage = (text) => messages.push(text);
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   return Object.assign(player, { messages });
 }
 
@@ -245,10 +252,10 @@ test("Trailblazer's waystone: the league's twelve waystones in pages, a quest's 
     names.push(...labels.slice(0, -1));
     if (page < 2) prompt.pairs[prompt.pairs.length - 1](player);
   }
-  assert.deepEqual(names, ["Al Kharid", "Ardougne", "Brimhaven", "Canifis", "Catherby", "Falador", "Ferox Enclave", "Rellekka",
-    "Kourend", "Lumbridge", "Prifddinas", "Varrock"]);
+  assert.deepEqual(names, ["Lumbridge", "Falador", "Varrock", "Al Kharid", "Catherby", "Ardougne", "Brimhaven", "Rellekka",
+    "Ferox Enclave", "Canifis", "Prifddinas", "Kourend"]);
   prompt.pairs[prompt.pairs.length - 1](player);
-  assert.equal(prompt.pairs[0], "Al Kharid", "the last page's More... leads back to the first");
+  assert.equal(prompt.pairs[0], "Lumbridge", "the last page's More... leads back to the first");
 
   const choose = (name) => {
     click(player, WAYSTONE, "Teleport");
@@ -259,17 +266,17 @@ test("Trailblazer's waystone: the league's twelve waystones in pages, a quest's 
     }
   };
   choose("Varrock");
-  assert.deepEqual(went.at(-1), [3213, 3424, 0]);
+  assert.deepEqual(went.at(-1), [3220, 3427, 0]);
   choose("Prifddinas");
   assert.equal(went.length, 1, "no Song of the Elves, no Prifddinas");
   assert.match(player.messages.at(-1), /Song of the Elves/);
   completedQuests.add("song_of_the_elves");
   choose("Prifddinas");
-  assert.deepEqual(went.at(-1), [3239, 6076, 0]);
+  assert.deepEqual(went.at(-1), [3267, 6067, 0]);
 
   went.allowed = (location, level) => level === 20;
   choose("Ferox Enclave");
-  assert.deepEqual(went.at(-1), [3151, 3636, 0], "asked with Wilderness level 20 as its limit");
+  assert.deepEqual(went.at(-1), [3147, 3637, 0], "asked with Wilderness level 20 as its limit");
 });
 
 test("the core's own teleport tells content where it began as it lands (teleport:landed)", (t) => {
@@ -300,4 +307,33 @@ test("a home teleport, which moves the player itself, reports where it began too
   for (let tick = 0; tick <= Home.LAND_TICK + 1 && tasks.length; tick++) tasks[0].execute();
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3222, 3218], "landed");
   assert.deepEqual(player.getAttribute("league:last-recall"), { x: 3165, y: 3485, z: 0 });
+});
+
+test("the world's waystones: Activate turns the cache's loc to Teleport, which offers the others activated", (t) => {
+  const went = teleports(t);
+  const player = shattered("walker");
+  const lumbridge = objectActions["Lumbridge Waystone"];
+  const name = (id) => core.ObjectDefinition.forPlayer(id, player).getName();
+  const options = (id) => core.ObjectDefinition.forPlayer(id, player).getInteractions().filter(Boolean);
+  assert.equal(name(43068), "Lumbridge Waystone");
+  assert.deepEqual(options(43068), ["Activate"]);
+  assert.equal(lumbridge.Teleport({ player }), false, "not before it is activated");
+  lumbridge.Activate({ player });
+  assert.deepEqual(options(43068), ["Teleport"]);
+  assert.deepEqual(options(43069), ["Activate"], "only the one activated");
+  lumbridge.Teleport({ player });
+  assert.match(player.messages.at(-1), /haven't activated any other/);
+  objectActions["Kourend Waystone"].Activate({ player });
+  prompt = null;
+  lumbridge.Teleport({ player });
+  assert.deepEqual(prompt.pairs.filter((entry) => typeof entry === "string"), ["Kourend"]);
+  prompt.pairs[1](player);
+  assert.deepEqual(went.at(-1), [1663, 3676, 0]);
+
+  const places = require("../plugins/modes/data/league-shattered.json").sageEffects.waystone.places;
+  for (const place of places) {
+    assert.equal(name(place.loc), `${place.name} Waystone`);
+    for (const [x, y] of [place.stone, place.tile]) core.RegionManager.loadMapFiles(x, y);
+    assert.equal(core.RegionManager.getClipping(...place.tile, null) & 0x1280100, 0, `${place.name}'s arrival tile is free`);
+  }
 });

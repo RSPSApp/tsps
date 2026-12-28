@@ -2,10 +2,19 @@
 
 The Quest cape is members-only. The Wise Old Man sells a Quest point cape and hood for 99,000 coins after every main quest in
 cache DB table `quest` is registered and complete. Eligibility matches each cache quest title
-to one unique `QuestRuntime` definition; an unknown, missing, or duplicate quest closes the
-purchase, equip, emote, and teleport gates. This also means free-to-play worlds cannot skip
-members quests. The current runtime does not yet implement every cache quest, so this gate stays
-closed until those quest modules exist.
+to one unique `QuestRuntime` definition; a missing or duplicate definition closes the purchase,
+equip, emote, and teleport gates.
+
+**Nobody can earn the cape yet.** Four of revision 243's 192 main quests have no definition here:
+A New Leaf, Rag and Bone Man III, A Shell of a Friend and The Graveyard. The gate stays closed
+until those quest modules exist.
+
+Miniquests (type 1 in the cache table) don't count, registered or not. Finishing one doesn't
+announce the cape either.
+
+Free-to-play worlds don't load this plugin, so no cape is sold, worn or trimmed there. The same
+answer (`quest-cape:can-use`) gates the Achievement diary cape's Trim and Twiggy O'Korn's trimmed
+sale, and the Music cape's Trim.
 
 Talk-to plays the Wiki's Wise Old Man menu. The "another hood" option appears only after the
 player has owned the cape (a persisted purchase flag covers a lost cape or a newly released

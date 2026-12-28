@@ -87,6 +87,7 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 
 async function ticks(f, count = 10) {
   for (let i = 0; i < count; i++) {
+    f.player.getMovementQueue().processEntityPursuit(); // the gate answers before the tick's movement
     core.TaskManager.processWalkTo(f.player.getIndex());
     f.player.getMovementQueue().process();
     core.TaskManager.process();
@@ -903,6 +904,7 @@ test("deed: the heart invigorated, darts loaded, the looting bag opened, a praye
 
   inventory.add(new core.Item(item("Arcane prayer scroll")), true);
   await inventoryOption(f, "Arcane prayer scroll", "Read");
+  await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 }, 2); // the box of the scroll comes before its menu
   await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }, 2);
   assert.equal(inventory.getAmount(item("Arcane prayer scroll")), 0, `the real scroll is read: ${f.messages}`);
   assert.ok(done(f, "activate-an-arcane-or-dexterous-prayer-scroll"));
@@ -1102,7 +1104,7 @@ test("kill-each: one death of each NPC, in the task's area (Defeat a Moss, Fire 
 function killWith(f, name, opts = {}) {
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
-  const id = core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
+  const id = typeof name === "number" ? name : core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
@@ -1126,6 +1128,28 @@ test("conditional kill: the killing blow's weapon must be the one named (Defeat 
   f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(item("Mithril spear")));
   killWith(f, "Scorpion");
   assert.ok(done(f, "defeat-a-scorpion-with-a-mithril-spear"), f.messages.join(" | "));
+});
+
+test("conditional kill: the killing blow is the hit that takes the last hitpoints, not one landing after it that tick", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(item("Mithril spear")));
+  const method = core.CombatFactory.MELEE_COMBAT;
+  const spear = { rollAccuracy: false, handleAfterHitEffects: false };
+  const cannonball = { ...spear, experience: false, noWeapon: true };
+  const scorpion = [...Array(20000).keys()].find((id) => core.CacheDefinitions.getNpc(id)?.name === "Scorpion");
+  for (const [first, second, counts] of [[cannonball, spear, false], [spear, cannonball, true]]) {
+    const npc = new core.NPC(scorpion, f.player.getLocation().clone());
+    npc.setRegistered(true); npc.setNeedsPlacement(false);
+    t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+    const hits = [first, second].map((config) => new core.PendingHit(f.player, npc, method, { ...config, damage: npc.getHitpoints() }));
+    for (const hit of hits) core.CombatFactory.executeHit(hit);
+    npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+    assert.equal(npc.getHitpoints(), 0);
+    const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
+    const death = new NPCDeathTask(npc);
+    death.execute(); death.execute();
+    assert.equal(done(f, "defeat-a-scorpion-with-a-mithril-spear"), counts);
+  }
 });
 
 test("conditional kill: the killing blow's spell must be of the element named (Defeat an Imp with an earth spell)", (t) => {
@@ -1285,6 +1309,17 @@ test("kill-each with noLeave: every king without leaving; a step outside wipes i
   assert.ok(done(f, "defeat-the-dagannoth-kings-without-leaving"), f.messages.join(" | "));
 });
 
+test("an area's gift completes its task though the task's own area is locked (The Garden of Death with the Desert)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  f.player.setAttribute("league:areas", [6]);
+  const id = "complete-the-garden-of-death";
+  PM.emitCustomEvent("league:complete-task", { player: f.player, id });
+  assert.ok(!done(f, id), "its own area, Kourend, is locked");
+  PM.emitCustomEvent("league:complete-task", { player: f.player, id, gift: true });
+  assert.ok(done(f, id), f.messages.join(" | "));
+});
+
 test("ca-complete: the task is a Combat Achievement, from its completion (Defeat Awakened Vardorvis)", (t) => {
   const f = pactsCharacter(t);
   PM.emitCustomEvent("combat-achievements:completed", { player: f.player, silent: false, task: { id: 1, name: "Vardorvis Sleeper", tier: "Elite" } });
@@ -1328,8 +1363,10 @@ test("conditional/area kills: the monster and the place (Snail, Elf, Tortoise, S
   killWith(elf, "Elf Warrior");
   assert.ok(done(elf, "defeat-an-elf-in-tirannwn"));
   const tortoise = at(2700, 3400); // Kandarin
-  killWith(tortoise, "Tortoise");
-  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"));
+  killWith(tortoise, 6075);
+  assert.ok(!done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise without riders");
+  killWith(tortoise, 6076);
+  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise with riders");
   const spinners = at(2660, 2600); // Pest Control's arena, Asgarnia
   for (let i = 0; i < 5; i++) killWith(spinners, "Spinner");
   assert.ok(done(spinners, "defeat-5-spinners"), spinners.messages.join(" | "));
@@ -1671,7 +1708,11 @@ test("pest-control: a real match won on the novice boat (Novice or higher, not I
   const match = new plugin._test.PestControlMatch(boat, [f.player], () => {});
   match.players.get(f.player).activity = 100;
   match.finish(true, "won");
-  assert.ok(f.messages.some((text) => /Void Knight commendation points/.test(text)), `rewarded: ${f.messages}`);
+  assert.match(
+    String(f.player.getDialogueManager().getCurrent()?.getText() ?? ""),
+    /Void Knight Commendation points/,
+    "rewarded Squire dialogue"
+  );
   assert.ok(done(f, "complete-a-game-of-novice-pest-control"));
   assert.ok(!done(f, "complete-a-game-of-intermediate-pest-control"));
 });
@@ -1749,6 +1790,11 @@ test("equip in an area: worn there, also as the player walks in wearing it (Equi
 test("tempoross: subdued, as the real fight rewards it (no NPC dies)", (t) => {
   const f = pactsCharacter(t);
   const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
+  const { VARBIT } = require("../plugins/minigames/tempoross/Shared.Tempoross");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 1999);
+  Fight.prototype.reward.call({}, f.player, 300);
+  assert.ok(!done(f, "defeat-tempoross-1-time"), "a win without a permit is no kill");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 2000);
   Fight.prototype.reward.call({}, f.player, 300);
   assert.ok(f.messages.some((text) => /Tempoross kill count/.test(text)), `the real reward: ${f.messages}`);
   assert.ok(done(f, "defeat-tempoross-1-time"));
@@ -3159,12 +3205,28 @@ test("spells and item teleports: their own events complete their tasks; Degrime 
   emit("basalt:teleported", { itemId: item("Icy basalt") });
   assert.ok(done(f, "use-some-icy-basalt-to-teleport-to-weiss"));
 
-  emit("runecrafting:success", { runeId: item("Mist rune"), rolls: 4, combination: true, amountPerEssence: 1, runeAmount: 244, extractRunes: 240 });
+  emit("runecrafting:success", { runeId: item("Mist rune"), rolls: 9, combination: true, amountPerEssence: 0, bound: 4, runeAmount: 244, extractRunes: 240 });
   assert.ok(!done(f, "craft-200-essence-into-runes"), "a runic extract's runes are not essence");
   for (const [rune, essence] of [["Air rune", 150], ["Mist rune", 50]]) emit("runecrafting:success", { runeId: item(rune), rolls: essence, amountPerEssence: 1 });
   assert.ok(done(f, "craft-any-combination-rune"), "a mist rune");
   assert.ok(done(f, "craft-200-essence-into-runes"), "200 essence, whatever the rune");
   assert.ok(!done(f, "craft-2500-essence-into-runes"));
+  // sunfire-and-aether-runes.test.cjs pins these fields as a real craft sends them.
+  emit("runecrafting:success", { runeId: item("Aether rune"), rolls: 200, combination: true, amountPerEssence: 0, bound: 99, runeAmount: 2499, extractRunes: 2400 });
+  assert.ok(!done(f, "craft-100-aether-runes"), "99 bound; an extract's runes are not counted, as for every rune");
+  emit("runecrafting:success", { runeId: item("Aether rune"), rolls: 4800, combination: true, amountPerEssence: 0, bound: 2400, runeAmount: 2400, extractRunes: 0 });
+  assert.ok(done(f, "craft-100-aether-runes"));
+  assert.ok(!done(f, "craft-2500-essence-into-runes"), "aether runes do not work for it (Wiki)");
+  emit("runecrafting:success", { runeId: item("Sunfire rune"), rolls: 2300, amountPerEssence: 3, runeAmount: 6900 });
+  assert.ok(done(f, "craft-2500-essence-into-runes"), "200 before, and 2,300 into sunfire runes");
+  // "any type of combination rune (including sunfire runes)"; "Aether runes are combination runes" (Wiki).
+  for (const [rune, fields] of [["Aether rune", { combination: true, amountPerEssence: 0, bound: 1, extractRunes: 0 }], ["Sunfire rune", { amountPerEssence: 1 }]]) {
+    const g = pactsCharacter(t);
+    PM.emitCustomEvent("runecrafting:success", { player: g.player, runeId: item("Fire rune"), rolls: 1, amountPerEssence: 1, runeAmount: 1 });
+    assert.ok(!done(g, "craft-any-combination-rune"), "a fire rune");
+    PM.emitCustomEvent("runecrafting:success", { player: g.player, runeId: item(rune), rolls: 1, runeAmount: 1, ...fields });
+    assert.ok(done(g, "craft-any-combination-rune"), rune);
+  }
 
   emit("skills:produced", { itemId: item("Pat of butter"), amount: 1, kind: "churn" });
   assert.ok(done(f, "churn-some-butter"));
@@ -3818,7 +3880,7 @@ test("Shear an Alpaca: the real Shear, without shears refused, the wool two tick
   assert.equal(npc.getNpcTransformationId?.() ?? -1, -1, "still woolly");
 });
 
-test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back a stage at a time", async (t) => {
+test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back to the full plant", async (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
   const Pineapple = require("../plugins/objects/PineapplePlant.plugin")._test;
@@ -4101,6 +4163,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   PM.emitNpcDeath({ killer: f.player, npc: boss });
   assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
+});
+
+test("Varlamore rabbits count toward Defeat 5 Bunnies", (t) => {
+  const f = pactsCharacter(t, [1732, 3114, 0]);
+  const rabbit = core.NPC.create(core.NpcIdentifiers.RABBIT_14, f.player.getLocation().clone());
+  for (let i = 0; i < 4; i++) PM.emitNpcDeath({ killer: f.player, npc: rabbit });
+  assert.ok(!done(f, "defeat-5-bunnies"));
+  PM.emitNpcDeath({ killer: f.player, npc: rabbit });
+  assert.ok(done(f, "defeat-5-bunnies"));
 });
 
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
@@ -4424,11 +4495,12 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
-  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
+  // Sweets used on a ghast only get the game's answer (rsprox 1858 tick 11069, 1149 tick 2130): they stay and nothing is awarded.
   inventory.adds(10476, 1);
   const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
   PM.emitItemOnNpc(feed);
-  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(feed.handled, true);
+  assert.equal(f.messages.at(-1), "Nothing interesting happens.");
   assert.equal(inventory.getAmount(10476), 1);
   assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
   // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.
@@ -5716,6 +5788,7 @@ test("deed: Raging Echoes' Bob and Tramp are credited on the player's own line a
   ]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", 5);
+    f.player.getInventory().adds(995, 1); // the Tramp shows his menu only to someone with a coin
     const manager = talkTo(f, npcId);
     chooseDialogueOption(f, manager, choice);
     assert.equal(manager.getCurrent?.()?.getText?.(), choice, `${task}: the player's own line shows`);
@@ -6527,4 +6600,29 @@ test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and th
   player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(item("Princely monkey"), 1));
   PM.emitCustomEvent("equipment:changed", { player });
   assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
+});
+
+test("Shattered Relics: the Kourend III pack completes the favour and Architectural Alliance tasks", (t) => {
+  const Unlocks = require("../plugins/modes/league/Unlocks.LeagueMode");
+  const all = (f) => done(f, "friend-of-house-arceuus") && done(f, "friend-of-house-shayzien") && done(f, "architectural-alliance");
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  Unlocks._test.unlock(f.player, 2, { name: "Kourend II" });
+  assert.ok(!done(f, "friend-of-house-arceuus"));
+  Unlocks._test.unlock(f.player, 2, { name: "Kourend III" });
+  assert.ok(all(f), "bought");
+
+  const held = pactsCharacter(t);
+  held.player.setAttribute("league:type", 3);
+  held.player.setAttribute(Unlocks._test.UNLOCKS_ATTRIBUTE, { skills: [], bosses: [], quests: ["Kourend III"] });
+  PM.emitCustomEvent("league:login", { player: held.player });
+  assert.ok(all(held), "already held");
+});
+
+test("Shattered Relics: a fragment's cooked fish count for the Cooking tasks (league:food-cooked)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  PM.emitCustomEvent("league:food-cooked", { player: f.player, itemId: item("Shrimps"), amount: 5, skill: core.Skill.COOKING, kind: "hotfoot" });
+  assert.ok(done(f, "cook-a-shrimp"));
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"));
 });

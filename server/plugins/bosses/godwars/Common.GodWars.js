@@ -79,6 +79,13 @@ function syncEssence(player) {
   for (const faction of essenceGods) player.getPacketSender().sendVarbit(faction.essenceVarbit, getEssence(player, faction));
 }
 
+/** `godwars:keep-essence` { player, keep }: a game mode may keep the kill count (Deadman, leagues). */
+function keepsEssence(player) {
+  const query = { player, keep: false };
+  api?.emitCustomEvent("godwars:keep-essence", query);
+  return query.keep === true;
+}
+
 function resetEssence(player) {
   for (const faction of essenceGods) setEssence(player, faction, 0);
 }
@@ -102,6 +109,17 @@ function godItemCount(player, faction) {
     if (isGodItem(faction, item.getId(), name)) count++;
   }
   return count;
+}
+
+/**
+ * `Area.npcAggression` for the gods' followers: true attacks whatever the player's level, false never does, null is
+ * any other monster. One item of its god keeps a follower calm, but not a general or bodyguard (Wiki).
+ */
+function followerAggression(player, npc) {
+  const faction = factionForNpc(npc.getId());
+  if (!faction) return null;
+  if (npc.getId() === faction.general || faction.bodyguards.includes(npc.getId())) return true;
+  return godItemCount(player, faction) === 0;
 }
 
 /** The general's kill count: varp, attribute and the captured message. */
@@ -319,8 +337,10 @@ module.exports = {
   setEssence,
   syncEssence,
   resetEssence,
+  keepsEssence,
   isGodItem,
   godItemCount,
+  followerAggression,
   addGeneralKill,
   syncKills,
   later,

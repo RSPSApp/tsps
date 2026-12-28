@@ -4,8 +4,9 @@ import { ItemIds } from "../../../../util/IdEnums";
 import { PluginManager } from "../../../../plugins/PluginManager";
 
 /**
- * Sinister Offering's bones and their burying experience (Wiki: Sinister Offering's table, 300% a bone). Long and curved
- * bones were removed in 2023; wyvern bones are the bones (6812), not their note.
+ * Sinister Offering's bones and their burying experience (Wiki: Sinister Offering's table, 300% a bone). The table leaves
+ * out the bleached bones, the burnt, pasty and marinated jogre bones, burnt bones, Alan's and Ape Atoll's, but their own
+ * pages list the spell. Long and curved bones were removed in 2023; wyvern bones are the bones (6812), not their note.
  */
 export const BONE_XP = new Map<number, number>([
     [ItemIds.BONES, 4.5], [ItemIds.WOLF_BONES, 4.5], [ItemIds.MONKEY_BONES, 5], [ItemIds.BAT_BONES, 5.3],
@@ -15,6 +16,12 @@ export const BONE_XP = new Map<number, number>([
     [ItemIds.FAYRG_BONES, 84], [ItemIds.LAVA_DRAGON_BONES, 85], [ItemIds.RAURG_BONES, 96],
     [ItemIds.FROST_DRAGON_BONES, 100], [ItemIds.HYDRA_BONES, 110], [ItemIds.DAGANNOTH_BONES, 125],
     [ItemIds.OURG_BONES, 140], [ItemIds.SUPERIOR_DRAGON_BONES, 150],
+    [ItemIds.BLEACHED_BONES, 4.5], [ItemIds.PASTY_JOGRE_BONES, 17], [ItemIds.PASTY_JOGRE_BONES_2, 16],
+    [ItemIds.PASTY_JOGRE_BONES_3, 16], [ItemIds.PASTY_JOGRE_BONES_4, 16], [ItemIds.MARINATED_J_BONES, 18],
+    [ItemIds.MARINATED_J_BONES_2, 17], [ItemIds.BURNT_BONES, 4.5], [ItemIds.BURNT_JOGRE_BONES, 16],
+    [ItemIds.SMALL_NINJA_MONKEY_BONES, 16], [ItemIds.MEDIUM_NINJA_MONKEY_BONES, 18], [ItemIds.GORILLA_BONES, 18],
+    [ItemIds.BEARDED_GORILLA_BONES, 20], [ItemIds.SMALL_ZOMBIE_MONKEY_BONES, 5], [ItemIds.LARGE_ZOMBIE_MONKEY_BONES, 5],
+    [ItemIds.BONES_5, 3], [ItemIds.ALANS_BONES, 3], // BONES_5: Ape Atoll's skeletons'
 ]);
 
 /** Wiki (Sinister Offering): two prayer points for these, one for every other set. */
@@ -26,7 +33,7 @@ const TWO_POINT_BONES = new Set<number>([
  * Demonic Offering's ashes and their scattering experience (Wiki: Demonic Offering's table, 300% an ash). Eldritch ashes
  * are Akkha's remains from the Tombs of Amascut, not on the table.
  */
-const ASH_XP = new Map<number, number>([
+export const ASH_XP = new Map<number, number>([
     [ItemIds.FIENDISH_ASHES, 10], [ItemIds.VILE_ASHES, 25], [ItemIds.MALICIOUS_ASHES, 65],
     [ItemIds.ABYSSAL_ASHES, 85], [ItemIds.INFERNAL_ASHES, 110],
 ]);
@@ -38,6 +45,14 @@ export class ArceuusOfferings {
 
     public static hasBones(player: Player): boolean {
         return player.getInventory().getValidItems().some((item) => BONE_XP.has(item.getId()));
+    }
+
+    /** With nothing to offer: long and curved bones have their own line for Sinister Offering (Wiki, both bones' pages). */
+    public static nothingToOffer(player: Player, spell: string): string {
+        const special = spell === "sinister offering" && player.getInventory().getValidItems()
+            .some((item) => item.getId() === ItemIds.LONG_BONE || item.getId() === ItemIds.CURVED_BONE);
+        return special ? "You could find something better to do with your special bone."
+            : "You do not have any suitable remains in your inventory.";
     }
 
     /** The refusal before any runes are spent: 70 Prayer is needed to offer superior dragon bones (Wiki), not to cast. */

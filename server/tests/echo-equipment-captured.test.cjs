@@ -317,6 +317,15 @@ test("the cast's projectile and impact: 51 to 51 + 5 a tile past the first, the 
   assert.equal(splash.areaSound.id, 227);
 });
 
+test("the cast's hitsplat on an NPC shows ceil(end / 30) ticks on, as live's: 2 / 2 / 3 / 3 / 3 / 3 / 3 for 1 to 7 tiles (rsprox 1133-1186)", () => {
+  const p = player();
+  wear(p, WEAPON(), I.LITHIC_SCEPTRE, { [Lithic._test.CHARGES_KEY]: 50 });
+  const method = Lithic._test.staff().method();
+  const shownOn = (hit) => hit.getDelay() + core.CombatFactory.hitProcessingDelay(hit);
+  const shown = [1, 2, 3, 4, 5, 6, 7].map((d) => shownOn(method.hits(p, new NPC(12204, new core.Location(3200 + d, 3200)))[0]));
+  assert.deepEqual(shown, [2, 2, 3, 3, 3, 3, 3]);
+});
+
 test("Shatter stacks: one an attack up to 14, shown in the varbit; teleporting, instances and decay lose them", () => {
   const p = player();
   Lithic._test.setStacks(p, 0);
@@ -560,6 +569,7 @@ test("Raging Echoes khopesh rolls two 150% hits then a 225% base bolt; other mod
     assert.equal(Damage.calculateMaxMeleeHit(p, false), base);
     assert.equal(Damage.calculateMaxMeleeHit(p, true), Math.floor(base * (type === 5 ? 1.5 : 1)), "explicit preview sees selected melee traits before activation");
     const target = new NPC(BLACK_DEMON, new core.Location(3201, 3200));
+    target.setRegistered(true);
     target.setHitpoints(1000);
     p.setSpecialActivated(true);
     assert.equal(Damage.calculateMaxMeleeHit(p), Math.floor(base * (type === 5 ? 1.5 : 1)), "default active keeps special traits");

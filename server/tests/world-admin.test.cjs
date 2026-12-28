@@ -705,6 +705,12 @@ test("port: WORLD_ADMIN_PORT, else 49600 + WT_SLOT for worktrees slotted before 
   assert.equal(resolveAccess({ ...env, WT_SLOT: "" }).port, 49600);
 });
 
+test("a page opened to other machines is not called local", () => {
+  const { resolveAccess, localOnlyMessage } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
+  assert.equal(localOnlyMessage(resolveAccess({ WORLD_ADMIN_BIND: "0.0.0.0", WORLD_ADMIN_TOKEN: TOKEN }), 49600), null);
+  assert.match(localOnlyMessage(resolveAccess({ WORLD_ADMIN_BIND: "::1", WORLD_ADMIN_TOKEN: TOKEN }), 49600), /-L 49600:\[::1\]:49600 /);
+});
+
 test("an empty or garbage token file is replaced by a fresh valid token", (t) => {
   const { resolveAccess } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
   const { tokenFile } = tempServerDir(t);
@@ -728,6 +734,7 @@ test("random token when WORLD_ADMIN_TOKEN is unset; WORLD_ADMIN_BIND alone still
   assert.match(text, /WORLD_ADMIN_BIND.*WORLD_ADMIN_TOKEN/);
   assert.match(text, /127\.0\.0\.1/);
   assert.doesNotMatch(text, /listening on 0\.0\.0\.0/);
+  assert.match(text, new RegExp(`only opens on the machine the server runs on.*ssh -L ${port}:127\\.0\\.0\\.1:${port} `));
   // The token is never logged; the line names the token file relative to the server dir.
   assert.equal(text.includes(token), false);
   assert.match(text, /world config page: http:\/\/localhost:\d+\/\?token=<token from data\/definitions\/world-admin\.token>/);
@@ -1351,4 +1358,61 @@ test("stopped host resolves saved ranks and permission levels from its JSON cata
   assert.equal(rows.get("deleted").rights, 0);
   assert.equal(rows.get("legacy").rankId, 1);
   assert.equal(rows.get("legacy").rights, 1);
+});
+
+test("the world admin page can send a type-14 broadcast to every online player", async (t) => {
+  const sent = [];
+  const players = [
+    { getPacketSender: () => ({ sendTypedMessage: (type, text) => sent.push(["Alice", type, text]) }) },
+    { getPacketSender: () => ({ sendTypedMessage: (type, text) => sent.push(["Bob", type, text]) }) },
+  ];
+  const { port } = await start(t, {}, {
+    core: {
+      ChatType: { BROADCAST: 14 },
+      World: {
+        getPlayers: () => ({
+          sizeReturn: () => players.length,
+          forEach: (each) => players.forEach(each),
+          stream: () => players,
+        }),
+      },
+    },
+  });
+  const post = (body, headers = {}) => request(port, { method: "POST", path: "/api/broadcast", headers: { ...auth, ...headers }, body });
+
+  assert.equal((await request(port, { method: "POST", path: "/api/broadcast", body: { message: "Hello" } })).status, 401);
+  assert.equal((await request(port, { path: "/api/broadcast", headers: auth })).status, 405);
+  assert.equal((await post({ message: "Hello" }, { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await post({ message: "   " })).status, 400);
+  assert.equal((await post({ message: "Hello", kind: "yell" })).status, 400);
+
+  const plain = await post({ message: "Lethal fog will soon fill the island!" });
+  assert.equal(plain.status, 200);
+  assert.deepEqual(plain.json, { ok: true, sent: 2, message: "Lethal fog will soon fill the island!" });
+  assert.deepEqual(sent, [
+    ["Alice", 14, "Lethal fog will soon fill the island!"],
+    ["Bob", 14, "Lethal fog will soon fill the island!"],
+  ]);
+
+  sent.length = 0;
+  const poll = await post({ message: "The Wyrmscraig rewards poll is open! Click here to vote.", kind: "poll" });
+  assert.equal(poll.json.message, "The Wyrmscraig rewards poll is open! Click here to vote.|p");
+  assert.equal(sent[0][2], "The Wyrmscraig rewards poll is open! Click here to vote.|p");
+
+  sent.length = 0;
+  const news = await post({ message: "Week one feedback is here! - click here for the newspost.|4", kind: "news" });
+  assert.equal(news.json.message, "Week one feedback is here! - click here for the newspost.|4");
+  assert.equal(sent[0][2], "Week one feedback is here! - click here for the newspost.|4");
+
+  sent.length = 0;
+  const curly = await post({ message: "This week\u2019s update is here!" });
+  assert.equal(curly.status, 200);
+  assert.equal(curly.json.message, "This week's update is here!");
+  assert.equal(sent[0][2], "This week's update is here!");
+
+  sent.length = 0;
+  assert.equal((await post({ message: "Hi \u0100bc there|4" })).status, 400);
+  assert.equal((await post({ message: "Quest | raid poll is open! Click here to vote.", kind: "poll" })).status, 400);
+  assert.equal((await post({ message: "Week one \u0001 feedback" })).status, 400);
+  assert.deepEqual(sent, []);
 });

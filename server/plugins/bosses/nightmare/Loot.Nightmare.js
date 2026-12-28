@@ -69,14 +69,15 @@ function ironmanKeeps(request) {
   request.keep.push(...request.drops.map((drop) => drop.itemId));
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   Common.api.emitCustomEvent("npc-drops:ground-options", request);
   return request.options;
 }
 
-function reward(fight, players) {
+/** `placeOf(player)`: where a player's loot lands, { where, area } (where they stand in the dream, by default). */
+function reward(fight, players, placeOf = (player) => ({ where: player.getLocation().clone(), area: fight.dream.area })) {
   const contribution = fight.contribution ?? new Map();
   const eligible = players.filter((player) => {
     const entry = contribution.get(player);
@@ -122,6 +123,8 @@ function reward(fight, players) {
         return drop.itemId === ItemIdentifiers.BONES ? won.length > 0 : true;
       });
     }
+    // One Deadman sigil roll a kill, the MVP's, as any kill's is the top damager's.
+    if (player === mvp) Common.api.emitCustomEvent("sigils:kill-drops", { player, npc: fight.boss, npcId, drops });
     // The kill is counted by the fight's own count(); this roll only logs the loot.
     if (fight.boss) rewarding.set(fight.boss, new Set(eligible));
     try {
@@ -129,17 +132,18 @@ function reward(fight, players) {
     } finally {
       if (fight.boss) rewarding.delete(fight.boss);
     }
+    Common.api.emitCustomEvent("sigils:dropped", { drops });
     // Each player's loot lands where they stand (rsprox 3389: three kills, three tiles, each the
     // player's last walked tile; 3346 686), not on a fixed tile.
-    const where = player.getLocation().clone();
+    const { where, area } = placeOf(player);
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
       const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
       if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), where, fight.dream.area, lootOptions(player, itemId, fight.dream.area));
+        manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
       } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, fight.dream.area, lootOptions(player, itemId, fight.dream.area));
+        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, area, lootOptions(player, itemId, area));
       }
     }
   }

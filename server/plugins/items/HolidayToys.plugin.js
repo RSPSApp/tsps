@@ -45,6 +45,9 @@ function build() {
     const ids = swap.cycle.map(item => resolve(item, "getObjId", "item"));
     ids.forEach((id, index) => add(id, swap.option, { kind: "swap", to: ids[(index + 1) % ids.length] }));
   }
+  for (const { items, option, message } of toys.messages) {
+    for (const item of items) add(resolve(item, "getObjId", "item"), option, { kind: "message", message });
+  }
   for (const entry of toys.mapanims) {
     const action = { kind: "mapanim", spotanim: resolve(entry.spotanim, "getSpotanimId", "spotanim"), height: entry.height, delays: entry.delays, snow: entry.snow === true };
     for (const item of entry.items) add(resolve(item, "getObjId", "item"), entry.option, action);
@@ -153,6 +156,10 @@ function useToy(api, event) {
   if (player.getHitpoints() <= 0 || player.getStatus() !== core.PlayerStatus.NONE || player.isTeleportingReturn()) return;
   if (action.kind === "dialogue") {
     Dialogue.play(player, event.itemId, option, container, item);
+    return;
+  }
+  if (action.kind === "message") {
+    player.sendMessage(action.message);
     return;
   }
   if (action.kind === "list") {

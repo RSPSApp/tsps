@@ -37,6 +37,7 @@ const VILLAGE_TILE = [2960, 3502, 0];
 module.exports = function createSliceZanik(api, stage, hooks) {
   const { Animation, Graphic, Location } = api.core;
   const { startTranscript } = require("../QuestRuntime");
+  const { onTheWay } = require("../../world/Landing");
   const { STAGE } = hooks;
   const PAGE = "Another Slice of H.A.M.";
   const npcs = new Map();
@@ -185,6 +186,8 @@ module.exports = function createSliceZanik(api, stage, hooks) {
   function travel(player, oldak, arrived) {
     const sender = player.getPacketSender();
     const { Scenes } = stage;
+    const between = onTheWay(player);
+    let landed = false;
     Scenes.controls(player, true, false);
     for (const [mobile, anim] of [[player, BREAK_ANIM], [npcs.get(player), ZANIK_BREAK_ANIM]]) {
       mobile?.performGraphic(Graphic.delayed(BREAK_SPOTANIM, BREAK_DELAY, 0));
@@ -192,8 +195,10 @@ module.exports = function createSliceZanik(api, stage, hooks) {
     }
     sender.sendSoundEffect(BREAK_SOUND, 1, BREAK_DELAY, 255);
     Scenes.later(player, 3, () => { if (oldak?.isRegistered?.()) oldak.forceChat(OLDAK_CALL); });
-    Scenes.later(player, 9, () => Scenes.fade(player, true));
+    Scenes.later(player, 9, () => { if (between()) Scenes.fade(player, true); });
     Scenes.later(player, 12, () => {
+      if (!between()) return;
+      landed = true;
       lastTiles.delete(player);
       player.moveTo(new Location(...VILLAGE_TILE));
       bring(player);
@@ -201,7 +206,7 @@ module.exports = function createSliceZanik(api, stage, hooks) {
     Scenes.later(player, 19, () => {
       Scenes.fade(player, false);
       Scenes.controls(player, false, false);
-      arrived();
+      if (landed) arrived();
     });
   }
 

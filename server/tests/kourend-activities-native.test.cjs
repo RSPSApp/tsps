@@ -60,7 +60,7 @@ before(async () => {
         removed: false,
         getId: () => definition.id,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
-        isDying: () => false,
+        isDying: false,
         getHitpoints: () => 100,
         getCombat: () => ({ setTarget(target) { npc.attackTarget = target; } }),
       };
@@ -233,6 +233,22 @@ test("a nearby repairer shares the completion; a distant one and a repeated clic
   assert.equal(Crane._test.sessions.size, 1);
   Crane._test.repair({ player: cancel, object: craneObject(cancel.getLocation()), objectId: Crane._test.BROKEN });
   assert.equal(Crane._test.sessions.size, 0);
+});
+
+test("the player's teleport ends the crane's attempts as it starts; eating doesn't", (t) => {
+  resetCrane();
+  const player = fixture(t, [1817, 3727, 0]);
+  level99(player);
+  give(player, 2347);
+  give(player, 960, 3);
+  give(player, 4819, 18);
+  withRandom(0.99, () => Crane._test.repair({ player, object: craneObject(player.getLocation()), objectId: Crane._test.BROKEN }));
+  player.interactionCleared("item");
+  assert.equal(Crane._test.sessions.size, 1);
+  core.TeleportHandler.endActions(player);
+  withRandom(0, () => { for (let now = 1; now <= 20; now++) Crane._test.processTick(now); });
+  assert.deepEqual([960, 4819].map((id) => player.getInventory().getAmount(id)), [3, 17], "nothing more is spent");
+  assert.equal(done(player, TASKS.crane), false);
 });
 
 test("death ends a crane attempt and a dead player cannot be paid", (t) => {

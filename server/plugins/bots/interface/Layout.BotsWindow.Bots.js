@@ -77,7 +77,7 @@ const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({ x: 12 +
 // Each tab's footer buttons (slot -> label variants); a slot with two variants shows one of them.
 const PAGE_BUTTONS = Object.freeze({
   [TAB.PLANS]: [["Run"], ["Stop"], ["Star", "Unstar"], ["Save"], ["Save as"], ["Rename"], ["Delete"]],
-  [TAB.RUNNING]: [["Stop"], ["Stop all", "Sure?"], [], [], [], [], []],
+  [TAB.RUNNING]: [["Stop"], ["Stop all", "Sure?"], ["Reload"], [], [], [], []],
 });
 
 // Component ids, ascending in painter order (backgrounds, then text, then what sits on top).

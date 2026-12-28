@@ -1,7 +1,7 @@
 {
   "id": "default-soul_wars",
   "name": "Soul Wars (default setup)",
-  "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has.",
+  "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has, and carries a PvP kit of its tier with no food or potions (the barrier lets none through).",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -13,11 +13,19 @@
       "script": "soul_wars",
       "count": 1,
       "params": {},
-      "setup": {
-        "varbits": {
-          "soul_wars_finished_tutorial": 1
+      "setup": [
+        {
+          "varbits": {
+            "soul_wars_finished_tutorial": 1
+          }
+        },
+        {
+          "pvpKit": {
+            "game": "soul_wars",
+            "tier": "$tier"
+          }
         }
-      }
+      ]
     }
   ]
 }

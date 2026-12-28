@@ -45,12 +45,12 @@ function entry(name) {
 }
 
 /** A stub NPC with `id`, recording what it says, plays and who it is busy with. */
-function npc(id, { at = [3237, 3237, 0] } = {}) {
+function npc(id, { at = [3237, 3237, 0], area = null } = {}) {
   const location = new core.Location(...at);
   const stub = {
-    said: [], played: [], registered: true, interacting: null, target: null, attacker: null,
-    getId: () => id, getLocation: () => location, isRegistered: () => stub.registered,
-    isDyingFunction: () => false, getInteractingMobile: () => stub.interacting,
+    said: [], played: [], registered: true, dying: false, interacting: null, target: null, attacker: null,
+    getId: () => id, getLocation: () => location, isRegistered: () => stub.registered, getPrivateArea: () => area,
+    isDyingFunction: () => stub.dying, getInteractingMobile: () => stub.interacting,
     getCombat: () => ({ getTarget: () => stub.target, getAttacker: () => stub.attacker }),
     forceChat: (text) => stub.said.push(text),
     performAnimation: (animation) => stub.played.push(animation.getId()),
@@ -62,6 +62,12 @@ function npc(id, { at = [3237, 3237, 0] } = {}) {
 function run(t, npcs, from, to) {
   t.mock.method(core.World, "getActiveNpcsForUpdate", () => npcs);
   t.mock.method(core.World, "isLocationActive", () => true);
+  // World.getNpcsNear: registered NPCs of the plane and private area within the radius (Chebyshev).
+  t.mock.method(core.World, "getNpcsNear", (location, radius, area) => npcs.filter((other) => {
+    const at = other.getLocation();
+    return other.registered && other.getPrivateArea() === area && at.getZ() === location.getZ()
+      && Math.max(Math.abs(at.getX() - location.getX()), Math.abs(at.getY() - location.getY())) <= radius;
+  }));
   const sounds = [];
   t.mock.method(core.Sounds, "playAreaSound", (options) => sounds.push(options));
   for (let now = from; now <= to; now++) tick(now);
@@ -276,6 +282,14 @@ test("Goblin Village soldiers shout only while fighting another NPC", (t) => {
   assert.ok(goblin.said.every((text) => lines.has(text)));
 });
 
+test("every green soldier has the five green lines, the thinly recorded 664 too", () => {
+  const green = entry("goblin_green_soldier_5");
+  assert.ok(green.lines.some((line) => line.text === "Stupid reddie!"));
+  assert.deepEqual(chatterById.get(664).lines, green.lines);
+  assert.deepEqual(chatterById.get(664).gap, green.gap);
+  assert.equal(chatterById.get(664).fighting, true, "still only in a fight");
+});
+
 test("an NPC with a fixed cycle says its lines in that order", (t) => {
   const expert = entry("ge_expert_herbs");
   assert.ok(expert.order, "the GE herb expert keeps a cycle in the captures");
@@ -284,6 +298,21 @@ test("an NPC with a fixed cycle says its lines in that order", (t) => {
   assert.ok(stub.said.length >= expert.order.length + 2);
   const start = expert.order.indexOf(stub.said[0]);
   stub.said.forEach((text, i) => assert.equal(text, expert.order[(start + i) % expert.order.length]));
+});
+
+test("the plague sheep of the world say their shown form's Baa, but not while hidden", (t) => {
+  for (const [id, shown] of [[6179, "herder_plaguesheep_1"], [6180, "herder_plaguesheep_2"], [6181, "herder_plaguesheep_3"], [6182, "herder_plaguesheep_4"]]) {
+    assert.deepEqual(chatterById.get(id).lines, entry(shown).lines);
+  }
+  assert.equal(chatterById.has(3990), false, "the penned sheep are silent in every recording");
+  const sheep = npc(6179, { at: [2609, 3344, 0] });
+  let visible = false;
+  sheep.isVisible = () => visible;
+  run(t, [sheep], 1, 200);
+  assert.deepEqual(sheep.said, []);
+  visible = true;
+  run(t, [sheep], 201, 500);
+  assert.ok(sheep.said.length >= 7 && sheep.said.every((text) => text === "Baa"), `${sheep.said}`);
 });
 
 test("an NPC that leaves the active regions or the world is dropped", (t) => {
@@ -302,4 +331,80 @@ test("a line pattern in skipLines removes it, and an order naming a removed line
   assert.deepEqual(chatter.lines.map((line) => line.text), ["Lovely day."]);
   assert.equal(chatter.order, null);
   assert.equal(entryFor({ lines: [{ text: "Guards! Guards!", weight: 1 }], gap: [1, 2, 3, 4, 5] }), null);
+});
+
+test('a female duck says "Quack?" only with ducklings by her, and one answers "Eep!" two ticks later', (t) => {
+  const id = (name) => core.CacheDefinitions.getNpcId(name), TICKS = 60_000;
+  const quacks = (duck) => duck.said.filter((text) => text === "Quack?").length;
+  for (const [name, at] of [["duckling", [3238, 3237, 0]], ["duck_update_ducklings", [3239, 3238, 0]]]) {
+    reset();
+    const duck = npc(id("duck_female")), young = npc(id(name), { at });
+    const sounds = run(t, [duck, young], 0, TICKS);
+    assert.ok(quacks(duck) > 100, name);
+    assert.ok(duck.said.includes("Quack!"));
+    assert.ok(quacks(duck) - young.said.length <= 1, "each is answered, but for one at the very end");
+    assert.ok(young.said.every((text) => text === "Eep!"));
+    const eep = sounds.find((sound) => sound.soundId === 412);
+    assert.deepEqual([eep.x, eep.y, eep.radius], [at[0], at[1], 5]);
+  }
+  // None near: a duckling 6 tiles off, on another plane, or in another private area.
+  const others = [[], [npc(id("duckling"), { at: [3243, 3237, 0] })], [npc(id("duckling"), { at: [3237, 3237, 1] })],
+    [npc(id("duckling"), { at: [3238, 3237, 0], area: {} })]];
+  for (const near of others) {
+    reset();
+    const duck = npc(id("duck_female"));
+    run(t, [duck, ...near], 0, TICKS);
+    assert.ok(duck.said.length > 100);
+    assert.equal(quacks(duck), 0, "none by her");
+    assert.ok(near.every((other) => other.said.length === 0));
+  }
+});
+
+test("a female duck beside a duckling says her lines in the weights counted from recordings, alone as the male duck", () => {
+  const weights = SKIP.companions.duck_female.weights, female = core.CacheDefinitions.getNpcId("duck_female");
+  const near = chatterById.get(female), captured = entry("duck_female");
+  assert.deepEqual(Object.fromEntries(near.lines.map((line) => [line.text, line.weight])), weights);
+  assert.deepEqual(near.units.map((unit) => [unit.phrase[0].text, unit.weight]), near.lines.map((line) => [line.text, line.weight]));
+  assert.equal(near.totalWeight, weights["Quack?"] + weights["Quack!"]);
+  assert.ok(weights["Quack?"] > weights["Quack!"], "beside ducklings she asks more often than she quacks");
+  assert.deepEqual(near.gap, captured.gap, "her own spacing is kept");
+  assert.deepEqual(near.lines.map((line) => line.sound), captured.lines.map((line) => line.sound), "and her sounds");
+  // The draws at the two ends of the weights land on the two lines.
+  const first = near.units[0].phrase[0].text, last = near.units.at(-1).phrase[0].text;
+  setRandom(() => 0);
+  assert.equal(Chatter._test.pickLine(near, {}).text, first);
+  setRandom(() => 0.999999);
+  assert.equal(Chatter._test.pickLine(near, {}).text, last);
+  assert.notEqual(first, last);
+  const male = chatterById.get(core.CacheDefinitions.getNpcId("duck"));
+  assert.deepEqual(male.lines.map((line) => line.text), ["Quack!"]);
+});
+
+test("a duckling 3 to 5 tiles from her hears her ask and does not answer", (t) => {
+  const id = (name) => core.CacheDefinitions.getNpcId(name);
+  for (const x of [3240, 3242]) {
+    reset();
+    const duck = npc(id("duck_female")), young = npc(id("duckling"), { at: [x, 3237, 0] });
+    run(t, [duck, young], 0, 6000);
+    assert.ok(duck.said.includes("Quack?"), `${x - 3237} tiles`);
+    assert.equal(young.said.length, 0);
+  }
+});
+
+test("a duckling answers on the second tick after, and not once it is gone or dying", (t) => {
+  const id = (name) => core.CacheDefinitions.getNpcId(name);
+  for (const how of ["stays", "unregistered", "dying"]) {
+    reset();
+    const duck = npc(id("duck_female")), young = npc(id("duckling"), { at: [3238, 3237, 0] });
+    let now = 0;
+    run(t, [duck, young], 0, -1);
+    while (duck.said.at(-1) !== "Quack?") tick(now++);
+    const before = young.said.length;
+    tick(now);
+    assert.equal(young.said.length, before, how);
+    if (how === "unregistered") young.registered = false;
+    if (how === "dying") young.dying = true;
+    tick(now + 1);
+    assert.equal(young.said.length, before + (how === "stays" ? 1 : 0), how);
+  }
 });

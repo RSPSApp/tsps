@@ -28,7 +28,7 @@ const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
 const PENDANT_TILE = { x: 2279, y: 5555, z: 3 };
 const PENDANT_MULTI_OBJECT_ID = 24886;
 const PENDANT_ROCK_OBJECT_ID = 24781;
-const MOUSE_HOLE_ENTRY = { x: 2275, y: 5530, z: 0 };
+const MOUSE_HOLE_ENTRY = { x: 2276, y: 5528, z: 0 };
 
 function setup() {
   const registeredObjects = [];
@@ -52,12 +52,11 @@ function setup() {
       isStackable: () => id === core.ItemIdentifiers.SHRUNK_OGLEROOT,
     }) },
   };
-  const questCore = { ...core, ...stubs, CountdownTask: undefined, TaskManager: undefined };
+  const questCore = { ...core, ...stubs, TaskManager: { submit() {} } };
   const custom = new Map();
   const variants = [];
   const conditions = [];
   const objectHandlers = [];
-  const npcDeathHandlers = [];
   const loginHandlers = [];
   const logoutHandlers = [];
   const itemOnItem = [];
@@ -92,7 +91,7 @@ function setup() {
     onItemOnObject(handler) { itemOnObject.push(handler); },
     onItemAction(name, actions) { itemActions.set(name, actions); },
     onObjectInteraction(handler) { objectHandlers.push(handler); },
-    onNpcDeath(handler) { npcDeathHandlers.push(handler); },
+    onNpcDeath() {},
     onNpcInteraction(name, actions) { npcInteractions.set(name, actions); },
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },
@@ -188,6 +187,10 @@ function setup() {
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => sender,
+    // The piano silences the area's music while it is open; this fixture has none playing.
+    getSession: () => ({ getCurrentMusicTrack: () => -1, silenceMusic() {} }),
+    // The main interface the fixture last opened: piano buttons only count while it is the piano.
+    getInterfaceId: () => prompts.at(-1)?.interfaceId ?? -1,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null }),
     getSkillManager: () => ({
       getCurrentLevel: (skill) => skillLevels.get(skill.getIndex()) ?? 1,
@@ -201,6 +204,8 @@ function setup() {
     getBanks: () => [],
     getLocation: () => location,
     moveTo(next) { location = next; },
+    getIndex: () => 1,
+    performAnimation() {},
     getUsername: () => 'qh728-q053',
     sendMessage: (message) => messages.push(message),
     getDialogueManager: () => ({ startDialogues(chain) { statements.push(JSON.stringify(chain, (key, value) => value instanceof Map ? [...value.values()] : value)); } }),
@@ -274,7 +279,6 @@ function setup() {
     groundItems, xp, variant, condition, line, choice, action, object, onObject, onNpc, useItems,
     playNote,
     emit: (name, event) => api.emitCustomEvent(name, event),
-    drink: (itemId) => itemActions.get('Shrink-me-quick').Drink({ player, itemId }),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
     setFull(value) { full = value; },
@@ -286,12 +290,6 @@ function setup() {
     completeQuest(key) { completedQuests.add(key); },
     login(targetPlayer = player) { for (const handler of loginHandlers) handler({ player: targetPlayer }); },
     logout() { for (const handler of logoutHandlers) handler({ player }); },
-    killGlod() {
-      const npc = spawned.find((entry) => entry.id === core.NpcIdentifiers.GLOD);
-      assert.ok(npc, 'Glod was not spawned at the grown beanstalk');
-      for (const handler of npcDeathHandlers) handler({ killer: player, npc, npcId: npc.id });
-      return npc;
-    },
   };
 }
 
@@ -342,7 +340,7 @@ function routeToCompletion(h) {
   h.object(O.DRAIN_PIPE, { clickType: 1 });
   h.object(O.DRAIN_PIPE, { clickType: 1 });
   h.action(5122, 'aLgFIp');
-  assert.equal(h.varbits.get(3711), 1, 'cache Rupert transform is enabled after the beard dialogue');
+  assert.equal(h.varbits.get(3710), 2, 'the beard hangs down after its dialogue');
   h.setLocation(2966, 3464, 0);
   h.object(O.BEARD);
   assert.equal(h.getLocation().getZ(), 2, 'the beard climbs to the tower top');
@@ -357,10 +355,9 @@ function routeToCompletion(h) {
   h.action(N.MIAZRQA, 'Q0UzpC');
   assert.equal(h.itemAmounts.get(I.DOOR_KEY), 1);
 
-  // Witch's house door and basement.
+  // Witch's house basement. The front door is Witch's House's own (grim-tales-stuck-points.test.cjs walks in).
   h.setLocation(2900, 3473, 0);
-  h.object(O.DOOR_102);
-  assert.equal(h.getLocation().getX() < 2900, true, 'the key opens the witch house door');
+  assert.equal(h.object(O.DOOR_102).handled, false, 'this quest leaves the front door alone');
   h.setLocation(2907, 9876, 0);
   h.object(O.MUSIC_STAND, { location: MUSIC_STAND_TILE });
   assert.equal(h.itemAmounts.get(I.MUSIC_SHEET), 1);
@@ -387,13 +384,9 @@ function routeToCompletion(h) {
   assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 2);
   assert.equal(h.itemAmounts.get(I.SHRUNK_OGLEROOT) ?? 0, 0);
 
-  // Drink one potion in the house; the transcript action enters the mouse hole.
-  h.setLocation(2903, 3466, 0);
-  h.drink(I.SHRINK_ME_QUICK);
-  assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 1, 'the second potion is kept for the beanstalk');
-  h.action(N.MIAZRQA, 'i7lDh5');
-  assert.deepEqual([h.getLocation().getX(), h.getLocation().getY(), h.getLocation().getZ()],
-    [MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z]);
+  // One potion is drunk on the way into the mouse hole, a scene that shrink-me-quick.test.cjs plays; the second is for the beanstalk.
+  h.itemAmounts.set(I.SHRINK_ME_QUICK, 1);
+  h.setLocation(MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z);
 
   // Nail climbs mirror the player one plane at a time.
   h.setLocation(2282, 5543, 0);
@@ -435,13 +428,10 @@ function routeToCompletion(h) {
   assert.equal(stage(), 8);
   h.onObject(I.WATERING_CAN_8_, O.BEAN_MOUND);
   assert.equal(stage(), 9);
-  assert.ok(h.spawned.some((npc) => npc.id === N.GLOD), 'watering spawns the owned Glod');
+  assert.ok(!h.spawned.some((npc) => npc.id === N.GLOD), 'Glod waits until the player climbs to him');
 
-  // Glod drops the golden goblin; the fixture picks it up.
-  h.killGlod();
-  assert.equal(stage(), 10);
-  const drops = h.groundItems.map((entry) => entry.item.getId());
-  assert.ok(drops.includes(I.GOLDEN_GOBLIN));
+  // The climb, his fight, his drop and the stage it sets are grim-tales-glod.test.cjs; the fixture wins it.
+  h.quest.setStage(h.player, 10);
   h.give(I.GOLDEN_GOBLIN, 1);
 
   // Golden goblin hand-in.
@@ -558,7 +548,7 @@ test('Grim Tales full-bag finishing branch is recoverable', () => {
   assert.equal(h.itemAmounts.get(I.DWARVEN_HELMET), 1);
 });
 
-test('Grim Tales piano progress uses the cache widget and resumes after relog', () => {
+test('Grim Tales piano progress uses the cache widget, keeps its varbit over a relog and starts over on Play', () => {
   const h = setup();
   h.quest.setStage(h.player, 4);
   h.setLocation(2907, 9876, 0);
@@ -569,6 +559,10 @@ test('Grim Tales piano progress uses the cache widget and resumes after relog', 
   h.login();
   assert.equal(h.varbits.get(3697), 1, 'accepted piano notes survive logout/login');
   h.object(O.PIANO_5, { location: PIANO_TILE });
+  // Play starts the tune over (rsprox.net 3246 ticks 3263 and 4984: grim_pianotrack 10 -> 0 and 1 -> 0).
+  assert.equal(h.varbits.get(3697), 0, 'opening the piano again starts the tune over');
+  h.playNote(77);
+  assert.equal(h.varbits.get(3697), 1);
   h.playNote(70);
   assert.equal(h.varbits.get(3697), 0, 'a wrong next note resets the tune');
   for (const child of [77, 78, 77, 76, 75, 73, 70, 72, 73]) h.playNote(child);
@@ -708,8 +702,8 @@ test('Grim Tales does not duplicate cache-spawned tower NPCs', () => {
   assert.equal(h.spawned.some((npc) => npc.id === N.GRIMGNASH), false,
     'cache spawn 6274 already transforms to the awake Grimgnash');
   assert.equal(h.spawned.some((npc) => npc.id === N.RUPERT_THE_BEARD), false,
-    'cache spawn 6276 transforms from hidden to visible using varbit 3711');
-  assert.equal(h.varbits.get(3711), 0, 'Rupert begins hidden in the tower');
+    'he is the window 24774, shown by varbit 3710');
+  assert.equal(h.varbits.get(3710), 0, 'no beard before he is spoken to');
 });
 
 test('the actual cache piano parent opens the widget and exposes the solved search', async () => {

@@ -29,7 +29,7 @@ const Diaries = require("../plugins/achievements/diaries/Data.AchievementDiaries
 const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 
 const HOME = [3222, 3218];
-const LUMBRIDGE_BASEMENT = [3200, 9600];
+const LUMBRIDGE_BASEMENT = [3212, 9620];
 const HELMET_TASK = "light-your-mining-helmet-in-the-lumbridge-castle";
 let core;
 let next = 1000;
@@ -268,7 +268,38 @@ test("Lumbridge diary: lighting the unlit mining helmet in the castle basement c
   await useOn(f, 1, 0);
   assert.equal(idAt(f, 0), I.MINING_HELMET, "lit");
   assert.equal(DiaryProgress.doneTasks(f.p, diary).has(HELMET_TASK), true);
-  assert.ok(f.messages.includes("You light your mining helmet."), "the handler's own line");
+});
+
+// rsprox 1843 tick 5193; 910365 ticks 16998-17001, 17118-17121, 17130-17133 and 17141-17144; 910228 tick 17195.
+test("the mining helmet's light, Extinguish and level refusal are live's: spam lines, synth 3226 only when lit, no sequence", async (t) => {
+  const listen = (f) => {
+    const sender = f.p.getPacketSender(), typed = [], sounds = [];
+    t.mock.method(sender, "sendTypedMessage", (type, message) => { typed.push([type, message]); return sender; });
+    t.mock.method(sender, "sendSoundEffect", (id) => { sounds.push(id); return sender; });
+    return { typed, sounds };
+  };
+  const f = actor(t, 65);
+  const heard = listen(f);
+  f.inv.setItem(0, item(I.MINING_HELMET_2));
+  f.inv.setItem(1, item(I.TINDERBOX));
+  await useOn(f, 1, 0);
+  assert.equal(idAt(f, 0), I.MINING_HELMET);
+  assert.deepEqual(heard, { typed: [[core.ChatType.SPAM, "You light the helmet's lamp."]], sounds: [3226] });
+  heard.typed.length = heard.sounds.length = 0;
+  await extinguish(f, 0);
+  assert.equal(idAt(f, 0), I.MINING_HELMET_2);
+  assert.deepEqual(heard, { typed: [[core.ChatType.SPAM, "You extinguish the helmet."]], sounds: [] });
+  assert.deepEqual(f.messages, [], "no game message for either");
+  assert.equal(f.animations.length, 0);
+
+  const low = actor(t, 64);
+  const lowHeard = listen(low);
+  low.inv.setItem(0, item(I.MINING_HELMET_2));
+  low.inv.setItem(1, item(I.TINDERBOX));
+  await useOn(low, 1, 0);
+  assert.equal(idAt(low, 0), I.MINING_HELMET_2);
+  assert.deepEqual(low.messages, ["You need a Firemaking level of 65 to light a mining helmet."]);
+  assert.deepEqual(lowHeard, { typed: [], sounds: [] });
 });
 
 test("Lumbridge diary: lighting it elsewhere, or touching the lit helmet in the basement, credits nothing", async (t) => {
@@ -340,7 +371,7 @@ test("dry sticks used on the torch do nothing: that is Rub-together's job, not a
   f.inv.setItem(1, item(I.DRY_STICKS));
   await useOn(f, 1, 0);
   assert.deepEqual(carried(f), [I.UNLIT_TORCH, I.DRY_STICKS], "the torch stays unlit and the sticks are kept");
-  assert.deepEqual(f.messages, []);
+  assert.deepEqual(f.messages, ["Nothing interesting happens."]);
 });
 
 /** The torch used on `name`, through the real hook chain (so Cooking's fallback is in play). */
@@ -473,14 +504,14 @@ for (const [label, alternative, worn] of [
   });
 }
 
-test('a carried but unworn mining helmet is not a second light', async t => {
+test('a carried mining helmet is a second light, worn or not (Wiki: Mining helmet)', async t => {
   const f = actor(t, 99, DARK_CAVE);
   f.inv.setItem(1, item(I.MINING_HELMET));
   assertInModelledDarkness(f);
-  assert.equal(Darkness.hasLightSource(f.p), false);
+  assert.equal(Darkness.hasLightSource(f.p), true);
   f.inv.setItem(0, item(I.LIT_TORCH));
   await extinguish(f, 0);
-  assert.deepEqual([idAt(f, 0), idAt(f, 1)], [I.LIT_TORCH, I.MINING_HELMET]);
+  assert.deepEqual([idAt(f, 0), idAt(f, 1)], [I.UNLIT_TORCH, I.MINING_HELMET]);
 });
 
 test('unlit, unrelated and stale selected-slot actions leave the inventory alone', async t => {
@@ -735,6 +766,17 @@ for (const [label, lit, filled] of [
   });
 }
 
+test("in the cave the only lit mining helmet stays lit, silently; with another light it goes out", async (t) => {
+  const f = actor(t, 99, DARK_CAVE);
+  f.inv.setItem(0, item(I.MINING_HELMET));
+  await extinguish(f, 0);
+  assert.deepEqual(carried(f), [I.MINING_HELMET]);
+  assert.deepEqual(f.messages, []);
+  f.inv.setItem(1, item(I.LIT_CANDLE));
+  await extinguish(f, 0);
+  assert.deepEqual(carried(f), [I.MINING_HELMET_2, I.LIT_CANDLE]);
+});
+
 test("in the cave the only lit oil lamp stays lit, silently (its line was not captured)", async (t) => {
   const f = actor(t, 99, DARK_CAVE);
   f.inv.setItem(0, item(I.OIL_LAMP_3));
@@ -757,6 +799,7 @@ for (const [label, lit] of [
   ["lit candle lantern", I.CANDLE_LANTERN_3],
   ["lit torch", I.LIT_TORCH],
   ["lit bullseye lantern", I.BULLSEYE_LANTERN_3],
+  ["lit mining helmet", I.MINING_HELMET],
 ]) {
   test(`in the cave the only ${label} cannot be dropped: it stays, with the captured message and no drop sound`, async (t) => {
     const f = actor(t, 99, DARK_CAVE);

@@ -10,7 +10,8 @@
  *   and its message comes a tick later (2895, 2900). With the blessed axe one click is one try (3404-3440):
  *   a cut plays seq 5383 with the spam line, a twig, 5 Woodcutting XP, the logs-chopped counter and a loot
  *   tracker entry under the tree; a miss plays seq 5384 with its spam line. Twigs do not stop at one (the
- *   capture cuts a second with one held).
+ *   capture cuts a second with one held). A cut may also bring a bird nest down (Wiki Undead_tree: about 1 in
+ *   268), on a tile beside the player or the tree's own, walkable or not.
  * - Research notes Translate (3520): "You fiddle with the notes." and modal 480 with no setup packets. Each
  *   click on a switch (3524-3555) plays sound 3279 and hides or shows three layers: the switch, its off twin
  *   and the scribble it controls. With switches 1, 3, 4, 6, 7 and 8 off (3555) the notes are translated at
@@ -20,10 +21,14 @@
  * - Wielding an undead chicken plays sound 3277 (3610).
  *
  * Ours: the chance of a cut (one in two; the Wiki gives none), the full-inventory refusal at the tree, the
- * no-axe refusal having no swing, and a click on a solved puzzle doing nothing.
+ * no-axe refusal having no swing, a click on a solved puzzle doing nothing, and every tile a nest can land on
+ * being equally likely (Mod Ash on the Wiki's Bird nest page: "biased west", with no number).
  */
 const SEQ = { HAMMER: 5365, BOUNCE: 1254, CUT: 5383, MISS: 5384, CHICKEN_SWING: 5439 };
 const SOUND = { HAMMER: 3280, BOUNCE: 3274, SWITCH: 3279, SOLVED: 3283, CONTAINER: 3278 };
+
+/** Wiki Undead_tree: "There is approximately a 1/268 to receive a bird nest when chopping undead trees." */
+const NEST_CHANCE = 1 / 268;
 
 const NOTES_GROUP = 480;
 /** Switches in reading order: [the "on" layer, its clickable model, the "off" layer, its model, the scribble layer]. */
@@ -51,6 +56,8 @@ const VARIANT = {
   TREE_BOUNCE: "the-bark-has-bite-handing-the-magnet-to-ava-trying-to-chop-an-undead-tree-with-mithril-axe-or-better",
   TREE_MISS: "the-bark-has-bite-a-slayer-s-perspective-failing-to-chop-an-undead-tree",
   TREE_CUT: "the-bark-has-bite-a-slayer-s-perspective-successfully-chopping-an-undead-tree",
+  TREE_WOODCUTTING: "attempting-to-chop-without-35-woodcutting",
+  TREE_SLAYER: "attempting-to-chop-without-18-slayer",
   NOTES_SOLVED: "research-and-development-talking-to-ava-again-successfully-translating-the-notes",
   NO_PATTERN: "the-final-component-handing-in-the-notes-trying-to-combine-buttons-and-leather-without-a-pattern",
   NO_LEATHER: "the-final-component-handing-in-the-notes-trying-to-combine-buttons-with-pattern-without-hard-leather",
@@ -58,18 +65,23 @@ const VARIANT = {
   EQUIP_AMULET: "the-alive-undead-chickens-obtaining-the-amulet-trying-to-equip-the-crone-made-amulet",
 };
 
+/** The Undead tree's own Wiki page, for what it says to a player below either level. */
+const TREE_PAGE = "Undead tree";
+const TREE_WOODCUTTING_LEVEL = 35;
+const TREE_SLAYER_LEVEL = 18;
+
 function createItems(api, common, { random = () => Math.random() } = {}) {
-  const { Animation, ChatType, CountdownTask, Direction, Equipment, Item, NPC: NpcClass, NpcDefinition, TaskManager, World } = api.core;
+  const { Animation, ChatType, CountdownTask, Direction, Equipment, Item, Location, NPC: NpcClass, NpcDefinition, TaskManager, World } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
   const { PAGE, STAGE, NPC, ITEM, Skill, has } = common;
 
-  /** The message steps of one of the page's variants, in order. */
-  function messages(variant) {
-    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[variant];
-    if (!Array.isArray(steps)) throw new Error(`${PAGE}: no "${variant}" transcript`);
+  /** The message steps of one of a page's variants (the quest's own, unless named), in order. */
+  function messages(variant, page = PAGE) {
+    const steps = loadTranscripts(api)?.[page]?.variants?.[variant];
+    if (!Array.isArray(steps)) throw new Error(`${page}: no "${variant}" transcript`);
     return steps.filter((step) => step.type === "message").map((step) => step.text);
   }
-  const say = (player, variant) => messages(variant).forEach((text) => player.sendMessage(text));
+  const say = (player, variant, page) => messages(variant, page).forEach((text) => player.sendMessage(text));
   const spam = (player, variant) => messages(variant).forEach((text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text));
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
   const holdsBlessedAxe = (player) => has(player, ITEM.BLESSED_AXE) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === ITEM.BLESSED_AXE;
@@ -180,10 +192,23 @@ function createItems(api, common, { random = () => Math.random() } = {}) {
     npc.isAggressiveTo = () => true;
   }
 
+  /** Wiki Undead_tree: a nest lands on a tile beside the player, also one out of reach, or on the tree's own. */
+  function nestTile(player, tree) {
+    const at = player.getLocation();
+    const tiles = [tree.getLocation()];
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const tile = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
+        if ((dx || dy) && !tile.equals(tiles[0])) tiles.push(tile);
+      }
+    }
+    return tiles[Math.floor(random() * tiles.length)].clone();
+  }
+
   const chopped = new WeakMap();
 
   function chop(event) {
-    const { player } = event;
+    const { player, npc } = event;
     const stage = common.stage(player);
     if (stage < STAGE.TREE) return false;
     event.handled = true;
@@ -192,6 +217,10 @@ function createItems(api, common, { random = () => Math.random() } = {}) {
     if (chopped.get(player) === now) return;
     chopped.set(player, now);
     if (stage >= STAGE.TWIGS && holdsBlessedAxe(player)) {
+      // Wiki Undead_tree: "Chopping them requires a blessed axe [...], 35 Woodcutting, and 18 Slayer."
+      const skills = player.getSkillManager();
+      if (skills.getCurrentLevel(Skill.WOODCUTTING) < TREE_WOODCUTTING_LEVEL) return say(player, VARIANT.TREE_WOODCUTTING, TREE_PAGE);
+      if (skills.getCurrentLevel(Skill.SLAYER) < TREE_SLAYER_LEVEL) return say(player, VARIANT.TREE_SLAYER, TREE_PAGE);
       if (random() >= 0.5) {
         player.performAnimation(new Animation(SEQ.MISS));
         return spam(player, VARIANT.TREE_MISS);
@@ -208,6 +237,7 @@ function createItems(api, common, { random = () => Math.random() } = {}) {
       player.getSkillManager().addExperiences(Skill.WOODCUTTING, 5);
       api.emitCustomEvent("woodcutting:count-log", { player });
       api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: NPC.TREE, items: [[ITEM.TWIGS, 1]] });
+      api.emitCustomEvent("woodcutting:roll-nest", { player, chance: NEST_CHANCE, position: nestTile(player, npc) });
       return;
     }
     if (!common.hasGoodAxe(player) && !holdsBlessedAxe(player)) return say(player, VARIANT.TREE_NO_AXE);
@@ -237,7 +267,7 @@ function createItems(api, common, { random = () => Math.random() } = {}) {
 
   return {
     registerWeapon,
-    NOTES_GROUP, NOTES_BUTTONS, SWITCHES, SOLUTION, SEQ, SOUND, VARIANT,
+    NEST_CHANCE, NOTES_GROUP, NOTES_BUTTONS, SWITCHES, SOLUTION, SEQ, SOUND, VARIANT,
     itemOnItem, translate, notesButton, interfaceClosed, forget, npcAdded, chop, canEquip,
   };
 }

@@ -54,5 +54,5 @@ test("swinging the toll gate rebuilds both its door and its loc geometry (issue 
     updates.onLocAddChange(1573, { x: 3267, y: 3227 }, 0, 0, 3);
     updates.onLocAddChange(44598, { x: 3268, y: 3227 }, 0, 0, 0);
     await flush();
-    assert.deepEqual(reloads, ["51,50,full"], "a loc-only rebuild left the closed leaves out of the door geometry");
+    assert.deepEqual(reloads, ["51,50,scenery"], "a loc-only rebuild left the closed leaves out of the door geometry");
 });

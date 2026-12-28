@@ -141,8 +141,12 @@ module.exports = function attachGhetto(context) {
     HIDEOUT: [3626, 9618, 0], // t2748
     HIDEOUT_SURFACE: [3638, 3249, 0], // t7302
   });
-  /** Ours: the ghetto's bounds (the citizens', children's and vyrewatch' talks, the ghetto ladders). */
-  const GHETTO = Object.freeze({ minX: 3580, maxX: 3650, minY: 3150, maxY: 3325 });
+  /**
+   * The ghetto's bounds (the citizens', children's and vyrewatch' talks, the ghetto ladders). Ours, from the map: its
+   * streets end at x 3643 and y 3328, and one vyrewatch stands upstairs at 3645. From 3646 on it is Ver Sinhaza, whose
+   * people have their own words (rsprox 409: the Theatre's citizens t23-1073, the bank's vyrewatch t1560-1685).
+   */
+  const GHETTO = Object.freeze({ minX: 3580, maxX: 3645, minY: 3150, maxY: 3328 });
   const TRAPDOOR_RESET_TICKS = 10; // 2590 1 -> 0, t2748 -> t2758 and t7305 -> t7315
 
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
@@ -206,7 +210,11 @@ module.exports = function attachGhetto(context) {
     CITIZEN: "contact-with-the-sanguinesti-region-talking-to-a-meiyerditch-citizen",
     CITIZEN_QUIET: "contact-with-the-sanguinesti-region-talking-to-a-meiyerditch-citizen-after-quietly-asking-about-the-myreque",
     CITIZEN_INSIST: "contact-with-the-sanguinesti-region-talking-to-a-meiyerditch-citizen-after-insisting-to-meet-the-myreque",
-    CITIZEN_AFTER: "standard-dialogue-after-darkness-of-hallowvale-meiyerditch", // "Meiyerditch citizen" page
+    // The "Meiyerditch citizen" page's
+    CITIZEN_AFTER: "standard-dialogue-after-darkness-of-hallowvale-meiyerditch",
+    CITIZEN_FREED: "standard-dialogue-after-the-blood-moon-rises-meiyerditch",
+    CITIZEN_TO_NOBLE: "if-the-player-is-wearing-vyre-noble-clothing",
+    CITIZEN_TO_STRANGER: "if-the-player-improperly-accesses-meiyerditch",
     CHILD: "contact-with-the-sanguinesti-region-talking-to-a-child",
     VYREWATCH: "contact-with-the-sanguinesti-region-talking-to-a-vyrewatch",
     RAL: "contact-with-the-sanguinesti-region-talking-to-old-man-ral",
@@ -643,13 +651,17 @@ module.exports = function attachGhetto(context) {
     player.getInventory().delete(ITEM.DOOR_KEY, 1);
     common.sound(player, SOUND.LOCKED);
     common.sound(player, SOUND.UNLOCK);
-    common.itemBox(player, ITEM.DOOR_KEY, TEXT.unlock(), swingDoor);
+    common.itemBox(player, ITEM.DOOR_KEY, TEXT.unlock(), swingDoorNow);
     return true;
   }
 
   function swingDoor(player) {
-    common.message(player, LIVE_TEXT.doorSwing);
-    passThrough(player, PASS.door);
+    passThrough(player, PASS.door, LIVE_TEXT.doorSwing);
+  }
+
+  /** The key box's continue: live opens on that very tick (t2437), so there is no wait. */
+  function swingDoorNow(player) {
+    openNow(player, PASS.door, LIVE_TEXT.doorSwing);
   }
 
   /** The wall above the broken ladder (t2614-2619): the message, 2598 = 1, human_pickuptable, the top and its box. */
@@ -747,8 +759,31 @@ module.exports = function attachGhetto(context) {
     core.TaskManager.submit(task);
   }
 
-  /** The two-tick opening: inviswall in the doorway and the open leaf beside it, door_open, the step through. */
-  function passThrough(player, pass) {
+  /** Players whose opening comes with the next tick. */
+  const opening = new WeakSet();
+
+  /**
+   * The two-tick opening. The line, inviswall in the doorway and the open leaf beside it, door_open and the step through
+   * all come on one tick, two after a player who walked up arrived (rsprox 395: there at 13250, all of it at 13252, shut
+   * at 13254; 15744-15748 and 19651-19655). This runs a tick after the arrival, so it waits one more. The key box's continue
+   * does not come through here: it is the player's own click, and live opens on that tick (swingDoorNow).
+   */
+  function passThrough(player, pass, text = null) {
+    if (opening.has(player)) return;
+    opening.add(player);
+    common.later(player, 1, () => {
+      opening.delete(player);
+      openNow(player, pass, text);
+    });
+  }
+
+  function openNow(player, pass, text = null) {
+    if (!pass.sides.some((side) => at(player, side))) return; // moved off in between: the door stays shut
+    if (text) common.message(player, text);
+    openPass(player, pass);
+  }
+
+  function openPass(player, pass) {
     const name = PASS_NAME.get(pass);
     if (!passOpen.has(name)) {
       passOpen.add(name);
@@ -774,8 +809,7 @@ module.exports = function attachGhetto(context) {
       common.mesbox(player, TEXT.wallPush());
       return true;
     }
-    common.message(player, LIVE_TEXT.pushDoor);
-    passThrough(player, PASS.hideout);
+    passThrough(player, PASS.hideout, LIVE_TEXT.pushDoor);
     return true;
   }
 
@@ -1057,12 +1091,29 @@ module.exports = function attachGhetto(context) {
     return citizenConversation().menus.find(([from]) => s >= from)[1];
   }
 
+  /** Who a citizen takes the player for when they aren't asking for the Myreque: their page's own talks. */
+  function citizenVariant(player) {
+    if (common.wearsNobleClothing(player)) return V.CITIZEN_TO_NOBLE;
+    if (common.questComplete(player, "the_blood_moon_rises")) return V.CITIZEN_FREED;
+    return stage(player) < STAGE.ARRIVED ? V.CITIZEN_TO_STRANGER : V.CITIZEN_AFTER;
+  }
+
+  const AGREES = "Well, I guess so.";
+
+  /** rsprox 395:14-183: a citizen agrees after each of the four greetings. The Wiki has the line after the last one only. */
+  function agreeing(steps) {
+    const agreed = ({ steps: lines, ...greeting }) => ({ ...greeting,
+      steps: lines.some((line) => line.npc === AGREES) ? lines : lines.flatMap((line) => line.type === "jump" ? [{ npc: AGREES }, line] : [line]) });
+    return steps.map((step) => step.type === "random" ? { ...step, options: step.options.map(agreed) } : step);
+  }
+
   function talkCitizen(event) {
     const { player } = event;
-    if (!during(player, STAGE.ARRIVED) || !inGhetto(event.npc?.getLocation?.() ?? player.getLocation())) return false;
+    if (!inGhetto(event.npc?.getLocation?.() ?? player.getLocation())) return false;
     const npcId = npcIdOf(event);
-    if (stage(player) >= STAGE.RAL_INTRODUCED) {
-      return common.play(player, npcId, V.CITIZEN_AFTER, null, PAGES.CITIZEN, event.npc);
+    if (!during(player, STAGE.ARRIVED, STAGE.RAL_INTRODUCED)) {
+      const variant = citizenVariant(player);
+      return common.play(player, npcId, variant, variant === V.CITIZEN_AFTER ? agreeing : null, PAGES.CITIZEN, event.npc);
     }
     const { greeting, top } = citizenConversation();
     return common.play(player, npcId, V.CITIZEN, () => [greeting, top], PAGE, event.npc);

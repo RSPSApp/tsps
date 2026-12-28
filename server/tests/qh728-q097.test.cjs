@@ -75,6 +75,7 @@ function harness() {
         ...definition,
         getId: () => definition.id,
         getIndex: () => 9000 + h.spawned.length,
+        getHitpoints: () => 1, getMaxHitpoints: () => 1,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         getOwner: () => definition.owner,
         getArea: () => definition.area ?? null,
@@ -124,18 +125,20 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => ({
+      refreshItems: noop,
       getAmount: (id) => inventory.get(id) ?? 0,
       adds: (id, amount) => { inventory.set(id, (inventory.get(id) ?? 0) + amount); return true; },
       deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       isFull: () => p.inventoryFull,
       getFreeSlots: () => p.inventoryFull ? 0 : 28,
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 938 }),
     getSkillManager: () => ({
       getMaxLevel: (skill) => skill === core.Skill.WOODCUTTING ? woodcutting : 99,
       addExperiences: (skill, amount) => p.xp.push([skill.getIndex(), amount]),
     }),
     getLocation: () => p.location,
+    getNpcViewDistance: () => 15, getSession: () => ({ getCurrentMusicTrack: () => -1 }),
     moveTo: (to) => { p.location = to; },
     forcePositionToFace: (at) => { p.facing = [p.location.getX(), p.location.getY(), at.getX(), at.getY()]; },
     getArea: () => p.area,
@@ -143,13 +146,17 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getIndex: () => 1,
     isPlayer: () => true,
     isNpc: () => false,
+    isRegistered: () => true,
+    isDyingReturn: () => false,
+    getHitpoints: () => 10,
     getAsPlayer: () => p,
     setUntargetable: noop,
     setEnteredAmountAction(action) { p.enteredCode = action; },
     performAnimation: noop,
     getPrivateArea: () => null,
     getMovementQueue: () => {
-      const queue = { reset: () => queue, setBlockMovement: () => queue };
+      const queue = { reset: () => queue, setBlockMovement: () => queue, getBlockMovementGeneration: () => 0,
+        didMovePreviousCycle: () => false, didMoveThisCycle: () => false };
       return queue;
     },
     getDialogueManager: () => ({
@@ -158,10 +165,10 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getPacketSender: () => sender,
     sendMessage: (message) => messages.push(message),
   };
-  const sender = new Proxy({}, {
-    get: (_target, key) => (...args) => { sent.push([String(key), ...args]); return sender; },
+  const sender = new Proxy({ getChatboxGroupId: () => -1 }, {
+    get: (target, key) => target[key] ?? ((...args) => { sent.push([String(key), ...args]); return sender; }),
   });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 function fire(h, name, event) {

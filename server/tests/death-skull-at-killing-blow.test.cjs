@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/death-skull-at-killing-blow.test.cjs
-// A death keeps its items four ticks after the killing blow, and the skull timer kept counting down while dying: a
+// A death keeps its items seven ticks after the killing blow, and the skull timer kept counting down while dying: a
 // skull with four or fewer ticks left was gone when the items were worked out, so a skulled player kept three. The
 // skull stands still while dying now. Real engine: every plugin loaded, a real Player, the real appendDeath and
 // PlayerDeathTask, each tick the player's own skull countdown and the TaskManager.
@@ -35,6 +35,6 @@ test("a skull two ticks from running out at the killing blow still costs every i
   CombatFactory.skull(p, SkullType.WHITE_SKULL, 0);
   p.setSkullTimer(2); // two ticks of skull left
   p.appendDeath();
-  for (let tick = 0; tick < 6; tick++) { p.processSkullTimer(); core.TaskManager.process(); }
+  for (let tick = 0; tick < 20 && p.isDyingReturn(); tick++) { p.processSkullTimer(); core.TaskManager.process(); }
   assert.equal(p.getInventory().getAmount(I.ABYSSAL_WHIP), 0, "skulled at the blow: no whip kept");
 });

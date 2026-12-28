@@ -8,6 +8,7 @@
  */
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
+const { krilUsesSpecial } = require("./CombatAchievements.GodWars");
 
 const REACH = 8;
 
@@ -62,7 +63,7 @@ function drainOnSlam(attack, hit) {
 function attachZamorak(api) {
   const faction = Common.factionByKey("zamorak");
   const [tstanon, zakln, balfrug] = faction.bodyguards;
-  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKril, onHit: drainOnSlam }), { singleton: false });
+  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKril, onHit: drainOnSlam, onAttack: (npc, attack) => attack.special && krilUsesSpecial(npc) }), { singleton: false });
   api.registerNpcCombatMethodProvider(tstanon, Combat.single(TSTANON, 1), { singleton: false });
   api.registerNpcCombatMethodProvider(zakln, Combat.single(ZAKLN, REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(balfrug, Combat.single(BALFRUG, REACH), { singleton: false });

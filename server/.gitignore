@@ -8,6 +8,9 @@ dist
 # Runtime/server state
 data/saves/characters
 data/saves/*.sqlite*
+# Unsaved progress a shutdown kept for an operator (scripts/recover-saves.mjs); it holds what a save holds.
+data/saves/recovery/
+data/saves/characters.pid
 data/saves/gauntlet-scoreboard.json
 data/saves/clans.json
 data/saves/groups.json
@@ -35,7 +38,7 @@ Server
 # BotScripts' saved plans (plugins/bots).
 data/saves/bot-plans.json
 data/saves/bot-plans.json.tmp
-# The player SDK's rebuilt object index (plugins/player-sdk/ObjectIndex.PlayerSdk.js); the tracked
+# The player SDK's rebuilt object index (plugins/player-sdk/data/ObjectIndex.PlayerSdk.js); the tracked
 # plugins/player-sdk/data/object-index.json is only its seed.
 data/saves/bot-object-index.json
 data/saves/bot-object-index.json.tmp

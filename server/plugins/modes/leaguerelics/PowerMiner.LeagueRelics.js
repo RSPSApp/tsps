@@ -76,6 +76,8 @@ function gather(request) {
   if (Common.bank(player, result.itemId, banking)) {
     request.stored = amount;
     if (result.skill && result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * banking);
+    // The Smelt tasks hear the bars, as the Echo harpoon's cooked catch is heard (rsprox 227/910440; no recording of the pickaxe: ours).
+    if (result.skill === core.Skill.SMITHING && result.itemId !== request.itemId) api.emitCustomEvent("items:made", { player, itemId: result.itemId, amount: banking });
     return;
   }
   // The processed item has no room: the ore itself, as it is.

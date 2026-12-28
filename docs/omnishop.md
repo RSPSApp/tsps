@@ -13,12 +13,13 @@ The interface draws itself from those tables. `server/plugins/interface/Omnishop
 | Event | Payload | Who answers |
 | --- | --- | --- |
 | `omnishop:open` | `{ player, shop }`, where `shop` is the DB row's gameval name | anyone opening it |
+| `omnishop:drawn` | `{ player, shop }` | anyone adding to the interface just sent (the relics' Noted items button, `ShopNoting.LeagueRelics.js`) |
 | `omnishop:currency` | `{ player, shop, currency, itemId, balance, set, inventoryCost? }` | the owner: set `balance` and a `set(value)`. Mixed saved/item balances can provide `inventoryCost(amount)`, the count of `itemId` removed from inventory by that payment, for capacity checks. No-obj currencies have no fallback owner; an obj currency is claimed only if the owner answers |
 | `omnishop:describe` | `{ player, shop, stock, description }` | the owner: the info text, which the cache doesn't carry |
 | `omnishop:can-buy` | `{ player, shop, stock, itemId, cancel, unlock }` | before payment: `cancel` refuses (the owner sends the message); `unlock` needs no inventory space |
 | `omnishop:purchase` | `{ player, shop, stock, itemId, handled }` | after payment: `handled` means nothing is handed over |
 | `omnishop:units` | `{ player, shop, stock, single }` | a transaction-multiplier-0 row buys one unit an order; the owner sets `single` false where live buys the clicked amount (the Agility Arena Store's Agility XP: rsprox 75, 1863, 4308) |
-| `omnishop:can-sell` | `{ player, shop, stock, itemId, cancel }` | the owner can refuse sales; checked again on a sale and when deciding whether the side panel offers Sell |
+| `omnishop:can-sell` | `{ player, shop, stock, itemId, cancel, sellable, refund }` | the owner can refuse sales (`cancel`), allow a row the cache does not sell back (`sellable: true`) and price it (`refund`, the amount of each currency per unit instead of the shop's rate); asked again for each unit of a sale and when deciding whether the side panel offers Sell |
 
 A currency with an obj is that item in the inventory unless its owner claims it through
 `omnishop:currency` (to keep it as a saved balance instead). Guardians of the Rift's abyssal

@@ -1,0 +1,11 @@
+{
+  "item": "Client & interfaces/Inventory & equipment UI",
+  "note": "2026-12-27, branch fix/items-kept-please-finish: Items Kept on Death pressed on the tick Guide prices or the equipment stats opened, or during a delayed action, is refused with \"Please finish what you're doing before opening this menu.\" and sound 2277 (rsprox 228/02246 t518 and t566; the delay 228/02229 t238, Leagues V), and the first screen stays. Before, it replaced that screen. Guide prices is now dropped without a word during a delayed action too (228/02229 t238). Two recorded refusals are not followed (236/911325 t4876, a bank closing; 237/01084 t2326, no visible cause). Verified by server/tests/interface-stop-action.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js",
+    "server/plugins/interface/EquipmentStats.plugin.js",
+    "server/plugins/interface/PriceChecker.plugin.js",
+    "server/plugins/interface/WornItemsDelay.js",
+    "server/tests/interface-stop-action.test.cjs"
+  ]
+}

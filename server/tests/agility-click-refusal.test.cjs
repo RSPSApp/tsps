@@ -217,7 +217,7 @@ test("Stalker Den's southern cave keeps its quest and Agility gates", (t) => {
   }
 });
 
-test("Stalker Den cave logout while hidden leaves a safe tile and clears the animation and movement lock", (t) => {
+test("Stalker Den cave logout while hidden ends in the cave and clears the animation and movement lock", (t) => {
   const f = actor(t, 1324, 3363, 59), p = f.p;
   require("../plugins/quests/QuestRuntime").getRegisteredQuests().find(q => q.key === "shadows_of_custodia").setStage(p, 24);
   click(f, 57279, 1324, 3364, () => p.getAttribute("agility.obstacle") != null);
@@ -225,8 +225,8 @@ test("Stalker Den cave logout while hidden leaves a safe tile and clears the ani
   TaskManager.process(); // The existing duck animation gives way to the hidden pose.
   assert.equal(p.getAnimation().getId(), 2590);
   TaskManager.process(); // Disconnect during the hidden wait, between animation starts.
-  PM.emitPlayerLogout({ player: p, username: p.getUsername() });
-  assert.deepEqual(tile(p), [1324, 3363], "the normal logout task cancellation keeps the safe entry tile");
+  p.onLogout();
+  assert.deepEqual(tile(p), [1323, 9766], "the crossing is played out, onto the cave's own floor");
   assert.equal(p.getAttribute("agility.obstacle"), null);
   assert.equal(p.getForceMovement(), null);
   assert.equal(p.getAnimation().getId(), 65535);

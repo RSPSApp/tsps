@@ -104,7 +104,10 @@ export class EffectSpells extends Spell {
                 player.performAnimation(new Animation(8316));
                 Sounds.playAreaSoundAt(player, Sound.VENGEANCE, 10);
                 // rsprox 236/911325 tick 8167 (normal world): seq 8316 with 726 at height 92.
-                player.performGraphic(new Graphic(726, GraphicHeight.SPELL_CAST));
+                // `magic:vengeance-graphic` { player, graphic }: a cosmetic override may swap it.
+                const look = { player, graphic: 726 };
+                PluginManager.emitCustomEvent("magic:vengeance-graphic", look);
+                player.performGraphic(new Graphic(look.graphic, GraphicHeight.SPELL_CAST));
                 player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
                 break;
         }
@@ -114,18 +117,26 @@ export class EffectSpells extends Spell {
     /** Vengeance and Vengeance Other share one 50-tick cooldown, on the caster (Wiki: Vengeance_Other). */
     public static readonly VENGEANCE_COOLDOWN_SECONDS = 30;
 
+    /** `magic:vengeance-cooldown` { player, seconds }: a minigame may have its own (Pete Kayer's Taste Vengeance: 5). */
+    private static vengeanceCooldown(caster: Player): number {
+        const cooldown = { player: caster, seconds: EffectSpells.VENGEANCE_COOLDOWN_SECONDS };
+        PluginManager.emitCustomEvent("magic:vengeance-cooldown", cooldown);
+        return cooldown.seconds;
+    }
+
     /** Refuses a vengeance spell while the caster's cooldown runs, with the live message. */
     public static vengeanceOnCooldown(caster: Player): boolean {
         if (caster.getVengeanceTimer().finished()) {
             return false;
         }
-        caster.sendMessage(`You can only cast vengeance spells every ${EffectSpells.VENGEANCE_COOLDOWN_SECONDS} seconds.`);
+        caster.sendMessage(`You can only cast vengeance spells every ${EffectSpells.vengeanceCooldown(caster)} seconds.`);
         return true;
     }
 
     public static startVengeanceCooldown(caster: Player): void {
-        caster.getVengeanceTimer().start(EffectSpells.VENGEANCE_COOLDOWN_SECONDS);
-        caster.getPacketSender().sendEffectTimer(EffectSpells.VENGEANCE_COOLDOWN_SECONDS, EffectTimer.VENGEANCE);
+        const seconds = EffectSpells.vengeanceCooldown(caster);
+        caster.getVengeanceTimer().start(seconds);
+        caster.getPacketSender().sendEffectTimer(seconds, EffectTimer.VENGEANCE);
     }
 
     public static forSpellName(name: string | undefined): EffectSpells | null {

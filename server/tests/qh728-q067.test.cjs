@@ -63,6 +63,8 @@ function setup() {
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) ?? 0,
     contains: (id) => (items.get(id) ?? 0) > 0,
     adds(id, amount = 1) {
@@ -118,6 +120,7 @@ function setup() {
   let teleporting = false;
   const movement = {
     reset() { return this; },
+    resetFollow() {},
     setBlockMovement() { return this; },
     handleRegionChange() {},
     isMovementBlocked: () => false,
@@ -135,8 +138,11 @@ function setup() {
     getEquipment: () => ({ get: () => (weapon ? { getId: () => weapon } : null) }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { dialogueStarts.push(chain); }, reset() {} }),
+    getIndex: () => 1,
+    interactionCleared() {},
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill) ?? 99,
+      setCurrentLevel: (skill, level) => { levels.set(skill, level); },
       getMaxLevel: (skill) => levels.get(skill) ?? 99,
       getCombatLevel: () => combat,
       stopSkillable() {},
@@ -188,7 +194,9 @@ function setup() {
     return event;
   };
   const craft = () => {
-    const event = { player, usedItemId: I.KNIFE, usedWithItemId: I.DRAMEN_BRANCH, handled: false };
+    const slots = [...items.keys()];
+    const event = { player, usedItemId: I.KNIFE, usedItemSlot: slots.indexOf(I.KNIFE),
+      usedWithItemId: I.DRAMEN_BRANCH, usedWithItemSlot: slots.indexOf(I.DRAMEN_BRANCH), handled: false };
     for (const handler of itemOnItem) handler(event);
     return event;
   };
@@ -228,8 +236,11 @@ test('fresh-stage route completes through the registered handlers and grants no 
   const h = setup();
   assert.equal(h.quest.getStage(h.player), 0);
 
-  h.hook('quest:lost-city:start', N.WARRIOR);
-  assert.equal(h.quest.getStage(h.player), 1, 'the warrior start hook begins the quest');
+  const line = h.emit('npc-dialogue:line', { player: h.player, npcId: N.WARRIOR, playing: { page: 'Lost City' },
+    step: { player: 'So a leprechaun knows where Zanaris is eh?' } });
+  assert.equal(h.quest.getStage(h.player), 0, 'the line itself starts nothing');
+  line.after();
+  assert.equal(h.quest.getStage(h.player), 1, 'continuing it begins the quest');
 
   h.items.set(I.BRONZE_AXE, 1);
   assert.equal(h.object(O.TREE_12).handled, true, 'the leprechaun tree chop is owned');
@@ -264,7 +275,7 @@ test('fresh-stage route completes through the registered handlers and grants no 
   h.setLocation(3201, 3169);
   assert.equal(h.door().handled, true);
   assert.deepEqual([locationX(h.player), locationY(h.player)], [3202, 3169], 'the forced step enters the shed');
-  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
   assert.equal(h.quest.getStage(h.player), 6);
   assert.equal(h.quest.isComplete(h.player), true);
   assert.equal(h.attributes.get('quest.points'), 3);
@@ -442,7 +453,7 @@ test('quest completion reaps the owner-only quest NPCs', () => {
   h.setWeapon(I.DRAMEN_STAFF);
   h.setLocation(3201, 3169);
   h.door();
-  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
   assert.equal(h.quest.isComplete(h.player), true);
   assert.ok(h.removed.some((npc) => npc.id === N.SHAMUS), 'completion removes the tracked Shamus');
 });
@@ -565,6 +576,8 @@ test('Zanaris shed entry sends the shimmer line, then presents on the entry tile
   core.TaskManager.process();
   assert.deepEqual(coord(), [2452, 4473, 0], 'entry destination differs from the exit shed tile');
   assert.equal(player.getAnimation().getId(), 3266);
+  assert.equal(quest.isComplete(player), false, 'live completes it once the client has loaded, a tick later at the soonest');
+  core.TaskManager.process();
   assert.equal(quest.isComplete(player), true);
   assert.equal(packets.length, 1, 'duplicate input cannot restart or double the sequence');
   assert.equal(player.isTeleportingReturn(), false);

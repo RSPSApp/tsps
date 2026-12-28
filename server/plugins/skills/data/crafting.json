@@ -910,7 +910,10 @@
         "fired": "PIE_DISH",
         "level": 7,
         "shapingXp": 15,
-        "firingXp": 10
+        "firingXp": 10,
+        "shapeMessage": "You make the clay into a pie dish.",
+        "putMessage": "You put a pie dish in the oven.",
+        "removeMessage": "You remove the pie dish from the oven."
       },
       {
         "name": "bowl",
@@ -959,6 +962,9 @@
         "shapingXp": 20,
         "firingXp": 20,
         "members": true,
+        "shapeMessage": "You make the clay into a pot lid.",
+        "putMessage": "You put a pot lid in the oven.",
+        "removeMessage": "You remove the pot lid from the oven.",
         "unlock": { "quest": "one_small_favour", "stage": 235 }
       }
     ],

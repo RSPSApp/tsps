@@ -31,9 +31,10 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-function actor(t, name, { x, y, z = 0, stage = 7, coins = 1000, cat = 5591, ironman } = {}) {
+function actor(t, name, { x, y, z = 0, stage = 7, coins = 1000, cat = 5591, ironman, bot = false } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const p = new Player(new PlayerSession(channel));
+  const p = new Player(bot ? new core.BotPlayerSession() : new PlayerSession(channel));
+  if (bot) p.setPlayerBot(true);
   p.setIndex(index++);
   p.setUsername(name);
   p.setRegistered(true);
@@ -189,6 +190,19 @@ test("challenge refusals cover wrong cat, lazy cat, Ironman, quest stage, coins 
   assert.equal(option(a.p, b.p), true);
   assert.equal(core.MultiChatboxPrompt.getPending(b.p), null);
   assert.deepEqual(a.messages, [Common.MESSAGES.samePitOnly]);
+});
+
+test("a bot is not challenged: it has nobody to answer the prompt, and nothing is asked or marked", (t) => {
+  const varrock = { x: 2905, y: 5085, stage: 14, cat: 1619 };
+  const a = actor(t, "ratpits-bot-a", { ...varrock });
+  const bot = actor(t, "ratpits-bot-target", { ...varrock, bot: true });
+  assert.equal(bot.p.isPlayerBot(), true, "control: a real bot");
+  a.messages.length = 0;
+  assert.equal(option(a.p, bot.p), true);
+  assert.equal(core.MultiChatboxPrompt.getPending(bot.p), null, "no challenge prompt on the bot");
+  assert.equal(core.MultiChatboxPrompt.getPending(a.p), null, "no tactic question for the challenger");
+  assert.deepEqual(a.messages, [Common.MESSAGES.opponentUnavailable]);
+  assert.equal(RatPits._test.Challenge.invites?.size ?? 0, 0);
 });
 
 test("a challenge without catspeak goes to the target prompt and accepts with no tactics", async (t) => {

@@ -1,5 +1,6 @@
 import { GameConstants } from './GameConstants';
 import { World } from '../game/World';
+import { Server } from '../Server';
 import { TaskManager } from './task/TaskManager';
 import { ServerPerf } from '../util/ServerPerf';
 import { FreezeDiagnostics } from '../util/FreezeDiagnostics';
@@ -69,6 +70,13 @@ export class GameEngine  {
     
     public async run() {
         const tickStartedAt = monotonicNow();
+        // A shutdown saves everyone as they are, so the world stands still until it ends the process. One that
+        // is cancelled lets it go on, on a fresh schedule: the pause isn't lag.
+        if (Server.isShuttingDown()) {
+            this.nextExpectedTickAt = 0;
+            this.scheduleNextRun(this.tickRateMs);
+            return;
+        }
         this.tickNumber++;
 
         if (this.tickInProgress) {

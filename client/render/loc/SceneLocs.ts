@@ -15,10 +15,11 @@ import { LocEntity } from "../../rs/scene/entity/LocEntity";
 import { INVALID_HSL_COLOR } from "../../rs/util/ColorUtil";
 import { hasHdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
 import type { HdLocFaceProfileResolver } from "../../game/plugins/hd/HdFaceOverrides";
-import { getBridgeAdjustedPlane, getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
+import { getBridgeAdjustedPlane, getBridgeLinkedBelow, isVisibleFromBelow } from "../../game/scene/BridgeTiles";
 import { clampPlane } from "../../game/utils/PlaneUtil";
 import { InteractType } from "../../render/InteractType";
 import { ContourGroundType, SceneModel } from "../buffer/SceneBuffer";
+import { canFitFloorDecoration, fitFloorDecoration } from "./FloorDecorationFit";
 import { SceneLocEntity } from "./SceneLocEntity";
 
 export type SceneLocs = {
@@ -40,8 +41,10 @@ function getLocPlaneCullLevel(
     renderLevel: number,
     originalLevel: number,
     modelType: number,
+    visibleFromBelow: boolean,
 ): number {
-    if (!isRoofLocModelType(modelType)) {
+    // A roof that shows from below stays: hiding it opened the swamp huts at 3529,3311 onto black.
+    if (visibleFromBelow || !isRoofLocModelType(modelType)) {
         return basePlaneCullLevel;
     }
 
@@ -347,7 +350,7 @@ export function getSceneLocs(
             return;
         }
 
-        const defaultPlaneCullLevel = getBridgeAdjustedPlane(scene, tile, tileLevel, tileX, tileY);
+        const defaultPlaneCullLevel = getBridgeAdjustedPlane(scene, tile, tileX, tileY);
 
         const emitTileContents = (
             sourceTile: SceneTile,
@@ -375,11 +378,14 @@ export function getSceneLocs(
 
             if (sourceTile.floorDecoration && !floorlessUpperPlane) {
                 if (sourceTile.floorDecoration.entity instanceof Model) {
+                    const { entity, tag, x, y, height } = sourceTile.floorDecoration;
+                    const faceProfile = faceProfileAt?.(getIdFromTag(tag), tileX, tileY, renderLevel);
                     locs.push(
                         createSceneModel(
                             locTypeLoader,
                             scene,
-                            sourceTile.floorDecoration.entity,
+                            canFitFloorDecoration(faceProfile)
+                                ? fitFloorDecoration(entity, x, y, height, sourceTile.tileModel) : entity,
                             sourceTile.floorDecoration,
                             sceneOffset,
                             sceneOffset,
@@ -393,8 +399,8 @@ export function getSceneLocs(
                         ),
                     );
                 } else if (sourceTile.floorDecoration.entity instanceof LocEntity) {
-                    locEntities.push(
-                        createSceneLocEntity(
+                    locEntities.push({
+                        ...createSceneLocEntity(
                             locTypeLoader,
                             sourceTile.floorDecoration.entity,
                             sourceTile.floorDecoration,
@@ -405,7 +411,8 @@ export function getSceneLocs(
                             planeCullLevel,
                             roofTile,
                         ),
-                    );
+                        decoratedFloor: sourceTile.tileModel,
+                    });
                 }
             }
 
@@ -589,6 +596,7 @@ export function getSceneLocs(
             }
 
             const originalLevel = sourceTile.originalLevel ?? renderLevel;
+            const visibleFromBelow = isVisibleFromBelow(scene, sourceTile, tileX, tileY);
 
             for (const loc of startLocList) {
                 const locModelType = loc.flags & 0x3f;
@@ -597,6 +605,7 @@ export function getSceneLocs(
                     renderLevel,
                     originalLevel,
                     locModelType,
+                    visibleFromBelow,
                 );
                 if (roofTile && (loc.entity instanceof Model || loc.entity instanceof LocEntity)) {
                     markGeometry(loc, roofTile, locPlaneCullLevel);
@@ -662,7 +671,7 @@ export function getSceneLocs(
                 emitTileContents(
                     linkedTile,
                     linkedLevel,
-                    getBridgeAdjustedPlane(scene, linkedTile, linkedLevel, tileX, tileY),
+                    getBridgeAdjustedPlane(scene, linkedTile, tileX, tileY),
                     linkedStartLocs,
                 );
             }

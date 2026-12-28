@@ -60,7 +60,7 @@ export function drawDownloadBarToCtx(host: LoginRendererHost, ctx: RenderContext
         let progressText: string;
         if (state.downloadLabel) {
             const label = state.downloadLabel.charAt(0).toUpperCase() + state.downloadLabel.slice(1);
-            progressText = `Loading ${label} - ${progress}%`;
+            progressText = `${label} - ${progress}%`;
         } else {
             progressText = `${progress}%`;
         }

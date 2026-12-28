@@ -61,6 +61,27 @@ test("a developer, who keeps everything, killed in the Wilderness keeps every Ba
   assert.equal(broken(kept) || broken(lost), false, "neither piece broken");
 });
 
+// Wiki (Amulet of the Damned): dying with a degraded one turns it to dust, dying with a full one drops it.
+for (const [death, by] of [["a PvM death", () => null], ["a death to a player in the Wilderness", (t) => wp(t)]]) {
+  test(`${death} loses an unprotected full amulet of the damned whole; a used one crumbles and takes no kept slot`, (t) => {
+    const dies = (amuletId, pricier) => {
+      const killer = by(t), victim = killer ? wp(t) : stand(wp(t));
+      const lost = [];
+      t.mock.method(PM, "emitPlayerDeathDrops", ({ items }) => { lost.push(...items.map((item) => item.getId())); });
+      victim.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(amuletId, 1));
+      for (let slot = 0; slot < 3; slot++) victim.getInventory().setItem(slot, new core.Item(pricier ? I.ARMADYL_GODSWORD : I.SHARK, 1));
+      const kept = PlayerDeathTask.dropItems(victim, killer, victim.getLocation()).map((item) => item.getId());
+      return { kept, lost };
+    };
+    const FULL = I.AMULET_OF_THE_DAMNED_FULL_, USED = I.AMULET_OF_THE_DAMNED;
+    const swords = Array(3).fill(I.ARMADYL_GODSWORD), sharks = Array(3).fill(I.SHARK);
+    assert.deepEqual(dies(FULL, true), { kept: swords, lost: [FULL] });
+    assert.deepEqual(dies(FULL, false), { kept: [FULL, I.SHARK, I.SHARK], lost: [I.SHARK] });
+    assert.deepEqual(dies(USED, true), { kept: swords, lost: [] });
+    assert.deepEqual(dies(USED, false), { kept: sharks, lost: [] });
+  });
+}
+
 /** The Items Kept on Death screen's last item snapshot (as ring-of-wealth-death.test.cjs reads it). */
 function preview(t, player, { pvp = false, wilderness = false } = {}) {
   const sender = player.getPacketSender(), snapshots = [];
@@ -76,7 +97,7 @@ function preview(t, player, { pvp = false, wilderness = false } = {}) {
   return snapshots.at(-1);
 }
 
-test("the Items Kept on Death Wilderness preview shows an unkept degraded Barrows piece lost, as the death breaks it", (t) => {
+test("the Items Kept on Death PvP preview shows an unkept degraded Barrows piece lost, in the Wilderness and outside", (t) => {
   const p = wp(t);
   p.setSkullTimer(1000);
   const helm = new core.Item(I.DHAROKS_HELM, 1);
@@ -85,9 +106,9 @@ test("the Items Kept on Death Wilderness preview shows an unkept degraded Barrow
   const { inventories } = preview(t, p, { pvp: true, wilderness: true });
   assert.deepEqual(inventories[584].slots.map(({ itemId }) => itemId), [I.DHAROKS_HELM_50]);
   assert.deepEqual(inventories[468].slots.map(({ itemId }) => itemId), [1991], "lost, not kept (323)");
-  // PvP outside the Wilderness: a player kill there breaks nothing, so the piece is kept as untradeables are.
+  // A player's kill outside the Wilderness does not break the piece, but it goes to the killer too.
   const outside = preview(t, p, { pvp: true });
-  assert.deepEqual(outside.inventories[468].slots.map(({ itemId }) => itemId), [323]);
+  assert.deepEqual(outside.inventories[468].slots.map(({ itemId }) => itemId), [1991]);
 });
 
 test("a player kill outside the Wilderness breaks no Barrows piece, as Death.BrokenItems breaks nothing there", (t) => {
@@ -95,6 +116,12 @@ test("a player kill outside the Wilderness breaks no Barrows piece, as Death.Bro
   const { kept, lost } = dressed(victim);
   PlayerDeathTask.dropItems(victim, killer, victim.getLocation());
   assert.equal(broken(kept) || broken(lost), false, "neither piece broken");
+
+  Barrows()._test.setDurability(lost, 500);
+  victim.getInventory().resetItems().setItem(0, lost);
+  victim.getEquipment().resetItems();
+  victim.setSkullTimer(1000);
+  assert.deepEqual(PlayerDeathTask.dropItems(victim, killer, victim.getLocation()), [], "a degraded piece does not stay");
 });
 
 test("a partially degraded Barrows piece leaves its family's bank placeholder", (t) => {

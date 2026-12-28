@@ -7,6 +7,8 @@ export class Region {
     public clips?: Uint32Array;
     public roofTiles?: Uint8Array;
     public waterTiles?: Uint8Array;
+    /** Upper floors (1-3, as displayed: a bridge's tile counts the floor above it): the tiles with a floor (an overlay or underlay). */
+    public floorTiles?: Uint8Array;
     public static readonly TILE_FLAG_UNDER_ROOF = 0x4;
     private loaded: boolean;
 
@@ -61,6 +63,17 @@ export class Region {
         if (!Number.isInteger(plane) || plane < 0 || plane > 3) return false;
         const index = (plane << 12) | ((x & 63) << 6) | (y & 63);
         return ((this.roofTiles?.[index >> 3] ?? 0) & (1 << (index & 7))) !== 0;
+    }
+
+    /**
+     * Whether the map draws a floor on this tile. Every ground tile does; on an upper floor a tile with no overlay or underlay is open
+     * air, which the collision map leaves unflagged. True when the region's floors are not known.
+     */
+    public hasFloor(x: number, y: number, plane: number): boolean {
+        if (plane === 0 || !this.floorTiles) return true;
+        if (!Number.isInteger(plane) || plane < 0 || plane > 3) return false;
+        const index = (plane << 12) | ((x & 63) << 6) | (y & 63);
+        return ((this.floorTiles[index >> 3] ?? 0) & (1 << (index & 7))) !== 0;
     }
 
     public isWater(x: number, y: number, plane: number): boolean {

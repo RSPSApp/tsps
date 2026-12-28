@@ -1,26 +1,45 @@
 {
   "id": "default-bounty_hunter",
   "name": "Bounty Hunter (default setup)",
-  "description": "Coins to pay with.",
+  "description": "All quests complete, coins to pay with, and a PvP kit for the crater drawn for its combat band and style (the crater's gear swaps applied). After a death the plan puts its kit back on (restore). A bot's kill of a bot pays no currency: no coins drop for it and the coffer cost is not taken (noBotDrops).",
   "category": "minigames",
   "requires": {
     "scripts": [
       "bounty_hunter"
     ]
   },
+  "onDeath": [
+    "restore"
+  ],
+  "noBotDrops": true,
   "rows": [
     {
       "script": "bounty_hunter",
       "count": 1,
       "params": {},
-      "setup": {
-        "inventory": [
-          [
-            "Coins",
-            300000
+      "setup": [
+        {
+          "inventory": [
+            [
+              "Coins",
+              300000
+            ]
           ]
-        ]
-      }
+        },
+        {
+          "pvpKit": {
+            "game": "bounty_hunter",
+            "band": "$band",
+            "style": "$style",
+            "profile": "$profile",
+            "index": "$index"
+          },
+          "quests": {
+            "all": "complete"
+          },
+          "postQuestEquipment": true
+        }
+      ]
     }
   ]
 }

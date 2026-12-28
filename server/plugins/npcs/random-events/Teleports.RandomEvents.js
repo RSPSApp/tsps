@@ -226,7 +226,10 @@ function grant(session, rewards, message = null) {
   if (message) player.sendMessage(message);
 }
 
-/** Sends the player home. A blocked return tile falls back to Lumbridge (Mod Ash), with the line on the Wiki's Quiz Master page. */
+/**
+ * Sends the player home. A blocked return tile falls back to Lumbridge (Mod Ash), with the line on the Wiki's Quiz Master page.
+ * From one that a seasonal event has closed in since, they come back beside the scenery (ours), and so does a dropped reward.
+ */
 function returnToStart(session) {
   const { player, returnLocation } = session;
   if (!player.isRegistered()) return;
@@ -237,7 +240,9 @@ function returnToStart(session) {
     player.sendMessage("Whoops, you couldn't be returned to where you came from.");
     return;
   }
-  player.moveTo(returnLocation);
+  const wayBack = { location: returnLocation, tile: null };
+  api.emitCustomEvent?.("events:free-tile", wayBack);
+  player.moveTo(wayBack.tile ?? returnLocation);
 }
 
 function runCleanup(session) {

@@ -2,6 +2,7 @@
 // From server/: node --test tests/qh728-q051.test.cjs (after yarn build).
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -70,7 +71,10 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
   const xp = [];
   let location = new core.Location(start.x, start.y, start.z);
   let area = null;
-  const movement = { reset: () => movement, setBlockMovement() {}, addCheckpoint() {} };
+  const movement = {
+    reset: () => movement, setBlockMovement: () => movement, addCheckpoint() {},
+    getBlockMovementGeneration: () => 0, clearHeldStep() {}, stepWhileHeld() {},
+  };
   const dialogue = { startDialogues() {}, reset() {} };
   const sender = new Proxy({}, {
     get(_target, property) {
@@ -79,13 +83,17 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
       return () => sender;
     },
   });
-  return {
+  movement.didMovePreviousCycle = () => false;
+  return freeToAct({
     inventory,
     messages,
     sent,
     xp,
     getUsername: () => 'qh728-q051',
     isPlayer: () => true,
+    isRegistered: () => true,
+    isDyingReturn: () => false,
+    getHitpoints: () => 99,
     getAsPlayer() { return this; },
     getIndex: () => 1,
     getArea: () => area,
@@ -97,6 +105,7 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
     performAnimation() {},
     forceChat() {},
     getPrivateArea: () => null,
+    getHitpoints: () => 99,
     getAttribute: (key) => attributes.get(key),
     setAttribute(key, value) { attributes.set(key, value); },
     getInventory: () => inventory,
@@ -109,7 +118,7 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
     moveTo: (next) => { location = next; },
     getPacketSender: () => sender,
     sendMessage: (message) => messages.push(message),
-  };
+  });
 }
 
 /** A loc stand-in at `location` (none on the map there, so nothing is swapped). */
@@ -160,7 +169,8 @@ function registerPlugin() {
             setPositionToFace() {},
             moveTo() {},
             getCombat: () => ({ attack() {} }),
-            getMovementQueue: () => ({ addCheckpoint() {} }),
+            setScriptedMovement() {},
+            getMovementQueue: () => ({ reset() { return this; }, addCheckpoint() {} }),
             getLocation: () => new core.Location(def.x, def.y, def.z),
             isRegistered: () => true,
           };
@@ -237,7 +247,7 @@ const action = (player, npcId, stepId, extra = {}) => {
   return event;
 };
 const message = (player, npcId, stepId) => {
-  const event = { player, npcId, stepId, kind: 'message', handled: false };
+  const event = { player, startedOn: player.getLocation(), npcId, stepId, kind: 'message', handled: false };
   emit('npc-dialogue:action', event);
   return event;
 };
@@ -588,7 +598,7 @@ test('Femi sneaks the released player inside and takes 1000 coins only for the p
       'treachery-revealed-sneaking-around-when-talking-to-femi-if-you-helped-her',
       'after the lumber order the gate Femi still sneaks the player in (capture t11576)');
 
-    const player = playerFixture();
+    const player = playerFixture(undefined, { x: 2458, y: 3382, z: 0 }); // beside the cart
     choice(player, FEMI, "Sorry, I'm a bit busy.");
     plugin.quest.setStage(player, 80);
     assert.equal(

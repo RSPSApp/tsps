@@ -36,7 +36,9 @@ reward. Ticks are the capture's.
 - Under way, a talk opens with a random opening and then the menu "I have some <colour> armour
   here." / "Why are you arguing about the colour of your armour?" / "Wouldn't you prefer peace?" /
   "I'll leave you to it." (blue 221-224, brown 253-262). The hand-in plays from the first option.
-- Dyeing: "You dye the goblin mail blue." (161), "You dye the goblin mail orange." (164).
+- Dyeing: "You dye the goblin mail blue." (161), "You dye the goblin mail orange." (164). `plugins/items/GoblinMail.plugin.js`
+  handles yellow, blue, orange, purple and black dye on every goblin mail except pink mail. Red, green and pink
+  dye still do nothing.
 
 ### The fitting (orange 188-217, blue 227-251, brown 265-290)
 
@@ -74,6 +76,9 @@ reward. Ticks are the capture's.
 ## Findings
 
 - **fixed** Scenes were missing; repeated NPC conversations could be needed to progress. [#1257](https://github.com/RSPSApp/tsps/pull/1257) The fittings and the mid-quest menu follow the capture since [#4685](https://github.com/RSPSApp/tsps/pull/4685).
+- **fixed** The journal was our own text (one page per colour). It now uses the recorded pages for
+  each colour carried and the completed quest, and the Wiki's words for the same stages without that
+  mail.
 
 ## Runs
 

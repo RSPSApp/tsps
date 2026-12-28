@@ -12,7 +12,9 @@
  * - Meteors fall in the north, for show.
  */
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
+const Entering = require("../../combat/EnteringInCombat");
 const Ferox = require("./Common.FeroxEnclave");
+const { DEATH_NOTICE } = require("../../minigames/clanwars/Common.ClanWars");
 
 const LANDING = new Location(3327, 4751, 0);
 const RETURN = new Location(3128, 3629, 0);
@@ -108,8 +110,13 @@ function firstPlayerInside() {
 
 // ---------------------------------------------------------------- the portals
 
+/** A player who dies before the portal takes them stays where they fell. */
+const isDying = (player) => player.isDyingReturn?.() === true;
+
 function enter({ player }) {
   Ferox.later(player, 1, () => {
+    // Ours: a hit made outside lands outside. The Enclave is open during combat (Wiki), so nothing else shuts this portal.
+    if (isDying(player) || Entering.refusedUnderHit(player)) return;
     Ferox.restore(player, { prayersOff: false });
     Ferox.api?.emitCustomEvent?.("free-for-all-portal:used", { player });
     player.moveTo(LANDING.clone());
@@ -121,6 +128,7 @@ function exit(event) {
   if (!inArena(event.player.getLocation())) return false;
   const { player } = event;
   Ferox.later(player, 1, () => {
+    if (isDying(player)) return;
     const sender = player.getPacketSender();
     sender.sendVarbit(Ferox.BUSY_VARBIT, 1);
     player.moveTo(RETURN.clone());
@@ -174,14 +182,20 @@ function describeSafePvp(event) {
   const { attacker, target } = event;
   if (arena && attacker?.getArea?.() === arena && target?.getArea?.() === arena
     && !attacker.getPrivateArea() && !target.getPrivateArea()
-    && inFightingArea(attacker.getLocation()) && inFightingArea(target.getLocation())) event.safe = true;
+    && inFightingArea(attacker.getLocation()) && inFightingArea(target.getLocation())) Object.assign(event, { safe: true, place: "Clan Wars" });
 }
 
 /** Safe: nothing is dropped; the skull is kept through the death reset (Wiki). */
 function keepItems(event) {
   if (!inArena(event.player?.getLocation?.())) return;
   event.shouldDrop = false;
+  if (event.preview) return;
   savedSkulls.set(event.player, { timer: event.player.getSkullTimer(), type: event.player.getSkullType?.() });
+}
+
+/** The Items Kept on Death screen's message. */
+function deathNotice(notice) {
+  if (inArena(notice.player.getLocation())) notice.place = DEATH_NOTICE;
 }
 
 function respawn(event) {
@@ -243,6 +257,7 @@ module.exports = function attachFreeForAll(api) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerDeath(respawn);
   api.onPlayerLogin(sendXpSetting);
   api.onCustomEvent("clan-wars:xp-setting", xpSetting);

@@ -2,7 +2,7 @@
  * Smash (https://oldschool.runescape.wiki/w/Dragon_warhammer): 50% more damage, and 30% of the
  * target's current Defence on a successful hit, which for this special has to deal damage (Mod
  * Ash: "the DWH blog said this one wouldn't" trigger on a 0). A Smash that drains nothing asks
- * "combat-special:missed-drain" whether the target still loses some (Tekton: 5%).
+ * "combat-special:missed-drain" whether the target still loses some (Tekton: 5%; a Guardian the usual share, `drain`).
  */
 function buildSpecial(api) {
   const { Animation, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Skill, Sound, Sounds } = api.core;
@@ -18,7 +18,7 @@ function buildSpecial(api) {
       drainDefence(hit, config.percent / 100);
       return;
     }
-    const missed = { hit, specialId: ID, fraction: 0, levels: 0 };
+    const missed = { hit, specialId: ID, fraction: 0, levels: 0, drain: config.percent / 100 };
     api.emitCustomEvent("combat-special:missed-drain", missed);
     if (missed.fraction > 0) drainDefence(hit, missed.fraction);
   }

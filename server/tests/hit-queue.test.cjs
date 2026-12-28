@@ -294,7 +294,7 @@ test('landDueNow drains same-tick damage after process(), and respects animation
     target.getAsPlayer = () => ({ getHitpoints: () => 0 });
     let hold = -1;
     target.getCombat = () => ({ getIncomingHitCycle: () => hold, markHeldHit() {} });
-    const attacker = { isRegistered: () => true, isPlayer: () => false };
+    const attacker = { isRegistered: () => true, isPlayer: () => false, isNpc: () => true };
     const queue = new HitQueue(target);
 
     // Same-tick landing after process(5) already ran.

@@ -1,6 +1,7 @@
 const DIARY = "lumbridge";
 const DiaryProgress = require("./Progress.AchievementDiaries");
 const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get(DIARY);
+const { inPolygon } = require("../../items/dwarfcannon/Restrictions.DwarfCannon");
 const ATTRIBUTES = {
   oakChopped: "achievement-diaries:lumbridge-oak-chopped",
   amuletStage: "achievement-diaries:lumbridge-power-amulet-stage",
@@ -17,15 +18,30 @@ const AREAS = {
   // The Fire Altar's own map, where its altar (cache loc 34764) stands at 2584,4837; the ruins outside
   // Al Kharid (3310,3252) are only the way in.
   fireAltar: { minX: 2560, maxX: 2623, minY: 4800, maxY: 4863, z: 0 },
-  alKharidPalace: { minX: 3275, maxX: 3312, minY: 3158, maxY: 3195, z: 0 },
+  // The palace's outer walls, with the courtyard's open north side; Zeke, Ellis and Osman are outside them.
+  alKharidPalace: { minX: 3281, maxX: 3304, minY: 3158, maxY: 3178, z: 0 },
   lumbridgeKitchen: { minX: 3204, maxX: 3222, minY: 3208, maxY: 3225, z: 0 },
-  cowPen: { minX: 3234, maxX: 3272, minY: 3244, maxY: 3285, z: 0 },
   draynorWillows: { minX: 3072, maxX: 3135, minY: 3200, maxY: 3263, z: 0 },
   mageTrainingArena: { minX: 3352, maxX: 3391, minY: 3296, maxY: 3335, z: 0 },
-  lumbridgeBasement: { minX: 3185, maxX: 3225, minY: 9588, maxY: 9625, z: 0 },
+  // The castle's cellar room (floor 3208-3219, 9615-9625), not the swamp caves south of y 9604.
+  lumbridgeBasement: { minX: 3207, maxX: 3220, minY: 9614, maxY: 9626, z: 0 },
   wiseOldManHouse: { minX: 3083, maxX: 3094, minY: 3249, maxY: 3263, z: 0 },
   emirAltar: { minX: 3326, maxX: 3383, minY: 3197, maxY: 3295, z: 0 },
 };
+
+/** dorgesh_pylon_grapple_base: the Dorgesh-Kaan course's three pylons, crossed only by grapple. */
+const DORGESH_KAAN_PYLON = 22664;
+
+/**
+ * The Lumbridge cow pen: the field's fence, as the Wiki's Lumbridge cow field page outlines it (revision 15364557).
+ * rsprox 227/102 (tick 6317) completed the coif at 3255,3266.
+ */
+const COW_PEN = [
+  [3241, 3299], [3240, 3298], [3240, 3296], [3241, 3295], [3241, 3294], [3242, 3293], [3242, 3290], [3241, 3289],
+  [3241, 3288], [3240, 3287], [3240, 3285], [3244, 3281], [3244, 3280], [3246, 3278], [3249, 3278], [3251, 3276],
+  [3251, 3274], [3253, 3272], [3253, 3255], [3266, 3255], [3266, 3297], [3264, 3299], [3262, 3299], [3261, 3300],
+  [3257, 3300], [3256, 3299],
+];
 
 const TASKS = {
   waterRunes: "craft-some-water-runes-from-essence",
@@ -35,6 +51,7 @@ const TASKS = {
   iron: "mine-some-iron-ore-at-the-al-kharid-mine",
   ava: "purchase-an-upgraded-device-from-ava",
   riverLumGrapple: "grapple-across-the-river-lum",
+  dorgeshPylon: "grapple-across-a-pylon-on-the-dorgesh-kaan-agili",
   wizardTower: "travel-to-the-wizards-tower-by-fairy-ring",
   lumbridgeTeleport: "cast-the-teleport-to-lumbridge-spell",
   salmon: "catch-some-salmon-in-lumbridge",
@@ -171,7 +188,8 @@ function smithed({ player, itemId } = {}) {
 function produced({ player, skill, itemId, kind } = {}) {
   if (!eligible(player)) return;
   const at = player.getLocation?.();
-  if (itemId === item.COIF && inside(at, AREAS.cowPen)) complete(player, TASKS.coif);
+  const tile = point(at);
+  if (itemId === item.COIF && tile?.z === 0 && inPolygon(COW_PEN, tile.x, tile.y)) complete(player, TASKS.coif);
   if (inside(at, AREAS.lumbridge) && skill === core.Skill.CRAFTING) {
     const stage = Number(player.getAttribute(ATTRIBUTES.amuletStage)) || 0;
     if (itemId === item.DIAMOND_AMULET_U_ && stage !== 1) {
@@ -235,6 +253,8 @@ function agilityObstacle({ player, objectId, location, shortcut, method } = {}) 
   if (shortcut === "Broken Raft" && objectId === 17068 && key === "3252,3179" && method === "grapple") {
     complete(player, TASKS.riverLumGrapple);
   }
+  // A course obstacle, so it has no shortcut name (rsprox 227/1843 tick 5093: with "...and swing safely to the other side.").
+  if (objectId === DORGESH_KAAN_PYLON) complete(player, TASKS.dorgeshPylon);
   if (objectId === 17002 && ZANARIS_JUTTING_WALLS.has(key)
     && /^Jutting wall \(Zanaris, (medium|advanced)\)$/i.test(String(shortcut ?? ""))) {
     complete(player, TASKS.juttingWall);

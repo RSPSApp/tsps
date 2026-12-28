@@ -56,13 +56,14 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - You need to be in a chat-channel and be at least a Recruit in it to make a party; the channel's owner's party is the channel's.
 - The party page lists the channel's members standing on the mountain.
 - Leaving the channel leaves the party (and the raid). A leader who leaves hands the party to the best-ranked raider who can kick from the channel, or else the party is disbanded.
+- A leader who only logs out hands it on the same way. With no one to take it, the party keeps its leader for as long as anyone is inside its raid; with nobody inside, it is disbanded.
 - The friends chat plugin answers `friends-chat:channel` ({ player } or { key }), `friends-chat:join` and `friends-chat:leave`, and announces `friends-chat:left` when anyone leaves a channel.
 
 **The recruiting board (499)** lists 40 advertised parties. Each row (script 1566) is leader, members, preferred size, combat level and skill total, Challenge Mode, and age in ticks. Its buttons are Refresh, Make party, and each row's View.
 
 **The party page (507):**
 - One script 1517 per member: name, combat, total, kill count (Challenge Mode's when it is on), then 23 skills in the script's order.
-- Then the header (script 1524): the title, your state (0 outsider, 1 member, 2 leader), advertised, and adverts left.
+- Then the header (script 1524): the title, your state (0 outsider, 1 member, 2 leader), advertised, and adverts left. The settings, the advert and Disband are the leader's; anyone else in the channel reads the page.
 - Varbits:
 
   | Varbit | What |
@@ -87,6 +88,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
    - you can't enter a started raid;
    - before the leader is in, only Generals and up may enter.
 3. The raid is built on the first entry ("Please wait a few moments as your raid is being constructed...", 3 ticks).
+4. A player who dies between the click and being let in stays where they fell, and one who teleports goes where the teleport takes them, as on the other ways in. Neither is in the raid. Their party is still theirs. While anyone else is inside or on their way, a leader's place is kept for them (ours). Clicking Enter again changes nothing. If whoever the raid is being built for logs out or leaves the channel and nobody else is in, it closes.
 
 ## The raid
 
@@ -104,7 +106,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Scale** (820: a party scaled to 50 reports "24+ players"): the raid scales to the higher of its raiders and the party's scale. Monsters, the Olm's phases, caps, varbit 9540, and the team size in messages and personal bests use it. Team-size Combat Achievements (Solo, Trio, 5-Scale) count the raiders who started it: no source says a scaled raid counts as its scale.
 
-**Reload** (the first room's steps, 2528): before the raid begins, the leader can generate a new layout ("Reload the raid to generate a new layout?"). Anyone else inside is put out (Wiki).
+**Reload** (the first room's steps, 2528): before the raid begins, the leader can generate a new layout ("Reload the raid to generate a new layout?"). Anyone else inside is put out (Wiki). The answer to this question, and to the party tab's "Begin the raid.", counts only from whoever leads the party at that moment, still in that raid.
 
 **The instance** (`CoxMap`):
 - Rooms are 4x4 chunks of the cache's raid map: chunk x 408, 412 or 416 for the path turning west, going straight or turning east; chunk y and plane per room.
@@ -119,26 +121,40 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - Reaching plane 2, plane 1 (three-floor layouts) and the Olm's chamber completes the Upper, Middle and Lower levels: "<Level> level complete! Duration: m:ss", and the respawn moves to that floor's start.
 - Durations are ticks since "The raid has begun!" (the CM runs: 7:52.80 is 788 ticks), shown as `m:ss`, or `m:ss.cc` with `option_precise_timing` (11866) on.
 - The raid's announcements (begun, map layout, level complete, completion, special loot, "slain by" drops) are friendschatnotification messages (type 11).
+- These raider action lines are spam (type 105) in every public recording that has them (rsprox 820, 843, 3282, 3285, 3389; rev 234-235, all Grid Master worlds): "You swing your axe..." at the Ice Demon's saplings (26, all five) and at the Muttadiles' tree (25, in 3282 and 3285), "You hack away some of the meat." (17), "Some cavern grubs have hatched; you take them." (26), "You douse the flame." (8), "As you pass through the barrier, a sense of dread washes over you." (5), "You swing your pick at the rocks..." (1). Others are game messages, such as "You hack away the final pieces of meat." (1) and "You leap away from the flame, getting slightly scorched in the process." (2).
 - Music: Upper Depths (492) on the top floor, Lower Depths (487) below it, Fire in the Deep (493) at the Olm, silence (147) on completing, through the map's `getMusicTrack`; jingle 152 on completing.
 - The party tab (500) replaces the chat-channel tab:
   - Varbits: 5423 you lead, 5424 raiders, 9540 the scale, 12285 the highest combat level, 5425 the stage (5 once complete, which stops the client's timer), 6386 the timer (sent at least every 7 ticks).
   - Scripts: 1547 the list's size, 1548 a member, 1553 who you can kick.
-- The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points.
+- The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points. For a raider who logs back in, Play on the welcome screen sends the game window again, without the overlay: the raid opens it once more (`showPoints`).
 
 **Points:**
-- Damage dealt to the raid's NPCs gives 5 points per hitpoint, within a per-room cap of 5 x its NPCs' hitpoints + 5% (unverified).
+- Damage dealt to the raid's NPCs gives 5 points per hitpoint, within a per-room cap of 5 x its NPCs' hitpoints + 5% (unverified). The Vanguards' room counts the three's hitpoints.
+- The Guardians' knock-back gives 38 points from each, within a cap of its own (Wiki: it grows with the raiders, "but the exact formula is not currently known"). Ours: 760 points for each raider there at the start.
 - Only raiders there at the start earn points.
 - Personal points aren't capped during the raid (Wiki); the team total's varbit shows up to 131,071.
 
 **Deaths are safe** (Wiki):
 - 40% of the player's points are lost; if they had under 5% of the team's total, the team loses 5% instead.
 - Raid-only items drop where they fell, and they wake at the floor's respawn.
+- A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (its leader left, and no one else can lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
+- A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
+
+**Crossings** (the tightrope, tendrils, rubble, fires, the Olm's barrier): a crossing belongs to the raid's map. It ends where the raider is once they die or are out of the raid, without its experience, up to the tick that would give it. A climb through a floor's hole or up its rope ends the same way: a raider who leaves the raid during it goes to Mount Quidamortem, and one who dies during it gets up at the respawn, not on the next floor.
 
 **Leaving:**
 - The first room's steps: "You will not be able to rejoin this raid again." (Leave the raid. / Stay.). Out is (1246, 3558) on the mountain.
-- Raid-only items are dropped on the way out.
-- The raid is destroyed when no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed.").
-- Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found.").
+- A pending forced move prevents entry, including into a standing raid. Moving off the raid map cancels a shove begun there immediately, even during ejection. An in-room Guardian push still lands. A destroyed raid leaves a relocated player at the new destination and allows a new push there. Our safety choices (no public recording).
+- Supplies are checked again as a raider who leaves (the steps, an escape crystal, the channel or a kick), or whom a destroyed raid puts out, is moved out. The existing place-bound `cox:inside` marker stays while the player is still on that raid's map. A shutdown there returns the raider to the mountain without those supplies. If another move takes them off the map first, we recover supplies immediately and keep their destination across shutdown. Older unmarked instance saves still return to Lumbridge with their inventory. This is our safety choice (no public recording).
+- All doses of raid antipoison (25754-25765) count as raid supplies for removal and login recovery. This follows the shared storage and potion lists (no public recording of the exit gap).
+- Raid-only items are dropped on the way out, and by a logout. A logout in the Olm's chamber drops none (Wiki, 6 January 2017): the raider still has them on their return, and login takes them if the raid is over by then. What was in Guide prices beside a full inventory waits at the raid's respawn. A raider who is out again before the fade has put them back in leaves the supplies there too.
+- The raid is destroyed when its leader leaves it for good (the steps, an escape crystal, leaving the channel) and no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed."), and when the last raider inside is gone.
+- A leader who logs out ends nobody else's raid (Wiki: a logout takes you out once "the raid party has all left"). The lead passes to a raider inside who can kick from the channel. If there is none, the raid goes on and waits for its leader, whoever else leaves, dies or logs out, for as long as someone is inside. The leader is still its leader on their return. No recording shows this, so what the others see meanwhile is ours: nothing changes for them.
+- A raid takes 100 raiders. Until it begins, a leader who is logged out counts as one of them, and so does whoever it is being built for.
+- "No-one may join the party after the raid begins.": it begins with everyone in. While somebody is still on their way in (4 ticks at most, the fade included), Begin says so and the leader asks again (ours). It then counts those who got in, and from then on neither the entrance nor a Reload asked for before lets anyone in.
+- When a raid ends and its leader isn't in the party's channel, the party is disbanded, so that the channel can make another.
+- Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found."). Before the raid has begun, only its leader is put back in, to begin it; the others walk in again, or out by the steps.
+- A raider who is logged out as the Olm falls is still one of the party (Wiki: a logout takes you out once the raid party has all left). They have the target time's points and their own rolls with the rest, kept in the chest while the raid lasts, and their count, messages, best time and Combat Achievements on their return. A unique drawn by someone who left for good is still lost.
 
 **Rules:** no teleporting ("You cannot teleport from the Chambers of Xeric."); no dropping items before the raid starts ("You should keep your raiding dungeon tidy until your raid has begun."); the raid is multi-combat.
 
@@ -147,10 +163,10 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 ## Supplies
 
 **Storage units** (Wiki):
-- Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between.
+- Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between. It takes a hammer, an Imcando hammer (main or off-hand), a dragon warhammer, an elder maul or Statius's warhammer (Deadman's; Wiki), worn or in the pack. The build shows the tool, with the cache's own animations: `human_poh_build` 3676, `human_poh_build_imcando_hammer` 8912, `human_poh_build_dwh` 7049, `_dwh_ornament` 9351 and `_dwh_bh_corrupted` 10046, `human_poh_build_elder_maul` 11127 and `_elder_maul_ornament` 11128. Ours: Statius's shows the plain hammer's 3676, as the cache has none for it; a wielded warhammer or maul shows first, then an Imcando hammer, a plain one, and last a warhammer or maul in the pack.
 - Personal / shared space: 30 / 250, 60 / 500, 90 / 1,000, 120 / 1,500.
 - The shared storage takes the items of cache enum 1666 only. Kindling can't be stored (since December 2023).
-- Raid-only items left in private storage are gone once outside; anything else waits in the mountain's unit, which must be emptied before entering again.
+- Raid-only items left in private storage are gone once outside; anything else waits in the mountain's unit, which must be emptied before entering again. An Ultimate Ironman can store nothing; what an older save has there leaves by Withdraw, not by Bank-all.
 - Interfaces (unverified): private 271 (inventory 583), shared 550 (inventory 582), side panel 551. Withdraw/deposit 1, 5, 10, All, X.
 - The private storage's list (271:6) can be dragged to rearrange it, as the Tackle box's grid can: a drop swaps the two slots, and a drop on an empty slot moves the item to the end. No capture drags one.
 - Ultimate Ironmen can build and upgrade the unit but cannot store anything in it (Wiki); a normal account is unaffected. The refusal's wording isn't in a capture.
@@ -176,7 +192,11 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Stat restore** (Wiki, Mod Ash): each monster's drained stats come back at its own rate.
 
-**Drops** from the raid's monsters are everyone's at once (captures: timeUntilPublic 0). Bosses announce them: "As Tekton is slain by X, his supplies are dropped for all."
+**Immunity** (`Room.immune`, asked through `api.onNpcImmune`): a hit rolled at a boss that can't be hurt just then is a 0, with no damage XP and no points; a hit rolled before that still lands in full. The 0 stays one whatever writes the damage later (`HitDamage.block`: a scythe's later hits, a bounce, a life leech). Recorded for Vasa Nistirio at a crystal (234/00820, 239/930011), the vanguards' shells (234/00843, 234/03285, 235/03389, 239/930011, 239/930012), the Olm's left claw clenching or under its infinity sign (234/00820, 234/03282, 239/930011, 239/930012; the healing hits pay no XP) and Tekton reaching his anvil (234/00820). The same rule covers Vasa preparing his spell, his crystals, Tekton against Ranged, a landed Vespula or vespine soldier against Ranged and Magic, the large Muttadile in the water, a fallen claw, and Guardians against all but a pickaxe's own melee attacks (a spell cast with one worn does nothing; Wiki: "all other sources of damage will not count"); no recording shows those struck. Burns and other status damage are rolled by the same rule (Wiki, Burn: a burn is Ranged damage, and Tekton takes none). No thrall hurts a Guardian (Wiki); for the rest a thrall counts as its style's hit, as the Wiki has it for the crystals and the ranged thrall: a skeletal one does nothing to a crystal or Tekton, a skeletal or ghostly one nothing to a landed Vespula, and none anything to an idle crystal, a shell, the Muttadile in the water, Tekton at his anvil or Vasa as he casts (no recording has a thrall attack one of those). The dragon warhammer's special still lowers a Guardian's Defence (Wiki, Mod Ash). At a crystal Vasa takes no rebounds either (Wiki: recoil works in his combat form), and the clenched claw takes no direct damage.
+
+**Rebounds** (`Room.blocksRebounds`: ring of recoil, Vengeance and other reflections; each still goes off and lands as a 0): none hurt a Guardian, a vanguard in its shell, the large Muttadile in the water or Tekton at his anvil. No recording has one there; they follow the immunity above. The Olm's head takes none until the final stand, although attacks hurt it: six Vengeances land as 0s (234/00820 t7751, t7759, t7815, t7966; 239/930011 t3305; 239/930012 t2597). In the final stand, and on Tekton fighting, they land (ours: no recording has one there, but for a 0 on Tekton as he dies, 239/930011 t1020). They also land on a vanguard out of its shell (239/930012 t1072) and Vasa, his blast's included (236/911325 t8577, 239/930012 t1903: 75% of the blast's hit, the tick after).
+
+**Drops** from the raid's monsters are everyone's at once (captures: timeUntilPublic 0). Bosses announce them: "As Tekton is slain by X, his supplies are dropped for all." A monster felled by a rebound with no raider's own hit from the last 60 seconds on record is nobody's kill: nothing comes from its drop table (Wiki, Ring of recoil: such a kill typically drops no loot) and it isn't announced, but its room is done all the same (`Room.hearUncreditedDeaths`, a tick later). What the room lays down itself, the Ice Demon's and Vespula's supplies, still comes (ours).
 
 **Rooms** share the `Room` base: exit crystals (`blockExit`/`clearExit`), the room's raiders, template objects, and death, before-death and hit hooks dispatched from `Raid.ChambersOfXeric`. Each room's header comment lists what comes from the Wiki and what is unverified. In short:
 
@@ -213,7 +233,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs).
 - Challenge Mode within the Wiki's target time: +5,000 points each, the kit (1/75) and dust (1/400) rolls.
 - Uniques by the Wiki: 1% per 8,676 points, 570,000 a roll, the 2026 weights, the receiver by personal points (left raiders' uniques discarded), olmlet 1/53. Otherwise two different commons scaled by points (a third of herbs as seeds), the ancient tablet, elite clue 1/12; the dark journal if not banked.
-- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
+- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
 - Opening the chest logs its loot once (`loggedAmount`; the Olmlet is left to the pet path). The collection log's one Chambers of Xeric category (struct 507) shows Normal and Challenge Mode completions separately (cache script 2735: varps 2941 and 2048).
 - Captain Rimor's Claim-cape gives the cape for the Challenge Mode count.
 
@@ -252,9 +272,11 @@ Five recordings (820, 843, 3282, 3285, 3389; revisions 234-235, all on event wor
 Recordings 820 (a duo, six anvil visits) and 3389 (solo) show the whole fight.
 
 - Woken, he rises (7474) and walks 2 ticks later as the fire shuts the way in. In reach, the fighting form, his stance and the walk-blocker come on one tick, and he swings 3 ticks later (2 enraged), then every 3. Stab and crush land the tick after the swing, slash two ticks after.
+- Each swing rolls against the raider's defence bonus for its own style (Wiki, [Tekton](https://oldschool.runescape.wiki/w/Tekton): stab, slash and crush), not the best of the three. Which animation is which style is inferred from the animations' names (`tekton_attack_stab` 7482/7493, `tekton_slash` 7483/7494, `tekton_hammer_crush` 7484/7492); no recording measures it.
 - He leaves on his 9th swing the first time and his 16th after each repair; back from the anvil he is enraged until his 6th swing.
 - At the anvil (12-21 ticks) sparks come every 4 ticks, each spot in turn, and he heals every 3 ticks (85 at 8,400 hitpoints), not on the last tick.
-- He wakes on a 4-tick pulse, with a raider within 4 tiles. The first step away comes 2 ticks after his last swing.
+- He wakes on a 4-tick pulse, with a raider within 4 tiles. The first step away comes 2 ticks after his last swing, then a tile a tick to the anvil: hits do not stop him or turn him round, and he walks over raiders in his way.
+- The block under him (30023) comes on the tick he plants himself, with a raider at his edge too (820 t2790). Ours: while a raider stands further in, it waits until they are out, or it would shut them in.
 - Every room's exit crystal shatters with loc anim 7506 and area sounds 1021 and 3821, and is gone 4 ticks later.
 - Defence specials on him follow the Wiki's rules: the first dragon warhammer or elder maul special always lands, and failed ones still drain ([defence-drain-specials.md](defence-drain-specials.md)).
 
@@ -264,7 +286,7 @@ All five recordings have the room (four solo, one duo).
 
 - The tendrils, meat tree and both muttadiles are there from the start; passing the tendrils is a two-tile walk with sound 3728.
 - Submerged, the large one fires projectile 393 every 6 ticks. The small one spits (7421, projectile 1291, sound 385) about every 4 ticks and bites up close.
-- The small one dies and goes 3 ticks later; the large one then crawls out a tile a tick for 5 ticks, turns, and attacks 2 ticks later with spits, magic (7422, projectile 393), bites and slams (7424, sound 163).
+- The small one dies and goes 3 ticks later; the large one then crawls out a tile a tick for 5 ticks, turns (it can be attacked from then on), and attacks 2 ticks later with spits, magic (7422, projectile 393), bites and slams (7424, sound 163).
 - Below half health they eat from the tree: 3 bites on consecutive ticks, 15% of their hitpoints each (35 at 236, 37 at 250), at most three meals. Heals show as hitsplat 6.
 - Chopping the tree rolls every 5 ticks: "You swing your axe...", then "You hack away some of the meat." with a hitsplat on the tree.
 
@@ -272,16 +294,19 @@ All five recordings have the room (four solo, one duo).
 
 Recordings 843, 3285 and 3389.
 
-- Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
-- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that.
+- Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, its three hits landing with the swing, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
+- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later, once all are on their spots; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later) and does not stop the shell's walk.
+- The ranged and magic ones fight from their spots, the melee one walks to its target, and that is longer to walk back from. The Wiki's max hits are 18 (melee) and 22, 27 and 33 in Challenge Mode, before scaling.
 
 ## Vasa Nistirio, from rsprox captures
 
 Recording 820 has a whole fight (five specials), 3282 the end of one.
 
 - Woken: 7408, the fire 4 ticks later, then 7409 and his first special. A special runs from 7409: the teleport 3 ticks later (those beside him stunned, gfx 245), prayers blocked for 13 ticks ("Vasa Nistirio has blocked your use of prayers." and sound 2673 only on trying one), the explosion (7410, eight falling projectiles) at 8 and the blast landing at 12; he lights the next crystal on the first pulse from 12.
-- Walking, he throws a boulder at each raider every 3 ticks (landing 2 ticks later) and stomps twice a tick (sound 3834).
-- At a crystal: 7412 and the healing form on one tick, sound 2885 every 2 ticks, 66-67 ticks, then 7414, the crystal going 2 ticks later. His hitsplat of 1% every 2 ticks shows the siphon; the healing is one lump at the end, and nothing if the crystal falls.
+- Walking, he throws a boulder at each raider every 3 ticks (landing 2 ticks later) and stomps twice a tick (sound 3834). Neither hits nor raiders in his way hold him up.
+- The special moves raiders only to tiles one can walk to from the middle: the room's second version (1) has an open tile shut in by walls. The blast has no cap (3285 t15770: 113 before a Defence cut, at 118 hitpoints), and Vengeance and a ring of recoil answer it (Wiki).
+- The boulders' base isn't known. Ours, 21, is the lowest that gives the 40 seen at 820 t2241.
+- At a crystal: 7412 and the healing form on one tick, sound 2885 every 2 ticks, 66-67 ticks, then 7414, the crystal going 2 ticks later, on the tick of his first step back. His hitsplat of 1% every 2 ticks shows the siphon; the healing is one lump at the end, and nothing if the crystal falls.
 - Dying: 7415; 3 ticks later he and his crystal go, the exit crystals shatter and the fire goes.
 
 ## Vespula, from rsprox captures
@@ -296,11 +321,12 @@ Recordings 820 (a whole fight at the portal), 843 and 3389.
 
 ## Guardians, from rsprox captures
 
-Recordings 820, 3282 and 3389.
+Recordings 820, 3282, 3389, 930011 and 930012.
 
-- Stepping on the far row: both sweep (440, sound 2524); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
-- Melee 1203 (sound 2533); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360).
-- Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all."; with both down the gap opens 3 ticks after.
+- The gap is two tiles deep. Invisible blockers (26209) stand past its far row, on the way on, until both guardians are down.
+- Stepping on the far row: both sweep (440, sound 2524 on the far row beside each); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
+- Melee 1203 (sound 2533) strikes everyone beside the guardian, each by their own prayer (820: 39 of the 41 swings one guardian made with two or more raiders beside it; Strategies: "a cleaving melee attack"); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360). They attack every 4 ticks (the Wiki; 820 has 67 gaps of 4 and 51 of 5) once hit and never leave their place; the rock goes through Protect from Melee.
+- Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all." and the seeds on the far row beside it; with both down the gap opens 3 ticks after.
 
 ## Skeletal Mystics, from rsprox captures
 
@@ -330,7 +356,10 @@ Recording 3389 (solo).
 
 - The orb fizzles at the end of its path (gfx 119, sound 219) and the next comes as it goes a tick later; meeting a crab it takes its colour (sound 3274). At the wrong crystal it bursts as a bolt, on a player as a wave.
 - Lighting a crystal turns it white (29762, sound 1476), gives 400 points, and the dark crystal brightens a step 1-3 ticks later; with all four the crabs go at 4 ticks and the dark crystal shatters at 5 (gfx 1326).
-- Struck crabs keep their colour about 12 ticks; smashing: player 1755, crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
+- Every hitsplat on a crab is a 0 and pays no damage XP (3389, 236/911325, 239/930011, 239/930012). They take no damage from anything (`NPC.setTakesNoDamage`), recoil, Vengeance and League reflects included; those rebounds on a crab are not recorded.
+- A thrall's attack colours a crab like a player's: zombified red, skeletal green, ghostly blue (Wiki, 16 September 2026; no recording has it).
+- Struck crabs keep their colour about 12 ticks; smashing: player 1755 `human_hammer_hit` (3389 tick 3258, revision 235, a Grid Master world: a hammer in the pack and a powered staff in hand), crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
+- What smashes a crab (Wiki): a hammer or Imcando hammer, worn or in the pack, or "any blunt weapon with crush bonuses" in hand. Here that is a weapon of the Wiki's Blunt category with a crush attack bonus above 0, and also whatever the page names (hammers, mauls, the abyssal bludgeon, frying pan, meat tenderiser), as the cursed goblin hammer has no such bonus. An Imcando hammer swings with the cache's `human_hammer_hit_imcando_hammer` 8915, unless another blunt weapon is in hand, which swings with 1755; neither is recorded.
 
 ## Thieving, from rsprox captures
 
@@ -350,7 +379,7 @@ All five recordings (820 a long multi-player fight, 3389 a quick solo one).
 - It rises 7 ticks after the barrier is passed, with "The Great Olm rises with the power of <col=00ff00>acid</col>." (flame ff0000, crystal ff00ff) at once, the rising locs and the parts' dormant NPCs (7551/7552/7550) with them, the rising animations a tick later, the risen ids (7554/7555/7553) at 6 and attacking at 7 (at 10 on later rises). All three powers are used before any repeats.
 - Head projectiles leave 32 cycles in from height 340-360: magic 1339 (sound 3749), ranged 1340 (1784), spheres 1341/1343/1345 landing at 180 cycles (1784), acid 1354, the burn 1349 (585), fire walls 1347 (3750), bombs 1357 (exploding 11 ticks after the throw, gfx 40, sound 1021). Targeted falling crystals come every 2 ticks (projectile 1352, gfx 1353, sound 3821, "The falling crystal shatters into you.").
 - A claw falls (7352 / 7370), its cave 2 ticks later; with the right claw down the left grips (7363). The last claw down: the head falls 4 ticks later, its cave at 6, and it rises across the chamber at 38.
-- Fire walls: 1348s are thrown at once, the blocking loc 26209 comes at 2 ticks and the NPCs at 4. Douse is the fire NPC's real op1 (all 8 captured douses), reach 10: it plays the raider's castable water or ice spell without using runes, and the loc goes a tick later. Using a watering can or water gourd on it, or casting on it, work too (Wiki).
+- Fire walls: 1348s are thrown at once, the blocking loc 26209 comes at 2 ticks and the NPCs at 4. Douse is the fire NPC's real op1 (all 8 captured douses), reach 10: it plays the raider's castable water or ice spell without using runes, with that spell's cast sound for the raider and its impact sound at the flame beside 1876 (3282, 3285, 3389; Water Surge has Water Wave's 213 and 214 here, not its combat 4030 and 4029, 239/930012 tick 3131, a normal world; Humidify adds only its cast sound 3614 beside 1876, 820), and the loc goes a tick later. With nothing to douse with: game message "The magical fire doesn't seem likely to be affected by anything you're carrying." (11 times in 5 recordings, as 227/910501 tick 4552), once a tick however many clicks. More clicks on a doused flame, whose NPC stays 2 ticks, do nothing (227/910534 ticks 5777-5778). Using a watering can or water gourd on it, or casting on it, work too (Wiki).
 - Deep burn: every 8 ticks from landing, draining all five combat stats. A claw's fall: at 3 ticks it becomes marker 7556 with headbar 8, back at 33 if not paired. The clench: 7360 at once, 7361 at 3, 44 ticks.
 - Crystals in a transition: every 2 ticks, one on a raider and one per third of the chamber (two with four or more).
 - The live messages (sphere colours ff3045 / 229628 / 3366ff, swaps, pairing, the clench, Life Siphon, deep burn) are used word for word.
@@ -389,7 +418,7 @@ All five recordings.
 
 **Derived, not from a source** (to check): Vespula grounded 33 ticks; tightrope barrier tile turn; the team-size names between Solo and 24+.
 
-**Known differences:** none remain from the ones listed before this change: the Guardian's Challenge Mode max hit is the Wiki's 33, the chest clears its reward-book varbit as it closes, the Olm's parts rise from their dormant forms, and Lightning's block has its own line.
+**Known differences:** the melee Vanguard swings at a raider under it (3389 t4031, t4035); ours, like any monster here, steps off first. None remain from the ones listed before this change: the Guardian's Challenge Mode max hit is the Wiki's 33 (the Vanguards' 27 and 33), the chest clears its reward-book varbit as it closes, the Olm's parts rise from their dormant forms, and Lightning's block has its own line.
 
 **Not built:** the Timeboard's own cache-style interface; its records, message and Read exist, and Read shows a guessed message-box layout.
 

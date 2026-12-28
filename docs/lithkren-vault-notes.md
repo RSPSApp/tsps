@@ -3,7 +3,8 @@
 Seven old notes lie around the Lithkren Vault (Dragon Slayer II). Each one is found next to a
 loc, reads in the note interface, and all seven combine into the **Lithkren vault notes** book.
 
-Code: `server/plugins/items/LithkrenVaultNotes.plugin.js` (locs, Read, combine), with the note
+Code: `server/plugins/items/LithkrenVaultNotes.plugin.js` (locs, combine) on
+`server/plugins/items/OldNotes.js`, shared with [Mount Karuulm's notes](karuulm-notes.md), with the note
 texts in `server/plugins/items/data/lithkren-vault-notes.json`. The book's Read is a
 `ReadingBooks` entry (`server/plugins/items/data/reading-books.json`).
 Tests: `server/tests/lithkren-vault-notes.test.cjs`.

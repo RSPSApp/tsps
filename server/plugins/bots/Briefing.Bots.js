@@ -10,8 +10,9 @@
 //   PvP and minigames:   instance (its own; a client draws only its own instance's players)
 // Everything a client shows (who attacks whom, prayers, health bars, deaths, the world's type) a script notices itself.
 
-const { planView, handleOf } = require("../player-sdk/Handles.PlayerSdk");
-const { PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
+const { planView } = require("../player-sdk/plan/Handles.PlayerSdk");
+const { ClientQueries } = require("../player-sdk/runtime/Queries.PlayerSdk");
+const { PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 
 /**
  * Every briefing field, with the reason no client could see it. **A field is added only with a reason**
@@ -30,11 +31,11 @@ const lower = (name) => String(name ?? "").toLowerCase();
 /** Builds one bot's briefing from the server's whole picture: only what its script needs. */
 function briefingFor(entry, entries) {
   const view = planView();
-  const self = handleOf(entry.player);
+  const self = ClientQueries.handleOf(entry.player);
   const brief = {
     bots: entries.map((each) => lower(each.username)),
   };
-  if (entry.script.pvpEngine === true) brief.instance = view.instance(self) ?? null;
+  brief.instance = view.instance(self) ?? null;
   return brief;
 }
 

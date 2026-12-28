@@ -1,4 +1,10 @@
-/** Wiki Surok encounter; warriors and elemental spell targets use the live cache models. */
+/**
+ * Wiki Surok encounter; warriors and elemental spell targets use the live cache models.
+ * Its texts as rsprox_transcripts/226/1698.txt has them: no game message at the start, on Surok's fall, on a bind or an
+ * alchemised explosive (ticks 5450-6300); the explosive going off is "The explosion rattles every corner of the room!"
+ * (tick 5904); each warrior shouts two ticks after it appears (spawned 5838 and 5978, shouts 5840 and 5980), and the
+ * Strong Warrior again when first weakened (5986).
+ */
 module.exports=function registerSurok({api,stage,advance,held,give,play}){
  const {PrivateArea,Boundary,Location,HitDamage,HitMask,Animation,CombatFactory,CombatType,CombatSpells,Item,ItemOnGroundManager,Projectile}=api.core;
  const GUARD=13566,LADDER=53370,LADDER_TOP=53371,SUROK=13482,SQUALL=13565,REVEALED=13549,FALLEN=13551;
@@ -12,7 +18,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
  const fights=new WeakMap(),targets=new WeakMap(),climbing=new WeakSet();
  const loc=(x,y,z=2)=>new Location(x,y,z),dressed=p=>ROBES.every(id=>p.getEquipment().contains(id));
  const spell=p=>p.getCombat().getSelectedSpell()??p.getCombat().getCastSpell();
- const damage=(p,n)=>p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED)]);
+ const damage=(p,n)=>p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED).markAttack()]);
  const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
  function remove(f,n){if(n){targets.delete(n);f.enemies.delete(n);api.removeNpc(n);}}
  function spawn(f,id,x,y,hp){
@@ -21,12 +27,15 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
   n.setScriptedMovement(true);n.getMovementQueue().setBlockMovement(true);f.enter(n);f.enemies.add(n);return n;
  }
  class SurokArea extends PrivateArea{
-  constructor(player){super([new Boundary(4126,4152,4840,4861,2)]);this.player=player;this.enemies=new Set();this.ticks=0;this.attacks=0;this.specialAt=random(7,8);this.nextAttack=5;this.specials=0;this.started=false;this.incoming=[];}
+  constructor(player){super([new Boundary(4126,4152,4840,4861,2)]);this.player=player;this.enemies=new Set();this.ticks=0;this.attacks=0;this.specialAt=random(7,8);this.nextAttack=5;this.specials=0;this.started=false;this.incoming=[];this.shouts=[];}
   isMulti(){return true;}
   canAttack(a,b){return a===this.player&&this.enemies.has(b)&&b!==this.fallen&&b!==this.intro?null:false;}
   process(m){
    if(m!==this.player)return;this.ticks++;
    const due=this.incoming.filter(d=>d.at<=this.ticks);this.incoming=this.incoming.filter(d=>d.at>this.ticks);for(const d of due)damage(this.player,d.n);
+   // A warrior removed or killed before its shout says nothing.
+   const shouts=this.shouts.filter(s=>s.at<=this.ticks);this.shouts=this.shouts.filter(s=>s.at>this.ticks);
+   for(const s of shouts)if(this.enemies.has(s.n)&&s.n.getHitpoints()>0)s.n.forceChat(s.text);
    for(const n of this.enemies)n.getCombat().getLastAttack().reset();
    if(this.explosive&&this.ticks>=this.explosive.expires){explode(this);}
    for(const n of [...this.enemies]){
@@ -49,17 +58,18 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
    land(this,Projectile.ticksToLand(Projectile.arrivalCycles(b,p,Projectile.LEGACY_MAGIC_END_BASE)),p.getPrayerActive()[api.core.PrayerHandler.PROTECT_FROM_MAGIC]?random(0,10):random(0,42));
    if(++this.attacks>=this.specialAt){this.attacks=0;this.specialAt=random(7,8);special(this);}
   }
-  postLeave(m,logout){if(m===this.player){for(const n of [...this.enemies])remove(this,n);clearExplosive(this);this.incoming=[];fights.delete(m);if(logout)m.moveTo(loc(4142,4854,1));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){for(const n of [...this.enemies])remove(this,n);clearExplosive(this);this.incoming=[];this.shouts=[];fights.delete(m);if(logout)m.moveTo(loc(4142,4854,1));}super.postLeave(m,logout);}
  }
  // Damage queued now shows next tick; `ticks` out, it waits in the area until the tick before.
  // Surok's defeat and leaving the area drop what is still in flight.
  function land(f,ticks,n){if(ticks<=1)damage(f.player,n);else f.incoming.push({at:f.ticks+ticks-1,n});}
  function clearExplosive(f){if(!f.explosive)return;if(f.explosive.ground)ItemOnGroundManager.deregister(f.explosive.ground);f.player.getInventory().deleteNumber(LIT_EXPLOSIVE,1);f.explosive=null;}
- function explode(f){clearExplosive(f);damage(f.player,random(45,55));f.player.sendMessage('The lit explosive detonates!');}
+ function explode(f){clearExplosive(f);damage(f.player,random(45,55));f.player.sendMessage('The explosion rattles every corner of the room!');}
  function special(f){
   const b=f.boss,l=b.getLocation(),kind=f.specials++%3;
   if(kind===0){
    const id=random(0,1)?STRONG:AGILE,n=spawn(f,id,l.getX()-2,l.getY(),30);targets.set(n,{weak:false,surge:false,boundUntil:0});b.forceChat('Fighting you is beneath me!');
+   f.shouts.push({at:f.ticks+2,n,text:id===STRONG?'My strength is yours, master!':'My nimbleness is yours, master!'});
   }else if(kind===1){
    clearExplosive(f);const position=f.player.getLocation().transform(2,0);f.explosive={expires:f.ticks+20,grabbed:false,position};
    f.explosive.ground=ItemOnGroundManager.registerLocation(f.player,new Item(LIT_EXPLOSIVE,1),position);b.forceChat('Magicus ignitus!');
@@ -70,7 +80,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
    b.forceChat('Witness true sorcery!');
   }
  }
- function start(f){if(f.started)return;remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;f.player.sendMessage('Surok protects from melee and missiles. Counter his spells using standard magic.');}
+ function start(f){if(f.started)return;remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;}
  function climb({player:p,objectId,definition}){
   const id=definition?.id??objectId;
   if(id===LADDER_TOP&&fights.has(p)){p.moveTo(loc(4142,4854,1));return true;}
@@ -113,16 +123,16 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
   if(e.target===f.boss&&BLOOD.includes(e.spell))e.allowed=false;
   const t=targets.get(e.target);if(!t||t.surge)return;
   const strong=e.target.getId()===STRONG,correct=(strong?WEAKEN:BIND).includes(e.spell);
-  if(correct){t.weak=true;t.boundUntil=f.ticks+(strong?0:20);e.attacker.sendMessage(strong?'The Strong Warrior is weakened.':'The Agile Warrior is bound.');}
+  if(correct){if(strong&&!t.weak)e.target.forceChat('My strength... It leaves me!');t.weak=true;t.boundUntil=f.ticks+(strong?0:20);}
  }
  function hitRoll(e){const t=targets.get(e.target),s=spell(e.attacker);if(t&&((e.target.getId()===STRONG?WEAKEN:BIND).includes(s)||t.surge&&ELEMENTS.some(list=>list.includes(s))))e.forceAccurate=true;}
- function pickup(e){const f=fights.get(e.player);if(!f?.explosive||e.groundItemId!==LIT_EXPLOSIVE||e.groundItem!==f.explosive.ground)return false;e.handled=true;explode(f);return true;}
+ function pickup(e){const f=fights.get(e.player);if(e.source==='telegrab'||!f?.explosive||e.groundItemId!==LIT_EXPLOSIVE||e.groundItem!==f.explosive.ground)return false;e.handled=true;explode(f);return true;}
  function telegrab({player,itemId,position}){const f=fights.get(player);if(itemId===LIT_EXPLOSIVE&&f?.explosive&&f.explosive.position.equals(position)){f.explosive.grabbed=true;f.explosive.ground=null;}}
  function alchemy(e){const f=fights.get(e.player);if(e.itemId===LIT_EXPLOSIVE&&f?.explosive?.grabbed){e.allowed=true;e.coins=0;e.confirm=false;e.keepItem=false;e.recast=false;}}
- function alchemised({player,itemId}){const f=fights.get(player);if(itemId===LIT_EXPLOSIVE&&f?.explosive?.grabbed){f.explosive=null;player.sendMessage('The lit explosive is safely neutralised.');}}
+ function alchemised({player,itemId}){const f=fights.get(player);if(itemId===LIT_EXPLOSIVE&&f?.explosive?.grabbed){f.explosive=null;}}
  function death({npc}){
   const p=npc.getOwner(),f=p&&fights.get(p);if(!f)return;
-  if(npc===f.boss){for(const n of [...f.enemies])remove(f,n);clearExplosive(f);f.incoming=[];f.boss=null;f.started=false;advance(p,597);f.fallen=spawn(f,FALLEN,4145,4850,1);f.fallen.forceChat('Ugh!');p.sendMessage('Surok collapses. Plant the teleorb on him.');}
+  if(npc===f.boss){for(const n of [...f.enemies])remove(f,n);clearExplosive(f);f.incoming=[];f.boss=null;f.started=false;advance(p,597);f.fallen=spawn(f,FALLEN,4145,4850,1);f.fallen.forceChat('Ugh!');}
   else if(targets.has(npc))remove(f,npc);
  }
  function plant(e){
@@ -132,7 +142,11 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
   p.getInventory().deleteNumber(TELEORB,1);advance(p,610);remove(f,f.fallen);p.moveTo(loc(4142,4854,1));p.sendMessage('You plant the teleorb on Surok. Return to the alliance at Falador.');return true;
  }
  function use(e){if(e.itemId===TELEORB&&plant(e))e.handled=true;}
- function login({player}){const l=player.getLocation();if(l.getZ()===2&&l.getX()>=4126&&l.getX()<=4152&&l.getY()>=4840&&l.getY()<=4861)player.moveTo(loc(4142,4854,1));}
+ function login({player}){const l=player.getLocation();if(l.getZ()===2&&l.getX()>=4126&&l.getX()<=4152&&l.getY()>=4840&&l.getY()<=4861){
+  // The fight is over with the server that ran it, and its explosive with it.
+  player.getInventory().deleteNumber(LIT_EXPLOSIVE,player.getInventory().getAmount(LIT_EXPLOSIVE));
+  player.moveTo(loc(4142,4854,1));
+ }}
  function claimLadder(e){if(climb(e))e.handled=true;}
  api.onCustomEvent('ladders:climb',claimLadder);
  api.onObjectInteraction('Ladder',{'Climb-up':climb,'Climb-down':climb});

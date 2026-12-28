@@ -28,39 +28,43 @@
  * and /Transcript:Grim_Tales), plus the cache dumps for ids and placements.
  *
  * Gaps / approximations:
- * - the cache map has no placement for the beard (24767); the plugin registers it, and the music
- *   stand, at their wiki tiles on first login. The pendant is the cache map's own multiloc 24886
+ * - the beard is the cache map's own multilocs 24776 (foot) and 24774 (the window Rupert leans out
+ *   of), shown by varbit 3710; the plugin registers only the music stand, on first login. The pendant is the cache map's own multiloc 24886
  *   (varbit 3721: Pendant 24780 / Rock 24781), answered by its shown child;
  * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
  *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
- *   sees their own. Climbing down lands beside it, on a tile inferred from the map;
- * - the piano has no cache interface: Play opens a two-step chatbox prompt
- *   (right-hand keys, then left-hand keys) instead of the piano interface;
+ *   sees their own. The climbs and Glod's fight are in Glod.GrimTales.js;
+ * - the piano is the cache's interface 535 (grim_piano), played as rsprox 3246
+ *   (rev 233, a finished account) ticks 3263-4982 plays it: Play resets grim_pianotrack and
+ *   silences the music (song 147), every key always answers "Play a(n) <note>" with its synth
+ *   sound, a wrong note resets the track, the Demo button plays its melody over song 147, and
+ *   its X says "You decide to leave the piano alone." with jingle 266 before the area's song
+ *   comes back. The right tune leaves the track at 10, and on the pendant task opens the
+ *   compartment. Ours: finishing the tune shows the compartment layers the way that capture
+ *   shows them on opening; any other close restores the music without the line;
  * - the music sheet is given silently (the transcript page has no line for
  *   searching the music stand);
  * - Grimgnash's lash-out drains 20% of current hitpoints (wiki) but is floored
  *   at 1 hitpoint so the chat cannot kill;
- * - drinking shrink-me-quick near the witch's house teleports straight into the
- *   mouse-hole map (no shrink timer); the mouse-hole exits teleport back to the
- *   witch's house cellar;
+ * - drinking shrink-me-quick, the way into the mouse hole, is in Shrinking.GrimTales.js, which says what no
+ *   recording shows. The mouse-hole exits teleport back to the witch's house cellar;
  * - the tower door and the trapdoor are shown locked for the whole quest (the
  *   princess cut-scene is flavour); the crumbling wall's Thieving and the
  *   beard's Agility checks use current (boostable) levels;
  * - start requirements (Witch's House and the five skills) are checked in the
  *   transcript's requirement condition;
- * - quest-scoped transcript replays all use one chathead (the transcript runner
- *   flattens multi-speaker pages), so a few cut-scene lines show the wrong head;
  * - Miazrqa's pendant menu "jump above"/"previous" jumps re-enter the branch they
  *   are in, so stage 3's variant is preprocessed (fixPendantSteps) to keep the
  *   "I need a key for the house." branch reachable;
- * - the finishing-up page's "Quest complete!" action sits after an end marker and
- *   never plays, so completion is driven by Sylas's last epilogue line.
+ * - the import sends the right answer to Grimgnash into the next answer's attack, so his
+ *   first conversation is preprocessed too (joinBedtimeStory).
  */
 module.exports = function registerGrimTalesQuest(api) {
   const {
+    Animation,
+    CountdownTask,
     Equipment,
     GameObject,
-    Item,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -68,9 +72,11 @@ module.exports = function registerGrimTalesQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     Skill,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
+  const { taken } = require("../../world/Landing");
 
   const PAGE = "Grim Tales";
 
@@ -126,7 +132,7 @@ module.exports = function registerGrimTalesQuest(api) {
     headFound: 3716,
     pianoTrack: 3697,
     pianoUsed: 3698,
-    rupertTowerVisible: 3711,
+    beardClimb: 3710,
     featherGiven: 3719,
     pendantHeld: 3721,
   };
@@ -160,6 +166,7 @@ module.exports = function registerGrimTalesQuest(api) {
     [ItemIdentifiers.WATERING_CAN_2_, ItemIdentifiers.WATERING_CAN_1_],
     [ItemIdentifiers.WATERING_CAN_1_, ItemIdentifiers.WATERING_CAN],
   ]);
+  const GRICOLLERS_CAN_ITEM_ID = ItemIdentifiers.GRICOLLERS_CAN; // 13353, its water is Farming's to keep
 
   // Objects (ObjectIdentifiers.ts).
   const TOWER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_500; // 24759
@@ -168,7 +175,8 @@ module.exports = function registerGrimTalesQuest(api) {
     ObjectIdentifiers.CRUMBLING_WALL_5, // 24880
   ]);
   const DRAIN_PIPE_OBJECT_ID = ObjectIdentifiers.DRAIN_PIPE; // 24723
-  const BEARD_OBJECT_ID = ObjectIdentifiers.BEARD; // 24767
+  const BEARD_OBJECT_ID = ObjectIdentifiers.BEARD; // 24767, shown by the multiloc 24776 at the tower's foot
+  const TOWER_WINDOW_OBJECT_ID = 24774; // multiloc at 2968,3467,2: Window, or Rupert (Talk-to, Climb-down)
   const TOWER_TRAPDOOR_OBJECT_ID = ObjectIdentifiers.TRAPDOOR_63; // 15523
   const FEATHERS_OBJECT_ID = ObjectIdentifiers.FEATHERS; // 24841
   const MOUND_SIGNPOST_OBJECT_ID = ObjectIdentifiers.SIGNPOST_28; // 15522, by the earth mound
@@ -186,42 +194,84 @@ module.exports = function registerGrimTalesQuest(api) {
   const GRATE_OBJECT_ID = ObjectIdentifiers.GRATE; // 24802
   const NAILS_UP_OBJECT_ID = ObjectIdentifiers.NAILS; // 24795
   const NAILS_DOWN_OBJECT_ID = ObjectIdentifiers.NAILS_2; // 24796
-  const WITCH_HOUSE_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_102; // 2861
   const BEANSTALK_OBJECT_IDS = new Set([BEANSTALK_OBJECT_ID, SHRUNK_BEANSTALK_OBJECT_ID]);
   const PIANO_OBJECT_IDS = new Set([PIANO_OBJECT_ID, PIANO_OPEN_OBJECT_ID]);
 
   // World tiles (wiki pins; the mound/beanstalk objects come from the cache map
   // signpost and the "Earth Mound" page: x=2921 y=3424 pin, 3x3 object).
   const EARTH_MOUND_TILE = { x: 2921, y: 3424, z: 0 }; // multiloc 24884, 3x3
-  const BEANSTALK_FOOT_TILE = { x: 2921, y: 3423, z: 0 };
-  const BEARD_GROUND_TILE = { x: 2966, y: 3464, z: 0 };
-  const BEARD_TOP_TILE = { x: 2966, y: 3468, z: 2 };
-  const TOWER_TOP_TILE = { x: 2968, y: 3468, z: 2 };
+  const BEARD_GROUND_TILE = { x: 2968, y: 3464, z: 0 };
+  const TOWER_TOP_TILE = { x: 2969, y: 3467, z: 2 };
+  const TOWER_TOP_AREA = { minX: 2965, maxX: 2971, minY: 3466, maxY: 3472 };
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
-  const MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
+  /**
+   * In front of the mouse hole (24799 at 2275,5528), as live (rsprox.com fa746e61c0834004a78ca44d04ed3a17, revision 243, normal
+   * world 512, tick 11053); the tiles beside the hole are solid.
+   */
+  const MOUSE_HOLE_ENTRY_TILE = { x: 2276, y: 5528, z: 0 };
+  /** Where the potion used to put the player, inside the wall: someone who logged out there is still on it. */
+  const OLD_MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
+  /** The mouse hole's map square, with its floors above. */
+  const MOUSE_HOLE = { minX: 2240, maxX: 2303, minY: 5504, maxY: 5567 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
-  const GLOD_TILE = { x: 2148, y: 5528, z: 3 };
 
-  const MOUSE_HOLE_AREA = { minX: 2895, maxX: 2915, minY: 3455, maxY: 3480 };
-  const CELLAR_AREA = { minX: 2890, maxX: 2940, minY: 9855, maxY: 9885 };
+  /** The room with the mouse hole in the witch's house, on the ground floor: its six tiles between its two doors. */
+  const MOUSE_HOLE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467, levels: [0] };
+  const AURA_MESSAGE_ID = "L8_Hq5"; // "You sense a strange magical aura around you as you enter this room."
 
-  // Piano: the wiki tune is E F E D C (right hand), then A E G A (left hand).
+  // Piano (interface 535, grim_piano): the wiki tune is E F E D C (right hand), then A E G A
+  // (left hand). Components 68-81 are the keys (lower C..B then upper C..B), 82 the Demo
+  // button, 84 Open compartment and 86 Search compartment. Every press is in rsprox 3246
+  // (rev 233) ticks 3263-4014: "Play a(n) <note>" and that key's synth sound, grim_pianotrack
+  // counting the tune and a wrong note putting it back to 0; the finished account there logs
+  // in with the track at 10 and the compartment open.
   const PIANO_TUNE = ["upper-e", "upper-f", "upper-e", "upper-d", "upper-c", "a", "e", "g", "a"];
   const PIANO_INTERFACE_ID = 535;
+  const pianoKey = (child, note, message, sound) => [(PIANO_INTERFACE_ID << 16) | child, { note, message, sound }];
   const PIANO_BUTTON_NOTES = new Map([
-    [(PIANO_INTERFACE_ID << 16) | 77, "upper-e"],
-    [(PIANO_INTERFACE_ID << 16) | 78, "upper-f"],
-    [(PIANO_INTERFACE_ID << 16) | 76, "upper-d"],
-    [(PIANO_INTERFACE_ID << 16) | 75, "upper-c"],
-    [(PIANO_INTERFACE_ID << 16) | 73, "a"],
-    [(PIANO_INTERFACE_ID << 16) | 70, "e"],
-    [(PIANO_INTERFACE_ID << 16) | 72, "g"],
+    pianoKey(68, "c", "Play a C", 3696),
+    pianoKey(69, "d", "Play a D", 3698),
+    pianoKey(70, "e", "Play an E", 3700),
+    pianoKey(71, "f", "Play an F", 3702),
+    pianoKey(72, "g", "Play a G", 3704),
+    pianoKey(73, "a", "Play an A", 3692),
+    pianoKey(74, "b", "Play a B", 3694),
+    pianoKey(75, "upper-c", "Play an Upper C", 3697),
+    pianoKey(76, "upper-d", "Play an Upper D", 3699),
+    pianoKey(77, "upper-e", "Play an Upper E", 3701),
+    pianoKey(78, "upper-f", "Play an Upper F", 3703),
+    pianoKey(79, "upper-g", "Play an Upper G", 3705),
+    pianoKey(80, "upper-a", "Play an Upper A", 3693),
+    pianoKey(81, "upper-b", "Play an Upper B", 3695),
   ]);
+  const PIANO_DEMO_BUTTON = (PIANO_INTERFACE_ID << 16) | 82;
+  const PIANO_OPEN_BUTTON = (PIANO_INTERFACE_ID << 16) | 84;
+  const PIANO_SEARCH_BUTTON = (PIANO_INTERFACE_ID << 16) | 86;
+  const PIANO_OPEN_LAYER = (PIANO_INTERFACE_ID << 16) | 2;
+  const PIANO_OPEN_COMPARTMENT_LAYER = (PIANO_INTERFACE_ID << 16) | 83;
+  const PIANO_SEARCH_LAYER = (PIANO_INTERFACE_ID << 16) | 85;
+  const PIANO_TRACK_DONE = 10;
   const PIANO_PROGRESS_ATTRIBUTE = "grim-tales:piano-progress";
-  const PIANO_NOTE_MESSAGES = ["ZNc_gU", "J4H8Je", "p6_WrQ", "YyCouY", "-KzTuA", "oItvCU", "DOh0JW", "_Xs4C4", "4kmCmc"];
   const PIANO_OPEN_MESSAGE_ID = "j_cFAe";
+  const PIANO_PLAY_MESSAGE = "You decide to play on the piano."; // rsprox 3246 tick 3263
+  const PIANO_DEMO_MESSAGE = "The piano plays a nice melody..."; // rsprox 3246 tick 3921
+  const PIANO_DEMO_JINGLE_ID = 262; // the Demo button's 32,000 ms midi_jingle (rsprox 3246 tick 3921)
+  const PIANO_CLOSE_JINGLE_ID = 266; // the 1,000 ms "silence" jingle of leaving the piano (rsprox 3246 tick 4982)
+  const PIANO_LEAVE_MESSAGE = "You decide to leave the piano alone."; // rsprox 3246 tick 4982
+  const PIANO_CLOSE_BUTTON = (PIANO_INTERFACE_ID << 16) | 66;
+  /** The area track playing before the piano silenced it, to start again when the piano closes. */
+  const pianoSavedTracks = new WeakMap();
+  /** Who closed the piano with its own X (535:66), which alone sends the leaving line and jingle. */
+  const pianoClosedByButton = new WeakSet();
+  // rsprox 3246 tick 3263: the area's song, then 147 fading out at 50, and the window's "Now playing" blanked.
+  const PIANO_SILENCE_FADES = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
+  const SONG_NO_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+  const PIANO_SPACE_MESSAGE = "You need more inventory space to search the piano.";
+  // The found-piano copies, rsprox 3246 tick 4008 (the transcript's first search merges these).
+  const PIANO_RECIPE_LINE = "You find another copy of the Shrinking Potion Recipe sealed in a small part of the piano.";
+  const PIANO_TODOLIST_LINE = "There is another copy of the Witch's To-Do List attached to the back of the panel door.";
 
   const BITS_ATTRIBUTE = "quest.grim_tales.bits";
   const RUPERT_HELMET_GIVEN_ATTRIBUTE = "grim-tales:rupert-helmet-given";
@@ -233,6 +283,9 @@ module.exports = function registerGrimTalesQuest(api) {
   const BIT_PIANO_OPEN = 1 << 5;
   const BIT_PIANO_SEARCHED = 1 << 6;
 
+  const GOBLIN_VARIANT = "the-final-battle-speaking-to-sylas-after-defeating-glod";
+  const GREETING_OPTION = "I heard you were a great and mighty Griffin!";
+  const STORY_VARIANT = "obtaining-grimgnash-s-feather-putting-grimgnash-to-sleep";
   // The Grimgnash story's "fast asleep" endings (message step ids).
   const GRIFFIN_SLEEP_STEP_IDS = new Set(["iJPYA9", "S259BU", "0aew0m", "aXvQHi"]);
   // The wrong-story lash-outs (action step ids).
@@ -245,7 +298,17 @@ module.exports = function registerGrimTalesQuest(api) {
   let worldInstalled = false;
   let messageIndex = null;
   const installedObjects = [];
-  const glodByPlayer = new WeakMap();
+  /** Glod is fought until his goblin is owned: once lost, it is won again from him (Wiki, Golden goblin). */
+  const glod = require("./Glod.GrimTales")(api, {
+    fights: (player) => quest.getStage(player) === STAGE_BEANSTALK_GROWN
+      || (quest.getStage(player) === STAGE_GOBLIN_OBTAINED && !api.core.Bank.owns(player, GOLDEN_GOBLIN_ITEM_ID)),
+  });
+  const shrinking = require("./Shrinking.GrimTales")(api, {
+    potion: SHRINK_ME_QUICK_ITEM_ID,
+    vial: ItemIdentifiers.VIAL,
+    hole: [MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z],
+    inHole: (location) => within(location, MOUSE_HOLE),
+  });
 
   // ---------------------------------------------------------------------------
   // Small helpers
@@ -269,7 +332,7 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function pianoProgress(player) {
-    return Math.max(0, Math.min(PIANO_TUNE.length, Number(player.getAttribute(PIANO_PROGRESS_ATTRIBUTE)) || 0));
+    return Math.max(0, Math.min(PIANO_TRACK_DONE, Number(player.getAttribute(PIANO_PROGRESS_ATTRIBUTE)) || 0));
   }
 
   function questHelperStageValue(stage, player) {
@@ -281,6 +344,19 @@ module.exports = function registerGrimTalesQuest(api) {
     if (stage === STAGE_RUPERT_FREED && player?.getAttribute(RUPERT_HELMET_GIVEN_ATTRIBUTE)) return 19;
     if (stage >= STAGE_STARTED) return 10;
     return 0;
+  }
+
+  /**
+   * grim_beard_climb (3710): 1 once Rupert has spoken through the pipe, 2 with the beard down, 3 once
+   * met at the window, 4 when he is free and the beard is gone (rsprox_transcripts/243/972856.txt).
+   * Someone who is still up there keeps 3, or the window would have no way down.
+   */
+  function beardClimbValue(player, stage) {
+    const upstairs = player.getLocation().getZ() === TOWER_TOP_TILE.z && nearArea(player, TOWER_TOP_AREA);
+    if (stage >= STAGE_RUPERT_FREED) return upstairs ? 3 : 4;
+    if (stage >= STAGE_RUPERT_MET) return 3;
+    if (hasBit(player, BIT_BEARD_DOWN)) return 2;
+    return Number(hasBit(player, BIT_RUPERT_SPOKEN));
   }
 
   function syncQuestHelperState(player) {
@@ -310,7 +386,7 @@ module.exports = function registerGrimTalesQuest(api) {
       .sendVarbit(QH_VARBITS.headFound, Number(hasBit(player, BIT_PIANO_SEARCHED)))
       .sendVarbit(QH_VARBITS.pianoTrack, pianoProgress(player))
       .sendVarbit(QH_VARBITS.pianoUsed, Number(hasBit(player, BIT_PIANO_OPEN)))
-      .sendVarbit(QH_VARBITS.rupertTowerVisible, Number(hasBit(player, BIT_BEARD_DOWN)))
+      .sendVarbit(QH_VARBITS.beardClimb, beardClimbValue(player, stage))
       .sendVarbit(QH_VARBITS.featherGiven, Number(stage >= STAGE_FEATHER_GIVEN))
       // Stays 1 after the hand-in: finished accounts log in with grim_have_pendant = 1
       // (rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0, normal worlds).
@@ -377,8 +453,13 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   /** Uses one watering-can dose; false when no can carries water. */
-  function useWateringCan(player) {
+  function useWateringCan(player, itemId, itemSlot) {
     const inventory = player.getInventory();
+    if (itemId === GRICOLLERS_CAN_ITEM_ID) {
+      const pour = { player, slot: itemSlot, used: false };
+      api.emitCustomEvent("farming:use-water", pour);
+      return pour.used;
+    }
     for (const [canId, nextId] of WATERING_CAN_DOSES) {
       if (held(player, canId)) {
         inventory.deleteNumber(canId, 1);
@@ -401,14 +482,17 @@ module.exports = function registerGrimTalesQuest(api) {
     player.moveTo(destination);
   }
 
-  function nearArea(player, area) {
-    const position = player.getLocation();
+  function within(position, area) {
     return (
       position.getX() >= area.minX &&
       position.getX() <= area.maxX &&
       position.getY() >= area.minY &&
       position.getY() <= area.maxY
     );
+  }
+
+  function nearArea(player, area) {
+    return within(player.getLocation(), area);
   }
 
   // ---------------------------------------------------------------------------
@@ -434,39 +518,11 @@ module.exports = function registerGrimTalesQuest(api) {
   function installWorld() {
     if (worldInstalled) return;
     worldInstalled = true;
-    registerQuestObject(BEARD_OBJECT_ID, BEARD_GROUND_TILE);
-    registerQuestObject(BEARD_OBJECT_ID, BEARD_TOP_TILE);
     // The cache piano transforms per player from varbit 3698; do not register
     // a shared replacement object when one player solves the tune.
     registerQuestObject(MUSIC_STAND_OBJECT_ID, MUSIC_STAND_TILE);
     // Grimgnash is already a cache spawn (6274, transformed to 5119 by grim_griffin_asleep).
     // Spawning 5119 here produced a second griffin at a different tile.
-  }
-
-  function ensureGlod(player) {
-    if (glodByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: GLOD_NPC_ID,
-      x: GLOD_TILE.x,
-      y: GLOD_TILE.y,
-      z: GLOD_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) glodByPlayer.set(player, npc);
-  }
-
-  function removeGlod(player) {
-    const npc = glodByPlayer.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    glodByPlayer.delete(player);
-  }
-
-  function syncNpcs(player) {
-    if (quest.getStage(player) === STAGE_BEANSTALK_GROWN) ensureGlod(player);
-    else removeGlod(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -499,7 +555,7 @@ module.exports = function registerGrimTalesQuest(api) {
     if (stage <= STAGE_BEAN_PLANTED) return "getting-sylas-magic-bean-asking-sylas-about-the-bean-again";
     if (stage === STAGE_BEANSTALK_GROWN || stage === STAGE_GOBLIN_OBTAINED) {
       if (stage === STAGE_GOBLIN_OBTAINED && held(player, GOLDEN_GOBLIN_ITEM_ID)) {
-        return "the-final-battle-speaking-to-sylas-after-defeating-glod";
+        return GOBLIN_VARIANT;
       }
       return "the-final-battle-talking-to-sylas-after-growing-the-beanstalk";
     }
@@ -510,6 +566,25 @@ module.exports = function registerGrimTalesQuest(api) {
         : "finishing-the-quest-finishing-up";
     }
     return null;
+  }
+
+  /**
+   * "Excellent work, Player!": the one line on this page that kept the RuneScape Wiki's stand-in for the player's
+   * name, which the others write as "[player name]".
+   */
+  function namePlayer(steps) {
+    return steps.map((step) => (step.speaker === "Sylas" && step.text?.startsWith("Excellent work, Player!")
+      ? { ...step, text: step.text.replace("Player", "[player name]") }
+      : step));
+  }
+
+  /** The goblin's hand-in uses the player's name; every other talk keeps the page-context path. */
+  function talkToSylas(event) {
+    const { player, npc, npcId } = event;
+    if (npcId !== SYLAS_NPC_ID || sylasVariant(player, quest.getStage(player)) !== GOBLIN_VARIANT) return false;
+    event.handled = true;
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: GOBLIN_VARIANT, select: namePlayer });
+    return true;
   }
 
   function selectBeanReceiptSteps(steps) {
@@ -607,8 +682,8 @@ module.exports = function registerGrimTalesQuest(api) {
     if (hasBit(player, BIT_GRIFFIN_ASLEEP)) return "obtaining-grimgnash-s-feather-trying-to-talk-to-grimgnash-after-he-s-asleep";
     if (stage >= STAGE_STARTED && stage < STAGE_COMPLETE) {
       return hasBit(player, BIT_STORY_INTRO)
-        ? "obtaining-grimgnash-s-feather-putting-grimgnash-to-sleep"
-        : "obtaining-grimgnash-s-feather-initial-conversation-with-grimgnash";
+        ? STORY_VARIANT
+        : { variant: "obtaining-grimgnash-s-feather-initial-conversation-with-grimgnash", select: joinBedtimeStory };
     }
     return { page: "Grimgnash", variant: "before-grim-tales" };
   }
@@ -623,13 +698,29 @@ module.exports = function registerGrimTalesQuest(api) {
     return null;
   }
 
+  /**
+   * The transcript's "below" after GREETING_OPTION is the bedtime story, but the import points that jump at the menu's
+   * next option, where he attacks. The RuneScape Wiki's transcript prints the reply in place: his "Hmm. When Grimgnash
+   * little grifflet", then the story as told on a later visit.
+   */
+  function joinBedtimeStory(steps) {
+    const story = loadTranscripts(api)?.[PAGE]?.variants?.[STORY_VARIANT] ?? [];
+    const from = story.findIndex((step) => step.speaker === "Grimgnash" && step.text?.startsWith("Hmm. When Grimgnash little grifflet"));
+    if (from < 0) return steps;
+    const joined = (option) => {
+      const jump = option.text === GREETING_OPTION ? option.steps.findIndex((step) => step.type === "jump") : -1;
+      return jump < 0 ? option : { ...option, steps: [...option.steps.slice(0, jump), ...story.slice(from)] };
+    };
+    return steps.map((step) => (step.type === "choice" ? { ...step, options: step.options.map(joined) } : step));
+  }
+
   /** Grimgnash's cache option is "Talk-To" (capital T), so he has no generic Talk-to. */
   function talkToGrimgnash(event) {
     const { player } = event;
     const choice = grimgnashVariant(player, quest.getStage(player));
     const variant = typeof choice === "string" ? choice : choice.variant;
     const page = typeof choice === "object" && choice.page ? choice.page : PAGE;
-    startTranscript(api, player, GRIMGNASH_NPC_ID, page, variant);
+    startTranscript(api, player, GRIMGNASH_NPC_ID, page, variant, choice.select);
     event.handled = true;
   }
 
@@ -657,7 +748,7 @@ module.exports = function registerGrimTalesQuest(api) {
   function handleDialogueChoice(event) {
     const { player, npcId, option } = event;
     if (!player || typeof option !== "string") return;
-    if (npcId === GRIMGNASH_NPC_ID && option === "I heard you were a great and mighty Griffin!") {
+    if (npcId === GRIMGNASH_NPC_ID && option === GREETING_OPTION) {
       setBit(player, BIT_STORY_INTRO);
       return;
     }
@@ -670,11 +761,37 @@ module.exports = function registerGrimTalesQuest(api) {
     }
   }
 
+  // World 512 rev 243 fa746e61c0834004a78ca44d04ed3a17, t12404–12460.
+  // Keep the transcript wording and the player's name. Each break follows the listed words.
+  const epilogue = [
+    ["Have you cut down", 567],
+    ["Yes, it's done.", 567],
+    ["Good work,", 569, "We've", "a great"],
+    ["I'm glad I could help.", 567],
+    ["Now, let me reward", 568, "wondered"],
+    ["It did indeed", 567],
+    ["Ah, yes! However", 569, "a tiny", "made by a"],
+    ["Not knowing", 568, "tucked it"],
+    ["Not more potions", 575],
+    ["Relax, my friend", 568, "It is"],
+    ["Oh! Well,", 567],
+    ["Yes, indeed!", 569, "never", "Poor"],
+    ["Anyway, I have removed", 570, "you may", "Don't worry,", "you in"],
+  ];
+
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
     const stage = quest.getStage(player);
     if (npcId === SYLAS_NPC_ID) {
+      if (event.playing?.page === PAGE && event.playing.variant === "finishing-the-quest-finishing-up") {
+        const line = epilogue.find(([start]) => text.startsWith(start));
+        if (line) {
+          event.expression = line[1];
+          for (const end of line.slice(2)) event.text = event.text.replace(end + " ", end + "<br>");
+        }
+        return;
+      }
       if (stage === 0 && text.startsWith("Ahhh, good day young adventurer. A good day indeed!")) {
         quest.setStage(player, STAGE_STARTED);
         return;
@@ -689,11 +806,6 @@ module.exports = function registerGrimTalesQuest(api) {
         player.getInventory().deleteNumber(GOLDEN_GOBLIN_ITEM_ID, 1);
         quest.setStage(player, STAGE_GOBLIN_GIVEN);
         return;
-      }
-      // The transcript puts the "Quest complete!" action after an end marker, so
-      // it never plays; finish on Sylas's last spoken line of the epilogue.
-      if (stage === STAGE_STALK_CUT && text.startsWith("Anyway, I have removed the potion now")) {
-        quest.complete(player);
       }
       return;
     }
@@ -721,7 +833,7 @@ module.exports = function registerGrimTalesQuest(api) {
       ? Number(!held(player, SHRUNK_OGLEROOT_ITEM_ID))
       : missingRoots;
     if (missingSlots + rootSlots > inventory.getFreeSlots()) {
-      player.sendMessage("You need more inventory space to search the piano.");
+      player.sendMessage(PIANO_SPACE_MESSAGE);
       return;
     }
     if (!held(player, SHRINKING_RECIPE_ITEM_ID)) inventory.adds(SHRINKING_RECIPE_ITEM_ID, 1);
@@ -783,11 +895,13 @@ module.exports = function registerGrimTalesQuest(api) {
         if (held(player, MIAZRQAS_PENDANT_ITEM_ID)) player.getInventory().deleteNumber(MIAZRQAS_PENDANT_ITEM_ID, 1);
         if (quest.getStage(player) === STAGE_PENDANT_FOUND) quest.setStage(player, STAGE_RUPERT_FREED);
         break;
-      case "i7lDh5": // The player shrinks and enters the mouse hole.
-        player.moveTo(new Location(MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z));
-        break;
       case "kDhVWf": // Congratulations! Quest complete!
-        if (quest.getStage(player) === STAGE_STALK_CUT) quest.complete(player);
+        if (quest.getStage(player) !== STAGE_STALK_CUT) return;
+        if (player.getInventory().isFull()) {
+          player.getInventory().full();
+          return;
+        }
+        quest.complete(player);
         break;
       default:
         break;
@@ -853,21 +967,39 @@ module.exports = function registerGrimTalesQuest(api) {
     setBit(player, BIT_RUPERT_SPOKEN);
   }
 
+  /** The beard hangs from the moment Rupert lets it down until he is free. */
+  const beardHangs = (player) => hasBit(player, BIT_BEARD_DOWN) && quest.getStage(player) < STAGE_RUPERT_FREED;
+
   function climbBeard(event) {
     const { player, location } = event;
     event.handled = true;
     if (location.z >= 1) {
       playVariant(player, RUPERT_NPC_ID, "entering-the-tower-climbing-down-rupert-s-beard");
-      player.moveTo(new Location(BEARD_GROUND_TILE.x, BEARD_GROUND_TILE.y - 1, BEARD_GROUND_TILE.z));
+      player.moveTo(new Location(BEARD_GROUND_TILE.x, BEARD_GROUND_TILE.y, BEARD_GROUND_TILE.z));
+      syncQuestHelperState(player);
       return;
     }
-    if (!hasBit(player, BIT_BEARD_DOWN)) return;
+    if (!beardHangs(player)) return;
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 59) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
     }
     playVariant(player, RUPERT_NPC_ID, "entering-the-tower-climbing-up-rupert-s-beard");
     player.moveTo(new Location(TOWER_TOP_TILE.x, TOWER_TOP_TILE.y, TOWER_TOP_TILE.z));
+  }
+
+  /** Rupert at his window: the recorded tower has no Rupert to talk to but this object (Talk-to, Climb-down). */
+  function useTowerWindow(event) {
+    const { player } = event;
+    if (event.clickType === 3) {
+      climbBeard(event);
+      return;
+    }
+    if (event.clickType !== 1) return;
+    event.handled = true;
+    const choice = rupertVariant(player, quest.getStage(player)) ?? { page: "Rupert the Beard", variant: "before-grim-tales" };
+    const { page, variant } = typeof choice === "string" ? { page: PAGE, variant: choice } : choice;
+    startTranscript(api, player, RUPERT_NPC_ID, page, variant);
   }
 
   function climbCrumblingWall(event) {
@@ -896,17 +1028,6 @@ module.exports = function registerGrimTalesQuest(api) {
   // Miazrqa's pendant (witch's house and mouse hole)
   // ---------------------------------------------------------------------------
 
-  function openWitchHouseDoor(event) {
-    const { player } = event;
-    if (!quest.isStarted(player) || quest.isComplete(player)) return; // Witch's House owns it otherwise
-    event.handled = true;
-    if (!held(player, DOOR_KEY_ITEM_ID)) {
-      player.sendMessage("This door appears to be securely locked.");
-      return;
-    }
-    stepThrough(player, event.location);
-  }
-
   /**
    * Outside the piano step the Witch's House lines answer instead, as game messages (Witch's
    * House capture 20261108T030409 ticks 197 and 231, Grim Tales not started).
@@ -925,65 +1046,187 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function showPianoMenu(player) {
-    player.getPacketSender().sendInterface(PIANO_INTERFACE_ID);
+    const sender = player.getPacketSender();
+    const opened = hasBit(player, BIT_PIANO_OPEN);
+    sender.sendInterface(PIANO_INTERFACE_ID);
+    // The cache hides all three layers by default; a piano already played shows its open
+    // compartment model and the Search compartment button (rsprox 3246 tick 3263).
+    sender.sendInterfaceDisplayState(PIANO_OPEN_LAYER, !opened);
+    sender.sendInterfaceDisplayState(PIANO_SEARCH_LAYER, !opened);
+    sender.sendInterfaceDisplayState(PIANO_OPEN_COMPARTMENT_LAYER, true);
   }
 
-  function pressPianoNote(player, note) {
+  /** The tune's end: the compartment is there to open, its button in the keys' place. */
+  function showPianoCompartment(player) {
+    const sender = player.getPacketSender();
+    sender.sendInterfaceDisplayState(PIANO_OPEN_COMPARTMENT_LAYER, false);
+    sender.sendInterfaceDisplayState(PIANO_SEARCH_LAYER, true);
+  }
+
+  function pressPianoNote(player, key) {
+    player.sendMessage(key.message);
+    player.getPacketSender().sendSoundEffect(key.sound, 1, 0);
     const progress = pianoProgress(player);
-    if (PIANO_TUNE[progress] !== note) {
+    if (PIANO_TUNE[progress] !== key.note) {
       player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
       syncQuestHelperState(player);
       return;
     }
-    const message = pageMessage(PIANO_NOTE_MESSAGES[progress]);
-    if (message) player.sendMessage(message);
     const next = progress + 1;
     if (next >= PIANO_TUNE.length) {
-      player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
+      player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, PIANO_TRACK_DONE);
+      // The compartment opens only on the pendant task; after it every key still sounds (rsprox 3246,
+      // a finished account, ticks 3266-4001: messages, sounds and the track counting and resetting).
+      if (quest.getStage(player) !== STAGE_PENDANT_TASK || hasBit(player, BIT_PIANO_OPEN)) {
+        syncQuestHelperState(player);
+        return;
+      }
       setBit(player, BIT_PIANO_OPEN);
       const opened = pageMessage(PIANO_OPEN_MESSAGE_ID);
       if (opened) player.sendMessage(opened);
+      showPianoCompartment(player);
       return;
     }
     player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, next);
     syncQuestHelperState(player);
   }
 
+  /** Silence under the piano (rsprox 3246 ticks 3263 and 4982: song 147 both ways), with the session's own
+   *  bookkeeping so the area's music is free to start again; the saved track restores it when the window closes. */
+  function silenceForPiano(player) {
+    const session = player.getSession();
+    const silence = api.core.Music.SILENCE_TRACK;
+    pianoSavedTracks.set(player, session.getCurrentMusicTrack());
+    player.getPacketSender().sendSong(silence, PIANO_SILENCE_FADES);
+    session.silenceMusic();
+  }
+
+  /** The piano closed, by its X or any other way (rsprox 3246 tick 4982): the area's music starts again. */
+  function handlePianoClosed({ player, interfaceId }) {
+    if (interfaceId !== PIANO_INTERFACE_ID || !player) return;
+    const closedByButton = pianoClosedByButton.has(player);
+    pianoClosedByButton.delete(player);
+    if (closedByButton) {
+      player.sendMessage(PIANO_LEAVE_MESSAGE);
+      player.getPacketSender().sendJingle(PIANO_CLOSE_JINGLE_ID, 1000);
+    }
+    const track = pianoSavedTracks.get(player);
+    pianoSavedTracks.delete(player);
+    if (!Number.isInteger(track) || track < 0) return;
+    // The session silenced itself under the piano; put the area's track back there first, so the song sent next gets
+    // its end time (noteSongSent times only the session's current track) and a second Play does not save -1.
+    player.getSession().setCurrentMusicTrack(track);
+    player.getPacketSender().sendSong(track, SONG_NO_FADES);
+  }
+
   function playPiano(event) {
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) !== STAGE_PENDANT_TASK) {
+    if (quest.getStage(player) < STAGE_PENDANT_TASK) {
       player.sendMessage(PIANO_IDLE_MESSAGE);
       return;
     }
-    if (hasBit(player, BIT_PIANO_OPEN)) return;
+    player.setAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
+    syncQuestHelperState(player);
+    player.sendMessage(PIANO_PLAY_MESSAGE);
+    silenceForPiano(player);
     showPianoMenu(player);
   }
 
-  function handlePianoButton({ player, buttonId, handled = false }) {
-    const note = PIANO_BUTTON_NOTES.get(buttonId);
-    if (handled || !player || !note || quest.getStage(player) !== STAGE_PENDANT_TASK || hasBit(player, BIT_PIANO_OPEN)) return;
-    pressPianoNote(player, note);
+  /** `fromButton`: the interface's Search compartment, whose repeat answers are game messages (rsprox 3246 ticks 4010-4014). */
+  function searchPianoCompartment(player, fromButton = false) {
+    if (!hasBit(player, BIT_PIANO_OPEN)) return;
+    if (!hasBit(player, BIT_PIANO_SEARCHED)) {
+      playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano");
+      return;
+    }
+    const missing = [];
+    if (!held(player, SHRINKING_RECIPE_ITEM_ID)) missing.push(SHRINKING_RECIPE_ITEM_ID);
+    if (!held(player, TO_DO_LIST_ITEM_ID)) missing.push(TO_DO_LIST_ITEM_ID);
+    if (!missing.length) {
+      const empty = fromButton ? pageMessage("YC422s") : null;
+      if (empty) player.sendMessage(empty);
+      else playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano-again");
+      return;
+    }
+    if (missing.length > player.getInventory().getFreeSlots()) {
+      player.sendMessage(PIANO_SPACE_MESSAGE);
+      return;
+    }
+    // A found copy of each list, in rsprox 3246 tick 4008's order; the ogleroot line is the
+    // transcript's searching-the-piano-again message.
+    if (missing.includes(SHRINKING_RECIPE_ITEM_ID)) player.sendMessage(PIANO_RECIPE_LINE);
+    if (missing.includes(TO_DO_LIST_ITEM_ID)) player.sendMessage(PIANO_TODOLIST_LINE);
+    const empty = pageMessage("YC422s");
+    if (empty) player.sendMessage(empty);
+    for (const itemId of missing) player.getInventory().adds(itemId, 1);
   }
 
   function searchPiano(event) {
     const { player } = event;
     event.handled = true;
-    if (!hasBit(player, BIT_PIANO_OPEN)) return;
-    if (hasBit(player, BIT_PIANO_SEARCHED)) {
-      playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano-again");
+    searchPianoCompartment(player);
+  }
+
+  function handlePianoButton({ player, buttonId, handled = false }) {
+    // Only an open piano answers: a forged button would otherwise search the compartment from anywhere.
+    if (handled || !player || player.getInterfaceId() !== PIANO_INTERFACE_ID) return;
+    if (buttonId === PIANO_DEMO_BUTTON) {
+      player.sendMessage(PIANO_DEMO_MESSAGE);
+      // rsprox 3246 tick 3921: the silent track under the jingle, as under the piano.
+      player.getPacketSender().sendSong(api.core.Music.SILENCE_TRACK, SONG_NO_FADES).sendJingle(PIANO_DEMO_JINGLE_ID, 32000);
       return;
     }
-    playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-searching-the-piano");
+    if (buttonId === PIANO_CLOSE_BUTTON) {
+      pianoClosedByButton.add(player);
+      return;
+    }
+    if (buttonId === PIANO_OPEN_BUTTON) {
+      const sender = player.getPacketSender();
+      sender.sendInterfaceDisplayState(PIANO_OPEN_COMPARTMENT_LAYER, true);
+      sender.sendInterfaceDisplayState(PIANO_SEARCH_LAYER, false);
+      sender.sendInterfaceDisplayState(PIANO_OPEN_LAYER, false);
+      return;
+    }
+    if (buttonId === PIANO_SEARCH_BUTTON) {
+      searchPianoCompartment(player, true);
+      return;
+    }
+    const key = PIANO_BUTTON_NOTES.get(buttonId);
+    if (!key) return;
+    pressPianoNote(player, key);
+  }
+
+  /** Why shrink-me-quick isn't drunk (Wiki: Shrink-me-quick): away from the mouse hole, or with a cat following. A carried cat is fine. */
+  function shrinkRefusal(player) {
+    if (player.getLocation().getZ() !== 0 || !nearArea(player, MOUSE_HOLE_ROOM)) {
+      return "It smells absolutely vile. You don't want to drink it unless you're somewhere you can make use of it.";
+    }
+    const request = { player, cats: [] };
+    api.emitCustomEvent("pets:cats", request);
+    return request.cats.some((cat) => cat.npc) ? "Being mouse-sized with a cat around may not be such a good idea..." : null;
+  }
+
+  /**
+   * The line of the room with the mouse hole, a tick after the step in, on each entry (rsprox.com fa746e61c0834004a78ca44d04ed3a17,
+   * revision 243, normal world 512, tick 11019, grim_quest 10) and after the quest too (rsprox.net 3246, revision 233, normal world
+   * 367, ticks 5480 and 5879, grim_quest 60). It doesn't come to someone still on Witch's House, who can't have started this quest
+   * (rsprox.com ef3ac9a6ee9245f6afdce40dcc6918ac, revision 243, normal world 388, in at ticks 402, 437 and 882). Ours: it starts
+   * with the quest, a login in the room counts as an entry, and the return from the potion's scene of someone who dies or teleports
+   * doesn't.
+   */
+  function enterMouseHoleRoom({ player }) {
+    if (quest.getStage(player) < STAGE_STARTED || taken(player)) return;
+    const message = pageMessage(AURA_MESSAGE_ID);
+    if (message) TaskManager.submit(new CountdownTask(player, 1, () => player.sendMessage(message)));
   }
 
   function drinkShrinkPotion(event) {
     const { player } = event;
-    if (!nearArea(player, MOUSE_HOLE_AREA) && !nearArea(player, CELLAR_AREA)) return;
     event.handled = true;
-    if (!held(player, SHRINK_ME_QUICK_ITEM_ID)) return;
-    player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
-    playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-drinking-the-shrink-potion");
+    const refusal = shrinkRefusal(player);
+    if (refusal) player.sendMessage(refusal);
+    else shrinking.start(player, event.slot);
   }
 
   /** Wiki (Shrink-me-quick): 52 Herblore, boostable, 6 experience when made. */
@@ -1072,23 +1315,36 @@ module.exports = function registerGrimTalesQuest(api) {
     if (!held(player, SEED_DIBBER_ITEM_ID)) return;
     event.handled = true;
     player.getInventory().deleteNumber(MAGIC_BEANS_ITEM_ID, 1);
-    playVariant(player, SYLAS_NPC_ID, "the-final-battle-planting-the-bean-in-the-earth-mound");
+    // World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17: mound and dibber at 11907, box at 11911.
     quest.setStage(player, STAGE_BEAN_PLANTED);
+    const origin = player.getLocation().clone();
+    const planting = new Animation(6584);
+    player.performAnimation(planting);
+    TaskManager.submit(new CountdownTask(player.getIndex(), 4, () => {
+      if (!player.isRegistered() || player.busy() || player.getDialogueManager().isActive() ||
+          !player.getLocation().equals(origin) || !player.isLastAppliedAnimation(planting) ||
+          quest.getStage(player) !== STAGE_BEAN_PLANTED) return;
+      const line = pageMessage("8GrLdn").replace("give them", "give<br>them");
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+        .add(new api.core.StatementDialogue(0, line)));
+    }));
   }
 
+  // World 512, rev 243, fa746e61c0834004a78ca44d04ed3a17 t11934/12305/12350.
+  // Play the private growth, shrinking and fall cues at our instant transitions.
   function waterMound(event) {
-    const { player } = event;
+    const { player, itemId, itemSlot } = event;
     const objectId = shownObjectId(event);
     if (objectId === BEAN_MOUND_OBJECT_ID) {
-      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player)) return;
+      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player, itemId, itemSlot)) return;
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
-      ensureGlod(player);
+      player.getPacketSender().sendSoundEffect(3677, 4, 0);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
-    if (!useWateringCan(player)) return;
+    if (!useWateringCan(player, itemId, itemSlot)) return;
     event.handled = true;
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-mound-before-planting-the-bean");
   }
@@ -1097,17 +1353,20 @@ module.exports = function registerGrimTalesQuest(api) {
     const { player } = event;
     event.handled = true;
     if (quest.getStage(player) < STAGE_BEANSTALK_GROWN || quest.isComplete(player)) return;
+    if (quest.getStage(player) >= STAGE_GOBLIN_GIVEN) {
+      playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-trying-to-climb-back-up");
+      return;
+    }
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 59) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
     }
-    ensureGlod(player);
-    player.moveTo(new Location(GLOD_TILE.x, GLOD_TILE.y + 2, GLOD_TILE.z));
+    glod.climbUp(player);
   }
 
   function climbDownBeanstalk(event) {
     event.handled = true;
-    event.player.moveTo(new Location(BEANSTALK_FOOT_TILE.x, BEANSTALK_FOOT_TILE.y, BEANSTALK_FOOT_TILE.z));
+    glod.climbDown(event.player);
   }
 
   function shrinkBeanstalk(event) {
@@ -1115,9 +1374,13 @@ module.exports = function registerGrimTalesQuest(api) {
     if (itemId !== SHRINK_ME_QUICK_ITEM_ID || shownObjectId(event) !== BEANSTALK_OBJECT_ID) return;
     if (quest.getStage(player) !== STAGE_GOBLIN_GIVEN) return;
     event.handled = true;
+    if (!held(player, SHRINK_ME_QUICK_ITEM_ID)) return;
     player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
+    // The recording in Shrinking.GrimTales.js, tick 12295.
+    player.getInventory().adds(ItemIdentifiers.VIAL, 1);
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-shrinking-the-beanstalk");
     quest.setStage(player, STAGE_STALK_SHRUNK);
+    player.getPacketSender().sendSoundEffect(3675, 1, 0);
   }
 
   function chopBeanstalk(event) {
@@ -1134,6 +1397,7 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-chopping-down-the-beanstalk");
     quest.setStage(player, STAGE_STALK_CUT);
+    player.getPacketSender().sendSoundEffect(3676, 1, 0);
   }
 
   function handleItemOnBeanstalk(event) {
@@ -1157,21 +1421,9 @@ module.exports = function registerGrimTalesQuest(api) {
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-using-any-item-besides-axe-on-the-stalk");
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npc, npcId } = event;
-    if (npcId !== GLOD_NPC_ID || !killer || !npc) return;
-    const owner = npc.getOwner?.();
-    if (owner && owner !== killer) return;
-    if (glodByPlayer.get(killer) !== npc) return;
-    glodByPlayer.delete(killer);
-    const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
-    if (location) {
-      api.getItemOnGroundManager()?.registerLocation(
-        killer,
-        new Item(GOLDEN_GOBLIN_ITEM_ID, 1),
-        new Location(location.getX(), location.getY(), location.getZ())
-      );
-    }
+  /** The golden goblin itself is a row of his drop table (npc-drops.json). */
+  function handleNpcDeath({ killer, npc, npcId }) {
+    if (npcId !== GLOD_NPC_ID || !killer || !glod.killed(killer, npc)) return;
     if (quest.getStage(killer) === STAGE_BEANSTALK_GROWN) quest.setStage(killer, STAGE_GOBLIN_OBTAINED);
   }
 
@@ -1195,14 +1447,18 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (objectId === DRAIN_PIPE_OBJECT_ID) {
       if (event.clickType === 3) {
-        if (hasBit(player, BIT_BEARD_DOWN)) climbBeard(event);
+        if (beardHangs(player)) climbBeard(event);
         return;
       }
       talkIntoPipe(event);
       return;
     }
-    if (objectId === BEARD_OBJECT_ID) {
+    if (shownObjectId(event) === BEARD_OBJECT_ID) {
       climbBeard(event);
+      return;
+    }
+    if (objectId === TOWER_WINDOW_OBJECT_ID) {
+      useTowerWindow(event);
       return;
     }
     if (objectId === TOWER_TRAPDOOR_OBJECT_ID) {
@@ -1247,17 +1503,13 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (objectId === NAILS_UP_OBJECT_ID || objectId === NAILS_DOWN_OBJECT_ID) {
       climbMouseNails(event);
-      return;
-    }
-    if (objectId === WITCH_HOUSE_DOOR_OBJECT_ID) {
-      openWitchHouseDoor(event);
     }
   }
 
   function handleItemOnObject(event) {
     const { itemId } = event;
     const objectId = shownObjectId(event);
-    if (WATERING_CAN_DOSES.has(itemId) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
+    if ((WATERING_CAN_DOSES.has(itemId) || itemId === GRICOLLERS_CAN_ITEM_ID) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
       waterMound(event);
       return;
     }
@@ -1384,15 +1636,24 @@ module.exports = function registerGrimTalesQuest(api) {
     skills.addExperiences(Skill.HITPOINTS, 5000);
   }
 
+  function enterMouseHole(player) {
+    player.moveTo(new Location(MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z));
+  }
+
   function handleLogin({ player }) {
     installWorld();
-    syncNpcs(player);
+    shrinking.login(player);
+    const { x, y, z } = OLD_MOUSE_HOLE_ENTRY_TILE;
+    if (player.getLocation().equals(new Location(x, y, z))) enterMouseHole(player);
+    glod.begin(player);
     syncQuestHelperState(player);
     refreshQuestList(player);
   }
 
   function handleLogout({ player }) {
-    if (player) removeGlod(player);
+    if (!player) return;
+    glod.logout(player);
+    shrinking.logout(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -1412,6 +1673,8 @@ module.exports = function registerGrimTalesQuest(api) {
     completionValue: STAGE_COMPLETE,
     varbitValue: questHelperStageValue,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [
       { skillId: Skill.WOODCUTTING.getIndex(), amount: 60000, label: "Woodcutting" },
       { skillId: Skill.AGILITY.getIndex(), amount: 25000, label: "Agility" },
@@ -1419,6 +1682,14 @@ module.exports = function registerGrimTalesQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: 15000, label: "Herblore" },
       { skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" },
       { skillId: Skill.HITPOINTS.getIndex(), amount: 5000, label: "Hitpoints" },
+    ],
+    // t12468: Continue runs kDhVWf. The scroll shows Rupert's helmet, the pack gets the wearable one.
+    scrollItemId: RUPERTS_HELMET_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: [
+      "1 Quest Point", "60,000 Woodcutting XP", "25,000 Agility & Thieving XP",
+      "15,000 Herblore XP", "10,000 Farming XP", "5,000 Hitpoints XP", "A Dwarven Helmet",
     ],
     rewardItemId: DWARVEN_HELMET_ITEM_ID,
     rewardItemLabel: "Dwarven helmet",
@@ -1432,10 +1703,12 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onCustomEvent("destroy-item:destroyed", handleItemDestroyed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys()], handlePianoButton);
+  api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys(), PIANO_DEMO_BUTTON, PIANO_OPEN_BUTTON, PIANO_SEARCH_BUTTON, PIANO_CLOSE_BUTTON], handlePianoButton);
+  api.onCustomEvent("interface:closed", handlePianoClosed);
   api.persistAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
   api.onNpcInteraction("Grimgnash", { "Talk-To": talkToGrimgnash });
   api.onNpcInteraction("Miazrqa", { "Talk-to": talkToMiazrqa });
+  api.onNpcInteraction("Sylas", { "Talk-to": talkToSylas });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
@@ -1445,6 +1718,7 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(mixShrinkPotion);
   api.onItemAction("Shrink-me-quick", { Drink: drinkShrinkPotion });
+  api.onZoneEnter(MOUSE_HOLE_ROOM, enterMouseHoleRoom);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
 };

@@ -17,12 +17,76 @@ on the action's tick, before the action's own packets.
 | Spell cast (teleports, self-casts) | closes, once cast | `castSpell` in `widget_action` |
 | Picking a target spell | stays | |
 | Emote | closes | `closesChatBeforeAction`, `emote` packet |
+| Quest list row (Read journal) | closes, and the main modal with it | `questListAction` in `QuestRuntime.js` |
 | Tab stones, world map, wiki, XP drops, settings panel | stays | nothing closes it |
 | A click on the chatbox itself | answers it | `isChatboxInterface` |
 
 The chat closes before the action runs, so a dialogue the action opens itself (a Rub menu, a
 spell's menu) is the one left showing. Only the chatbox closes; a main modal follows its own rule
 (the equipment-stats screen stays open through Wield, for example).
+
+## Held boxes
+
+A scene can hold its box open: sent without a continue (`if_setevents` events=[], blank text) while the player can't
+move. `PacketSender.isChatboxHeld` knows such a box; send one with `StatementDialogue.send(player, text, false)` or
+`NpcDialogue.sendHeld`, not by blanking the continue's text.
+
+| Click during it | Live | Code |
+|---|---|---|
+| Walk, object, NPC (Ours: also spells on a target, players and ground items, which no recording has) | the box stays its usual length | `isSceneHeldClick` in `NetworkBuilder.ts`; a walk click never closes while the player can't move |
+| Inventory option other than Examine, worn option, prayer | closes the box; the scene keeps its own timing | `closesChatBeforeAction` |
+
+The scene is never cut short: the player stays held, with the chat gone, until it ends. The clicked inventory option itself
+does nothing on live (a gas mask clicked in Biohazard's pigeon scene isn't put on, 243/1002939 tick 674; clicked again
+as the scene ends, it is, tick 676-677). Ours still runs it, except where a scene refuses its own items (Iban's speech).
+
+Measured over every transcript, comparing a clicked box with unclicked ones showing the same text. Counted: boxes with at
+least three unclicked samples of one steady length, first clicked two or more ticks before that length was up; usual
+means within a tick of it. Of those with a walk, object or NPC click, 69 of 74 lasted their usual length, 3 longer and 2
+shorter. Every box with an
+inventory, worn or prayer click made that early closed within a tick of it (some recordings are in the index twice). Examples:
+the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey Cave's entrance (237/01161 tick 7790).
+
+## Scenes that wait for a line
+
+Many quest scenes go on only from the continue of their own line, so a click that closed it would leave the player held.
+They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`). While `inScene(player)` is true, these do
+nothing:
+
+- Escape, a world click, walking by key, the run toggle and the clicks that close a chat above;
+- a button that puts a question in the line's place, teleports, or opens a window over the scene that takes the chat with
+  it when it is closed: All Settings, the XP drops' setup, the grid's orb on a Grid Master world, and whatever page stands
+  in the journal's and the channels' tab, also one that only some worlds or players have (the character summary, the
+  diaries, Adventure Paths, a league's panel, the custom character summary, a raid's party). The journal's stones still
+  change the page; Disable on the one for Adventure Paths asks a question, so it is held;
+- a typed command that asks something or opens a window, such as `::skull` or `::settings`. A new command of that kind goes
+  into `CHAT_CLOSING_COMMANDS`.
+
+Only the talk's own buttons, logging out and, where the scene lets the player teleport, `::home` still end it. Most scenes
+don't, as the player can't move in them; Desert Treasure II's last three cutscenes and Kasonde's do, and begin again on the
+way back. The last tests of `quest-scene-clicks.test.cjs` press every button of the side tabs and the orbs over such a line,
+on an ordinary, a league and a Grid Master world, so a new panel that ends it is noticed there.
+
+Buttons that close nothing keep working: the settings tab's sliders and switches, the attack styles, the music. A window
+that was up before the scene can't be closed in it, so a scene that can begin under one closes it first
+(`sendInterfaceRemoval`). A click on the ground is refused in a recorded cutscene (rsprox 1703, revision 226, world 367, an
+ordinary members' world, tick 17316); the rest is ours, as no recording shows a player trying it there. Leave out the parts
+where the player is free, such as a fight or a menu that can be walked off.
+
+A quest that keeps its own record of who is in a scene drops it on every way out, not only at the scene's last line, or the
+clicks stay held outside. `holdSceneClicks`' third argument, `died(player)`, runs when a player dies in the scene, and
+`scene.left` tells `onEnd` that the player was moved out rather than let out by the quest.
+
+## Quest list rows
+
+A row's journal or overview replaces whatever is open. In the recordings of revisions 239-243, all 112
+clicks on a row with an ordinary chat open closed it and opened the journal, and so did all 16 with a
+main modal up (a quest scroll, a book, the bank). On the hand-in scroll of Another Cook's Quest the
+Cook's next line then plays beside the journal (241/911429 tick 249).
+
+While a scene holds its chat box (sent without a continue) the click does nothing: three clicks as
+Thurgo eats the pie, 241/1001440 ticks 879-882, a local recording. View info (op 1) follows the same
+rule here without a recording of its own.
 
 ## Evidence
 

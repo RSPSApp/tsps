@@ -471,7 +471,7 @@ function strike(session, state) {
     if (blocked) return;
     if (player.getHitpoints() <= 0 || run.sessionOf(player) !== session) return;
     const damage = core.Misc.randomInclusive(0, ZUK_PROJECTILE_MAX);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   });
 }
 
@@ -569,7 +569,7 @@ function tendHealers(session, state) {
           sender.sendAreaSound(FIREBLAST_HIT_SOUND, spot.getX(), spot.getY(), 0, 1, 0, HEALER_SOUND_RADIUS);
           if (player.getHitpoints() <= 0 || !player.getLocation().isWithinDistance(spot, 1)) return;
           const damage = core.Misc.randomInclusive(HEALER_BLAST.min, HEALER_BLAST.max);
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
         }
       })(HEALER_FLIGHT_TICKS, healer, false));
     }

@@ -282,7 +282,8 @@ function startup() {
   stokerCycle = 0;
   const center = new core.Location(1945, 4965, 0);
   core.RegionManager.loadMapFiles(center.getX(), center.getY());
-  const locs = [...core.MapObjects.mapObjects.values()].flat().filter((object) => object.getLocation().isWithinDistance(center, 20));
+  const locs = core.MapObjects.mapObjects.inArea(center.getX() - 20, center.getY() - 20, center.getX() + 20, center.getY() + 20)
+    .filter((object) => object.getLocation().isWithinDistance(center, 20));
   machinery.length = 0;
   for (const object of locs) {
     const definition = core.CacheDefinitions.getObject(object.getId());

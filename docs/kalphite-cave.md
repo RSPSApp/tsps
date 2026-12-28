@@ -34,18 +34,16 @@ outside it.
 - **Attacks** by a player whose task doesn't cover the target, as `slayer:on-task` answers, are
   refused. The Wiki says "upon attacking any monster inside the dungeon", so every NPC in the cave
   is covered. The only attackable ones there are the three kalphites.
-- **The refusal** (Wiki): the game message `Buggie wants you to stick to your Slayer assignments.`
-  and Buggie's line from the generated transcript (`npc-dialogue:start`, npc 491):
+- **The refusal** (rsprox 912018, rev 242, t5155; the Wiki): on one tick, the game message `Buggie wants you to
+  stick to your Slayer assignments.` and the line over his chat head (npc 491, `chatcon1`, named "Buggie"):
   - without a ghostspeak amulet: `wooooo ooo woo-woo`;
-  - with one (552 or 4250): `I didn't... create this cave for... you to do that... sorry, it's not for you.`
-- **Silent refusals:** as in the [Wyvern Cave](wyvern-cave.md), only the player's own attack
-  shows the lines. Auto-retaliation and permission probes (cannon, target scans, agent
-  `can_attack`) get `false` with nothing sent.
+  - with one (552 or 4250): `I didn't... create this cave for... you to do that... sorry, it's not for you.` (the transcript's; its head animation is not recorded, so the same).
+- **When he speaks:** at a click, or on the tick after a kalphite's hit when the player would hit back
+  (recorded). Then he keeps quiet for 100 ticks, as the other Slayer guards do (`world/GuardRefusals.js`).
+  Permission probes (cannon, target scans, agent `can_attack`) get `false` with nothing sent.
 
 ## Not covered
 
-- Uncaptured: the refusal's order and timing, Buggie's chat head animation, and the name over his
-  head. Ours: the message, then the line, on the click tick; the dialogue shows the cache name
-  "Entomologist".
+- Uncaptured: a click on a kalphite without the task. Ours: refused on the click tick.
 - Morytania legs 2+ as a ghostspeak amulet: the transcript names only the amulet.
 - The crevice's animation and sound (see above).

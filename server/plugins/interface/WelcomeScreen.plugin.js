@@ -52,6 +52,8 @@ function login({ player, isNewAccount, reconnect }) {
       || player.getAttribute(api.core.MOBILE_CLIENT_ATTRIBUTE) === true) return;
   // So does a login a plugin answers without it (`welcome-screen:skip` { player, skip }), such as a Fight Cave run
   // resumed: live greets it with the cave's own line.
+  // An account the plan set up as onboarded (`onboarded` in an account setup) has been through it already.
+  if (player.getAttribute("account:onboarded") === true) return;
   const request = { player, skip: false };
   api.emitCustomEvent("welcome-screen:skip", request);
   if (request.skip) return;
@@ -113,6 +115,7 @@ function play({ player }) {
       !api.core.dataOrbsHidden(player), api.core.World.getProcessCycle())) {
     player.getSession().sendClientPacket(packet);
   }
+  player.getPacketSender().forgetClosedSubInterfaces?.();
   // The saved spellbook selector and quest varps were sent at login and survive a root swap.
   // The bootstrap replaces chat group 162, including a dialogue opened while welcome was up.
   // Redraw before other ready listeners can install a newer pane; never restart scene actions.

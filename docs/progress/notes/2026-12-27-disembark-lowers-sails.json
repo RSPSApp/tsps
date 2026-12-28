@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-27, branch fix/mooring-refusal-sails: Disembark at a gangplank or mooring point lowers the sails on the click, with their sound, whether the player goes ashore, is asked about cargo or is refused for their Sailing level, as in the recordings. Verified by server/tests/disembark-lowers-sails.test.cjs with native clicks. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/Gangplank.Sailing.js",
+    "server/tests/disembark-lowers-sails.test.cjs"
+  ]
+}

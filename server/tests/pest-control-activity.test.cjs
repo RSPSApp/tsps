@@ -127,7 +127,10 @@ test("activity stays at zero after damage and repairs, and a win awards no comme
 
     match.finish(true, "test win");
     assert.equal(Rewards.getPoints(player), 0, "the win awards no commendations");
-    assert.ok(sent.some(([name, text]) => name === "sendMessage" && text.includes("noticed your lack of activity")));
+    assert.equal(
+      player.getDialogueManager().getCurrent()?.getText(),
+      "The knights noticed your lack of zeal in that battle and have not presented you with any points."
+    );
   } finally {
     if (!match.ended) match.finish(false, "test over");
   }

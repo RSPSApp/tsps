@@ -394,6 +394,22 @@ export class Sailing {
         Sailing.moveExpected(player, Sailing.returnLocation(player));
     }
 
+    /**
+     * Takes the player off their boat at sea and docks it, cargo and all, at the port it last left: for a death that takes
+     * nothing from them (`PlayerDeathTask.costsNothing`).
+     */
+    public static bringIn(player: Player): void {
+        const instance = Sailing.instanceAboard(player);
+        const boat = Sailing.activeBoat(player);
+        if (!instance || !boat) return;
+        const state = player.getSailing();
+        const dock = [Sailing.lastPortOf(boat), state.lastDock, state.lastStandardDock, ...Sailing.docks.keys()]
+            .find((id) => id != null && Sailing.docks.has(id))!;
+        boat.location = { kind: "docked", dock };
+        Sailing.leave(player, instance, "removed");
+        Sailing.moveExpected(player, Sailing.returnLocation(player));
+    }
+
     /** Forced relocation removes a visitor without moving or disposing the host's boat. */
     public static ejectGuest(guest: Player, destination: Location): boolean {
         const instance = Sailing.guestBoat(guest);

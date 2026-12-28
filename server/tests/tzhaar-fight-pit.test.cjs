@@ -36,7 +36,7 @@ function fighter(name, at = ARENA_TILE) {
   let tile = new core.Location(at[0], at[1], 0);
   const attributes = new Map();
   const player = {
-    tokkul: 0, skullTicks: null, skullIcon: null, hp: 99, registered: true,
+    skullTicks: null, skullIcon: null, hp: 99, registered: true,
     getUsername: () => name, getDisplayName: () => name,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -48,7 +48,7 @@ function fighter(name, at = ARENA_TILE) {
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     getSkillManager: () => ({ getCombatLevel: () => 100 }),
-    getInventory: () => ({ adds: (id, amount) => { if (id === core.ItemIdentifiers.TOKKUL) player.tokkul += amount; } }),
+    getDialogueManager: () => ({ startDialogues: () => {} }),
     setSkullTimer: (ticks) => { player.skullTicks = ticks; },
     setSkullIconOverride: (icon, always) => { player.skullIcon = icon; player.skullIconAlways = always === true; },
     options: [], closed: [],
@@ -123,6 +123,10 @@ test('changing weapons or armour takes it only after leaving the pits; ammunitio
   const outside = champion(OUTSIDE_PITS);
   T.championChangesGear({ player: outside, slot: core.Equipment.AMMUNITION_SLOT });
   assert.equal(skulled(outside), true, 'ammunition is not weapons or armour');
+  const found = { player: outside, slot: core.Equipment.WEAPON_SLOT, allow: null, unprompted: true };
+  T.championChangesGear(found);
+  assert.equal(skulled(outside), true, "nor is an item that comes by itself (an Ava's device's find)");
+  assert.equal(found.allow, false, 'which is not put on');
   T.championChangesGear({ player: outside, slot: core.Equipment.BODY_SLOT });
   assert.equal(skulled(outside), false);
 });
@@ -215,7 +219,7 @@ test('a disconnect forfeits: the remaining fighter wins without counting the lea
   T.forfeitFight(leaver);
   assert.equal(T.state.phase, 'idle', 'the last fighter wins');
   assert.equal(T.state.participants.size, 0);
-  assert.equal(winner.tokkul, 0, 'a forfeit is not a kill and pays no Tokkul for it');
+  assert.equal(winner.getAttribute(T.TOKKUL_OWED_ATTRIBUTE), 0, 'a forfeit is not a kill and pays no Tokkul for it');
   assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()], ARENA_TILE, 'the winner stays');
   assert.deepEqual([leaver.getLocation().getX(), leaver.getLocation().getY()], [2399, 5170], 'the leaver is restored');
   assert.equal(leaver.closed.at(-1), (161 << 16) | 8, 'the leaver\'s HUD is closed');

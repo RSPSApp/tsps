@@ -16,6 +16,7 @@
  * Teleports are refused ("There's a ladder for a reason."); leaving, dying or logging out ends the
  * basement, and a death's grave goes up on the guild's ground floor (Wiki).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.ChampionsChallenge");
 const Rules = require("./Rules.ChampionsChallenge");
 const Combat = require("./Combat.ChampionsChallenge");
@@ -230,7 +231,7 @@ function climbDownTrapdoor({ player, objectId }) {
   if (sessionOf(player)) return true;
   player.getMovementQueue().reset();
   Common.later(1, () => {
-    if (!player.isRegistered() || sessionOf(player)) return;
+    if (!player.isRegistered() || died(player) || sessionOf(player)) return;
     const session = new Session(player);
     sessions.set(player, session);
     session.area.enter(player);
@@ -319,7 +320,7 @@ function graveByTrapdoor(request) {
 }
 
 function attachGallery(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onObjectInteraction("Trapdoor", { "Climb-down": climbDownTrapdoor });
   api.onObjectInteraction("Ladder", { "Climb-up": climbUpLadder });
   api.onObjectInteraction("Champion Statue", { Open: openStatue, "Climb-down": climbDownStatue });
@@ -328,4 +329,4 @@ function attachGallery(api) {
   api.onCustomEvent("gravestones:grave-location", graveByTrapdoor);
 }
 
-module.exports = { attachGallery, rescueScrolls, sessionOf, sessionOfNpc };
+module.exports = { attachGallery, climbDownTrapdoor, rescueScrolls, sessionOf, sessionOfNpc };

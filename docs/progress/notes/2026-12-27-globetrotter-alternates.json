@@ -1,0 +1,7 @@
+{
+  "item": "Leagues/Leagues IV - Trailblazer Reloaded",
+  "note": "2026-12-27, branch fix/globetrotter-alternates: Globetrotter's pendant also goes to the Troll Stronghold (Asgarnia), Weiss (Fremennik Province) and the outside of the player's house, as the Wiki's table lists. The Troll Stronghold landing is the entrance, one of the two tiles the Wiki gives. No recording shows the pendant used. Verified by server/tests/league-globetrotter-alternates.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/league-globetrotter-alternates.test.cjs"
+  ]
+}

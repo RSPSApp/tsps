@@ -4,6 +4,12 @@
  * load time.
  */
 module.exports = {
+  ANY_NAILS_OBJ: 32923, // The furniture table's generic nails item.
+  // Wiki (Nails): with several kinds carried, the higher tier goes first.
+  nailIds(items) {
+    return [items.DRAGON_NAILS, items.RUNE_NAILS, items.ADAMANTITE_NAILS, items.MITHRIL_NAILS,
+      items.BLACK_NAILS, items.STEEL_NAILS, items.IRON_NAILS, items.BRONZE_NAILS];
+  },
   init(api) {
     Object.assign(module.exports, api.core, { api });
   },

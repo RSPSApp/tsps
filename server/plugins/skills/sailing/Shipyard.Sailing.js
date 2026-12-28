@@ -1,7 +1,8 @@
 // The shipyard: a shipwright's Customise-boat takes the player there with the chosen boat, the
 // boat schematics (interface 939) swap its hull, keel, sails or helm for another tier, paint its
-// trim, fly a flag or build the eternal brazier, and the portal returns them to the dock. Every
-// build costs the option's materials and gives Construction XP; the old part isn't refunded.
+// trim, change its sail pattern, fly a flag or build the eternal brazier, and the portal returns
+// them to the dock. Every build costs the option's materials and gives Construction XP; the old
+// part isn't refunded.
 // The boat's own gangplank puts the player on its deck, where facilities are built
 // (ShipyardFacilities.Sailing.js). The flow follows live captures (docs/sailing-osrs-reference.md); part options, levels and materials are the cache's.
 const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
@@ -28,6 +29,8 @@ const parts = require("./BoatParts.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const { unlessBeforePandemonium } = require("./shipwright/Pandemonium.Shipwright");
+const { died } = require("../../world/Landing");
+const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 /** Where the player and their boat stand in the shipyard (map square 32, 42), as captured. */
 const SHIPYARD = {
@@ -64,11 +67,23 @@ const IF_EVENT_OP1 = 1 << 1;
 const IF_EVENT_SCRIPT_TRIGGER = 1 << 23;
 /** Ticks from a build's fade out to its fade in, as captured. */
 const REBUILD_FADE_TICKS = 4;
-/** How each part is named when swapped: "…the hull of your boat.", "…the helm on your boat." */
+/**
+ * How each part is named when swapped: "…the hull of your boat.", "…the helm on your boat." The
+ * sail pattern's is ours, after its tab in 939 ("Sail Pattern"): no recording has one changed.
+ */
 const PART_NAMES = {
   hull: "hull of", keel: "keel of", trim: "trim of",
   sails: "mast and sails on", helm: "helm on", flag: "flag on", brazier: "brazier on",
+  sailPattern: "sail pattern on",
 };
+/**
+ * The parts whose build leaves the boat undamaged: "Boats will now heal to full whenever their keel or hull is upgraded"
+ * (Wiki, Boat, 3 December 2025; before that a build kept the damage: rsprox 934, rev 235). rsprox.com, normal worlds:
+ * 7fcb1387b9424ebf9195eef3778122fa (rev 242) t6066, a hull, 70 of 80 to 95 of 95; e648697243264f219a2878e7c2640553 (rev 242)
+ * t17764, a keel that adds no hitpoints, 85 to 95 of 95. New sails leave the damage (c397a48a0a214ac1be3a218ffbbd5bb1, rev 243,
+ * t541, 90 of 110). Ours: a lower tier heals too.
+ */
+const REPAIRING_PARTS = new Set(["hull", "keel"]);
 /** Played with the rebuild, the tick after a part is swapped. */
 const SOUND_SWAP = 2104;
 const SOUND_SWAP_AFTER = 2103;
@@ -86,6 +101,8 @@ const SOUND_TAKE_TOOL = 2582;
  * aboard it, and the hotspot the customisation interface is building on (parts when unset).
  */
 const visits = new Map();
+/** Players the portal is fading out: a second way out in the same tick adds nothing. */
+const leaving = new WeakSet();
 let pluginApi;
 
 function later(player, ticks, action) {
@@ -181,7 +198,7 @@ function enterShipyard(player, dock, slot) {
   const from = standingAt(player);
   fade(player, true);
   later(player, 1, () => {
-    beginVisit(player, dock, slot, from);
+    if (!died(player)) beginVisit(player, dock, slot, from);
     later(player, 1, () => fade(player, false));
   });
 }
@@ -323,6 +340,7 @@ function build(player, optionRow) {
     if (!parts.KEPT_MATERIALS.has(item)) player.getInventory().delete(item, count);
   }
   boat.parts = parts.withOption(boat, option);
+  if (REPAIRING_PARTS.has(option.part)) boat.damage = 0;
   const xp = parts.constructionXp(boat.type, option.part, option.tier);
   closeCustomisation(player);
   // As captured: the message shows while the screen fades and the boat is rebuilt, and can be
@@ -347,11 +365,16 @@ function build(player, optionRow) {
   return true;
 }
 
-/** The XP of a swap still fading in; also given if the player logs out first. */
+/** The XP of a swap still fading in; also given if the player logs out, or the server stops, first. */
 function awardPendingXp(player, visit) {
   const xp = visit.pendingXp ?? 0;
   visit.pendingXp = 0;
   if (xp > 0) player.getSkillManager().addExperience(Skill.CONSTRUCTION, xp, true);
+}
+
+function awardSwapInProgress(player) {
+  const visit = visits.get(player);
+  if (visit) awardPendingXp(player, visit);
 }
 
 /** A Build in the parts customisation (facility builds are ShipyardFacilities.Sailing.js's). */
@@ -447,18 +470,27 @@ function aboardVisit(player) {
  * one of where the player stood with its shipwright.
  */
 function exitShipyard({ player }) {
-  const from = visits.get(player)?.from;
+  const visit = visits.get(player);
+  const from = visit?.from;
   const fallback = content().docks.find((candidate) => candidate.shipyardReturn)?.shipyardReturn;
-  if (!from && !fallback) return;
+  if ((!from && !fallback) || leaving.has(player)) return;
+  leaving.add(player);
   fade(player, true);
   later(player, 1, () => {
+    leaving.delete(player);
     const spot = from
       ? tileBeside(pluginApi.getRegionManager?.(), from, null, true)
       : new Location(fallback.x, fallback.y, fallback.z);
-    endVisit(player);
-    player.moveTo(spot);
-    pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
-    later(player, 1, () => fade(player, false));
+    // Whoever teleports out in the dark goes where that takes them, also while it is still under way.
+    if (player.isRegistered?.() !== false && !died(player) && !player.isTeleportingReturn?.()
+      && visits.get(player) === visit && (visit || inShipyard(player.getLocation()))) {
+      endVisit(player);
+      player.moveTo(spot);
+      pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
+    }
+    later(player, 1, () => {
+      if (player.isRegistered?.() !== false) fade(player, false);
+    });
   });
 }
 
@@ -471,21 +503,28 @@ function leaveOnMove(mobile, target) {
 }
 
 /**
- * A tool crate's Take-from: a tick after reaching it, the tool and an item box. Ours: a full
- * inventory is refused with the usual line; carrying one already doesn't stop another.
+ * A tool crate's Take-from: a tick after reaching it, the tool and an item box, or the box alone
+ * for a player who carries one (Wiki: Transcript:Crate of hammers, Crate of saws). Ours: a full
+ * inventory is refused with the usual line.
  */
 function takeTool({ player, location, definition }) {
   const crate = TOOL_CRATES[definition?.getName?.()];
   if (!crate || !location || !inShipyard(location)) return false;
+  const itemBox = (text) => player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new ItemStatementDialogue(0, crate.item, text)));
   later(player, 1, () => {
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.getInventory().full();
+    const inventory = player.getInventory();
+    if (inventory.contains(crate.item)) {
+      itemBox(`The crate is full of ${crate.name}s, but you leave them as you already have one.`);
       return;
     }
-    player.getInventory().add(new Item(crate.item, 1));
+    if (inventory.getFreeSlots() <= 0) {
+      inventory.full();
+      return;
+    }
+    inventory.add(new Item(crate.item, 1));
     playSound(player, SOUND_TAKE_TOOL);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ItemStatementDialogue(0, crate.item, `You take a ${crate.name} from the crate.`)));
+    itemBox(`You take a ${crate.name} from the crate.`);
   });
 }
 
@@ -501,8 +540,9 @@ function visitedBoat(player) {
 }
 
 function forgetVisit({ player }) {
+  leaving.delete(player);
   const visit = visits.get(player);
-  if (visit) awardPendingXp(player, visit);
+  awardSwapInProgress(player);
   // Ours: saved back at the dock the visit started from, as the portal's Exit would leave them.
   if (visit) player.setLocation(visit.from);
   if (visit?.shown) BoatManager.dispose(visit.shown);
@@ -520,6 +560,7 @@ module.exports = {
   readOptionRow,
   customiseBoat,
   beginVisit,
+  exitShipyard,
   visitedBoat,
   refreshShownBoat,
   aboardVisit,
@@ -545,6 +586,7 @@ module.exports = {
     api.onCustomEvent("interface:closed", customisationClosed);
     api.onPlayerLogout(forgetVisit);
     api.onPlayerLogin(returnFromShipyard);
+    settleAtShutdown(api, awardSwapInProgress);
     Mobile.onBeforeTeleport(leaveOnMove);
   },
 };

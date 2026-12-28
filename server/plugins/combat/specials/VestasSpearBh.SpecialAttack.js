@@ -14,6 +14,7 @@ module.exports = function registerVestasSpearBhSpecialAttack(api) {
   const IMMUNITY_TICKS = 8;
   const ATTACK_DELAY_REDUCTION = 1;
   const IMMUNE_UNTIL_ATTRIBUTE = "vestas-spear:immune-until";
+  const PHYSICAL = [CombatType.MELEE, CombatType.RANGED];
 
   /** The first hit as rolled, then a second of 50-75% of it. */
   function spearWallDamage(rolledDamage) {
@@ -33,9 +34,14 @@ module.exports = function registerVestasSpearBhSpecialAttack(api) {
    */
   function blockPhysicalHits({ player, hit }) {
     const type = hit.getCombatType?.();
-    if (!immune(player) || (type !== CombatType.MELEE && type !== CombatType.RANGED)) return;
+    if (!immune(player) || !PHYSICAL.includes(type)) return;
     hit.setTotalDamage(0);
     hit.setHandleAfterHitEffects?.(false);
+  }
+
+  /** "combat:hit-immune" { target, type, immune }: for what an attack does to its target before the hit lands. */
+  function answerImmunity(query) {
+    if (PHYSICAL.includes(query.type) && immune(query.target)) query.immune = true;
   }
 
   class VestasSpearBhCombatMethod extends MeleeCombatMethod {
@@ -81,4 +87,5 @@ module.exports = function registerVestasSpearBhSpecialAttack(api) {
   });
 
   api.onPlayerHitModify(blockPhysicalHits);
+  api.onCustomEvent("combat:hit-immune", answerImmunity);
 };

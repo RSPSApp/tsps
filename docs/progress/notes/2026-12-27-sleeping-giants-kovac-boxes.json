@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Sleeping Giants",
+  "note": "2026-12-27, branch fix/sleeping-giants-kovac-boxes: five of Kovac's quest chatboxes show as live does. \"No, not yet...\" before \"Kovac think we need to set up a mould.\" and \"Look at mould jig...\" before \"If you are still confused... come back to me.\" were missing because the Wiki transcript leaves those words out; the quest's recorded chats now add them in their boxes (normal-world RSProx recording 241/911416 ticks 3647-3675, also 243/920588, and Leagues V recording 96 ticks 10417-10430). \"You will need to fill the crucible...\" and \"We stick to bronze and iron for this sword...\" (recording 96 ticks 10353-10355) and Obor's \"Obor good friend...\" (only in Leagues V recording 96, ticks 10850-10852) each build up in one chatbox with live's head instead of showing as two boxes. Verified by server/tests/sleeping-giants-chats.test.cjs. Not matched: live's first box of the crate-looted talk has an extra blank row and head 590. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/sleeping-giants-chats.test.cjs"
+  ]
+}

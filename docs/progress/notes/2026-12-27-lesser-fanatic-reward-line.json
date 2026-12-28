@@ -1,0 +1,4 @@
+{
+  "item": "Clues, achievements & collections/Achievement diaries",
+  "note": "2026-12-27, branch fix/lesser-fanatic-spawns-form: claiming the hard Wilderness Diary reward, the Lesser Fanatic says \"You can also telegrab Wine of Zamorak from spawns in the Wilderness in banknote form, ...\" as recorded (revision 234 recording 787, Grid Master world 679, tick 1957), without the Wiki's typos \"spanws\" and \"banknote for\". Fixed in the diary data's claim conversation and in the dialogue export (RSPSApp/osrsreboxed-db#271). Verified by server/tests/achievement-diaries.test.cjs and server/tests/dialogue-whole-message-boxes.test.cjs. The live conversation joins some of these lines into fewer boxes; that is unchanged. Task statuses unchanged."
+}

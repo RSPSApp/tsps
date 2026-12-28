@@ -78,7 +78,7 @@ function throwBoulder(npc, target) {
     // Wiki: anyone's boulder hits anyone on the tile.
     for (const player of playersOn(tile, area)) {
       const damage = boulderDamage(player.getHitpoints());
-      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
     }
   });
 }

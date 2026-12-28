@@ -59,6 +59,7 @@ test('native preserved Chase vermin uses the recalled current cat and keeps its 
   const f=actor(t),n=pet(f,core.CacheDefinitions.getObjId('kittenobject'),1);await catMenu(f,n);n.setLocation(f.p.getLocation().clone().add(6,0));await call(f);const recalled=current(f);
   const rat=core.NPC.create(core.NpcIdentifiers.RAT,f.p.getLocation().clone());core.World.getNpcs().add(rat);t.after(()=>core.World.getNpcs().remove(rat));
   t.mock.method(Math,'random',()=>0);await catChoice(f,2);
+  for(let i=0;i<7;i++)core.TaskManager.process();
   assert.ok(core.World.getRemoveNPCQueue().includes(rat),'the real current cat must catch the real nearby rat');assert.equal(current(f),recalled);assert.ok(f.p.getAttribute('pets:active-item')>0);
 });
 test('a preserved menu from a runaway kitten cannot release a newly awarded logical cat',async t=>{

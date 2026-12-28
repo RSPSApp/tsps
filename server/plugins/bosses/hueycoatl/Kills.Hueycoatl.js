@@ -86,10 +86,12 @@ function fightOf(npc) {
 
 /**
  * Reflected damage (Demonic Pacts' Thorns and shield reflect, a recoil ring, Vengeance) comes as
- * damage, not a hit: the same parts take nothing of it.
+ * damage, not a hit: the same parts take nothing of it. So does a thrall's: on the beaten head, which is
+ * kept at 1 hitpoint, it would become the last hit in the place of the one that beat it (Death Charge).
  */
 function reflectedDamage({ target, hit }) {
-  if (!hit?.isReflected?.() || hit.getDamage() <= 0) return;
+  if (!hit || hit.getDamage() <= 0) return;
+  if (!hit.isReflected?.() && target?.getId?.() !== Shared.NPC.HEAD_DEFEATED) return;
   const fight = fightOf(target);
   if (fight && takesNothing(target, fight)) hit.setDamage(0);
 }
@@ -162,12 +164,13 @@ function scaled(drops, scale) {
 function lootFor(player, npc, damage, team, mvp) {
   const share = Math.min(1, total(damage) / Shared.TOTAL_HITPOINTS);
   const scale = damage.body < BODY_QUALIFY ? share * FEWER_REWARDS_SCALE : share;
-  const main = scaled(roll(player, npc, isMain), scale);
+  const dropped = roll(player, npc, isMain);
+  const main = scaled(dropped, scale);
   const uniques = roll(player, npc, isUnique).filter(() => Math.random() < share);
   const tertiary = roll(player, npc, isTertiary).filter((drop) => drop.itemId !== PET || Math.random() < scale);
   const drops = [...main, ...uniques, ...tertiary];
   if (mvp) drops.unshift({ itemId: BIG_BONES, amount: 1 });
-  return { drops, main, uniques };
+  return { drops, dropped, main, uniques };
 }
 
 function itemName(id) {
@@ -178,7 +181,7 @@ function describe(drop) {
   return drop.amount > 1 ? `${drop.amount.toLocaleString("en-US")} x ${itemName(drop.itemId)}` : itemName(drop.itemId);
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   api.emitCustomEvent("npc-drops:ground-options", request);
@@ -233,6 +236,30 @@ function ironmanKeeps(request) {
   request.keep.push(...request.drops.map((drop) => drop.itemId));
 }
 
+/** A player's own share: rolled, on the floor and told. */
+function giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp, sigil }) {
+  const { fight } = session;
+  const { drops, dropped, main, uniques } = lootFor(player, fight.head, damage, team.length, mvp);
+  // One Deadman sigil roll a kill, for the top damager among those who are paid (the Big bones stay with the MVP).
+  if (sigil) api.emitCustomEvent("sigils:kill-drops", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops });
+  // Collection log, Ironman and saves hear each share as the player's own roll.
+  if (fight.head) rewarding.set(fight.head, new Set([player]));
+  try {
+    api.emitCustomEvent("npc-drops:roll", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops, damagers: fighters });
+  } finally {
+    if (fight.head) rewarding.delete(fight.head);
+  }
+  api.emitCustomEvent("sigils:dropped", { drops });
+  placeDrops(player, session, drops, location);
+  session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
+  // The whole roll, then the player's share of it (rsprox 237/04052 t192: 425 nature runes dropped, 20 received).
+  main.forEach((drop, index) => {
+    player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(dropped[index])}</col>`);
+    player.sendMessage(`<col=${DROP_COLOUR}>You received: ${describe(drop)}</col>`);
+  });
+  return { drops, uniques };
+}
+
 /** The head is beaten: kill counts, durations and each player's loot. */
 function killed(session) {
   const { fight } = session;
@@ -240,7 +267,11 @@ function killed(session) {
   const team = session.arenaPlayers();
   const fighters = team.filter((player) => total(damageOf(fight, player)) > 0);
   if (fighters.length === 0) return;
-  const mvp = fighters.reduce((best, player) => (total(damageOf(fight, player)) > total(damageOf(fight, best)) ? player : best));
+  const mostDamage = (players) => players.reduce((best, player) => (total(damageOf(fight, player)) > total(damageOf(fight, best)) ? player : best));
+  const mvp = mostDamage(fighters);
+  // The kill's Deadman sigil roll goes to the top damager among those who qualify for loot: one who does not gets none, so it would be lost.
+  const paid = fighters.filter((player) => qualifies(damageOf(fight, player), team.length));
+  const sigilFor = paid.length === 0 ? null : mostDamage(paid);
   const lootTile = [Shared.randomBetween(Shared.LOOT_TILES.minX, Shared.LOOT_TILES.maxX), Shared.randomBetween(Shared.LOOT_TILES.minY, Shared.LOOT_TILES.maxY)];
   const location = session.tile(lootTile);
   world.kills += 1;
@@ -249,20 +280,18 @@ function killed(session) {
     const ticks = Math.max(0, t - Math.max(fight.spawnedAt + 1, fight.joinedAt.get(player) ?? 0));
     if (world.best <= 0 || ticks < world.best) world.best = ticks;
     if (damage.body < BODY_QUALIFY) player.sendMessage(Shared.MESSAGE.FEWER_REWARDS);
-    recordKill(player, ticks);
-    CombatAchievements.killed(player, session, ticks, team.length);
-    if (!qualifies(damage, team.length)) continue;
-    const { drops, main, uniques } = lootFor(player, fight.head, damage, team.length, player === mvp);
-    // Collection log, Ironman and saves hear each share as the player's own roll.
-    if (fight.head) rewarding.set(fight.head, new Set([player]));
+    let loot = null;
+    // The count, the duration and the drop, then the kill's tasks (rsprox 234/03274 tick 7044, 237/04052 tick 192).
+    api.emitCustomEvent("combat-achievements:hold", { player });
     try {
-      api.emitCustomEvent("npc-drops:roll", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops, damagers: fighters });
+      recordKill(player, ticks);
+      CombatAchievements.killed(player, session, ticks, team.length);
+      if (qualifies(damage, team.length)) loot = giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp: player === mvp, sigil: player === sigilFor });
     } finally {
-      if (fight.head) rewarding.delete(fight.head);
+      api.emitCustomEvent("combat-achievements:release", { player });
     }
-    placeDrops(player, session, drops, location);
-    session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
-    for (const drop of main) player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(drop)}</col>`);
+    if (!loot) continue;
+    const { drops, uniques } = loot;
     for (const drop of uniques.filter((entry) => drops.includes(entry))) {
       for (const other of team) other.sendMessage(`<col=${BROADCAST_COLOUR}>${player.getDisplayName()} received a drop: ${describe(drop)}</col>`);
     }

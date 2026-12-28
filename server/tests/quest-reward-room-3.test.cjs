@@ -253,6 +253,7 @@ test("DT2: the last medallion's trial isn't undone at the remains", (t) => {
   const f = afterWhisperer(t);
   f.p.setAttribute("desert-treasure-ii:medallions-placed", 0b1101);
   f.p.setAttribute("desert-treasure-ii:medallions-found", 0b0010);
+  f.p.setAttribute("desert-treasure-ii:final-cell-active", true);
   searchRemains(f);
   assert.equal(f.inv.getAmount(I.WHISPERERS_MEDALLION), 0, "no second medallion during the trial");
 

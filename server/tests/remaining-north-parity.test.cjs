@@ -956,6 +956,8 @@ test("Hazeel Cult's travel and basement ladder still serve the route", async () 
       player: p, object, objectId: id, definition: ObjectDefinition.forId(id),
       clickType: 1, location: object.getLocation(), handled: false,
     });
+    // The climb takes its recorded ticks: the animation, then the landing.
+    for (let i = 0; i < 3; i++) PluginManager.getCoreApi().TaskManager.process();
   };
   click(46717, 2570, 3267);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2544, 9695, 0]);

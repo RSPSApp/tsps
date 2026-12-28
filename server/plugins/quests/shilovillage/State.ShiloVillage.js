@@ -14,6 +14,7 @@
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { boxFor } = require("./Boxes.ShiloVillage");
+const { ownsStoredKey } = require("../../items/KeyAvailability");
 
 module.exports = function createState(api) {
   const {
@@ -168,8 +169,26 @@ module.exports = function createState(api) {
     held(player, itemId, amount = 1) {
       return player.getInventory().getAmount(itemId) >= amount;
     },
+    /**
+     * Carried, worn, in any bank tab, on a steel key ring or on the floor from this player: a find is given again only
+     * once it is lost (Wiki, Sword pommel). A grave's copy doesn't count: the way to a grave in Rashiliyia's tomb needs
+     * the beads, so a player whose beads are in it must be able to find the pommel again. `giveFind` takes that copy.
+     */
+    owns(player, ...itemIds) {
+      return api.core.Bank.owns(player, itemIds)
+        || itemIds.some((itemId) => ownsStoredKey(api, player, itemId))
+        || api.core.ItemOnGroundManager.ownedBy(player.getUsername()).some((ground) => itemIds.includes(ground.getItem().getId()));
+    },
     give(player, itemId, amount = 1) {
       return player.getInventory().adds(itemId, amount);
+    },
+    /**
+     * `give` hands over the find `forms[0]`; then any of `forms` (the find and what is made from it) left in the player's
+     * grave or Death's Office is gone, so there is only ever one. Nothing goes if the find didn't reach the player.
+     */
+    giveFind(player, forms, give = sv.give) {
+      give(player, forms[0]);
+      if (sv.owns(player, ...forms)) api.emitCustomEvent("gravestones:discard", { player, itemIds: forms });
     },
     take(player, itemId, amount = 1) {
       return player.getInventory().deleteNumber(itemId, amount);

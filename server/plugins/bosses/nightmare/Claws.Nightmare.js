@@ -12,6 +12,7 @@
  * Nightmare's have one on each portal and one more at her centre (1148 3139).
  */
 const Common = require("./Common.Nightmare");
+const CombatAchievements = require("./CombatAchievements.Nightmare");
 
 const isTotemTile = (x, y) => Common.data.npcs.totems.some(({ tile: [tx, ty] }) => x >= tx && x <= tx + 2 && y >= ty && y <= ty + 2);
 
@@ -111,9 +112,11 @@ function process(fight) {
       const here = player.getLocation();
       const [x, y] = fight.dream.arenaTile(here);
       const under = here.getX() >= body.minX && here.getX() <= body.maxX && here.getY() >= body.minY && here.getY() <= body.maxY;
-      if (!set.tiles.has(`${x},${y}`) && !under) continue;
+      const rift = set.tiles.has(`${x},${y}`);
+      if (!rift && !under) continue;
       const amount = fight.phosani ? Common.randomInt(...claws.phosaniHit) : Common.randomInt(Math.ceil(claws.maxHit * 0.6), claws.maxHit);
       Common.damage(player, amount, fight);
+      CombatAchievements.imperfect(fight, player, rift ? "got hit by a rift." : "got hit by standing under the Nightmare.");
     }
   }
 }

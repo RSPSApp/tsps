@@ -79,9 +79,9 @@ and 2238 (revisions 228 and 233).
   to walk on each of the 8 ticks after the freeze message (tick 4470) without moving and moved on
   the 9th (4479); in 241/911550 the player moved 9 ticks after the freezes at 8739 and 9608 (a
   click 6 ticks after 9608 did not move them), and re-freezes came 16 to 37 ticks apart. That fits
-  an 8-tick freeze. It is not used: tsps has no Suqah combat definition or spell to put it on, and
-  the other NPC ice freezes keep their own cited lengths (Ice Troll King and Mage Arena followers
-  32 from the Wiki's Ice Barrage, the sea-charting trolls' estimated 3).
+  an 8-tick freeze, which is what theirs lasts ([below](#the-suqahs-ice-barrage)). The other NPC ice
+  freezes keep their own cited lengths (Ice Troll King and Mage Arena followers 32 from the Wiki's
+  Ice Barrage, the sea-charting trolls' estimated 3).
 - `<col=ef1020>The freeze cast upon you is beginning to thaw.</col>` follows 29 ticks after it
   (604, 623 twice, 624, 2238 twice) or 30 ticks (451 twice, 612, 629, 2236 twice). The plugin
   sends it when the freeze has three ticks left as tasks see it, which gives 29 when the target
@@ -93,6 +93,28 @@ and 2238 (revisions 228 and 233).
 - Casting a bind on a target that is still immune: "The target is currently immune to that spell."
   ([Snare](https://oldschool.runescape.wiki/w/Snare), Trivia). Recorded difference: Leagues V's
   Entangle says "Your target is currently immune to that spell." (Leagues recording 95).
+
+## The Suqahs' ice barrage
+
+`server/plugins/npcs/Suqah.plugin.js`, tests in `server/tests/suqah-ice-barrage.test.cjs`. The
+[Wiki](https://oldschool.runescape.wiki/w/Suqah) has two varieties: one with only melee attacks and
+one with a shield that also casts, never "out of melee range". The rest is from normal-world rsprox
+recordings (241/911550, 241/911554, 243/975051 and one more).
+
+- **Who and how often:** only Suqah 787 was recorded casting: 49 casts to 344 melee attacks, so one attack
+  in eight. 788 to 792 made 7,652 melee attacks and never cast. 793 was seen attacking 6 times, too few to
+  tell; it keeps to melee here.
+- **The cast:** no animation and no attack sound. On its tick the player gets projectile 368 from their
+  tile to the Suqah, sound 172, and graphic 369 with sound 168 delayed 56 cycles. The next attack is 6
+  ticks later.
+- **The hit:** 10 damage a tick later, every time (40 of 40), with the 8-tick freeze.
+- **Splash:** all nine casts on a player still frozen or in the five ticks of immunity after it showed
+  graphic 85 and sound 227 and no hitsplat.
+- **Walking on:** the two players who left the tile they were cast at took the 10 but weren't frozen
+  (243/975051 ticks 2715 and 3125); the 38 who stood still all were.
+- **Protect from Magic** stops the damage (Wiki). That it also stops the freeze is ours: no cast on a
+  praying player is recorded.
+- **Not built:** the Wiki's Water Wave. None of the 393 attacks was one.
 
 ## Acting while frozen
 

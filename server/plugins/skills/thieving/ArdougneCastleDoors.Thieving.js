@@ -22,8 +22,10 @@ function chanceNumerator(low, high, level) {
     1 + Math.floor(low * (99 - cappedLevel) / 98 + high * (cappedLevel - 1) / 98 + 0.5)));
 }
 
-function roll(low, high, level) {
-  return Math.floor(Math.random() * 256) < chanceNumerator(low, high, level);
+function roll(player, low, high, level) {
+  const picked = { player, success: Math.floor(Math.random() * 256) < chanceNumerator(low, high, level) };
+  pluginApi.emitCustomEvent("thieving:roll", picked);
+  return picked.success;
 }
 
 function locationOf(event) {
@@ -62,7 +64,7 @@ function maximumHitpoints(player) {
 function tryPickLock(event) {
   const { player } = event;
   const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
-  if (!roll(TRAP_LOW, TRAP_HIGH, level)) {
+  if (!roll(player, TRAP_LOW, TRAP_HIGH, level)) {
     const damage = Math.floor(maximumHitpoints(player) / 10);
     player.sendMessage("You trigger a trap and take damage.");
     player.getCombat().getHitQueue().addPendingDamage([
@@ -75,7 +77,7 @@ function tryPickLock(event) {
     return;
   }
 
-  if (!roll(LOCK_LOW, LOCK_HIGH, level)) {
+  if (!roll(player, LOCK_LOW, LOCK_HIGH, level)) {
     player.sendMessage("You fail to pick the lock.");
     return;
   }

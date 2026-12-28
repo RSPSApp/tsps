@@ -33,37 +33,30 @@ function prepare() {
     return player;
 }
 
-/** Otto's Farming Talk-to, choosing "Learn barbarian Farming" from the menu it offers. */
-function learn(t, player) {
-    let options;
-    t.mock.method(Patches, 'choose', (_player, entries) => { options = entries; });
-    Services.farmingNpc({ player, npc: { getLocation: () => player.getLocation() },
-        definition: { getName: () => 'Otto Godblessed', getActions: () => ['Talk-to'] }, clickType: 1 });
-    t.mock.restoreAll();
-    options.find(([text]) => text === 'Learn barbarian Farming')[1]();
-}
-
-test("Otto's Farming lessons move brut_miniquest: begun at 1, then one more per section told", (t) => {
+test("Otto's Farming sections move brut_miniquest: begun at 1, then one more per section told", () => {
     const player = prepare();
-    const miniquest = () => player.getPacketSender().getVarbit(9613);
+    const varbit = (id) => player.getPacketSender().getVarbit(id);
     player.setAttribute(Training._test.STATE_ATTRIBUTE, { fishingRod: 3, herblore: 3, harpoon: 3 });
     PluginManager.emitPlayerLogin({ player, username: player.getUsername() });
-    assert.equal(miniquest(), 4, 'three sections told at login');
-
-    learn(t, player);
-    assert.equal(Patches.farmFor(player).barbarian.planting, 1);
-    assert.equal(miniquest(), 4, 'tasked only');
-    Patches.farmFor(player).barbarian.planting = 2;
-    learn(t, player);
-    assert.equal(player.getPacketSender().getVarbit(9609), 3);
-    assert.equal(miniquest(), 5, 'planting told');
-    assert.equal(Patches.farmFor(player).barbarian.smashing, 1);
-    Patches.farmFor(player).barbarian.smashing = 2;
-    learn(t, player);
-    assert.equal(player.getPacketSender().getVarbit(9610), 3);
-    assert.equal(miniquest(), 6, 'smashing told');
+    assert.equal(varbit(9613), 4, 'three sections told at login');
+    for (const [section, id, stage, miniquest] of [['planting', 9609, 1, 4], ['planting', 9609, 3, 5], ['smashing', 9610, 1, 5], ['smashing', 9610, 3, 6]]) {
+        Services.setBarbarianStage(player, section, stage);
+        assert.equal(Patches.farmFor(player).barbarian[section], stage);
+        assert.deepEqual([varbit(id), varbit(9613)], [stage, miniquest], `${section} ${stage}`);
+    }
+    assert.equal(varbit(9614), 0, 'pots are smashed from the first one on, not from the task');
 
     const farmingFirst = prepare();
-    learn(t, farmingFirst);
+    Services.setBarbarianStage(farmingFirst, 'planting', 1);
     assert.equal(farmingFirst.getPacketSender().getVarbit(9613), 1, 'training begun with Farming');
+});
+
+test("Otto's two Farming sections are sent again at login", () => {
+    const player = prepare();
+    Patches.farmFor(player).barbarian = { planting: 3, smashing: 3, autoSmash: false };
+    Services.settingsLogin({ player });
+    assert.deepEqual([9609, 9610].map((id) => player.getPacketSender().getVarbit(id)), [3, 3]);
+    const fresh = prepare();
+    Services.settingsLogin({ player: fresh });
+    assert.deepEqual([9609, 9610].map((id) => fresh.getPacketSender().getVarbit(id)), [0, 0]);
 });

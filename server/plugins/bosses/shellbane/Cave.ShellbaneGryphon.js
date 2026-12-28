@@ -7,12 +7,13 @@
  * - the gryphon is waiting; after a kill it comes back 20 ticks later, but only while the task
  *   still wants more;
  * - the cave exit, a teleport, death or logging out ends the copy (logging out puts the player
- *   back outside, Wiki).
+ *   back outside, Wiki; so does the next login after a server stop, which runs no logout).
  */
 const Common = require("./Common.ShellbaneGryphon");
 const { Fight } = require("./Fight.ShellbaneGryphon");
 const Nama = require("./Nama.ShellbaneGryphon");
 const Scoreboard = require("./Scoreboard.ShellbaneGryphon");
+const Achievements = require("./CombatAchievements.ShellbaneGryphon");
 
 const CAVE_ATTRIBUTE = "shellbane-gryphon:cave";
 
@@ -24,6 +25,8 @@ class Cave {
     this.area = new CaveArea(this);
     this.boss = null;
     this.fight = null;
+    /** This visit's kills, for the Combat Achievements. */
+    this.visit = null;
     this.respawning = false;
     const area = this.area;
     /** The whirlwinds: objects in this copy only. */
@@ -156,6 +159,7 @@ function goIn(player) {
   const current = player.getArea?.();
   if (current && current !== cave.area) current.leave(player, false);
   cave.area.enter(player);
+  Achievements.entered(cave);
   cave.spawnBoss();
   return cave;
 }
@@ -198,6 +202,12 @@ function leaveWorld({ player }) {
   leaveCave(player);
 }
 
+/** Saved in here by a server stop: the copy is gone, and its exit with it. Before the quest is done the cave is the quest's. */
+function leaveOnLogin({ player }) {
+  if (caveOf(player) || !Common.inBox(player.getLocation(), Common.data.cave.bounds) || !Common.questComplete(player)) return;
+  player.moveTo(Common.toLocation(Common.data.cave.outside));
+}
+
 /** A death in the cave while the gryphon is up counts on Elder Nama's board. */
 function diedInCave({ victim: player }) {
   const cave = player?.isPlayer?.() ? caveOf(player) : null;
@@ -205,23 +215,25 @@ function diedInCave({ victim: player }) {
   Scoreboard.died(player);
 }
 
-/**
- * A player attacking the gryphon while it is stunned beats the knockback (Wiki); the attack after
- * that counter is the free one, so it is spent first.
- */
-function onAttackStarted({ attacker, target }) {
-  const npc = target?.isNpc?.() ? target.getAsNpc() : null;
+/** The fight of the gryphon `npc`, if it is one. */
+function fightOf(npc) {
   const fight = npc?.__sgCave?.fight;
-  if (!fight || fight.boss !== npc) return;
-  fight.spendFreeAttack(attacker);
-  fight.counterKnockback(attacker);
+  return fight?.boss === npc ? fight : null;
+}
+
+/** Clicking the gryphon while it is stunned beats the knockback (Wiki). */
+function onAttackClick({ player, npc }) {
+  fightOf(npc)?.counterKnockback(player);
+}
+
+/** The attack after that click is the free one. */
+function onAttackStarted({ attacker, target }) {
+  if (target?.isNpc?.()) fightOf(target.getAsNpc())?.spendFreeAttack(attacker);
 }
 
 /** The counter's extra attack ignores the attack delay (Wiki: Shellbane_gryphon/Strategies). */
 function attackTiming(event) {
-  const npc = event.target?.isNpc?.() ? event.target.getAsNpc() : null;
-  const fight = npc?.__sgCave?.fight;
-  if (fight?.boss === npc && fight.hasFreeAttack(event.attacker)) event.ignoreDelay = true;
+  if (event.target?.isNpc?.() && fightOf(event.target.getAsNpc())?.hasFreeAttack(event.attacker)) event.ignoreDelay = true;
 }
 
 /**
@@ -253,16 +265,26 @@ function questFight(request) {
   request.fight = context.fight;
 }
 
+/** A death leaves the grave outside the cave entrance (the tile is ours). */
+function graveOutside(request) {
+  if (!caveOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.cave.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineArea();
   api.onCustomEvent("shellbane-gryphon:quest-fight", questFight);
   api.onObjectInteraction("Cave entrance", { Enter: enter });
   api.onObjectInteraction("Cave exit", { Exit: exit });
+  api.onPlayerLogin(leaveOnLogin);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
+  api.onNpcAttackOption(onAttackClick);
   api.onCustomEvent("combat:attack-started", onAttackStarted);
   api.onAttackTiming(attackTiming);
   api.onPlayerDefeated(diedInCave);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
-module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };
+module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackClick, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };

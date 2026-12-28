@@ -14,7 +14,7 @@ const VARLAMORE_VISITED_VARBIT = Ids.varbit("varlamore_visited");
 const SONG_OF_THE_ELVES_VARBIT = Ids.varbit("sote");
 const CHRISTMAS_STYLE_VARBIT = Ids.varbit("xmas20_poh_wallkit");
 const CHRISTMAS_STYLE = Estate.HOUSE_STYLES.findIndex(style => style.holiday === "Christmas");
-const CHRISTMAS_EVENT = "christmas-2025";
+const CHRISTMAS_EVENTS = ["christmas-2025", "christmas-2026"];
 const DEADMAN_STYLE_VARBIT = Ids.varbit("deadman_2026_poh_ornament_unlocked");
 /**
  * The Wilderness theme's hand-in, rsprox_transcripts/236/03950.txt:21806-21822: on Yes the unlock varbit goes 0 -> 1, the
@@ -154,7 +154,7 @@ function styleUnlocked(player, saved, index) {
     || (index === WILDERNESS_STYLE && player.getPacketSender().getVarbit(DEADMAN_STYLE_VARBIT) === 1);
 }
 
-/** Completing the Christmas event unlocks Cosy cabin (xmas20_poh_wallkit) and keeps it on the house save. */
+/** Completing a Christmas event unlocks Cosy cabin (xmas20_poh_wallkit) and keeps it on the house save. */
 function unlockChristmasStyle(player) {
   if (!player || CHRISTMAS_STYLE < 0) return;
   const saved = House.houseStateFor(player);
@@ -168,15 +168,33 @@ function unlockChristmasStyle(player) {
 }
 
 function onChristmasCompletion(event) {
-  if (event?.completion !== CHRISTMAS_EVENT) return;
+  if (!CHRISTMAS_EVENTS.includes(event?.completion)) return;
   unlockChristmasStyle(event.player);
 }
 
 /** A save that already finished the event still has the style after login. */
 function syncChristmasUnlock({ player }) {
-  const request = { player, completion: CHRISTMAS_EVENT, completed: false };
-  api.emitCustomEvent("events:completed", request);
-  if (request.completed || House.houseStateFor(player).unlockedStyles?.includes(CHRISTMAS_STYLE)) unlockChristmasStyle(player);
+  const completed = CHRISTMAS_EVENTS.some((completion) => {
+    const request = { player, completion, completed: false };
+    api.emitCustomEvent("events:completed", request);
+    return request.completed;
+  });
+  if (completed || House.houseStateFor(player).unlockedStyles?.includes(CHRISTMAS_STYLE)) unlockChristmasStyle(player);
+}
+
+/**
+ * `construction:unlock-holiday-style` { player, holiday: "Halloween" } keeps that holiday's style on the house
+ * save. Sets `unlocked` when it was still locked.
+ */
+function unlockHolidayStyle(request) {
+  const { player, holiday } = request;
+  const index = Estate.HOUSE_STYLES.findIndex(style => style.holiday === holiday);
+  if (!player || index < 0) return;
+  const saved = House.houseStateFor(player);
+  if (saved.unlockedStyles?.includes(index)) return;
+  saved.unlockedStyles = [...(saved.unlockedStyles ?? []), index];
+  player.setAttribute(Data.HOUSE_ATTRIBUTE, saved);
+  request.unlocked = true;
 }
 
 /** Whether a style can be picked now: unlocked, or its blueprints carried (Twisted always takes them). */
@@ -410,6 +428,7 @@ function attachEstateAgents(api) {
   api.onCustomEvent("events:completion-recorded", onChristmasCompletion);
   api.onPlayerLogin(syncWildernessUnlock);
   api.onPlayerLogin(syncChristmasUnlock);
+  api.onCustomEvent("construction:unlock-holiday-style", unlockHolidayStyle);
 }
 
 Object.assign(module.exports, { attachEstateAgents });

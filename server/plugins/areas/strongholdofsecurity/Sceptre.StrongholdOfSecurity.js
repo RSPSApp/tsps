@@ -248,16 +248,18 @@ function solztunCondition({ player, definition, stepId }) {
   if (definition?.getName?.() !== SOLZTUN) return null;
   const { ItemIdentifiers } = api.core;
   const fancyOrFighting = [ItemIdentifiers.FANCY_BOOTS, ItemIdentifiers.FIGHTING_BOOTS];
+  const anyBoots = [...fancyOrFighting, ItemIdentifiers.FANCIER_BOOTS];
   switch (stepId) {
     case "KfXhQ0": return hasSceptre(player) && carriesBoots(player);
-    case "VxmOO-": return carriesBoots(player, fancyOrFighting);
+    case "eL1jmV": return carriesBoots(player, fancyOrFighting);
     case "VjwWD6": case "ZJg2oD": case "RT1Gi_": return false;
     case "Z90S7u": case "n1blRS": case "Wrp_jR": return true;
     case "kXhUXq": return hasBoots(player, ItemIdentifiers.FANCY_BOOTS);
     case "DM2B8U": return hasBoots(player, ItemIdentifiers.FIGHTING_BOOTS);
     case "P09MTz": return hasBoots(player, ItemIdentifiers.FANCIER_BOOTS);
-    case "rctGRz": return carriesBoots(player, fancyOrFighting) || banksBoots(player, fancyOrFighting);
-    case "Jvhok1": return !(carriesBoots(player, fancyOrFighting) || banksBoots(player, fancyOrFighting));
+    // The Wiki's "Fancy boots, Fighting boots, or Fancier boots in their inventory or bank".
+    case "UHYEnR": return carriesBoots(player, anyBoots) || banksBoots(player, anyBoots);
+    case "gvVmMn": return !(carriesBoots(player, anyBoots) || banksBoots(player, anyBoots));
     // "Who are you?": "If speaking for the first time:" / "If speaking again:".
     case "KTSeob": return player.getAttribute(SOLZTUN_MET_ATTRIBUTE) !== true;
     case "UW5lyC": return player.getAttribute(SOLZTUN_MET_ATTRIBUTE) === true;

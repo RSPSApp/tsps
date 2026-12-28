@@ -17,6 +17,8 @@
  *   tick after (t2094).
  * - The feathered journal (10179): Read, the capture's pages (t1350-1363).
  */
+const { landing } = require("../../world/Landing");
+
 module.exports = function attachEaglesPeakNest(api, ep) {
   const { state, TEXT } = ep;
   const { STAGE, VARBIT, CHAT, TRACK, ITEM, NPC, DOOR_GOLD, DOOR_BRONZE, DOOR_BOTH } = state;
@@ -266,8 +268,8 @@ module.exports = function attachEaglesPeakNest(api, ep) {
     player.performAnimation(new Animation(SWIPE.playerSeq, SWIPE.playerSeqDelay));
     // Back away from the eagle on the player's own side (both recordings were from the south: t1993, t2804).
     const north = player.getLocation().getY() >= EAGLE_NORTH;
-    TaskManager.submit(new ForceMovementTask(player, 2,
-      new ForceMovement(player.getLocation().clone(), new Location(0, north ? SWIPE.back : -SWIPE.back), 0, SWIPE.endCycle, north ? 2 : 0, -1)));
+    TaskManager.submit(landing(new ForceMovementTask(player, 2,
+      new ForceMovement(player.getLocation().clone(), new Location(0, north ? SWIPE.back : -SWIPE.back), 0, SWIPE.endCycle, north ? 2 : 0, -1)), player));
     sender.sendSound(SOUND.EAGLE_ATTACK, 1, 0);
     sender.sendSound(SOUND.FALL_LAND, 1, 5);
     TaskManager.submit(new (class extends Task {
@@ -275,7 +277,7 @@ module.exports = function attachEaglesPeakNest(api, ep) {
       execute() {
         this.stop();
         const damage = Math.floor(Math.random() * (SWIPE.maxHit + 1));
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
         sender.sendSound(damage > 0 ? SOUND.HIT : SOUND.BLOCK, 1, 20);
         ep.mesbox(player, TEXT.EAGLE_SWIPE);
       }

@@ -1,15 +1,16 @@
 /**
- * A cannon's lifetime (Wiki): after 25 minutes set up it breaks and needs repairing; ten more
- * minutes unrepaired and it is gone, to be reclaimed from Nulodion. It stays up while its owner
- * is logged out. "Pick-up" takes it back, parts and balls, as captured.
+ * A cannon's lifetime (captured rsprox.com 84ffdbe8 & cache structs 341/342): 2,490 ticks after
+ * setup or repair it breaks and needs repairing; 1,000 more ticks unrepaired and it is gone, to
+ * be reclaimed from Nulodion. It stays up while its owner is logged out. "Pick-up" takes it back,
+ * parts and balls, as captured.
  */
 const Cannon = require("./Common.DwarfCannon");
 const Data = require("./Data.DwarfCannon");
 const Ammo = require("./Ammo.DwarfCannon");
 
-/** Ours, or unverified (docs/dwarf-cannon.md). */
+/** Captured: BROKEN and REPAIRED (rsprox.com 84ffdbe8 t3031, t3038); NO_SPACE is ours. */
 const MESSAGE = {
-  BROKEN: "Your cannon has broken!",
+  BROKEN: "<col=ef1020>Your cannon has broken!",
   REPAIRED: "You repair your cannon, restoring it to working order.",
   NO_SPACE: "You need more inventory space to pick up your cannon.",
 };
@@ -26,34 +27,63 @@ function tick(cannon) {
 
 function breakDown(cannon) {
   cannon.broken = true;
-  if (cannon.firing) Ammo.stopFiring(cannon);
+  cannon.direction = 0;
+  // Reset barrel to north, keep firing flag (varp 1) intact so repair resumes firing, and set varbit 13672 (mcannon_decayed).
+  Cannon.animate(cannon, Cannon.KINDS[cannon.kind].turn);
   Cannon.setLoc(cannon, Cannon.KINDS[cannon.kind].broken);
+  Cannon.sendVars(cannon);
   cannon.player?.sendMessage(MESSAGE.BROKEN);
 }
 
 /** Gone: parts and loaded ammunition wait at Nulodion (Wiki). */
 function lose(cannon) {
+  const wasBroken = cannon.broken;
   Cannon.forget(cannon);
   const { player } = cannon;
-  if (player) markLost(player, cannon.kind, cannon.stage, cannon.steel, cannon.granite);
+  if (player) markLost(player, cannon.kind, cannon.stage, cannon.steel, cannon.granite, wasBroken);
 }
 
-function markLost(player, kind, stage, steel = 0, granite = 0) {
+function markLost(player, kind, stage, steel = 0, granite = 0, wasBroken = false) {
   player.setAttribute(Cannon.LOST_ATTRIBUTE, steel || granite ? { kind, stage, steel, granite } : { kind, stage });
   player.setAttribute(Cannon.STATE_ATTRIBUTE, null);
-  Cannon.clearVars(player);
+  Cannon.clearVars(player, wasBroken);
   player.sendMessage(LOST);
 }
 
-/** "Repair" on the owner's broken cannon. */
+function canRepair(player, cannon) {
+  if (cannon.gone || !cannon.broken || cannon.player !== player || player.isRegistered?.() === false) return false;
+  if (player.isDyingReturn?.() || (typeof player.getHitpoints === "function" && player.getHitpoints() <= 0)) return false;
+  return player.getPrivateArea?.() == null && player.getLocation().isWithinDistance(cannon.centre, 2);
+}
+
+/**
+ * "Repair" on the owner's broken cannon (captured, rsprox.com 84ffdbe8 t3037-t3038): marks the
+ * player busy (varbit 12393), plays animation 6845 and synth sound 1770, then one tick later
+ * clears busy, restores the cannon, updates varbit 2180 to the current tick, clears varbit 13672
+ * (mcannon_decayed), and sends the spam line.
+ */
 function repair({ player, object }) {
   const cannon = Ammo.ownCannon(player, object);
   if (cannon === null) return false;
   if (!cannon) return true;
-  cannon.broken = false;
-  cannon.age = 0;
-  Cannon.setLoc(cannon, Cannon.KINDS[cannon.kind].locs[3]);
-  player.sendMessage(MESSAGE.REPAIRED);
+  if (!cannon.broken || cannon.repairPending || !canRepair(player, cannon)) return true;
+  cannon.repairPending = true;
+  player.getMovementQueue().reset();
+  player.getPacketSender().sendVarbit(Data.VARBIT.BUSY, 1);
+  player.performAnimation(new Cannon.core.Animation(Data.REPAIR_ANIMATION));
+  player.getPacketSender().sendSound(Data.SOUND.REPAIR, 1, 0);
+  Cannon.later(1, () => {
+    cannon.repairPending = false;
+    if (player.isRegistered?.() !== false) player.getPacketSender().sendVarbit(Data.VARBIT.BUSY, 0);
+    if (!canRepair(player, cannon)) return;
+    cannon.broken = false;
+    cannon.age = 0;
+    cannon.setupTime = Cannon.core.World.getProcessCycle();
+    Cannon.setLoc(cannon, Cannon.KINDS[cannon.kind].locs[3]);
+    Cannon.save(cannon);
+    Cannon.sendVars(cannon);
+    player.getPacketSender().sendTypedMessage(Cannon.core.ChatType.SPAM, MESSAGE.REPAIRED);
+  });
   return true;
 }
 
@@ -77,10 +107,11 @@ function pickUp({ player, object }) {
     }
     preview.add(item, false);
   }
+  const wasBroken = cannon.broken;
   player.getPacketSender().sendTypedMessage(Cannon.core.ChatType.SPAM, PICKED_UP);
   Cannon.forget(cannon);
   player.setAttribute(Cannon.STATE_ATTRIBUTE, null);
-  Cannon.clearVars(player);
+  Cannon.clearVars(player, wasBroken);
   for (const item of returns) inventory.add(item, true);
   player.getPacketSender().sendSound(Data.SOUND.PICK_UP, 1, 0);
   return true;

@@ -128,6 +128,12 @@ uses 1 Het, 2 Apmeken, 3 Scabaras, 4 Crondis.
   (3274, 9171) with the player at (3282, 9171), camera (3286, 9169, 510) looking at (3277, 9171, 110); "Argh..." then
   stage 25 and the player outside the door.
 
+### The wall crushers
+
+The copy's crushers (6629) hit as the Sophanem Dungeon's do (`server/plugins/quests/QuestWallCrushers.js`, facts in
+[Contact!](../contact/README.md)): local 1002681 (rev 242) ticks 1003 and 2249, local 1003078 (rev 243) tick 288, 8 damage
+each.
+
 ### The journal
 
 Live's text at stages 3 (twice), 4 (in and out of the flashback), 5, 6, 7, 11 and 15 (twice): each part blue with
@@ -150,8 +156,7 @@ red names while current, struck through in the past tense once done.
 
 ## Not covered
 
-- The pyramid's wall crushers and pit traps: no capture shows one (the account walked round them); the Wiki gives
-  8 damage for a crusher and the pit traps' return to the start, but not the tiles.
+- The pyramid's pit traps: no capture shows one; the Wiki gives their return to the start, but not the tiles.
 - The sarcophagi's loot and their damage, poison and swarm events (Wiki, Sarcophagus: no rates).
 - The possessed priest's recovery if the fight takes too long (Wiki: "The priest seems to recover..."; no duration).
 - `cam_smoothreset` after the pit jump: tsps has no such packet, so the camera resets at once.

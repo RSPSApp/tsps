@@ -32,6 +32,7 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
 
 - **The lobby stairs (38452).**
   - Before the Stranger's tutorial (varbit 10408), he stops you.
+  - The first talk ends with five crystal shards (varbit 10445). Ours: with no room for them he keeps them, "You don't have enough inventory space.", and the next talk hands them over (`minigame-full-pack.test.cjs`). No recording shows this case.
   - After it, the warning box shows, then "Are you sure you wish to enter?" with "Yes." / "Yes, and don't ask again." / "No.". The second option saves varbit 10409.
   - 52 Agility is needed. `pluginConfig` `"HallowedSepulchre:agilityRequirements": false` drops this check and the floor stairs' (default `true`).
 - **Each floor.**

@@ -129,7 +129,7 @@
     "188": { "name": "Woodcutting respawn timer", "varbit": 13086 },
     "189": { "name": "Bird nest notification", "varbit": 13087 },
     "190": { "name": "Highlight entities on mouse-over", "varbit": 13088 },
-    "192": { "name": "Show confirmation when paying for items from gravestone", "varbit": 13113, "default": 1 },
+    "192": { "name": "Show confirmation when paying for items from gravestone", "varbit": 13113 },
     "195": { "name": "Chatbox Mode - Set Automatically", "varbit": 13120 },
     "205": { "name": "Accept trade delay", "varbit": 13130, "default": 1 },
     "206": { "name": "PK Skull Prevention", "varbit": 13131 },

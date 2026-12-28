@@ -45,7 +45,7 @@ function characterListFor(api, characters, profile) {
 
 /**
  * The character a login enters without a choice: the typed one (see `enterTyped`), else the last
- * played, else the primary, skipping banned characters. -1 when every character is banned.
+ * played, else the primary, skipping those `banned` names. -1 when it names every character.
  */
 function defaultCharacterIndex(
   api, characters,

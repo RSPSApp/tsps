@@ -393,6 +393,7 @@ class BurrowPhase {
     boss.performAnimation(new Animation(ANIM.EMERGE));
     boss.performGraphic(Shared.gfx(GFX.EMERGE));
     run.attacks.phase = "attacks";
+    run.achievements.leftBurrow();
     run.updateHud(true);
     run.attacks.afterBurrow();
   }

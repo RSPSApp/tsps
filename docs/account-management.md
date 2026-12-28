@@ -21,11 +21,16 @@ From rsprox captures (local 1001337, 1001364, 1001399, 1001842, 1001944, and rsp
   choice is saved (attribute `account-management:tab`). The Account tab is the varbit's default, so
   nothing is sent for it at login.
 
+- The tab stone's right-click options Account, Community and Useful links pick the same pages, show the
+  tab and play its sound (rsprox 241/911413 ticks 157, 161 and 164).
+
 ## Not covered
 
 - Live also runs script 2498 `account_info_update` (int, boolean, boolean) on the tab click and
   at many other moments. It sets client varcs (script 1446 sets varc 103 from the first argument)
   for the membership details the pages draw. The server sends none of it today; what the
   arguments mean per account isn't known yet.
-- The pages' own buttons (Inbox, Store, polls, news, the Useful Links entries) are client-side or
-  open web pages.
+- The pages' own buttons (Inbox, Store, news, the Useful Links entries) are client-side or open web
+  pages.
+- The poll buttons (109:60, 109:61 and 109:67) open the poll window live; here they
+  do nothing yet. The window itself is in [poll-booths.md](poll-booths.md).

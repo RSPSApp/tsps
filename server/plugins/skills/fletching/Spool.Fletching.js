@@ -239,6 +239,11 @@ function absorbSpun(event) {
   Shared.getApi().emitCustomEvent("fletching:spool-filled", { player, added: stored, stored: charges(player) });
 }
 
+/** "fletching:take-spool-string" { player, taken }: another plugin's recipe strung with the spool (Devious Minds' bow-sword). */
+function takeForRecipe(event) {
+  event.taken = SOURCE.take(event.player, 1);
+}
+
 function login({ player }) {
   sendVarbits(player);
 }
@@ -259,6 +264,7 @@ function attach(api) {
   api.onItemOnItem("Bow string", "Bow string spool", stringsOnSpool);
   api.onItemOnItem("Bow string spool", "Bow string spool", combineSpools, { noted: false });
   api.onCustomEvent("crafting:spun", absorbSpun);
+  api.onCustomEvent("fletching:take-spool-string", takeForRecipe);
 }
 
 module.exports = { init, attach, CAPACITY_BY_SPARES, CHARGES_ATTRIBUTE };

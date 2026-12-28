@@ -38,8 +38,14 @@ function onPlayerLogout(event) {
   Common.forgetSession(event.player);
 }
 
-/** Dying loses the artefact even if the death drop already took it. */
+/**
+ * Dying loses the artefact even if the death drop already took it, unless the death takes nothing carried
+ * (`player:death-keeps-carried`).
+ */
 function onPlayerDeath(event) {
+  const query = { player: event.player, keeps: false };
+  Common.getApi().emitCustomEvent("player:death-keeps-carried", query);
+  if (query.keeps) return;
   if (Common.taskOf(event.player) && !Common.loseArtefact(event.player)) Common.endRun(event.player);
 }
 

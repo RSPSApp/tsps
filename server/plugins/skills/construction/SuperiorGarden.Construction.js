@@ -25,7 +25,7 @@ function inHouse(event) {
 function forward(name) {
   return (event) => {
     if (!inHouse(event)) return false;
-    api.emitCustomEvent(name, { player: event.player, location: event.location, ...event.location });
+    api.emitCustomEvent(name, { player: event.player, subOpId: event.subOpId, location: event.location, ...event.location });
     return true;
   };
 }

@@ -24,6 +24,7 @@ Mushroom.register({
   onPlayerLogin: (handler) => { login = handler; },
   onCanLogout: (handler) => { hooks.canLogout = handler; },
   onPlayerLogout: (handler) => { hooks.logout = handler; },
+  onServerShutdown: (handler) => { hooks.shutdown = handler; },
   onObjectInteraction: (name, actions) => { hooks[name] = actions; },
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     player.prompt = { title, pairs };
@@ -275,6 +276,22 @@ test("the logout hook before the task stop (Player.onLogout's order) lands once 
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [3685, 3756, 0]);
   assert.equal(player.log.at(-1), "unlock");
   Mushroom._test.landOnLogout({ player });
+  assert.equal(player.hitpoints, hp);
+});
+
+test("a server stop mid-air saves the player on the ground, and a stop that is called off moves them no more", () => {
+  const player = createPlayer();
+  hooks["Rubber cap mushroom"]["Jump on"]({ player });
+  player.prompt.pairs[1]();
+  runJump(player, 3);
+  hooks.shutdown();
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [3685, 3756, 0]);
+  const hp = player.hitpoints;
+  assert.ok(hp >= 49 && hp <= 59, `hp ${hp}`);
+  const moves = player.log.filter((line) => line.includes("moveTo")).length;
+  runJump(player);
+  assert.equal(player.log.filter((line) => line.includes("moveTo")).length, moves);
+  assert.equal(player.log.at(-1).endsWith("unlock"), true);
   assert.equal(player.hitpoints, hp);
 });
 

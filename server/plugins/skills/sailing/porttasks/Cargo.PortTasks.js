@@ -30,7 +30,7 @@ function forget({ player }) {
 /** Return just the confiscated hand crate to collection; crew and hold remain owned there. */
 function confiscate(player) {
   const crate = common.heldCrate(player);
-  if (crate === undefined) return;
+  if (crate === undefined || common.settingDown(player) !== undefined) return;
   const index = carriedSlot(player, crate);
   const slots = common.slots(player);
   if (index >= 0) {

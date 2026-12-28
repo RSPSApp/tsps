@@ -17,6 +17,8 @@ const BAG_XP = [400, 1000, 2500, 6000];
 const REWARD_BAG_CHANCE = 1 / 5;
 const SHARK_PAINT = 32090;
 const SHARK_PAINT_CHANCE = 1 / 36;
+/** rsprox 242/900167, 242/912183, 243/922369 (rev 235 said "recieved"). */
+const PAINT_MESSAGE = "@mes_hl_pur@You've received some paint!";
 
 const HANDS_FULL = "You cannot pick up any cargo as your hands are full.";
 const CREW_HELP = ", but your crew can help with that.";
@@ -44,6 +46,29 @@ function statement(player, text) {
 function pickupFeedback(player) {
   player.performAnimation(new (common.core().Animation)(SEQ_PICKUP));
   player.getPacketSender().sendSoundEffect(SOUND_PICKUP, 1, 15);
+}
+
+/**
+ * The box for a crate taken or set down, and what a last crate pays, come a tick after the animation and sound (rsprox
+ * 235/03449 t300; the same in every recorded one). The key is its own, so walking off does not cancel it. A player gone by then has it at the next login (`login`).
+ */
+function nextTick(player, run) {
+  const { Task, TaskManager } = common.core();
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, {}, false); }
+    execute() {
+      this.stop();
+      if (player.isRegistered?.() !== false) run();
+    }
+  })());
+}
+
+/**
+ * A crate set down or delivered leaves the hands on the tick after the click, with the box and the pay (rsprox 235/03449
+ * t301, 235/03461 t6086). `run` gets whether this task put it down; a task that was cancelled or a crate taken meanwhile gets false.
+ */
+function afterSettingDown(player, run) {
+  nextTick(player, () => run(common.finishSettingDown(player)));
 }
 
 /** "There is one more crate of this type to collect." for the crates still to go. */
@@ -138,7 +163,7 @@ function take(player, dock, [index, , task]) {
   common.core().PluginManager.emitCustomEvent("port-tasks:cargo-taken", pickup);
   const more = moreToGo(left, "collect");
   const text = pickup.helped > 0 && more ? `${more.slice(0, -1)}${CREW_HELP}` : more;
-  itemBox(player, task.crate, `You pick up a ${common.crateName(task.crate)}.${text}`);
+  nextTick(player, () => itemBox(player, task.crate, `You pick up a ${common.crateName(task.crate)}.${text}`));
 }
 
 function takeCargoOp({ player, location }) {
@@ -160,6 +185,12 @@ function rewardBag(task, random = Math.random) {
   return random() < REWARD_BAG_CHANCE && reward ? reward : common.DATA.coinBags[size];
 }
 
+/** "You have finished the <task> port task and been given 1 x Tiny port coin bag as payment." (rsprox 242/900167, 243/922369). */
+function finishedLine(task, itemId, amount) {
+  const name = common.core().CacheDefinitions.getItem(itemId)?.name;
+  return `You have finished the ${common.blue(task.name)} port task and been given ${common.blue(`${amount} x ${name}`)} as payment.`;
+}
+
 /** Gives a reward, or keeps it for the port master's Claim-rewards when the inventory is full. */
 function give(player, itemId) {
   const inventory = player.getInventory();
@@ -168,6 +199,18 @@ function give(player, itemId) {
     return;
   }
   player.setAttribute(common.UNCLAIMED_ATTRIBUTE, [...(player.getAttribute(common.UNCLAIMED_ATTRIBUTE) ?? []), itemId]);
+}
+
+/**
+ * The shark paint a finished courier or bounty task may add. It is logged as it is won, with the popup on the same
+ * tick and the paint's own line after it (rsprox 242/912183 t1742), also when it waits at the port master: claiming it
+ * there logs and says nothing more.
+ */
+function rollSharkPaint(player, random = Math.random) {
+  if (random() >= SHARK_PAINT_CHANCE) return;
+  give(player, SHARK_PAINT);
+  common.core().PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: SHARK_PAINT, amount: 1 });
+  player.sendMessage(PAINT_MESSAGE);
 }
 
 /** Tasks completed in all and today (the day's count restarts at midnight, UTC). */
@@ -186,19 +229,22 @@ function complete(player, index, task, random = Math.random) {
   held[index] = null;
   common.setSlots(player, held);
   player.getSkillManager().addExperiences(Skill.SAILING, task.xp);
-  if (task.noReward !== true) {
-    give(player, rewardBag(task, random));
-    if (random() < SHARK_PAINT_CHANCE) give(player, SHARK_PAINT);
+  const bag = task.noReward === true ? null : rewardBag(task, random);
+  if (bag !== null) {
+    give(player, bag);
+    rollSharkPaint(player, random);
   }
   countCompletion(player);
   replaceOnBoard(player, task);
   player.getPacketSender().sendSoundEffect(SOUND_COMPLETE, 1, 0);
+  common.core().PluginManager.emitCustomEvent("port-tasks:task-completed", { player, task });
   // A quest's own delivery (Pandemonium's crate) is just its box: no task message, rsprox 235/242.
   if (task.questDelivery === true) {
     itemBox(player, task.crate, `You deliver the ${common.crateName(task.crate)}.`);
     return;
   }
-  player.sendMessage(`You have finished the ${common.blue(task.name)} port task.`);
+  // One that pays nothing (Prying Times' looty) names no payment, rsprox 235/03455 t1113.
+  player.sendMessage(bag === null ? `You have finished the ${common.blue(task.name)} port task.` : finishedLine(task, bag, 1));
   itemBox(player, task.crate, `You deliver the ${common.crateName(task.crate)} and complete your courier task!`);
 }
 
@@ -216,15 +262,15 @@ function returnable(player, crate, dock) {
 }
 
 function returnToSource(player, crate, dock) {
-  if (common.heldCrate(player) !== crate) return;
+  if (common.heldCrate(player) !== crate || common.settingDown(player) !== undefined) return;
   const index = returnable(player, crate, dock);
   if (index < 0) return;
   const held = common.slots(player);
   held[index] = { ...held[index], taken: held[index].taken - 1 };
   common.setSlots(player, held);
-  common.putDown(player);
+  common.beginSettingDown(player);
   pickupFeedback(player);
-  itemBox(player, crate, `You deposit the ${common.crateName(crate)}.`);
+  afterSettingDown(player, (put) => put && itemBox(player, crate, `You deposit the ${common.crateName(crate)}.`));
 }
 
 /**
@@ -255,7 +301,7 @@ function depositWarningText(crate) {
 
 function depositCargo({ player, location }) {
   const crate = common.heldCrate(player);
-  if (crate === undefined) return;
+  if (crate === undefined || common.settingDown(player) !== undefined) return;
   const dock = common.dockAt(location.x, location.y);
   const held = common.slots(player);
   const index = held.findIndex((slot) => {
@@ -292,19 +338,43 @@ function depositCargo({ player, location }) {
   }
   held[index] = { ...held[index], delivered: held[index].delivered + 1 };
   pickupFeedback(player);
-  common.putDown(player);
-  if (held[index].delivered < task.amount) {
-    common.setSlots(player, held);
-    itemBox(player, crate, `You deliver the ${common.crateName(crate)}.${moreToGo(task.amount - held[index].delivered, "deliver")}`);
-    return;
-  }
-  complete(player, index, task);
+  common.beginSettingDown(player);
+  common.setSlots(player, held);
+  const left = task.amount - held[index].delivered;
+  afterSettingDown(player, (put) => {
+    if (left <= 0) finish(player, index);
+    else if (put) itemBox(player, crate, `You deliver the ${common.crateName(crate)}.${moreToGo(left, "deliver")}`);
+  });
+}
+
+/** Pays for the slot's courier task if its last crate is in. */
+function finish(player, index) {
+  const slot = common.slots(player)[index];
+  const task = slot && common.taskById(slot.id);
+  if (task?.type === "courier" && slot.delivered >= task.amount) complete(player, index, task);
+}
+
+/**
+ * A save made in the tick a crate waited to leave the hands (autosave, shutdown, crash) has it marked: it goes down
+ * first, so it cannot be delivered again. Then a last crate handed in on that tick is paid for now.
+ */
+function login({ player }) {
+  if (common.settingDown(player) === undefined) common.finishSettingDown(player);
+  common.slots(player).forEach((_, index) => finish(player, index));
+}
+
+/** A crate on its way out of the hands goes down at a logout; any other save has the marker, which `login` acts on. */
+function logout({ player }) {
+  common.finishSettingDown(player);
 }
 
 function attach(api) {
   common.init(api);
   api.persistAttribute(common.UNCLAIMED_ATTRIBUTE);
   api.persistAttribute(common.COMPLETED_ATTRIBUTE);
+  api.persistAttribute(common.SETTING_DOWN_ATTRIBUTE, 0);
+  api.onPlayerLogin(login);
+  api.onPlayerLogout(logout);
   api.onObjectInteraction("Ledger table", {
     "Take-cargo": takeCargoOp,
     "Take-last-cargo": takeLastCargo,
@@ -325,5 +395,7 @@ module.exports.countCompletion = countCompletion;
 module.exports.depositWarningText = depositWarningText;
 module.exports.DEPOSIT_OPTIONS = DEPOSIT_OPTIONS;
 module.exports.DEPOSIT_WARNING_VARBIT = DEPOSIT_WARNING_VARBIT;
+module.exports.rollSharkPaint = rollSharkPaint;
+module.exports.finishedLine = finishedLine;
 module.exports.SHARK_PAINT = SHARK_PAINT;
 module.exports.SHARK_PAINT_CHANCE = SHARK_PAINT_CHANCE;

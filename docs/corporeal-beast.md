@@ -29,7 +29,7 @@ The lair is in the map twice, 128 tiles apart, with the same locs: the normal ro
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Cave (678, Enter) | (3201, 3679), Wilderness | Not while in combat (Wiki). Ironmen of combat level 90+ enter at (2964, 4382); others enter at (2964, 4254). The arrival tile is based on Offline_Scape. |
+| Cave (678, Enter) | (3201, 3679), Wilderness | Not while in combat (Wiki), as long as logging out is refused: through 15 ticks after the last hit taken, "You cannot enter the cave whilst in combat." (rsprox 837, rev 234, t257-273). That a killed attacker still counts, as for logging out, is ours. Not while Tele Blocked either (Wiki; the line is ours). Ironmen of combat level 90+ enter at (2964, 4382); others enter at (2964, 4254). The arrival tile is based on Offline_Scape. |
 | Cave exit (679, Exit) | (2963, 4254) and (2963, 4382) | "This exit leads to the Wilderness, are you sure?", then (3206, 3681) (Offline_Scape). |
 | Passage (677, Go-through, Peek) | (2971, 4254) and (2971, 4382), 3 tiles wide | Go-through moves you across a tick later: x 2970 to 2974 and back (capture). No pets (Wiki); the message is Offline_Scape's. Peek counts the players in the room: "You look inside the passage and see no adventurers inside the cave." (rsprox captures, recording 837 tick 277); one is "one adventurer", as the Kalphite Queen and Sarachnis captures say; two or more use the digits (ours). |
 | Corporeal Beast (319) | (2994, 4253) and (2994, 4381), facing south | Capture: (2994, 4381) facing south; the southern copy is the same tile 128 south. Respawns 50 ticks after dying (Wiki). |
@@ -84,6 +84,7 @@ The animations in `npc-combat-defs.json` are RuneLite's names: attack 1683, bloc
 **Damage reduction** (Wiki): melee and ranged deal half unless the weapon is Corpbane and used on a stab style.
 - Corpbane: spears (not hastas), halberds, Osmumten's fang, the Thunder khopesh, King's barrage.
 - Matched by name. Magic does full damage.
+- Any weapon can finish it. A hit is cut to the Beast's hitpoints when it is rolled, so it is the roll that is halved, not what is left of it: half of its last hitpoint would always be 0. The hitsplats of one hit share what the full hit would have dealt. Anything else that lets only part of a hit through should do the same, with `PendingHit.multiplyRolls` or `changeRolls`.
 
 **Health bar:** type 22, 160 wide, over its head (capture). No boss health HUD is opened; the capture shows only the Corp overlay.
 

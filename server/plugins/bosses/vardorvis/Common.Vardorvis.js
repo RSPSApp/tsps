@@ -4,6 +4,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 /** Set while the player is in the ritual site's instance, so a login there puts them outside. */
 const INSIDE_ATTRIBUTE = "vardorvis:inside";
@@ -140,15 +141,15 @@ function strike(npc, player, style, maxHit, delay, { prayerShare = null, accurat
   return hit;
 }
 
-/** Damage no prayer or armour stops, with its own hitsplat when given. */
+/** Damage no prayer or armour stops, with its own hitsplat when given. Returns what it deals. */
 function damage(player, amount, splat = null, onApplied = null) {
   const { HitDamage, HitMask } = core;
   const value = Math.max(0, Math.floor(amount));
-  const hit = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
+  const hit = blockNow(player, new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
   if (splat != null) hit.setSplatTypes(splat, splat);
   if (onApplied) hit.onApplied(onApplied);
   player.getCombat().getHitQueue().addPendingDamage([hit]);
-  return value;
+  return hit.getDamage();
 }
 
 /** The boss heals what a hit of his took, with the heal hitsplat (as captured). */
@@ -188,9 +189,16 @@ function spam(player, text) {
 
 const count = (player, key) => Math.max(0, Math.trunc(Number(player.getAttribute(key)) || 0));
 
+/** Kills that are not awakened, the quest's among them: his own count or the Combat Achievements' one, whichever is ahead. */
+function normalKills(player) {
+  const request = { player, monster: "Vardorvis", total: 0 };
+  api.emitCustomEvent("combat-achievements:count", request);
+  return Math.max(count(player, KILLS_ATTRIBUTE), Math.trunc(Number(request.total) || 0));
+}
+
 module.exports = {
   init, later, randomInt, pick, shuffle, toWorld, facing, tile, siteTile, graphic, sound, areaSound,
-  protectedFrom, strike, damage, lifesteal, formatTicks, preciseTiming, spam, count,
+  protectedFrom, strike, damage, lifesteal, formatTicks, preciseTiming, spam, count, normalKills,
   CYCLES_PER_TICK,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, AWAKENED_BEST_TICKS_ATTRIBUTE,
   get api() { return api; },

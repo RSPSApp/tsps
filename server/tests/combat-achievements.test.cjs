@@ -23,6 +23,7 @@ let processCycle = 0;
 const fakeApi = new Proxy({
   core: {
     CacheDefinitions, Task, ItemIdentifiers,
+    TaskManager: { submit: (task) => { task.setRunning(true); tasks.push(task); } },
     NpcDefinition: require("../dist/game/definition/NpcDefinition").NpcDefinition,
     Item: class { constructor(id, amount) { this.id = id; this.amount = amount; } getId() { return this.id; } },
     World: { getProcessCycle: () => processCycle },
@@ -103,7 +104,7 @@ test("the tasks come from the cache: 655 in six tiers, thresholds as captured li
   assert.equal(Data.monsterNamed("King Black Dragon").tasks.find((task) => task.description === "Kill the King Black Dragon 25 times.").killCount, 25);
   assert.equal(Data.monsterNamed("DK: Rex").killVarps[0], 1508, "total_rex_kills");
   assert.equal(Data.monsterForNpc("Dagannoth Rex"), Data.monsterNamed("DK: Rex"));
-  assert.equal(Data.monsterForNpc("The Leviathan"), Data.monsterNamed("Leviathan, The"));
+  assert.equal(Data.monsterForNpc("The Leviathan"), null, "the Leviathan's plugin reports the kill: an awakened one is another count");
   assert.ok(Data.monsterNamed("Leviathan, The"));
   assert.equal(Data.monsterForNpc("The Nightmare"), null, "the Nightmare counts by her fight's report");
   assert.equal(Data.monsterForNpc("Black dragon"), Data.monsterNamed("Black Dragons"));
@@ -157,12 +158,14 @@ test("a second popup waits for the first: 13 ticks shown, 2 ticks apart", () => 
   assert.equal(player.log[0], "open 161:13 660 1");
 });
 
-test("crossing a threshold unlocks the tier: status 1 and the unlock message", () => {
+test("crossing a threshold unlocks the tier: status 1, and the unlock message a tick later", () => {
   const player = createPlayer();
   for (const task of Data.tiers()[0].tasks.slice(0, -1)) Progress.complete(player, task, { silent: true });
   player.log.length = 0;
   Progress.complete(player, Data.tiers()[0].tasks.at(-1));
   assert.ok(player.log.includes("varbit 12863=1"), "ca_tier_status_easy");
+  assert.ok(!player.log.some((line) => line.includes("Easy Tier rewards")));
+  for (const each of tasks.filter((task) => task.isRunning())) each.tick();
   assert.ok(player.log.includes("You've completed enough Combat Achievement tasks to unlock Easy Tier rewards! You can now claim your rewards from Ghommal."));
   assert.deepEqual(Progress.claimableTiers(player).map((tier) => tier.name), ["Easy"]);
 });
@@ -340,10 +343,9 @@ test("fights: a rule reads how the monster died", () => {
   player.isSpecialActivated = () => false;
   player.getEquipment = () => ({ getItems: () => [] });
   // As the game sends them: CombatType is a numeric enum (0 is MELEE), and a resolved hit's damage
-  // is still queued, so the dragon has its hitpoints left when the killing blow resolves.
-  let queued = 0;
-  const npc = { isNpc: () => true, isPlayer: () => false, getHitpoints: () => 30,
-    getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => queued }) }),
+  // is still queued, so the dragon loses its hitpoints after the hit resolves.
+  let hitpoints = 30;
+  const npc = { isNpc: () => true, isPlayer: () => false, getHitpoints: () => hitpoints,
     getCurrentDefinition: () => ({ getName: () => "King Black Dragon" }) };
   const hit = { getCombatType: () => 0, getTotalDamage: () => 30 };
   Fights.onKill("King Black Dragon", {
@@ -351,8 +353,9 @@ test("fights: a rule reads how the monster died", () => {
     "Hide Penetration": (fight) => fight.onlyMelee("stab"),
   });
   Fights.onDealt({ player, target: npc, hit });
-  queued = 30;
   Fights.onHitResolved({ attacker: player, target: npc, hit });
+  hitpoints = 0;
+  Fights.damageApplied({ target: npc, hit: { getHealthLost: () => 30 } });
   Fights.onNpcDeath({ npc, killer: player, damagers: [player] });
   assert.equal(Progress.isComplete(player, named("Claw Clipper").id), true);
   assert.equal(Progress.isComplete(player, named("Hide Penetration").id), true);
@@ -420,13 +423,19 @@ test("Chitin Penetrator: the Kalphite Queen dies while her Defence was last lowe
   kill(opened, [opener]);
   assert.equal(Progress.isComplete(opener, task), true, "a drain on the first hit counts");
 
-  // Two players drain her; only the last one gets it, and plain hits after it change nothing.
+  // Two players drain her: the kill's own player gets it if theirs was the last drain, and plain hits after it change nothing.
   const first = fighter(), second = fighter(), shared = kalphiteQueen();
   strike(first, shared, 210);
   strike(second, shared, 147);
   strike(first, shared);
   kill(shared, [first, second]);
   assert.equal(Progress.isComplete(first, task), false, "someone lowered it after you");
+  assert.equal(Progress.isComplete(second, task), false, "you lowered it last, but the kill is someone else's");
+  const again = kalphiteQueen();
+  strike(first, again, 210);
+  strike(second, again, 147);
+  strike(first, again);
+  kill(again, [second, first]);
   assert.equal(Progress.isComplete(second, task), true, "you lowered it last");
 
   // Her Defence restoring between hits is not a drain, and never lowered means no task.
@@ -661,7 +670,7 @@ test("Not So Great After All: the actual finishing hit, across cache greater-dem
       player.getEquipment = () => ({ getItems: () => [null, null, null, { getId: () => equipped }] });
       const npc = { ...fightNpc(fakeApi.core.NpcDefinition.forId(npcId).getName()), getId: () => npcId, getHitpoints: () => hp };
       const damage = new HitDamage(1, HitMask.RED);
-      Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getCombatType: () => fakeApi.core.CombatType.MELEE } });
+      Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getSpell: () => null, rewardsExperience: () => true } });
       assert.equal(Progress.isComplete(player, task.id), false, "queuing does not finish the task");
       equipped = ItemIdentifiers.BRONZE_SWORD;
       hp = 0;
@@ -685,7 +694,7 @@ test("Not So Great After All: nonlethal, wrong weapon/monster/killer, zero damag
     const npc = { ...fightNpc("Greater demon"), getId: () => scenario === "monster" ? 1 : 2025, getHitpoints: () => hp,
       getAttribute: (key) => key === "echo-boss:encounter" && scenario === "echo" };
     const damage = new HitDamage(10, HitMask.RED);
-    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getCombatType: () => fakeApi.core.CombatType.MELEE } });
+    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getSpell: () => null, rewardsExperience: () => true } });
     hp = scenario === "nonlethal" ? 1 : 0;
     damage.notifyApplied(scenario === "zero" ? 0 : 10);
     Greater.died({ npc, killer: scenario === "killer" ? fighter() : player, preventDeath: scenario === "cancelled" });
@@ -695,22 +704,23 @@ test("Not So Great After All: nonlethal, wrong weapon/monster/killer, zero damag
   }
 });
 
-test("Not So Great After All: genuine demonbane magic qualifies; a stale selected spell on a melee hit does not", () => {
+test("Not So Great After All: a demonbane spell's hit qualifies, whatever is in hand; a spell only selected does not", () => {
   const Greater = require("../plugins/achievements/combatachievements/tasks/GreaterDemons.CombatAchievements");
   const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
   const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
   const task = named("Not So Great After All");
-  for (const type of [fakeApi.core.CombatType.MAGIC, fakeApi.core.CombatType.MELEE]) {
+  for (const cast of [true, false]) {
     const player = fighter();
     let hp = 1, spell = { demonbane: true };
     player.getCombat = () => ({ getSelectedSpell: () => spell });
+    const hitSpell = cast ? spell : null;
     const npc = { ...fightNpc("Greater demon"), getId: () => 2025, getHitpoints: () => hp };
     const damage = new HitDamage(1, HitMask.RED);
-    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getCombatType: () => type } });
+    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getSpell: () => hitSpell, rewardsExperience: () => true } });
     spell = null;
     hp = 0;
     damage.notifyApplied(1);
     Greater.died({ npc, killer: player });
-    assert.equal(Progress.isComplete(player, task.id), type === fakeApi.core.CombatType.MAGIC);
+    assert.equal(Progress.isComplete(player, task.id), cast);
   }
 });

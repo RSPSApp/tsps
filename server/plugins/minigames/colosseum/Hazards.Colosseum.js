@@ -776,6 +776,43 @@ function tendTotems(run) {
   }
 }
 
+// ---------------------------------------------------------------- Echo Sol's totems
+
+/**
+ * Raging Echoes' Echo Sol Heredit (Wiki): at each phase change "he will spawn multiple Healing Totems that, after a delay,
+ * will begin healing" him for 17 HP per totem, shot down with no tick delay; the last phase's stand "in the corners of the
+ * arena". Ours: two totems per phase change at free tiles of the middle block, four in the corners for the last; the first heal
+ * seven ticks after they rise, then every six (the Totemic modifier's timing, Hazards.TOTEM).
+ */
+const ECHO_TOTEM = { heal: 17, perPhase: 2 };
+
+function echoTotems(run, corners) {
+  const fight = run.solFight;
+  if (!fight?.echo) return;
+  const { minX, maxX, minY, maxY } = Patterns.ARENA;
+  const wanted = corners
+    ? [{ x: minX + 1, y: minY + 1 }, { x: maxX - 1, y: minY + 1 }, { x: minX + 1, y: maxY - 1 }, { x: maxX - 1, y: maxY - 1 }]
+    : Array.from({ length: ECHO_TOTEM.perPhase }, () => beeTile(run));
+  run.echoTotems ??= [];
+  for (const tile of wanted) {
+    const spot = tile && (free(run, tile.x, tile.y) ? tile : nearbyFreeTile(run, tile));
+    const totem = spot ? spawnHazard(run, NPC.TOTEM, spot) : null;
+    if (totem) run.echoTotems.push({ totem, nextHeal: run.waveTicks + TOTEM.firstHeal });
+  }
+}
+
+function tendEchoTotems(run) {
+  const sol = run.solFight?.npc;
+  if (!run.echoTotems?.length || !alive(sol)) return;
+  for (const record of run.echoTotems) {
+    if (!alive(record.totem)) continue;
+    record.totem.setMobileInteraction?.(sol);
+    if (run.waveTicks < record.nextHeal) continue;
+    record.nextHeal = run.waveTicks + TOTEM.healEvery;
+    if (sol.getHitpoints() < sol.getMaxHitpoints()) sendHeal(run, record.totem, sol, ECHO_TOTEM.heal);
+  }
+}
+
 // ---------------------------------------------------------------- volatility
 
 function explosionGfx(kind) {
@@ -919,6 +956,7 @@ function tick(run) {
   tendSolarflare(run);
   tendSand(run);
   tendTotems(run);
+  tendEchoTotems(run);
 }
 
 /**
@@ -941,6 +979,7 @@ function waveEnded(run, { keepSolarflare = false } = {}) {
   run.bees = [];
   if (!keepSolarflare) run.solarflare = null;
   run.totems.clear();
+  run.echoTotems = [];
   clearSand(run, false);
 }
 
@@ -950,7 +989,7 @@ function cleared(run) {
 }
 
 module.exports = {
-  NPC, PILLARS, SOLARFLARE_RINGS, ARENA_MIDDLE, squareRing, startIndex, addSand, hasSand, javelinLanded, enemyDied, enemyLeft, waveStarted, tick, tendKeptSolarflare, waveEnded, cleared, removeSolGib,
+  echoTotems, NPC, PILLARS, SOLARFLARE_RINGS, ARENA_MIDDLE, squareRing, startIndex, addSand, hasSand, javelinLanded, enemyDied, enemyLeft, waveStarted, tick, tendKeptSolarflare, waveEnded, cleared, removeSolGib,
 };
 
 module.exports.register = function registerColosseumHazards(api) {
@@ -958,3 +997,5 @@ module.exports.register = function registerColosseumHazards(api) {
 };
 module.exports.beeBeforeDeath = beeBeforeDeath;
 module.exports.beeTile = beeTile;
+module.exports.tendEchoTotems = tendEchoTotems;
+module.exports.ECHO_TOTEM = ECHO_TOTEM;

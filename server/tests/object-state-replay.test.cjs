@@ -17,6 +17,7 @@ const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager
 const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Location } = require("../dist/game/model/Location");
+const { Sounds } = require("../dist/game/Sounds");
 const { World } = require("../dist/game/World");
 const { SceneView } = require("../dist/game/SceneView");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
@@ -157,6 +158,7 @@ function createPlayer(name) {
     getMovementQueue: () => queue,
     getPrivateArea: () => null,
     getRights: () => null,
+    getAttribute: () => undefined,
     setPositionToFace() {},
     getVarbitValue: () => 0,
     getVarpValue: () => 0,
@@ -376,6 +378,27 @@ test("mapped doors send private synths to the actor on the loc swap tick", async
       assert.equal(at(openId, openY), null);
       checkSwap(removeOpen, addClosed, sounds[1]);
       await checkStaleClick(openId, openY, locPackets);
+
+      // Left open it closes by itself: Darkmeyer's without a sound (rsprox 231/411, 3050 and 3052).
+      await click(closedId, y);
+      assert.ok(at(openId, openY));
+      const sent = t.mock.method(Sounds, "sendSound", () => {});
+      for (let tick = 0; tick < 500; tick++) World.process();
+      assert.ok(at(closedId, y));
+      assert.equal(at(openId, openY), null);
+      assert.equal(sent.mock.callCount(), closed.startsWith("darkm_") ? 0 : 1);
+      if (closed === "hundred_lumbridge_door") {
+        await click(closedId, y);
+        const canonical = { object: at(openId, openY) };
+        PluginManager.emitCustomEvent("door:canonical", canonical);
+        assert.equal(canonical.object.getId(), closedId);
+        assert.ok(canonical.object.getLocation().equals(original.getLocation()));
+        const close = { objects: [canonical.object] };
+        PluginManager.emitCustomEvent("door:close", close);
+        assert.equal(close.changed, true);
+        assert.ok(at(closedId, y));
+        assert.equal(at(openId, openY), null);
+      }
     });
   }
 });

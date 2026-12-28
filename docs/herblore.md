@@ -306,3 +306,11 @@ irit leaf, with a pestle and mortar carried, makes 15 of its tar after 3 ticks (
 42.5, 55, 72.5, 85; Wiki). Starting it sends `skills:delay` 3, the 3-tick action of 3-tick mining (docs/mining.md).
 rsprox 2348 tick 93 records only the refusal without a pestle and mortar; the success feedback and the level message
 are ours.
+
+## Anti-odour salt
+
+Five crab paste on an elkhorn coral, with a pestle and mortar carried, makes 15 [anti-odour
+salt](https://oldschool.runescape.wiki/w/Anti-odour_salt) at 49 Herblore for 11 XP: the first a tick after the
+choice, then one every 3 ticks. It is a row in `herblore.json` with a `tool` and an `amount`. The Wiki lists two
+bugs of the live game that are not copied: no XP for the first one made, and Make-All stopping one short. No
+recording shows it, so it is made without a line; the animation and sound are the pestle and mortar's.

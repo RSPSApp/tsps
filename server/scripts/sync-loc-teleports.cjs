@@ -102,6 +102,13 @@ function createProber(PluginManager) {
     return null;
   }
 
+  /** Sets the var that shows a multiloc's variant, for the probing player. */
+  function show({ varbits, varps }, shown) {
+    if (shown?.varbit === undefined) return;
+    if (shown.varbit !== -1) varbits.set(shown.varbit, shown.value);
+    else varps.set(shown.varp, shown.value);
+  }
+
   /** A real player with 99s whose packets go nowhere, except the vars multilocs read. */
   function probePlayer(at) {
     const player = new Player(null);
@@ -160,6 +167,8 @@ function createProber(PluginManager) {
   function probe(entry, destination, from) {
     core.RegionManager.loadMapFiles(entry.x, entry.y);
     const probed = probePlayer(from);
+    // Before looking for it: a multiloc without a variant at 0 (a diary's ladder) is only there once its var is set.
+    show(probed, variant(entry.id, entry.op));
     const found = placedOrOpened(probed.player, entry.id, new core.Location(entry.x, entry.y, from[2]));
     if (!found) return { status: "not-on-map" };
     try {
@@ -172,7 +181,7 @@ function createProber(PluginManager) {
   function probeObject(entry, destination, from, object, { player, messages, varbits, varps }) {
     const shown = variant(object.getId(), entry.op);
     if (!shown) return { status: "op-missing" };
-    if (shown.varbit !== undefined) (shown.varbit !== -1 ? varbits.set(shown.varbit, shown.value) : varps.set(shown.varp, shown.value));
+    show({ varbits, varps }, shown);
     const { definition } = shown;
     player.setPositionToFace(object.getLocation());
     handledBy = claimedBy = null;

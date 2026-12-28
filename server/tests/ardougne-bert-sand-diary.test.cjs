@@ -22,6 +22,7 @@ const api = PluginManager.createApi("ArdougneBertSandDiaryTest");
 const npcActions = {};
 api.onNpcDialogueVariant = (handler) => (hooks.variant ??= []).push(handler);
 api.onNpcDialogueCondition = (handler) => (hooks.condition ??= []).push(handler);
+api.onPlayerLogin = (handler) => (hooks.login ??= []).push(handler);
 api.onNpcInteraction = (name, actions) => { npcActions[name] = actions; };
 api.onCustomEvent = (key, handler) => ((events[key] ??= []).push(handler));
 api.emitCustomEvent = (key, event) => {
@@ -83,6 +84,8 @@ function makeBank({ amount = 0, free = 1 } = {}) {
     free,
     getAmount(id) { return id === SAND_ITEM_ID ? this.amount : 0; },
     getFreeSlots() { return this.free; },
+    contains(id) { return this.getAmount(id) > 0; },
+    getItems() { return []; },
     getAddableAmount(item) {
       if (this.amount > 0) return Math.min(item.getAmount(), 0x7fffffff - this.amount);
       return this.free > 0 ? item.getAmount() : 0;
@@ -107,7 +110,8 @@ function makePlayer({ complete = true, tabs = [makeBank()], mode = "normal", las
     tabs,
     getAttribute(key) { return attributes.get(key); },
     setAttribute(key, value) { attributes.set(key, value); },
-    getBanks() { return tabs; },
+    getBank(tab) { return tabs[tab] ?? makeBank({ free: 0 }); },
+    getCurrentBankTab() { return 0; },
     sendMessage() {},
     attributes,
   };
@@ -326,4 +330,78 @@ test("Bert's daily delivery survives player state reload", (t) => {
   assert.equal(reloaded.getAttribute(plugin._test.LAST_DELIVERY_ATTRIBUTE), savedDay);
   chooseSandDelivery(reloaded, core.NpcIdentifiers.BERT_2);
   assert.equal(reloaded.getBank(0).getAmount(SAND_ITEM_ID), 84);
+});
+
+const DELIVERED = "<col=dc143c>Bert has delivered 84 buckets of sand to your bank.</col>";
+
+/** A quest-complete player whose elite Ardougne Diary is done (or not), with the messages they were sent. */
+function loginPlayer({ elite = true, ...options } = {}) {
+  const player = makePlayer(options);
+  player.elite = elite;
+  player.messages = [];
+  player.sendMessage = (message) => player.messages.push(message);
+  return player;
+}
+api.onCustomEvent("diary:is-complete", (query) => {
+  if (query.diary === "ardougne" && query.tier === "elite") query.complete = query.player.elite === true;
+});
+const login = (player) => (hooks.login ?? []).forEach((handler) => handler({ player }));
+const sayToBert = (player, text) => events["npc-dialogue:line"].forEach((handler) =>
+  handler({ player, npcId: core.NpcIdentifiers.BERT_2, text }));
+const optionShown = (player, stepId) => hooks.condition.map((handler) => handler({
+  player, npcId: core.NpcIdentifiers.BERT_2, stepId, text: "If the player has completed the Elite Ardougne Diary:",
+})).find((answer) => answer !== null && answer !== undefined);
+
+test("with the elite Ardougne Diary, the day's first login brings Bert's sand", () => {
+  const player = loginPlayer();
+  login(player);
+  assert.equal(player.tabs[0].amount, 84);
+  assert.deepEqual(player.messages, [DELIVERED]);
+  login(player);
+  assert.equal(player.tabs[0].amount, 84, "a second login the same day brings none");
+  assert.equal(player.messages.length, 1);
+  clock = new Date(clock.getTime() + 24 * 60 * 60 * 1000);
+  login(player);
+  assert.equal(player.tabs[0].amount, 168);
+  assert.equal(player.messages.length, 2);
+});
+
+test("a login brings no sand without the elite diary, the quest, bank room or a bank, or after opting out", () => {
+  for (const [why, options] of [
+    ["no elite diary", { elite: false }],
+    ["quest not done", { complete: false }],
+    ["bank full", { tabs: [makeBank({ free: 0 })] }],
+    ["Ultimate Ironman", { mode: "ultimate" }],
+  ]) {
+    const player = loginPlayer(options);
+    login(player);
+    assert.equal(player.tabs[0].amount, 0, why);
+    assert.deepEqual(player.messages, [], why);
+    assert.equal(player.getAttribute(plugin._test.LAST_DELIVERY_ATTRIBUTE), null, why);
+  }
+  const optedOut = loginPlayer();
+  sayToBert(optedOut, "I no longer want sand deliveries.");
+  login(optedOut);
+  assert.equal(optedOut.tabs[0].amount, 0);
+  assert.deepEqual(optedOut.messages, []);
+});
+
+test("Bert's notifications can be turned off and on, and only the elite diary offers it", () => {
+  const steps = dialogueData[plugin._test.DAILY_VARIANT].flatMap((step) => step.options ?? []);
+  const off = steps.find((option) => option.text === "Please don't notify me when you deliver sand").id;
+  const on = steps.find((option) => option.text === "Can you notify me when you deliver sand?").id;
+  const player = loginPlayer();
+  assert.deepEqual([optionShown(player, off), optionShown(player, on)], [true, false]);
+  sayToBert(player, "Please don't notify me when you deliver sand.");
+  assert.deepEqual([optionShown(player, off), optionShown(player, on)], [false, true]);
+  login(player);
+  assert.equal(player.tabs[0].amount, 84, "the sand still comes");
+  assert.deepEqual(player.messages, [], "without a message");
+  sayToBert(player, "Can you notify me when you deliver sand?");
+  clock = new Date(clock.getTime() + 24 * 60 * 60 * 1000);
+  login(player);
+  assert.deepEqual(player.messages, [DELIVERED]);
+
+  const noElite = loginPlayer({ elite: false });
+  assert.deepEqual([optionShown(noElite, off), optionShown(noElite, on)], [false, false]);
 });

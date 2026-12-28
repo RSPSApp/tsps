@@ -14,6 +14,7 @@ const poisoned = [];
 ToxicStaff.register({
   core: {
     ItemIdentifiers: ItemIds,
+    Bank: {},
     CombatFactory: { poisonEntity: (target, severity, orb) => poisoned.push({ target, severity, orb }) },
   },
   persistAttribute() {},

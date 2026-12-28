@@ -11,6 +11,7 @@ const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
 const { Fight, beforeDeath, modifyHit, dropContext, bindingCounter } = require('../plugins/bosses/whisperer/Fight.Whisperer');
 const Specials = require('../plugins/bosses/whisperer/Specials.Whisperer');
 const Site = require('../plugins/bosses/whisperer/Site.Whisperer');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 let core;
 const scoreboardFile = path.resolve(__dirname,'../data/saves/whisperer-scoreboard.json');
 beforeEach(t => {
@@ -397,7 +398,7 @@ test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
     const f = fixture();
     f.fight.special = { kind: 'seeds' };
-    const hit = { parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } };
+    const hit = withRolls({ parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } });
     modifyHit({ npc: f.boss, hit });
     assert.equal(hit.parts[0].getDamage(), 30);
     f.fight.shadow = true;
@@ -577,7 +578,7 @@ test('final death cancels queued encounter damage instead of hitting after the k
     f.apply();
     assert.equal(f.player.getHitpoints(), 99);
 });
-test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later (rsprox 3281 2759, 1703 16251)', t => {
+test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later, before the kill count (rsprox 3281 2755-2761)', t => {
     const f = fixture();
     const scripts = [], sounds = [];
     const sender = new Proxy({}, { get: (_target, key) => (...args) => {
@@ -591,9 +592,12 @@ test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm
     const queued = [];
     t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
     f.fight.finish();
-    assert.deepEqual(scripts, [], 'no fade on the lethal hit: live fades with the kill count (1703 16244 -> 16251)');
-    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
-    try { onDeath({ npc: f.fight.boss }); } catch { /* the fixture lacks the reward plumbing after the fade */ }
+    const { onDeathAnimation } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    f.boss.getCurrentDefinition = () => ({ getDeathTicks: () => 6 });
+    onDeathAnimation({ npc: f.boss });
+    assert.deepEqual(scripts, [], 'no fade on the lethal hit or the death animation (2754, 2755)');
+    assert.deepEqual(queued.map(([after]) => after), [4], 'the fade is two ticks before the kill count (2759, 2761)');
+    queued[0][1]();
     assert.deepEqual(scripts[0], [1833, 0, 255, 0, 0, 20]);
     assert.ok(sounds.includes(3963));
     assert.equal(f.fight.shadow, true, 'still in the Shadow Realm behind the fade');
@@ -878,8 +882,8 @@ test('only pursuit after the third special stops below 100 HP and leaves the rem
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), true);
     }
 });
-test('normal source spawn suppression leaves quest and unrelated spawns untouched', () => {
-    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, null], [12204, 3000, null]]) {
+test('neither of the map\'s own Whisperers spawns in a cathedral, and unrelated spawns are untouched', () => {
+    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, false], [12206, 3000, null], [12204, 3000, null], [12234, 2399, null]]) {
         const event = { npcId, location: new core.Location(x, 6369, 0), allow: null };
         Site.suppressSpawn(event);
         assert.equal(event.allow, expected);
@@ -909,9 +913,11 @@ test('existing marked Undead Grasp bind releases the player during Whisperer pur
         if (marked) core.ArceuusSpells.placeMark(f.player);
         assert.equal(core.ArceuusSpells.hasMark(f.player), marked);
         const spell = core.CombatSpells.UNDEAD_GRASP;
-        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0 };
+        const context = { spell, tick: 0, data: new Map() };
+        let effectApplied = true;
+        const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context, spellEffectApplied: () => effectApplied, setSpellEffectApplied: value => { effectApplied = value; } };
         spell.onHitCalc(hit);
-        spell.finishCast(f.player, f.boss, true, 0);
+        spell.finishCast(f.player, f.boss, true, 0, context);
         assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), marked);
         f.fight.pursueBound();
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), !marked);
@@ -1724,6 +1730,7 @@ test('Ketla replacement uses her generated conversation and grants the plain fra
     const f = fixture(), variants = [], actions = [], npcHooks = [];
     const api = new Proxy({core,
         emitCustomEvent(name, event) {if(name==='quest:is-complete') event.complete=true;},
+        getItemOnGroundManager: () => core.ItemOnGroundManager,
         onNpcDialogueVariant(handler) {variants.push(handler);},
         onCustomEvent(name, handler) {if(name==='npc-dialogue:action')actions.push(handler);},
         onNpcInteraction(name, handlers) {npcHooks.push({name,handlers});},
@@ -1851,6 +1858,17 @@ test('rsprox 20261209T204010: the exit tentacle Leave fades out to 2656,6393; ot
     assert.equal(quest.player.getLocation().getY(), 6384, 'the quest walks into the open cathedral');
 });
 
+test('a teleport from the north to the Earth Altar, south of the doorway in its columns, is no step through it', t => {
+    const d = doorwayFixture(t);
+    d.player.moveTo(new core.Location(3622, 9505, 0));
+    d.step(2655, 4830);
+    assert.equal(d.tasks.length, 0, 'no fade into the cathedral');
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [2655, 4830]);
+    d.player.moveTo(new core.Location(2656, 6386, 0));
+    d.step(2656, 6384);
+    assert.equal(d.tasks.length, 4, 'a run over two tiles still goes in');
+});
+
 test('entry fade blocks movement and skips the move if the player teleports away before tick +2', t => {
     const d = doorwayFixture(t);
     d.step(2656, 6384);
@@ -1896,7 +1914,7 @@ test('melee recovery retains launched volley impacts and removes future shots; e
 });
 
 test('Ketla reclaims a lost blackstone fragment, but not while one is banked', () => {
-    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { } });
+    Common.init({ core, emitCustomEvent(name, request) { if (name === 'quest:is-complete') request.complete = true; }, removeNpc() { }, getItemOnGroundManager: () => core.ItemOnGroundManager });
     try {
         const reclaimAt = (player) => {
             const event = { player, npcId: core.NpcIdentifiers.KETLA, stepId: '5mQjA2', handled: false };
@@ -2052,6 +2070,45 @@ test('rsprox 226/01703: a partial result puts no soul impact on the Whisperer', 
     assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
     assert.deepEqual(boss,[]);
 });
+/** Every chant result effect, by kind. */
+function chantEffects(f) {
+    const seen={player:[],boss:[],area:[]}, sender=f.player.getPacketSender();
+    f.player.getPacketSender=()=>new Proxy(sender,{get:(target,name)=>name==='sendAreaSound'?(...args)=>{seen.area.push(args);return target;}:target[name]});
+    f.player.performGraphicInSlot=(slot,graphic)=>seen.player.push([slot,graphic.getId()]);
+    f.boss.performGraphic=(graphic)=>seen.boss.push([0,graphic.getId()]);
+    f.boss.performGraphicInSlot=(slot,graphic)=>seen.boss.push([slot,graphic.getId()]);
+    return seen;
+}
+test('capture 3299: fully disturbing the chant puts soul impact 2468 on the player and the Whisperer with area sound 7310, with its message', () => {
+    for(const shadow of [true,false]){
+        const f=recordingFixture(), seen=chantEffects(f);
+        Specials.start(f.fight,'souls');
+        for(let age=1;age<=4;age++)Specials.process(f.fight);
+        f.fight.setShadow(shadow);
+        const souls=[...f.fight.special.souls], last=souls.pop();
+        for(const soul of souls){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+        assert.ok(!f.messages.includes(Common.data.messages.soulsFull));
+        assert.deepEqual(seen,{player:[],boss:[],area:[]});
+        last.npc.setHitpoints(0);Specials.soulDied(f.fight,last.npc);
+        assert.ok(f.messages.includes(Common.data.messages.soulsFull));
+        const centre=core.Projectile.centreOf(f.boss);
+        // Her bind's cast graphic (177) goes out on the same tick here, so the impact has its own slot.
+        assert.deepEqual(seen,{player:[[2,2468]],boss:[[0,177],[2,2468]],area:[[7310,centre.getX(),centre.getY(),0,1,0,15]]});
+    }
+});
+test('captures 3281/3285: outside the Shadow Realm a partial or failed chant shows soul impact 2468', () => {
+    for(const [result,boss] of [['soulsPartial',[]],['soulsFailed',[[0,2468]]]]){
+        const f=recordingFixture(), seen=chantEffects(f);
+        Specials.start(f.fight,'souls');
+        for(let age=1;age<=4;age++)Specials.process(f.fight);
+        if(result==='soulsPartial')
+            for(const soul of f.fight.special.souls.filter(s=>s.group===0)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+        while(f.fight.special)Specials.process(f.fight);
+        for(let tick=0;tick<3;tick++)f.fight.process();
+        assert.ok(f.messages.includes(Common.data.messages[result]));
+        assert.deepEqual([seen.player,seen.boss.filter(([,id])=>id!==177)],[[[2,2468]],boss]);
+    }
+});
 test('capture 3281: shadow columns carry their HP model and normal columns a recorded look', () => {
     const f=recordingFixture();
     startSpecial(f.fight,'screech');
@@ -2095,7 +2152,7 @@ test('capture 3281: volley impacts, melee and binding send their recorded sounds
 test('captures 3281/3285: seed endings use the player realm ids and hatch the light seeds left standing', () => {
     for (const [shadow, vanish, hatched, sound] of [[false,2464,2465,7480],[true,2461,2462,7311]]) {
         const f=recordingFixture();
-        f.player.moveTo(new core.Location(2640,6390,0));
+        f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,'seeds');
         if(shadow)f.fight.setShadow(true);
         const seeds=f.fight.special.seeds, light=seeds.filter(s=>s.light).length, dark=seeds.length-light;
@@ -2132,7 +2189,7 @@ test('captures 3281/3285/3299: souls flying into the boss use 2457 in the normal
 test('capture 3281: the player stays in the Shadow Realm 2 ticks after seeds and 7 after a souls timeout', () => {
     for (const [kind, hold] of [['seeds',2],['souls',7]]) {
         const f=recordingFixture();
-        f.player.moveTo(new core.Location(2640,6390,0));
+        f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,kind);
         f.fight.setShadow(true);
         f.fight.special.left=1;
@@ -2187,7 +2244,7 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     fight.entrance = () => {};
     fight.over = true;
     require('../plugins/bosses/whisperer/Fight.Whisperer').attach({
-        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcHitModify() {}, onCombatHitRoll() {},
+        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcDeathAnimation() {}, onNpcHitModify() {}, onCombatHitRoll() {},
         onCustomEvent(name, handler) { if (name === 'npc-drops:chance') handler({ npc: f.boss, rules }); },
         onNpcDeath(handler) { handler({ npc: f.boss }); },
     });

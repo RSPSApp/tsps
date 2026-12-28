@@ -29,6 +29,8 @@ function setup(module) {
 
   const attributes = new Map(), items = new Map(), varbits = new Map(), messages = [];
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) ?? 0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount, 'cannot consume missing ' + id); items.set(id, items.get(id) - amount); },

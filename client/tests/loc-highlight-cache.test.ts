@@ -16,6 +16,7 @@ function fixture() {
     };
     const makeMap = () => ({
         mapX: 50, mapY: 50, interactionPlane: -1, borderSize: 0, heightMapSize: 65,
+        sceneryLocOffset: () => undefined,
         heightMapData: new Int16Array(4 * 65 * 65), locsAnimated: [] as any[],
         tileLocIdsByLevel: [new Int32Array([1])],
         tileLocTypeRotByLevel: [new Int32Array([10])],

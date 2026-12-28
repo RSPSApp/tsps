@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-26, branch fix/amoxliatl-banish-talk-at-login: a player who logs out between Amoxliatl's last hitpoint and the teleport out sees the rest at their next login: \"Amoxliatl banishes you from Tapoyauik.\" and the line about going to Fortis. The quest's saved state remembers that the talk is still to come, so nobody who has seen it gets it again. The banishment line is a message box instead of a chat message, and the player's line has its recorded head animation (rsprox 1140 ticks 7693-7695, 1695 ticks 4934-4937). Playing it at login is ours: no recording logs out there. A player who dies in those ticks keeps the win, is not moved, and gets the talk at their next login. Verified by server/tests/amoxliatl-scoreboard-dispatch.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hod/Ruins.TheHeartOfDarkness.js",
+    "server/tests/amoxliatl-scoreboard-dispatch.test.cjs"
+  ]
+}

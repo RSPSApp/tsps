@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "note": "2026-12-27, branch fix/wise-old-man-coffin-varbit: Swan Song's varbit 2098 goes to 205 while the Wise Old Man is in his coffin, which hides him in Draynor, and to 210 once he leaves Weiss, as recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SwanSong.Quest.js",
+    "server/tests/mfwma-wise-old-man-varbit.test.cjs"
+  ]
+}

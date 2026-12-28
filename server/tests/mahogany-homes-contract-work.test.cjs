@@ -163,6 +163,27 @@ test("every client answers Talk-to with or without a contract, Larry included", 
   assert.equal(p.getDialogueManager().getCurrent().getText(), "I've finished with the work you wanted.");
 });
 
+// Dragon Slayer II hooks "Bob" (the cat) and "Sarah" (Corvo) by name, and loads first.
+test("Bob and Sarah pay for their homes at every step of Dragon Slayer II", (t) => {
+  const { QUEST_KEY, S: STAGE } = require("../plugins/quests/Progress.DragonSlayerII");
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === QUEST_KEY);
+  assert.ok(STAGE.COMPLETE > STAGE.START);
+  for (const client of ["Bob", "Sarah"]) {
+    for (const stage of Object.values(STAGE)) {
+      const { p } = actor(t), home = homeFor(client);
+      p.setAttribute("dragon-slayer-ii:morytania-step", 2);
+      p.setAttribute("dragon-slayer-ii:census-handed-over", true);
+      quest.setStage(p, stage);
+      drain(p);
+      const saved = contract(p, home, 0);
+      drain(p);
+      seedContract(p, { ...saved, states: Object.fromEntries(Object.keys(saved.states).map(i => [i, 2])) });
+      npcClick(p, home.client, "Talk-to");
+      assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "I've finished with the work you wanted.", `${client} at stage ${stage}`);
+    }
+  }
+});
+
 test("both contractor options preserve an unfinished saved contract, including legacy layouts", (t) => {
   const { p } = actor(t), home = homeFor("Jeff");
   // A legacy individually rolled layout and removed space remain actionable after the update.
@@ -837,12 +858,19 @@ test("a level gained from the contract waits for the conversation to end", (t) =
   assert.ok(log.messages.some(line => line.startsWith("Congratulations, you've just advanced your Construction level.")));
 });
 
-test("a league character's contract clients are limited to unlocked areas (Wiki, Trailblazer Reloaded)", () => {
-  const { openHomes, HOMES } = require("../plugins/skills/construction/MahoganyHomes.Construction");
-  const attributes = { "league:type": 4, "league:areas": [1, 2] };
-  const league = { getAttribute: (key) => attributes[key], setAttribute: () => {}, getProfile: () => "league", isPlayer: () => true };
-  const cities = new Set(openHomes(league).map((home) => home.city));
-  assert.deepEqual([...cities], ["varrock"]);
-  attributes["league:areas"] = [1, 2, 3, 4, 20];
-  assert.equal(openHomes(league).length, HOMES.length);
+test("a league character's contract clients are limited to unlocked areas (Wiki, Trailblazer Reloaded)", (t) => {
+  const { p } = actor(t);
+  p.setProfile("league");
+  p.setAttribute("league:type", 4);
+  p.setAttribute("league:areas", [1, 2]); // Misthalin and Karamja: Varrock's clients only
+  const marlo = core.CacheDefinitions.getNpcId("con_contractor_varrock");
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  for (roll of [0, 0.5, 0.999]) {
+    p.setAttribute("construction:contract", null);
+    p.setAttribute("construction:contract-last-tier", 0);
+    npcClick(p, marlo, "Last-tier contract");
+    assert.equal(Mahogany.HOMES.find((home) => home.key === p.getAttribute("construction:contract").home).city, "varrock");
+    p.getDialogueManager().reset();
+  }
 });

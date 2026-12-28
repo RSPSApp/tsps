@@ -5,7 +5,7 @@ const { collectQuestHelperSnapshot, resolveTargets } = require("../../quests/que
 
 module.exports = function registerQuestHelperTools(ctx) {
   const { core, tool, z, player, find, items, nearby } = ctx;
-  const { Skill, World, ObjectDefinition, NpcDefinition, ItemDefinition } = core;
+  const { CacheDefinitions, Skill, World, ObjectDefinition, NpcDefinition, ItemDefinition } = core;
 
   const runtime = () => {
     const instance = require("../../quests/QuestHelper.plugin").getRuntime?.();
@@ -41,6 +41,8 @@ module.exports = function registerQuestHelperTools(ctx) {
         real: manager.getMaxLevel(skill), boosted: manager.getCurrentLevel(skill), xp: manager.getExperience(skill),
       };
     }
+    // The helper's own skill enum calls it RUNECRAFT; asking for it without an answer left such quests with no sidebar.
+    if (skills.RUNECRAFTING && !skills.RUNECRAFT) skills.RUNECRAFT = skills.RUNECRAFTING;
     return skills;
   };
 
@@ -48,6 +50,7 @@ module.exports = function registerQuestHelperTools(ctx) {
   // pass supplies every var, quest state, item and position after this.
   const snapshotFor = (p, radius) => collectQuestHelperSnapshot({
     nearby, items, skills: skillsOf, tick: () => World.getProcessCycle(),
+    interfaceLooks: (group) => CacheDefinitions.getInterfaceLooks(group),
   }, p, { radius });
 
   const resolveQuest = (instance, wanted) => {

@@ -61,7 +61,7 @@ function tileOf(event) {
 function crawl(player, to) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(LONG_CRAWL));
-  Common.later(1, () => player.isRegistered() && player.moveTo(new core.Location(to[0], to[1], 0)), player);
+  Common.later(1, () => Common.canTravel(player) && player.moveTo(new core.Location(to[0], to[1], 0)), player);
 }
 
 function enterCave(event) {

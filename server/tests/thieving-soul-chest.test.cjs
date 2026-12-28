@@ -237,3 +237,12 @@ test("a lockpick in the pack raises the unlock chance", async (t) => {
   Soul().setRandom(null);
   assert.equal(at(f, "You manage to unlock the chest."), 2);
 });
+
+test("content that forces the roll (\"thieving:roll\", Trickster) opens the chest on a roll that would fail", (t) => {
+  let forced = true;
+  PM.createApi("SureThief").onCustomEvent("thieving:roll", (event) => { if (forced) event.success = true; });
+  t.after(() => { forced = false; });
+  rolls(t, [0.999999, 0]);
+  const f = actor(t);
+  assert.equal(Soul().outcomeFor(f.player), "unlock");
+});

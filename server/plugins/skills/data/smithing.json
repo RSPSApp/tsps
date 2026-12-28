@@ -30,13 +30,16 @@
       "name": "Blurite bar",
       "bar": "BLURITE_BAR",
       "level": 13,
+      "superheatLevel": 10,
+      "superheatRefusal": "You need a Smithing level of 10 to smelt blurite.",
       "xp": 8,
       "ingredients": [["BLURITE_ORE", 1]],
       "barPhrase": "a blurite bar",
       "smeltMessage": "You smelt the blurite in the furnace.",
       "retrieveMessage": "You retrieve a bar of blurite.",
       "missingMessage": "You need at least one blurite ore to smelt a blurite bar.",
-      "quest": "the_knights_sword"
+      "quest": "the_knights_sword",
+      "members": true
     },
     {
       "name": "Iron bar",
@@ -144,6 +147,7 @@
     {
       "$comment": "https://oldschool.runescape.wiki/w/Lovakite_bar - only at the Lovakite furnace in Lovakengj.",
       "name": "Lovakite bar",
+      "members": true,
       "bar": "LOVAKITE_BAR",
       "level": 45,
       "xp": 20,
@@ -157,6 +161,7 @@
     },
     {
       "name": "'perfect' gold bar",
+      "members": true,
       "bar": "PERFECT_GOLD_BAR",
       "level": 40,
       "xp": 22.5,
@@ -253,6 +258,30 @@
     "oil_lantern_frame": "an oil lantern frame",
     "bullseye_lantern_nolens": "a bullseye lantern"
   },
+  "$sailing": "What Sailing needs from an anvil that the smithing interface doesn't show (Wiki: each item's page, read 24 December 2026). `ticks`: the time an item takes, which the Smiths' uniform doesn't change (Wiki, Smiths' Uniform: not incendiary cannonballs or dragon metal sheets; its bonus is 5 ticks to 4); without it, the anvil's 5, or 4 with the uniform. `forge`: made at the dragon forge only. All need Pandemonium; `questMessage` is what a dragon metal sheet says without it (Wiki, Dragon metal sheet).",
+  "sailing": [
+    {"item": "BRONZE_CHAINSHOT_CANNONBALL", "amount": 2, "level": 5, "xp": 10, "ticks": 3, "inputs": [["BRONZE_CANNONBALL", 2], ["CHAIN_2", 1]]},
+    {"item": "IRON_CHAINSHOT_CANNONBALL", "amount": 2, "level": 20, "xp": 16, "ticks": 3, "inputs": [["IRON_CANNONBALL", 2], ["CHAIN_2", 1]]},
+    {"item": "STEEL_CHAINSHOT_CANNONBALL", "amount": 2, "level": 35, "xp": 24, "ticks": 3, "inputs": [["STEEL_CANNONBALL", 2], ["CHAIN_2", 1]]},
+    {"item": "MITHRIL_CHAINSHOT_CANNONBALL", "amount": 2, "level": 55, "xp": 30, "ticks": 3, "inputs": [["MITHRIL_CANNONBALL", 2], ["CHAIN_2", 1]]},
+    {"item": "ADAMANT_CHAINSHOT_CANNONBALL", "amount": 2, "level": 75, "xp": 40, "ticks": 3, "inputs": [["ADAMANT_CANNONBALL", 2], ["CHAIN_2", 1]]},
+    {"item": "RUNE_CHAINSHOT_CANNONBALL", "amount": 2, "level": 90, "xp": 48, "ticks": 3, "inputs": [["RUNE_CANNONBALL", 2], ["CHAIN_2", 1]]},
+    {"item": "BRONZE_INCENDIARY_CANNONBALL", "amount": 2, "level": 5, "xp": 5, "ticks": 3, "inputs": [["BRONZE_CANNONBALL", 2], ["RUBIUM_SPLINTERS", 10]]},
+    {"item": "IRON_INCENDIARY_CANNONBALL", "amount": 2, "level": 20, "xp": 10, "ticks": 3, "inputs": [["IRON_CANNONBALL", 2], ["RUBIUM_SPLINTERS", 10]]},
+    {"item": "STEEL_INCENDIARY_CANNONBALL", "amount": 2, "level": 35, "xp": 15, "ticks": 3, "inputs": [["STEEL_CANNONBALL", 2], ["RUBIUM_SPLINTERS", 10]]},
+    {"item": "MITHRIL_INCENDIARY_CANNONBALL", "amount": 2, "level": 55, "xp": 20, "ticks": 3, "inputs": [["MITHRIL_CANNONBALL", 2], ["RUBIUM_SPLINTERS", 10]]},
+    {"item": "ADAMANT_INCENDIARY_CANNONBALL", "amount": 2, "level": 75, "xp": 25, "ticks": 3, "inputs": [["ADAMANT_CANNONBALL", 2], ["RUBIUM_SPLINTERS", 10]]},
+    {"item": "RUNE_INCENDIARY_CANNONBALL", "amount": 2, "level": 90, "xp": 30, "ticks": 3, "inputs": [["RUNE_CANNONBALL", 2], ["RUBIUM_SPLINTERS", 10]]},
+    {"item": "LARGE_BRONZE_KEEL_PARTS", "amount": 1, "level": 10, "xp": 5, "inputs": [["BRONZE_KEEL_PARTS", 5]]},
+    {"item": "LARGE_IRON_KEEL_PARTS", "amount": 1, "level": 22, "xp": 5, "inputs": [["IRON_KEEL_PARTS", 5]]},
+    {"item": "LARGE_STEEL_KEEL_PARTS", "amount": 1, "level": 38, "xp": 5, "inputs": [["STEEL_KEEL_PARTS", 5]]},
+    {"item": "LARGE_MITHRIL_KEEL_PARTS", "amount": 1, "level": 56, "xp": 5, "inputs": [["MITHRIL_KEEL_PARTS", 5]]},
+    {"item": "LARGE_ADAMANT_KEEL_PARTS", "amount": 1, "level": 74, "xp": 5, "inputs": [["ADAMANT_KEEL_PARTS", 5]]},
+    {"item": "LARGE_RUNE_KEEL_PARTS", "amount": 1, "level": 86, "xp": 5, "inputs": [["RUNE_KEEL_PARTS", 5]]},
+    {"item": "DRAGON_NAILS", "amount": 15, "level": 92, "xp": 350, "ticks": 4, "forge": true, "questMessage": "You probably shouldn't just go messing around with the dragon sheets without knowing what you're doing.", "inputs": [["DRAGON_METAL_SHEET", 1]]},
+    {"item": "DRAGON_KEEL_PARTS", "amount": 1, "level": 94, "xp": 700, "ticks": 4, "forge": true, "questMessage": "You probably shouldn't just go messing around with the dragon sheets without knowing what you're doing.", "inputs": [["DRAGON_METAL_SHEET", 2]]},
+    {"item": "LARGE_DRAGON_KEEL_PARTS", "amount": 1, "level": 94, "xp": 500, "ticks": 4, "forge": true, "inputs": [["DRAGON_KEEL_PARTS", 2]]}
+  ],
   "questNames": {
     "the_knights_sword": "The Knight's Sword",
     "the_tourist_trap": "The Tourist Trap",

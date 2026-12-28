@@ -13,7 +13,8 @@ Environment=PORT=49598
 ExecStart=/usr/bin/env yarn start:prod
 Restart=always
 RestartSec=5
-TimeoutStopSec=30
+# Longer than the 30 seconds a shutdown gives its saves (docs/player-saves.md).
+TimeoutStopSec=60
 
 # Keep the main game loop responsive without letting one process consume the whole box.
 Nice=-5

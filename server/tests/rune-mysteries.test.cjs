@@ -158,11 +158,26 @@ test('a whole run follows the captures: stages, items, flags, tea, scroll and te
   assert.deepEqual(overhead, ['Aaah, nothing like a nice cuppa tea!']);
   assert.equal(f.player.getRunEnergy(), 100);
 
+  // Rev 241, 4f9cbc29 t814 and 0a32e027 t1117: scroll model and jingle.
+  const model = (153 << 16) | 5;
+  const packets = [];
+  for (const name of ['sendJingle', 'sendItemOnInterfaces', 'sendInterfacePosition']) {
+    const original = f.sender[name].bind(f.sender);
+    f.sender[name] = (...args) => {
+      if (name === 'sendJingle' || args[0] === model) packets.push([name, ...args]);
+      return original(...args);
+    };
+  }
   await f.talk(SEDRIDOR);
   // The chatbox closes for the completion scroll; no menu yet.
   assert.equal(await f.menu(), null);
   f.tick(3);
   assert.equal(f.stage(), 6);
+  assert.deepEqual(packets, [
+    ['sendJingle', 154, 5869],
+    ['sendItemOnInterfaces', model, AIR_TALISMAN, 400],
+    ['sendInterfacePosition', model, 78, 128],
+  ]);
   assert.equal(f.has(NOTES), 0);
   assert.equal(f.has(AIR_TALISMAN), 1);
   assert.equal(f.said('You hand the notes to Sedridor.'), 1);
@@ -195,9 +210,7 @@ test('asking for Sedridor himself still ends with "How do you know it?"', async 
   assert.equal(f.has(PACKAGE), 1);
 });
 
-// The shipped dialogue plays the no-talisman scene after the proof; the osrsreboxed-db parser
-// fix has to be imported first. Drop `todo` with that import.
-test('after Sedridor proves who he is, the talisman is handed over', { todo: 'needs the dialogue re-import' }, async (t) => {
+test('after Sedridor proves who he is, the talisman is handed over', async (t) => {
   const f = harness(t);
   await start(f);
   await f.converse(SEDRIDOR, "No, I'll only give it to Sedridor.", "No, I don't think you are Sedridor.", 'Go ahead.', 'Yes, certainly.');
@@ -282,6 +295,34 @@ test('the post-quest menus match the captures, and each question sets its flag',
   await f.choose('Thanks for the information.');
   assert.equal(await f.menu(), null);
   assert.equal(f.said('My pleasure.'), 1);
+});
+
+test('Sedridor is asked about an odd gem only while an elemental gem is carried, and is shown the first of them', async (t) => {
+  const { ItemStatementDialogue } = require('../dist/game/model/dialogues/entries/impl/ItemStatementDialogue');
+  const shown = [];
+  const send = ItemStatementDialogue.prototype.send;
+  t.mock.method(ItemStatementDialogue.prototype, 'send', function (player) {
+    shown.push([this.itemId, this.text]);
+    return send.call(this, player);
+  });
+  const I = core.ItemIdentifiers;
+  const ODD_GEM = 'I found this rather odd gem in my travels.';
+  for (const [carried, first] of [
+    [[I.EARTH_EMERALD], I.EARTH_EMERALD],
+    [[I.EARTH_EMERALD, I.FIRE_RUBY, I.WATER_SAPPHIRE], I.WATER_SAPPHIRE],
+    [[I.FIRE_RUBY, I.AIR_DIAMOND], I.AIR_DIAMOND],
+  ]) {
+    const f = harness(t);
+    f.setStage(6);
+    await f.talk(SEDRIDOR);
+    assert.equal((await f.menu()).includes(ODD_GEM), false, 'no gem, no option');
+    for (const id of carried) f.player.getInventory().add(new core.Item(id, 1), true);
+    shown.length = 0;
+    await f.converse(SEDRIDOR, ODD_GEM);
+    assert.deepEqual(shown, [[first, 'You show Archmage Sedridor the gem.']]);
+    assert.equal(f.said('Maybe there are any other gems out there'), 1, 'and he goes on to the end');
+    for (const id of carried) assert.equal(f.has(id), 1, 'the gem stays with the player');
+  }
 });
 
 test('before the quest, a wizard refuses the teleport in live\'s words', async (t) => {

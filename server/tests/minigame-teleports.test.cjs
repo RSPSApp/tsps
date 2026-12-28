@@ -41,6 +41,7 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
         getMovementQueue: () => ({
             size: () => queued,
             reset: () => { resets++; },
+            resetFollow: () => {},
             setBlockMovement: (blocked) => (log(blocked ? 'locked' : 'free'), { reset: () => {} }),
         }),
         isRegistered: () => true,
@@ -56,7 +57,9 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
         getAttribute: (key) => attributes.get(key),
         setAttribute: (key, value) => attributes.set(key, value),
         sendMessage: (message) => log(message),
-        getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126 }),
+        getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, stopSkillable: () => {} }),
+        getIndex: () => 1,
+        interactionCleared: () => {},
     };
     return {
         player,
@@ -118,6 +121,29 @@ test('the home teleport cast plays out as in the OSRS captures, tick by tick', (
         24: ['varbit 12393=0', 'free', 'teleport 2609,3121', 'anim 65535', 'gfx -1', 'arrived'],
         25: ['anim 65535'],
     });
+});
+
+test("the client hears where a cast lands once it can't be called off, close enough to the landing", (t) => {
+    stubWorld(t)(() => {});
+    const ticksAhead = (start, cast) => {
+        const { player, ticks, log, nextTick } = recordingPlayer();
+        const sender = player.getPacketSender();
+        player.getPacketSender = () => ({
+            ...sender, sendTeleportDestination: (to) => log(`destination ${to.getX()},${to.getY()}`),
+        });
+        const TeleportHandlerOnly = { endActions() {}, onTeleporting() {}, announceDestination: TeleportHandler.announceDestination };
+        start({ ...core, TeleportHandler: TeleportHandlerOnly }, player, new Location(2609, 3121, 0), () => log('arrived'), cast);
+        run(ticks, nextTick, 27);
+        assert.equal(ticks.flat().filter((sent) => sent === 'destination 2609,3121').length, 1);
+        assert.ok(ticks.flat().includes('arrived'));
+        const at = (entry) => ticks.findIndex((sent) => sent.includes(entry));
+        return at('arrived') - at('destination 2609,3121');
+    };
+    const standard = Sequence.castOf();
+    assert.equal(ticksAhead(Sequence.startHomeTeleport, standard), Sequence.LAND_TICK - Sequence.LOCK_TICK, 'walking could still end it before');
+    assert.equal(ticksAhead(Sequence.startItemTeleport, { steps: new Map(), lockTick: 0, landTick: 4 }), 3,
+        'from the click, whose own tick this recorder does not count');
+    assert.equal(ticksAhead(Sequence.startItemTeleport, standard), 10, 'a long item cast waits');
 });
 
 test('a moving home teleport click never starts the cast and never clears the walk', (t) => {

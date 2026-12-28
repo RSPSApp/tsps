@@ -3,7 +3,7 @@
 // A script is handed a view of the sdk without the server's own objects: no player(), core, owner or rules.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { scriptView } = require("../plugins/player-sdk/Script.PlayerSdk");
+const { scriptView } = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 
 test("a script's sdk view hides the server's player, core, owner and rules", () => {
   const sdk = { allowAnyPlayer: true, core: {}, owner: {}, queryEngine: {}, player() { return {}; }, client: { read: { tick: () => 7 }, write: {}, queries: {}, actions: {} } };

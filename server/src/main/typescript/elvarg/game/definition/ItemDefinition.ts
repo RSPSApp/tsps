@@ -46,6 +46,22 @@ export class ItemDefinition {
 
     public static definitions: Map<number, ItemDefinition> = new Map<number, ItemDefinition>();
     public static DEFAULT = new ItemDefinition();
+    /** Every bank note's examine: the cache stores none, and the server sends this one text. */
+    public static readonly NOTED_EXAMINE = "Swap this note at any bank for the equivalent item";
+    /**
+     * Items whose fresh form (an ensouled head where it dropped) becomes a plain item once it is banked or offered:
+     * the ids of both, and the meta key only the fresh one carries.
+     */
+    private static readonly plainForms = new Map<number, { id: number; metaKey: string }>();
+
+    public static setPlainForm(freshId: number, plainId: number, metaKey: string): void {
+        for (const id of [freshId, plainId]) this.plainForms.set(id, { id: plainId, metaKey });
+    }
+
+    public static getPlainForm(id: number): { id: number; metaKey: string } | undefined {
+        return this.plainForms.get(id);
+    }
+
     /** Player trading is unavailable until the required policy and complete definition load succeed. */
     public static playerTradeabilityReady: boolean = false;
 
@@ -99,9 +115,16 @@ export class ItemDefinition {
     private bloodMoneyValue: number;
     private highAlch: number;
     private lowAlch: number;
+    /**
+     * True when item-alch.json lists the item with values, even 0 coins (the Wiki's "0 coins": live alchs an
+     * arrow shaft for nothing, rsprox 910209); false when it lists it empty ("Not alchemisable").
+     */
+    private alchable?: boolean;
     private dropValue: number;
     private noteId: number = -1;
     private placeholderId: number = -1;
+    /** For a bank placeholder, the real item it stands in for; -1 otherwise. */
+    private placeholderOfId: number = -1;
     private blockAnim: number = 424;
     private standAnim: number = 808;
     private walkAnim: number = 819;
@@ -161,8 +184,10 @@ export class ItemDefinition {
         this.noted = cached.noteTemplate !== -1;
         this.noteId = cached.note;
         // Placeholders have their own cache entry; items without one (such as
-        // charged variants) leave no placeholder.
+        // charged variants) leave no placeholder. A placeholder's `placeholder` is
+        // the real item it stands in for.
         this.placeholderId = cached.placeholderTemplate === -1 ? cached.placeholder : -1;
+        this.placeholderOfId = cached.placeholderTemplate !== -1 ? cached.placeholder : -1;
         this.value = cached.price;
         this.weight = cached.weight;
         const bonuses = ItemDefinition.bonusesFromParams(cached.params);
@@ -191,7 +216,14 @@ export class ItemDefinition {
     }
 
     public getExamine(): string {
-        return this.examine;
+        if (this.examine) return this.examine;
+        // The cache stores no text for notes or bank placeholders. A note has one
+        // shared line; a placeholder examines as the real item it stands in for.
+        if (this.noted) return ItemDefinition.NOTED_EXAMINE;
+        if (this.placeholderOfId >= 0 && this.placeholderOfId !== this.id) {
+            return ItemDefinition.forId(this.placeholderOfId).getExamine();
+        }
+        return "";
     }
 
     public getValue(): number {
@@ -237,6 +269,11 @@ export class ItemDefinition {
 
     public getLowAlchValue(): number {
         return this.lowAlch;
+    }
+
+    /** Whether alchemy takes the item: listed with values (0 coins counts), or else paying something for both spells. */
+    public isAlchable(): boolean {
+        return this.alchable === true || (this.highAlch > 0 && this.lowAlch > 0);
     }
 
     public getDropValue(): number {
@@ -370,7 +407,17 @@ export class ItemDefinition {
         return this.equipmentType;
     }
 
+    /** The item the bank holds for this one: a note's item, or a fresh item's plain form ({@link setPlainForm}). */
+    /**
+     * The id `itemId` has in a bank: a note's item, or the id itself. An item without a definition keeps its id
+     * (a custom item whose plugin was removed), so it is still there when the definition comes back.
+     */
+    public static unnotedId(itemId: number): number {
+        return this.forId(itemId).unNote() ?? itemId;
+    }
+
     public unNote(): number {
-        return this.noted && this.noteId >= 0 ? this.noteId : this.id;
+        if (this.noted && this.noteId >= 0) return this.noteId;
+        return ItemDefinition.plainForms.get(this.id)?.id ?? this.id;
     }
 }

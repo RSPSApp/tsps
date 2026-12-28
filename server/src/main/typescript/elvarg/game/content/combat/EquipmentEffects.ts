@@ -33,10 +33,23 @@ export type SpecialEnergyCostModifier = (entity: Mobile, cost: number) => number
 export interface IncomingDamageContext {
   type?: unknown;
   attacker?: Mobile;
+  /** The style a protection prayer is checked against (a Voidwaker special: magic on a melee attack). */
+  protectionType?: unknown;
   /** Melee attack bonus index (0 stab, 1 slash, 2 crush) when the hit is melee. */
   meleeAttackBonusIndex?: number;
+  /** The hitpoints the splats before this one of the same hit leave; absent when the hit has not landed. */
+  hitpointsLeft?: number;
+  /**
+   * The splat lands as 0, as the ones before it took the last hitpoints: `hitDamage` is what it rolled, reduced only
+   * for what is worked out from the whole hit (Vengeance's return). Nothing may show or be spent for it.
+   */
+  landsAsNothing?: boolean;
 }
 export type IncomingDamageModifier = (entity: Mobile, hitDamage: HitDamage, context: IncomingDamageContext) => void;
+export interface IncomingDamageModifierOptions {
+  /** It changes the damage and does nothing else, so it is asked about a splat that `landsAsNothing` too. */
+  reducesRoll?: boolean;
+}
 export interface PrayerDrainContext {
   /** The NPC whose attack drains Prayer, or a named environmental source. */
   attacker?: Mobile;
@@ -64,7 +77,7 @@ const runEnergyDrainModifiers: RunEnergyDrainModifier[] = [];
 const runEnergyStatusModifiers: RunEnergyStatusModifier[] = [];
 const specialEnergyRestoreModifiers: SpecialEnergyRestoreModifier[] = [];
 const specialEnergyCostModifiers: SpecialEnergyCostModifier[] = [];
-const incomingDamageModifiers: IncomingDamageModifier[] = [];
+const incomingDamageModifiers: { modifier: IncomingDamageModifier; reducesRoll: boolean }[] = [];
 const prayerDrainModifiers: PrayerDrainModifier[] = [];
 const prayerDrainRateModifiers: PrayerDrainRateModifier[] = [];
 
@@ -228,11 +241,11 @@ export function registerSpecialEnergyCostModifier(modifier: SpecialEnergyCostMod
   }
 }
 
-export function registerIncomingDamageModifier(modifier: IncomingDamageModifier): void {
+export function registerIncomingDamageModifier(modifier: IncomingDamageModifier, options: IncomingDamageModifierOptions = {}): void {
   if (typeof modifier !== "function") {
     return;
   }
-  incomingDamageModifiers.push(modifier);
+  incomingDamageModifiers.push({ modifier, reducesRoll: options.reducesRoll === true });
 }
 
 export function registerPrayerDrainModifier(modifier: PrayerDrainModifier): void {
@@ -341,7 +354,8 @@ export function applySpecialEnergyCostModifiers(entity: Mobile, cost: number): n
 
 /** Notifies listeners of a landed hit so they can reduce it or react (charges, set effects). */
 export function applyIncomingDamageModifiers(entity: Mobile, hitDamage: HitDamage, context: IncomingDamageContext = {}): void {
-  for (const modifier of incomingDamageModifiers) {
+  for (const { modifier, reducesRoll } of incomingDamageModifiers) {
+    if (context.landsAsNothing && !reducesRoll) continue;
     modifier(entity, hitDamage, context);
   }
 }

@@ -1,5 +1,5 @@
 {
- "_source": "rsprox capture AnimalMagnetism.bin (rev 243), ticks 1674-1842: Malcolm's chicken chase. Each segment starts when the player continues the line before it (the capture's continues: 1674, 1689, 1728, 1748, 1769, 1775, 1782, 1797, 1802, 1818, 1833); events are [ticks after that continue, kind, ...]. Tiles are source tiles of the farm; the scene plays in a copy of it.",
+ "_source": "rsprox capture AnimalMagnetism.bin (rev 243), ticks 1674-1842: Malcolm's chicken chase. Each segment starts when the player continues the line before it (the capture's continues: 1674, 1689, 1728, 1748, 1769, 1775, 1782, 1797, 1802, 1818, 1833); events are [ticks after that continue, kind, ...]. Tiles are source tiles of the farm; the scene plays in a copy of it. The cow's own animation as it is killed (5851, a tick after its hit) is from rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 1276.",
  "bounds": [
   [3608, 3655, 3496, 3551, 0]
  ],
@@ -9,7 +9,6 @@
  },
  "at": [3630, 3533, 0],
  "playerFaces": [3627, 3531],
- "exit": [3617, 3525, 0],
  "camera": {
   "move": [3632, 3536, 500],
   "look": [3631, 3532, 300],
@@ -196,6 +195,7 @@
    [2, "face", "player", 3632, 3528],
    [3, "hit", "cow", 8, 17, 0, 8],
    [3, "areaSound", 371, 3630, 3529],
+   [4, "anim", "cow", 5851, 0],
    [4, "areaSound", 370, 3630, 3529],
    [8, "remove", "cow"]
   ],

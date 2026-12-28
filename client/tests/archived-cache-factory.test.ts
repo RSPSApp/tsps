@@ -188,7 +188,8 @@ test("both real renderer invalidators replace cached native chatheads and alread
             install('xmas25_sir_prysin');
             const client: any = { workerPool: { size: 1 }, npcTypeLoader: types, modelLoader: factory.getModelLoader(), textureLoader: factory.getTextureLoader(),
                 seqTypeLoader: factory.getSeqTypeLoader(), seqFrameLoader: factory.getSeqFrameLoader(), skeletalSeqLoader: factory.getSkeletalSeqLoader(),
-                varManager: new VarManager(factory.getVarBitTypeLoader()), widgetManager: new WidgetManager(system) };
+                varManager: new VarManager(factory.getVarBitTypeLoader()), widgetManager: new WidgetManager(system),
+                clientPlugins: { hdEnabled: () => false, roofCutawayEnabled: () => false } };
             const renderer: any = new Backend(client);
             const chatheads = new ChatheadFactory(client.modelLoader, client.textureLoader);
             const old = chatheads.get(types.load(id)); assert.ok(old);

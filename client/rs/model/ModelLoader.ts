@@ -25,13 +25,14 @@ export class IndexModelLoader implements ModelLoader {
 
     missCount = 0;
 
-    constructor(modelIndex: CacheIndex) {
+    /** `carried` answers with a model a server bundle carries on top of the cache, if it has the id. */
+    constructor(modelIndex: CacheIndex, private readonly carried?: (id: number) => Int8Array | undefined) {
         this.modelIndex = modelIndex;
     }
 
     getModel(id: number): ModelData | undefined {
         try {
-            const custom = CustomModelRegistry.get(id) ?? CustomAnimationRegistry.model(id);
+            const custom = CustomModelRegistry.get(id) ?? CustomAnimationRegistry.model(id) ?? this.carried?.(id);
             if (custom) return GearVisualRegistry.apply(id, ModelData.decode(custom));
             const file = this.modelIndex.getFile(id, 0);
             return file && ModelData.decode(file.data);

@@ -228,9 +228,12 @@ module.exports = function registerDruidicRitualQuest(api) {
       event.handled = true;
       return;
     }
+    const inventory = event.player.getInventory();
+    if (inventory.get(event.itemSlot)?.getId() !== event.itemId) return;
     event.player.sendMessage(`You dip the ${MEAT_NAMES.get(event.itemId)} in the cauldron.`);
-    event.player.getInventory().deleteNumber(event.itemId, 1);
-    event.player.getInventory().adds(enchanted, 1);
+    // The enchanted meat fills the first gap, even if the raw meat was later (8ccd46aa t754–772).
+    inventory.deleteAtSlot(event.itemSlot, 1);
+    inventory.adds(enchanted, 1);
     event.handled = true;
   }
 
@@ -244,6 +247,9 @@ module.exports = function registerDruidicRitualQuest(api) {
     varpId: VARP_DRUIDIC_RITUAL,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
     questPoints: 4,
     xpRewards: [{ skillId: Skill.HERBLORE.getIndex(), amount: 250, label: "Herblore" }],
     otherRewards: ["Access to the Herblore Skill"],

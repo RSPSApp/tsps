@@ -16,6 +16,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { DatabaseSync } from "node:sqlite";
+import { isRunDirectly } from "./is-run-directly.mjs";
 
 const require = createRequire(import.meta.url);
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("../plugins/persistence/SaveHistory.SqlitePlayerPersistence.js");
@@ -61,6 +62,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
 
   const before = new Date(args.before).toISOString();
   const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000");
   try {
     const history = new SqliteSaveHistory(database);
     const players = args.player
@@ -123,7 +125,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (isRunDirectly(import.meta.url)) {
   try {
     run(process.argv.slice(2));
   } catch (error) {

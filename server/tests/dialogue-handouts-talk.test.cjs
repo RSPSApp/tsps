@@ -244,3 +244,123 @@ test("after Throne of Miscellania the Flower Girl's royal variant sells mixed fl
     if (coins < 15) assert.ok(lines.some((line) => /don't have enough money/.test(line ?? "")), JSON.stringify(lines));
   }
 });
+
+test("Aggie's fine for an insult is gone as she first answers, in her own talk and in three quests' copies", async (t) => {
+  // rsprox 232/03198 (world 367): "Oh, you like to call a witch names do you?" and the 20 coins at tick 1754, the box at 1759.
+  const I = core.ItemIdentifiers;
+  const { questNamed } = require("../plugins/quests/QuestRuntime");
+  const INSULT = "You mad old witch, you can't help me.", NAMES = "Oh, you like to call a witch names do you?";
+  const CAREFUL = "You should be careful about insulting a witch. You never know what shape you could wake up in.";
+  const box = (lost) => `Aggie waves her hands about, and you seem to ${lost}.`;
+  // [coins, pots of flour, coins after, pots after, the box, or null where she only warns]
+  const rows = [
+    [101, 1, 81, 1, box("be 20 coins poorer")], [100, 0, 95, 0, box("be five coins poorer")], [21, 0, 16, 0, box("be five coins poorer")],
+    [20, 1, 20, 0, box("have a pot of flour less")], [0, 2, 0, 1, box("have a pot of flour less")], [20, 0, 20, 0, null],
+  ];
+  for (const [quest, stage] of [[null, 0], ["Prince Ali Rescue", 20], ["Land of the Goblins", 34], ["One Small Favour", 20]]) {
+    for (const [coins, flour, coinsAfter, flourAfter, fine] of rows) {
+      const f = fixture(t), inventory = f.player.getInventory(), name = `${quest ?? "no quest"}, ${coins} coins, ${flour} flour`;
+      if (quest) questNamed(quest).setStage(f.player, stage);
+      if (coins) inventory.setItem(0, new core.Item(I.COINS, coins));
+      for (let i = 0; i < flour; i++) inventory.setItem(1 + i, new core.Item(I.POT_OF_FLOUR, 1));
+      const shown = [], sendMessage = f.player.sendMessage.bind(f.player);
+      const held = () => [inventory.getAmount(I.COINS), inventory.getAmount(I.POT_OF_FLOUR)];
+      f.player.sendMessage = (text, ...rest) => { shown.push([String(text), ...held()]); return sendMessage(text, ...rest); };
+      f.player.setLocation(new core.Location(3086, 3258));
+      await talk(f, core.NpcIdentifiers.AGGIE, new core.Location(3086, 3259));
+      await choose(f, INSULT);
+      for (let i = 0; i < 8 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
+        shown.push([f.player.getDialogueManager().getCurrent().getText?.(), ...held()]);
+        await resume(f);
+      }
+      const seen = (text) => shown.filter(([line]) => line === text).map(([, ...rest]) => rest);
+      assert.deepEqual(seen(INSULT), [[coins, flour]], `${name}: nothing gone yet at the insult: ${JSON.stringify(shown)}`);
+      assert.deepEqual(seen(NAMES), fine ? [[coinsAfter, flourAfter]] : [], `${name}: gone at her first reply: ${JSON.stringify(shown)}`);
+      if (fine) assert.ok(seen(fine).length > 0, `${name}: "${fine}": ${JSON.stringify(shown)}`);
+      else assert.deepEqual(seen(CAREFUL), [[coins, flour]], `${name}: only a warning: ${JSON.stringify(shown)}`);
+      assert.deepEqual(held(), [coinsAfter, flourAfter], `${name}: charged once`);
+    }
+  }
+});
+
+/** Hameln with the player beside him, Sins of the Father at `stage` ("complete" for after it). */
+function hameln(t, stage) {
+  const f = fixture(t);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Sins of the Father");
+  if (stage === "complete") quest.setStage(f.player, quest.completeStage ?? 138);
+  else if (stage) quest.setStage(f.player, stage);
+  f.player.setLocation(new core.Location(3736, 3315));
+  return { ...f, talk: (picks) => talk(f, 9505, new core.Location(3736, 3316)).then(async (first) => [...first, ...(await converse(f, picks))]) };
+}
+
+test("Hameln hands over the Buried Alive scroll once, and points to it after that", async (t) => {
+  const { BURIED_ALIVE } = core.ItemIdentifiers;
+  const f = hameln(t, 0), inventory = f.player.getInventory();
+  let lines = await f.talk([/What're you doing down here/, /What're you doing down here/]);
+  assert.equal(inventory.getAmount(BURIED_ALIVE), 1, JSON.stringify(lines));
+  assert.ok(lines.some((line) => /hands you an old piece of parchment/.test(line)), JSON.stringify(lines));
+  assert.ok(lines.some((line) => /in that parchment that I gave you/.test(line)), JSON.stringify(lines));
+
+  const full = hameln(t, 0);
+  for (let slot = 0; slot < 28; slot++) full.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+  lines = await full.talk([/What're you doing down here/]);
+  assert.equal(full.player.getInventory().getAmount(BURIED_ALIVE), 0);
+  assert.ok(!lines.some((line) => /give it a read/.test(line)), JSON.stringify(lines));
+});
+
+test("Hameln's later talks are the ones for after the quest starts and after it ends", async (t) => {
+  const { BURIED_ALIVE } = core.ItemIdentifiers;
+  const during = hameln(t, 40);
+  let lines = await during.talk([/like locals/, /sanctuary/]);
+  assert.ok(lines.some((line) => /latest victim of the Sleeper Plague/.test(line)), JSON.stringify(lines));
+  assert.equal(during.player.getInventory().getAmount(BURIED_ALIVE), 1, JSON.stringify(lines));
+
+  const later = hameln(t, "complete");
+  lines = await later.talk([/like locals/, /sanctuary/]);
+  assert.ok(lines.some((line) => /parchment I gave you earlier/.test(line)), JSON.stringify(lines));
+  assert.equal(later.player.getInventory().getAmount(BURIED_ALIVE), 0);
+});
+
+test("\"You don't look like locals.\" in his quest talk runs on to the sanctuary and the scroll", async (t) => {
+  const { BURIED_ALIVE, LOGS } = core.ItemIdentifiers;
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Sins of the Father");
+  const sanctuary = async (f, picks) => {
+    const lines = await f.talk(picks);
+    assert.ok(lines.some((line) => /tattooed guy outside/.test(line)), JSON.stringify(lines));
+    assert.ok(options(f).includes("Tell me more about the sanctuary."), JSON.stringify(options(f)));
+    await choose(f, "Tell me more about the sanctuary.");
+    let box = null;
+    for (let i = 0; i < 10 && f.player.getDialogueManager().getCurrent(); i++) {
+      const page = f.player.getDialogueManager().getCurrent();
+      if (/old piece of parchment/.test(page.getText?.())) box = page.getItemId?.();
+      lines.push(page.getText?.());
+      await resume(f);
+    }
+    return { lines, box };
+  };
+
+  // Before and after asking how he fell ill (the recorded order), and at the last stage the quest talks with him.
+  for (const [stage, picks] of [[2, [/like locals/]], [6, [/like locals/]], [10, [/like locals/]], [2, [/fell ill/, /like locals/]]]) {
+    const f = hameln(t, stage), inventory = f.player.getInventory();
+    const { lines, box } = await sanctuary(f, picks);
+    assert.equal(box, BURIED_ALIVE, JSON.stringify(lines));
+    assert.equal(inventory.getAmount(BURIED_ALIVE), 1, JSON.stringify(lines));
+    // Asking how he fell ill is what takes the quest to 6.
+    assert.equal(quest.getStage(f.player), picks.length > 1 ? 6 : stage);
+  }
+
+  const again = hameln(t, 10);
+  await sanctuary(again, [/like locals/]);
+  await sanctuary(again, [/like locals/]);
+  // The Wiki's talk for after the start has no check for a scroll already held.
+  assert.equal(again.player.getInventory().getAmount(BURIED_ALIVE), 2);
+  assert.equal(quest.getStage(again.player), 10);
+
+  const full = hameln(t, 6);
+  for (let slot = 0; slot < 28; slot++) full.player.getInventory().setItem(slot, new core.Item(LOGS, 1));
+  const { lines, box } = await sanctuary(full, [/like locals/]);
+  assert.equal(box, null, JSON.stringify(lines));
+  assert.equal(full.player.getInventory().getAmount(BURIED_ALIVE), 0);
+  assert.ok(!lines.some((line) => /give it a read/.test(line)), JSON.stringify(lines));
+  assert.equal(quest.getStage(full.player), 6);
+});

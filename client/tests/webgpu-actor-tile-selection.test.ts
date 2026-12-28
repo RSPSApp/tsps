@@ -75,6 +75,7 @@ function makeClient(opts: {
         isActive: (id: number) => npcs.has(id),
         isLinked: (id: number) => npcs.has(id),
         getServerLinkedEcsIds: () => npcs.keys(),
+        getServerId: (id: number) => id,
         getWorldViewId: () => -1,
         getWorldX: (id: number) => npcs.get(id)?.x ?? 0,
         getWorldY: (id: number) => npcs.get(id)?.y ?? 0,

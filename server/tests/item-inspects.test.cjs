@@ -89,3 +89,48 @@ test("Inspect changes nothing in the inventory", () => {
   assert.equal(player.getInventory().getItems()[3]?.getId(), obj("stormy_key"));
   assert.equal(player.getInventory().getAmount(obj("stormy_key")), 1);
 });
+
+// Read (#783): the Trouver parchment's packets are rsprox 3177 (rev 232) tick 139's; the notes' words, picture and colours are the Wiki's.
+const NOTE = (item) => `The Bank of RuneScape promises to pay the bearer, on demand, one ${item}, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.`;
+const READS = {
+  24587: { colour: "00007f", picture: 12791, text: NOTE("Rune Pouch") },
+  24187: { picture: 24187, text: "This is a powerful scroll. Perdu, the dwarf, can use it to help lock certain items to their owners, so that the items aren't destroyed on death in deep Wilderness." },
+};
+
+test("Read on the Trouver parchment sends the recorded box and chat line", () => {
+  const { player, sent } = fixture();
+  actions.get("Trouver parchment").Read({ player, itemId: 24187, slot: 7 });
+  assert.deepEqual(sent.chatbox, [193]);
+  assert.deepEqual(sent.items, [[(193 << 16) | 1, 24187, 400]]);
+  assert.deepEqual(sent.strings, [[(193 << 16) | 2, "This is a powerful scroll. Perdu, the dwarf, can use it<br>to help lock certain items to their owners, so that the<br>items aren't destroyed on death in deep Wilderness."]]);
+  assert.deepEqual(sent.messages, ["This is a powerful scroll. Perdu, the dwarf, can use it to help lock certain items to their owners, so that the items aren't destroyed on death in deep Wilderness."]);
+});
+
+test("Read on the looting bag note is the Wiki's coloured chat message, with no box", () => {
+  const { player, sent } = fixture(), lines = [];
+  player.sendMessage = (text) => lines.push(text);
+  player.getInventory().setItem(3, new core.Item(24585, 2));
+  actions.get("Looting bag note").Read({ player, itemId: 24585, slot: 3 });
+  assert.deepEqual(lines, [`<col=b19cd9>${NOTE("Looting Bag")}</col>`]);
+  assert.deepEqual([sent.chatbox, sent.items, sent.strings], [[], [], []]);
+  assert.equal(player.getInventory().getAmount(24585), 2);
+});
+
+test("Read opens the object box with the item's words, picture and colour, and changes nothing", () => {
+  for (const [id, { picture, text, colour }] of Object.entries(READS)) {
+    const itemId = Number(id), { player, sent } = fixture();
+    assert.ok(core.CacheDefinitions.getItem(itemId).inventoryActions.includes("Read"), `${id}: the cache offers Read`);
+    player.getInventory().setItem(3, new core.Item(itemId, 1));
+    actions.get(core.ItemDefinition.forId(itemId).getName()).Read({ player, itemId, slot: 3 });
+    assert.deepEqual(sent.chatbox, [193], id);
+    assert.deepEqual(sent.items, [[(193 << 16) | 1, picture, 400]], id);
+    assert.equal(sent.strings.length, 1, id);
+    const lines = sent.strings[0][1].split("<br>");
+    assert.ok(lines.length <= 4, `${id}: fits the box`);
+    // The client drops a colour at a line break, so each line opens it again; only the last closes it.
+    if (colour) lines.forEach((line, i) => assert.match(line, new RegExp(`^<col=${colour}>[^<]+${i === lines.length - 1 ? "</col>" : ""}$`), id));
+    assert.equal(lines.join(" ").replace(/<\/?col[^>]*>/g, ""), text, id);
+    assert.equal(sent.messages.length, 1, id);
+    assert.equal(player.getInventory().getItems()[3]?.getId(), itemId);
+  }
+});

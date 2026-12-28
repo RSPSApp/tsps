@@ -23,6 +23,15 @@ const KOUREND_CASTLE_ALTAR_TASK = "pray-at-the-altar-in-kourend-castle";
 // (church) altar at level 38 (OSRS Wiki: Chaos Temple), not the Wilderness hut's.
 const WESTERN_CHAOS_ALTAR = { x: 2947, y: 3820, z: 0 };
 
+/**
+ * The Yanille Agility Dungeon's chaos altar (412, `trappedchaosaltar`): praying "opens a trapdoor, damaging the player
+ * and dropping them to the lower level of the dungeon" (Wiki: Chaos altar (Prayer), revision 15333851), for up to 15
+ * (Yanille Agility Dungeon, 15440117). The landing is the agent transports.json's. No recording shows it. Ours: the
+ * least damage, 1, since the Wiki has it hurt every time; the fall coming on the click, with no message, animation or
+ * sound; and no Prayer restored, which the Wiki doesn't mention.
+ */
+const TRAPDOOR_ALTAR = { x: 2571, y: 9499, z: 0, to: [2588, 9573, 0], damage: { min: 1, max: 15 } };
+
 // The Darkmeyer chancel's vampyric statue (loc darkm_altar, 39234). The Old School Museum's copy at
 // 2985,9976 shares the id and, per the Wiki, doesn't damage; it is left to fall through.
 const DARKMEYER_STATUE = { x: 3604, y: 3354, z: 0 };
@@ -67,12 +76,12 @@ function handleAncientAltar(player) {
   return true;
 }
 
-function handlePrayerAltar(player, fullMessage = "You already have full Prayer points.") {
+function handlePrayerAltar(player) {
   const skillManager = player.getSkillManager();
   const currentPrayer = skillManager.getCurrentLevel(Skill.PRAYER);
   const maxPrayer = skillManager.getMaxLevel(Skill.PRAYER);
   if (currentPrayer >= maxPrayer) {
-    player.sendMessage(fullMessage);
+    player.sendMessage("You already have full Prayer Points.");
     return true;
   }
 
@@ -84,7 +93,8 @@ function handlePrayerAltar(player, fullMessage = "You already have full Prayer p
   player.setPrayerPointDrain(0);
   // Spam (filtered) chat: all 56 recorded recharges, revisions 227 to 237 (rsprox_transcripts/233/03242.txt:5471, a
   // normal world, after oploc1 on chaosaltar). "You already have full Prayer points." stays a game message (230/02850).
-  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You recharge your Prayer points.");
+  // Live wrote "Prayer points" in both up to revision 237 and writes "Prayer Points" since 240 (240/911348, 241/900065).
+  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You recharge your Prayer Points.");
   return true;
 }
 
@@ -229,11 +239,11 @@ function prayerAltar({ player, object }) {
 
 /**
  * Chaos altars pray as altars do (captured at the Chaos Temple: human_pray, synth 2674, the same
- * messages). The Yanille Agility dungeon's trapdoor altar is left to fall through.
+ * messages). The Yanille Agility Dungeon's drops the player instead.
  */
 function prayAtChaosAltar({ player, objectId, location }) {
   if (player.getHitpoints?.() <= 0 || player.isDyingReturn?.() === true) return false;
-  if (objectId === core.ObjectIdentifiers.CHAOS_ALTAR_3) return false;
+  if (objectId === core.ObjectIdentifiers.CHAOS_ALTAR_3) return fallThroughTrapdoor(player, location);
   const handled = handlePrayerAltar(player);
   // Leagues' "Pray at the Southern / Western Chaos Temple": the chaos altar was prayed at, restoring or not (ours: no recording has the tasks).
   if (handled) api.emitCustomEvent("altars:prayed-at", { player, objectId, location });
@@ -242,6 +252,16 @@ function prayAtChaosAltar({ player, objectId, location }) {
     api.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "pray-at-the-chaos-altar-in-western-wilderness" });
   }
   return handled;
+}
+
+/** The trapdoor under the Yanille Agility Dungeon's chaos altar opens: the player lands below, hurt. */
+function fallThroughTrapdoor(player, at, random = Math.random) {
+  const { x, y, z, to, damage: { min, max } } = TRAPDOOR_ALTAR;
+  if (at?.x !== x || at.y !== y || at.z !== z) return false;
+  player.moveTo(new core.Location(...to));
+  const damage = min + Math.floor(random() * (max - min + 1));
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+  return true;
 }
 
 /** The Nature Grotto's altar: restores Prayer as altars do, and reports the restored points. */
@@ -287,7 +307,7 @@ function prayAtDarkmeyerStatue({ player, objectId, location: at }, random = Math
   const before = skills.getCurrentLevel(Skill.PRAYER);
   const max = skills.getMaxLevel(Skill.PRAYER);
   if (before >= max) {
-    player.sendMessage("You already have full Prayer points.");
+    player.sendMessage("You already have full Prayer Points.");
     return true;
   }
   player.performAnimation(PRAY_AT_ALTAR_ANIMATION);
@@ -335,9 +355,9 @@ function settleSacrificeOnLogout({ player }) {
   skills.setCurrentLevel(Skill.HITPOINTS, Math.max(1, skills.getCurrentLevel(Skill.HITPOINTS) - damage), true);
 }
 
-/** Shrines restore Prayer as altars do; the Woodcutting Guild's full-Prayer line, as captured. */
+/** Shrines restore Prayer as altars do. */
 function prayAtShrine({ player }) {
-  return handlePrayerAltar(player, "You already have full Prayer Points.");
+  return handlePrayerAltar(player);
 }
 
 /** Venerate: a menu of the three books other than the current one, with the Magic tab opened. */
@@ -396,6 +416,8 @@ module.exports = {
     pluginApi.onObjectInteraction("Dark Altar", { Venerate: darkAltar });
     pluginApi.onObjectInteraction("Altar", { "Pray-at": prayerAltar, Pray: prayerAltar });
     pluginApi.onObjectInteraction("Altar of Guthix", { "Pray-at": prayerAltar });
+    // Slepe's church (Wiki, Altar of Zamorak, oldid=15333857).
+    pluginApi.onObjectInteraction("Altar of Zamorak", { "Pray-at": prayerAltar });
     pluginApi.onObjectInteraction("Chaos altar", { "Pray-at": prayAtChaosAltar });
     pluginApi.onObjectInteraction("Altar of nature", { "Pray-at": natureAltar });
     pluginApi.onObjectInteraction("Shrine", { "Pray-at": prayAtShrine });

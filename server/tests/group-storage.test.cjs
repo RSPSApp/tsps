@@ -220,6 +220,20 @@ test("deposits and withdrawals change only the copies until Save; the next membe
   assert.notEqual(bob.getInterfaceId(), View.MAIN());
 });
 
+test("Save moves nothing for a player who can't be saved", () => {
+  const alice = account("alice");
+  const group = groupOf(alice, account("bob"));
+  alice.getInventory().adds(COINS, 1000);
+  openChest(alice);
+  click(alice, "shared_bank_side:items", 7, slotOf(alice, COINS));
+  handlers.set("persistence:can-save", [(check) => { check.allowed = !check.players.includes(alice); }]);
+  click(alice, "shared_bank:save_button");
+  assert.deepEqual([stored(group.id, COINS), held(alice, COINS)], [0, 1000]);
+  assert.equal(said(alice), Access.MESSAGE.NOT_SAVED);
+  assert.equal(hasEdited(alice), 0);
+  assert.deepEqual(saves, []);
+});
+
 test("closing without saving, or logging out, drops the changes; nothing moved", () => {
   const alice = account("alice");
   const group = groupOf(alice, account("bob"));

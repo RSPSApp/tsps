@@ -1,11 +1,41 @@
 import type { MinimapGeometry } from './SceneGeometry';
 
+export type MinimapRotation = { yaw14: number; cos16: number; sin16: number };
+
 /** cos and sin * 65536 of a camera yaw in 1/2048 turns, at the client's 14-bit precision. */
-export function minimapRotation(cameraYaw: number): { cos16: number; sin16: number } {
+export function minimapRotation(cameraYaw: number): MinimapRotation {
     // OSRS: angle / 326.11 = radians, negative for minimap rotation
-    const radians = -cameraYaw / 326.11;
-    const yaw = ((Math.round((radians * 8192) / Math.PI) & 16383) * Math.PI) / 8192;
-    return { cos16: Math.trunc(Math.cos(yaw) * 65536), sin16: Math.trunc(Math.sin(yaw) * 65536) };
+    return minimapRotation14(Math.round((-cameraYaw / 326.11) * 8192 / Math.PI) & 16383);
+}
+
+export function minimapRotation14(yaw14: number): MinimapRotation {
+    const yaw = (yaw14 * Math.PI) / 8192;
+    return { yaw14, cos16: Math.trunc(Math.cos(yaw) * 65536), sin16: Math.trunc(Math.sin(yaw) * 65536) };
+}
+
+/**
+ * The world tile a click on the minimap means, by the client's own sums. From MouldyToast's
+ * Python_RS (web/game/scene/minimapProjection.js), as is minimapHeadingAt; the licence is in
+ * widgets/gl/minimapRaster.ts.
+ * @param dx Whole interface pixels right of the click mask's middle, and `dy` below it
+ * @param fineX The world position at the middle, in 1/128 tiles
+ */
+export function minimapTileAt(
+    { cos16, sin16 }: MinimapRotation, pixelsPerTile: number, fineX: number, fineY: number, dx: number, dy: number,
+): { x: number; y: number } {
+    const scale = pixelsPerTile / 128;
+    const east = (cos16 * dx + sin16 * dy) >> 16;
+    const south = (cos16 * dy - sin16 * dx) >> 16;
+    return {
+        x: (fineX + Math.trunc(Math.fround(east / scale))) >> 7,
+        y: (fineY - Math.trunc(Math.fround(south / scale))) >> 7,
+    };
+}
+
+/** The helm heading (0-15) a click on the minimap sets: where it is from the middle. */
+export function minimapHeadingAt({ yaw14 }: MinimapRotation, dx: number, dy: number): number {
+    const direction = Math.round(Math.fround(Math.fround(Math.atan2(dy, dx)) * Math.fround(325.9493)));
+    return ((direction - 512 - (yaw14 >> 3) + 64) & 2047) >> 7;
 }
 
 export type MinimapProjectionInput = {

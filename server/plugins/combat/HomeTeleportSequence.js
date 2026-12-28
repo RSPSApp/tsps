@@ -231,6 +231,12 @@ function startItemTeleport(core, player, destination, onArrival, cast) {
   return startCast(core, player, destination, onArrival, cast, true);
 }
 
+/** Closes an open window, menu or prompt, as the core's teleports do: an admin's panel stays. With none open nothing is sent. */
+function closeWindows(player) {
+  const sender = player.getPacketSender();
+  if (sender.hasModalInterface?.() || sender.hasInputPrompt?.()) sender.sendInterfaceRemoval(true);
+}
+
 function startCast(core, player, destination, onArrival, cast, itemCast) {
   const { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK } = cast;
   const combatInterrupts = cast.combatInterrupts !== false;
@@ -248,7 +254,11 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   }
   const start = player.getLocation().clone();
   // The cast ends a make-X loop and the like as it starts, not at the landing. An item's cast does so in onTeleporting.
-  if (!itemCast) core.TeleportHandler.endActions(player);
+  if (!itemCast) {
+    core.TeleportHandler.endActions(player);
+    // On the click's own tick, as live does (rsprox 241/911576 tick 22053, 242/911853 tick 291).
+    closeWindows(player);
+  }
   reset(core, player);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 
@@ -258,7 +268,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   /** A window (a main or chatbox modal, not a floater) opened or closed since the cast began. */
   const windowChanged = () => {
     const open = sender.hasModalInterface?.();
-    windowOpen ??= open; // As the first pass finds it: a chat can be open as the cast begins.
+    windowOpen ??= open; // As the first pass finds it.
     return open !== windowOpen || sender.getInterruptibleInterfaceOpens?.() !== windowsOpened;
   };
 
@@ -338,6 +348,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         holding = false;
         const from = player.getLocation?.()?.clone?.() ?? null;
         const fromInstance = player.getPrivateArea?.() != null;
+        // One opened since the cast locked, as at the core's landings (TeleportHandler.onTeleporting).
+        closeWindows(player);
         player.moveTo(destination);
         // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
         core.PluginManager?.emitCustomEvent?.("teleport:landed", { player, from, fromInstance, to: destination });
@@ -397,4 +409,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, endCastOnInput, endCastOnJournal, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, closeWindows, endCast, endCastOnInput, endCastOnJournal, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

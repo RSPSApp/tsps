@@ -88,6 +88,44 @@ async function main() {
     flushInput();
     assert.equal(sent.length, 1, "holding and releasing do not duplicate or redirect the press");
 
+    // At the helm a press sets the heading it points at, even right beside the middle.
+    const { INTERACTION_WORLD_ROOT, TileInteractionMode, interactionModes } = await import("../game/InteractionModes");
+    const headings: number[] = [];
+    client.steerToHeading = (heading: number) => headings.push(heading);
+    interactionModes.set(INTERACTION_WORLD_ROOT, TileInteractionMode.Heading, 1);
+    for (const [x, y] of [[101, 100], [100, 140]]) {
+        input.mouseX = input.saveClickX = x;
+        input.mouseY = input.saveClickY = y;
+        input.clickMode2 = input.clickMode3 = ClickMode.LEFT;
+        flushInput();
+        input.clickMode2 = input.clickMode3 = ClickMode.NONE;
+        flushInput();
+    }
+    interactionModes.reset(INTERACTION_WORLD_ROOT);
+    assert.deepEqual(headings, [12, 0]);
+    assert.equal(sent.length, 1, "steering does not walk");
+
+    // A right click on the map resets the zoom; on an orb above it the menu opens instead.
+    let menus = 0;
+    bridge.setMenuHandler(() => menus++);
+    const rightClick = () => {
+        client.minimapZoom = 8;
+        input.saveClickX = 120;
+        input.saveClickY = 100;
+        input.clickMode2 = input.clickMode3 = ClickMode.RIGHT;
+        flushInput();
+        input.clickMode2 = input.clickMode3 = ClickMode.NONE;
+        flushInput();
+        return [client.minimapZoom, menus];
+    };
+    assert.deepEqual(rightClick(), [4, 0]);
+    client.menuOpen = true;
+    assert.deepEqual(rightClick(), [8, 1], "an open menu keeps the click");
+    client.menuOpen = false;
+    bridge.getClicks().register({ id: "orb", priority: 100, rect: { x: 110, y: 90, w: 20, h: 20 } });
+    assert.deepEqual(rightClick(), [8, 2]);
+    bridge.getClicks().unregister("orb");
+
     // The circular mask and higher-priority orbs still own their hit testing.
     input.mouseX = input.saveClickX = 0;
     input.mouseY = input.saveClickY = 0;

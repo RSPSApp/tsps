@@ -84,7 +84,7 @@ export type WidgetInputControllerDeps = {
     getMenuOpen: () => boolean;
     getMenuJustClosed: () => boolean;
     setMenuJustClosed: (value: boolean) => void;
-    applyMinimapWheelZoom: (deltaY: number) => void;
+    applyMinimapWheelZoom: (notches: number) => void;
     executeScriptListener: (
         widget: any,
         listener: any[],

@@ -104,6 +104,7 @@ console.log("compass redraw test passed");
         5: { x: 640, y: 640, map: (50 << 8) | 50, level: 0, type: 3 },
     };
     let groundVersion = 1;
+    const boat = { position: { x: 3201 * 128, y: 0, z: 3201 * 128, orientation: 0 } };
     const client = {
         controlledPlayerServerId: 1,
         minimapZoom: 4,
@@ -128,6 +129,8 @@ console.log("compass redraw test passed");
         },
         groundItems: { getVersion: () => groundVersion },
         minimapFloors: { version: 1 },
+        activeWorldEntityIds: [4],
+        worldViewManager: { getWorldEntity: () => boat },
     };
     const base = minimapSignature(client);
     assert.equal(minimapSignature(client), base, "the same state gives the same signature");
@@ -136,6 +139,9 @@ console.log("compass redraw test passed");
         ["the camera turning", () => (client.camera.yaw = 10), () => (client.camera.yaw = 0)],
         ["the zoom", () => (client.minimapZoom = 5), () => (client.minimapZoom = 4)],
         ["a door or a floor that loaded", () => (client.minimapFloors.version = 2), () => (client.minimapFloors.version = 1)],
+        ["a boat sailing past", () => (boat.position.z += 1), () => (boat.position.z -= 1)],
+        ["a boat turning", () => (boat.position.orientation = 3), () => (boat.position.orientation = 0)],
+        ["a boat leaving", () => (client.activeWorldEntityIds = []), () => (client.activeWorldEntityIds = [4])],
         ["a ground item", () => (groundVersion = 2), () => (groundVersion = 1)],
         ["the destination flag", () => (ClientState.destinationWorldX = 3210), () => (ClientState.destinationWorldX = 0)],
     ];

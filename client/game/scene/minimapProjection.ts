@@ -1,11 +1,12 @@
 import type { MinimapGeometry } from './SceneGeometry';
 
 /** cos and sin * 65536 of a camera yaw in 1/2048 turns, at the client's 14-bit precision. */
-export function minimapRotation(cameraYaw: number): { cos16: number; sin16: number } {
+export function minimapRotation(cameraYaw: number): { yaw14: number; cos16: number; sin16: number } {
     // OSRS: angle / 326.11 = radians, negative for minimap rotation
     const radians = -cameraYaw / 326.11;
-    const yaw = ((Math.round((radians * 8192) / Math.PI) & 16383) * Math.PI) / 8192;
-    return { cos16: Math.trunc(Math.cos(yaw) * 65536), sin16: Math.trunc(Math.sin(yaw) * 65536) };
+    const yaw14 = Math.round((radians * 8192) / Math.PI) & 16383;
+    const yaw = (yaw14 * Math.PI) / 8192;
+    return { yaw14, cos16: Math.trunc(Math.cos(yaw) * 65536), sin16: Math.trunc(Math.sin(yaw) * 65536) };
 }
 
 export type MinimapProjectionInput = {

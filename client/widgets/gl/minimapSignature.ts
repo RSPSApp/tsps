@@ -41,13 +41,17 @@ export type MinimapSignatureSource = {
     };
     groundItems?: { getVersion?: () => number };
     minimapFloors?: { version: number };
+    activeWorldEntityIds?: readonly number[];
+    worldViewManager?: {
+        getWorldEntity(id: number): { position: { x: number; z: number; orientation: number } } | undefined;
+    };
 };
 
 const mix = (hash: number, value: number): number => Math.imul(hash ^ (value | 0), 0x01000193);
 
 /**
  * A hash of what must redraw the minimap at once: the player's position, plane and camera yaw,
- * zoom, the floors (a door, a felled tree), the destination flag and ground item dots
+ * zoom, the floors (a door, a felled tree), boats, the destination flag and ground item dots
  * (minimapDotsSignature has the moving dots). NaN (never equal) while it cannot tell, so the minimap redraws: on a boat (the deck moves under the
  * player), or with a hint arrow up (it blinks and follows its target).
  */
@@ -72,6 +76,11 @@ export function minimapSignature(client: MinimapSignatureSource): number {
     h = mix(h, ClientState.destinationWorldY);
     h = mix(h, client.groundItems?.getVersion?.() ?? 0);
     h = mix(h, client.minimapFloors?.version ?? 0);
+    for (const id of client.activeWorldEntityIds ?? []) {
+        const position = client.worldViewManager?.getWorldEntity(id)?.position;
+        h = mix(h, id);
+        if (position) h = mix(mix(mix(h, position.x), position.z), position.orientation);
+    }
     return h >>> 0;
 }
 

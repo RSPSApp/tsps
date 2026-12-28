@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { MinimapRenderer } from "../widgets/gl/MinimapRenderer";
+
 // Every minimap element sits on tile-centre coordinates, the same as the local player.
 // Standing next to someone must show their dot exactly one tile (4 px) away, as in OSRS.
 const noop = () => {};
@@ -19,20 +21,19 @@ const canvas: any = {
 };
 type Call = { name: string; relX: number; relY: number; size?: number };
 let calls: Call[] = [];
-canvas.__minimapRenderer = new Proxy({
-    relativeToScreen: (x: number, y: number) => ({ x: 100 + x, y: 100 + y }),
-    queueDot: (t: any, relX: number, relY: number) => calls.push({ name: t.name, relX, relY }),
-    // The raster and the icons take the position in 1/128 tiles, y north; record both as pixels from the centre.
-    drawFloors: (maps: any[], _sprites: unknown, fineX: number, fineY: number, zoom: number) => {
+// The real projection; what it draws is recorded in minimap pixels from the middle, y south.
+canvas.__minimapRenderer = Object.assign(Object.create(MinimapRenderer.prototype), {
+    preparedPrograms: new Set(), dotLength: 0,
+    queueDot: (t: any, { east, north }: any) => calls.push({ name: t.name, relX: east, relY: 0 - north }),
+    drawMarker: (t: any, { east, north }: any) => calls.push({ name: t.name, relX: east, relY: 0 - north }),
+    drawFloors(maps: any[], _sprites: unknown, fineX: number, fineY: number) {
+        const zoom = this.mask.pixelsPerTile;
         for (const { baseX, baseY, size, name } of maps) {
             calls.push({ name, relX: (baseX - fineX / 128) * zoom, relY: (fineY / 128 - baseY - size) * zoom, size: size * zoom });
         }
     },
-    drawIcon: (t: any, fineX: number, fineY: number, zoom: number) =>
-        calls.push({ name: t.name, relX: (fineX / 128) * zoom, relY: (-fineY / 128) * zoom }),
-    // Overlays are drawn at screen positions; store them relative to the centre.
-    drawOverlay: (t: any, x: number, y: number) => calls.push({ name: t.name, relX: x - 100, relY: y - 100 }),
-}, { get: (object, key) => (object as any)[key] ?? noop });
+    drawLocalPlayer: noop,
+});
 (globalThis as any).window ??= { addEventListener: noop, removeEventListener: noop, devicePixelRatio: 1 };
 (globalThis as any).document ??= { createElement: () => canvas, addEventListener: noop, removeEventListener: noop };
 (globalThis as any).WebSocket ??= { OPEN: 1 };
@@ -61,6 +62,7 @@ async function main() {
         getAllActiveIds: () => [0], isActive: () => true, getLevel: () => 0,
         getNpcTypeId: () => 1, getMapId: () => (50 << 8) | 50,
         getX: () => fine(TX - 3200), getY: () => fine(TY - 3200),
+        getWorldX: () => fine(TX), getWorldY: () => fine(TY),
     };
     const client: any = {
         camera: { yaw: 0 }, controlledPlayerServerId: LOCAL, playerEcs, npcEcs,

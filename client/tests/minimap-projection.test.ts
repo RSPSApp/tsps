@@ -30,7 +30,7 @@ assert.equal(zoomedIn.projectMarker?.(3210, 3200)?.edge, true);
 
 /** The geometry the client makes: positions go through the renderer that turns the ground. */
 function geometryAt(zoom: number, scale: number, cameraYaw: number, worldX: number, worldY: number) {
-    const renderer: MinimapRenderer = Object.assign(Object.create(MinimapRenderer.prototype), { preparedPrograms: new Set(), dotInstances: [] });
+    const renderer: MinimapRenderer = Object.assign(Object.create(MinimapRenderer.prototype), { preparedPrograms: new Set() });
     renderer.begin(76 * scale, 76 * scale, 76 * scale, cameraYaw, (zoom / 4) * scale);
     return createMinimapGeometry({ plane: 0, scale, zoom, worldX, worldY, centerX: 76 * scale, centerY: 76 * scale,
         project: (x, y) => renderer.relativeToScreen(x, y), contains: () => true });

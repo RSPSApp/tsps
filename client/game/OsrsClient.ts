@@ -1122,7 +1122,7 @@ export class OsrsClient {
         return { x: Math.round(glide.fromX + (x - glide.fromX) * t), y: Math.round(glide.fromY + (y - glide.fromY) * t), level: target.level };
     }
     /** Per-tick active world entity IDs — maintained by WORLDENTITY_INFO packets. */
-    private activeWorldEntityIds: number[] = [];
+    activeWorldEntityIds: readonly number[] = [];
     /**
      * Boats despawned in the same update as a new one spawned where they were (a part swapped or
      * a facility built replaces the boat, as live does): each stays drawn until its replacement's

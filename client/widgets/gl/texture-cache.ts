@@ -2,7 +2,7 @@ import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import { SpritePixels } from "../../rs/sprite/SpritePixels";
-import type { GLRenderer } from "./renderer";
+import type { GLRenderer, SpriteTrim } from "./renderer";
 import { getSpriteOverride, hasSpriteOverride } from "./spriteOverrides";
 import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
 import { getPaletteRevision } from "../../rs/util/ColorUtil";
@@ -12,7 +12,7 @@ import { requestServerSprite } from "../../custom/sprites/ServerSprites";
 import { getCustomModIconCanvas } from "../../common/gamemode/GamemodeContentStore";
 import { clanMotifRevision } from "../../common/social/ClanMotif";
 
-type Texture = { tex: WebGLTexture; w: number; h: number };
+type Texture = { tex: WebGLTexture; w: number; h: number; trim?: SpriteTrim };
 
 export interface SpriteMaskData {
     texture: Texture;
@@ -257,6 +257,12 @@ export class TextureCache {
         };
     }
 
+    /** A cache sprite's texture, with its trim: drawing the sprite to a canvas pads it out. */
+    private createSpriteTexture(key: string, sprite: IndexedSprite): Texture {
+        const trim = { x: sprite.xOffset, y: sprite.yOffset, w: sprite.subWidth, h: sprite.subHeight };
+        return Object.assign(this.glr.createTextureFromCanvas(key, spriteToCanvas(sprite)), { trim });
+    }
+
     getSpriteById(id: number) {
         const override = getSpriteOverride(id);
         if (override) {
@@ -268,7 +274,7 @@ export class TextureCache {
         if (cached) return cached;
         try {
             const spr = SpriteLoader.loadIntoIndexedSprite(this.spriteIndex, id);
-            if (spr) return this.glr.createTextureFromCanvas(key, spriteToCanvas(spr));
+            if (spr) return this.createSpriteTexture(key, spr);
         } catch {
             // Not in the cache.
         }
@@ -442,12 +448,12 @@ export class TextureCache {
                 const sprites = SpriteLoader.loadIntoIndexedSprites(this.spriteIndex, archiveId);
                 const sprite = sprites?.[frameIndex] ?? sprites?.[0];
                 if (!sprite) return undefined;
-                return this.glr.createTextureFromCanvas(key, spriteToCanvas(sprite));
+                return this.createSpriteTexture(key, sprite);
             }
 
             const spr = SpriteLoader.loadIntoIndexedSprite(this.spriteIndex, archiveId);
             if (!spr) return undefined;
-            return this.glr.createTextureFromCanvas(key, spriteToCanvas(spr));
+            return this.createSpriteTexture(key, spr);
         } catch {
             return undefined;
         }

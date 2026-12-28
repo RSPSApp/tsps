@@ -1,7 +1,6 @@
 import { recorder } from "../../../common/debug/FrameRecorder";
 import { ClientState } from "../../../game/ClientState";
 import { resolveMapElement } from "../../../custom/sprites/CustomMapElement";
-import { hintArrow, hintArrowTileOffset, isHintArrowBlinkOn } from "../../../game/HintArrow";
 import type { InputManager } from "../../../game/InputManager";
 import { profiler } from "../../../render/PerformanceProfiler";
 import { packWorldMapCoord } from "../../../rs/map/WorldMapArea";
@@ -24,6 +23,7 @@ import {
 } from "../../../widgets/menu/utils";
 import { MinimapRenderer, getMinimapMaps } from "../MinimapRenderer";
 import type { MinimapRasterMap } from "../minimapRaster";
+import { drawMinimapMarkers, minimapDecks } from "../minimapMarkers";
 import { createMinimapGeometry } from "../../../game/scene/minimapProjection";
 import { drawChooseOptionMenu } from "../choose-option";
 import { isChatMessageAreaWidget } from "../../../game/widgets/interaction/chatboxClickThrough";
@@ -2496,6 +2496,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     let playerFineY: number;
 
                     let onBoat = false;
+                    const decks = minimapDecks(osrsClient);
                     if (playerIdx !== undefined && playerIdx >= 0) {
                         playerFineX = playerEcs.getX(playerIdx) | 0;
                         playerFineY = playerEcs.getY(playerIdx) | 0;
@@ -2511,9 +2512,10 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                   ) => { x: number; y: number } | undefined;
                               }
                             | undefined;
+                        // The same sum as the boat and its crew, or they would shake against the player.
                         const projected =
                             worldViewId >= 0
-                                ? boatProjector?.projectDeckToWorld?.(
+                                ? decks.get(worldViewId)?.project(playerFineX, playerFineY) ?? boatProjector?.projectDeckToWorld?.(
                                       worldViewId,
                                       playerFineX,
                                       playerFineY,
@@ -2581,6 +2583,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         spriteWidth: minimapMask.width,
                         spriteHeight: minimapMask.height,
                         scale: minimapRenderScale,
+                        pixelsPerTile: minimapZoom,
+                        contains: (px, py) => minimapMask.contains(px, py),
                     });
                     osrsClient.minimapGeometry = createMinimapGeometry({
                         plane: playerLevel,
@@ -2605,7 +2609,6 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         osrsClient.getMapSceneSprites?.(),
                         playerFineX,
                         playerFineY,
-                        minimapZoom,
                     );
 
                     const minimapIconProvider = osrsClient.renderer as
@@ -2638,298 +2641,17 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                 iconTex,
                                 (baseX + (icon.localX | 0)) * 128 + 64 - playerFineX,
                                 (baseY + (icon.localY | 0)) * 128 + 64 - playerFineY,
-                                minimapZoom,
                             );
                         }
                     }
 
-                    // Get dot sprites as WebGL textures (using name token lookup)
-                    const itemDotTex = tc.getByNameToken("mapdots,0");
-                    const npcDotTex = tc.getByNameToken("mapdots,1");
-                    const playerDotTex = tc.getByNameToken("mapdots,2");
-                    const friendDotTex = tc.getByNameToken("mapdots,3");
-                    const teamDotTex = tc.getByNameToken("mapdots,4");
-                    const friendsChatDotTex = tc.getByNameToken("mapdots,5");
-                    const clanDotTex = tc.getByNameToken("mapdots,6");
-                    const itemDot = itemDotTex;
-                    const npcDot = npcDotTex;
-                    const playerDot = playerDotTex;
-                    const otherPlayerEcs = osrsClient.playerEcs;
-
-                    const normalizePlayerName = (name: unknown): string => {
-                        return String(name ?? "")
-                            .replace(/<[^>]*>/g, "")
-                            .trim()
-                            .toLowerCase();
-                    };
-                    const friendNames = new Set<string>();
-                    const friendsChatNames = new Set<string>();
-                    const clanMemberNames = new Set<string>();
-                    const addName = (set: Set<string>, raw: unknown): void => {
-                        if (typeof raw !== "string") return;
-                        const normalized = normalizePlayerName(raw);
-                        if (normalized.length > 0) set.add(normalized);
-                    };
-                    const addListByField = (
-                        set: Set<string>,
-                        list: unknown,
-                        fieldName: string,
-                    ): void => {
-                        if (!Array.isArray(list)) return;
-                        for (const entry of list) addName(set, (entry as any)?.[fieldName]);
-                    };
-                    const addNameList = (set: Set<string>, list: unknown): void => {
-                        if (!Array.isArray(list)) return;
-                        for (const entry of list) addName(set, entry);
-                    };
-                    const cs2Ctx: any = osrsClient.cs2Vm?.context;
-                    addListByField(friendNames, cs2Ctx?.friendList, "name");
-                    addListByField(friendsChatNames, cs2Ctx?.clanMembers, "name");
-                    addNameList(clanMemberNames, cs2Ctx?.clanSettings?.memberNames);
-                    addNameList(clanMemberNames, cs2Ctx?.clanChannel?.userNames);
-
-                    const localEcsIdx = osrsClient.playerEcs?.getIndexForServerId?.(localPlayerId);
-                    const localTeam =
-                        typeof localEcsIdx === "number"
-                            ? (osrsClient.playerEcs?.getTeam?.(localEcsIdx | 0) ?? 0) | 0
-                            : 0;
-                    const getPlayerDot = (ecsIdx: number) => {
-                        const name = normalizePlayerName(otherPlayerEcs?.getName?.(ecsIdx));
-                        if (name.length > 0 && friendNames.has(name)) return friendDotTex;
-                        const otherTeam = (otherPlayerEcs?.getTeam?.(ecsIdx) ?? 0) | 0;
-                        if (localTeam !== 0 && otherTeam !== 0 && localTeam === otherTeam) {
-                            return teamDotTex;
-                        }
-                        if (name.length > 0 && friendsChatNames.has(name)) return friendsChatDotTex;
-                        if (name.length > 0 && clanMemberNames.has(name)) return clanDotTex;
-                        return playerDot;
-                    };
-
-                    // Draw other players
-                    if (otherPlayerEcs?.getAllServerIds) {
-                        for (const otherId of otherPlayerEcs.getAllServerIds()) {
-                            if (otherId === localPlayerId) continue;
-
-                            const ecsIdx = otherPlayerEcs.getIndexForServerId?.(otherId);
-                            if (ecsIdx === undefined || ecsIdx < 0) continue;
-                            if (otherPlayerEcs.getIsHidden?.(ecsIdx)) continue;
-                            if (
-                                ((otherPlayerEcs.getLevel?.(ecsIdx) ?? playerLevel) | 0) !==
-                                playerLevel
-                            ) {
-                                continue;
-                            }
-
-                            const fineX = otherPlayerEcs.getX(ecsIdx) | 0;
-                            const fineY = otherPlayerEcs.getY(ecsIdx) | 0;
-                            const otherWorldX = fineX / 128;
-                            const otherWorldY = fineY / 128;
-
-                            const relX = (otherWorldX - worldX) * 4;
-                            const relY = (worldY - otherWorldY) * 4;
-
-                            const dotTex = getPlayerDot(ecsIdx);
-                            if (dotTex) {
-                                minimapRenderer.queueDot(dotTex, relX, relY, minimapRenderScale);
-                            }
-                        }
-                    }
-
-                    // Draw NPCs as yellow dots
-                    const npcEcs = osrsClient.npcEcs;
-                    if (npcEcs?.getAllActiveIds && npcDot) {
-                        for (const ecsIdx of npcEcs.getAllActiveIds()) {
-                            if (!npcEcs.isActive?.(ecsIdx)) continue;
-                            if (((npcEcs.getLevel?.(ecsIdx) ?? playerLevel) | 0) !== playerLevel) {
-                                continue;
-                            }
-                            const npcTypeId = (npcEcs.getNpcTypeId?.(ecsIdx) ?? -1) | 0;
-                            let npcType =
-                                npcTypeId >= 0
-                                    ? osrsClient.npcTypeLoader?.load?.(npcTypeId)
-                                    : undefined;
-                            if (npcType?.transforms) {
-                                npcType = npcType.transform?.(
-                                    osrsClient.varManager,
-                                    osrsClient.npcTypeLoader,
-                                );
-                            }
-                            if (!npcType?.drawMapDot || !npcType.isInteractable) {
-                                continue;
-                            }
-
-                            const mapId = npcEcs.getMapId(ecsIdx) | 0;
-                            const mapSquareX = mapId >> 8;
-                            const mapSquareY = mapId & 0xff;
-
-                            const fineX = npcEcs.getX(ecsIdx) | 0;
-                            const fineY = npcEcs.getY(ecsIdx) | 0;
-                            const npcWorldX = mapSquareX * 64 + fineX / 128;
-                            const npcWorldY = mapSquareY * 64 + fineY / 128;
-
-                            const relX = (npcWorldX - worldX) * 4;
-                            const relY = (worldY - npcWorldY) * 4;
-
-                            minimapRenderer.queueDot(npcDot, relX, relY, minimapRenderScale);
-                        }
-                    }
-
-                    // Draw ground items as red dots
-                    const groundItems = osrsClient.groundItems;
-                    if (groundItems && itemDot) {
-                        const allStacks = groundItems.getAllStacks?.() ?? [];
-                        for (const stack of allStacks) {
-                            if (!stack || !stack.tile) continue;
-                            if (((stack.tile.level ?? 0) | 0) !== playerLevel) continue;
-                            const itemTileX = stack.tile.x | 0;
-                            const itemTileY = stack.tile.y | 0;
-
-                            const relX = (itemTileX + 0.5 - worldX) * 4;
-                            const relY = (worldY - itemTileY - 0.5) * 4;
-
-                            minimapRenderer.queueDot(itemDot, relX, relY, minimapRenderScale);
-                        }
-                    }
-
-                    // Flush all queued dots (batched by texture)
-                    minimapRenderer.flushDots();
-
-                    // Draw player marker at center (white square, scaled for render resolution)
-                    if (
-                        localEcsIdx === undefined ||
-                        !osrsClient.playerEcs.getIsHidden(localEcsIdx)
-                    ) {
-                        const markerSize = 3 * minimapRenderScale;
-                        minimapRenderer.drawSolidRect(
-                            centerX,
-                            centerY,
-                            markerSize,
-                            markerSize,
-                            [1, 1, 1, 1],
-                        );
-                    }
-
-                    // Hint arrow marker (client.drawHintArrowOnMinimap -> worldToMinimap).
-                    if (hintArrow.type !== 0 && isHintArrowBlinkOn()) {
-                        let targetFineX = -1;
-                        let targetFineY = -1;
-                        if (hintArrow.type === 1) {
-                            const ecsIdx = npcEcs?.getEcsIdForServer?.(hintArrow.npcId);
-                            if (ecsIdx !== undefined && ecsIdx >= 0) {
-                                const mapId = npcEcs.getMapId(ecsIdx) | 0;
-                                targetFineX = ((mapId >> 8) << 13) + (npcEcs.getX(ecsIdx) | 0);
-                                targetFineY = ((mapId & 0xff) << 13) + (npcEcs.getY(ecsIdx) | 0);
-                            }
-                        } else if (hintArrow.type === 2) {
-                            // The minimap marks the target on every floor; only the world
-                            // arrow (overlay passes) is scoped to the viewer's plane.
-                            const [subX, subY] = hintArrowTileOffset(hintArrow.position);
-                            targetFineX = (hintArrow.x << 7) + subX;
-                            targetFineY = (hintArrow.y << 7) + subY;
-                        } else if (hintArrow.type === 4) {
-                            // World entity hint: the boat's drawn (interpolated) position.
-                            const entity = osrsClient.worldViewManager?.getWorldEntity?.(hintArrow.worldEntityIndex);
-                            if (entity?.position) {
-                                targetFineX = entity.position.x | 0;
-                                targetFineY = entity.position.z | 0;
-                            }
-                        } else if (hintArrow.type === 3) {
-                            // Player hint: playerEcs coordinates are already world-fine.
-                            const pe = osrsClient.playerEcs;
-                            const playerIdx = pe?.getIndexForServerId?.(hintArrow.playerId);
-                            if (playerIdx !== undefined && playerIdx >= 0) {
-                                targetFineX = pe.getX(playerIdx) | 0;
-                                targetFineY = pe.getY(playerIdx) | 0;
-                            }
-                        }
-                        if (targetFineX >= 0) {
-                            // Native minimap pixels (4 per tile) after zoom, north-up.
-                            const dx = ((targetFineX - playerFineX) / 32) * zoomScale;
-                            const dy = ((targetFineY - playerFineY) / 32) * zoomScale;
-                            const screen = minimapRenderer.relativeToScreen(
-                                (targetFineX - playerFineX) / 32,
-                                (playerFineY - targetFineY) / 32,
-                            );
-                            const distSq = dx * dx + dy * dy;
-                            if (distSq > 4225) {
-                                // Off the map: rotated edge arrow pinned inside the rim.
-                                const edgeTex = tc.getByNameToken("mapedge,0");
-                                if (edgeTex) {
-                                    const angle = Math.atan2(screen.x - centerX, centerY - screen.y);
-                                    const r = (minimapMask.width / 2 - 25) * rootScaleX;
-                                    minimapRenderer.drawOverlay(
-                                        edgeTex,
-                                        centerX + Math.sin(angle) * r,
-                                        centerY - Math.cos(angle) * r - 10 * rootScaleY,
-                                        edgeTex.w * minimapRenderScale,
-                                        edgeTex.h * minimapRenderScale,
-                                        angle,
-                                        15 * minimapRenderScale,
-                                        15 * minimapRenderScale,
-                                    );
-                                }
-                            } else if (distSq <= 4225) {
-                                const markerTex = tc.getByNameToken("mapmarker,1");
-                                if (markerTex) {
-                                    // Native drawSpriteOnMinimap: x - width / 2 in whole pixels,
-                                    // so an odd-width marker sits half a pixel right of centre.
-                                    minimapRenderer.drawOverlay(
-                                        markerTex,
-                                        screen.x,
-                                        screen.y,
-                                        markerTex.w * minimapRenderScale,
-                                        markerTex.h * minimapRenderScale,
-                                        0,
-                                        Math.floor(markerTex.w / 2) * minimapRenderScale,
-                                        Math.floor(markerTex.h / 2) * minimapRenderScale,
-                                    );
-                                }
-                            }
-                        }
-                    }
-
-                    // Draw destination flag (unrotated overlay)
-                    let destWorldX = ClientState.destinationWorldX;
-                    let destWorldY = ClientState.destinationWorldY;
-
-                    // Clear destination when player reaches it
-                    if (
-                        (destWorldX !== 0 || destWorldY !== 0) &&
-                        playerTileX === destWorldX &&
-                        playerTileY === destWorldY
-                    ) {
-                        ClientState.destinationX = 0;
-                        ClientState.destinationY = 0;
-                        ClientState.destinationWorldX = 0;
-                        ClientState.destinationWorldY = 0;
-                        destWorldX = 0;
-                        destWorldY = 0;
-                    }
-
-                    if (destWorldX !== 0 || destWorldY !== 0) {
-                        const relTileX = destWorldX + 0.5 - worldX;
-                        const relTileY = worldY - (destWorldY + 0.5);
-                        const relPixelX = relTileX * 4;
-                        const relPixelY = relTileY * 4;
-
-                        // Transform relative position to screen (applying rotation + zoom)
-                        const flagScreen = minimapRenderer.relativeToScreen(relPixelX, relPixelY);
-
-                        // Get flag texture
-                        const flagTex = tc.getByNameToken("mapmarker,0");
-                        if (flagTex) {
-                            minimapRenderer.drawOverlay(
-                                flagTex,
-                                flagScreen.x,
-                                flagScreen.y,
-                                flagTex.w * minimapRenderScale,
-                                flagTex.h * minimapRenderScale,
-                                0,
-                                Math.floor(flagTex.w / 2) * minimapRenderScale,
-                                Math.floor(flagTex.h / 2) * minimapRenderScale,
-                            );
-                        }
-                    }
+                    drawMinimapMarkers(minimapRenderer, tc, osrsClient, {
+                        decks,
+                        fineX: playerFineX,
+                        fineY: playerFineY,
+                        level: playerLevel,
+                        now: performance.now(),
+                    });
 
                     // Capture values needed for click handler closure (use worldX/Y for sub-tile precision)
                     const capturedWorldX = worldX;

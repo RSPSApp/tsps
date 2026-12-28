@@ -420,6 +420,25 @@ test("pyre logs name the logs they were made from", async (t) => {
     [["You use the sacred oil on the maple logs and get maple pyre logs.", core.ChatType.SPAM]]);
 });
 
+test("sacred oil on several logs asks how many, then makes one every 4 ticks from one vial after another (Wiki)", async (t) => {
+  const f = actor(t, 85, [I.SACRED_OIL_2_, I.SACRED_OIL_4_, I.SACRED_OIL_4_, ...Array(6).fill(I.LOGS)]);
+  const xp = () => f.player.getSkillManager().getExperience(core.Skill.FIREMAKING);
+  await h.dispatch(f, { type: "inventory_use_on", slot: 1, itemId: I.SACRED_OIL_4_,
+    target: { kind: "inventory", slot: slotOf(f, I.LOGS), itemId: I.LOGS } });
+  h.tick(f);
+  const menu = f.player.getCreationMenu();
+  assert.equal(menu.getOptions().maxAmount, 5, "ten doses, two a log");
+  assert.equal(amount(f, I.PYRE_LOGS), 0);
+  const before = xp(), made = [];
+  menu.execute(I.PYRE_LOGS, 4);
+  for (let i = 0; i < 16; i++) { made.push(amount(f, I.PYRE_LOGS)); h.tick(f); }
+  assert.deepEqual([0, 3, 4, 8, 12, 15].map((i) => made[i]), [1, 1, 2, 3, 4, 4]);
+  assert.equal(xp() - before, 40);
+  // The clicked vial first, then the first in the pack.
+  assert.deepEqual([0, 1, 2].map((slot) => f.player.getInventory().forSlot(slot).getId()), [I.VIAL, I.VIAL, I.SACRED_OIL_2_]);
+  assert.equal(amount(f, I.LOGS), 2);
+});
+
 test("closing a talk halfway loses nothing, and a relog leaves only the permanent cure", async (t) => {
   const f = actor(t, 40, [I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.SERUM_207_2_, I.SERUM_208_1_],
     { [attribute("perm-ulsquire")]: true });

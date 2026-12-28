@@ -297,6 +297,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
    * of 5 experience per dose of oil used" in Firemaking. Every one burns on the funeral pyres (shades-of-mortton.json).
    */
   const PYRE_XP_PER_DOSE = 5;
+  const PYRE_LOG_TICKS = 4;
   const PYRE_LOG_RECIPES = new Map([
     [ItemIdentifiers.LOGS, { product: ItemIdentifiers.PYRE_LOGS, doses: 2 }],
     [ItemIdentifiers.OAK_LOGS, { product: ItemIdentifiers.OAK_PYRE_LOGS, doses: 2 }],
@@ -820,11 +821,59 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage("This sacred oil doesn't seem fresh. You should make your own.");
       return;
     }
-    const remaining = doseCount(oilId, SACRED_OIL_ITEM_IDS) - recipe.doses;
-    if (remaining < 0) {
+    if (doseCount(oilId, SACRED_OIL_ITEM_IDS) < recipe.doses) {
       player.sendMessage(`This needs ${recipe.doses} doses of sacred oil.`);
       return;
     }
+    const most = makeablePyreLogs(player, logId, recipe);
+    if (most <= 1) {
+      makePyreLogs(player, oilSlot, logSlot, recipe);
+      return;
+    }
+    player.getPacketSender().sendCreationMenu(new api.core.CreationMenu("How many would you like to make?", [recipe.product], {
+      execute: (itemId, amount) => makeAllPyreLogs(player, logId, recipe, Math.min(amount, most), oilSlot, logSlot),
+    }, { maxAmount: most }));
+  }
+
+  /** The slots of the vials with enough oil for one of these logs; a log never takes from two vials (ours). */
+  function oilSlots(player, recipe) {
+    return player.getInventory().getItems().flatMap((item, slot) => item && SACRED_OIL_ITEM_IDS.includes(item.getId())
+      && doseCount(item.getId(), SACRED_OIL_ITEM_IDS) >= recipe.doses ? [slot] : []);
+  }
+
+  function makeablePyreLogs(player, logId, recipe) {
+    const inventory = player.getInventory();
+    const fromOil = oilSlots(player, recipe)
+      .reduce((sum, slot) => sum + Math.floor(doseCount(inventory.forSlot(slot).getId(), SACRED_OIL_ITEM_IDS) / recipe.doses), 0);
+    return Math.min(inventory.getAmount(logId), fromOil);
+  }
+
+  /**
+   * The menu's amount, one every 4 ticks (Wiki, Sacred oil; the menu is from 31 July 2024). The clicked vial and logs go
+   * first. No recording shows the menu, so the first coming with its answer is ours, as a single one comes with the click.
+   */
+  function makeAllPyreLogs(player, logId, recipe, amount, firstOil, firstLog) {
+    const inventory = player.getInventory();
+    const make = (left, oilAt, logAt) => {
+      const vials = oilSlots(player, recipe);
+      const oilSlot = vials.includes(oilAt) ? oilAt : vials[0];
+      const logSlot = inventory.forSlot(logAt)?.getId() === logId ? logAt : inventory.getSlotForItemId(logId);
+      if (oilSlot === undefined || logSlot < 0) return;
+      makePyreLogs(player, oilSlot, logSlot, recipe);
+      if (left <= 1) return;
+      // Keyed to the player's action: a walk or another click stops it.
+      api.core.TaskManager.submit(new api.core.CountdownTask(player.getIndex(), PYRE_LOG_TICKS, () => {
+        if (player.isRegistered() && player.getHitpoints() > 0) make(left - 1, oilSlot, logSlot);
+      }));
+    };
+    make(amount, firstOil, firstLog);
+  }
+
+  function makePyreLogs(player, oilSlot, logSlot, recipe) {
+    const inventory = player.getInventory();
+    const oil = inventory.forSlot(oilSlot);
+    const log = inventory.forSlot(logSlot);
+    const remaining = doseCount(oil.getId(), SACRED_OIL_ITEM_IDS) - recipe.doses;
     const logName = log.getDefinition().getName().toLowerCase();
     oil.setId(SACRED_OIL_ITEM_IDS[SACRED_OIL_ITEM_IDS.length - remaining] ?? ItemIdentifiers.VIAL);
     inventory.deleteAtSlot(logSlot, 1, false);

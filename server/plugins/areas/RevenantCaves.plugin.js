@@ -76,6 +76,8 @@ let api = null;
 let core = null;
 let scrollTeleportType = null;
 let wildernessRules = null;
+/** Player -> the tile they stood on when the crevice's warning opened. */
+const warnedAt = new WeakMap();
 
 const tileKey = (location) => `${location.x},${location.y}`;
 const at = ([x, y]) => new Location(x, y, 0);
@@ -195,6 +197,7 @@ function enter(event) {
   if (!entrance) return false;
   const { player } = event;
   if (entrance.crevice && player.getAttribute(CREVICE_WARNED_ATTRIBUTE) !== true) {
+    warnedAt.set(player, player.getLocation());
     player.getPacketSender()
       .sendClientScript(MODAL_OPEN_SCRIPT, -1, -1)
       .sendInterface(CREVICE_WARNING)
@@ -225,11 +228,14 @@ function creviceWarning(event) {
   const { player, groupId, childId } = event;
   if (groupId !== CREVICE_WARNING) return;
   event.handled = true;
+  if (player.getInterfaceId() !== CREVICE_WARNING) return;
   if (childId === WARNING_DONT_ASK) {
     setCreviceWarned(player, player.getAttribute(CREVICE_WARNED_ATTRIBUTE) !== true);
   } else if (childId === WARNING_JUMP) {
-    setCreviceWarned(player, true);
     player.getPacketSender().sendInterfaceRemoval();
+    // The warning's button acts only at the entrance it was opened at.
+    if (!warnedAt.get(player)?.equals(player.getLocation())) return;
+    setCreviceWarned(player, true);
     feeThenEnter(player, ENTRANCES.get("3067,3740"));
   } else if (childId === WARNING_STAY) {
     player.getPacketSender().sendInterfaceRemoval();

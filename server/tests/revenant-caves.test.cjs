@@ -70,19 +70,21 @@ function player({ at = new Location(3074, 3654, 0), coins = 0, banked = 0, inven
   const attributes = new Map();
   const varbits = new Map();
   let location = at;
+  let window = -1;
   let carried = coins;
   let bank = banked;
   const slots = inventory.map((id) => (id ? { getId: () => id } : null));
   let dialogue = null;
   const sender = {
     sendVarbit: (id, value) => (varbits.set(id, value), log(`varbit ${id}=${value}`), sender),
-    sendInterface: (id) => (log(`open ${id}`), sender),
-    sendInterfaceRemoval: () => (log("close"), sender),
+    sendInterface: (id) => (window = id, log(`open ${id}`), sender),
+    sendInterfaceRemoval: () => (window = -1, log("close"), sender),
     sendClientScript: (id, ...args) => (log(`script ${id} [${args}]`), sender),
     sendGlobalGraphic: (graphic, tile) => (log(`map graphic ${graphic.getId()} ${tile.getX()},${tile.getY()}`), sender),
   };
   const p = {
     getPacketSender: () => sender,
+    getInterfaceId: () => window,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (message) => log(message),
@@ -206,6 +208,25 @@ test("the crevice warns until 'Jump!' (varbit 6506), then the fee", () => {
   rec.nextTick();
   T.enter({ player: rec.p, location: objectAt(3067, 3740) });
   assert.ok(!rec.ticks[0].includes("open 720"), "not warned again");
+});
+
+test("the crevice warning's button acts only at the entrance it was opened at", () => {
+  const press = (change) => {
+    const rec = player({ at: new Location(3069, 3740, 0) });
+    rec.p.setAttribute(T.FEE_PAID_ATTRIBUTE, true);
+    T.enter({ player: rec.p, location: objectAt(3067, 3740) });
+    change(rec.p);
+    const before = rec.p.getLocation();
+    T.creviceWarning({ player: rec.p, groupId: 720, childId: 17 });
+    rec.nextTick();
+    runTicks(rec, 2);
+    return { entered: rec.ticks.flat().includes("teleport 3187,10127"), stayed: rec.p.getLocation().equals(before),
+      warned: rec.varbits.get(6506), window: rec.p.getInterfaceId() };
+  };
+  assert.deepEqual(press(() => {}), { entered: true, stayed: false, warned: 1, window: -1 });
+  assert.deepEqual(press((p) => p.moveTo(new Location(3212, 3424, 0))), { entered: false, stayed: true, warned: undefined, window: -1 }, "elsewhere: it only closes");
+  assert.deepEqual(press((p) => p.getPacketSender().sendInterface(12)), { entered: false, stayed: true, warned: undefined, window: 12 }, "another window: left open");
+  assert.deepEqual(press((p) => p.getPacketSender().sendInterfaceRemoval()), { entered: false, stayed: true, warned: undefined, window: -1 });
 });
 
 test("the exit stairs: a tick later, the message and the trapdoor's side", () => {

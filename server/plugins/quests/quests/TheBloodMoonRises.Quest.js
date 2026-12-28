@@ -3071,7 +3071,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
     const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
     const packed = value === STAGE.STARTED && player.getAttribute(HIDEOUT_IVAN_PACKED);
-    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2 : 0;
+    // Back from Darkmeyer he is there to talk to (3, tick 1068), and still while he is expected in Slepe (4, tick 1124).
+    // Both show the Ivan without Trade. Live's 5 and 6 show him in Slepe and Paterdomus only, where this quest spawns its own.
+    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2
+      : value === STAGE.RETURNED ? 3
+      : value === STAGE.SLEPE && derivedSlepeNativeStage(slepeStory(player)) === 16 ? 4 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
   }
 
@@ -3473,6 +3477,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (Number(player.getAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE)) === value) return;
     player.setAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    syncHideoutIvan({ player });
   }
 
   // Quest Helper's ground floor for this scene: the front-door threshold plus the
@@ -7401,6 +7406,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // let the completed Sins transcript win here instead of hijacking Talk-to.
     if (stage(player) === STAGE.SLEPE && npcName === "ivan strom" &&
       isAtSinsMedallionHideout(event)) {
+      // Before they meet in Slepe he says he is on his way (rsprox 4288 tick 1156).
+      if (derivedSlepeNativeStage(slepeStory(player)) === 16) {
+        event.handled = true;
+        return startTranscript(api, player, event.npcId, PAGE, "starting-out-talking-to-ivan-in-the-hideout-again");
+      }
       return false;
     }
     if (stage(player) === STAGE.PREPARATIONS && npcName === "efaritay hallow" &&

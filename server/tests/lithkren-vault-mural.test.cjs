@@ -98,7 +98,7 @@ test("the assault's adamant and rune dragons lie as long as the vault's and soun
   }
 });
 
-// The ticks each ordinary kind of the same rig is recorded to lie (brutal and mithril: its nearest, none recorded).
+// The ticks each ordinary kind of the same rig is recorded to lie (brutal green and red: their nearest, none recorded).
 const FIRST_ELEVEN = [["Red dragon", 6], ["Iron dragon", 5], ["Brutal green dragon", 5], ["Blue dragon", 6], ["Green dragon", 5],
   ["Blue dragon", 6], ["Green dragon", 5], ["Black dragon", 6], ["Steel dragon", 5], ["Brutal red dragon", 5], ["Mithril dragon", 5]];
 

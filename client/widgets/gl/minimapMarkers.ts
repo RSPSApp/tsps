@@ -30,6 +30,8 @@ export interface MinimapMarkerView {
     /** The middle of the minimap, in 1/128 tiles. */
     fineX: number;
     fineY: number;
+    /** Where the local player is; at the helm the boat is in the middle instead. */
+    player: Fine;
     /** The floor the minimap shows. */
     level: number;
     now: number;
@@ -105,6 +107,14 @@ export function minimapDecks(client: any): Map<number, MinimapDeck> {
     return decks;
 }
 
+/** Where the boat the local player steers is, while the camera follows it (live's cam_target at the helm). */
+export function steeredBoat(
+    client: any, decks: ReadonlyMap<number, MinimapDeck>, aboard: number,
+): { x: number; z: number } | undefined {
+    const target = client.cameraTarget?.worldEntityIndex;
+    return aboard >= 0 && target === aboard ? decks.get(aboard)?.entity.position : undefined;
+}
+
 /** The boat whose deck scene a tile is in, or -1. */
 const deckAt = (client: any, tileX: number, tileY: number): number =>
     client.worldViewManager?.findWorldViewAt?.(tileX, tileY)?.id ?? -1;
@@ -168,7 +178,7 @@ function hintTarget(client: any, view: MinimapMarkerView): Fine | undefined {
             return place(deckAt(client, hintArrow.x, hintArrow.y), (hintArrow.x << 7) + subX, (hintArrow.y << 7) + subY);
         }
         case 3: {
-            if (hintArrow.playerId === client.controlledPlayerServerId) return { x: view.fineX, y: view.fineY };
+            if (hintArrow.playerId === client.controlledPlayerServerId) return view.player;
             const players = client.playerEcs;
             const index = players?.getIndexForServerId?.(hintArrow.playerId);
             if (index === undefined || index < 0) return undefined;
@@ -272,7 +282,7 @@ export function drawMinimapMarkers(
     drawHelm(minimap, textures, client, view.now);
 
     const local = players?.getIndexForServerId?.(client.controlledPlayerServerId);
-    if (local === undefined || !players.getIsHidden?.(local)) minimap.drawLocalPlayer();
+    if (local === undefined || !players.getIsHidden?.(local)) minimap.drawLocalPlayer(point(view.player, Infinity));
 }
 
 function drawDestination(

@@ -384,7 +384,7 @@ import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/C
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
-import { createHelmSteeringDeps, handleTileClick, isHeadingTile } from "./sailing/HelmSteering";
+import { createHelmSteeringDeps, handleTileClick, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
 import { headingIndicator } from "./sailing/HeadingIndicator";
 import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
 import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
@@ -1063,6 +1063,8 @@ export class OsrsClient {
     controlledPlayerServerId: number = -1;
     /** Whether a tile click steers the boat (heading interaction mode at a helm). */
     isHeadingTile: (tileX: number, tileY: number) => boolean = () => false;
+    /** Steers the boat to a heading (0-15) clicked on the minimap. */
+    steerToHeading: (heading: number) => void = () => {};
     /**
      * OSRS's cam_target: what the follow camera, the scene's centre and the sound listener follow
      * instead of the local player (a spectator's view of a tile or of another player), until
@@ -1515,6 +1517,7 @@ export class OsrsClient {
         });
         setHelmSteeringHandler((worldX, worldY) => handleTileClick(helmSteering, worldX, worldY));
         this.isHeadingTile = (tileX, tileY) => isHeadingTile(helmSteering, tileX, tileY);
+        this.steerToHeading = (heading) => steerToHeading(helmSteering, heading);
         const globalState = globalThis as typeof globalThis & {
             DEBUG_PROJECTILES?: boolean;
             DEBUG_PROJECTILES_VERBOSE?: boolean;
@@ -1916,7 +1919,7 @@ export class OsrsClient {
             setMenuJustClosed: (value) => {
                 this.menuJustClosed = value;
             },
-            applyMinimapWheelZoom: (deltaY) => this.applyMinimapWheelZoom(deltaY),
+            applyMinimapWheelZoom: (notches) => this.applyMinimapWheelZoom(notches),
             executeScriptListener: (widget, listener, eventContext) =>
                 this.executeScriptListener(widget, listener, eventContext),
             handleWidgetAction: (event) => this.handleWidgetAction(event),
@@ -5247,9 +5250,8 @@ export class OsrsClient {
         return this.widgetInteraction.isPointOverWidget(px, py);
     }
 
-    private applyMinimapWheelZoom(deltaY: number): void {
-        const wheelStep = deltaY > 0 ? 1 : -1;
-        this.minimapZoom = Math.max(2, Math.min(8, this.minimapZoom + -wheelStep * 0.25));
+    private applyMinimapWheelZoom(notches: number): void {
+        this.minimapZoom = Math.max(2, Math.min(8, this.minimapZoom - notches * 0.25));
     }
 
     handleUiInput() {

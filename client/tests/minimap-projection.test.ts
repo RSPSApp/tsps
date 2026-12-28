@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { createMinimapGeometry, minimapRotation } from "../game/scene/minimapProjection";
+import { crc32 } from "node:zlib";
+import { createMinimapGeometry, minimapHeadingAt, minimapRotation, minimapRotation14, minimapTileAt } from "../game/scene/minimapProjection";
 import { MinimapRenderer } from "../widgets/gl/MinimapRenderer";
 import { MinimapRaster } from "../widgets/gl/minimapRaster";
 
@@ -74,4 +75,17 @@ for (const zoom of [2, 4, 8]) for (const yaw of YAWS) {
         return Math.atan2(y1 - y0, x1 - x0);
     };
     assert.ok(Math.abs(Math.sin(direction(2) - direction(9))) < 1e-6, `zoom ${zoom} yaw ${yaw}: the same direction near and far`);
+}
+
+// Clicks: Python_RS's checksum of the client's own Java sums, tile x, tile y and helm heading.
+{
+    const values: number[] = [];
+    for (let quarter = 8; quarter <= 32; quarter++) for (let percent = 100; percent <= 400; percent++) for (let density = 1; density <= 3; density++) {
+        const rotation = minimapRotation14((quarter * 503 + percent * 137 + density * 601) & 16383);
+        const fineX = 3200 * 128 + ((percent * 23 + density) & 127), fineY = 3200 * 128 + ((quarter * 13 + percent * 19) & 127);
+        const dx = ((percent * 7 + density * 17) % 99) - 49, dy = ((quarter * 5 + percent * 3 + density * 7) % 99) - 49;
+        const tile = minimapTileAt(rotation, quarter / 4, fineX, fineY, dx, dy);
+        values.push(tile.x, tile.y, minimapHeadingAt(rotation, dx, dy));
+    }
+    assert.equal(crc32(Buffer.from(Int32Array.from(values).buffer)), 415824452);
 }

@@ -23,8 +23,9 @@ import {
 } from "../../../widgets/menu/utils";
 import { MinimapRenderer, getMinimapMaps } from "../MinimapRenderer";
 import type { MinimapRasterMap } from "../minimapRaster";
-import { drawMinimapMarkers, minimapDecks } from "../minimapMarkers";
-import { createMinimapGeometry } from "../../../game/scene/minimapProjection";
+import { drawMinimapMarkers, minimapDecks, steeredBoat } from "../minimapMarkers";
+import { INTERACTION_WORLD_ROOT, TileInteractionMode, interactionModes } from "../../../game/InteractionModes";
+import { createMinimapGeometry, minimapHeadingAt, minimapRotation, minimapTileAt } from "../../../game/scene/minimapProjection";
 import { drawChooseOptionMenu } from "../choose-option";
 import { isChatMessageAreaWidget } from "../../../game/widgets/interaction/chatboxClickThrough";
 import { getWorldClickBlockingWidgetAtPoint } from "../../../game/widgets/interaction/widgetClickProbe";
@@ -2535,6 +2536,15 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         playerFineY = ((playerState.tileY | 0) << 7) + subY;
                     }
 
+                    // At the helm the map follows the boat, like the camera, and the player's square moves.
+                    const player = { x: playerFineX, y: playerFineY };
+                    const steered = playerIdx !== undefined && playerIdx >= 0
+                        ? steeredBoat(osrsClient, decks, playerEcs.getWorldViewId(playerIdx) | 0) : undefined;
+                    if (steered) {
+                        playerFineX = Math.floor(steered.x);
+                        playerFineY = Math.floor(steered.z);
+                    }
+
                     const playerTileX = playerFineX >> 7;
                     const playerTileY = playerFineY >> 7;
                     // Standing actors sit at the tile centre ((tile << 7) + 64), so fine / 128
@@ -2649,17 +2659,15 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         decks,
                         fineX: playerFineX,
                         fineY: playerFineY,
+                        player,
                         level: playerLevel,
                         now: performance.now(),
                     });
 
-                    // Capture values needed for click handler closure (use worldX/Y for sub-tile precision)
-                    const capturedWorldX = worldX;
-                    const capturedWorldY = worldY;
-                    const capturedCameraYaw = cameraYaw;
-                    const capturedAdjustedZoom = adjustedZoom;
-                    const capturedMinimapCenterX = clickMaskX + clickMaskW / 2;
-                    const capturedMinimapCenterY = clickMaskY + clickMaskH / 2;
+                    // The click handlers use the map as it was drawn.
+                    const rotation = minimapRotation(cameraYaw);
+                    const capturedFineX = playerFineX;
+                    const capturedFineY = playerFineY;
                     const capturedMask = clickMask;
                     const capturedMaskX = clickMaskX;
                     const capturedMaskY = clickMaskY;
@@ -2678,28 +2686,18 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         if (clickX === undefined || clickY === undefined) return;
                         if (!containsMinimapPoint(clickX, clickY)) return;
 
-                        // Calculate click offset from minimap center (in screen pixels)
-                        const offsetX = clickX - capturedMinimapCenterX;
-                        const offsetY = clickY - capturedMinimapCenterY;
-
-                        // Inverse of the flag position calculation:
-                        // Flag uses θ = -cameraYaw / 326.11
-                        // Inverse rotation matrix: [cos(θ), sin(θ); -sin(θ), cos(θ)]
-                        const theta = -capturedCameraYaw / 326.11;
-                        const cos = Math.cos(theta);
-                        const sin = Math.sin(theta);
-
-                        // Inverse rotation to get world-relative pixel offset
-                        const relPixelX = offsetX * cos + offsetY * sin;
-                        const relPixelY = -offsetX * sin + offsetY * cos;
-
-                        // Convert from pixels to tiles (4 pixels per tile, scaled by zoom)
-                        const relTileX = relPixelX / (4 * capturedAdjustedZoom);
-                        const relTileY = relPixelY / (4 * capturedAdjustedZoom);
-
-                        // Calculate target world tile: tile tx covers world [tx, tx + 1).
-                        const targetTileX = Math.floor(capturedWorldX + relTileX);
-                        const targetTileY = Math.floor(capturedWorldY - relTileY);
+                        // Whole interface pixels from the click mask's middle, as the client counts them.
+                        const dx = Math.floor(((clickX - capturedMaskX) * capturedMask.width) / capturedMaskW)
+                            - (capturedMask.width >> 1);
+                        const dy = Math.floor(((clickY - capturedMaskY) * capturedMask.height) / capturedMaskH)
+                            - (capturedMask.height >> 1);
+                        // At the helm the direction clicked is the heading, however near the middle.
+                        if (interactionModes.tileMode(INTERACTION_WORLD_ROOT) === TileInteractionMode.Heading) {
+                            osrsClient.steerToHeading(minimapHeadingAt(rotation, dx, dy));
+                            return;
+                        }
+                        const { x: targetTileX, y: targetTileY } =
+                            minimapTileAt(rotation, minimapZoom, capturedFineX, capturedFineY, dx, dy);
 
                         // Convert to local coordinates for menuAction
                         const localX = (targetTileX - (ClientState.baseX | 0)) | 0;
@@ -2719,6 +2717,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         );
                     };
 
+                    const resetMinimapZoom = (): boolean => {
+                        const uiMenu = (glr.canvas as any)?.__ui?.menu;
+                        if (osrsClient.menuOpen || uiMenu?.open) return false;
+                        osrsClient.minimapZoom = 4;
+                        return true;
+                    };
+
                     // OSRS minimap_state 1 and 4 leave the map drawn but unclickable.
                     if (opts.widgetManager?.isMinimapClickable?.() ?? true) {
                         clicks.register({
@@ -2729,11 +2734,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             priority: 90,
                             persist: false,
                             contains: containsMinimapPoint,
-                            onMiddleClick: () => {
-                                const uiMenu = (glr.canvas as any)?.__ui?.menu;
-                                if (osrsClient.menuOpen || uiMenu?.open) return;
-                                osrsClient.minimapZoom = 4;
-                            },
+                            // The client's reset is the right button; the middle one stays as ours.
+                            onRightClick: resetMinimapZoom,
+                            onMiddleClick: resetMinimapZoom,
                             onDown: walkToMinimapPoint,
                             // A widget over the minimap can consume the press first (#1797).
                             onReleaseWithoutPress: walkToMinimapPoint,

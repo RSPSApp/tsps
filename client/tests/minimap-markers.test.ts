@@ -8,7 +8,8 @@ import { INTERACTION_WORLD_ROOT, TileInteractionMode, interactionModes } from ".
 import { headingIndicator } from "../game/sailing/HeadingIndicator";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { MinimapRenderer } from "../widgets/gl/MinimapRenderer";
-import { drawMinimapMarkers, minimapDeck, minimapDecks } from "../widgets/gl/minimapMarkers";
+import { minimapRotation14 } from "../game/scene/minimapProjection";
+import { drawMinimapMarkers, minimapDeck, minimapDecks, steeredBoat } from "../widgets/gl/minimapMarkers";
 
 const raft = { baseXOffset: -64, baseYOffset: -64, basePlane: 1, spriteId: 7288 } as any;
 const ROOT_X = 3168, ROOT_Y = 3144;
@@ -52,11 +53,12 @@ function setup() {
         },
     };
     const calls: unknown[][] = [];
+    let you: unknown[] = [];
     const mark = (texture: any, { east, north }: any) => calls.push([texture.name, east, north]);
     const minimap: any = Object.assign(Object.create(MinimapRenderer.prototype), {
         preparedPrograms: new Set(), dotLength: 0, queueDot: mark, flushDots() {}, drawMarker: mark, drawShip: mark,
         drawEdgeArrow: mark, drawHeading: (texture: any, heading: number) => calls.push([texture.name, heading]),
-        drawLocalPlayer: () => calls.push(["you"]),
+        drawLocalPlayer: ({ east, north }: any) => calls.push(["you", east, north]),
     });
     const textures: any = { getByNameToken: (name: string) => ({ name }), peekSpriteById: (id: number) => ({ name: `ship ${id}` }) };
     const draw = (now = 0) => {
@@ -65,11 +67,14 @@ function setup() {
             spriteHeight: 152, scale: 1, pixelsPerTile: 4, contains: (x: number, y: number) => Math.hypot(x - 76, y - 76) < 74 });
         const local = players.get(1)!, decks = minimapDecks(client);
         const at = local.view === undefined ? local : decks.get(local.view)!.project(local.x, local.y);
-        drawMinimapMarkers(minimap, textures, client, { decks, fineX: at.x, fineY: at.y, level: 0, now });
-        assert.deepEqual(calls.pop(), ["you"], "the local player is drawn over everything");
+        const boat = steeredBoat(client, decks, local.view ?? -1);
+        drawMinimapMarkers(minimap, textures, client, { decks, player: at, fineX: boat?.x ?? at.x, fineY: boat?.z ?? at.y, level: 0, now });
+        const [name, ...place] = calls.pop()!;
+        assert.equal(name, "you", "the local player is drawn over everything");
+        you = place;
         return [...calls];
     };
-    return { draw, client, worlds, players, npcs, items, addBoat, boat: addBoat(7) };
+    return { draw, you: () => you, client, worlds, players, npcs, items, addBoat, boat: addBoat(7) };
 }
 const fine = (tile: number) => tile * 128 + 64;
 
@@ -209,4 +214,43 @@ test("a boat turns with its heading and the camera, scaled to the zoom, about it
     near(draw(4, 0, 512), [62, 47, 48, 48, 24, 24, 0, -65536]);
     near(draw(4, 512, 512), [62, 47, 48, 48, 24, 24, -65536, 0]);
     near(draw(2, 0, 1024), [74, 59, 24, 24, 24, 24, 131072, 0]);
+});
+
+test("at the helm the map follows the boat, and the player's square and hint stay on the player", (t) => {
+    t.after(clearHintArrow);
+    t.mock.method(performance, "now", () => 0);
+    const { draw, you, client, players, boat, addBoat } = setup();
+    addBoat(3);
+    players.set(1, { x: 6458.75 * 128, y: 36.625 * 128, level: 1, view: 7 });
+    assert.deepEqual(draw(), [["ship 7288", 3, -4]]);
+    assert.deepEqual(you(), [0, 0]);
+    client.cameraTarget = { worldEntityIndex: 7 };
+    boat.position.x += 0.5; // Boats are drawn between whole units.
+    assert.deepEqual(draw(), [["ship 7288", 0, 0]]);
+    assert.deepEqual(you(), [-3, 4]);
+    Object.assign(hintArrow, { type: 3, playerId: 1 });
+    assert.deepEqual(draw().at(-1), ["mapmarker,1", -3, 4]);
+    clearHintArrow();
+    for (const target of [{ worldEntityIndex: 3 }, { playerServerId: 1 }, undefined]) {
+        client.cameraTarget = target;
+        draw();
+        assert.deepEqual(you(), [0, 0], "only the boat the player is on");
+    }
+});
+
+test("the steering player's square is on the live client's pixel at every zoom and interface scale", () => {
+    const { worlds, boat } = setup();
+    const corners: number[] = [];
+    const minimap: any = Object.assign(Object.create(MinimapRenderer.prototype), { preparedPrograms: new Set(), dotLength: 0,
+        gl: { uniform4fv() {} }, useMinimapProgram() {}, drawQuad: (x: number, y: number) => corners.push(x, y) });
+    for (let quarter = 8; quarter <= 32; quarter++) for (let percent = 100; percent <= 400; percent++) for (let density = 1; density <= 3; density++) {
+        const scale = (percent * density) / 100;
+        minimap.begin(76, 76, 76, 0, 1, { x: 0, y: 0, spriteWidth: 152, spriteHeight: 152, scale, pixelsPerTile: quarter / 4 });
+        Object.assign(minimap, minimapRotation14((quarter * 503 + percent * 137 + density * 601) & 16383));
+        boat.position.orientation = (percent * 17 + quarter * 37 + density * 281) & 2047;
+        const player = minimapDeck(worlds.getWorldView(7)!, boat, raft, 1, ROOT_X, ROOT_Y).project(6458.75 * 128, 36.625 * 128);
+        minimap.drawLocalPlayer(minimap.projectMarker(player.x - RAFT.x, player.y - RAFT.z, Infinity));
+    }
+    // Python_RS's checksum of the client's own Java sums.
+    assert.equal(crc32(Buffer.from(Int32Array.from(corners).buffer)), 1974268974);
 });

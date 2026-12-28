@@ -223,6 +223,9 @@ export interface MinimapRenderMask {
 /** Quad corner UVs, in drawQuad's vertex order. */
 const OVERLAY_CORNERS = [0, 0, 1, 0, 1, 1, 0, 1] as const;
 
+/** The nearest screen pixel; a fractional interface scale can leave an exact half just under it. */
+const wholePixel = (value: number): number => Math.round(value + 1e-9);
+
 /** The client marks nothing further than this many interface pixels away. */
 const MARKER_REACH = 80;
 
@@ -526,10 +529,10 @@ export class MinimapRenderer {
         this.bindNearestTexture(texture);
         // Whole screen pixels; the shader still counts interface pixels from the exact corner.
         const { scale } = mask;
-        const x = mask.x + Math.round(left * scale);
-        const y = mask.y + Math.round(top * scale);
-        const w = Math.max(1, Math.ceil(width * scale - 0.5));
-        const h = Math.max(1, Math.ceil(height * scale - 0.5));
+        const x = mask.x + wholePixel(left * scale);
+        const y = mask.y + wholePixel(top * scale);
+        const w = Math.max(1, Math.ceil(width * scale - 0.5 - 1e-9));
+        const h = Math.max(1, Math.ceil(height * scale - 0.5 - 1e-9));
         this.drawQuad(x, y, x + w, y + h, w / (width * scale), h / (height * scale));
     }
 
@@ -580,8 +583,8 @@ export class MinimapRenderer {
         const trimmed = point.distanceSquared > 2500;
         const x = (mask.spriteWidth >> 1) + point.east - (tex.w >> 1) - (trimmed ? tex.trim?.x ?? 0 : 0);
         const y = (mask.spriteHeight >> 1) - point.north - (tex.h >> 1) - (trimmed ? tex.trim?.y ?? 0 : 0);
-        const left = mask.x + Math.round(x * mask.scale);
-        const top = mask.y + Math.round(y * mask.scale);
+        const left = mask.x + wholePixel(x * mask.scale);
+        const top = mask.y + wholePixel(y * mask.scale);
         return [left, top, left + tex.w * mask.scale, top + tex.h * mask.scale];
     }
 
@@ -712,14 +715,14 @@ export class MinimapRenderer {
             Math.trunc(Math.cos(angle) * 65536), Math.trunc(Math.sin(angle) * 65536), false);
     }
 
-    /** Draw the local player's white square, 3 x 3 on the middle pixel. */
-    drawLocalPlayer() {
+    /** Draw the local player's white square, 3 x 3: on the middle pixel, or where they stand on the boat they steer. */
+    drawLocalPlayer({ east, north }: { east: number; north: number } = { east: 0, north: 0 }) {
         const { gl, mask } = this;
         if (!mask) return;
         this.useMinimapProgram(this.progSolid);
         gl.uniform4fv(this.uColor_solid, [1, 1, 1, 1]);
-        const left = mask.x + Math.round(((mask.spriteWidth >> 1) - 1) * mask.scale);
-        const top = mask.y + Math.round(((mask.spriteHeight >> 1) - 1) * mask.scale);
+        const left = mask.x + wholePixel(((mask.spriteWidth >> 1) + east - 1) * mask.scale);
+        const top = mask.y + wholePixel(((mask.spriteHeight >> 1) - north - 1) * mask.scale);
         this.drawQuad(left, top, left + 3 * mask.scale, top + 3 * mask.scale);
     }
 

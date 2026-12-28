@@ -142,3 +142,17 @@ assert.equal(throwing.vm.scriptCallbackListeners.size, 1, "script failures must 
 assert.equal(throwing.vm.context.getViewportFovValues, throwingFovGetter, "script failures also restore the native FOV getter");
 
 console.log("Continuous camera pinch, native/plugin steps and widget routing passed");
+
+// The wheel zooms the minimap one step per notch, as many as turned in the frame.
+{
+    const { processWidgetMinimapWheelInput } = require("../game/widgets/input/widgetMinimapWheelInput");
+    const steps: number[] = [];
+    const deps: any = { getMinimapZoomEnabled: () => true, getMenuOpen: () => false, getRenderer: () => ({}),
+        applyMinimapWheelZoom: (notches: number) => steps.push(notches) };
+    const wheel = (wheelDeltaY: number, wheelNotchesY: number) => processWidgetMinimapWheelInput(deps,
+        { input: { wheelDeltaY, wheelNotchesY, pinchZoomDelta: 0, clearWheel() {} }, mx: 0, my: 0, hits: [] } as any,
+        {} as any, { isPointerOverMinimapClickTarget: () => true } as any);
+    wheel(-300, -3);
+    wheel(4, 0); // Part of a trackpad's notch.
+    assert.deepEqual(steps, [-3]);
+}

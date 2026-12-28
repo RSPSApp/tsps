@@ -242,11 +242,13 @@ module.exports = function createBloodMoonShots({ api, Scenes }) {
       ],
     },
     // 4288:226309 (ticks 19445-19510): the First Blood escape into the forest and the camp.
+    // Tick 19445 unlocks pitch before the opening move/look, the +12 arc and the -48 tilt.
     firstBloodEscape: {
       // 4288 teleports the player out of the arena (2718,7852, tick 19446) and to the
       // camp clearing (2960,7814, tick 19486; 2960,7820, tick 19510) for the second cut.
       cutscene: true, fadeOutFirst: true, teleport: [2718, 7852, 0], duration: 67,
       events: [
+        { at: 0, unlock: true },
         { at: 1, cam: [[2723, 7848, 310], [2715, 7855, 20]] },
         { at: 2, fadeIn: [50] },
         { at: 12, arc: { centre: [2718, 7849], destination: [2716, 7852], height: 600, cycles: 300, rotateTo: [2731, 7848, 200] } },

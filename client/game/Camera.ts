@@ -309,16 +309,17 @@ export class Camera {
         // pitch plus the delta, clamped exactly as advanceScriptedLook clamps its
         // derived pitch (128..383, or the signed range when unlocked); deriving it
         // from the rotated elevation would wrap a large delta through 2047 to the
-        // wrong clamp. The yaw target keeps the rotated target's derived yaw.
-        const fineX = Math.trunc((look.target[0] - this.pos[0]) * 128);
-        const fineZ = Math.trunc((look.target[2] - this.pos[2]) * 128);
+        // wrong clamp. The yaw target is likewise the current heading plus the
+        // requested yaw delta: the rotated target's azimuth from the camera is not
+        // the current heading once a move or arc has carried the camera away from
+        // where that target was set, so a pitch-only tilt after an arc drifted yaw.
         const startPitch = this.getScenePitchAngle();
         let targetPitch: number;
         if (this.scriptedPitchUnlocked) {
             targetPitch = (((startPitch + pitch) % 2048) + 2048) % 2048;
             if (targetPitch > 1024) targetPitch -= 2048;
         } else targetPitch = clamp(startPitch + pitch, 128, 383);
-        const targetYaw = Math.trunc(Math.atan2(fineX, fineZ) * 325.9490051269531) & 2047;
+        const targetYaw = (((this.yaw + yaw) % 2048) + 2048) % 2048;
         look.tween.angles = { pitch: startPitch, yaw: this.yaw, targetPitch, targetYaw };
         if (this.refreshScriptedHeight(look)) this.advanceScriptedLook();
     }

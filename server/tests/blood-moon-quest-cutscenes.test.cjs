@@ -15,7 +15,7 @@ let rooms;
 function recordCamera(f) {
   const sender = f.player.getPacketSender();
   f.cameras = [];
-  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraMoveArc", "sendCameraRotateBy", "sendCameraSkybox"]) {
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraMoveArc", "sendCameraRotateBy", "sendCameraSkybox", "sendCameraUnlock"]) {
     const original = sender[name]?.bind(sender);
     if (!original) continue;
     sender[name] = (...args) => { f.cameras.push([name, ...args]); return original(...args); };
@@ -72,7 +72,7 @@ before(async () => {
   const squares = [];
   for (let x = 2304; x < 2624; x += 64) squares.push([x + 5, 7365], [x + 5, 7429]);
   squares.push([3597, 9617]);
-  squares.push([3669, 3219], [3166, 7972], [2633, 7827], [2974, 7454]);
+  squares.push([3669, 3219], [3166, 7972], [2633, 7827], [2974, 7454], [2718, 7852], [2960, 7814]);
   await h.setup(squares, { definitions: true });
   rooms = require("../plugins/quests/bmr/CastleDoors.TheBloodMoonRises")(h.core.ItemIdentifiers).CASTLE_ROOM;
 });
@@ -184,4 +184,24 @@ test("the first fight's start step stops the bridge shot instead of freezing the
   h.ticks(f, 3);
   assert.ok(f.player.getAttribute(`${Q}first-blood-area`), "the fight area exists");
   assert.equal(blocked(f), false, "the shot was stopped at the fight's start");
+});
+
+test("the First Blood escape unlocks pitch before the arc, then tilts with zero yaw", async (t) => {
+  const f = h.actor(t, { at: [2718, 7852, 0], stage: 90 });
+  recordCamera(f);
+  recordFade(f);
+  const shotsApi = h.PM.createApi("BloodMoonShotsEscapeTest");
+  const Scenes2 = require("../plugins/quests/QuestScenes").createQuestScenes(shotsApi);
+  const shots2 = require("../plugins/quests/bmr/Shots.TheBloodMoonRises")({ api: shotsApi, Scenes: Scenes2 });
+  shots2.playBeat(f.player, "firstBloodEscape");
+  h.ticks(f, 30);
+  const unlockTrue = f.cameras.findIndex((c) => c[0] === "sendCameraUnlock" && c[1] === true);
+  const arcIndex = f.cameras.findIndex((c) => c[0] === "sendCameraMoveArc");
+  const rotateIndex = f.cameras.findIndex((c) => c[0] === "sendCameraRotateBy");
+  assert.ok(unlockTrue >= 0, "the recorded pitch unlock is sent");
+  assert.ok(arcIndex > unlockTrue, "the unlock precedes the First Blood arc");
+  assert.ok(rotateIndex > arcIndex, "the tilt follows the arc");
+  assert.deepEqual(f.cameras[rotateIndex].slice(1, 3), [-48, 0], "the tilt is -48 pitch with zero yaw");
+  h.ticks(f, 50);
+  assert.ok(f.cameras.some((c) => c[0] === "sendCameraUnlock" && c[1] === false), "the closing unlock is still sent");
 });

@@ -157,6 +157,8 @@ function action({player:p,stepId}){const a=sessions.get(p);if(!a)return;if(stepI
 // talk to the group again.
 const KIN_LINES=new Set(['Zorgoth?','Dead.','Then we are free at last!','And a strength grows within us!','The Stone has been uncovered. The mortals try to claim its power.','Then let us bring terror and pain to them!','Yes! The dragonkin will rise once more!']);
 function ds2Complete(p){const r={player:p,key:'dragon_slayer_ii',complete:false};api.emitCustomEvent?.('quest:is-complete',r);return r.complete;}
+function aliveNow(p){try{return p.getHitpoints()>0&&!(p.isDyingReturn?.()??false);}catch{return true;}}
+function cancelEpilogue(p){const run=epilogueByPlayer.get(p);if(!run||run.cancelled)return;run.cancelled=true;epilogues.delete(p);try{release(p);}catch{}}
 function epilogueLine(e){
  if(!e?.player||stage(e.player)!==880)return;
  if(KIN_LINES.has(e.text)){if(ds2Complete(e.player))e.skip=true;return;}
@@ -171,8 +173,8 @@ function epilogueLine(e){
   const hatch=EpiScenes.loc(scene,{id:54052,x:1546,y:5093,type:10,face:3});
   EpiScenes.loc(scene,{id:29733,x:1558,y:5103,type:10,face:0});EpiScenes.loc(scene,{id:29733,x:1574,y:5103,type:10,face:0});
   let sithaph,strisath,sakirth;
-  const at=(t,fn)=>later(p,t,()=>{if(EpiScenes.get(p)===scene)fn();});
-  const tail=(t,fn)=>later(p,t,()=>{if(run.finished&&!run.cancelled&&epilogueByPlayer.get(p)===run)fn();});
+  const at=(t,fn)=>later(p,t,()=>{if(run.cancelled)return;if(EpiScenes.get(p)===scene)fn();});
+  const tail=(t,fn)=>later(p,t,()=>{if(run.finished&&!run.cancelled&&aliveNow(p)&&epilogueByPlayer.get(p)===run)fn();});
   at(3,()=>camShot(p,[1567,5062,710],[1567,5071,709]));
   at(5,()=>p.sendMessage?.('You have unlocked a new music track: <col=e00a19>The Kin</col>'));
   at(4,()=>Scenes.fade(p,false));
@@ -189,7 +191,7 @@ function epilogueLine(e){
   at(137,()=>{EpiScenes.actor(scene,13592,[1558,5103,0]);sakirth=EpiScenes.actor(scene,13584,[1559,5101,0],[1559,5095]);if(strisath)try{EpiScenes.walk(strisath,[1565,5099,0]);}catch{}});
   for(const[t,get,text]of[[146,()=>sakirth,'Zorgoth?'],[147,()=>sithaph,'Dead.'],[148,()=>strisath,'Then we are free at last!'],[149,()=>sakirth,'And a strength grows within us!'],[150,()=>sithaph,'The Stone has been uncovered. The mortals try to claim its power.'],[151,()=>sakirth,'Then let us bring terror and pain to them!'],[152,()=>strisath,'Yes! The dragonkin will rise once more!']])at(t,()=>get()?.forceChat?.([text]));
   at(153,()=>Scenes.fade(p,true,50,200));
-  at(155,()=>{scene.finished=true;run.finished=true;EpiScenes.end(p,false);p.moveTo(loc(2989,3341));});
+  at(155,()=>{if(!aliveNow(p)){cancelEpilogue(p);return;}scene.finished=true;run.finished=true;EpiScenes.end(p,false);p.moveTo(loc(2989,3341));});
   tail(157,()=>Scenes.fade(p,false));
  tail(159,()=>{epilogueByPlayer.delete(p);epilogues.delete(p);heldScenes.delete(p);after?.();quest?.complete?.(p);});
  }
@@ -203,6 +205,7 @@ function login({player:p}){
 }
 function logout({player:p}){try{Scenes.cancel(p)}catch{}try{if(EpiScenes.get(p))EpiScenes.end(p,true)}catch{}release(p);epilogues.delete(p);const a=sessions.get(p);if(a){for(const n of a.cast)api.removeNpc(n);sessions.delete(p);}}
 api.onPlayerLogout?.(logout);
+api.onPlayerBeforeDeath?.(({player:p}={})=>{if(p&&epilogueByPlayer.has(p))cancelEpilogue(p);});
  // shortcut: use the shared floor-loot death system at the rim until server deaths support gravestones.
  function deathDrop(e){if(!sessions.has(e.player)||!e.dropEligible)return;api.core.ItemOnGroundManager.registerLocation(e.player,e.item,new Location(3229,9527,2),null);e.handled=true;}
  api.onCustomEvent('wgs:approach-stone',enter);

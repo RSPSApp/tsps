@@ -200,6 +200,24 @@ test("dying during the epilogue leaves the stage at 880 past the original comple
   assert.deepEqual(at(f), respawn, "the delayed completion does not move the player to Falador");
 });
 
+test("dying in the epilogue fade leaves the stage at 880 past the original completion time", async (t) => {
+  const f = recordCamera(h.actor(t, { stage: 880, at: [2989, 3343, 0], done: ["dragon_slayer_ii"] }));
+  let afterCalls = 0;
+  const event = { player: f.player, text: "And the world will be safe once more.", after: () => afterCalls++ };
+  h.PM.emitCustomEvent("npc-dialogue:line", event);
+  event.after();
+  h.ticks(f, 153);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 40 && at(f)[0] >= 1540 && at(f)[0] <= 1585 && at(f)[1] >= 5055 && at(f)[1] <= 5110; i++) h.tick(f);
+  const respawn = at(f);
+  assert.notDeepEqual(respawn, [1571, 5086, 0], "the death took the player out of the epilogue");
+  h.ticks(f, 20);
+  assert.equal(h.stage(f), 880, "death in the final fade never completes the quest");
+  assert.equal(afterCalls, 0, "the line's own continue never runs for the interrupted scene");
+  assert.deepEqual(at(f), respawn, "the delayed return does not move the player to Falador");
+});
+
 test("leaving the epilogue area leaves the stage at 880 past the original completion time", async (t) => {
   const f = recordCamera(h.actor(t, { stage: 880, at: [2989, 3343, 0], done: ["dragon_slayer_ii"] }));
   let afterCalls = 0;

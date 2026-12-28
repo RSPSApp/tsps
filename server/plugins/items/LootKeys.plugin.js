@@ -26,6 +26,8 @@ const ENABLED_ATTRIBUTE = "loot-keys-enabled";
 const SETTINGS_ATTRIBUTE = "loot-key-settings";
 const CHEST_ATTRIBUTE = "loot-chest-contents";
 const CHEST_TAB_ATTRIBUTE = "loot-chest-tab";
+/** What Skully reports: { keys, value, destroyed }, counted since this was added. */
+const CLAIMED_ATTRIBUTE = "loot-keys-claimed";
 
 const validItem = (item) => Number.isInteger(item?.id) && item.id > 0 && Number.isInteger(item?.amount) && item.amount > 0;
 const isLootKey = (item) => KEY_ID_SET.has(item?.getId?.());
@@ -120,6 +122,21 @@ const setChestItems = (player, items) => player?.setAttribute?.(CHEST_ATTRIBUTE,
 const chestTab = (player) => Math.max(0, Math.min(MAX_KEYS - 1, Math.trunc(Number(player?.getAttribute?.(CHEST_TAB_ATTRIBUTE)) || 0)));
 const setChestTab = (player, tab) => player?.setAttribute?.(CHEST_TAB_ATTRIBUTE, Math.max(0, Math.min(MAX_KEYS - 1, Math.trunc(Number(tab) || 0))));
 
+/**
+ * Skully's totals. Ours: a key is claimed when it is opened at the chest or destroyed with its own Destroy, so one that
+ * is lost to a killer or dropped never counts, nor (Wiki, Loot key) does "disposing of the key through other means than
+ * the default Destroy option"; loot destroyed in the chest counts as destroyed too.
+ */
+function claimedLoot(player) {
+  const { keys = 0, value = 0, destroyed = 0 } = player?.getAttribute?.(CLAIMED_ATTRIBUTE) ?? {};
+  return { keys, value, destroyed };
+}
+function countClaimed(player, { keys = 0, value = 0, destroyed = 0 }) {
+  const total = claimedLoot(player);
+  player?.setAttribute?.(CLAIMED_ATTRIBUTE,
+    { keys: total.keys + keys, value: total.value + value, destroyed: total.destroyed + destroyed });
+}
+
 function openKey(player, slot, expectedKey = null) {
   const key = player?.getInventory?.()?.getItems?.()?.[slot];
   if (!isLootKey(key) || (expectedKey && key !== expectedKey) || chestItems(player).length) return false;
@@ -133,6 +150,7 @@ function openKey(player, slot, expectedKey = null) {
   syncLootKeySkull(player);
   setChestItems(player, items);
   setChestTab(player, tab);
+  countClaimed(player, { keys: 1, value: totalValue(items) });
   pluginApi?.emitCustomEvent("loot-keys:opened", { player, value: totalValue(items) });
   return true;
 }
@@ -216,7 +234,9 @@ const takeAllChestItems = (player, destination, asNotes) => {
 const destroyChestItem = (player, index, amount = Number.MAX_SAFE_INTEGER) => {
   const items = chestItems(player);
   if (!items[index] || !Number.isSafeInteger(amount) || amount <= 0) return false;
-  items[index].amount -= Math.min(items[index].amount, amount);
+  const destroyed = Math.min(items[index].amount, amount);
+  countClaimed(player, { destroyed: itemValue({ id: items[index].id, amount: destroyed }) });
+  items[index].amount -= destroyed;
   if (items[index].amount === 0) items.splice(index, 1);
   setChestItems(player, items);
   return true;
@@ -334,6 +354,24 @@ function createLootKey({ killer: topDamager, victim }) {
   else killer.sendMessage("As your inventory is full, your loot key was dropped to the floor.");
 }
 
+/**
+ * Where a key over the limit is not destroyed: the Wilderness, a PvP world's ground off its safe zones, and ground its content
+ * claims with `loot-keys:dangerous-ground` { player, dangerous } (Bounty Hunter's crater). Wiki (Loot key): the ground around
+ * the Ferox Enclave is not safe for this either. Deadman worlds have no loot keys.
+ */
+function onDangerousGround(player) {
+  const request = { player, dangerous: Wilderness.isIn(player) };
+  pluginApi?.emitCustomEvent("loot-keys:dangerous-ground", request);
+  return request.dangerous === true;
+}
+
+/** Wiki (Loot key): on dangerous ground only a key with less than 1,000,000 coins of loot is destroyed; in safety any. */
+function refusesDestroy(player, key) {
+  if (LootKeys.describeKey(key).value < DESTROY_VALUE_LIMIT || !onDangerousGround(player)) return false;
+  player.sendMessage("The loot is worth too much for you to destroy it here. Go somewhere safe first.");
+  return true;
+}
+
 function checkOrDestroy(api, event) {
   if (!LootKeys.isLootKey(event.item)) return;
   const option = String(event.option ?? "").toLowerCase();
@@ -344,16 +382,16 @@ function checkOrDestroy(api, event) {
   }
   if (option !== "destroy") return;
   event.handled = true;
-  if (!Wilderness.isIn(event.player) || LootKeys.describeKey(event.item).value >= DESTROY_VALUE_LIMIT) {
-    event.player.sendMessage("This Loot key cannot be destroyed here or is worth too much.");
-    return;
-  }
+  if (refusesDestroy(event.player, event.item)) return;
   const key = event.item;
   api.sendMultiChatboxPrompt(event.player, "Destroy Loot key? The loot inside will be destroyed.", "Destroy", () => {
     const slot = event.player.getInventory().getItems().indexOf(key);
-    if (slot >= 0) {
+    // Again at the answer: a walk that was already going carries on under the question, and may have left safety.
+    if (slot >= 0 && !refusesDestroy(event.player, key)) {
+      const { value } = LootKeys.describeKey(key); // before the delete, which empties it
       event.player.getInventory().deleteAtSlot(slot, 1);
       syncLootKeySkull(event.player);
+      countClaimed(event.player, { keys: 1, value, destroyed: value });
     }
   }, "Cancel", () => {});
 }
@@ -388,7 +426,8 @@ function buyLootKeys(player) {
   return true;
 }
 
-function openSkullyPrompt(api, player) {
+/** `npc` is Skully, for the answer to what was claimed; a prompt shows five options, so it takes the explanation's place. */
+function openSkullyPrompt(api, player, npc) {
   const enabled = LootKeys.hasEnabledLootKeys(player);
   const settings = LootKeys.getSettings(player);
   api.sendMultiChatboxPrompt(
@@ -407,18 +446,18 @@ function openSkullyPrompt(api, player) {
     },
     `Supplies in keys: ${settings.includeSupplies ? "On" : "Off"}`, () => {
       LootKeys.setSettings(player, { ...settings, includeSupplies: !settings.includeSupplies });
-      openSkullyPrompt(api, player);
+      openSkullyPrompt(api, player, npc);
     },
     `Floor-value threshold: ${settings.floorValue.toLocaleString("en-US")}`, () => setFloorValue(player),
-    "What are Loot Keys?", () => player.sendMessage("Loot Keys hold a defeated player's dropped items in one inventory slot. Open them at a Loot Chest."),
+    ...LootKeys.hasUnlockedLootKeys(player) ? [SKULLY_CLAIMED, () => tellClaimed(api, player, npc)] : ["What are Loot Keys?", () => player.sendMessage("Loot Keys hold a defeated player's dropped items in one inventory slot. Open them at a Loot Chest.")],
     "Never mind", () => {}
   );
 }
 
 /**
  * An Ironman gets Skully's own transcript for them ("I know you Iron people are weird about taking other people's
- * stuff"). Its menu shows two differences here: what was claimed is not counted, so that question is left out; and one
- * who has the enchantment is offered the settings (his ordinary transcript's question) in place of buying it again.
+ * stuff"). Its menu shows one difference here: one who has the enchantment is offered the settings (his ordinary
+ * transcript's question) in place of buying it again.
  */
 const SKULLY_IRONMAN = { page: "Skully", variant: "ironman-dialogue" };
 const SKULLY_ACCESS = "Can I have access to the chest?";
@@ -429,7 +468,7 @@ const isSkully = (npcId) => pluginApi.core.CacheDefinitions.getNpc(npcId)?.name 
 
 function skullyMenu(menu) {
   if (!isSkully(menu.npcId) || !menu.options.some((option) => option.text === SKULLY_CLAIMED)) return;
-  menu.options = menu.options.filter((option) => option.text !== SKULLY_CLAIMED).map((option) =>
+  menu.options = menu.options.map((option) =>
     option.text === SKULLY_ACCESS && LootKeys.hasUnlockedLootKeys(menu.player)
       ? { text: SKULLY_SETTINGS, steps: [{ player: SKULLY_SETTINGS }, { type: "action", action: SETTINGS_STEP }] } : option);
 }
@@ -439,14 +478,50 @@ function skullyCondition({ player, npcId, text }) {
   const paid = player.getInventory().getAmount(ItemIdentifiers.COINS) >= UNLOCK_COST;
   if (text === "With 1 million coins in the inventory:") return paid;
   if (text === "Without 1 million coins in the inventory:") return !paid;
-  return null;
+  const answer = CLAIMED_ANSWERS[text];
+  return answer ? answer(claimedLoot(player)) : null;
+}
+
+const allDestroyed = ({ value, destroyed }) => destroyed > 0 && destroyed >= value;
+const someDestroyed = ({ value, destroyed }) => destroyed > 0 && destroyed < value;
+/** His transcript has no answer for one key partly destroyed: ours is the answer for several, with "1 key" in it. */
+const CLAIMED_ANSWERS = {
+  "If no loot keys have been claimed:": ({ keys }) => keys === 0,
+  "If one loot key has been claimed and nothing has been destroyed:": ({ keys, destroyed }) => keys === 1 && destroyed === 0,
+  "If one loot key has been claimed and everything has been destroyed:": (total) => total.keys === 1 && allDestroyed(total),
+  "If more than one loot key has been claimed and nothing has been destroyed:": ({ keys, destroyed }) => keys > 1 && destroyed === 0,
+  "If more than one loot key has been claimed and some of it has been destroyed:": (total) => total.keys > 0 && someDestroyed(total),
+  "If more than one loot key has been claimed and everything has been destroyed:": (total) => total.keys > 1 && allDestroyed(total),
+};
+
+/** Puts the totals in "You've claimed [number] keys, containing loot worth about [number]gp. You've destroyed [number]gp worth of it." */
+function skullyLine(line) {
+  if (!line.text?.startsWith("You've claimed ") || !isSkully(line.npcId)) return;
+  const { keys, value, destroyed } = claimedLoot(line.player);
+  const number = (amount) => Math.floor(amount).toLocaleString("en-US");
+  line.text = line.text.replace("[number] keys", keys === 1 ? "1 key" : `${number(keys)} keys`)
+    .replace("[number]gp", `${number(value)}gp`).replace("[number]gp", `${number(destroyed)}gp`);
+}
+
+/** The question alone, from his ordinary transcript; its answers go back to a menu that this talk does not have. */
+function claimedSteps(steps) {
+  const asked = steps.flatMap((step) => step.options ?? []).find((option) => option.text === SKULLY_CLAIMED);
+  return (asked?.steps ?? []).map((step) => step.steps
+    ? { ...step, steps: [...step.steps.filter((inner) => inner.type !== "jump"), { type: "end" }] } : step);
+}
+
+function tellClaimed(api, player, npc) {
+  api.emitCustomEvent("npc-dialogue:start", {
+    player, npc, npcId: npc.getId(), variant: { page: "Skully", variant: "standard-dialogue" }, exact: true,
+    select: claimedSteps, handled: false,
+  });
 }
 
 function skullyAction(api, event) {
   if (!isSkully(event.npcId)) return;
   if (event.action === SETTINGS_STEP) {
     event.handled = event.end = true;
-    openSkullyPrompt(api, event.player);
+    openSkullyPrompt(api, event.player, event.npc);
   } else if (event.action === "give" && event.text === "1 million coins") {
     event.handled = true;
     event.end = !buyLootKeys(event.player);
@@ -457,7 +532,7 @@ function talkToSkully(api, event) {
   if (skullyRefuses(api, event)) return true;
   const talk = { player: event.player, npc: event.npc, npcId: event.npcId, variant: SKULLY_IRONMAN, exact: true, handled: false };
   if (isIronman(event.player)) api.emitCustomEvent("npc-dialogue:start", talk);
-  if (!talk.handled) openSkullyPrompt(api, event.player);
+  if (!talk.handled) openSkullyPrompt(api, event.player, event.npc);
   return true;
 }
 
@@ -467,7 +542,7 @@ const SKULLY_NOT_BOUGHT = { page: "Skully", variant: "standard-dialogue-using-se
 function skullySettings(api, event) {
   const { player, npc, npcId } = event;
   if (skullyRefuses(api, event)) return true;
-  if (LootKeys.hasUnlockedLootKeys(player)) openSkullyPrompt(api, player);
+  if (LootKeys.hasUnlockedLootKeys(player)) openSkullyPrompt(api, player, npc);
   else api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: SKULLY_NOT_BOUGHT, exact: true, handled: false });
   return true;
 }
@@ -649,6 +724,7 @@ function handleChestInterfaceAction(player, event) {
     case DESTROY_UID:
     case DESTROY_CANCEL_UID: return true;
     case DESTROY_CONFIRM_UID:
+      countClaimed(player, { destroyed: LootKeys.totalValue(LootKeys.chestItems(player)) });
       LootKeys.setChestItems(player, []);
       player.getPacketSender().sendInterfaceRemoval();
       return true;
@@ -681,6 +757,7 @@ module.exports = {
     api.persistAttribute(LootKeys.SETTINGS_ATTRIBUTE);
     api.persistAttribute(LootKeys.CHEST_ATTRIBUTE);
     api.persistAttribute(LootKeys.CHEST_TAB_ATTRIBUTE);
+    api.persistAttribute(CLAIMED_ATTRIBUTE);
     api.onPlayerLogin(({ player }) => syncLootKeySkull(player));
     // ponytail: scan the 28-slot inventory per tick; use inventory-change hooks if this becomes hot.
     api.onPlayerProcess(({ player }) => syncLootKeySkull(player));
@@ -700,6 +777,7 @@ module.exports = {
     api.onItemAction((event) => checkOrDestroy(api, event));
     api.onNpcDialogueCondition(skullyCondition);
     api.onCustomEvent("npc-dialogue:menu", skullyMenu);
+    api.onCustomEvent("npc-dialogue:line", skullyLine);
     api.onCustomEvent("npc-dialogue:action", skullyAction.bind(null, api));
     api.onNpcInteraction("Skully", { "Talk-to": talkToSkully.bind(null, api), Settings: skullySettings.bind(null, api) });
     api.onRegionLoaded(installFeroxChest);

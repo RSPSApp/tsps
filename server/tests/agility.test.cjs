@@ -68,7 +68,11 @@ const agilityApi = {
   onPlayerProcess() {},
   onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
   onNpcDialogueCondition() {},
-  onCustomEvent: (name, handler) => { hooks.listeners[name] = handler; },
+  // Every listener of an event runs, as in PluginManager.
+  onCustomEvent: (name, handler) => {
+    const earlier = hooks.listeners[name];
+    hooks.listeners[name] = earlier ? (event) => { earlier(event); handler(event); } : handler;
+  },
   emitCustomEvent: (name, payload) => {
     hooks.events.push({ name, payload });
     hooks.answers[name]?.(payload);

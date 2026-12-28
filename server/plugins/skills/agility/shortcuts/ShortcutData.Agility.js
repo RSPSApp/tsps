@@ -28,6 +28,7 @@ const SCRIPTS = {
   ...require("./Wyrmscraig.Agility"),
   ...require("./Vampyrium.Agility"),
   karuulmPipe: require("./KaruulmPipe.Agility").karuulmPipe,
+  meiyerditchCave: require("./MeiyerditchCave.Agility").meiyerditchCave,
 };
 
 const ANIMATIONS = { ...Anim, ...builders.ShortcutAnim };

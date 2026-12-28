@@ -221,7 +221,7 @@ test('a discarded or zero melee hit cannot spoil a kill', () => {
 test('damage immunity and zero or cancelled special damage preserve the bonus', () => {
     for (const outcome of ['immune', 'zero', 'cancelled']) {
         const f = fixture();
-        f.fight.axes.push({ at: [1128, 3417], struck: new Set(), step: 99, npc: { isRegistered: () => true } });
+        f.fight.axes.push({ anchor: [1127, 3417], at: [1128, 3417], dx: 1, dy: 0, tick: 0, struck: new Set(), step: 99, npc: { isRegistered: () => true } });
         Axes.process(f.fight);
         if (outcome === 'immune') f.player.decrementHealth = hit => hit;
         if (outcome === 'zero') for (const hit of f.pending) for (const part of hit.getHits()) part.setDamage(0);
@@ -240,7 +240,7 @@ test('axe damage invalidates even under Protect from Melee, including awakened',
     for (const awakened of [false, true]) {
         const f = fixture({ awakened });
         f.player.prayer = true;
-        f.fight.axes.push({ at: [1128, 3417], struck: new Set(), step: 99, npc: { isRegistered: () => true } });
+        f.fight.axes.push({ anchor: [1127, 3417], at: [1128, 3417], dx: 1, dy: 0, tick: 0, struck: new Set(), step: 99, npc: { isRegistered: () => true } });
         Axes.process(f.fight);
         f.apply();
         assert.equal(f.fight.perfectKill, false);
@@ -254,6 +254,9 @@ test('dash spikes and a failed strangle invalidate only when their damage applie
     for (const special of [Dash, Strangle]) {
         const f = fixture();
         f.fight.strangles = 1;
+        // South of the player, so the first dart crosses to the north and cracks their tile.
+        const [px, py, z] = [f.player.location.getX(), f.player.location.getY(), f.player.location.getZ()];
+        f.fight.boss.getLocation = () => new Location(px, py - 2, z);
         special.start(f.fight);
         for (let i = 0; i < 12; i++) {
             const due = f.fight.events.splice(0);
@@ -410,8 +413,8 @@ test('the cut starts the shared bleed at 3 a hit, 5 awakened, 2 in the quest, cr
 test('every cut plays 7083; a cut while bleeding starts nothing new (rsprox 1156 t27906, t27413; 3285 t18580)', () => {
     const f = fixture();
     const [x, y] = Common.siteTile(f.session.area, f.player.getLocation());
-    const axe = () => ({ npc: { isRegistered: () => true, exactMove() {}, performAnimation() {} }, at: [x - 1, y - 1],
-        struck: new Set(), step: 0, dx: 1, dy: 0 });
+    const axe = () => ({ npc: { isRegistered: () => true, exactMove() {}, performAnimation() {} }, anchor: [x - 2, y - 1], at: [x - 1, y - 1],
+        tick: 0, struck: new Set(), step: 0, dx: 1, dy: 0 });
     // Two axes over the player in one tick: one bleed (one line, one 7081), the cut sound for each.
     f.fight.axes = [axe(), axe()];
     Axes.process(f.fight);
@@ -425,18 +428,17 @@ test('every cut plays 7083; a cut while bleeding starts nothing new (rsprox 1156
     assert.equal(f.tasks.length, 1, 'one bleed task');
 });
 
-test('the awakened throw cuts its tendril quadrant with 7083 and no bleed (Wiki; rsprox 1156 t27026, t28212)', t => {
+test('awakened, a tendril cuts its axe\'s first tile as it rises, with 7083 and no bleed (Wiki; rsprox 1156)', t => {
     const f = fixture({ awakened: true });
     t.mock.method(Common, 'shuffle', list => list);
     const [ox, oy] = Common.siteTile(f.session.area, new Location(0, 0, 0));
     const [ax, ay] = Common.data.axes.anchors[0];
-    f.player.location = new Location(ax - ox, ay - oy, 0);
+    f.player.location = new Location(ax + 3 - ox, ay - oy, 0); // beyond the tendril's own 3x3, inside the first step's
     f.session.spawn = () => ({ isRegistered: () => true, performAnimation() {}, setScriptedMovement() {} });
     Axes.throwSet(f.fight);
-    for (const { action } of f.fight.events.splice(0)) action();
     f.apply();
-    assert.ok(f.player.hp < 1000, 'the quadrant cut hits');
-    assert.equal(f.sounds.filter(id => id === 7083).length, 1, 'the quadrant cut plays 7083');
+    assert.ok(f.player.hp < 1000, 'the cut hits');
+    assert.equal(f.sounds.filter(id => id === 7083).length, 1, 'the cut plays 7083');
     assert.deepEqual(f.messages, [], 'no bleed line');
     assert.equal(f.tasks.length, 0, 'no bleed task');
 });

@@ -3,9 +3,10 @@
  * dart a tick - one above 500 hitpoints, two above 130, three below (Wiki; awakened 1,000 and 260, as
  * rsprox 1156's awakened kill darts) - landing beside them,
  * on the opposite side each time, gliding there with his dash. The first two darts crack a fixed
- * trail along his path (crackTrail; Wiki: "The layout of the cracks are always consistent"), the
- * third random spots round the player (scatter), and three
- * ticks later spikes erupt from those cracks: up to 25 (40 awakened, Wiki) to a player standing on
+ * trail set by the sides he darts between (crackTrail; Wiki: "The layout of the cracks are
+ * always consistent"), later darts skipping cracked tiles and adding some (extraCracks). He never lands on a pillar; where the walls and
+ * pillars leave him only the side he is on, he darts without crossing and the first dart leaves one
+ * crack beside the player, the others none. Three ticks later spikes erupt from those cracks: up to 25 (40 awakened, Wiki) to a player standing on
  * one, healing him half of it. He slashes the tick after his last dart.
  */
 const Common = require("./Common.Vardorvis");
@@ -14,7 +15,7 @@ const Barrier = require("./Barrier.Vardorvis");
 const OPPOSITE = [1, 0, 3, 2];
 
 function dartCount(fight) {
-  const hp = fight.boss.getHitpoints();
+  const hp = Common.thresholdHp(fight);
   const rules = Common.data.dash.darts[fight.awakened ? "awakened" : "normal"];
   return (rules.find(([above]) => hp > above) ?? rules[rules.length - 1])[1];
 }
@@ -24,15 +25,16 @@ function start(fight) {
   fight.dashing = true;
   fight.boss.getMovementQueue().reset();
   let side = firstSide(fight);
+  // The arena tiles this dash has cracked: a later dart does not crack them again.
+  const cracked = new Set();
   for (let i = 0; i < darts; i++) {
-    const thisSide = side;
     const index = i;
+    // The next dart heads for the far side from where this one landed.
     const go = () => {
-      if (fight.alive()) dart(fight, thisSide, index);
+      if (fight.alive()) side = OPPOSITE[dart(fight, side, index, cracked)];
     };
     if (i === 0) go();
     else fight.at(i, go);
-    side = OPPOSITE[side];
   }
   fight.nextAttack = fight.tick + darts;
   fight.at(darts, () => {
@@ -58,7 +60,12 @@ function firstSide(fight) {
   return Math.random() < 0.5 ? NORTH : SOUTH;
 }
 
-/** Where he can land on a side: his whole 2x2 on the arena floor. */
+/**
+ * Where he can land: his whole 2x2 on the floor, clear of the pillars, on the wanted side, else
+ * on one of the two beside it (picked at random, only that one), else the opposite one, so he may
+ * stay put with a side still free (captured on the main game). Returns the side and the offset
+ * from the player.
+ */
 function landing(fight, side, [px, py]) {
   const { dash, boss } = Common.data;
   const fits = ([dx, dy]) => {
@@ -67,104 +74,148 @@ function landing(fight, side, [px, py]) {
     }
     return true;
   };
-  for (const s of [side, OPPOSITE[side], (side + 2) % 4, OPPOSITE[(side + 2) % 4]]) {
+  const beside = (side + 2) % 4;
+  const [first, last] = Common.shuffle([beside, OPPOSITE[beside]]);
+  for (const s of [side, first, OPPOSITE[side], last]) {
     const options = dash.sides[s].filter(fits);
-    if (options.length > 0) return Common.pick(options);
+    if (options.length > 0) return { side: s, offset: Common.pick(options) };
   }
   return null;
 }
 
-function dart(fight, side, index) {
+/** His dash to the tile `offset` from the player's (he stays put without one). */
+function glide(fight, [px, py], offset) {
+  const { dash } = Common.data;
+  const { session, player, boss } = fight;
+  if (offset) boss.exactMove(session.tile([px + offset[0], py + offset[1], 0]));
+  boss.performAnimation(new Common.core.Animation(dash.anim));
+  boss.setPositionToFace(player.getLocation());
+}
+
+/**
+ * The dash without cracks: an attack falls due with the player out of reach and he dashes to the
+ * far side of them from where he stood, to slash the next tick (captured: 6 such).
+ */
+function catchUp(fight) {
+  const { session, player, boss } = fight;
+  const playerTile = Common.siteTile(session.area, player.getLocation());
+  const [bx, by] = Common.siteTile(session.area, boss.getLocation());
+  const from = ["W", "E", "N", "S"].indexOf(sideOf([bx - playerTile[0], by - playerTile[1]]));
+  if (from < 0) return false;
+  const offset = landing(fight, OPPOSITE[from], playerTile)?.offset;
+  if (!offset) return false;
+  boss.getMovementQueue().reset();
+  glide(fight, playerTile, offset);
+  return true;
+}
+
+function dart(fight, side, index, cracked) {
   const { dash } = Common.data;
   const { session, player, boss } = fight;
   const playerTile = Common.siteTile(session.area, player.getLocation());
   const [bx, by] = Common.siteTile(session.area, boss.getLocation());
   const start = [bx - playerTile[0], by - playerTile[1]];
-  const offset = landing(fight, side, playerTile);
-  if (offset) {
-    const destination = session.tile([playerTile[0] + offset[0], playerTile[1] + offset[1], 0]);
-    boss.exactMove(destination);
+  const landed = landing(fight, side, playerTile);
+  const offset = landed?.offset;
+  glide(fight, playerTile, offset);
+  // Live plays 7154 on the player's tile only when he crosses to another side (silent in place and in the catch-up dash).
+  if (offset && sideOf(start) !== sideOf(offset)) Common.areaSound(player, dash.sound, player.getLocation());
+  let spots;
+  if (offset && sideOf(start) === sideOf(offset)) spots = index === 0 ? [[...STEP[landed.side], 0]] : [];
+  else {
+    spots = crackTrail(start, offset ?? start);
+    if (index > 0) {
+      const open = (dx, dy) => !cracked.has(`${playerTile[0] + dx},${playerTile[1] + dy}`);
+      spots = spots.concat(extraCracks(start, offset ?? start, Common.pick(EXTRAS[index - 1]), open));
+    }
   }
-  boss.performAnimation(new Common.core.Animation(dash.anim));
-  boss.setPositionToFace(player.getLocation());
-  Common.areaSound(player, dash.sound, boss.getLocation());
-  const cracks = (index < 2 ? crackTrail(start, offset ?? start, index === 0) : scatter())
+  const cracks = spots
     .map(([dx, dy, delay]) => ({ x: playerTile[0] + dx, y: playerTile[1] + dy, delay }))
-    .filter(({ x, y }) => Barrier.inArena(x, y));
+    .filter(({ x, y }) => Barrier.inArena(x, y) && !cracked.has(`${x},${y}`));
+  for (const { x, y } of cracks) cracked.add(`${x},${y}`);
   for (const crack of cracks) {
     player.getPacketSender().sendGraphic(Common.graphic(dash.warningSpot, { delay: crack.delay }), session.tile([crack.x, crack.y, 0]));
   }
   fight.at(dash.eruptTicks, () => erupt(fight, cracks));
+  return landed?.side ?? side;
 }
 
-/** Straight across: each of the 5 rows' sideways offset and delay (client cycles), from his start side. */
-const STRAIGHT_LATERAL = [1, -1, 0, 1, -1];
-const STRAIGHT_DELAYS = [3, 3, 6, 9, 12];
-/** Round a corner: the crack outside his start, then the landing column's 3 tiles. */
-const TURN_DELAYS = [3, 6, 6, 9];
 const SIZE = 2;
-/** The third dart: 2 or 3 random tiles of the 5x5 round the player, never their own tile, at 6 cycles. */
-const SCATTER_TILES = [2, 3];
-const SCATTER_DELAY = 6;
-const SCATTER_REACH = 2;
+
+/** The tile beside the player on each side, in `dash.sides` order. */
+const STEP = [[-1, 0], [1, 0], [0, 1], [0, -1]];
 
 /**
- * A dash's third dart cracks random spots instead of a trail (Wiki, Vardorvis/Strategies: "the
- * third fills random spots in a 5x5 AoE centred on the player"), as [dx, dy, delay] from the
- * player's tile. Captured: rsprox 3285 [18805] 2,-1 and 1,0, and 1156 [27496] (the player had
- * stepped) three tiles, all at 6, neither cracking the player's tile (Wiki: the crack under the player
- * "will only appear for the first dart"). Two other still third darts (3285 [18326], 1156 [27841]) follow
- * the trail; the Wiki decides.
+ * The side of the player his south-west tile (from the player's) puts him on: north or south when
+ * he is wholly there, else west or east, else "O" (over the player). On a diagonal north and south
+ * win (captured: he darts from north-east or north-west to the east as from the north).
  */
-function scatter() {
-  const around = [];
-  for (let dx = -SCATTER_REACH; dx <= SCATTER_REACH; dx++) {
-    for (let dy = -SCATTER_REACH; dy <= SCATTER_REACH; dy++) if (dx || dy) around.push([dx, dy]);
-  }
-  return Common.shuffle(around).slice(0, Common.randomInt(...SCATTER_TILES)).map(([dx, dy]) => [dx, dy, SCATTER_DELAY]);
+function sideOf([x, y]) {
+  if (y >= 1) return "N";
+  if (y <= -SIZE) return "S";
+  if (x <= -SIZE) return "W";
+  return x >= 1 ? "E" : "O";
 }
 
 /**
- * The cracks one dart leaves, as [dx, dy, delay] from the player's tile, given his south-west
- * tile before (`start`) and after (`land`) the dart, both from the player's tile. Fitted to every
- * dart of rsprox 1156 and 3285 (scripts/rsprox-vardorvis.mjs --check), along the axis he travels
- * most (north-south on a tie):
- * - Straight across (both his spots in line with the player): 5 rows through the player from his
- *   start side, sideways +1, -1, 0, +1, -1 (east or north is +), at delays 3, 3, 6, 9, 12. The
- *   player's own tile comes only with a dash's first dart (Wiki: the crack under the player "will
- *   only appear for the first dart").
- * - Round a corner (either spot beside the player's line): one crack just outside his start, on
- *   its back row, at 3; then the player's own line, the 3 rows from theirs to the landing's front,
- *   at 6, 6 and 9 (all 6 such darts captured: from the east to the north or south).
- * Tiles off the arena floor are left out by the caller.
+ * The cracks of one dart, by the side he starts on and the side he lands on, as [dx, dy, delay]
+ * from the player's tile: the same pair always cracked the same tiles (the Wiki: "The layout of the
+ * cracks are always consistent"). Fitted to the first and second darts of a live recording of the
+ * safespots and dash patterns and of rsprox 1156, 3285 and 1703. S>E, W>N, W>S and O>N, O>E were
+ * seen only in part or once; what is missing from them is mirrored from their counterpart.
  */
-function crackTrail(start, land, first) {
-  const vertical = Math.abs(land[1] - start[1]) >= Math.abs(land[0] - start[0]);
-  const a = vertical ? 1 : 0;
-  const b = 1 - a;
-  const dir = Math.sign(land[a] - start[a]) || 1;
-  const inLine = (spot) => spot[b] <= 0 && spot[b] + SIZE - 1 >= 0;
-  const tile = (along, lateral, delay) => (vertical ? [lateral, along, delay] : [along, lateral, delay]);
-  if (inLine(start) && inLine(land)) {
-    const out = [];
-    for (let t = 0; t < STRAIGHT_LATERAL.length; t++) {
-      if (t === 2 && !first) continue;
-      out.push(tile((t - 2) * dir, STRAIGHT_LATERAL[t], STRAIGHT_DELAYS[t]));
-    }
-    return out;
-  }
-  const away = land[b] < start[b];
-  const back = dir > 0 ? start[a] : start[a] + SIZE - 1;
-  const front = dir > 0 ? land[a] + SIZE - 1 : land[a];
-  return [
-    tile(back, away ? start[b] + SIZE : start[b] - 1, TURN_DELAYS[0]),
-    tile(front - 2 * dir, 0, TURN_DELAYS[1]),
-    tile(front - dir, 0, TURN_DELAYS[2]),
-    tile(front, 0, TURN_DELAYS[3]),
-  ];
+const TRAILS = {
+  // Straight across: 5 rows from his side, sideways +1, -1, 0, +1, -1.
+  "N>S": [[1, 2, 3], [-1, 1, 3], [0, 0, 6], [1, -1, 9], [-1, -2, 12]],
+  "S>N": [[1, -2, 3], [-1, -1, 3], [0, 0, 6], [1, 1, 9], [-1, 2, 12]],
+  "W>E": [[-2, 1, 3], [-1, -1, 3], [0, 0, 6], [1, 1, 9], [2, -1, 12]],
+  "E>W": [[2, 1, 3], [1, -1, 3], [0, 0, 6], [-1, 1, 9], [-2, -1, 12]],
+  // Round a corner: one crack outside his start, then a column of 3.
+  "E>S": [[3, 1, 3], [0, 0, 6], [0, -1, 6], [0, -2, 9]],
+  "E>N": [[3, -1, 3], [0, 0, 6], [0, 1, 6], [0, 2, 9]],
+  "N>W": [[2, 2, 3], [-1, 1, 6], [-1, 0, 6], [-1, -1, 9]],
+  "S>W": [[2, -2, 3], [-1, -1, 6], [-1, 0, 6], [-1, 1, 9]],
+  // The other corners slant instead.
+  "N>E": [[0, 2, 3], [-1, 1, 3], [1, 0, 6], [3, -1, 12]],
+  "S>E": [[0, -2, 3], [-1, -1, 3], [1, 0, 6], [3, 1, 12]],
+  "W>S": [[-2, 0, 3], [-1, 1, 3], [0, -1, 6], [2, -2, 12]],
+  "W>N": [[-2, 0, 3], [-1, -1, 3], [0, 1, 6], [2, 2, 12]],
+  // From over the player.
+  "O>S": [[1, 1, 3], [0, -1, 6], [1, -2, 9]],
+  "O>N": [[1, -1, 3], [0, 1, 6], [1, 2, 9]],
+  "O>W": [[0, -1, 3], [1, 1, 3], [-1, 0, 6], [-2, 1, 9]],
+  "O>E": [[0, -1, 3], [-1, 1, 3], [1, 0, 6], [2, 1, 9]],
+};
+
+/** The trail of a dart from his south-west tile `start` to `land`, both from the player's tile. */
+function crackTrail(start, land) {
+  return TRAILS[`${sideOf(start)}>${sideOf(land)}`] ?? [];
+}
+
+/** Straight trails: the axis they run along (0 east-west, 1 north-south). */
+const STRAIGHT = { "N>S": 1, "S>N": 1, "W>E": 0, "E>W": 0 };
+/** Extra cracks of a later straight dart, one picked from the list: the second dart's, the third's. */
+const EXTRAS = [[0, 0, 1], [0, 0, 1, 1, 1, 1, 1, 2, 3]];
+const ACROSS = [-2, -1, 0, 1, 2];
+
+/**
+ * The cracks a later straight dart adds to its trail (captured: about a third of second darts have
+ * one, most third darts one, up to three): in the three middle rows, up to two tiles off the middle
+ * line, at that row's delay. `open` says which tiles are still uncracked.
+ */
+function extraCracks(start, land, count, open = () => true) {
+  const along = STRAIGHT[`${sideOf(start)}>${sideOf(land)}`];
+  if (along === undefined || count === 0) return [];
+  const trail = crackTrail(start, land);
+  const tiles = trail
+    .filter((tile) => Math.abs(tile[along]) <= 1)
+    .flatMap((row) => ACROSS.map((across) => (along === 1 ? [across, row[1], row[2]] : [row[0], across, row[2]])))
+    .filter(([x, y]) => !trail.some((tile) => tile[0] === x && tile[1] === y) && open(x, y));
+  return Common.shuffle(tiles).slice(0, count);
 }
 
 function erupt(fight, cracks) {
+  if (cracks.length === 0) return;
   const { dash } = Common.data;
   const { session, player } = fight;
   if (session.ended) return;
@@ -172,10 +223,8 @@ function erupt(fight, cracks) {
     player.getPacketSender().sendGraphic(Common.graphic(dash.eruptSpot, { delay: crack.delay }), session.tile([crack.x, crack.y, 0]));
   }
   Common.sound(player, dash.eruptSound);
-  if (cracks.length > 0) {
-    const { id, delay } = dash.eruptAreaSound;
-    Common.areaSound(player, id, session.tile([cracks[0].x, cracks[0].y, 0]), delay);
-  }
+  const { id, delay } = dash.eruptAreaSound;
+  Common.areaSound(player, id, session.tile([cracks[0].x, cracks[0].y, 0]), delay);
   if (!fight.alive() || player.getHitpoints() <= 0) return;
   const [px, py] = Common.siteTile(session.area, player.getLocation());
   if (!cracks.some(({ x, y }) => x === px && y === py)) return;
@@ -184,4 +233,4 @@ function erupt(fight, cracks) {
   Common.lifesteal(fight.boss, dealt);
 }
 
-module.exports = { start, crackTrail, scatter };
+module.exports = { start, catchUp, crackTrail, extraCracks };

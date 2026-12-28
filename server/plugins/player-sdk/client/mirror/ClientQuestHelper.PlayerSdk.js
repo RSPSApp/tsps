@@ -46,6 +46,9 @@ function accept(state, payload, tick = 0) {
   qh.received += 1;
   if (data.type === "catalog") qh.catalog = { ...data, tick };
   else if (data.type === "result") {
+    // How far every quest is (a few hundred rows) is the newest reply's: the older ones keep the rest.
+    const last = qh.results.at(-1);
+    if (last?.questProgress) { const { questProgress, ...rest } = last; qh.results[qh.results.length - 1] = rest; }
     qh.results.push({ ...data, tick });
     while (qh.results.length > MAX_RESULTS) qh.results.shift();
     qh.error = null;

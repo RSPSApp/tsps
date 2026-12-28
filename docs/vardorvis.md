@@ -8,6 +8,7 @@ Captures:
 - 3344 (rev 235): about 73 normal and 33 awakened kills, most too quick for his specials.
 - 1156 (rev 237, Leagues VI): 21 normal kills, an awakened death and an awakened kill, with the Combat Achievement failure lines and precise timing.
 - 1703 (rev 226, a normal world): the quest's fight (12224, `DesertTreasureII.Quest.js`), 213 ticks of unboosted damage. Its specials follow the same clock and show the dash cadence best.
+- Main-game recordings of our own (not public: they carry account details): safe spots, dart trails, pathing and sounds. Cited below as "a live recording" or "a main-game recording".
 - 1754: the Executioner's axe head's inspect text. 1827 and 3168: the vault statue's post-quest text.
 
 3285 and 3344 were recorded on Grid Master event worlds and 1156 on Leagues, where the player's damage is boosted, so those kills are short. The boss's own packets look like the main game's, but treat the frequencies below with that in mind.
@@ -69,6 +70,26 @@ The 13x13 arena's edge (1123 to 1135, 3412 to 3424, 48 tiles) rises from the sou
 - Sounds 7088 and 3906.
 - A tick after the kill's rocks open, every tile becomes `invisible_type8_nonblocking` with the matching fall spotanim (2513 to 2515) and sound 7155.
 
+### The pillars
+
+Eight solid pillars stand on the floor's outer ring, two a side: 1124,3416 and 1124,3420, 1127,3413 and 1131,3413, 1127,3423 and 1131,3423, 1134,3416 and 1134,3420 (map collision). His darts never land on one and never crack one: none of the captured darts does, and where the usual landing would overlap one he takes another spot (1156 [26729]).
+
+### Music
+
+"Strangled" (764) as the player is moved in, "Blood Rush" (761) from the first hit to land on him, and 764 again with the kill, ahead of any task's jingle (3285, 3344, 1156; the quest's fight starts 761 too, 1703 t3542). Leaving by the rocks plays 764 (ours). On Single or Shuffle the player's own song goes on, as it does in the other fights here; every captured fight is in Area mode.
+
+### The quest's thresholds
+
+Desert Treasure II's Vardorvis (500 hitpoints) meets the dart, axe and special thresholds at the same share of his hitpoints as the normal boss (700): one dart above about 71%, heads and the strangle below about 81% (rsprox 1703: single darts at 89% and 75%, two at 67%; two axes a set from 94%; first head at 73%).
+
+### Sounds
+
+His area sounds of the dash and eruption (7154, 7109) carry 10 tiles, his hurt sound (7139) 9 (1156, 1703, 3285, 3344). The hurt sound plays where he stands when he takes damage, once a tick; live plays it on about four in five such ticks, so the exact trigger is an **estimate**.
+
+### Chasing
+
+He routefinds (`combat:smart-pathing`; Wiki, Vardorvis/Strategies), walking 1 tile a tick or running 2 by distance. The fight re-takes its target each tick: the engine drops an NPC's target on the tick it is placed, as after every dash, and he stood where he landed until hit. Live goes straight towards the player and does not line up his south-west tile with them: on captured chase steps (3285, 1156, 1703 and a live recording) the route finder takes 140 of 145, the naive chase 111.
+
 ### Swinging axes
 
 How many Large Tendrils (12225) rise (Wiki):
@@ -76,17 +97,17 @@ How many Large Tendrils (12225) rise (Wiki):
 | Hitpoints | Normal | Awakened |
 | --- | --- | --- |
 | Above 690 (awakened: 1,380) | 1 | 2 |
-| From 231 (awakened: 462) | 2, sometimes 3 | 3, sometimes 4 |
+| From 231 (awakened: 1,000) | 2, sometimes 3 | 3 |
 | Below that | 3 | 4 |
 
-The chance of the extra axe is 0.6, from the captured sets.
+The chance of the extra axe is 0.6, from the captured sets. Awakened, the Wiki's 462 is not what is captured (1156, 3285, 3344): all 8 sets from 738 to 1,268 hitpoints had three tendrils, and 22 of 23 at 966 or less had four, the other being that one at 738. No set above 1,380 is captured. The 1,000 is an **estimate**.
 
 - They rise on the arena's eight edge quadrants (3x3, south-west tiles in the data), facing the centre, with anim 10364 and sound 7078. A tick later they wind up (10365).
 - Three ticks after rising they go, and each throws its axe:
   - The axe (12227, 3x3, anim 10366) appears two tiles in from its tendril.
   - An axe stub (12229, 10336) plays on the tendril's spot for a tick.
-  - The axe moves 2, 2, 2 and 1 tiles a tick (glides, `exact_move`) and is gone the tick after its last step.
-- **When an axe hits** (fitted to every captured cut): each tick, before it moves, an axe cuts whoever stands under its 3x3, once per axe. Up to 35 (96 awakened, Wiki), half through Protect from Melee. Awakened, the throw also cuts whoever stands on the tendril's own quadrant, without bleed (Wiki).
+  - On that tick it stays on its tile and only glides one tile on the client; then it moves 2, 2, 2 and 1 tiles a tick (`exact_move`) and is gone the tick after its last step (1125, 1127, 1129, 1131, 1132 from the west).
+- **When an axe hits** (fitted to a main-game recording of safe-spot tests and to 3285 and 1156): the cut's tile runs behind the drawn axe. On the tick it is thrown it is 1 tile out from its tendril's spot, then 2, 4, 6, 8 and 9 (from the west: x 1124, 1125, 1127, 1129, 1131, 1132, each 3x3). It reads the player's tile before they move that tick, once per axe. So the tendril's own spot and the edge in front of it are not safe, and stepping off on the throw tick is too late. Up to 35 (96 awakened, Wiki), half through Protect from Melee. Awakened, each tendril also cuts whoever stands on its axe's first tile (one in from its spot) as it rises, without bleed (Wiki; 1156, one cut there beside a slanting tendril's spot).
 - **The bleed** is the shared one (`docs/bleed.md`) at 3 a hit (5 awakened, 2 in Desert Treasure II's fight: Wiki, rsprox 1703), its damage counted against the fight. A cut while it runs starts nothing new (rsprox 1156, 3285). Every cut plays sound 7083, after the bleed's own 7081 when it starts one (rsprox 3285, 1703, 1156). It carries on after leaving the arena (Wiki), and his death and the bleed cures end it.
 
 ### The head gaze
@@ -106,12 +127,20 @@ In place of an attack he darts, one dart a tick: one above 500 hitpoints, two ab
 
 He darts at any hitpoints, not only below 570: 1703 darts at tick 31 with 89% of his hitpoints. It comes at the first attack slot 30 ticks into the fight, then 30 ticks after the last dash started (1703: 31, 62, 93, 125, 157, 189; every 1156 normal kill darts at 31, or 36 when a strangle holds slot 31). Awakened it is 25 (1156: 26, 52, 77).
 
-- Each dart lands him beside the player, on the opposite side each time, gliding there with his dash (10341) and area sound 7154. The first lands north or south of the player: across from him when he stands north or south, either from east or west (22 of the 25 first darts in 1156 and 3285).
-- Each dart cracks a fixed trail (warning spotanim 2510; Wiki: "The layout of the cracks are always consistent"), fitted to every dart of 1156 and 3285 (`node scripts/rsprox-vardorvis.mjs <transcript> --check`), along the axis he travels most (north-south on a tie):
-  - Straight across (his start and landing both in line with the player): 5 rows through the player from his start side, sideways +1, -1, 0, +1, -1 (east or north +), at delays 3, 3, 6, 9, 12 cycles. The player's own tile only on a dash's first dart.
-  - Round a corner (from the east or west to the north or south): one crack just outside his start, on its back row, at 3; then the player's line, the 3 rows from theirs to his landing's front, at 6, 6 and 9.
-  - A dash's third dart (below 130 hitpoints, 260 awakened) cracks random spots instead: 2 or 3 tiles of the 5x5 round the player, never the player's own tile (Wiki: the crack under them "will only appear for the first dart"), at 6 (Wiki: "the third fills random spots in a 5x5 AoE centred on the player"; 3285 [18805] 2,-1 and 1,0, all at 6). Two other still third darts (3285 [18326], 1156 [27841]) follow the trail; the Wiki decides.
-  - Of the 44 captured darts from and to the spots the fight uses, 26 match exactly and 2 more lose only tiles off the arena floor. Most of the rest are later darts with one extra crack (8 of 22, on varying tiles), which isn't modelled. Darts from further off or a corner (the player ran) draw a longer trail from his start, also not modelled.
+- Each dart lands him beside the player, on the opposite side where the floor allows, gliding there with his dash (10341). A dart that changes sides plays area sound 7154 on the player's tile; a dart in place and the catch-up dash are silent (1703 t3748, 1156 t27305, t27774). The first lands north or south of the player: across from him when he stands north or south, either from east or west (22 of the 25 first darts in 1156 and 3285).
+- Each dart cracks a fixed trail (warning spotanim 2510; Wiki: "The layout of the cracks are always consistent"). The tiles, from the player's tile, depend only on the side he starts on and the side he lands on (`TRAILS` in Dash.Vardorvis.js; a live recording of the safespots and dash patterns, 1156, 3285 and 1703). North and south win over east and west: from the north-east to the east he cracks as from the north. `node scripts/rsprox-vardorvis.mjs <transcript> --check` scores a transcript.
+  - Straight across: 5 rows through the player from his start side, sideways +1, -1, 0, +1, -1 (east or north +), at delays 3, 3, 6, 9, 12 cycles.
+  - From the east to the north or south, and from the north or south to the west: one crack just outside his start at 3, then a column of 3 at 6, 6 and 9.
+  - The other corners slant. S>E, W>N, W>S, O>N and O>E (O: over the player) were seen only in part or once; the rest of each is mirrored from its counterpart. **Estimate.**
+  - A later dart does not crack a tile an earlier dart of the dash cracked, which is why the crack under the player mostly comes with the first dart only.
+  - Later straight darts add cracks in the three middle rows, up to two tiles off the middle line, at that row's delay: one on about a third of second darts, usually one (up to three) on a third dart. Counts and tiles are an **estimate**.
+  - 49 of 51 captured first darts match exactly.
+  - A third dart (below 130 hitpoints, 260 awakened) follows the same rules, not random spots as the Wiki has it: all 9 captured ones hold every uncracked tile of their trail.
+  - Left out: from far off (the player ran) live sometimes draws a 7-row trail; 5 rows here.
+- **The special does not wait for reach**: at its slot he darts wherever the player is.
+- **Catching up**: when a slash falls due with the player more than a tile off, he sometimes dashes across to them without cracks and slashes the next tick; other times he runs over. 6 of 22 captured did; what decides is not known, so the chance (0.27) is an **estimate**.
+- **Which side**: the wanted one, else one of the two beside it (picked at random, only that one), else the opposite one; the next dart wants the far side from where this one landed. He never lands on a pillar.
+- **Not crossing**: when the side he lands on is the one he is already on (the walls and pillars leave nothing else, as at an edge between two pillars), the first dart leaves one crack on the tile beside the player towards him, at delay 0, and the later darts none (captured in the main game at all four edges, 8 dashes). An edge tile with a free side along it still gets a normal trail.
 - Three ticks later those tiles erupt (2512, sound 7145, area sound 7109 at delay 30). A player on one takes up to 25 (40 awakened, Wiki) and he heals half.
 - He slashes the tick after his last dart.
 

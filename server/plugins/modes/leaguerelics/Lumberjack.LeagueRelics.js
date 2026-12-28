@@ -3,7 +3,7 @@
  * Echoes' tier 1 relic: the Echo axe (a crystal axe with no requirement, in Woodcutting's own
  * table), a failed chop's second 50% chance, logs straight to the bank, the axe's toggles (logs
  * burnt for their Firemaking XP, the default, or fletched into arrow shafts for the Fletching XP,
- * whatever the level), and fires that never fail to light.
+ * whatever the level; a bruma root into kindling), and fires that never fail to light.
  */
 const Common = require("./Common.LeagueRelics");
 const EchoTool = require("./EchoTool.LeagueRelics");
@@ -78,6 +78,11 @@ function room(request) {
   if (Common.bankHasRoom(player, itemId)) request.room = true;
 }
 
+/** At the Wintertodt the axe fletches roots into kindling (Wiki, Echo axe). Burning leaves them roots, as the infernal axe does. */
+function fletchRoot(root) {
+  if (withTool(root.player) && EchoTool.mode(root.player, effect) === "fletch") root.fletched = true;
+}
+
 function lights(request) {
   if (active(request.player)) request.success = true;
 }
@@ -90,5 +95,6 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("woodcutting:attempt", secondChance);
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);
+  api.onCustomEvent("wintertodt:root-chopped", fletchRoot);
   api.onCustomEvent("firemaking:light-roll", lights);
 };

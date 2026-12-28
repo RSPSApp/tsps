@@ -480,10 +480,12 @@ const TELEPORT_TILES = 20;
 /**
  * `onDeath` checked: a list of "regear" (the row's `setup` again), "restore" (the loadout the bot logged in with, at full health), "return" (back to the row's location), "stop" (the bot leaves the
  * run; last) and `{ restock: <an account setup> }` (top up through sdk.plan.setup, e.g. `{ restock: { ensure: [...] } }`).
- * A single entry may be given bare. Nothing given: undefined, and a death changes nothing.
+ * A single entry may be given bare. Nothing given: undefined, and the script's default plan says. `false` is
+ * nothing at all, whatever that default says: a raid's dead wait where the game puts them and are back for the next room.
  */
 function normalizeOnDeath(given, where) {
-  if (given === undefined || given === null || given === false) return undefined;
+  if (given === undefined || given === null) return undefined;
+  if (given === false) return false;
   const list = Array.isArray(given) ? given : [given];
   if (!list.length || list.length > 8) fail(`${where}: onDeath is 1-8 actions (${ON_DEATH.join(", ")})`);
   const out = list.map((entry) => {
@@ -606,7 +608,7 @@ function normalizeLeaf(row, where, known, declared) {
       minutes = Number(row.minutes);
       if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_MINUTES) fail(`${where}: minutes must be more than 0 and at most ${MAX_MINUTES}`);
     }
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(onOutOfFood ? { onOutOfFood } : {}), ...flags, ...(retry ? { retry } : {}) };
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath !== undefined ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(onOutOfFood ? { onOutOfFood } : {}), ...flags, ...(retry ? { retry } : {}) };
   }
   // `minutes` is a player row's: new bots stay for the plan's run, so a bot row that names one is refused, not silently ignored.
   if (row.minutes != null) fail(`${where}: minutes is for a row of players (players: [names]); bots stay for the run`);
@@ -626,7 +628,7 @@ function normalizeLeaf(row, where, known, declared) {
   if (location) out.location = location;
   if (row.setup) out.setup = row.setup;
   const onDeath = normalizeOnDeath(row.onDeath, where);
-  if (onDeath) out.onDeath = onDeath;
+  if (onDeath !== undefined) out.onDeath = onDeath;
   const onKill = normalizeOnKill(row.onKill, where);
   if (onKill) out.onKill = onKill;
   const onOutOfFood = normalizeOnOutOfFood(row.onOutOfFood, where);
@@ -697,7 +699,7 @@ function normalize(given, known = {}) {
     id, name, description: String(given.description ?? "").slice(0, 200), ...(given.category ? { category: given.category } : {}), ...(variables ? { variables } : {}),
     ...(given.auto === true ? { auto: true } : {}),
     ...(trigger ? { trigger } : {}),
-    ...(onDeath ? { onDeath } : {}),
+    ...(onDeath !== undefined ? { onDeath } : {}),
     ...(onKill ? { onKill } : {}),
     ...(onOutOfFood ? { onOutOfFood } : {}),
     ...flags,

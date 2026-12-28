@@ -348,10 +348,11 @@ test("house entry does not leave the servant on an enclosed garden tile", (t) =>
 });
 
 /** A house whose owner stands in the parlour, with the servant numbered `which`, and a guest at the entrance. */
-function visit(t, which, { greet = false, entrance = true } = {}) {
+function visit(t, which, { greet = false, entrance = true, edit = () => {} } = {}) {
   const owner = player(t), save = servantSave();
   save.doorMode = 1;
   save.servant = { id: Servants.SERVANTS[which].id, pay: 16, greet };
+  edit(save);
   owner.setAttribute("construction:house", save);
   t.after(() => House.releaseHouse(owner, true));
   t.mock.method(House, "saveHouse", () => {});
@@ -440,6 +441,27 @@ test("a servant told to greet guests walks up to one, and Rick leads them to the
   while (f.npc.getLocation().getDistance(f.post) > 1 && f.now() < led + 20) f.tick();
   assert.equal(f.now() - led, 6, "back at his post");
   assert.equal(f.npc.isScriptedMovement(), false);
+});
+
+test("a guest led to an owner beside a wall is set down on the owner's side of it", (t) => {
+  const f = visit(t, 0, { edit: (save) => { save.rooms[1][5][5] = { roomKey: "PARLOUR", rotation: 0, furniture: {} }; } });
+  const corner = f.house.roomCorner({ x: 4, y: 5, plane: 1 });
+  const beside = Array.from({ length: 8 }, (_, dy) => new core.Location(corner.getX() + 7, corner.getY() + dy, corner.getZ()))
+    .find((at) => {
+      const east = at.transform(1, 0);
+      return canStepFrom(f.house, at) && inBuiltRoom(f.house, east) && canStepFrom(f.house, east) && !core.RegionManager.canMovestart(at, east, 1, 1, f.house);
+    });
+  assert.ok(beside, "a tile with a wall to the east and an open tile behind it");
+  f.owner.moveTo(beside);
+  f.owner.setNeedsPlacement(false);
+  f.talk();
+  f.next();
+  f.choose(1);
+  f.next();
+  for (let i = 0; i < 6; i++) f.tick();
+  const led = f.guest.getLocation();
+  assert.equal(led.getDistance(f.owner.getLocation()), 1);
+  assert.equal(core.RegionManager.canMovestart(f.owner.getLocation(), led, 1, 1, f.house), true, "no wall between them");
 });
 
 test("a servant with no order to greet waits to be spoken to; an item used on it, or a guest's own way, is only a talk", (t) => {

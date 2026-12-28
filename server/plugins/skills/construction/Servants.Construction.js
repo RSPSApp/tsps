@@ -992,12 +992,17 @@ function showOut(guest, runtime) {
     { run: () => { if (guest.getPrivateArea() === runtime.house) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save)); } },
     { fade: "in" }, { wait: 2 }]);
 }
-/** An open tile beside the owner to set a guest down on; none beside an owner in a combat ring, which has its own way in. */
+/**
+ * An open tile beside the owner to set a guest down on, with no wall between: one a step away, or else one in the same room (an owner
+ * on a chair hemmed in by furniture). None beside an owner in a combat ring, which has its own way in.
+ */
 function besideOwner(house) {
   if (require("./CombatRings.Construction").inRing(house.owner)) return undefined;
   const at = house.owner.getLocation();
-  return LOAD_STEPS.map(([dx, dy]) => new Location(at.getX() + dx, at.getY() + dy, at.getZ()))
-    .find((tile) => inBuiltRoom(house, tile) && canStepFrom(tile, house));
+  const roomOf = (tile) => { const { x, y } = house.getRoomPositionAt(tile) ?? {}; return `${x},${y}`; };
+  const tiles = LOAD_STEPS.map(([dx, dy]) => new Location(at.getX() + dx, at.getY() + dy, at.getZ()))
+    .filter((tile) => inBuiltRoom(house, tile) && canStepFrom(tile, house));
+  return tiles.find((tile) => RegionManager.canMovestart(at, tile, 1, 1, house)) ?? tiles.find((tile) => roomOf(tile) === roomOf(at));
 }
 /** 911210 ticks 34-44: the guest and Rick are beside the owner two ticks after the screen goes black; Rick bows, and is back at his post six ticks on. */
 function leadToOwner(guest, runtime) {

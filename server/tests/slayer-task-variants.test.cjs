@@ -8,7 +8,7 @@
 // - Wiki, Slayer task/Hellhounds: the skeleton hellhounds of In Search of the Myreque, Vet'ion and Calvar'ion count;
 //   the Nightmare Zone's, which has the same name, and revenant hellhounds don't.
 // - Wiki, Revenants: the Wilderness weapons' task rate "is not applied if the player is assigned ghosts".
-// - Wiki, Slayer task/Araxytes: the Dreadborn Araxyte counts. A superior gives ten times its hitpoints.
+// - Wiki, Slayer task/Araxytes: the Dreadborn Araxyte counts.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -35,7 +35,8 @@ const COUNTED = {
   Hellhounds: [5054, 6613, 6614, 12107, 12108],
   Araxytes: [13680],
 };
-const DREADBORN_ARAXYTE = 13680;
+/** The Slayer experience of the monsters whose own is not their hitpoints (docs/slayer.md, Kills). */
+const RECORDED_XP = require("../plugins/skills/slayer/slayer-recorded-xp.json").npcs;
 
 let core, api;
 const deaths = [], placed = [];
@@ -55,7 +56,8 @@ after(() => PM.emitServerShutdown({}));
 
 const taskId = (name) => [...Data.get().taskById.values()].find((task) => task.displayName === name).id;
 const varp = (player, name) => player.getPacketSender().getVarp(CacheDefinitions.getVarpId(name));
-const slayerXp = (player) => player.getSkillManager().getExperience(core.Skill.SLAYER);
+/** The stored total, with its tenths; getExperience gives whole experience. */
+const slayerXp = (player) => player.getSkillManager().getSkills().getExperiences()[core.Skill.SLAYER.getIndex()];
 
 function fighter(t) {
   const transport = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -107,15 +109,15 @@ function kill(player, task, id) {
   assert.ok(died(), `${id} died`);
   // A sea mogre leaves a body to harvest where it died.
   if (npc.isRegistered()) api.removeNpc(npc);
-  return { id, kills: 50 - varp(player, "slayer_count"), xp: slayerXp(player) - xp };
+  return { id, kills: 50 - varp(player, "slayer_count"), xp: Math.round((slayerXp(player) - xp) * 10) / 10 };
 }
 
 for (const [task, ids] of Object.entries(COUNTED)) {
   test(`${task}: every variant takes one off the task and gives its Slayer experience`, (t) => {
     const player = fighter(t);
     const expected = ids.map((id) => {
-      const hitpoints = core.NpcDefinition.forId(id).getHitpoints();
-      return { id, kills: 1, xp: id === DREADBORN_ARAXYTE ? hitpoints * 10 : hitpoints };
+      const definition = core.NpcDefinition.forId(id);
+      return { id, kills: 1, xp: RECORDED_XP[id]?.xp ?? definition.getSlayerXp() ?? definition.getHitpoints() };
     });
     assert.deepEqual(ids.map((id) => kill(player, task, id)), expected);
   });

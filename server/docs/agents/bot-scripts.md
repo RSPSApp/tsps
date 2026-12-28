@@ -549,7 +549,7 @@ rather than copies, and a script that needs more than an account has says so (it
 ### Boss scripts
 
 `boss_fighter` (`BossFighter.script.js`, helpers in `boss-fighter/`) is one script for bosses. A trip is: walk to the lair, go in,
-fight, loot, leave when supplies run low, restock at a bank, go back. It packs again what the player carried when it started, so it
+fight, loot, leave when supplies run low, restock at a bank, go back. It packs again what the player carried when it started (started again part way through a trip, or after its kills, with the same food: that trip's fuller list), so it
 runs on your own player with your own gear; a new bot's kit and bank come from `plans/default/default-boss_fighter.json`.
 
 - **What the boss does comes from `sdk.data`, never from the script's files**, so a change to the content reaches the bot.

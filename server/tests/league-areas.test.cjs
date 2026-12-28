@@ -1980,7 +1980,8 @@ test("Waystones spawn only in Demonic Pacts and their second Channel option view
   for (const [area, name, viewed] of [["asgarnia", "Asgarnia", 3], ["fremennik", "Fremennik", 8], ["desert", "Kharidian Desert", 6], ["wilderness", "Wilderness", 11], ["kourend", "Great Kourend", 20]]) {
     assert.equal(options[`Channel (${name})`]({ player, object: stone(area) }), true, name);
     assert.equal(player.sent.varbits.get(LAST_VIEWED), viewed, name);
-  }});
+  }
+});
 
 test("the area teleport never lands on a blocked tile: not in a Waystone, not on the map's own walls", (t) => {
   if (core.RegionManager.regions.size === 0) core.RegionManager.init();

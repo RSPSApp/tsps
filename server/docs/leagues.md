@@ -2188,7 +2188,8 @@ Demonic Pacts Waystones and their root decorations are placed from RSProx rev 23
 Varlamore (1098), Karamja (1102), Tirannwn (1105), Kandarin and Morytania (1149).
 Asgarnia, the Fremennik Province, the Kharidian Desert, the Wilderness and Great Kourend
 stand at the Wiki's pins (Waystone (Demonic Pacts League)), which match those five tiles
-exactly; no recording reaches them, so their rotations are ours.Channel opens the Areas map. The region-specific Channel option opens that same map on the
+exactly; no recording reaches them, so their rotations are ours.
+Channel opens the Areas map. The region-specific Channel option opens that same map on the
 stone's area as a fallback. The area teleport remains available from the Leagues panel.
 
 `AreaUnlocks.LeagueMode.js` (units in `leagueareas/`), data `plugins/modes/data/league-areas.json`.

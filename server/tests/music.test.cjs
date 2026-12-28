@@ -2087,6 +2087,40 @@ for (const [name, mode, recorded] of [['Area', 0, '237/01141 t10188, 237/01089 t
   });
 }
 
+test('a volume raised from 0 during a jingle starts its song over, and in the gap after a track sends nothing (rsprox 237/01156 t22851-t22853, 227/00239 t2232-t2234)', async t => {
+  const f = await songFadeSession(t, 'volumegap'), out = f.player.getPacketSender();
+  const tasks = [];
+  t.mock.method(f.core.TaskManager, 'submit', task => tasks.push(task));
+  const [changed] = handlers.get('audio:setting-changed'), emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, 'emitCustomEvent', (event, payload) => event === 'audio:setting-changed' ? changed(payload) : emit(event, payload));
+  const rise = async () => {
+    f.player.applyAudioSettingFromClient(3796, 0);
+    f.player.applyAudioSettingFromClient(3796, 5);
+    return (await f.sent()).map(([id]) => id);
+  };
+  const restarted = async () => { tasks.shift().execute(); return (await f.sent()).map(([id]) => id); };
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  out.sendJingle(87);
+  await f.sent();
+  assert.deepEqual(await rise(), [SILENCE]);
+  assert.deepEqual(await restarted(), [OTHER], 'the song under the jingle');
+  out.sendSong(SILENCE).sendJingle(87);
+  await f.sent();
+  assert.deepEqual(await rise(), [SILENCE]);
+  assert.deepEqual(await restarted(), [OTHER], "and the one that comes back after a plugin's silence");
+  const end = f.session.musicTrackEndsAt;
+  assert.ok(end > 10);
+  assert.deepEqual((await f.songs(end)).map(([id]) => id), [SILENCE]);
+  assert.deepEqual(await rise(), [], 'the next track is due');
+  assert.equal(tasks.length, 0);
+  assert.deepEqual((await f.songs(end + 2)).map(([id]) => id), [OTHER], 'and comes on time');
+  assert.deepEqual(await rise(), [SILENCE]);
+  f.areaTrack = FIGHT;
+  assert.deepEqual((await f.songs(end + 3)).map(([id]) => id), [FIGHT]);
+  assert.deepEqual(await restarted(), [], 'an area entered in between keeps its song');
+});
+
 for (const [name, mode] of [['Area', 0], ['Shuffle', 1]]) {
   test(`${name} mode: after a plugin's silence and jingle the song plays its length from the jingle's end, then the music moves on (rsprox 240/911348 t1502-t1793)`, async t => {
     const f = await songFadeSession(t, `jingleend${name}`), { Music } = f.core;

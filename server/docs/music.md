@@ -243,7 +243,11 @@ When the music volume (varp 168) or the master volume (3796) rises from 0 and th
 track 147 (silence) with zero fades on that tick and the current track with zero fades on the next, so
 the track starts over. It does so in every music mode: Area (rsprox 237/01141 tick 10188), Shuffle
 (236/03925 ticks 220 and 340) and Single (241/900125 tick 2143). With the other volume at 0 it sends
-nothing (241/900125 tick 5288).
+nothing (241/900125 tick 5288). In Area mode the song is the one the client was last sent, as a boss fight or
+a scene sends its own over the area's. In a silence live sends the silence and no song: the wait before
+a Colosseum wave (237/04119 ticks 7939 to 7964, 238/01221 ticks 5667 to 5676, 238/04122 ticks 20 to 55).
+During a jingle the song starts over (237/01156 ticks 22851 to 22853); in the two ticks after a track that
+ended nothing is sent and the next one comes on time (227/00239 ticks 2232 to 2234).
 `restartMusicAfterVolumeRaised` in `Music.plugin.js` does the same from the `audio:setting-changed`
 event that `Player.applyAudioSettingFromClient` announces. Dropping the volume to 0 sends nothing; the
 client keeps the track it was asked for while silent and starts it when volume comes back.

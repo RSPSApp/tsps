@@ -361,3 +361,30 @@ test("a guest talking to the mounted crawling hand hears the owner's name", asyn
   continueDialogue(guest);
   assert.equal(guest.getDialogueManager().getCurrent()?.getText(), `${f.player.getDisplayName()} must be pretty handy to have slayed that!`);
 });
+
+async function clickRemove(f) {
+  const id = drawn(f);
+  const clickType = core.ObjectDefinition.forId(id).getInteractions().indexOf("Remove") + 1;
+  assert.ok(clickType > 0, `Remove on loc ${id}`);
+  await send(f, { type: "object_option", id, x: f.location.x, y: f.location.y, clickType });
+}
+
+test("Remove on a teak display points at the upgrade and the Trophies menu (rsprox 2622 tick 344)", async (t) => {
+  const f = fixture(t);
+  assert.equal(drawn(f), TEAK_DISPLAY);
+  await clickRemove(f);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(),
+    "You could upgrade that display rather than removing it.<br>Alternatively, view the Trophies menu to browse your mounted<br>trophies, and to mount more items.");
+  assert.equal(core.MultiChatboxPrompt.getPending(f.player), null, "no Really-remove prompt");
+  assert.equal(drawn(f), TEAK_DISPLAY, "the display stays");
+});
+
+test("Remove on a gilded display points at the Trophies menu only (rsprox 2622 tick 18)", async (t) => {
+  const f = fixture(t, "HEAD_DISPLAY_GILDED", 56112);
+  assert.equal(drawn(f), 56112);
+  await clickRemove(f);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(),
+    "Rather than removing the display, you could view the Trophies menu<br>to browse your mounted trophies, and to mount more items.");
+  assert.equal(core.MultiChatboxPrompt.getPending(f.player), null, "no Really-remove prompt");
+  assert.equal(drawn(f), 56112, "the display stays");
+});

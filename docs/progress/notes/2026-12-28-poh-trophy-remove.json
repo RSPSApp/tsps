@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/poh-trophy-remove: Remove on a POH trophy display no longer treats it like other furniture. A display that can still be upgraded (teak/mahogany heads, oak/teak fish) opens the mesbox \"You could upgrade that display rather than removing it. Alternatively, view the Trophies menu to browse your mounted trophies, and to mount more items.\"; a top-tier display (gilded heads, mahogany fish, whose locs have no Upgrade op) opens \"Rather than removing the display, you could view the Trophies menu to browse your mounted trophies, and to mount more items.\" (rsprox 2622 ticks 18 and 344). Before, Remove outside building mode did nothing and in building mode asked \"Really remove it?\". Verified by server/tests/construction-trophy-heads.test.cjs (15/15). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Trophies.Construction.js",
+    "server/tests/construction-trophy-heads.test.cjs"
+  ]
+}

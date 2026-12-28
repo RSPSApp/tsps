@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, Skill, TaskManager } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, StatementDialogue, Skill, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const TrophyTalk = require("./TrophyTalk.Construction");
@@ -281,6 +281,21 @@ function talkTo(event) {
   return TrophyTalk.talk(event.player, found, trophy);
 }
 
+// Remove on a display does not remove it (rsprox 2622 ticks 18 and 344): a mesbox points at
+// the Trophies menu instead, and at the upgrade for a display that has one (the top tier's
+// locs have no Upgrade op: gilded heads, mahogany fish).
+const REMOVE_TOP_TIER = "Rather than removing the display, you could view the Trophies menu<br>to browse your mounted trophies, and to mount more items.";
+const REMOVE_UPGRADABLE = "You could upgrade that display rather than removing it.<br>Alternatively, view the Trophies menu to browse your mounted<br>trophies, and to mount more items.";
+
+function removeDisplay(event) {
+  if (event.definition?.getInteractions?.()?.[event.clickType - 1]?.toLowerCase() !== "remove") return;
+  const found = displayAt(event);
+  if (!found) return;
+  event.handled = true;
+  event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, found.display.tier >= 3 ? REMOVE_TOP_TIER : REMOVE_UPGRADABLE)));
+}
+
 function talkToKqHead(player, house) {
   TrophyTalk.talkToKqHead(player, house);
 }
@@ -291,6 +306,7 @@ function attachTrophies(api) {
   const mountedNames = TROPHIES.flatMap(trophy => Object.values(trophy.locs)).map(id => CacheDefinitions.getObject(id)?.name).filter(Boolean);
   const names = new Set(["Teak display", "Mahogany display", "Gilded display", "Oak display", ...mountedNames]);
   for (const name of names) api.onObjectInteraction(name, { Trophies: trophiesOption, "Talk-to": talkTo });
+  api.onBeforeObjectInteraction(removeDisplay);
   api.onInterfaceActionClick(interfaceClick);
   api.onCustomEvent("interface:close", ({ player }) => openFor.delete(player));
 }

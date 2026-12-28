@@ -1202,7 +1202,7 @@ const WITHHELD_TICKS = 20;
 const keeper = { died: new Set(), dead: new Map(), kills: new Map(), fed: new WeakSet(), ranOut: new WeakSet(), tiles: new WeakMap(), escaped: new WeakMap(), withheld: new WeakMap(), publicLoot: new WeakMap(), kits: new WeakMap(), ruled: new Map() };
 
 /** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath`, `onKill` and `onOutOfFood` for every run of that script. */
-const scriptDefault = (script) => (script ? list().find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
+const scriptDefault = (script, plans = list()) => (script ? plans.find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
 const regionKey = (tile) => `${tile.z ?? 0}:${tile.x >> 6}:${tile.y >> 6}`;
 
 /** The map squares (and the squares around them) a real player in the Wilderness is in. */
@@ -1569,7 +1569,10 @@ function retryOf(username) {
 }
 
 /** The value a run gives an on/off option (`BOT_FLAGS`) for its bots on `row`: the row's, else the plan's, else the script's default plan's; off when nothing says so. */
-const rowFlag = (record, row, flag) => (row?.[flag] ?? record[flag] ?? scriptDefault(row?.script)?.[flag]) === true;
+const rowFlag = (record, row, flag) => (row?.[flag] ?? record[flag] ?? scriptDefault(row?.script)?.[flag] ?? shippedFlag(row, flag)) === true;
+
+/** `kitDrops` where the world's own default plan says nothing of it, or was deleted: what the shipped one says. The other options stay off there. */
+const shippedFlag = (row, flag) => (flag === "kitDrops" ? scriptDefault(row?.script, defaults())?.[flag] : undefined);
 
 /** The row a run's bot plays on. */
 function rowOfBot(record, bot) {

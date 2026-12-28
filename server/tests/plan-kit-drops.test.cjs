@@ -233,6 +233,24 @@ for (const [script, params, count] of [["pvp_fighter", {}, 12], ["boss_fighter",
   });
 }
 
+test("a world's own default plan that says nothing of kitDrops, or a deleted one, pays as the shipped one does; false turns it off", (t) => {
+  const id = "default-bounty_hunter";
+  const { kitDrops, source: _shipped, ...older } = structuredClone(Plans.get(id));
+  assert.equal(kitDrops, true);
+  t.after(() => { Plan.save({ ...older, kitDrops }); Plans.remove(id); Plans._state.removed.delete(id); });
+  const pays = (setup) => Object.keys(die(t, deployed(t, setup, {}, { script: "bounty_hunter", params: {} }), human(t))).length > 3;
+  Plan.save(older);
+  assert.equal(Plans.get(id).kitDrops, undefined);
+  assert.equal(pays(), true, "an older copy");
+  Plan.save({ ...older, kitDrops: false });
+  assert.equal(pays(), false, "a copy that says false");
+  Plans.remove(id);
+  Plans._state.removed.add(id);
+  assert.ok(!Plans.list().some((plan) => plan.id === id));
+  assert.equal(pays(KIT), true, "deleted: the row brings the kit");
+  assert.equal(Plans.botFlag("nobody", "kitDrops"), false);
+});
+
 test("the shipped plans: only Bounty Hunter's bots pay their kit", () => {
   const row = (script) => ({ bots: ["x"], rowOf: new Map([["x", { script }]]), rows: [] });
   for (const [script, drops] of [["bounty_hunter", true], ["pvp_fighter", false], ["boss_fighter", false]]) {

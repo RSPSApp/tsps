@@ -373,9 +373,11 @@ test("Jump-on lands on the pillar with the spot jump on the click's tick", async
 
 const agilityXp = (f) => f.player.getSkillManager().getExperience(h.core.Skill.AGILITY);
 
+const BUSY = 12393;
+
 /** Clicks, then plays `count` ticks one at a time: the ticks (1 is the click's) on which the player moved and was paid. */
 async function crossing(f, [id, x, y, action], count) {
-  const moved = [], paid = [];
+  const moved = [], paid = [], busy = [];
   let at = position(f).join(), xp = agilityXp(f);
   for (let tick = 1; tick <= count; tick++) {
     if (tick === 1) await click(f, id, x, y, action, 1);
@@ -384,8 +386,9 @@ async function crossing(f, [id, x, y, action], count) {
     if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
     at = position(f).join();
     xp = agilityXp(f);
+    for (const { args } of f.calls.splice(0).filter((c) => c.name === "sendVarbit" && c.args[0] === BUSY)) busy.push([tick, args[1]]);
   }
-  return { last: moved.at(-1), paid };
+  return { last: moved.at(-1), paid, busy };
 }
 
 // rsprox 241/900138: 5 XP as the player is let go, or a tick before that on the pad. [name, start, click, ticks from the last move to the XP]
@@ -399,15 +402,20 @@ for (const [name, at, option, after] of [
   test(`crossing the ${name} gives 5 Agility experience once, ${after} tick(s) after the last move`, async (t) => {
     const f = actor(t, at);
     t.mock.method(Math, "random", () => 0.5);
-    const { last, paid } = await crossing(f, option, 24);
+    const { last, paid, busy } = await crossing(f, option, 24);
     assert.deepEqual(paid, [[last + after, 5]]);
+    // BUSY goes on once and off as the player is let go: with the experience, or a tick after it on the pad.
+    assert.deepEqual(busy.map(([, value]) => value), [1, 0]);
+    assert.equal(busy[1][0], last + 2);
   });
 }
 
-test("the squeeze gives no Agility experience", async (t) => {
+test("the squeeze gives no Agility experience, and is busy from its start to a tick after the far side", async (t) => {
   const f = actor(t, [2554, 9152, 1]);
   t.mock.method(Math, "random", () => 0.5);
-  assert.deepEqual((await crossing(f, [28764, 2555, 9152, "Squeeze-through"], 8)).paid, []);
+  const { last, paid, busy } = await crossing(f, [28764, 2555, 9152, "Squeeze-through"], 8);
+  assert.deepEqual(paid, []);
+  assert.deepEqual(busy, [[last - 1, 1], [last + 1, 0]]); // ticks 116-118
   assert.deepEqual(position(f), [2558, 9152, 1]);
 });
 

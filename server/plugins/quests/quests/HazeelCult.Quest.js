@@ -718,6 +718,24 @@ module.exports = function registerHazeelCultQuest(api) {
     ArriveDelay.afterArrival(api.core, player, () => pourPoison(player));
   }
 
+  /** Claus minds his range: anything but the poison used on it (Wiki transcript, Hazeel Cult). */
+  function handleClausRange(event) {
+    if (event.objectId !== POISON_RANGE_ID || event.itemId === POISON) return;
+    event.handled = true;
+    const { DialogueChainBuilder, NpcDialogue } = api.core;
+    event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new NpcDialogue(0, NpcIdentifiers.CLAUS_THE_CHEF, "Oi - I don't want people messing around with my range!")));
+  }
+
+  /** Inspect on the range (Wiki transcript, Hazeel Cult). */
+  function inspectRange(event) {
+    if (event.objectId !== POISON_RANGE_ID || !actionOf(event).includes("inspect")) return;
+    event.handled = true;
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new StatementDialogue(0, "A pot of soup is bubbling away on the range.")));
+  }
+
   function pourPoison(player) {
     if (side(player) !== SIDE_HAZEEL || quest.getStage(player) !== STAGE_CHOSEN_SIDE || !has(player, POISON)) return;
     take(player, POISON);
@@ -1545,6 +1563,8 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onCustomEvent("ladders:climb", claimMansionStairs);
   api.onCustomEvent("ladders:climb", claimMansionBasementLadder);
   api.onItemOnObject(handlePoisonRange, { noted: false });
+  api.onItemOnObject(handleClausRange);
+  api.onObjectInteraction(inspectRange);
   api.onItemOnObject(handleScrollChest, { noted: false });
   api.onObjectRoute(routeMansionStairs);
   api.onObjectInteraction(handleEvidenceCupboard);

@@ -71,6 +71,28 @@ for (const [name, side, stage, text] of [
   });
 }
 
+test("Claus minds anything else used on his range, raw food included, and keeps nothing", async (t) => {
+  const { core } = h;
+  for (const item of ["RAW_SHRIMPS", "BUCKET", "TINDERBOX"]) {
+    const f = enter(t, { side: HAZEEL, stage: 4, items: [item], at: BY_THE_RANGE });
+    const itemId = core.ItemIdentifiers[item];
+    await f.connection.dispatch([{ ...poison(f), itemId, slot: f.player.getInventory().getSlotForItemId(itemId) }]);
+    h.ticks(f, 3);
+    assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["Claus the Chef", "Oi - I don't want people messing around with my range!"], item);
+    await h.continueLine(f);
+    assert.deepEqual([h.shown(f), amount(f, item), h.stage(f)], [null, 1, 4], item);
+  }
+});
+
+test("Inspect on the range names the soup, before the quest and after", async (t) => {
+  for (const stage of [0, 5]) {
+    const f = enter(t, { side: HAZEEL, stage, at: BY_THE_RANGE });
+    await f.connection.dispatch([{ type: "object_option", id: RANGE.objectId, x: RANGE.x, y: RANGE.y, clickType: 1 }]);
+    h.ticks(f, 3);
+    assert.equal(h.shown(f)?.text, "A pot of soup is bubbling away on the range.");
+  }
+});
+
 test("Scruffy stands by the mansion until the poisoning, and has a grave once Alomone has sent the player on", (t) => {
   const spawn = require("../data/definitions/npc-spawns.json").find(({ id }) => id === DOG);
   assert.deepEqual([spawn.x, spawn.y, spawn.level, spawn.direction, spawn.wanderRadius], [...DOG_TILE, 6, 0]);

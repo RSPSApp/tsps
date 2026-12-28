@@ -114,6 +114,7 @@ function register(api, common, talk) {
       show: () => {
         if (common.guard.clear(player)) sender.withChatboxOwner(owner, () => StatementDialogue.send(player, text, false));
       },
+      close: () => common.guard.close(player, owner),
       settle: () => {
         if (common.guard.room(player, owner)) common.mesbox(player, text);
         else common.guard.close(player, owner);
@@ -158,20 +159,23 @@ function register(api, common, talk) {
   function leaveCave(player) {
     const box = journey(player, EXIT_TEXT);
     box.show();
+    let fade;
     common.run(player, [
       { anim: SEQ.LONGCRAWL },
-      { run: () => common.fade(player, FADE.TO_BLACK) },
+      { run: () => { fade = common.fade(player, FADE.TO_BLACK); } },
       { sound: SOUND.climbing_loop, loops: 4, delay: 4 },
       { wait: 2 },
       { tele: TILE.EXIT_LANDING },
       { face: TILE.EXIT_FACE },
       { wait: 2 },
-      { run: () => {
-        common.fade(player, FADE.FROM_BLACK, { close: 2 });
-        box.settle();
-        common.later(player, IDRIS_DELAY, () => meetIdris(player));
-      } },
-    ], { busyVarbit: true });
+    ], { busyVarbit: true, onFinish: (completed) => {
+      // A called-off stop lands the player but skips the remaining run steps.
+      const sender = player.getPacketSender();
+      if (fade && sender.getSubInterfaceAt(ATMOSPHERE_UID) === fade) common.fade(player, FADE.FROM_BLACK, { close: 2 });
+      if (!completed) return box.close();
+      box.settle();
+      common.later(player, IDRIS_DELAY, () => meetIdris(player));
+    } });
   }
 
   // ---- Idris, Morvran and Essyllt ------------------------------------------------------------

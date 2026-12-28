@@ -129,3 +129,26 @@ test("Idris waits for Continue on the cave exit box (8085242c t2140-2143)", asyn
   assert.equal(sender(f).getChatboxGroupId(), 231);
   assert.equal(mine(f, NPC.IDRIS).length, 1);
 });
+
+test("a stop called off on each cave crossing tick leaves a usable arrival box and no fade", async (t) => {
+  for (let tick = 0; tick <= 6; tick++) {
+    const f = actor(t, "inCave", { stage: 2, bits: DOWN_WELL });
+    await click(f, [4007, 2312, 9623]);
+    h.ticks(f, tick);
+    h.PM.emitServerShutdown({ timestamp: Date.now() });
+    h.ticks(f, 12);
+    assert.equal(tile(f)[1], 3216, `landing at ${tick}`);
+    free(f, `arrival at ${tick}`);
+    assert.equal(h.shown(f)?.text, "You exit the cave...");
+    await h.continueLine(f);
+    until(f, () => h.shown(f)?.npcId === NPC.IDRIS);
+    for (let i = 0; i < 30 && h.stage(f) === 2; i++) {
+      if (h.shown(f)) await h.continueLine(f);
+      else h.tick(f);
+    }
+    assert.equal(h.stage(f), 3);
+    h.ticks(f, 12);
+    assert.equal(mine(f, NPC.IDRIS, NPC.MORVRAN, NPC.ESSYLLT).length, 0);
+    free(f, "after the scouts");
+  }
+});

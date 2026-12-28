@@ -275,10 +275,47 @@ test("a recoloured graceful piece used on Jackie asks, and Yes reverts that piec
   assert.ok(started, "the transcript variant starts");
   assert.equal(started.variant, "using-agility-arena-graceful-outfit-pieces-on-her");
 
-  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", handled: false });
+  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", playing: { page: "Pirate Jackie the Fruit", variant: "using-agility-arena-graceful-outfit-pieces-on-her" }, handled: false });
   assert.equal(f.amount(hood), 0, "the recoloured hood is gone");
   assert.equal(f.amount(obj("graceful_hood")), 1, "the default hood is back");
   assert.equal(f.amount(cape), 1, "the other recoloured piece is untouched");
+});
+
+test("answering Not right now clears the pending piece, so a later PWdp-n cannot revert it", (t) => {
+  const hood = obj("graceful_hood_skillcapecolour");
+  const f = shopper(t, [[hood, 1]]);
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  Store.useGraceful(event);
+  assert.equal(event.handled, true);
+  // The No branch's missing step in the dump (type "missing", no kind), then a stray Yes step.
+  Store.revertGraceful({ player: f.p, stepId: "plEr7_", handled: false });
+  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", handled: false });
+  assert.equal(f.amount(hood), 1, "the recoloured hood stays");
+  assert.equal(f.amount(obj("graceful_hood")), 0, "nothing was reverted");
+});
+
+test("closing the chatbox (Escape) clears the pending piece a tick later", (t) => {
+  const hood = obj("graceful_hood_skillcapecolour");
+  const f = shopper(t, [[hood, 1]]);
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  Store.useGraceful(event);
+  assert.equal(event.handled, true);
+  // Escape: the chatbox closes (which itself emits interface:closed), then the deferred tick runs.
+  f.p.getPacketSender().sendInterfaceRemoval();
+  Store.revertClosed({ player: f.p, interfaceId: 162 });
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", handled: false });
+  assert.equal(f.amount(hood), 1, "the recoloured hood stays");
+  assert.equal(f.amount(obj("graceful_hood")), 0, "nothing was reverted");
+});
+
+test("a PWdp-n from another playing variant does not revert the pending piece", (t) => {
+  const hood = obj("graceful_hood_skillcapecolour");
+  const f = shopper(t, [[hood, 1]]);
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  Store.useGraceful(event);
+  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", playing: { page: "Pirate Jackie the Fruit", variant: "standard-dialogue" }, handled: false });
+  assert.equal(f.amount(hood), 1, "the recoloured hood stays");
 });
 
 test("a default graceful piece used on Jackie is left alone", (t) => {

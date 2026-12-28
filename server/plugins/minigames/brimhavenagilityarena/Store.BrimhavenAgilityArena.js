@@ -37,8 +37,10 @@ const CONVERT_VARIANT = "using-a-discontinued-agility-arena-ticket-on-pirate-jac
 const CONVERT_STEP = "DTDJGP";
 /** The transcript's variant for a recoloured graceful piece used on her (Wiki, Transcript:Pirate Jackie the Fruit). */
 const REVERT_VARIANT = "using-agility-arena-graceful-outfit-pieces-on-her";
-/** Its "Pirate Jackie reverts the kit to its original colour." message step. */
+/** Its "Pirate Jackie reverts the kit to its original colour." message step (Yes branch only in the dump). */
 const REVERT_STEP = "PWdp-n";
+/** Its "Not right now." branch's missing step: answering No clears the pending piece. */
+const REVERT_NO_STEP = "plEr7_";
 /** The recoloured piece each player last used on her, awaiting her Yes/No. */
 const pendingRevert = new WeakMap();
 /** The info panel texts, as live sends them (the cache carries none). */
@@ -164,9 +166,19 @@ function useGraceful(event) {
   });
 }
 
-/** Yes, remove the colours: the piece used on her goes back to its default colour, free. */
+/**
+ * Yes, remove the colours: the piece used on her goes back to its default colour, free.
+ * PWdp-n sits only in the Yes branch of the dump's variant (the No branch is the missing
+ * step below), and the playing variant is checked too, so a stale pending piece can never
+ * revert from another conversation. No clears it here; Escape is handled in revertClosed.
+ */
 function revertGraceful(event) {
+  if (event.stepId === REVERT_NO_STEP) {
+    pendingRevert.delete(event.player);
+    return;
+  }
   if (event.kind !== "message" || event.stepId !== REVERT_STEP) return;
+  if (event.playing?.variant && event.playing.variant !== REVERT_VARIANT) return;
   const recoloured = pendingRevert.get(event.player);
   pendingRevert.delete(event.player);
   if (recoloured == null) return;
@@ -177,6 +189,18 @@ function revertGraceful(event) {
   inventory.delete(recoloured, 1);
   inventory.adds(Shared.core().CacheDefinitions.getObjId(piece.replace("_skillcapecolour", "")), 1);
   inventory.refreshItems();
+}
+
+/**
+ * "interface:closed": the chatbox closing (Escape, walking away, the talk ending) leaves any
+ * pending piece cleared — checked a tick later, once a Continue that reopened the chatbox has
+ * had its turn, as Ferox's busy release does.
+ */
+function revertClosed({ player }) {
+  if (!pendingRevert.has(player)) return;
+  afterTick(() => {
+    if (pendingRevert.has(player) && !(player.getPacketSender().getChatboxGroupId?.() >= 0)) pendingRevert.delete(player);
+  });
 }
 
 function convert(event) {
@@ -199,6 +223,7 @@ module.exports = function attachStore(pluginApi) {
   api.onCustomEvent("npc-dialogue:action", openFromDialogue);
   api.onCustomEvent("npc-dialogue:action", convert);
   api.onCustomEvent("npc-dialogue:action", revertGraceful);
+  api.onCustomEvent("interface:closed", revertClosed);
   api.onCustomEvent("omnishop:describe", describe);
   api.onCustomEvent("omnishop:can-buy", canBuy);
   api.onCustomEvent("omnishop:units", units);
@@ -208,6 +233,6 @@ module.exports = function attachStore(pluginApi) {
 };
 
 Object.assign(module.exports, {
-  open, trade, openFromDialogue, answerCondition, describe, canBuy, units, purchase, useOldTicket, convert, useGraceful, revertGraceful,
+  open, trade, openFromDialogue, answerCondition, describe, canBuy, units, purchase, useOldTicket, convert, useGraceful, revertGraceful, revertClosed,
   withCount, STORE, STOCK, TICKET_XP, RECOLOURED,
 });

@@ -436,7 +436,7 @@ test("free-for-all: in a tick after the click, restored; the arena shows Attack 
   assert.ok(p.ticks.flat().includes("overlay 199"));
   assert.deepEqual([p.display.get(43), p.display.get(47), p.varbits.get(8121)], [true, true, 1]);
   arena.postLeave(p, false);
-  assert.deepEqual([p.display.get(43), p.display.get(47), p.varbits.get(8121)], [false, false, 0]);
+  assert.equal(p.varbits.get(8121), 0); // the icons are the Wilderness plugin's again: deadman-small-rules.test.cjs
   assert.ok(p.ticks.flat().includes("option 1 (none)"));
   assert.equal(restores(p), 2, "leaving restores again");
 });

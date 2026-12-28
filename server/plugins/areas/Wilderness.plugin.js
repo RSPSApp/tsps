@@ -285,14 +285,17 @@ function syncPvpIcons(player, visible) {
 
 // The three overlay bits always move together, so they reconverge together: the block
 // follows PvP ground, the crossed skull follows safe ground, and the level row only exists
-// where a level does.
+// where a level does. "wilderness:overlay" { player, visible, safe, levelRow } lets a world mode whose PvP
+// covers the whole map (Deadman) change them.
 function syncOverlay(player, facts) {
   if (!player) {
     return;
   }
-  syncPvpIcons(player, facts?.pvpOverlay === true);
-  syncSafeBadge(player, facts?.safe === true);
-  syncLevelRow(player, (facts?.level ?? 0) > 0);
+  const shown = { player, visible: facts?.pvpOverlay === true, safe: facts?.safe === true, levelRow: (facts?.level ?? 0) > 0 };
+  pluginApi?.emitCustomEvent("wilderness:overlay", shown);
+  syncPvpIcons(player, shown.visible);
+  syncSafeBadge(player, shown.safe);
+  syncLevelRow(player, shown.levelRow);
 }
 
 // The level text is painted by cache script 388 from the client's own coordinates, so the
@@ -805,6 +808,8 @@ module.exports = {
 
     api.onServerStartup(() => registerWildernessArea(api, state));
     api.onCustomEvent("wilderness:rules", (request) => answerRules(api, state, request));
+    // { player }: what a "wilderness:overlay" listener answers has changed.
+    api.onCustomEvent("wilderness:overlay-changed", ({ player }) => syncOverlay(player, tileFactsOf(player)));
     api.onCustomEvent("item:dropping", markDropGround);
     // A minigame that put its own interface in this slot gives it back.
     api.onCustomEvent("pvp-icons:remount", ({ player }) => mountPvpIcons(player));

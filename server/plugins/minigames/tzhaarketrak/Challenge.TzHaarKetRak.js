@@ -73,7 +73,7 @@ class Challenge {
     this.staging = false;
     this.landed = false;
     this.minimapHidden = false;
-    /** The entry's own songs play (Shuffle mode only), and the arena's is still to come. */
+    /** The entry's own songs play (Area mode only), and the arena's is still to come. */
     this.ownMusic = false;
     this.silent = false;
     /** For Combat Achievements: styles dealt, per Jad and overall, and the inventory kept empty. */
@@ -471,9 +471,12 @@ function start(player, number) {
   return challenge;
 }
 
-/** Silent from the pick. Recorded in Shuffle mode only: in the others the area's music changes as anywhere else. */
+/**
+ * Silent from the pick, in Area mode (rsprox 237/01151 ticks 164-181). Until the 11 February 2026 update (in revision 236) varp 18 (musicplay) said 1 for Area
+ * mode, so the older recordings are in Area mode too.
+ */
 function startMusic(player, challenge) {
-  if (!Common.inShuffleMode(player)) return;
+  if (Common.ownSong(player)) return;
   challenge.ownMusic = true;
   challenge.silent = true;
   Common.holdMusic(player, true);
@@ -485,15 +488,15 @@ function arenaMusic(player, challenge) {
   challenge.silent = false;
   Common.holdMusic(player, false);
   // Switched to another mode meanwhile: that mode picks the music up again by itself.
-  if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.arena, Common.data.music.arenaFades);
+  if (!Common.ownSong(player)) Common.playSong(player, Common.data.music.arena, Common.data.music.arenaFades);
 }
 
 /**
- * The last Jad down: silence and the victory jingle, and no other song until the player is outside. Alike in Shuffle
- * (rsprox 227/00228 tick 79) and Area mode (237/01151 tick 451); not recorded in Single mode, which keeps its song.
+ * The last Jad down: silence and the victory jingle, and no other song until the player is outside (rsprox 227/00228 tick 79,
+ * 237/01151 tick 451, both in Area mode). On Single or Shuffle the jingle alone, and the player's song after it.
  */
 function winMusic(player, challenge) {
-  if (!Common.inSingleMode(player)) {
+  if (!Common.ownSong(player)) {
     challenge.ownMusic = true;
     Common.holdMusic(player, true);
     Common.silence(player, Common.data.music.arenaFades);
@@ -506,7 +509,7 @@ function endMusic(player, challenge) {
   if (!challenge.ownMusic) return;
   challenge.silent = false;
   Common.holdMusic(player, false);
-  if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.outside);
+  if (!Common.ownSong(player)) Common.playSong(player, Common.data.music.outside);
 }
 
 /** The minimap goes dark while the screen fades. */

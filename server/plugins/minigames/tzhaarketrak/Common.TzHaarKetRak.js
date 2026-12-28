@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const Names = require("../../areas/moruirek/Names.MorUiRek");
-const { SIDE_TABS, restoreSideTabs } = require("../../quests/QuestScenes");
+const { SIDE_TABS, playsOwnSong, restoreSideTabs } = require("../../quests/QuestScenes");
 
 /** Completions of challenge n (1-6) are kept here and mirrored to its varp. */
 const completionsAttribute = (challenge) => `tzhaar-ket-rak:challenge-${challenge}-completions`;
@@ -115,13 +115,8 @@ function setBusy(player, busy) {
   sendVarbit(player, "busy", busy ? 1 : 0);
 }
 
-const musicMode = (player) => player.getAudioSettings?.()?.[core.Music.MODE_VARP];
-
-/** Shuffle, the music mode of the recordings the entry's songs are from: the other modes keep the area's own music. */
-const inShuffleMode = (player) => musicMode(player) === core.Music.SHUFFLE_MODE;
-
-/** Single: the one song picked plays on wherever the player is. */
-const inSingleMode = (player) => musicMode(player) === core.Music.SINGLE_MODE;
+/** On Single or Shuffle the player's own song goes on: the challenge's songs are the Area mode's, the one they are recorded in. */
+const ownSong = (player) => playsOwnSong(api, player);
 
 /** Holds the area music back, or lets it go. */
 function holdMusic(player, held) {
@@ -134,7 +129,7 @@ function silence(player, fades = data.music.silenceFades) {
   player.getPacketSender().sendSong(Music.SILENCE_TRACK, fades).sendConfig(Music.CURRENT_TRACK_VARP, -1);
 }
 
-/** Plays a song as the current track: Shuffle goes on to its next one when it ends. */
+/** Plays a song as the current track, which the area music then starts again when it ends. */
 function playSong(player, track, fades) {
   player.getSession().setCurrentMusicTrack(track);
   player.getPacketSender().sendSong(track, fades);
@@ -229,7 +224,7 @@ function honorific(player) {
 }
 
 module.exports = {
-  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, inShuffleMode, inSingleMode, holdMusic, silence, playSong, lastedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
+  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, ownSong, holdMusic, silence, playSong, lastedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
   inLeague, leagueOf, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

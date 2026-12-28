@@ -21,6 +21,7 @@
 // wave's own message with the health overlay at +22, and Zuk's first attack 21 ticks after he appears.
 const run = require("./Run.Inferno");
 const entry = require("./Entry.Inferno");
+const { stopSong } = require("../../quests/QuestScenes");
 
 let api;
 let core;
@@ -105,7 +106,6 @@ const CAMERA_RATE = { rate: 0, rate2: 100 };
 const RUMBLING_SOUND = 1678;
 const EXPLOSION_SOUND = 1487;
 const ROAR_SOUND = 3686;
-const SILENCE_SONG = 147;
 const SILENCE_SONG_FADE_OUT = 50;
 // The music comes back four ticks after Zuk appears (inferno2 [1018]); Run.Inferno.js owns the send.
 const SONG_AFTER_SPAWN_TICKS = 4;
@@ -272,7 +272,7 @@ function playIntro(session, state, step) {
     core.StatementDialogue.send(player, INTRO_MESSAGE, false);
     sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 1);
     sender.sendVarbit(VARBIT_BUSY, 1);
-    sender.sendSong(SILENCE_SONG, { fadeOutDelay: 0, fadeOutSpeed: SILENCE_SONG_FADE_OUT, fadeInDelay: 0, fadeInSpeed: 0 });
+    stopSong(api, player, { fadeOutDelay: 0, fadeOutSpeed: SILENCE_SONG_FADE_OUT, fadeInDelay: 0, fadeInSpeed: 0 });
     entry.fade(player, true, FADE_OUT_CYCLES);
     return;
   }

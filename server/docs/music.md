@@ -165,6 +165,10 @@ released track other than the one that ended (`music:shuffle-track`). Shuffle ig
 though entering one still unlocks its tracks. Ours: a Single track switched to Shuffle gets its
 full length from then, and Shuffle with nothing playing (at login) starts a track at once.
 
+A fight or scene can be silent in Area mode (track 147). Switched to Shuffle then, a track starts at once, as with nothing
+playing. Switched to Single, the last song the player heard comes back, or a random unlocked one when there was none, as
+nothing else would end the silence. Ours: every recorded click on the buttons has a song playing, and sends none.
+
 ## Playlists
 
 Three playlists of up to 100 unlocked tracks ("Up to 100 unlocked music tracks can be added to each

@@ -1856,6 +1856,58 @@ test('area music fades as recorded: none after silence, a short fade out into a 
   assert.deepEqual(await songs(15), [[FIGHT, 0, 0, 0, 0]], "after a plugin's silence");
 });
 
+for (const [name, mode] of [['Shuffle', 1], ['Single', 2]]) {
+  const none = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+  test(`switched to ${name} while a plugin's silence lasts, a song starts at once, music held or not`, async t => {
+    const f = await songFadeSession(t, `silent${name}`), { SILENCE_TRACK, MODE_VARP } = f.core.Music;
+    f.areaTrack = OTHER;
+    await f.songs(10);
+    for (const held of [false, true]) {
+      // The session still has the area's track as its own: a quest scene or the Alone at Sea drink sends only silence.
+      f.player.getPacketSender().sendSong(SILENCE_TRACK, none);
+      await f.sent();
+      f.player.setAttribute('music:hold', held);
+      assert.deepEqual(await f.songs(11), [], 'the area does not break the silence');
+      f.player.applyAudioSettingFromClient(MODE_VARP, mode);
+      const sent = await f.songs(12);
+      assert.equal(sent.length, 1);
+      assert.deepEqual(sent[0].slice(1), [0, 0, 0, 0]);
+      if (name === 'Single') assert.equal(sent[0][0], OTHER);
+      assert.notEqual(sent[0][0], SILENCE_TRACK);
+      assert.equal(f.session.getCurrentMusicTrack(), sent[0][0]);
+      assert.equal(f.session.musicTrackEndsAt > 0, name === 'Shuffle');
+      f.player.setAttribute('music:hold', false);
+      f.player.applyAudioSettingFromClient(MODE_VARP, 0);
+      await f.songs(13);
+    }
+  });
+  test(`switched to ${name} while a song plays, or comes back after a jingle, nothing is sent (rsprox 236/03934)`, async t => {
+    const f = await songFadeSession(t, `playing${name}`), { SILENCE_TRACK, MODE_VARP } = f.core.Music;
+    f.areaTrack = OTHER;
+    await f.songs(10);
+    f.player.applyAudioSettingFromClient(MODE_VARP, mode);
+    assert.deepEqual(await f.songs(11), []);
+    f.player.applyAudioSettingFromClient(MODE_VARP, 0);
+    await f.songs(12);
+    f.player.getPacketSender().sendSong(SILENCE_TRACK).sendJingle(267);
+    await f.sent();
+    f.player.applyAudioSettingFromClient(MODE_VARP, mode);
+    assert.deepEqual(await f.songs(13), []);
+    assert.equal(f.session.getCurrentMusicTrack(), OTHER);
+  });
+}
+
+test('switched to Single in the gap between two area tracks, the one that ended comes back', async t => {
+  const f = await songFadeSession(t, 'gapsingle'), { MODE_VARP, SILENCE_TRACK } = f.core.Music;
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  const end = f.session.musicTrackEndsAt;
+  assert.equal((await f.songs(end))[0][0], SILENCE_TRACK);
+  f.player.applyAudioSettingFromClient(MODE_VARP, 2);
+  assert.deepEqual(await f.songs(end + 1), [[OTHER, 0, 0, 0, 0]]);
+  assert.deepEqual(await f.songs(end + 2), []);
+});
+
 test("the next song after a scene's silence and jingle starts at once", async t => {
   const f = await songFadeSession(t, 'jinglesilence');
   f.areaTrack = OTHER;

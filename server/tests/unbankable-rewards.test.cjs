@@ -99,11 +99,19 @@ test("every listed item is an experience lamp or book, and is refused once", (t)
   const { UNBANKABLE } = require("../plugins/items/UnbankableRewards.plugin");
   const it = at(t, false, []);
   for (const id of Object.keys(UNBANKABLE).map(Number)) {
-    assert.match(core.ItemDefinition.forId(id).getName(), /lamp|^Book of|^Tome of|^Training manual$/i, String(id));
+    assert.match(core.ItemDefinition.forId(id).getName(), /lamp|^Book of|^Tome of|^Training manual$|^Dark relic$/i, String(id));
     it.messages.length = 0;
     assert.equal(core.PluginManager.emitCanBankItem(it, new core.Item(id, 1)), false);
     assert.deepEqual(it.messages, [ONE], String(id));
   }
+});
+
+test("A Taste of Hope's tome and the dark relic: Deposit-1 refuses them", async (t) => {
+  const it = at(t, false, [22415, 21027]);
+  await depositSlot(it, false, 0, 22415);
+  await depositSlot(it, false, 1, 21027);
+  assert.deepEqual([carried(it, 22415), carried(it, 21027), banked(it, 22415), banked(it, 21027)], [1, 1, 0, 0]);
+  assert.deepEqual(it.messages, [ONE, ONE]);
 });
 
 test("the lamps the Wiki says can be banked still can", (t) => {

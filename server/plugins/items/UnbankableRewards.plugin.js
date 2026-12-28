@@ -1,6 +1,6 @@
 /**
- * Experience lamps and books that the bank refuses: each one's own Wiki page says "Bankable: No" (or, for the King's
- * Ransom, Path of Glouphrie and champion's lamps, "cannot be banked"). Lamps the Wiki says can be banked (A Tail of Two
+ * Experience lamps, books and the like that the bank refuses: each one's own Wiki page says "Bankable: No" (or, for the King's
+ * Ransom, Path of Glouphrie and champion's lamps and A Taste of Hope's tome, "cannot be banked"). Lamps the Wiki says can be banked (A Tail of Two
  * Cats, Recipe for Disaster, blessed, combat, dreamy) are left out, as are the ones their own quest already refuses
  * (QuestRewardLamps, Desert Treasure II, His Faithful Servants, Darkness of Hallowvale, The Blood Moon Rises).
  *
@@ -21,7 +21,9 @@ const UNBANKABLE = Object.freeze({
   13513: "Book of Arcane Knowledge",
   21262: "Client of Kourend",
   21640: "Fossil display", 21641: "Fossil display", 21642: "Fossil display",
+  21027: "Dark relic (Chambers of Xeric)",
   22320: "Champion's lamp",
+  22415: "Tome of Experience (A Taste of Hope)",
   23072: "X Marks the Spot",
   23082: "A Kingdom Divided", 25820: "A Kingdom Divided",
   23516: "Lamp of knowledge",

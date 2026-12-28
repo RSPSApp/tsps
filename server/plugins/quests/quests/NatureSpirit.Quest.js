@@ -272,6 +272,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   const CAST_ANIMATION = 811; // human_casting
   const PRAY_ANIMATION = 645; // human_pray
   const PICK_ANIMATION = 827; // human_pickupfloor
+  const PICK_PEAR_ANIMATION = 832; // human_pickuptable, the pear pick only (rsprox 1635 t109, t130, t2005)
   const PICK_SOUND = 2581;
   const BLOOM_PLAYER_GRAPHIC = 264; // druidicspirit_bloom_player_spotanim
   const BLOOM_PLANT_GRAPHIC = 263; // druidicspirit_bloom_spotanim
@@ -1448,7 +1449,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       player.getInventory().adds(harvest, 1);
       picked = 2;
     }
-    player.performAnimation(new Animation(PICK_ANIMATION));
+    player.performAnimation(new Animation(event.objectId === GOLDEN_PEAR_BUSH_ID ? PICK_PEAR_ANIMATION : PICK_ANIMATION));
     sound(player, PICK_SOUND);
     const source = [...BLOOMED_PLANT.entries()].find(([, bloomed]) => bloomed === event.objectId)?.[0];
     if (source !== undefined) replaceObject(event.object, source);
@@ -1463,8 +1464,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     } else if (event.objectId === BUDDING_BRANCH_ID) {
       spam(player, "You take a cutting from the budding branch.");
     } else {
-      // Ours: no capture picks a pear.
-      spam(player, "You pick a pear from the bush.");
+      spam(player, "You pick a pear from the tree.");
     }
   }
 

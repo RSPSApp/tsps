@@ -16,6 +16,7 @@
 const Common = require("./Common.SoulWars");
 const Match = require("./Match.SoulWars");
 const Entering = require("../../combat/EnteringInCombat");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const MIN_PLAYERS_CONFIG = "SoulWars:minPlayers";
 const LEAVE_PORTAL = "soul_wars_leave_soulwars_portal";
@@ -104,7 +105,8 @@ function restrictedItems(player) {
     const actions = Common.core.CacheDefinitions.getItem(item.getId())?.inventoryActions ?? [];
     return actions.includes("Eat") || actions.includes("Drink");
   });
-  if (restricted || player.getAttribute?.("pets:current")) return Common.message("restricted");
+  if (restricted) return Common.message("restricted");
+  if (HiddenPets.refuses(Common.api, player) || HiddenPets.carried(Common.api, player)) return Common.message("follower");
   return null;
 }
 
@@ -194,6 +196,13 @@ function lobbyAreaClass() {
     getName() {
       return "Soul Wars lobby";
     }
+
+    /** The waiting area alone: a pet still follows round Nomad's camp. */
+    hidesFollowers(player) {
+      return waiting(player);
+    }
+
+    followerRefusal = Common.message("follower");
 
     postEnter(mobile) {
       if (mobile.isPlayer?.()) openHud(mobile.getAsPlayer());

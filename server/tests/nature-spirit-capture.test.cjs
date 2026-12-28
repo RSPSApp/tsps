@@ -539,6 +539,22 @@ test("after the quest the Nature Spirit is gone (1487-1652), but stands at his a
   assert.equal(spirit.isRegistered(), true, "no 100-tick lease while he is needed");
 });
 
+test("Bloom on the small bush grows the golden pear bush, and picking a pear says tree (rsprox 1635 t109)", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // the bloom takes
+  const f = actor(t, { stage: 80, items: [I.SILVER_SICKLE_B_], at: [3426, 3340, 0] });
+  ticks(f, 2);
+  await dispatch(f, { type: "inventory_action", slot: slotOf(f, I.SILVER_SICKLE_B_), itemId: I.SILVER_SICKLE_B_, widgetId: 3214, option: "Cast Bloom" });
+  ticks(f, 3);
+  assert.ok(core.MapObjects.getPrivateArea(f.player, O.GOLDEN_PEAR_BUSH, new core.Location(3426, 3340, 0)), "the bush bloomed: " + JSON.stringify(f.messages.slice(-4)));
+  await dispatch(f, { type: "object_option", id: O.GOLDEN_PEAR_BUSH, x: 3426, y: 3340, clickType: 2 });
+  ticks(f, 3);
+  assert.ok(f.messages.some((m) => m.text === "You pick a pear from the tree."), JSON.stringify(f.messages.slice(-3)));
+  assert.ok(f.animations.some((a) => a.id === 832), "human_pickuptable for the pear (rsprox 1635 t109): " + JSON.stringify(f.animations));
+  assert.equal(f.player.getInventory().getAmount(I.MORT_MYRE_PEAR), 1);
+});
+
 // With the Morytania hard diary done, Bloom yields two fungi and the pick line names both
 // (rsprox 1635 ticks 69 and 1151). Last in the file: the diary stub stays registered.
 test("Bloom with the Morytania hard diary: two fungi and the two-mushroom line", async (t) => {

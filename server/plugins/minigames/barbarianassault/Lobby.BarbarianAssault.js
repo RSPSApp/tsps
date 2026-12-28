@@ -3,6 +3,7 @@
 const data = require("./Data.BarbarianAssault");
 const Match = require("./Match.BarbarianAssault");
 const Entering = require("../../combat/EnteringInCombat");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const START_TASK_KEY = "barbarian-assault:start";
 /** This minigame's name to the Grouping plugin ("grouping:activity"). */
@@ -66,6 +67,13 @@ function canStart(player) {
   return stays(player) && !player.isTeleportingReturn?.() && !player.isDyingReturn?.();
 }
 
+/** Tells a player whose pet can't come in; asked as they join and again as the game starts. */
+function refusedForPet(player) {
+  if (!HiddenPets.refuses(api, player) && !HiddenPets.carried(api, player)) return false;
+  player.sendMessage(Match.FOLLOWER_LINE);
+  return true;
+}
+
 function removeFromQueue(player) {
   const index = queue.findIndex((entry) => entry.player === player);
   if (index === -1) return false;
@@ -105,7 +113,7 @@ function turn({ player }) {
 
 function launch() {
   cancelCountdown();
-  const gone = queue.map((entry) => entry.player).filter((player) => !canStart(player) || Entering.refused(player));
+  const gone = queue.map((entry) => entry.player).filter((player) => !canStart(player) || refusedForPet(player) || Entering.refused(player));
   for (const player of gone) leave(player);
   if (gone.length > 0) tellWaiting();
   if (queue.length < data.TEAM_SIZE || !data.ROLES.every((role) => roleCount(role) > 0)) return;
@@ -134,7 +142,7 @@ function join(player, role) {
     return false;
   }
   if (!data.ROLE_LABEL[role]) return false;
-  if (Entering.refused(player)) return false;
+  if (refusedForPet(player) || Entering.refused(player)) return false;
   if (!canAdd(role)) {
     player.sendMessage(roleCount(role) >= data.ROLE_CAPACITY
       ? `There is no room for another ${data.ROLE_LABEL[role]}.`

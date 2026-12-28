@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Callisto",
+  "note": "2026-12-28, branch fix/revenant-fee-prompt: the Wilderness boss caves' entry fee (all six lairs and the Escape Caves) is taken only from a player still on the way in, and the landing asks again; a fee paid without landing stays paid for the next entry. The Revenant Caves' fee prompt follows the same rule. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/wildernessbosses/Caves.WildernessBosses.js",
+    "server/tests/wilderness-bosses.test.cjs"
+  ]
+}

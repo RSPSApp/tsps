@@ -37,11 +37,7 @@
  * The Ice Path's cold is Chill.plugin's.
  *
  * Gaps: the six prerequisite quests are enforced only through the registered
- * quest handles (their varps are not readable); nor are the pyramid's floor
- * traps modelled: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
- * player outside on the pyramid's south side with no damage, but no source gives their chance
- * or message (renewed search, 2026-12-26: the local rsprox database and the public archive have
- * no capture of one firing, and the capture (243/930043) crossed every floor without one).
+ * quest handles (their varps are not readable). The pyramid's floor traps are ../dt1/Traps.
  *
  * The four bosses are this plugin's own spawns, owner-only, never world spawns:
  * Kamil past the central boulder on the path north of the ice cave, Damis in the
@@ -492,6 +488,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   });
   const icePath = require("../dt1/IcePath.DesertTreasureI")(api);
   const dessous = require("../dt1/Dessous.DesertTreasureI")(api);
+  const traps = require("../dt1/Traps.DesertTreasureI")(api);
   const bossRules = require("../dt1/Bosses.DesertTreasureI")(api);
   /** The warriors' own areas, where the Stranger never comes (Wiki, Stranger). */
   const BOSS_AREAS = [KAMIL_ZONE, DAMIS_LEASH_ZONE, FAREED_ROOM_ZONE, DESSOUS_GRAVEYARD_ZONE];
@@ -2832,6 +2829,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onNpcBeforeDeath(freeIceBlock);
   api.onCustomEvent("chill:drain", icePath.slipCheck);
   dessous.register();
+  api.onPlayerLocationChange(traps.onMove);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Pyramid entrance", { Open: openPyramidEntrance });
   api.onObjectRoute(routePyramidEntrance);

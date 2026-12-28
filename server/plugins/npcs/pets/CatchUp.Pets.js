@@ -9,7 +9,7 @@ function catchUp({ entity: npc, following: player }) {
       || player.getHitpoints() <= 0 || player.isDyingReturn() || player.isNeedsPlacement()
       || player.isTeleportingReturn() || !npc.getMovementQueue().getMobility().canMove()) return;
   if (npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()
-      || !services.canSummonPetHere(player, false)) return;
+      || !services.canSummonPetHere(player, false, npc.getId())) return;
   const region = api.core.RegionManager, here = player.getLocation();
   const tiles = player.outterTiles().filter(tile => !region.blocked(tile, player.getPrivateArea())
     && region.canMovestart(tile, here, npc.getSize(), npc.getSize(), player.getPrivateArea()));

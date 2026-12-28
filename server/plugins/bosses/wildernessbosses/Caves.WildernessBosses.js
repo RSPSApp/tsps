@@ -25,6 +25,7 @@
 const Common = require("./Common.WildernessBosses");
 const EscapeCaves = require("./EscapeCaves.WildernessBosses");
 const Hud = require("./Hud.WildernessBosses");
+const { onTheWay } = require("../../world/Landing");
 
 const REQUIRE_DIARY_CONFIG = "WildernessBosses:requireDiary";
 const ENTRY_FEE_CONFIG = "WildernessBosses:entryFee";
@@ -143,14 +144,18 @@ function payFee(player) {
   return true;
 }
 
-/** Paid, or "don't ask again": in. Otherwise the captured box, then the three-way prompt. */
+/**
+ * Paid, or "don't ask again": in. Otherwise the captured box, then the three-way prompt. `enter` gets the check for its
+ * landing: a player moved elsewhere after paying isn't taken in, and the fee stays paid for the next entry.
+ */
 function feeThen(player, enter) {
+  const onWay = onTheWay(player);
   if (feePaid(player)) {
-    enter();
+    enter(onWay);
     return;
   }
   if (player.getAttribute(Common.NO_WARNING_ATTRIBUTE) === true || feeCost(player) === 0) {
-    if (payFee(player)) enter();
+    if (payFee(player)) enter(onWay);
     return;
   }
   const cost = feeCost(player);
@@ -159,18 +164,19 @@ function feeThen(player, enter) {
     .add(new ItemStatementDialogue(0, Common.COINS_ICON, FEE_BOX(cost)))
     .add(new ActionDialogue(1, {
       execute: () => api.sendMultiChatboxPrompt(player, FEE_PROMPT(cost),
-        "Yes.", () => payAndEnter(player, enter, false),
-        "Yes, and don't ask again.", () => payAndEnter(player, enter, true),
+        "Yes.", () => payAndEnter(player, enter, onWay, false),
+        "Yes, and don't ask again.", () => payAndEnter(player, enter, onWay, true),
         "No.", () => {}),
     })));
 }
 
-function payAndEnter(player, enter, dontAskAgain) {
+function payAndEnter(player, enter, onWay, dontAskAgain) {
+  if (!onWay()) return;
   if (dontAskAgain) {
     player.setAttribute(Common.NO_WARNING_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(Common.VARBIT.FEE_WARNING, 1);
   }
-  if (payFee(player)) enter();
+  if (payFee(player)) enter(onWay);
 }
 
 function checkFee({ player }) {
@@ -227,12 +233,12 @@ function meetsGate(player, lair) {
 }
 
 /** Crawls in: the crawl now, a tick later the landing on a random arrival tile. */
-function crawlInto(player, lair, at) {
+function crawlInto(player, lair, at, onWay) {
   player.setPositionToFace(new core.Location(at[0], at[1], at[2]));
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(Common.ANIMATION.CRAWL));
   Common.later(lair.entrance.crawlTicks, () => {
-    if (!Common.canTravel(player)) return;
+    if (!Common.canTravel(player) || !onWay()) return;
     player.moveTo(Common.randomTile(lair.entrance.arrive));
     player.performAnimation(new core.Animation(Common.ANIMATION.LAND));
     claim(player, areas.get(lair.key));
@@ -247,7 +253,7 @@ function enterLair(event) {
     player.sendMessage(GATE_MESSAGE(lair.boss));
     return true;
   }
-  feeThen(player, () => crawlInto(player, lair, lair.entrance.at));
+  feeThen(player, (onWay) => crawlInto(player, lair, lair.entrance.at, onWay));
   return true;
 }
 
@@ -344,11 +350,11 @@ function enterEscapeCaves(event) {
   const entrance = ESCAPE_ENTRANCES.get(eventKey(event));
   if (!entrance || event.objectId !== entrance.id) return false;
   const { player } = event;
-  feeThen(player, () => {
+  feeThen(player, (onWay) => {
     player.getMovementQueue().reset();
     player.performAnimation(new core.Animation(LONG_CRAWL));
     Common.later(1, () => {
-      if (!Common.canTravel(player)) return;
+      if (!Common.canTravel(player) || !onWay()) return;
       player.moveTo(Common.randomTile(entrance.arrive));
       player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
       claim(player, EscapeCaves.area());
@@ -574,5 +580,5 @@ module.exports = {
   addDiscount,
   playersIn,
   feeCost,
-  _test: { createLairArea, feeThen, checkFee, ENTRANCES, EXITS, ESCAPE_ENTRANCES, ESCAPE_EXITS, ENTERED_AT_ATTRIBUTE, escapeArrival, exitDestination, randomOpenTile, payFee, meetsGate, teleportLocked, playerDied, lastExits, areas },
+  _test: { createLairArea, enterLair, enterEscapeCaves, feeThen, checkFee, ENTRANCES, EXITS, ESCAPE_ENTRANCES, ESCAPE_EXITS, ENTERED_AT_ATTRIBUTE, escapeArrival, exitDestination, randomOpenTile, payFee, meetsGate, teleportLocked, playerDied, lastExits, areas },
 };

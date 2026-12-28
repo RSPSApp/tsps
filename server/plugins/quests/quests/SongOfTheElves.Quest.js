@@ -3227,7 +3227,7 @@ module.exports = function registerSongOfTheElves(api) {
       clearEarlyStoryActors(player);setChapter(player,8);player.moveTo(new Location(2353,3172,0));ensureFirstMeetingActors(player);
       return true;
     }
-    if (event.kind==="message" && ["HhCkbH","NuOcWI","GkCxQQ"].includes(event.stepId) && currentChapter(player)===8 && Number(player.getAttribute(FIRST_MEETING_PROGRESS))===2) {
+    if (event.kind==="message" && ["leoR43","DN2yV0","HhCkbH","NuOcWI","GkCxQQ"].includes(event.stepId) && currentChapter(player)===8 && Number(player.getAttribute(FIRST_MEETING_PROGRESS))===2) {
       player.setAttribute(FIRST_MEETING_PROGRESS,3);setChapter(player,9);return true;
     }
     if (event.stepId==="5Ndx0y" && currentChapter(player)===10 && (player.getInventory().getFreeSlots()>0 || player.getInventory().getAmount(ItemIdentifiers.ODE_TO_ETERNITY)>0)) {

@@ -232,6 +232,11 @@ module.exports = function registerRefinery(api, getQuestStage) {
       const hit = new HitDamage(4, HitMask.RED);
       if (source) hit.setSource(source);
       area.player.getCombat().getHitQueue().addPendingDamage([hit]);
+      // Live bursts each orb once and says it once (4288 t2730, t2769); the pulse hits stay, the line does not repeat.
+      if (!orb.burstSaid) {
+        orb.burstSaid = true;
+        area.player.sendMessage("<col=ff3045>You're badly hurt by the exploding blood orb!</col>");
+      }
     }
   }
 

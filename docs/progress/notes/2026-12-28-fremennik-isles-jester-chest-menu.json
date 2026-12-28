@@ -1,0 +1,30 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-28, branch fix/jester-chest-menu: King Sorvott's jester chest opens (synth 52) and offers the missing costume pieces in a menu, one item box per piece; the menu returns after each take while several pieces remain, a single remaining piece is taken straight to its box, a full pack answers \"You have no space in your bag.\", and holding the whole costume answers \"I have the complete jester's costume.\". Verified by server/tests/fremennik-isles-bork-and-chest.test.cjs (16 pass; with the plugin put back to the previous head the three new chest cases fail, 13 pass). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
+    "server/tests/fremennik-isles-bork-and-chest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "3027",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The jester chest: opens with synth 52 and a menu of the missing pieces (t3772-3780); each pick gives that piece's item box (hat t3780, boots t4199-4200); after a take the menu returns with the remaining pieces (t15751, t16645), a single remaining piece is taken straight to its box (t4552-4556); a full pack answers \"You have no space in your bag.\" (t3783, t16860); holding the whole costume answers \"I have the complete jester's costume.\" (t4200, t4564); the chest closes nine ticks after the last take (t3783-3792, t4200-4209)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3027"
+          }
+        ],
+        "notes": "The jester chest now offers pieces by menu as recorded in 3027."
+      }
+    ]
+  }
+}

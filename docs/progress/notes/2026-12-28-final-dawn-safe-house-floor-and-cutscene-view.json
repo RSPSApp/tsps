@@ -4,6 +4,7 @@
   "implementedIn": [
     "server/tests/quest-floor-items-own-copy.test.cjs",
     "server/tests/final-dawn-cam-torum-arrival.test.cjs",
-    "server/tests/final-dawn-janus-trap.test.cjs"
+    "server/tests/final-dawn-janus-trap.test.cjs",
+    "server/tests/quest-items-no-room-handlers.test.cjs"
   ]
 }

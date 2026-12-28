@@ -218,6 +218,68 @@ for (const [spell, begin] of Object.entries(LONG_CASTS)) {
   }
 }
 
+const slotOf = (f, id) => f.p.getInventory().getItems().findIndex((item) => item?.getId() === id);
+const button = (f, widgetId, buttonNum = 1, slot = -1) => send(f, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot, buttonNum });
+const spellOnItem = (f, name, id) => send(f, { type: "widget_target", sourceWidgetId: core.CacheDefinitions.getSpellByName(name).widgetId, sourceSlot: -1,
+  sourceItemId: -1, targetWidgetId: 149 << 16, targetSlot: slotOf(f, id), targetItemId: id });
+const picker = (f) => button(f, core.CacheDefinitions.getSpellByName("Lumbridge Home Teleport").widgetId, 10);
+const closeWindow = (f) => send(f, { type: "interface_close" });
+/** What osrs-docs, Queues, lists, and whether it resets the animation: a window doesn't (rsprox 240/911370 t7348). */
+const ENDS = {
+  "a spell on an item": [(f) => spellOnItem(f, "High Level Alchemy", I.BRONZE_BAR), true],
+  "an item dragged": [(f) => send(f, { type: "widget_drag", sourceWidgetId: 3214, sourceSlot: 0, sourceItemId: -1, targetWidgetId: 3214, targetSlot: 20, targetItemId: -1 }), true],
+  "an item taken off": [(f) => button(f, (387 << 16) | 15), true],
+  "a window opened": [picker, false],
+  "a window opened and closed on one tick": [async (f) => { await picker(f); await closeWindow(f); }, false],
+};
+/** Floaters, tabs and what has no source. */
+const GOES_ON = {
+  "the world map": (f) => f.p.getPacketSender().toggleWorldMap(),
+  "a quest journal": (f) => { const quests = require("../plugins/quests/QuestRuntime"); quests.openQuestJournal(f.p, quests.getRegisteredQuests()[0].id); },
+  "a side tab": (f) => button(f, (161 << 16) | 62),
+  "an emote": (f) => button(f, (216 << 16) | 2, 1, 0),
+  "an empty worn slot": (f) => button(f, (387 << 16) | 16),
+};
+async function casting(t, begin) {
+  const f = actor(t, [I.BRONZE_BAR, [I.NATURE_RUNE, 9], [I.FIRE_RUNE, 90]]);
+  f.p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(I.RUNE_FULL_HELM));
+  await begin(f);
+  for (let i = 0; i < 4; i++) tick();
+  assert.ok(f.animations.includes(CHALK_CIRCLE), "the cast is under way");
+  f.animations.length = 0;
+  return f;
+}
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  for (const [name, [act, resets]] of Object.entries(ENDS)) {
+    test(`${name} ends ${spell}`, async (t) => {
+      const f = await casting(t, begin), from = f.p.getLocation().clone();
+      await act(f);
+      tick();
+      assert.equal(f.animations.some((id) => id === 65535 || id === -1), resets);
+      for (let i = 0; i < 30; i++) tick();
+      assert.ok(f.p.getLocation().equals(from), "no teleport");
+      assert.deepEqual(f.animations.filter((id) => id >= 4847 && id <= 4857), [], "no more of the cast's animations");
+    });
+  }
+  for (const [name, act] of Object.entries(GOES_ON)) {
+    test(`${name} goes on beside ${spell}`, async (t) => {
+      const f = await casting(t, begin), from = f.p.getLocation().clone();
+      await act(f);
+      for (let i = 0; i < 30; i++) tick();
+      assert.ok(!f.p.getLocation().isWithinDistance(from, 30), "it lands");
+    });
+  }
+}
+
+test("a chat already open as the home teleport is clicked does not end the cast", async (t) => {
+  const f = actor(t, []), from = f.p.getLocation().clone();
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "A line.")));
+  assert.equal(f.p.getPacketSender().hasModalInterface(), true);
+  await cast(f, "Lumbridge Home Teleport");
+  for (let i = 0; i < 30; i++) tick();
+  assert.ok(!f.p.getLocation().isWithinDistance(from, 30), "it lands");
+});
+
 test("a home teleport ends the following: the leader walks off and the cast still lands", async (t) => {
   const f = actor(t, [], { x: 3212, y: 3424 }), leader = actor(t, [], { x: 3213, y: 3424 });
   await send(f, { type: "player_option", index: leader.p.getIndex(), option: 3 });

@@ -16,8 +16,11 @@
  * Until tick 21 the cast is interrupted by most actions (Wiki): walking, combat, or a click on a loc, an NPC,
  * another player or an item ends it, and no cooldown starts. osrs-docs, Queues, has it as a weak script, which a
  * click on a tile, an entity or an item removes; on rsprox.com 7feea696aa1a4ec4b9cf37adbb3c06f2 (rev 241) a click
- * on a tree at t480, which also starts the walk to it, resets the animation and the graphic on its own tick. Not
- * done: a spell on an item or on oneself, an emote, a window opened or closed and an item dragged go on beside it.
+ * on a tree at t480, which also starts the walk to it, resets the animation and the graphic on its own tick. Queues
+ * also lists an item dragged or taken off, and a window opened or closed. The window is recorded: rsprox 240/911370
+ * opens the animation picker at t7348, two ticks into a cast, which plays no more of its steps; nothing is reset. A
+ * floater goes on beside it (240/911348 t1756 and t1819-t1837, a quest journal; 241/911458 t4080-t4087, the world map).
+ * Not done, no source: a spell on oneself and an emote.
  *
  * The cast never starts from a moving player in the first place, nor from one at work at a loc or an NPC. The latter
  * is Leagues V only: rsprox.net 1718 t6948 and 75 t3210 (rev 227) refuse the click of a player who is fishing, and in
@@ -37,6 +40,7 @@
  */
 
 const BUSY_VARBIT = 12393;
+const INVENTORY_GROUP = 149;
 const SOUND_RANGE = 4;
 const LOCK_TICK = 21;
 const LAND_TICK = 24;
@@ -166,6 +170,23 @@ function endCast({ player }) {
   running.get(player)?.interrupt();
 }
 
+/** "player:input": a spell or an item used on an inventory item, an item dragged there, or one taken off. */
+function endCastOnInput(core, { player, packet }) {
+  if (!isCasting(player)) return;
+  const inInventory = (widgetId) => widgetId === core.Inventory.INTERFACE_ID || widgetId >>> 16 === INVENTORY_GROUP;
+  const ends = packet.type === "widget_target" ? inInventory(packet.targetWidgetId)
+    : packet.type === "widget_drag" ? inInventory(packet.sourceWidgetId)
+    : packet.type === "inventory_move" ? inInventory(packet.widgetId ?? core.Inventory.INTERFACE_ID)
+    : packet.type === "widget_action" && packet.buttonNum === 1 && takesOff(core, player, packet);
+  if (ends) endCast({ player });
+}
+
+/** Remove, on a worn item. */
+function takesOff(core, player, { groupId, childId }) {
+  const slot = core.EquipPacketListener.resolveEquipmentSlot(groupId, childId);
+  return slot >= 0 && player.getEquipment().getItems()[slot]?.getId() > 0;
+}
+
 /** { steps: [{ tick, animation, graphic?, height?, sound?, synths? }], lockTick, landTick } as a cast. */
 function castOf(definition) {
   if (!definition) return DEFAULT_CAST;
@@ -219,6 +240,16 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   reset(core, player);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 
+  const sender = player.getPacketSender();
+  const windowsOpened = sender.getInterruptibleInterfaceOpens?.();
+  let windowOpen;
+  /** A window (a main or chatbox modal, not a floater) opened or closed since the cast began. */
+  const windowChanged = () => {
+    const open = sender.hasModalInterface?.();
+    windowOpen ??= open; // As the first pass finds it: a chat can be open as the cast begins.
+    return open !== windowOpen || sender.getInterruptibleInterfaceOpens?.() !== windowsOpened;
+  };
+
   let tick = -1;
   let locked = itemCast;
   let announced = false;
@@ -249,6 +280,10 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       }
       if (!locked && tick > 0 && interrupted(core, player, start, combatInterrupts)) {
         this.interrupt();
+        return;
+      }
+      if (!locked && windowChanged()) {
+        this.stop();
         return;
       }
       const step = STEPS.get(tick);
@@ -322,4 +357,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, endCastOnInput, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

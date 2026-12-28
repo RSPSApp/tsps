@@ -144,8 +144,12 @@ before its first animation (`TeleportHandler.endActions`: every task keyed to th
   a tile, an entity or an item removes; on rsprox.com `7feea696aa1a4ec4b9cf37adbb3c06f2` (revision 241, a normal world) a
   click on a tree at t480, two ticks into the cast, resets the animation and the graphic on its own tick; the walk to the
   tree starts on that tick too.
-- Not done: a spell on an item or on oneself, an emote, a window opened or closed and an item dragged don't end these casts.
-  Queues has the windows, the drag and an interaction with an item remove a weak script.
+  So do a spell or an item used on an inventory item, an item dragged in the inventory or taken off, and a window opened or
+  closed (Queues lists each). The window is recorded in 240/911370 (a normal world): the animation picker opens at t7348, two
+  ticks into the cast, and the steps due from t7353 on never play. Nothing is reset on the open tick, unlike on a click. A
+  floater doesn't end the cast (240/911348 t1756 and t1819-t1837, a quest journal; 241/911458 t4080-t4087, the world map), nor
+  do the side tabs.
+- Not done: a spell on oneself and an emote don't end these casts. I found no source for either.
 
 Tests: `server/tests/teleport-ends-actions.test.cjs`.
 

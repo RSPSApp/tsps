@@ -18,7 +18,7 @@ const BURN_HITSPLAT = 74;
 const FIRST_BURN_TICKS = 5;
 
 function watch(api, watches) {
-  /** target -> { player, tick, hits: [PendingHit], special, weapon }, the attack being queued. */
+  /** target -> { player, tick, weaponless, hits: [PendingHit], special, weapon }, the attack being queued. */
   const latest = new WeakMap();
   /** PendingHit -> its attack. */
   const attacks = new WeakMap();
@@ -36,14 +36,16 @@ function watch(api, watches) {
   function queued({ player, target, hit }) {
     if (!hit || !target?.isNpc?.() || !watches(target)) return;
     let attack = latest.get(target);
-    if (!attack || attack.player !== player || attack.tick !== now()) {
+    // A cannonball or a shield's blast can come on the same tick as a swing, and is no part of it.
+    const weaponless = hit.getAttackWeapon?.() === null;
+    if (!attack || attack.player !== player || attack.tick !== now() || attack.weaponless !== weaponless) {
       const { Equipment, ItemDefinition } = api.core;
       const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
       // An armed special isn't always used: a spell cast by hand, or a target it can't be used on, leaves it armed.
       const last = performed.get(player);
       const used = player.isSpecialActivated() && last?.tick === now() && last.itemId === weapon;
       const special = used ? player.getCombatSpecial()?.getId() ?? null : null;
-      attack = { player, tick: now(), hits: [], special, weapon: weapon > 0 ? ItemDefinition.forId(weapon).getName() : "" };
+      attack = { player, tick: now(), weaponless, hits: [], special, weapon: weapon > 0 ? ItemDefinition.forId(weapon).getName() : "" };
       latest.set(target, attack);
     }
     attack.hits.push(hit);

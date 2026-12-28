@@ -56,6 +56,10 @@ async function kill(player, setUp = () => {}, { poison = false } = {}) {
   return { demon, rates: loot.rates, ashes: loot.ashes };
 }
 
+/** A cannonball of the player's hits the demon, as Firing.DwarfCannon.js does it: no weapon's attack. */
+const cannonball = (player, demon) => core.CombatFactory.addPendingHit(new core.PendingHit(player, demon, core.CombatFactory.RANGED_COMBAT,
+  { damage: 20, delay: 0, rollAccuracy: false, experience: false, noWeapon: true, handleAfterHitEffects: false }));
+
 const only = (key, rate) => SIGILS.map((sigil) => (sigil.key === key ? rate : 0));
 
 test('each contract drops from its own method alone, likelier under its sigil, with a second set of ashes', async (t) => {
@@ -90,12 +94,29 @@ test("a powered staff's own attack satisfies none; a cannonball's damage is heav
   assert.deepEqual((await kill(player)).rates, only('none', 0));
   const gunner = visitor(t, 'green');
   World.wear(gunner, 'ABYSSAL_WHIP');
-  const ball = await kill(gunner, (demon) => {
-    // As Firing.DwarfCannon.js hits: no weapon's attack.
-    core.CombatFactory.addPendingHit(new core.PendingHit(gunner, demon, core.CombatFactory.RANGED_COMBAT,
-      { damage: 20, delay: 0, rollAccuracy: false, experience: false, noWeapon: true, handleAfterHitEffects: false }));
-  });
+  const ball = await kill(gunner, (demon) => cannonball(gunner, demon));
   assert.deepEqual([ball.rates, ball.ashes], [only('green', 2), 2]);
+});
+
+test('a special attack counts when a cannonball hits the demon on its tick', async (t) => {
+  const player = visitor(t, 'yellow');
+  World.wear(player, 'DRAGON_DAGGER');
+  World.armSpecial(player);
+  const hits = [];
+  api.onPlayerDealtDamage(({ player: by, hit }) => {
+    if (by === player) hits.push([core.World.getProcessCycle(), hit.getAttackWeapon() === null ? 'ball' : 'swing']);
+  });
+  const { rates, ashes } = await kill(player, (demon) => {
+    // The ball takes 20 and the dagger the rest. A cannon fires in a task, before its owner's turn.
+    demon.setHitpoints(30);
+    core.TaskManager.submit(new (class extends core.Task {
+      constructor() { super(1, null, false); }
+      execute() { cannonball(player, demon); this.stop(); }
+    })());
+  });
+  assert.deepEqual(hits.map(([, kind]) => kind), ['ball', 'swing']);
+  assert.equal(hits[0][0], hits[1][0], 'on one tick');
+  assert.deepEqual([rates, ashes], [only('yellow', 5), 2]);
 });
 
 test('without his contract signed the demons show no sigil, drop none of the contracts and leave one set of ashes', async (t) => {

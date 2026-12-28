@@ -152,6 +152,14 @@ test("the spine on an anvil without a rune mace falls through to the default lin
   assert.equal(smith.inventory.get(I.BONE_MACE), 1);
 });
 
+test("the Imcando hammer smiths the Bone mace (Wiki: Imcando hammer)", () => {
+  for (const id of [I.IMCANDO_HAMMER, I.IMCANDO_HAMMER_OFF_HAND_]) {
+    const player = createPlayer({ items: { [I.SCURRIUS_SPINE]: 1, [I.RUNE_MACE]: 1, [id]: 1 } });
+    assert.equal(Creation._test.spineOnAnvil({ player }), true);
+    assert.equal(player.inventory.get(I.BONE_MACE), 1);
+  }
+});
+
 test("Historian Aldo makes one for 50,000 coins", () => {
   const { dialogueCondition, dialogueAction, ALDO_FEE } = Creation._test;
   const definition = { getName: () => "Historian Aldo" };

@@ -15,6 +15,7 @@
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
+const { holdsHammer } = require("../../items/Hammers");
 
 const ANIMATION = { FORTIFY: 3676, CHISEL: 8833, FUSE: 791 };
 const WARD_SOUL_RUNES = 10000;
@@ -91,7 +92,7 @@ function fortifyMasori(player, piece) {
     player.sendMessage("You need a Crafting level of 90 to do that.");
     return;
   }
-  if (!inventory.contains(I.HAMMER)) {
+  if (!holdsHammer(Shared.core(), player)) {
     player.sendMessage("You need a hammer to fortify your armour.");
     return;
   }

@@ -13,6 +13,7 @@
  *   Strength and Prayer drain (to about 36% and 10%, in three steps) are read from one capture.
  */
 const Common = require("./Common.Nex");
+const { holdsHammer } = require("../../items/Hammers");
 
 const FURNACE_ANIM = 899;
 const FURNACE_SOUND = 2725;
@@ -90,7 +91,7 @@ function smith({ player }) {
     Common.statement(player, `You need a Smithing level of ${SMITHING_LEVEL} to repair your ${piece.name}.`);
     return true;
   }
-  if (!inventory.contains(ItemIdentifiers.HAMMER)) {
+  if (!holdsHammer(Common.core, player)) {
     Common.statement(player, `You need a hammer to repair your ${piece.name}.`);
     return true;
   }

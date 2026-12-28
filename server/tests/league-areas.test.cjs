@@ -1939,7 +1939,7 @@ test("Trailblazer Reloaded's Desert and Fremennik expand Secrets of the North's 
   assert.ok(quests["4"].includes("Black Knights' Fortress"), "Kandarin");
 });
 
-test("captured Waystones spawn only in Demonic Pacts and their second Channel option views that area", (t) => {
+test("Waystones spawn only in Demonic Pacts and their second Channel option views that area", (t) => {
   const startup = hooks.onServerStartup;
   const placed = [];
   t.mock.method(core.RegionManager, "loadMapFiles", () => {});
@@ -1954,7 +1954,12 @@ test("captured Waystones spawn only in Demonic Pacts and their second Channel op
   worldLeague = 6;
   startup({});
   const roots = core.CacheDefinitions.getLocId("league_6_yama_roots_corner");
-  assert.equal(placed.filter(object => object.getId() === roots).length, 20);
+  assert.equal(placed.filter(object => object.getId() === roots).length, 40);
+  // Five as recorded (RSProx rev 237), five at the Wiki's pins (Waystone (Demonic Pacts League)).
+  const tiles = { varlamore: [1664, 3138], karamja: [2777, 3175], tirannwn: [3265, 6067], kandarin: [2682, 3307], morytania: [3494, 3493],
+    asgarnia: [2968, 3385], fremennik: [2661, 3659], desert: [3290, 3183], wilderness: [3148, 3630], kourend: [1643, 3673] };
+  const stone = (area) => placed.find((loc) => loc.getId() === core.CacheDefinitions.getLocId(`league_6_yama_waystone_${area}`));
+  for (const [area, tile] of Object.entries(tiles)) assert.deepEqual([stone(area)?.getLocation().getX(), stone(area)?.getLocation().getY()], tile, area);
   const object = placed.find(object => object.getId() === id);
   assert.equal(object.getType(), 10);
   assert.equal(object.getFace(), 1);
@@ -1972,6 +1977,34 @@ test("captured Waystones spawn only in Demonic Pacts and their second Channel op
   assert.equal(options["Channel (Karamja)"]({ player, object: karamja }), true);
   assert.equal(player.sent.varbits.get(LAST_VIEWED), KARAMJA);
   assert.equal(player.sent.scripts.at(-1)[1][0], KARAMJA);
+  for (const [area, name, viewed] of [["asgarnia", "Asgarnia", 3], ["fremennik", "Fremennik", 8], ["desert", "Kharidian Desert", 6], ["wilderness", "Wilderness", 11], ["kourend", "Great Kourend", 20]]) {
+    assert.equal(options[`Channel (${name})`]({ player, object: stone(area) }), true, name);
+    assert.equal(player.sent.varbits.get(LAST_VIEWED), viewed, name);
+  }
+});
+
+test("the area teleport never lands on a blocked tile: not in a Waystone, not on the map's own walls", (t) => {
+  if (core.RegionManager.regions.size === 0) core.RegionManager.init();
+  const Areas = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  const Teleport = require("../plugins/modes/leagueareas/Teleport.LeagueAreaUnlocks");
+  const oldLeague = worldLeague;
+  t.after(() => { worldLeague = oldLeague; });
+  worldLeague = 6;
+  hooks.onServerStartup({});
+  const spread = Areas.data.interface.teleportSpread;
+  for (const id of [KARAMJA, ASGARNIA, KANDARIN, MORYTANIA, DESERT, TIRANNWN, FREMENNIK, WILDERNESS, KOUREND, VARLAMORE]) {
+    const area = Areas.area(id);
+    const { x, y, z } = area.teleport;
+    const landed = new Set();
+    // 500 casts over 25 tiles: a tile that can be picked is missed with a chance of about 1 in 10^9.
+    for (let cast = 0; cast < 500; cast++) {
+      const to = Teleport.destination(area);
+      assert.ok(Math.abs(to.getX() - x) <= spread && Math.abs(to.getY() - y) <= spread && to.getZ() === z, area.name);
+      assert.ok(!core.RegionManager.blocked(to, null), `${area.name}: ${to.getX()},${to.getY()} is blocked`);
+      landed.add(`${to.getX()},${to.getY()}`);
+    }
+    assert.ok(landed.size > 1, `${area.name} keeps its spread`);
+  }
 });
 
 test("a Demonic Pacts Paddewwa cast in the desert completes the task without moving (Wiki, League changes)", () => {

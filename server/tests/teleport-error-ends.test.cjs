@@ -224,3 +224,21 @@ test("an error in letting go of the player after the landing still lets go of th
   assert.equal(errors.length, 1, "logged once");
   assertFree(player, LAND, "after the error");
 });
+
+test("a move that fails once the tile has changed still places the player there", async (t) => {
+  const { player, errors } = await enter(t);
+  core.TeleportHandler.teleport(player, new core.Location(...LAND, 0), core.TeleportType.NORMAL, false);
+  let placed = null;
+  const real = player.moveTo;
+  t.mock.method(player, "moveTo", function (tile) {
+    try { return real.call(this, tile); } finally { placed = player.isNeedsPlacement(); }
+  });
+  const failed = failOnce(t, World, "onPlayerMoved", (mover) => mover === player);
+  ticks(8);
+  assert.ok(failed(), "the move failed");
+  assert.equal(errors.length, 1, "logged once");
+  assert.equal(placed, true, "the client is told of the move");
+  const region = player.getLastKnownRegion();
+  assert.deepEqual([region.getX(), region.getY()], LAND, "the region they are in");
+  assertFree(player, LAND, "after the error");
+});

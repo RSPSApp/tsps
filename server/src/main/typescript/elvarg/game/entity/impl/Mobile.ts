@@ -247,12 +247,16 @@ export abstract class Mobile extends Entity {
     public moveTo(teleportTarget: Location): Mobile {
         this.notifyTeleport(teleportTarget);
         this.getMovementQueue().reset();
-        this.setLocation(teleportTarget.clone());
-        this.setNeedsPlacement(true);
-        this.setResetMovementQueue(true);
-        this.setMobileInteraction(null);
-        if (this.isPlayer()) {
-            this.getMovementQueue().handleRegionChange();
+        try {
+            this.setLocation(teleportTarget.clone());
+        } finally {
+            // Also when the move fails after the tile changed: without the placement the client is never told of it.
+            this.setNeedsPlacement(true);
+            this.setResetMovementQueue(true);
+            this.setMobileInteraction(null);
+            if (this.isPlayer()) {
+                this.getMovementQueue().handleRegionChange();
+            }
         }
         return this;
     }

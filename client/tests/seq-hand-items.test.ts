@@ -87,9 +87,10 @@ assert.equal(shieldAttack.equip[EquipmentSlot.SHIELD], 60052);
 assert.equal(shieldAttack.equip[EquipmentSlot.WEAPON], 26233, "the shield's policy cannot change the weapon's policy");
 CustomItemRegistry.clear();
 
-// chair_sit_ready_rocking_chair3 (4079) holds item 8800 and empties the shield hand.
-// The cache stores that item id offset by 512.
+// chair_sit_ready_rocking_chair3 (4079) and ordinary chair_sit_ready_chair3 (4077) hold item 8800
+// and empty the shield hand. The cache stores that item id offset by 512.
 const rockingReady = { leftHandItem: 0, rightHandItem: 8800 + 512 };
+const parlourReady = { leftHandItem: 0, rightHandItem: 8800 + 512 };
 const rockingHeld = withSeqHandItems(armed, rockingReady, 4079);
 assert.equal(rockingHeld.equip[EquipmentSlot.WEAPON], 8800);
 assert.equal(rockingHeld.equip[EquipmentSlot.SHIELD], -1);
@@ -98,6 +99,9 @@ const standReady = { leftHandItem: -1, rightHandItem: -1 };
 const idleRock = withPosedSeqHandItems(armed, undefined, -1, 0, false, rockingReady, 4079);
 assert.equal(idleRock.equip[EquipmentSlot.WEAPON], 8800, "an inactive action still uses the idle ready pose's chair");
 assert.equal(idleRock.equip[EquipmentSlot.SHIELD], -1);
+const idleParlour = withPosedSeqHandItems(armed, undefined, -1, 0, false, parlourReady, 4077);
+assert.equal(idleParlour.equip[EquipmentSlot.WEAPON], 8800, "an ordinary parlour ready pose holds the same chair item");
+assert.equal(idleParlour.equip[EquipmentSlot.SHIELD], -1);
 assert.equal(armed.equip[EquipmentSlot.WEAPON], 4151, "the worn appearance stays unchanged");
 
 const activeReady = withPosedSeqHandItems(armed, rockingReady, 4079, 0, false, standReady, 808);

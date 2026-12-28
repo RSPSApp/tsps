@@ -153,7 +153,7 @@ const VYRE_HEAL = 14;
 const VYRE_FRONT = Object.freeze({ x: 2961, y: 7852 });
 const VYRE_BACK = Object.freeze({ x: 2962, y: 7851 });
 
-module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, startAmbush, Scenes }) {
+module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, startAmbush, Scenes, shots }) {
   const { Location, World, Item } = api.core;
 
   const state = (player) => player.getAttribute(STATE_ATTRIBUTE) ?? null;
@@ -665,6 +665,10 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   /** Arrive at the ruined camp (rsprox 4288, tick 19510). */
   function begin(player) {
     if (sceneOf(player)) return sceneOf(player);
+    // The First Blood escape shot is still timed from its opening step; once the
+    // camp copy begins it must stop where it stands, never dragging the player
+    // back to the arena (every begin path funnels through here).
+    shots?.stop(player, { moveBack: false });
     save(player, { section: 0, started: true });
     api.emitCustomEvent?.("music:unlock-track", { player, trackId: PREY_TRACK });
     sender(player)?.sendVarbit?.(SECTION_VARBIT, 0);

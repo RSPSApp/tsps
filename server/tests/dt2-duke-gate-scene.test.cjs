@@ -11,7 +11,7 @@ const { bossVisit } = require("./helpers/boss-visit.cjs");
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
 const GATE = 49138, PRISON_DOOR = 49513, VARROCK_TELEPORT = 8007;
 /** The scene's length in ticks, and a few more. */
-const SCENE = 22, AFTER = SCENE + 8;
+const SCENE = 43, AFTER = SCENE + 8;
 
 before(async () => {
   await boot();
@@ -38,18 +38,41 @@ async function atGate(t) {
   v.at = () => { const at = v.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
   v.duke = () => [...v.core.World.getNpcs()].find((npc) => npc?.__dt2Sucellus && npc.getPrivateArea() === v.prison());
   v.toGate();
+  // Record the scene's camera calls as they go through the real packet sender (and encoder).
+  v.cameras = [];
+  const sender = v.player.getPacketSender();
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraRotateToCoordinate"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { v.cameras.push([name, ...args]); return original(...args); };
+  }
   return v;
 }
 
 test("the scene ends in the asylum, with the Duke there", async (t) => {
   const v = await atGate(t);
   const prison = v.prison();
-  v.openGate();
-  v.ticks(AFTER);
+  const taskErrors = [];
+  const originalError = console.error;
+  console.error = (...args) => { taskErrors.push(args.map(String).join(" ")); originalError(...args); };
+  try {
+    v.openGate();
+    v.ticks(AFTER);
+  } finally {
+    console.error = originalError;
+  }
   const inside = prison.tile(167, 97, 0);
   assert.deepEqual(v.at(), [inside.getX(), inside.getY(), inside.getZ()]);
   assert.equal(v.player.getPrivateArea(), prison);
   assert.ok(v.duke(), "the Duke sleeps in the asylum");
+  // 1703 [10425] and [10439]: each shot's rotate-coordinate carries cycles=0, which the encoder
+  // refuses; played as one cycle, the glide after the first rotate is no longer dropped with it.
+  const at = ([x, y]) => { const tile = prison.tile(x - 2872, y - 6336, 0); return [tile.getX(), tile.getY()]; };
+  const rotates = v.cameras.filter(([name]) => name === "sendCameraRotateToCoordinate");
+  assert.deepEqual(rotates.map(([, x, y, h, cycles]) => [[x, y], h, cycles]),
+    [[ [...at([3034, 6438])], 849, 1], [[...at([3039, 6447])], 0, 1]], "both captured rotates, as single cycles");
+  const glide = v.cameras.findIndex(([name, , , , motion]) => name === "sendCameraMoveTo" && motion?.cycles === 500);
+  assert.ok(glide > v.cameras.indexOf(rotates[0]), "the 500-cycle glide follows the first rotate");
+  assert.deepEqual(taskErrors.filter((line) => line.includes("[tasks]")), [], "no task errors logged");
 });
 
 /** The two ways out of the scene. Each returns once the player is out of the prison. */

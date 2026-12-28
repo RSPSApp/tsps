@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: the ruins entry, the first-medallion Mysterious Figure meeting, the Duke Sucellus asylum entry, the altar meeting, the betrayal and horn-room dispute (including the Sliske arc as the Barrows rise) and Sliske's aftermath speech now play the camera rsprox 1703 sends (moveto/lookat at rates 232/100, glides, arcs and turns with their captured coords, cycles and easing, cutscene_status/tabs/minimap on and off with camera resets), with death, teleport-out and logout giving the camera and controls back. Live's separate scene copies are not reproduced: the shots play over the copies the quest already uses, translated through them, and the asylum's Prison Break track keeps the track the arena already sends. The asylum scene now runs its captured 41 ticks to the arena.",
+  "implementedIn": [
+    "server/tests/dt2-finale-cutscenes.test.cjs",
+    "server/tests/quest-plugins.test.cjs",
+    "server/tests/dt2-duke-gate-scene.test.cjs"
+  ]
+}

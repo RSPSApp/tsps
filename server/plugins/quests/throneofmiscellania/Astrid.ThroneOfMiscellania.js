@@ -46,7 +46,7 @@ function shuffled(list) {
 module.exports = function createAstrid(api, { talks, bits, courted, credit, accept }) {
   const NPC_ID = api.core.NpcIdentifiers.PRINCESS_ASTRID;
   const says = (text) => ({ type: "line", speaker: "Princess Astrid", text, speaker_ids: [NPC_ID] });
-  /** Player -> the gift they last offered her: { slot, itemId }. */
+  /** Player -> the gift they last offered her, or her brother: { slot, itemId }. */
   const offered = new WeakMap();
 
   /** The line a step is noted with -> its bit and the affection it is worth. */
@@ -106,7 +106,7 @@ module.exports = function createAstrid(api, { talks, bits, courted, credit, acce
     /** Whether her offer is one of `itemIds`. */
     isOffered: (player, itemIds) => itemIds.has(offered.get(player)?.itemId),
     forget: (player) => offered.delete(player),
-    /** Offers her the item used on her, in the talk of `variant`. */
+    /** Offers her, or her brother, the item used on them, in the talk of `variant`. */
     offer({ player, itemId, slot, npc, npcId, target }, variant) {
       offered.set(player, { itemId, slot });
       talks.play(player, npcId ?? target?.getId() ?? NPC_ID, PAGE, variant, { npc: npc ?? target ?? null });

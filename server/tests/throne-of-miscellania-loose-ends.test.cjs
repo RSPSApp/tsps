@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const {
   h, setup, actor, start, begin, step, play, varbit, slots, items, progress, BIT, UP_TO, AFFECTION, AFFECTION_VARBIT, TRUSTED,
-  VARGAS, ASTRID, SIGRID, BRAND, GOLD_RING, TREATY, AWFUL_ANTHEM, FLOWERS, BITS: BITS_KEY,
+  VARGAS, ASTRID, SIGRID, BRAND, GOLD_RING, TREATY, AWFUL_ANTHEM, FLOWERS, CAKE, BITS: BITS_KEY,
 } = require("./helpers/throne-of-miscellania.cjs");
 
 before(setup);
@@ -207,6 +207,28 @@ for (const heir of HEIRS) for (const [from, stage] of [[20, 30], [30, 30], [70, 
     assert.equal(of(f, MARRIED), 1, "the new heir can be asked");
     await goTo(f, { ...place, picks: [] });
     assert.ok(!(await play(f)).some(({ text }) => text.includes("marry")), "the first one no longer");
+  });
+}
+
+/** Both gifts of the prince's courtship (Wiki transcript): "No, I was just showing you." - "Oh, all right." */
+for (const [what, gift, due, given] of [["flowers", FLOWERS, UP_TO.first, UP_TO.flowers], ["a cake", CAKE, UP_TO.second, UP_TO.bow]]) {
+  test(`Prince Brand takes ${what} as he thanks for the gift, not as the talk opens or for a "No"`, async (t) => {
+    const offer = (picks) => ({ ...BRAND, stage: 10, bits: due, items: [KNIFE, gift, gift], use: 1, picks, attributes: { [PARTNER]: 1 } });
+    const has = (f) => [f.player.getInventory().getAmount(gift), f.player.getAttribute(BITS_KEY), of(f, AFFECTION)];
+    const kept = await begin(t, offer(["No"])), was = has(kept);
+    const refused = await play(kept, has);
+    assert.equal(refused.at(-1).text, "Oh, all right.");
+    for (const { text, saw } of refused) assert.deepEqual(saw, was, text);
+    assert.deepEqual(has(kept), was);
+    const left = await begin(t, offer([]));
+    await play(left);
+    left.player.getPacketSender().sendInterfaceRemoval();
+    assert.deepEqual(has(left), was, "left at the menu");
+    const f = await begin(t, offer(["Yes"])), shown = await play(f, has);
+    assert.match(shown.at(-1).text, /^Thank you!/);
+    for (const { text, saw } of shown.slice(0, -1)) assert.deepEqual(saw, was, text);
+    assert.deepEqual(has(f), [1, given, was[2] + 1]);
+    assert.deepEqual(slots(f).slice(0, 3), [KNIFE, -1, gift], "the one that was used");
   });
 }
 

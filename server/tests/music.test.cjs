@@ -1968,6 +1968,27 @@ test("a second jingle after a scene's track came back plays over that track, not
   assert.deepEqual(await nextSong(100), NONE, 'a jingle over silence');
 });
 
+test('jingles that scenes and quests play over silence without naming a length have a recorded one', async t => {
+  const f = await songFadeSession(t, 'jinglelengths');
+  const sender = f.player.getPacketSender();
+  let tick = 10;
+  f.areaTrack = OTHER;
+  await f.songs(tick);
+  // Lunar Diplomacy 95, 96 and 119, Recipe for Disaster 102 and 115, Monkey Madness I 134, Between a Rock... 167,
+  // The Slug Menace 228-230, Lair of Tarn Razorlor 238, Devious Minds 298; quest completions 166, 238 and 278.
+  for (const [jingle, ms] of Object.entries({
+    95: 6000, 96: 4200, 102: 5243, 115: 28205, 119: 41000, 134: 10370, 166: 12350, 167: 55000,
+    228: 8120, 229: 107000, 230: 91000, 238: 10000, 278: 15000, 298: 15000,
+  })) {
+    for (const [wait, fades] of [[Math.floor(ms / 600), [0, 0, 0, 0]], [Math.ceil(ms / 600) + 1, [0, 60, 60, 0]]]) {
+      sender.sendSong(SILENCE).sendJingle(Number(jingle));
+      await f.sent();
+      f.areaTrack = f.areaTrack === OTHER ? FIGHT : OTHER;
+      assert.deepEqual(await f.songs(tick += wait), [[f.areaTrack, ...fades]], `jingle ${jingle}, ${wait} ticks later`);
+    }
+  }
+});
+
 test("a plugin's song without fades of its own takes the recorded ones into and out of silence", async t => {
   const f = await songFadeSession(t, 'pluginfades');
   const sender = f.player.getPacketSender();

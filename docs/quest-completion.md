@@ -14,7 +14,8 @@ Cult's "You have... kind of... completed" scroll. Recordings below are rsprox.co
 1. **Disease** ends: varp 456 goes to -50 and back to 0 (all 77), as a cure does.
 2. **Bleeding** ends: client script 5931 `[4499, 0]` stops the "Bleeding." bar (all 77).
 3. **Run energy** fills to 100%. 55 of the 77 send it; the other players were full.
-4. **The music** stops: song 147 (silence) with no fades (76; Monkey Madness I, c083e0bc, has no song or jingle).
+4. **The music** stops for the completion jingle: song 147 (silence) with no fades (76; Monkey Madness I, c083e0bc, has no
+   song or jingle).
 5. The completion jingle, then the scroll.
 6. **The rating box** opens in the chatbox (73; not for a rescue or Hazeel Cult's "kind of" scroll).
 
@@ -22,16 +23,20 @@ Hitpoints, prayer and stats are left alone. A quest that ends without a scroll d
 
 ## The music
 
-It stays off where the quest ended and comes back, with no fades, as the player enters another music area or another
-map square, the same area's song too: 24 recordings go on long enough to show it. 32902c15 ends in Al Kharid at tick 33468
-and has the area's song again at 33488, a tick into the square to the south; 22ca1fc5 stands still for 101 ticks without
-music and gets some on teleporting away.
+The song comes back, with no fades, as the completion jingle ends, wherever the player is: in 113 of the 143 recorded
+endings with the music and master volume both sent above 0 and long enough to show it (rsprox 226/1692 tick 770: a
+9,955 ms jingle, the song at 787). In 21 it is back with the scroll instead, on the tick that closes, and in the others at
+another moment; none stays silent. Here the client brings the song back itself as the jingle ends
+([music](https://github.com/RSPSApp/tsps/blob/main/server/docs/music.md)), so a closed scroll doesn't cut the jingle short.
 
-A song that is due waits while a window or a talk is open. a3ea7b13 is moved to another square at tick 2725 with the
-scroll up and has its song at 2739, on the tick the scroll closes. bddf4815 (Horror from the Deep) is moved at 2552, goes
-from the scroll into a talk at 2614, teleports out of that at 2618 and has the square's song at 2621.
-`PlayerSession.silenceMusic` is for any scene that ends this way. A song a plugin starts in the silence plays on. Only the
-music waits: an area entered meanwhile unlocks its tracks at once.
+With the volume at 0 the client plays no jingle, and live then mostly sends no song until the player enters another music
+area or map square. That is what the quest recordings of revision 243 with no volume sent show (32902c15, ticks 33468 to
+33488), and says nothing about a player who can hear it.
+
+A new area's song waits while the scroll or a talk after it is open. a3ea7b13 is moved to another square at tick 2725 with
+the scroll up and has its song at 2739, on the tick the scroll closes. bddf4815 (Horror from the Deep) is moved at 2552,
+goes from the scroll into a talk at 2614, teleports out of that at 2618 and has the square's song at 2621
+(`PlayerSession.holdAreaMusicForWindow`). Only the music waits: an area entered meanwhile unlocks its tracks at once.
 
 ## The rating box
 
@@ -53,7 +58,6 @@ No source shows these:
 
 - The number a player picks is not kept. In the 40 ticks after the first box of each of the 110 recordings with one, no
   number is clicked.
-- A player whose Music tab is on Single keeps the song they chose. The recordings don't show the mode.
 - Poison and venom stay. No recorded player had either.
 - A player who walks off from the scroll of Horror from the Deep misses the talk after it. The Fremennik Isles' choice of
   combat skills waits with Mawnis Burowgar then. (Live asks for those skills during the last talk, before the scroll:

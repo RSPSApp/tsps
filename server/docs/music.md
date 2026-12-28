@@ -53,7 +53,9 @@ keeps the song. The hook is asked every tick, so it can follow the content's sta
 it returns changes, the session plays the new one and unlocks it, and when it ends Area mode goes on
 as for any area track (Area shuffle below). For a boss, return the arrival track or silence (`Music.SILENCE_TRACK`)
 until the fight starts and the fight's track while it lasts, and send no song from the fight
-itself. Examples: the Nightmare Zone dream, Chambers of Xeric's floors, Phantom Muspah's lair, the
+itself. An area with a playlist of its own (`getMusicTracks`) starts its first
+track on entry, unless its `keepsPlayingSong` says the song the player came with plays on to its end, as
+upstairs in the Tower of Life after the quest. Examples: the Nightmare Zone dream, Chambers of Xeric's floors, Phantom Muspah's lair, the
 Leviathan's island, Duke Sucellus's asylum, the Nightmare's dream and the Grotesque Guardians' roof.
 Like any area track, these play only in Area mode. Shuffle and Single keep the player's own music,
 and entering still unlocks the track. Ours: every capture of these areas is in Area mode, and the
@@ -206,8 +208,17 @@ song again later, without fades: 235/04294 has both at tick 17595 and the song b
 known difference: `sendJingle(id)` sends the session's current track
 (`PlayerSession.getCurrentMusicTrack()`) with zero fades before the jingle. The client cuts the track,
 plays the jingle and resumes the track itself when the jingle ends; a song packet that arrives meanwhile
-is the track to resume. After a plugin's own silence the next song still starts without fades. The jingle
-packet's 24-bit length field is left as the old callers pass it; the client no longer reads it.
+is the track to resume. That sounds as live does: in 12 recordings with sound on, live's song comes back
+as the jingle ends (86 of 104 jingles; the others were cut short by another jingle or an area change, or
+the song came at another moment, and none stayed silent). With the music or master volume at 0 live
+mostly sends no song until the next area change, so a muted recording doesn't show when music returns.
+
+After a plugin's own silence and a jingle, a song that comes while the jingle plays starts without fades.
+Once the jingle has ended the area track is playing again, and the next song has the usual fades (0/60/60/0,
+27 of 27; rsprox 240/911378 ticks 5534, 5547 and 5580). A later jingle, such as a level's, then plays over
+that track, so the song after it fades in too. `Music.jingleTicks` has the lengths, from
+`data/definitions/jingle-lengths.json` (the length field of recorded jingle packets), or else the caller's.
+Without either, the next song starts without fades. The client no longer reads the packet's length field.
 
 When the music volume varp (168) rises from 0, live sends track 147 (silence) with zero fades on that
 tick and the area track with zero fades on the next (17 captured sessions), so the track starts over;

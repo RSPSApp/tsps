@@ -6,11 +6,14 @@
  * successful first hit loses 5% of its highest offensive stat, once per target, never for the
  * primary's second hit. In single combat it is one hit on one target.
  */
+const { glowWithSpecial } = require("../effects/DinhsBulwark.EquipmentEffects");
+
 module.exports = function registerDinhsBulwarkSpecialAttack(api) {
-  const { Animation, CombatSpecial, ItemIdentifiers, MeleeCombatMethod, PendingHit, Skill } = api.core;
+  const { Animation, CombatSpecial, ItemIdentifiers, MeleeCombatMethod, PendingHit, Skill, Sound, Sounds } = api.core;
 
   const DRAIN = 50;
   const SPECIAL_ANIMATION = new Animation(7511);
+  const BASH_SOUND = new Sound(3454, 1, 0, 0);
   const DRAIN_FRACTION = 0.05;
   const CRUSH = 2;
   const AREA_RADIUS = 5;
@@ -44,10 +47,11 @@ module.exports = function registerDinhsBulwarkSpecialAttack(api) {
   }
 
   class DinhsBulwarkCombatMethod extends MeleeCombatMethod {
-    start(character, target) {
+    start(character) {
       CombatSpecial.drain(character, DRAIN);
-      super.start(character, target);
       character.performAnimation(SPECIAL_ANIMATION);
+      Sounds.playAreaSoundAt(character, BASH_SOUND);
+      if (character.isPlayer()) glowWithSpecial(character.getAsPlayer());
     }
 
     hits(character, target) {

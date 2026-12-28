@@ -80,6 +80,21 @@ for (const [leaf, times] of [["right", 1], ["left", 1], ["left", 2]]) {
   });
 }
 
+test("a player who walks up unlocks them two ticks after coming in reach, busy until inside (rsprox 1858 t15238-15242)", async (t) => {
+  const BUSY = 12393;
+  const f = actor(t, 3481, true), from = f.calls.length;
+  await f.connection.dispatch([{ type: "object_option", id: id("shadelairentrancer"), x: RIGHT[0], y: RIGHT[1], clickType: 1 }]);
+  let arrived = null, inTick = null;
+  for (let i = 0; i < 14 && inTick === null; i++) {
+    h.tick(f);
+    if (arrived === null && where(f)[0] === 3484) arrived = f.tick;
+    if (inside(where(f))) inTick = f.tick;
+  }
+  const unlocked = f.messages.find((m) => /^You use your Shade key/.test(m.text)).tick;
+  const busy = f.calls.slice(from).filter((c) => c.name === "sendVarbit" && c.args[0] === BUSY).map((c) => c.args[1]);
+  assert.deepEqual([unlocked - arrived, inTick - unlocked, busy], [2, 2, [1, 0]]);
+});
+
 test("without a key neither opens", async (t) => {
   const f = actor(t, 3485, false);
   await click(f, "left");

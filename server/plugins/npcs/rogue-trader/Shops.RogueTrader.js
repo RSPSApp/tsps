@@ -11,7 +11,8 @@
  * packs at 125%. The capture's stock was that plus the casket's runes, falling by one every 50 ticks (small casket: fire
  * 88 + 20 - 4 = 104 at t504, 103 at t543, 85 at t1459, never under 20); here the casket's runes are added to the
  * stock above its base and the engine's restock lowers them again. Law rune: "currently costs 300 coins" (value 240 at
- * 125%). Ours: the spread of a casket's contents and of the "Buy all" discount. Five
+ * 125%). Ours: the spread of a casket's contents and of the "Buy all" discount, and
+ * where in the Wiki's 6-10% the cost of looking first lies (no recording shows a price in the casket's own shop). Five
  * recorded caskets (3170, 1003246): 9 to 88 of each elemental rune, 10 to 48 of each other one, offered at 86%, 87% and
  * 74% (small) and 76% and 82% (large) of the shop prices, the surplus being added when the player looks at the runes, and the shops (their
  * purchases and surplus) starting over at logout.
@@ -60,6 +61,10 @@ function contents(kind) {
 }
 /** 73-87% of the shop prices: the recorded offers' range (the even spread is ours). */
 const discount = () => 0.73 + Math.random() * 0.14;
+/** Looking at the runes before buying costs part of the discount (Wiki, Rogue Trader, Runes: "about a 6-10% cost difference"). */
+const LOOKED_COST = 1.08;
+/** A rune's price in the casket's own shop: a whole coin, and never under what "Buy all" asked for it. */
+const lookedPrice = (price, rate) => Math.max(Math.round(price * rate * LOOKED_COST), Math.ceil(price * rate));
 function offer(items, rate) {
   const prices = priceTable();
   let total = 0;
@@ -92,7 +97,7 @@ function fresh(player, kind, name, entries) {
  */
 function openDump(player, items, rate) {
   const prices = priceTable();
-  const entries = [...items].map(([id]) => ({ id, amount: 0, restockTicks: null, price: Math.max(1, Math.round((prices.get(id) ?? 1) * rate)) }));
+  const entries = [...items].map(([id]) => ({ id, amount: 0, restockTicks: null, price: lookedPrice(prices.get(id) ?? 1, rate) }));
   const shop = fresh(player, "dump", NAMES.dump, entries);
   for (const [id, count] of items) core().ShopManager.addShopStock(shop, id, count);
   core().ShopManager.open(player, shop);

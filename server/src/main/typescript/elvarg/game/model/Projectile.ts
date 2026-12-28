@@ -67,11 +67,13 @@ export class Projectile {
      * Cycles (20ms) between a projectile being sent and it landing, at the engine's usual
      * 10 per tile (or `perTile`) on top of the launch delay. Flat lifetimes make a projectile
      * cross a boss's whole range as fast as it crosses one tile, which reads as teleporting.
+     * Between two mobiles across a boat's deck it is measured at sea, as createProjectile flies it.
      */
     public static arrivalCycles(from: Mobile | Location, to: Mobile | Location, delay: number = 40, perTile: number = 10): number {
+        const across = !(from instanceof Location) && !(to instanceof Location) && CombatPosition.acrossDeck(from, to);
         return delay + Projectile.flightDistance(
-            Projectile.locationOf(from),
-            Projectile.locationOf(to),
+            across ? Projectile.rootCentreOf(from as Mobile) : Projectile.locationOf(from),
+            across ? Projectile.rootCentreOf(to as Mobile) : Projectile.locationOf(to),
             typeof (to as Mobile)?.getLocation === "function" ? to as Mobile : undefined,
         ) * perTile;
     }
@@ -211,6 +213,14 @@ export class Projectile {
         return this;
     }
 
+    /** Players who see it from any distance: those who see the boat it is fired from. */
+    private viewers: ReadonlySet<unknown> = new Set();
+
+    public withViewers(viewers: Iterable<unknown>): Projectile {
+        this.viewers = new Set(viewers);
+        return this;
+    }
+
     /** The exact relative client-cycle deadlines used by sendProjectile. */
     public getTiming(): { startCycleOffset: number; endCycleOffset: number; legacyMagic: boolean } {
         const legacyMagic = this.delay === 0 && this.speed === 20
@@ -239,26 +249,28 @@ export class Projectile {
         const target = this.lockon && across ? BoatManager.rootLocation(this.lockon) : this.lockon?.getLocation?.();
         World.forEachNetworkPlayer((player) => {
             scannedNetworkPlayers++;
-            // A deck counts as the main world: people aboard see the shots around them at sea,
-            // measured from the tile under them (as sync does).
-            const sameArea = player.getPrivateArea() == this.privateArea;
-            if (!sameArea && BoatManager.syncArea(player) != this.privateArea) {
-                skippedArea++;
-                return;
-            }
-            const viewer = sameArea ? player.getLocation() : BoatManager.rootLocation(player);
-            // Seen as far as NPCs are: an area that widens that shows their projectiles too.
-            const range = Math.max(15, player.getNpcViewDistance?.() ?? 15);
-            if (!CrossFloor.projectileVisible(viewer, this.start, range)) {
-                skippedView++;
-                return;
-            }
-            if (
-                target &&
-                !CrossFloor.projectileVisible(viewer, target, range)
-            ) {
-                skippedTargetView++;
-                return;
+            if (!this.viewers.has(player)) {
+                // A deck counts as the main world: people aboard see the shots around them at sea,
+                // measured from the tile under them (as sync does).
+                const sameArea = player.getPrivateArea() == this.privateArea;
+                if (!sameArea && BoatManager.syncArea(player) != this.privateArea) {
+                    skippedArea++;
+                    return;
+                }
+                const viewer = sameArea ? player.getLocation() : BoatManager.rootLocation(player);
+                // Seen as far as NPCs are: an area that widens that shows their projectiles too.
+                const range = Math.max(15, player.getNpcViewDistance?.() ?? 15);
+                if (!CrossFloor.projectileVisible(viewer, this.start, range)) {
+                    skippedView++;
+                    return;
+                }
+                if (
+                    target &&
+                    !CrossFloor.projectileVisible(viewer, target, range)
+                ) {
+                    skippedTargetView++;
+                    return;
+                }
             }
             recipients++;
             player

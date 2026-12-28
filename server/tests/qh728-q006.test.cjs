@@ -498,6 +498,9 @@ test('post-quest hat trade grants one threshold hat and cooked chompy hand-in is
   assert.equal(p.items.get(I.COOKED_CHOMPY), 0, 'the cooked chompy is handed over');
 
   p.items.set(I.BLOATED_TOAD, 1);
+  // Rantz's clearing is his turf after the quest: the marsh by Castle Wars.
+  core.RegionManager.loadMapFiles(2392, 3044);
+  p.moveTo(new core.Location(2392, 3044, 0));
   h.hooks.onItemAction[0]({ player: p, itemId: I.BLOATED_TOAD, option: 'Drop', handled: false });
   tickTasks(h, 25);
   const postQuestChompy = h.spawned.at(-1);

@@ -259,19 +259,28 @@ module.exports = function createScenes(api, { recoveryAttribute, queenDies, quee
   }
 
   /**
-   * From here the copy is an ordinary place to fight in, and leave. She attacks a tick later and stays where she is
-   * (recorded within nine tiles; the Wiki says running far away can make her move, which ours leaves out).
+   * From here the copy is an ordinary place to fight in, and leave. She attacks a tick later and stays where she is while
+   * she can reach the player (recorded within nine tiles). Wiki (Sea Troll Queen): "it is possible to get her to move by
+   * running far away from her", which drags her out of the water. Ours: from past her reach, until she can cast again.
    */
   function fight(player, scene, npc) {
     scene.queen = npc;
     Object.assign(scene.rules, { canTeleport: () => null, npcAggression: () => null });
-    for (const flag of GOES_ANYWHERE) npc.removeFlag(flag);
-    npc.getMovementQueue().reset().setBlockMovement(true);
+    npc.removeFlag("movement:walk-through-entities");
+    npc.setFlag("movement:ignore-clipping");
+    npc.getMovementQueue().reset();
+    comesAshore(scene, npc, npc.getLocation().getY() - npc.getSize());
     npc.getCombat().setAttackDelay(1);
     npc.getCombat().attack(player);
     for (const { id, home, radius } of PEOPLE) {
       if (radius) walkAbout(scene.actors.find((actor) => actor.getId() === id), Scenes.tileFor(scene, home), radius);
     }
+  }
+
+  /** The water's edge under her blocks a step: it stops doing so until all of her is on the beach, south of `edge`. */
+  function comesAshore(scene, npc, edge) {
+    if (npc.getLocation().getY() <= edge) npc.removeFlag("movement:ignore-clipping");
+    else Scenes.later(scene, 1, () => comesAshore(scene, npc, edge));
   }
 
   /** From the recording's steps to an ordinary NPC's own, which walls stop. */

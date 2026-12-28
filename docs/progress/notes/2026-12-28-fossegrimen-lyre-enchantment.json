@@ -1,0 +1,10 @@
+{
+  "item": "Consumables/Tablets & teleport items",
+  "note": "2026-12-28, branch fix/fossegrimen-lyre-enchantment: after The Fremennik Trials, Fossegrimen also enchants a lyre for good, as the Wiki gives it (Enchanted lyre(i), Transcript:Fossegrimen): 1,000 each of raw shark, raw manta ray, raw sea turtle and raw bass, 200 fewer of each for every Fremennik Diary tier completed, noted or not, over any number of visits. Once they are paid, summoning her with a plain or used-up lyre held makes it an enchanted lyre(i), again and for nothing if one is lost. Before, her menu left the question out and the imbued lyre could not be had. Ours: she takes every fish held that she still needs and no more, and the look and sound are the one-fish enchantment's; no recording shows it. Verified by server/tests/fremennik-trials-bard.test.cjs and fremennik-trials-stale-places.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Altar.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-bard.test.cjs",
+    "server/tests/fremennik-trials-stale-places.test.cjs"
+  ]
+}

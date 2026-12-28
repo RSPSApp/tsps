@@ -1086,7 +1086,11 @@
         {"wait":1},
         {"msg":{"spam":"You climb down the rocks."}},
         {"sound":2454,"loops":6,"delay":12},
-        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":0},
+        {"wait":2},
+        {"anim":"CRAWL_DOWN_ROCKS"},
+        {"wait":2},
+        {"land":[2489,2898,0]}
       ],
       "note": "rsprox capture 355 (rev 230, normal world) ticks 5204-5212"
     },
@@ -1444,7 +1448,9 @@
       "name": "Stepping stone (Mort Myre Swamp)",
       "object": 13504,
       "level": 50,
-      "between": {"ends":[[3417,3325,0],[3422,3325,0]],"cross":[{"use":"hops","args":["object","to"]}]}
+      "keepAnimation": true,
+      "between": {"ends":[[3417,3325,0],[3422,3325,0]],"cross":[{"use":"stoneHops","args":["object","to"]},{"msg":{"spam":"You leap to the shore."}}]},
+      "note": "rsprox 1695 (rev 226) ticks 10469-10476: click the stone at 3419,3325, run to it, then one exact move over both hops (human_spot_jump 741, delays 15/28 cycles, synth 2461 delay 5) and the spam \"You leap to the shore.\" on the tick after landing; also rsprox 361 (tick 2963 and back). The hops play as the recorded stone hops (stoneHops, sound 2461): ours in spacing."
     },
     {
       "name": "Ornate railing",

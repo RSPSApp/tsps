@@ -373,9 +373,11 @@ test("Jump-on lands on the pillar with the spot jump on the click's tick", async
 
 const agilityXp = (f) => f.player.getSkillManager().getExperience(h.core.Skill.AGILITY);
 
+const BUSY = 12393;
+
 /** Clicks, then plays `count` ticks one at a time: the ticks (1 is the click's) on which the player moved and was paid. */
 async function crossing(f, [id, x, y, action], count) {
-  const moved = [], paid = [];
+  const moved = [], paid = [], busy = [];
   let at = position(f).join(), xp = agilityXp(f);
   for (let tick = 1; tick <= count; tick++) {
     if (tick === 1) await click(f, id, x, y, action, 1);
@@ -384,8 +386,9 @@ async function crossing(f, [id, x, y, action], count) {
     if (agilityXp(f) !== xp) paid.push([tick, agilityXp(f) - xp]);
     at = position(f).join();
     xp = agilityXp(f);
+    for (const { args } of f.calls.splice(0).filter((c) => c.name === "sendVarbit" && c.args[0] === BUSY)) busy.push([tick, args[1]]);
   }
-  return { last: moved.at(-1), paid };
+  return { last: moved.at(-1), paid, busy };
 }
 
 // rsprox 241/900138: 5 XP as the player is let go, or a tick before that on the pad. [name, start, click, ticks from the last move to the XP]
@@ -399,15 +402,20 @@ for (const [name, at, option, after] of [
   test(`crossing the ${name} gives 5 Agility experience once, ${after} tick(s) after the last move`, async (t) => {
     const f = actor(t, at);
     t.mock.method(Math, "random", () => 0.5);
-    const { last, paid } = await crossing(f, option, 24);
+    const { last, paid, busy } = await crossing(f, option, 24);
     assert.deepEqual(paid, [[last + after, 5]]);
+    // BUSY goes on once and off as the player is let go: with the experience, or a tick after it on the pad.
+    assert.deepEqual(busy.map(([, value]) => value), [1, 0]);
+    assert.equal(busy[1][0], last + 2);
   });
 }
 
-test("the squeeze gives no Agility experience", async (t) => {
+test("the squeeze gives no Agility experience, and is busy from its start to a tick after the far side", async (t) => {
   const f = actor(t, [2554, 9152, 1]);
   t.mock.method(Math, "random", () => 0.5);
-  assert.deepEqual((await crossing(f, [28764, 2555, 9152, "Squeeze-through"], 8)).paid, []);
+  const { last, paid, busy } = await crossing(f, [28764, 2555, 9152, "Squeeze-through"], 8);
+  assert.deepEqual(paid, []);
+  assert.deepEqual(busy, [[last - 1, 1], [last + 1, 0]]); // ticks 116-118
   assert.deepEqual(position(f), [2558, 9152, 1]);
 });
 
@@ -1218,6 +1226,80 @@ test("after a login the laboratory has only the gorillas still to beat", async (
     assert.equal(ownNpcs(f, 7095).length, left);
   }
 });
+
+test("a beaten laboratory gorilla lets go of the player and walks into its cage", async (t) => {
+  const f = await inLab(t, 85);
+  await onStairs(f);
+  h.core.World.wakeRegions();
+  const [gorilla] = ownNpcs(f, 7095);
+  gorilla.getCombat().attack(f.player);
+  f.player.getCombat().attack(gorilla);
+  lastHit(f, gorilla);
+  const beaten = () => f.player.getAttribute("quest.monkey_madness_ii.lab-kills");
+  for (let i = 0; i < 5 && !beaten(); i++) ticks(1);
+  assert.ok(!gorilla.isDyingFunction(), "it does not die");
+  assert.equal(beaten(), 1);
+  assert.ok(f.player.getCombat().getTarget() === null && gorilla.getCombat().getTarget() === null, "the fight is over");
+  const steps = new Set();
+  let last = null;
+  for (let i = 0; i < 20 && gorilla.isRegistered(); i++) {
+    const at = gorilla.getLocation();
+    last = [at.getX(), at.getY()];
+    steps.add(last.join());
+    ticks(1);
+  }
+  assert.ok(steps.size > 1, "it walks there");
+  assert.ok(Math.max(Math.abs(last[0] - 2210), Math.abs(last[1] - 5473)) <= 1, `gone by the cage, from ${last}`);
+  assert.equal(ownNpcs(f, 7095).length, 2);
+});
+
+for (const way of ["a logout", "a death", "a teleport"]) {
+  test(`a gorilla on its way to the cage counts and is gone after ${way}, and the others can still be beaten`, async (t) => {
+    for (const before of [0, 2]) {
+      let f = await inLab(t, 85, { "quest.monkey_madness_ii.lab-kills": before });
+      await onStairs(f);
+      h.core.World.wakeRegions();
+      const beaten = () => f.player.getAttribute("quest.monkey_madness_ii.lab-kills");
+      const [gorilla, ...others] = ownNpcs(f, 7095);
+      assert.equal(others.length, 2 - before);
+      lastHit(f, gorilla);
+      for (let i = 0; i < 5 && beaten() === before; i++) ticks(1);
+      assert.equal(beaten(), before + 1);
+      assert.ok(gorilla.isRegistered(), "still walking");
+      if (way === "a logout") {
+        f = relog(t, f);
+      } else {
+        if (way === "a death") {
+          f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 1, false);
+          h.core.CombatFactory.addPendingHit(new h.core.PendingHit(others[0] ?? f.player, f.player, h.core.CombatFactory.MELEE_COMBAT,
+            { delay: 1, damage: 5, rollAccuracy: false }));
+          ticks(12);
+          assert.ok(f.player.getHitpoints() > 0);
+          assert.ok(position(f)[1] < 5000, `respawned elsewhere: ${position(f)}`);
+        }
+        f.player.moveTo(new h.core.Location(2510, 9212, 1));
+        ticks(2);
+        await clear(f);
+        await click(f, 28682, 2510, 9213, "Enter", 6);
+        await clear(f);
+      }
+      ticks(21);
+      assert.equal(beaten(), before + 1, "it still counts");
+      assert.equal(gorilla.isRegistered(), false, "it is gone");
+      assert.equal(h.stage(f), before === 2 ? 90 : 85);
+      assert.ok(position(f)[1] >= 5441 && position(f)[1] <= 5495, `in the laboratory: ${position(f)}`);
+      const left = ownNpcs(f, 7095);
+      assert.equal(left.length, 2 - before);
+      for (const next of left) {
+        const count = beaten();
+        lastHit(f, next);
+        for (let i = 0; i < 5 && beaten() === count; i++) ticks(1);
+        assert.equal(beaten(), count + 1);
+      }
+      assert.equal(h.stage(f), 90);
+    }
+  });
+}
 
 test("on the gorilla the player fights with its levels, and off it with their own", async (t) => {
   const { AccuracyFormulasDpsCalc: A } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");

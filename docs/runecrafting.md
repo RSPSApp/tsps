@@ -44,7 +44,9 @@ The Ourania Altar (loc 29631, `rc_zmi_dungeon_cracked_center_altar`) in the Oura
   box. The craft's animation, graphic and sound are the other altars'. Both recordings are Grid
   Master event worlds, so their rune amounts and un-noting are not used.
 - The rift guardian rolls once per essence at the altar's own base, 1,487,213, whatever the rune
-  ([Wiki: Rift guardian](https://oldschool.runescape.wiki/w/Rift_guardian)); the rune made still sets its colour.
+  ([Wiki: Rift guardian](https://oldschool.runescape.wiki/w/Rift_guardian)); the rune made sets a
+  new one's colour. One already following turns a random colour other than wrath, once a craft and not necessarily
+  that of a rune made (Wiki). Ours: that colour is unlocked, and a locked guardian learns nothing here.
 
 ## The craft
 
@@ -130,6 +132,7 @@ Altar](https://oldschool.runescape.wiki/w/Ourania_Altar)).
   R it is one more `M` with the remainder's chance. The Wiki says only "a chance based on the
   remainder", so the chance is `(R mod 10) / 10`, which makes the average `R * M / 10`. The Wiki's
   example: 28 runes with one piece give 2 or 3 bonus runes, with the full set 12 or 18.
+- Guardian essence crafted during Guardians of the Rift gets the same bonus.
 - The bonus runes give no XP (Wiki). They count toward the diary tasks that craft a number of
   runes at once (the Wiki's diary tables): the event carries them as `bonusRunes`, and `runeAmount`
   is the total.

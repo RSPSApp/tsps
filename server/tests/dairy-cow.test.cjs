@@ -134,6 +134,36 @@ test("a cowbell comes a tick after the grab", async (t) => {
   assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill.THIEVING), 50);
 });
 
+test("the Zanaris cow talks, and gives its bell once the talk is through", async (t) => {
+  // rsprox 424 ticks 12021 and 12122-12141, a normal world.
+  const f = player(t, ZANARIS);
+  Math.random = () => FAIL; // nothing is rolled
+  const heads = [], sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation;
+  sender.sendInterfaceAnimation = (...args) => { heads.push(args[1]); return animate.apply(sender, args); };
+  const said = (op) => h.converse(f, async () => {
+    await click(f, ZANARIS, op);
+    h.ticks(f, 3);
+    assert.equal(amount(f, I.COWBELLS), 0, "not before the talk is through");
+  });
+  assert.deepEqual(await said(1), ["Dairy cow: What are yooo interrupting me for? Can't you see I'm working here?"]);
+  assert.equal(amount(f, I.COWBELLS), 0);
+  const xp = f.player.getSkillManager().getExperience(h.core.Skill.THIEVING);
+  assert.deepEqual(await said(4), [
+    "Dairy cow: Moo, what do yoooou think you're doing?",
+    "PLAYER: Err... Nothing. Just checking that your cowbell was working. Don't want you to get lost!",
+    "Dairy cow: How exactly am I going to get lost when I'm tied down? What were yooo really doing?",
+    "PLAYER: I don't think you'll believe me.",
+    "Dairy cow: I'm a talking cow, I'll believe almost anything.",
+    "PLAYER: Fine. I need the bell to trick some penguins into helping me get into their secret lair.",
+    "Dairy cow: Well why didn't you say so? I've got a ton of these things. Go ahead and take the bell.",
+  ]);
+  assert.deepEqual(heads, [615, 614, 576, 615, 592, 614, 611, 615]);
+  assert.equal(amount(f, I.COWBELLS), 1);
+  assert.equal(texts(f).at(-1), "You take the cow's bell.");
+  assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.THIEVING), xp, "no Thieving XP");
+  assert.equal(f.stolen, 0);
+});
+
 test("before Cold War the cowbell is refused in a message box", async (t) => {
   // rsprox 911400 tick 588, a Deadman world.
   const f = player(t, RELLEKKA, { stage: 0 });

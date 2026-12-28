@@ -454,6 +454,13 @@
         ]
       },
       "_groups": "Statue SW tiles not listed (none seen firing, or out of view) fire with both groups.",
+      "own": {
+        "4": [
+          {"blasts": [2518, 5877, 2535, 5877, 2], "period": 40, "even": [9, 25, 33], "odd": [1, 17, 33]},
+          {"blasts": [2536, 5877, 2537, 5877, 2], "period": 40, "even": [25, 33], "odd": [17, 33]}
+        ]
+      },
+      "_own": "Statues with a cycle of their own, by the SW tile of the blast in front ([x0, y0, x1, y1, z]) and whether its x is even or odd: floor 4's north corridor (rsprox 227/910631, all three visits to the floor: 3390 burns on it and the floor's others, none unpredicted).",
       "statue": ["hallowed_statue_fire_ready", "hallowed_statue_fire_ready", "hallowed_statue_fire_start_attack", "hallowed_statue_fire_attack", "hallowed_statue_fire_attack", "hallowed_statue_fire_attack", "hallowed_statue_fire_finish_attack", "hallowed_statue_fire_idle"],
       "blastSeqs": [null, null, "hallowed_statue_ready_fire_blast", "hallowed_statue_start_fire_blast", "hallowed_statue_fire_blast", "hallowed_statue_fire_blast", "hallowed_statue_end_fire_blast", "hallowed_statue_idle_fire_blast"],
       "_seqs": "Per tick from the statue ready (index 0). The blast hits on its start tick (ready+3); stepping onto it on +3..+5 hits the tick after.",

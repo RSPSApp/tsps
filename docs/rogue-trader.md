@@ -53,7 +53,11 @@ from Transcript:Rogue Trader where no capture has the branch, `oursScenes` for w
 - Trade sells a plain willow blackjack for 600 coins (1003246 t1569) once The Feud is done (Wiki: Blackjacks).
 
 Selling: Ali pays half an item's value for runes in his casket, elemental and other-runes shops (`shop:sell-price`; Wiki `buymultiplier=500`),
-so the "Buy all" offer cannot be sold back for a profit. A casket's own shop holds its runes as surplus: they fall back instead of restocking. His blackjack and clothes shops keep the repo's default sell price.
+so the "Buy all" offer cannot be sold back for a profit.
+Looking at a casket's runes first costs part of its discount: "you lose a small portion of your discount (about a 6-10% cost difference)" (Wiki,
+Rogue Trader, Runes; its quick guide says the same without a number). Here each rune costs 8% more in the casket's own shop than in the "Buy all" offer, to the
+nearest whole coin and never less than the offer. An elemental rune is only 5 coins in his stock, so there it is 4 or 5, and the difference is 0% to 25%.
+In four of the five recorded caskets the player looked (3170 t285 and t485, 1003246 t1091 and t1231) and closed the shop without asking a price. A casket's own shop holds its runes as surplus: they fall back instead of restocking. His blackjack and clothes shops keep the repo's default sell price.
 
 The generated post-errand remarks at Dommik, Ellis, Karim, Zeke, and the Al Kharid shop keeper and assistant require all three
 errands and Prince Ali Rescue (Wiki, Post-errand task). The existing errand-completion state supplies the three-errand check.
@@ -73,5 +77,4 @@ from a lock or a scene; the refusals for too few coins or a full pack.
 - The title "What would you like to say?" on Ellis's menu (1003246 t4062) belongs to his own page.
 - The Captain Dalbur options of "I hear you're planning to expand your business here..." are hidden.
 - Aubury's ordinary menu (order, "Rune Essence Mine", "No thank you."; 1003246 t448, t516) is the generated dialogue's and is fixed in its dumper, not here.
-- Looking at the runes first costs part of the casket's discount (Wiki); here both offers use the same prices.
 - The per-player shops start over at logout.

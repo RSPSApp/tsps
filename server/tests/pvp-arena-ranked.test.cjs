@@ -250,6 +250,17 @@ test('Elo between unequal ranks, the streak\'s points, the titles and the weekly
   assert.notEqual(Rank.weeklyBuild(Date.parse('2026-11-11T00:30:00Z')), 1, 'rotated the next Wednesday');
 });
 
+test('Mubariz names the week\'s build, not every build', (t) => {
+  const lines = JSON.stringify(require('../data/definitions/npc-dialogues.json').Mubariz);
+  const [, text] = lines.match(/"npc":"(Every week, we'll rotate the active build[^"]+)"/);
+  for (const [now, build] of [['2026-11-04', 'Zerker'], ['2026-11-11', '1 Def Pure'], ['2026-11-18', 'Max/Med'], ['2026-11-25', 'Zerker']]) {
+    t.mock.method(Date, 'now', () => Date.parse(`${now}T12:00:00Z`));
+    const event = { text };
+    for (const handler of hooks.custom['npc-dialogue:line'] ?? []) handler(event);
+    assert.equal(event.text.split('This week, ')[1], `the active build is <col=ff0000>${build}</col>.`);
+  }
+});
+
 test('the Duels group: looking at it, signing up and an invitation, as the side panel draws them', (t) => {
   const a = realPlayer(t, 'Alpha', 2500);
   const b = realPlayer(t, 'Bravo', 4200);

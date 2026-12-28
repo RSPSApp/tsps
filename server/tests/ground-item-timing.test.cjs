@@ -151,9 +151,11 @@ test("public, owner-only, merged and permanent stacks follow the server's rules"
 
 // rsprox_transcripts/243/920587.txt, adamant arrows (despawn=200): on 1556,3888 the first lands at tick 20425, the last
 // top-up is at 20449 and the arrow of 20536 is a new pile; the first pile goes at 20648. On 1557,3887 one from 20305
-// is topped up until 20404, and the arrow of 20407 is a new pile.
+// is topped up until 20404, its last owner-only tick, and the arrow of 20407 is a new pile. In 242/911987 the arrow
+// of 6752 starts a new pile beside the one from 6652, 100 ticks before.
 for (const [phase, first, topUps, fresh] of [
-  ["players", 20425, [20449], 20536], ["tasks", 20425, [20437, 20449], 20536], ["players", 20305, [20350, 20403], 20407],
+  ["players", 20425, [20449], 20536], ["tasks", 20425, [20437, 20449], 20536], ["players", 20305, [20350, 20404], 20407],
+  ["players", 6652, [6700], 6752],
 ]) test(`a top-up restarts only the despawn timer: ${phase}, first drop ${first}, new pile ${fresh}`, () => withWorld(() => {
   const tile = new Location(3225, 3218), arrow = 890, start = World.getProcessCycle() + 1 - first;
   const at = () => World.getProcessCycle() - start;
@@ -166,7 +168,8 @@ for (const [phase, first, topUps, fresh] of [
   for (const topUp of topUps) {
     while (at() < topUp - 1) cycle();
     assert.equal(drop(), pile, `joins at ${topUp}`);
-    assert.equal(pile.getTiming().privateUntilTick - start, first + 99);
+    // On its last owner-only tick the pass has already shown it to everyone.
+    assert.equal(pile.getTiming().privateUntilTick, topUp < first + 99 ? start + first + 99 : 0);
     assert.equal(pile.getTiming().expiresTick - start, topUp + 199);
   }
   while (pile.getState() === State.SEEN_BY_PLAYER) cycle();

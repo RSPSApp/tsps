@@ -631,7 +631,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     return true;
   }
 
-  /** Swaps the lyre and the fish for the `lyre` she gives, with her `messages` and spoken `line`. */
+  /** Swaps the lyre and the fish for the `lyre` she gives, with her `messages` and spoken `line`, if the talk has none of its own. */
   function bless(player, { lyreSlot, fishSlot, lyre, messages, line, blessingAfterRunner }) {
     const inventory = player.getInventory();
     inventory.setItem(lyreSlot, empty());
@@ -643,6 +643,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     player.getPacketSender().sendSound(SOUND_ENCHANT, 1, 0);
     const npc = spawnFossegrimen(player);
     if (npc) faceEachOther(player, npc);
+    if (!line) return;
     const speak = () => startLines(player, [{ npcId: NPC.FOSSEGRIMEN, name: "Fossegrimen", text: line, expression: CHATNEU2 }]);
     // From the Summon menu the runner is still finishing the menu's branch (its jump leaves the record and
     // ends the chat): the blessing opens once it has, in the same tick.

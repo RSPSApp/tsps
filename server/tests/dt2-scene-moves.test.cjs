@@ -21,6 +21,7 @@ const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
 const BOAT = 49491, PRISON_DOOR = 49513, VARROCK_TELEPORT = 8007;
@@ -322,6 +323,14 @@ test("the Figure's knockout locks the player up in the cell", async (t) => {
   v.ticks(12);
   assert.equal(v.player.getAttribute(CELL_ACTIVE), true);
 });
+for (const mode of MODES) {
+  test(`the cell leaves the player's own song on in ${mode} mode`, async (t) => {
+    const v = await atVaultDoor(t), check = ownSong(v.player, mode);
+    v.ticks(12);
+    assert.equal(v.player.getAttribute(CELL_ACTIVE), true);
+    check();
+  });
+}
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
   test(`the Figure's knockout locks up no player ${who}`, async (t) => {
@@ -684,7 +693,7 @@ const SCENES = {
     v.ticks(6);
     v.player.setAttribute(PREFIX + "sucellus-prison-defence-start", v.core.World.getProcessCycle() - 200);
     return v;
-  }, [[0, DARK], [2, LIFTS], [4, DUSK]]],
+  }, [[0, DARK], [4, LIFTS], [6, DUSK], [13, DARK], [17, LIFTS], [19, DUSK]]],
   "the stairs up to the asylum": [async (t) => (await inPrison(t, [2973, 6439, 2], { "sucellus-prison-progress": 58, "sucellus-prison-complete": true })).use(49100, [2973, 6440, 2], "Climb"), [[0, DARK], [5, LIFTS], [7, OPEN]]],
   "the boat back from the Stranglewood": [async (t) => { const v = await visit(t, [1194, 3452], { "vardorvis-progress": 6 }); click(v, 48720, [1193, 3453]); return v; }, [[0, DARK], [2, LIFTS], [4, OPEN]]],
   "the hideout": [(t) => goIn(t, WAYS_IN["the hideout"]), [[0, DARK], [3, LIFTS], [5, TIMER]], 7],
@@ -700,7 +709,7 @@ const SCENES = {
   "the retreat out of the Stranglewood": [retreat, [[0, OPEN], [2, DARK], [7, LIFTS], [9, OPEN]]],
   "the Mysterious Figure at the vault": [(t) => atVault(t, { "smith-intro": true, "medallions-found": 1 }, { inventory: [{ item: "Vardorvis' medallion", amount: 1 }] }), [[0, DARK], [2, LIFTS], [4, OPEN]]],
   "her farewell": [async (t) => says(await visit(t, [3510, 2971], { "smith-intro": true, "first-medallion-meeting-pending": true }), "NoRYcT"), [[0, OPEN], [2, DARK], [4, LIFTS], [6, OPEN]]],
-  "Asgarnia Smith in the vault": [(t) => atVault(t, ...SMITH_SCENE), [[0, DARK], [2, LIFTS], [4, OPEN]]],
+  "Asgarnia Smith in the vault": [(t) => atVault(t, ...SMITH_SCENE), [[0, DARK], [4, LIFTS], [6, OPEN]]],
   "the end of his talk": [async (t) => { const v = await atVault(t, SMITH_SCENE[0], { stage: 1, wait: 23 }); goOn(v); return v; }, [[0, DARK], [4, LIFTS], [6, OPEN]]],
   "the way out of the vault": [outOfTheVault, [[0, DARK], [2, LIFTS], [4, OPEN]]],
   "Dr Banikan's arrival": [async (t) => says(await visit(t, [3510, 2971], {}, undefined, 6), "_3MLgG"), [[0, DARK], [3, LIFTS], [5, OPEN]]],
@@ -1184,7 +1193,7 @@ test("Jhallan's bar goes with a player who leaves the prison or dies in it, and 
       assert.equal(varbit(v, BOSS_BAR), 1, `${what}: with his bar`);
       assert.equal(ownNpcs(v, JHALLAN), 1, `${what}: one of him`);
       v.player.setAttribute(PREFIX + "sucellus-prison-defence-start", v.core.World.getProcessCycle() - 200);
-      v.ticks(8);
+      v.until(() => progress(v) === 56, 20, `${what}: the siege is held`);
       assert.equal(progress(v), 56, `${what}: the siege is held`);
       assert.equal(varbit(v, BOSS_BAR), 0, `${what}: the bar goes with its end`);
     }

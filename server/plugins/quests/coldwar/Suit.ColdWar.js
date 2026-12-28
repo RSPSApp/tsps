@@ -59,7 +59,9 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     const stance = entry?.stance;
     if (!stance) return;
     entry.stance = null;
-    if (player.getRenderAnimations() === stance.playing) player.setRenderAnimations(stance.before);
+    if (player.getRenderAnimations() !== stance.playing) return;
+    player.setRenderAnimations(stance.before);
+    hooks.onStanceBack?.(player);
   }
 
   function handsFree(player) {

@@ -22,11 +22,25 @@ before(async () => {
 });
 after(() => h.teardown());
 
+/** Notes the tick on which each rope is really used on the root, as the server hands the use to the plugins. */
+function ropeUses(t, f) {
+  const uses = [];
+  const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+  const emit = PM.emitItemOnObject;
+  PM.emitItemOnObject = function (event) {
+    if (event.player === f.player && event.itemId === ROPE && event.objectId === ROOT) uses.push(f.tick);
+    return emit.call(this, event);
+  };
+  t.after(() => { PM.emitItemOnObject = emit; });
+  return uses;
+}
+
 const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
 
 async function useRope(t, from, { during, stage = 0 } = {}) {
   const f = h.actor(t, { at: from, items: [ROPE], done: [], stage });
   const sender = f.player.getPacketSender();
+  const uses = ropeUses(t, f);
   const cameraTicks = [];
   const moveCamera = sender.sendCameraMoveTo.bind(sender);
   sender.sendCameraMoveTo = (...args) => { cameraTicks.push(f.tick); return moveCamera(...args); };
@@ -65,7 +79,7 @@ async function useRope(t, from, { during, stage = 0 } = {}) {
     ropeLocs[f.tick] = h.core.ObjectManager.objectsAt(new h.core.Location(3371, 3130, 0))
       .filter((o) => o.getId() === ropeLoc).map((o) => [o.getType(), o.getFace()]);
   }
-  const used = f.messages.find((m) => m.text === "You tie the rope to the root and climb down into the cave.")?.tick ?? -1;
+  const used = uses[0] ?? -1;
   const busy = f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === h.core.CacheDefinitions.getVarbitId("busy"))
     .map((c) => [c.tick, c.args[1]]);
   return { f, used, tiles, cameraTicks, anims, sounds, fades, closes, views, ropeLocs, busy, stages };
@@ -78,6 +92,8 @@ test("from 3372,3129 the player steps onto 3371,3129 the tick after the use, and
   assert.deepEqual(tiles[used + 1], [3371, 3129, 0], "one step, the tick after");
   assert.equal(cameraTicks[0] - used, 2, "the camera with the lasso, two ticks on");
   assert.deepEqual(at(f), [3349, 9536, 0], "and down into the cave");
+  assert.deepEqual(f.messages.map((m) => m.text).filter((text) => !/music track/.test(text)), [],
+    "without a line about the rope: no main-game descent has one");
 });
 
 test("the lasso, then the climb four ticks on, the fade three after and the cave four after that (01788 5029-5040)", async (t) => {
@@ -240,7 +256,6 @@ test("a second use during the lasso is ignored: one camera, one descent", async 
   for (let i = 0; i < 6; i++) h.tick(f);
   assert.equal(cameraTicks.length, 1, JSON.stringify(cameraTicks));
   assert.deepEqual(at(f), [3349, 9536, 0]);
-  assert.equal(f.messages.filter((m) => m.text === "You tie the rope to the root and climb down into the cave.").length, 1);
 });
 
 // 227/01788 tick 5033 and 231/03019 ticks 59 and 577: the climb moves the player to 3371,3132 with

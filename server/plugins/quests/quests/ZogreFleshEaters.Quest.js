@@ -174,12 +174,12 @@ module.exports = function registerZogreFleshEatersQuest(api) {
     syncAuxiliaryState(player);
   }
 
-  /** The thzfe_* flags kept as attributes. 498 (thzfe_makecuredisease) is not sent: the capture asks
-   * Sithik about the disease and tells Grish of the cure without it changing (ticks 1604, 2263). */
+  /** The thzfe_* flags kept as attributes. */
   const AUXILIARY_FLAGS = [
     [VARBITS.INNKEEPER_MUG, INNKEEPER_MUG_ATTRIBUTE], [VARBITS.INNKEEPER_PORTRAIT, INNKEEPER_PORTRAIT_ATTRIBUTE],
     [VARBITS.SHOWN_NECRO_BOOK, NECRO_SHOWN_ATTRIBUTE], [VARBITS.SHOWN_HAM_BOOK, HAM_SHOWN_ATTRIBUTE],
     [VARBITS.SHOWN_TANKARD, TANKARD_SHOWN_ATTRIBUTE], [VARBITS.SHOWN_PORTRAIT, PORTRAIT_SHOWN_ATTRIBUTE],
+    [VARBITS.MAKE_CURE_DISEASE, MAKE_CURE_ATTRIBUTE],
     [VARBITS.MAKE_BRUTAL_ARROW, MAKE_BRUTAL_ATTRIBUTE], [VARBITS.MAKE_COMP_OGRE_BOW, MAKE_BOW_ATTRIBUTE],
     [VARBITS.SOLD_BALM, SOLD_BALM_ATTRIBUTE], [VARBITS.PRISM_SOLD, ATTRIBUTES.PRISM_SOLD],
     [VARBITS.CUT_SCENE, ATTRIBUTES.CUT_SCENE],

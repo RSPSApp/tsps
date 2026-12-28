@@ -1,3 +1,4 @@
+const { holdsHammer } = require("../../items/Hammers");
 const { hasKey } = require("../../items/KeyAvailability");
 /** Dragon Slayer I: revision240 RSProx stages, offerings, voyage and Elvarg proof. See docs/f2p-adventure-parity.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
@@ -53,7 +54,6 @@ module.exports = function registerDragonSlayerQuest(api) {
     coins: ItemIdentifiers.COINS,
     silk: ItemIdentifiers.SILK,
     plank: ItemIdentifiers.PLANK,
-    hammer: ItemIdentifiers.HAMMER,
     lobsterPot: ItemIdentifiers.LOBSTER_POT,
     wizardMindBomb: ItemIdentifiers.WIZARDS_MIND_BOMB,
     unfiredBowl: ItemIdentifiers.UNFIRED_BOWL,
@@ -2053,7 +2053,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       player.sendMessage("You need 30 steel nails to attach the plank with.");
       return;
     }
-    if (!hasItem(player, ITEM.hammer)) { player.sendMessage("You need a hammer to attach the plank with."); return; }
+    if (!holdsHammer(api.core, player)) { player.sendMessage("You need a hammer to attach the plank with."); return; }
     if (actions.has(player)) return;
     const token = {}; actions.set(player, token);
     // Rev 243 ad3d17b3, ticks 19697, 19702 and 19708. The message follows two ticks later.
@@ -2063,7 +2063,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     later(token, 2, () => {
       if (actions.get(player) !== token) return;
       actions.delete(player); player.getMovementQueue().setBlockMovement(false);
-      if (quest.getStage(player) !== stage || !hasItem(player, ITEM.plank) || !hasItem(player, ITEM.steelNails, 30) || !hasItem(player, ITEM.hammer)) return;
+      if (quest.getStage(player) !== stage || !hasItem(player, ITEM.plank) || !hasItem(player, ITEM.steelNails, 30) || !holdsHammer(api.core, player)) return;
       player.getInventory().deleteNumber(ITEM.plank, 1);
       player.getInventory().deleteNumber(ITEM.steelNails, 30);
       const next = stage === STAGE_BOUGHT_SHIP ? STAGE_REPAIR_1 : stage === STAGE_REPAIR_1 ? STAGE_REPAIR_2 : STAGE_REPAIR_3;

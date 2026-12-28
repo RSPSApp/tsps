@@ -1596,6 +1596,19 @@ test('the hits recorded in 101743 and 104062 respawn where they did', () => {
   }
 });
 
+test("floor 4's north corridor: its fires burn on a 40-tick cycle, and each spot is safe through every third burn (rsprox 227/910631)", () => {
+  const { run } = trapFloor(4, 1, Common.data.floors[3].variants[1].start);
+  const burns = (x) => {
+    const fire = run.traps.fires.find((f) => f.tiles.some((tile) => tile.join() === `${x},5877,2`));
+    return Array.from({ length: 80 }, (_, t) => t).filter((t) => fire.readies.some((ready) => t >= ready && (t - ready) % fire.period === 3));
+  };
+  assert.deepEqual(burns(2530), [12, 28, 36, 52, 68, 76]);
+  assert.deepEqual(burns(2529), [4, 20, 36, 44, 60, 76]);
+  assert.deepEqual(burns(2536), [28, 36, 68, 76]);
+  assert.deepEqual(burns(2537), [20, 36, 60, 76]);
+  run.finish();
+});
+
 test('statues are sent every tick: a fire statue idles between attacks, a crossbow readies only its fired lanes (104062)', () => {
   const { p, run } = trapFloor(3, 0, [2413, 5833, 2]);
   const fire = run.traps.fires.find((f) => f.at.join() === '2413,5835,2');

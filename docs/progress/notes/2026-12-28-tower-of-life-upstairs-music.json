@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-28, branch fix/tower-of-life-upstairs-music: after the quest, Work Work Work plays on upstairs in the tower to its end, and then, or after a login upstairs, one of the songs of the land around the yard plays: Upcoming or Ballad of Enchantment (Wiki: Work Work Work). Before, upstairs always played Work Work Work. Verified by server/tests/tower-of-life-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TowerOfLife.Quest.js",
+    "server/src/main/typescript/elvarg/net/PlayerSession.ts",
+    "server/tests/tower-of-life-recordings.test.cjs"
+  ]
+}

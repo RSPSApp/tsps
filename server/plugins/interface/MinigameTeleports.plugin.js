@@ -126,7 +126,10 @@ function markVisitedKeldagrim({ player }) {
 }
 
 function markVisitedTitheFarm({ player }) {
+  if (player.getAttribute(VISITED_TITHE_FARM_ATTRIBUTE) === true) return;
   player.setAttribute(VISITED_TITHE_FARM_ATTRIBUTE, true);
+  // rsprox 243/971002 t245, 243/976016 t1439: only for the first way in.
+  player.sendMessage("<col=ef1020>You can now use the minigame teleport to travel to Farmer Gricoller's house.</col>");
 }
 
 function canStartTeleport(player) {

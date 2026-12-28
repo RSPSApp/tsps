@@ -29,6 +29,8 @@ export class ItemOnGround {
     private respawnAmount: number;
     /** World cycle in which this item last aged in {@link process}. */
     agedCycle: number = -1;
+    /** World cycle whose ground-item pass turned this stack public; -1 while private or public from the start. */
+    revealedCycle: number = -1;
     oldAmount: number;
     privateArea: PrivateArea;
     /** A static world spawn: never despawns on its own and is visible to everyone.
@@ -90,6 +92,7 @@ export class ItemOnGround {
                     // Spawn the item globally. It stays a pile of its own beside an older public one: each goes at its
                     // own time (see ItemOnGroundManager.merge), and joining would start the older one's timer again.
                     this.setState(State.SEEN_BY_EVERYONE);
+                    this.revealedCycle = World.getProcessCycle();
                     ItemOnGroundManager.perform(this, OperationType.CREATE);
                     return;
                 }

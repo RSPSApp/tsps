@@ -27,16 +27,23 @@ function prepare(t, tier = 0, { boosted = false } = {}) {
     player.getSkillManager().setMaxLevels(core.Skill.FARMING, boosted ? level - 1 : level, false)
         .setCurrentLevel(core.Skill.FARMING, level, false);
     let entries;
-    t.mock.method(Patches, 'choose', (_player, options) => { entries = options; });
+    t.mock.method(Patches, 'choose', (_player, options, _page, title) => { entries = options; assert.equal(title, 'What kind of crop will you grow?'); });
+    const waiting = [], boxes = [], animations = [];
+    t.mock.method(Patches, 'after', (_player, ticks, action) => waiting.push([ticks, action]));
+    const { ItemStatementDialogue } = core, sendBox = ItemStatementDialogue.send;
+    t.mock.method(ItemStatementDialogue, 'send', (p, itemId, text, canContinue = true) => { boxes.push([itemId, text, canContinue]); return sendBox.call(ItemStatementDialogue, p, itemId, text, canContinue); });
+    t.mock.method(player, 'performAnimation', animation => animations.push([animation.getId(), animation.getDelay()]));
+    const land = () => { for (const [ticks, action] of waiting.splice(0)) { assert.equal(ticks, 1); action(); } };
     Tithe.titheObject({ player, object: { getId: () => core.ObjectIdentifiers.SEED_TABLE,
         getLocation: () => new core.Location(1802, 3501, 0) } });
     const reopen = () => entries[tier][1](), id = Data.itemId(name + ' seed');
-    assert.deepEqual(entries.map(([label]) => label), TIERS.map(([crop, need]) => `${crop} seeds (level ${need})`));
+    assert.deepEqual(entries.map(([label]) => label), [...TIERS.map(([crop, need]) => `${crop} seed (level ${need})`), 'Nothing']);
     reopen();
     // Issue 6474: the table asks how many, it does not offer 100, 1000 and 10000.
-    assert.equal(prompts.length, 1, 'one amount prompt');
+    assert.deepEqual(prompts, ['How many seeds would you like to take? (1-10000)']);
     assert.ok(player.getEnteredAmountAction(), 'the typed amount has somewhere to go');
-    return { player, level, id, reopen, prompts, take: (amount = 100) => player.getEnteredAmountAction()?.execute(amount),
+    const answer = (amount = 100) => player.getEnteredAmountAction()?.execute(amount);
+    return { player, level, id, reopen, prompts, boxes, animations, answer, land, take: amount => { answer(amount); land(); },
         inventory: player.getInventory(), seeds: () => player.getInventory().getAmount(id) };
 }
 test('a decayed boost cannot take seeds after the quantity prompt opens', t => {
@@ -97,7 +104,18 @@ test('nothing, a negative or a non-number takes no seeds, and one answer is used
     const f = prepare(t), action = f.player.getEnteredAmountAction();
     action.execute(10);
     action.execute(10);
+    f.land();
     assert.equal(f.seeds(), 10, 'a stale prompt cannot be answered again');
+});
+test('rsprox 243/971002 t218-t219: the arm out and a box without its button, then the seeds and the button a tick later', t => {
+    const f = prepare(t);
+    f.answer(1000);
+    assert.deepEqual(f.animations, [[832, 10]]);
+    assert.deepEqual(f.boxes, [[f.id, 'You grab some seeds.', false]]);
+    assert.equal(f.seeds(), 0);
+    f.land();
+    assert.equal(f.seeds(), 1000);
+    assert.deepEqual(f.boxes.slice(1), [[f.id, 'You grab some seeds.', true]]);
 });
 test('walking away and a full inventory cannot produce seeds', t => {
     const away = prepare(t);
@@ -108,5 +126,6 @@ test('walking away and a full inventory cannot produce seeds', t => {
     full.inventory.add(new core.Item(Data.itemId('Spade'), 28), false);
     full.take();
     assert.equal(full.seeds(), 0);
+    assert.deepEqual([full.boxes, full.animations], [[], []]);
     assert.equal(full.inventory.getAmount(Data.itemId('Spade')), 28);
 });

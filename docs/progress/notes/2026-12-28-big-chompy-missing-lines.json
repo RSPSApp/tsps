@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Big Chompy Bird Hunting",
+  "note": "2026-12-28, fix/big-chompy-missing-lines: a bloated toad can no longer be dropped just anywhere. Outside the ogre area, away from Rantz while he is still to shoot, and on Rantz's own ground after the quest, Drop keeps the toad and gives the Wiki's message for it. Before, a toad went down and could draw a bird on any tile. The edges of the areas are ours. Not done: Rantz still takes ogre arrows the player did not make. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/quests/quests/BigChompyBirdHunting.Quest.js",
+    "server/tests/chompy-bait-actions.test.cjs",
+    "docs/quests/big-chompy-bird-hunting/README.md"
+  ]
+}

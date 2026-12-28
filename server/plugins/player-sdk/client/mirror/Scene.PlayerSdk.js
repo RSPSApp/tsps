@@ -59,6 +59,8 @@ function newScene() {
     /** The map the client's scene is built from: `{ regionX, regionY, instance }` (`instance`: the palette, `[plane][x][y]` packed chunks). */
     region: null,
     players: new Map(), npcs: new Map(),
+    // Which bar is a type of NPC's health: the one that comes with a hit, by type id.
+    healthBarOf: new Map(),
     /** Locs the client was sent since its scene was built, by `x,y,z,layer`: `{ id, x, y, z, shape, rotation }`, `id` -1 when removed. */
     locs: new Map(),
     /** Boats in view, in the order the client keeps them, by entity index. */
@@ -236,9 +238,22 @@ function applyBlock(scene, record, block, cycle) {
     if (hit.type2 >= 0) record.hits.push({ type: hit.type2, damage: hit.damage2, tick });
   }
   while (record.hits.length > HITS_KEPT) record.hits.shift();
-  // The first bar of a block is the health bar (the encoder writes it before any other headbar).
+  // The first bar of a block with a hit is the health bar (the encoder writes it before any other headbar). An NPC's bar that comes
+  // without one may be another meter (a boss's countdown): not its health until a hit has shown which bar that is.
   const bar = block.healthBars?.[0];
-  if (bar) record.bar = bar.removed ? null : { id: bar.id, health: bar.health2 ?? bar.health, width: barWidth(bar.id), tick };
+  if (bar && block.hitsplats?.length && record.kind === "npc") scene.healthBarOf.set(record.typeId, bar.id);
+  if (bar && (record.kind !== "npc" || scene.healthBarOf.get(record.typeId) === bar.id)) {
+    record.bar = bar.removed ? null : { id: bar.id, health: bar.health2 ?? bar.health, width: barType(bar.id).width, tick };
+  }
+  for (const meter of block.healthBars ?? []) {
+    if (meter.removed) record.bars?.delete(meter.id);
+    else {
+      const before = meter.cycle > cycle ? record.bars?.get(meter.id) ?? null : null; // still up until this one starts
+      const { width, stay } = barType(meter.id);
+      const shown = { id: meter.id, from: meter.health, to: meter.health2 ?? meter.health, start: meter.cycle ?? cycle, length: meter.cycleOffset ?? 0, width, stay };
+      (record.bars ??= new Map()).set(meter.id, { ...shown, before: before && { ...before, before: null } });
+    }
+  }
   const animation = block.animation ? block.animation.seqId : block.seq ? block.seq.id : undefined;
   if (animation !== undefined) record.anim = animation >= 0 ? { id: animation, tick } : null;
   for (const spot of block.spotAnimations ?? block.spotAnims ?? []) {
@@ -316,7 +331,7 @@ function applyNpcs(scene, body) {
   for (const index of decoded.removals) scene.npcs.delete(index);
   for (const spawn of decoded.spawns) {
     const record = actorRecord(scene.npcs, spawn.npcId, "npc");
-    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, headIcons: null, custom: null, enabledOps: undefined });
+    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, bars: null, headIcons: null, custom: null, enabledOps: undefined });
     Object.assign(record, { typeId: spawn.typeId, x: spawn.tileX, y: spawn.tileY, z: spawn.level, worldView: spawn.worldViewId });
   }
   for (const move of decoded.movements) {
@@ -333,43 +348,61 @@ function applyNpcs(scene, body) {
   }
 }
 
-// A health bar's width (the cache's healthbar config, archive 33, opcode 14; 30 when it has none), which its fill is a fraction of.
-const widths = new Map();
+// A bar as the cache's healthbar config (archive 33) has it: the width its fill is a fraction of (opcode 14, else 30), and the client
+// cycles it stays up once it is where it moves to (opcode 5, else 70).
+const barTypes = new Map();
 let healthBarArchive;
-function barWidth(id) {
-  if (widths.has(id)) return widths.get(id);
-  let width = 30;
+function barType(id) {
+  if (barTypes.has(id)) return barTypes.get(id);
+  const type = { width: 30, stay: 70 };
   try {
     if (healthBarArchive === undefined) {
       const { CacheIndexDat2 } = require("../../../../src/main/typescript/elvarg/game/cache/codec/rs/cache/CacheIndex");
       const { IndexType } = require("../../../../src/main/typescript/elvarg/game/cache/codec/rs/cache/IndexType");
       const { ConfigType } = require("../../../../src/main/typescript/elvarg/game/cache/codec/rs/cache/ConfigType");
       const { CachePipeline } = require("../../../../src/main/typescript/elvarg/game/cache/CachePipeline");
-      healthBarArchive = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore()).getArchive(ConfigType.DAT2.healthBar);
+      healthBarArchive = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore()).getArchive(ConfigType.OSRS.healthBar);
     }
     const data = healthBarArchive?.getFile(id)?.data;
-    if (data) width = decodeBarWidth(Buffer.from(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength ?? data.length)) ?? width;
+    if (data) Object.assign(type, decodeBarType(Buffer.from(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength ?? data.length)));
   } catch {
-    healthBarArchive = null; // no cache (some tests): every bar is the default width
+    healthBarArchive = null; // no cache (some tests): every bar is the default one
   }
-  widths.set(id, width);
-  return width;
+  barTypes.set(id, type);
+  return type;
 }
 
-function decodeBarWidth(data) {
+function decodeBarType(data) {
   let at = 0;
-  let width;
+  const type = {};
   const bigSmart = () => { at += data[at] >= 0x80 ? 4 : 2; };
   while (at < data.length) {
     const opcode = data[at++];
     if (opcode === 0) break;
-    if (opcode === 1 || opcode === 5 || opcode === 11) at += 2;
+    if (opcode === 5) { type.stay = data.readUInt16BE(at); at += 2; }
+    else if (opcode === 1 || opcode === 11) at += 2;
     else if (opcode === 2 || opcode === 3 || opcode === 6 || opcode === 15) at += 1;
     else if (opcode === 7 || opcode === 8) bigSmart();
-    else if (opcode === 14) width = data[at++];
+    else if (opcode === 14) type.width = data[at++];
     else if (opcode !== 4) break;
   }
-  return width;
+  return type;
+}
+
+/**
+ * What the client draws of an actor's bars at `cycle`, `[{ id, percent }]`: each fills evenly to where it moves, stays, and is gone.
+ * A script looks once a tick, so one that is up for less than a tick can still be read on the next.
+ */
+function barsAt(record, cycle) {
+  const drawn = [];
+  for (const latest of record.bars?.values() ?? []) {
+    const bar = latest.start > cycle ? latest.before : latest;
+    const elapsed = bar ? cycle - bar.start : -1;
+    if (elapsed < 0 || elapsed >= Math.max(bar.length + bar.stay, CYCLES_PER_TICK + 1)) continue;
+    const fill = elapsed < bar.length ? bar.from + (bar.to - bar.from) * elapsed / bar.length : bar.to;
+    drawn.push({ id: bar.id, percent: Math.min(100, Math.round((100 * fill) / (bar.width || 30))) });
+  }
+  return drawn;
 }
 
 /**
@@ -443,13 +476,18 @@ function clipPalette(region) {
   return clips;
 }
 
+/** A palette entry's template chunk, or null for none. */
+function unpackChunk(packed) {
+  if (packed === undefined || packed < 0) return null;
+  return { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
+}
+
 /** `(plane, chunkX, chunkY)` → the template chunk a palette scene copies there, turned, or null. */
 function templateChunkReader(region) {
   const { getTemplateRegion } = require("../../../../src/main/typescript/elvarg/game/collision/TemplateRegionData");
   return (plane, chunkX, chunkY) => {
-    const packed = region.instance[plane]?.[chunkX]?.[chunkY];
-    if (packed === undefined || packed < 0) return null;
-    const chunk = { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
+    const chunk = unpackChunk(region.instance[plane]?.[chunkX]?.[chunkY]);
+    if (!chunk) return null;
     chunk.template = getTemplateRegion(((chunk.chunkX >> 3) << 8) | (chunk.chunkY >> 3));
     return chunk.template ? chunk : null;
   };
@@ -511,4 +549,4 @@ function instanceSource(scene, x, y, z) {
   return { plane, chunkX: sourceChunkX, chunkY: sourceChunkY, rotation };
 }
 
-module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, barWidth, OP, CYCLES_PER_TICK };
+module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, unpackChunk, barType, barsAt, OP, CYCLES_PER_TICK };

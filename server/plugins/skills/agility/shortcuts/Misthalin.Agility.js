@@ -200,6 +200,18 @@ function fromRaft(pos, grapple) {
 }
 
 /**
+ * The grapple only answers within three tiles of a bank's firing tile (rsprox 347: refused at
+ * once from (3240,3185), (3243,3183), (3244,3182) and (3245,3182) at ticks 1922-1937;
+ * accepted from (3246,3182) at tick 1940 and (3259,3177) at tick 4052, each within three
+ * tiles of its bank's tile). From the raft or the water there is no such check.
+ */
+function raftTooFar({ pos }) {
+  if (onRaft(pos)) return null;
+  const near = [[3246, 3179], [3259, 3179]].some(([x, y]) => (pos.x - x) ** 2 + (pos.y - y) ** 2 <= 9);
+  return near ? null : "I can't do that from here, get closer.";
+}
+
+/**
  * A league character can't cross to a bank in an area it hasn't unlocked: the league's border would stop it mid-river.
  * Ours, unrecorded. The areas are the league's answers ("league:area-at", "league:areas"); unanswered, both banks are open.
  */
@@ -244,8 +256,10 @@ module.exports = {
     });
     return {
       ...crossing,
-      precondition: farBankLocked,
-      route: (context) => (onRaft(context.pos) ? [context.pos.x, context.pos.y, context.pos.z] : crossing.route(context)),
+      precondition: (context) => (grapple ? raftTooFar(context) : null) ?? farBankLocked(context),
+      // Too far for the grapple: stay where the player stands, so the precondition answers
+      // at once instead of after the walk to the bank tile (as live refuses at the click).
+      route: (context) => (onRaft(context.pos) || (grapple && raftTooFar(context)) ? [context.pos.x, context.pos.y, context.pos.z] : crossing.route(context)),
       steps: (context) => (onRaft(context.pos) ? fromRaft(context.pos, grapple) : crossing.steps(context)),
       // A crossing cut short (a death on the way) gives the side tabs back; a logout rebuilds them on login.
       ...(grapple ? { onCancel: (player) => tabs(player, false) } : {}),

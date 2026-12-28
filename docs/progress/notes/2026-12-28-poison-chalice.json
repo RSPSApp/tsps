@@ -1,0 +1,8 @@
+{
+  "item": "Consumables/Food",
+  "note": "2026-12-28, branch fix/poison-chalice: the poison chalice can be drunk, with the seven results and odds of its Wiki page and a cocktail glass left; the leagues' 'Drink a Poison Chalice' tasks complete on it. No recording drinks one: the lines as spam, a 1 to 3 roll for each skill and the steps of the worst result's damage are ours (docs/food.md). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/Potions.plugin.js",
+    "server/tests/alcohol-drinks.test.cjs"
+  ]
+}

@@ -39,8 +39,10 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   await new NpcDefinitionLoader().load();
   core = PluginManager.getCoreApi();
-  // item-gameplay.json supplies the bulwark interface; this test loads the cache only.
+  // item-gameplay.json supplies the weapon interfaces; this test loads the cache only.
   core.ItemDefinition.forId(ITEMS.bulwark).weaponInterface = core.WeaponInterfaces.BULWARK;
+  core.ItemDefinition.forId(ITEMS.earthBattlestaff).weaponInterface = core.WeaponInterfaces.STAFF;
+  core.ItemDefinition.forId(ITEMS.runeScimitar).weaponInterface = core.WeaponInterfaces.SCIMITAR;
   GameConstants.setWorldProfile("league");
   const lists = {};
   const on = (name) => (handler) => {
@@ -735,6 +737,39 @@ test("Thorns pays the current melee style's XP; Attack off a melee weapon or aut
   gained = xp(double);
   hooks.onCombatHitResolved({ attacker: giant(1, 2), target: double, hit: landed(core.CombatType.MELEE, [splat(0), splat(0)]) });
   close(gained, { [name(ATTACK)]: 8, [name(HITPOINTS)]: 8 / 3 }, "2 HP over two splats: XP for 2 damage");
+});
+
+test("Thorns pays the scimitar's style after a swap from an autocasting staff (issue 10614)", () => {
+  const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
+  const player = character("pact-thorns-swap", { pacts: { [effect("thorns_damage")]: 1 } });
+  shield(player, ITEMS.runeKiteshield);
+  const swapTo = (id) => {
+    player.getInventory().setItem(0, new core.Item(id, 1));
+    core.EquipPacketListener.equip(player, id, 0, core.Inventory.INTERFACE_ID);
+    assert.equal(player.getEquipment().getWeapon().getId(), id, "wielded");
+  };
+  const { ATTACK, STRENGTH, DEFENCE } = Skill;
+  const paid = () => {
+    const skills = player.getSkillManager();
+    const before = [ATTACK, STRENGTH, DEFENCE].map((skill) => skills.getExperience(skill));
+    hooks.onCombatHitResolved({ attacker: giant(), target: player, hit: landed(core.CombatType.MELEE, [splat(0)]) });
+    return [ATTACK, STRENGTH, DEFENCE].filter((skill, i) => skills.getExperience(skill) > before[i]);
+  };
+
+  swapTo(ITEMS.earthBattlestaff);
+  const spell = core.CombatSpells.FIRE_STRIKE.getSpell();
+  core.Autocasting.setAutocast(player, spell);
+  assert.deepEqual(paid(), [ATTACK], "autocasting: Attack");
+
+  swapTo(ITEMS.runeScimitar);
+  assert.equal(player.getCombat().getAutocastSpell(), spell, "the spell is remembered");
+  for (const [slot, skills] of [[0, [ATTACK]], [1, [STRENGTH]], [2, [ATTACK, STRENGTH, DEFENCE]], [3, [DEFENCE]]]) {
+    assert.ok(WeaponInterfaceManager.changeCombatStyle(player, slot));
+    assert.deepEqual(paid(), skills, `scimitar style ${slot}`);
+  }
+
+  swapTo(ITEMS.earthBattlestaff);
+  assert.deepEqual(paid(), [ATTACK], "the staff autocasts again: Attack");
 });
 
 test("a shield reflects an NPC's whole hit on 0.1% per Defence level", () => {

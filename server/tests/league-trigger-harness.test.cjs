@@ -426,8 +426,6 @@ const UNDRIVABLE = new Map([
  * the deed (content gaps on main). Any other failing click fails the test, and a listed one that now completes fails.
  */
 const CLICK_GAPS = new Set([
-  // Nothing handles Drink on a Poison chalice (no message, the item stays).
-  ...[3, 4, 5, 6].map((type) => `${type}/drink-a-poison-chalice:Poison chalice`),
   // drinkGrog (Giants' Foundry rewards) sends its message but emits neither potions:drunk nor food:eaten.
   "6/drink-kovac-s-grog:Kovac's grog",
 ]);

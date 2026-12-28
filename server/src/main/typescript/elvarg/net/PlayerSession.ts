@@ -189,6 +189,10 @@ export class PlayerSession {
   private lastMusicTrack = -1;
   /** The last song sent to the client, a scene's silence under a jingle included; silence before the first. */
   private lastSongSent: number = Music.SILENCE_TRACK;
+  /** Whether the client plays no song: silence was the last one sent, and no jingle has brought a track back since. */
+  private songSilent = true;
+  /** The last song sent that was not silence, -1 for none. */
+  private lastAudibleSong = -1;
   /** The tick by which the track sent with a jingle over silence plays again, or -1. */
   private resumedTrackAt = -1;
   private lastMusicMode = -1;
@@ -255,6 +259,17 @@ export class PlayerSession {
     this.startAreaTrack(player, track, fades);
   }
 
+  /**
+   * Single chosen in silence (a fight's, a scene's, the gap between two tracks), which would then last for good: the
+   * last song the player heard comes back, or a random unlocked one when there was none. Ours: every recorded click on
+   * the button comes with a song playing, which plays on (rsprox 236/03934 ticks 2850, 2968 and 3056).
+   */
+  private startSingleTrack(player: Player): void {
+    if (this.lastAudibleSong >= 0) this.startAreaTrack(player, this.lastAudibleSong);
+    else this.startShuffleTrack(player, -1, false);
+    this.musicTrackEndsAt = -1;
+  }
+
   private areaTrackEnd(track: number): number {
     const length = Music.lengthTicks(track);
     return length === undefined ? -1 : this.musicTick + length + 1;
@@ -295,6 +310,7 @@ export class PlayerSession {
    * track ends does not change.
    */
   public noteJingleTrack(track: number, jingleId: number, lengthMs = 0): void {
+    this.songSilent = track === Music.SILENCE_TRACK;
     if (track === Music.SILENCE_TRACK || this.trackResumed()) this.lastSongSent = track;
     const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
     const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
@@ -307,6 +323,8 @@ export class PlayerSession {
    */
   public noteSongSent(track: number): void {
     this.lastSongSent = track;
+    this.songSilent = track === Music.SILENCE_TRACK;
+    if (!this.songSilent) this.lastAudibleSong = track;
     this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
     this.musicNextTrackAt = -1;
@@ -661,7 +679,9 @@ export class PlayerSession {
       const timed = musicMode === Music.AREA_MODE || musicMode === Music.SHUFFLE_MODE;
       // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
       // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
-      const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true;
+      // Leaving Area mode is not held back: Shuffle and Single do not wait for the area.
+      const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true
+        && !(this.lastMusicMode === Music.AREA_MODE && musicMode !== Music.AREA_MODE);
       const waiting = this.musicWaitsForWindow && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
       this.musicWaitsForWindow = waiting;
       // Only the music waits for the window: an area entered meanwhile unlocks its tracks.
@@ -691,10 +711,11 @@ export class PlayerSession {
         }
         if (musicMode === Music.SHUFFLE_MODE) {
           // Shuffle ignores areas. Switched to, it lets the playing track finish (one without an
-          // end time, a Single choice, gets its full length from now); with nothing playing it starts
-          // one, as it does on an area change after another song (a boss fight's) took over.
+          // end time, a Single choice, gets its full length from now); with nothing playing, or only the
+          // silence of a fight or scene, it starts one, as it does on an area change after another song
+          // (a boss fight's) took over.
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
-          if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && idle) {
+          if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && !this.songSilent && idle) {
             this.musicTrackEndsAt = this.areaTrackEnd(this.lastMusicTrack);
           } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
             this.startShuffleTrack(player, -1, replay);
@@ -703,6 +724,9 @@ export class PlayerSession {
           this.musicTrackEndsAt = -1;
           this.musicNextTrackAt = -1;
           this.musicEndedTrack = -1;
+          if (musicMode === Music.SINGLE_MODE && previousMusicMode >= 0 && previousMusicMode !== musicMode && this.songSilent) {
+            this.startSingleTrack(player);
+          }
         } else if (opening || !keep) {
           this.startAreaTrack(player, track);
         }
@@ -722,6 +746,7 @@ export class PlayerSession {
         this.lastMusicTrack = -1;
         this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, MUSIC_END_FADES));
         this.lastSongSent = Music.SILENCE_TRACK;
+        this.songSilent = true;
         this.resumedTrackAt = -1;
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }

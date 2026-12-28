@@ -41,7 +41,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **The track restarts.** The Inferno track (500) comes back 8 ticks after the completion, two after
   the next wave's message, and is replayed every ~501 ticks (live's samples: 501, 501, 503), so a long
   wave's music never stops. Both jingles clear the session's track first, so they carry no song of
-  their own.
+  their own. This is Area mode, the mode of the recordings; on Single and Shuffle the player's own song
+  goes on, and plays again after each jingle (ours; not recorded).
 
 ## Monsters
 

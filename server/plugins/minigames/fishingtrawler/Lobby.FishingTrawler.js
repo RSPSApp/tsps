@@ -11,6 +11,7 @@
 
 const Shared = require("./Shared.FishingTrawler");
 const Sea = require("./Sea.FishingTrawler");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const lobby = { area: null, departAt: null, task: null };
 
@@ -124,8 +125,24 @@ function createArea() {
   return new TrawlerDeck();
 }
 
+/** Why the player's pet keeps them ashore, or null. */
+function petRefusal(player) {
+  if (HiddenPets.refuses(Shared.api(), player)) return HiddenPets.catFollows(player) ? Shared.CAT_LINE : Shared.FOLLOWING_LINE;
+  return null;
+}
+
+/** "ladders:climb": the gangplank up to the deck. The way off it (GANGPLANK_18) is always open. */
+function claimGangplank(request) {
+  if (request.objectId !== Shared.core().ObjectIdentifiers.GANGPLANK_17) return;
+  const refusal = petRefusal(request.player);
+  if (!refusal) return;
+  request.handled = true;
+  request.player.sendMessage(refusal);
+}
+
 function attachLobby(api) {
   Shared.bind(api);
+  api.onCustomEvent("ladders:climb", claimGangplank);
   lobby.area = createArea();
   api.registerArea(lobby.area);
   Sea.onOver(onVoyageOver);

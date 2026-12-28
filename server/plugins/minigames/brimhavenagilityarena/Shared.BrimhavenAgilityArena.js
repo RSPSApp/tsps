@@ -368,6 +368,7 @@ function trapAt(x, y) {
 
 module.exports = {
   init, trapRoll,
+  api: () => api,
   core: () => core,
   setRandom: (fn) => { random = fn; },
   CYCLE_TICKS, CYCLE_TASK_KEY, ARENA_PLANE, ARENA, HUT, ENTRY, ENTRY_FEE, PAID_ATTRIBUTE, NPC,

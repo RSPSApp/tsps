@@ -38,9 +38,15 @@ Own server/client/browser and temporary inspector stopped;3107/43707/49807/9229 
 
 ## Places that hide a follower (28 December 2026)
 
-Source: Wiki, Pet, "Hidden follower", and its updates of 16 and 23 September 2026. The pet is hidden with the line "Your pet has been hidden as you enter this area.", can't be called, and is beside its owner again once they leave. One-off pets no longer have to be banked for a minigame; cats and dogs still do, except where there was never a refusal. Kraken, Chaos Elemental Jr., Soup, Tiny Tempor and Lil'viathan stay visible under water and at sea.
+Source: Wiki, Pet, "Hidden follower", and its updates of 16 and 23 September 2026. The pet is hidden with the line "Your pet has been hidden as you enter this area.", can't be called, and is beside its owner again once they leave. One-off pets following their owner no longer have to be banked for a minigame, Fossil Island's sea floor or the Coral Nurseries; the updates leave cats and dogs out, so the entrances turn those away. Kraken, Chaos Elemental Jr., Soup, Tiny Tempor and Lil'viathan stay visible under water and at sea.
 
 - An area opts in with `hidesFollowers(player, petNpcId)` and, for the line when a pet is dropped there, `followerRefusal`. Places without an area of their own are `ZONES` in `Hidden.Pets.js`.
+- An entrance asks `refuses(api, player)` before it charges or takes anything. Only entrances ask, so a player who is already inside with a cat or dog stays.
+- The entrances' lines:
+  - Fishing Trawler: recorded for a dog on 5 October 2026 (rsprox 241/900064 tick 729); a cat has the Wiki's own line (Fishing Trawler).
+  - Brimhaven Agility Arena, Fossil Island and the Coral Nurseries: the Wiki's from before the updates (Pet, revision 15338237 of 9 September 2026), when they turned every follower away.
+  - Barbarian Assault, Soul Wars, Trouble Brewing and the Sorceress's Garden: the Wiki's. Castle Wars says what it says of any item it refuses.
+- **Last Man Standing refuses no follower.** Neither the Wiki, in any of these revisions, nor a recording has a refusal there, so a cat or dog comes along hidden.
 - `MovementQueue` emits `movement:pet-follow` for an owned pet each tick; a handler that sets `held` keeps it still.
 - Ours: the refusal under Fossil Island is the Coral Nurseries' line, since the Wiki gives none for it.
 - No recording found of the hidden line.

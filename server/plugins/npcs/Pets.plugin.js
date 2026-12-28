@@ -2676,7 +2676,7 @@ module.exports = {
     Acquisition.attach(api);
     Dust.attach(api, {getPetByNpcId, petFamily, getMorphUnlocks, unlockMorphFamily});
     Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc, digOnCall});
-    Hidden.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, chooseSpawnLocation});
+    Hidden.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, chooseSpawnLocation, catInfoOf});
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});

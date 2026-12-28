@@ -5,7 +5,8 @@
  * an area of their own.
  *
  * Update of 16 September 2026: one-off pets no longer have to be banked for a minigame, cats and dogs still do. So an
- * entrance that refuses followers asks `refuses(api, player)`, which is true for those alone.
+ * entrance asks `refuses(api, player)`, which is true for those alone. Only the entrance asks: a player who is already
+ * inside with a cat or dog (an old save) stays, and it is hidden like any other pet.
  */
 const HIDDEN_LINE = "<col=ff0000>Your pet has been hidden as you enter this area.</col>";
 const NOT_HERE = "You can't have that follower here.";
@@ -74,6 +75,11 @@ function refuses(pluginApi, player) {
   return Boolean(request.pet) && !request.oneOff;
 }
 
+/** Whether the player's follower is a cat, for an entrance with a line of its own for them. */
+function catFollows(player) {
+  return services.catInfoOf(services.getPetByNpcId(player.getAttribute(services.currentAttribute)?.getId())) !== null;
+}
+
 /** Whether the player carries a pet as an item. */
 function carried(pluginApi, player) {
   const request = { pets: [] };
@@ -88,4 +94,4 @@ function attach(pluginApi, helpers) {
   api.onCustomEvent("movement:pet-follow", onFollow);
 }
 
-module.exports = { attach, hides, refusal, refuses, carried, HIDDEN_LINE, ZONES };
+module.exports = { attach, hides, refusal, refuses, catFollows, carried, HIDDEN_LINE, ZONES };

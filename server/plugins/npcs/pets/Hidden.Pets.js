@@ -14,10 +14,10 @@ const NOT_HERE = "You can't have that follower here.";
 /** Shown under water (Wiki, Pet: updates of 16 and 23 September 2026). */
 const SEA_PETS = new Set(["Kraken", "Chaos Elemental Jr.", "Soup", "Tiny Tempor", "Lil'viathan"]);
 
-/** [minX, maxX, minY, maxY, z]. Fossil Island's line is the Coral Nurseries'; the Wiki gives it none of its own. */
+/** [minX, maxX, minY, maxY, z]. `instances`: also in a private area there, as the drift net cavern is. Fossil Island's line is the Coral Nurseries'; the Wiki gives it none of its own. */
 const ZONES = [
   { name: "Coral Nurseries", box: [3264, 3327, 8832, 8895, 1], sea: true, refusal: NOT_HERE },
-  { name: "Fossil Island underwater", box: [3712, 3839, 10240, 10367, 1], sea: true, refusal: NOT_HERE },
+  { name: "Fossil Island underwater", box: [3712, 3839, 10240, 10367, 1], sea: true, instances: true, refusal: NOT_HERE },
   { name: "Sorceress's Garden", box: [2880, 2943, 5440, 5503, 0], refusal: "Your pet stays in your pack, frightened by something." },
   { name: "Trouble Brewing, red waiting room", box: [3796, 3808, 3010, 3022, 0] },
   { name: "Trouble Brewing, blue waiting room", box: [3818, 3830, 3010, 3022, 0] },
@@ -30,9 +30,8 @@ const hidden = new WeakSet();
 const isSeaPet = (npcId) => SEA_PETS.has(api.core.CacheDefinitions.getNpc(npcId)?.name);
 
 function zoneAt(player) {
-  if (player.getPrivateArea()) return null;
-  const at = player.getLocation(), x = at.getX(), y = at.getY();
-  return ZONES.find(({ box }) => x >= box[0] && x <= box[1] && y >= box[2] && y <= box[3] && at.getZ() === box[4]) ?? null;
+  const at = player.getLocation(), x = at.getX(), y = at.getY(), instanced = Boolean(player.getPrivateArea());
+  return ZONES.find(({ box, instances }) => (!instanced || instances) && x >= box[0] && x <= box[1] && y >= box[2] && y <= box[3] && at.getZ() === box[4]) ?? null;
 }
 
 /** Whether that pet is out of sight where the player is. */

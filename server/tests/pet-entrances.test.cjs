@@ -24,8 +24,8 @@ const texts = (f) => f.messages.map(({ text }) => text);
 const pet = (f) => f.player.getAttribute("pets:current");
 const coins = (f) => f.player.getInventory().getAmount(ids.COINS);
 /** A player at `at` whose pet, if any, was dropped there. */
-async function visitor(t, at, petItem = null) {
-  const f = h.actor(t, { at, stage: 2, done: [] });
+async function visitor(t, at, petItem = null, done = []) {
+  const f = h.actor(t, { at, stage: 2, done });
   h.ticks(f, 2);
   if (petItem === null) return f;
   f.player.getInventory().add(new h.core.Item(petItem, 1), false);
@@ -167,4 +167,45 @@ test("Barbarian Assault takes no cat on a team, and a one-off pet's owner joins"
   assert.ok(texts(f).includes(BARBARIANS));
   await joinTeam(g);
   assert.equal(BaLobby.inQueue(g.player), true, texts(g).join(" / "));
+});
+test("the drift net cavern: the pet stays hidden on the way in and out, with one line, and after a login inside", async (t) => {
+  const Drift = require("../plugins/skills/hunter/DriftNets.Hunter");
+  const lines = (f) => texts(f).filter((text) => text === Hidden.HIDDEN_LINE).length;
+  const cycle = (f, n = 3) => Array.from({ length: n }, () => {
+    h.tick(f);
+    pet(f).setNeedsPlacement(false);
+    pet(f).process();
+    return pet(f).isVisible();
+  });
+  const diver = (f) => {
+    for (const skill of [h.core.Skill.HUNTER, h.core.Skill.FISHING]) f.player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
+    Drift.state(f.player).until = -1;
+  };
+  const f = await visitor(t, [3764, 3899, 0], ONE_OFF(), ["bone_voyage"]);
+  diver(f);
+  f.player.moveTo(new h.core.Location(3730, 10294, 1));
+  f.player.setNeedsPlacement(false);
+  cycle(f);
+  Drift.enter(f.player);
+  assert.ok(f.player.getPrivateArea(), "in a cavern of their own");
+  f.player.setNeedsPlacement(false);
+  assert.deepEqual([cycle(f), lines(f)], [[false, false, false], 1]);
+
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const g = h.actor(t, { at: [3737, 10299, 1], stage: 2, done: ["bone_voyage"] });
+  PlayerSave.fromPlayer(f.player).applyToPlayer(g.player);
+  g.player.setLocation(new h.core.Location(3737, 10299, 1));
+  diver(g);
+  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername(), isNewAccount: false });
+  g.player.setNeedsPlacement(false);
+  t.after(() => { if (pet(g)) h.core.World.getNpcs().remove(pet(g)); });
+  assert.ok(g.player.getPrivateArea(), "back in it");
+  assert.equal(pet(g)?.isRegistered(), true);
+  assert.deepEqual([cycle(g).slice(1), lines(g)], [[false, false], 1]);
+  assert.equal(Drift.exit({ player: g.player }), true);
+  g.player.setNeedsPlacement(false);
+  assert.deepEqual([cycle(g), lines(g)], [[false, false, false], 1]);
+  g.player.moveTo(new h.core.Location(3764, 3899, 0));
+  g.player.setNeedsPlacement(false);
+  assert.deepEqual([cycle(g).at(-1), pet(g).isRegistered(), lines(g)], [true, true, 1]);
 });

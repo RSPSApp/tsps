@@ -58,9 +58,34 @@ function passName(options, name = "") {
     ?? (name === "Tent door" ? list.find((action) => /^go-through$/i.test(action)) : undefined);
 }
 
+// Loc id and shape -> whether any form of it is a door with a way through. Made again now and then: definitions can be edited while the server runs.
+const everDoors = new Map();
+const EVER_DOORS_TICKS = 500;
+let everDoorsAt = -Infinity;
+
+/** Whether a loc could be a closed door or gate for anyone: a tree or a wall is not, whatever the player's variables, so a route need not ask. */
+function everADoor(id, type, { ObjectDefinition, CacheDefinitions, World }) {
+  const now = World.getProcessCycle?.() ?? 0;
+  if (now < everDoorsAt || now - everDoorsAt >= EVER_DOORS_TICKS) { everDoors.clear(); everDoorsAt = now; }
+  const key = id * 32 + type;
+  let ever = everDoors.get(key);
+  if (ever === undefined) {
+    const transforms = CacheDefinitions?.getObject?.(id)?.transforms ?? [];
+    ever = [id, ...transforms].some((form) => {
+      if (form == null || form < 0) return false;
+      if (form !== id && CacheDefinitions.getObject(form)?.transforms?.length) return true; // a form with forms of its own: ask each time
+      const definition = ObjectDefinition.forId(form);
+      const name = definition?.getName?.() ?? "";
+      return isDoor(name, type) && !!passName(definition?.getInteractions?.(), name);
+    });
+    everDoors.set(key, ever);
+  }
+  return ever;
+}
+
 /** Whether the object is a closed door or gate this player can get through. */
 function isClosedDoor(object, player) {
   return passOption(object, player) > 0;
 }
 
-module.exports = { DOOR_NAMES, isDoor, TOLL_OPTION, clientVars, definitionFor, passOption, passName, isClosedDoor };
+module.exports = { DOOR_NAMES, isDoor, TOLL_OPTION, clientVars, definitionFor, passOption, passName, everADoor, isClosedDoor };

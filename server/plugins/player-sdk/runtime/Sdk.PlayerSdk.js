@@ -45,6 +45,8 @@ const remember = (key, result, ms = NO_ROUTE_MS) => {
 
 const DEFAULT_RADIUS = 15;
 const MAX_SCAN_RADIUS = 64;
+// Required when first used (they need this file) and kept: a route asks about thousands of tiles.
+let Doors, Collision;
 const DEFAULT_WAIT_TICKS = 50;
 const MAX_WAIT_TICKS = 6000;
 
@@ -366,10 +368,12 @@ class PlayerSDK {
   // Closed doors and gates on a tile (in one of its walls or across it), as route waypoints list them.
   _doorsAt(p, x, y, z) {
     const { ObjectDefinition, RegionManager, World, CacheDefinitions } = this.core;
-    const Doors = require("../client/navigation/Doors.PlayerSdk");
+    Doors ??= require("../client/navigation/Doors.PlayerSdk");
+    Collision ??= require("../client/mirror/ClientCollision.PlayerSdk");
     RegionManager.getClipping(x, y, z, null); // loads the region's map objects
     const found = [];
-    for (const { id, type } of require("../client/mirror/ClientCollision.PlayerSdk").locsAt(p, x, y, z, this.core)) {
+    for (const { id, type } of Collision.locsAt(p, x, y, z, this.core)) {
+      if (!Doors.everADoor(id, type, this.core)) continue;
       const definition = ObjectDefinition.forPlayer(id, Doors.clientVars(p, World, CacheDefinitions));
       const name = definition?.getName?.() ?? "";
       const option = Doors.passName(definition?.getInteractions?.(), name);

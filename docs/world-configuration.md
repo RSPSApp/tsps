@@ -919,6 +919,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MeiyerditchBuckets` | MeiyerditchBuckets | items | yes | The stinking buckets around Meiyerditch can't be taken by hand or with Telekinetic Grab. (members only) |
 | `MeiyerditchTattyNote` | MeiyerditchTattyNote | items | yes | Searching the skeleton by the true Blood Altar ruins in the Meiyerditch Laboratories gives the tatty note, which can be read. (members only) |
 | `MithrilSeeds` | MithrilSeeds | items | yes | Lets players plant mithril seeds to grow random flowers that can be picked, and removes the flower after a short time. (members only) |
+| `MonkeyBackpacks` | MonkeyBackpacks | items | yes | The Monkey Madness II monkey's Transform into its six Ape Atoll Agility Course forms, and its Lap-count. |
 | `MoonEquipment` | MoonEquipment | items | yes | Moon armour from the Perilous Moons wears out in combat as Barrows equipment does (3,000 points): Check, the broken form at 0 and breaking when dropped or lost to a player killer. EquipmentRepair repairs it. (members only) |
 | `MythicalCape` | MythicalCape | items | yes | Lets the mythical cape teleport the player to the Myths' Guild from the inventory or worn, with no charges, as does the Mythical max cape. (members only) |
 | `NaturesRecurve` | NaturesRecurve | items | yes | Nature's recurve: in Leagues VI, a chance to restore Hitpoints and Prayer from the damage dealt. (members only) |

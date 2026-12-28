@@ -167,7 +167,10 @@ Ticks from the rift opening:
 - **Quick-pass from the lobby:** the player steps two tiles through (3616,9482 -> 3616,9484 in one
   tick), `gotr_is_playing` 1 and the HUD opens. During a game the game id is set too: rev 241
   worlds let players join mid-game. In the lobby the id comes when the rift opens.
-- **Pass:** no capture; it does what Quick-pass does.
+- **Pass:** in, as Quick-pass. Out, it first asks "Are you sure you want to leave?" ("Yes." /
+  "No.") and the player steps through after the Yes (rsprox 242/911803, 243/922926). The Yes does
+  nothing if they have since moved, died or crossed.
+- **After a walk up:** both options act two ticks after the player arrives (the arrive delay).
 - **Requirements (Wiki):** Temple of the Eye and 27 Runecraft. The refusal wording isn't captured:
   "You need to complete Temple of the Eye to help guard the rift." and "You need a Runecraft
   level of at least 27 to help guard the rift." are ours.

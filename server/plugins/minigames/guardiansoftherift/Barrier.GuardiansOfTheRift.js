@@ -17,8 +17,8 @@
  *   opened." after it (Leagues recordings add "The rift is wide open. Creatures are flooding
  *   through from the Abyss!" and "The rift was successfully closed.", with the number of players).
  * Wiki: Temple of the Eye and 27 Runecraft are needed to play.
- *
- * "Pass" has no capture; it does what Quick-pass does.
+ * - Pass differs from Quick-pass only on the way out: it first asks "Are you sure you want to
+ *   leave?" ("Yes." / "No.") and steps through after the Yes (e.g. rsprox 242/911803, 243/922926).
  */
 
 const ArriveDelay = require("../../objects/ArriveDelay");
@@ -39,10 +39,14 @@ function insideBarrier(player) {
   return player.getLocation().getY() > Shared.BARRIER.y;
 }
 
+/** The open "leave?" question of each player; crossing by any other way drops it. */
+const asked = new WeakMap();
+
 /** Two tiles straight through the barrier, at walking speed. */
 function cross(player, north) {
   const location = player.getLocation();
   const x = Math.max(Shared.BARRIER.minX, Math.min(Shared.BARRIER.maxX, location.getX()));
+  asked.delete(player);
   // The click turned them to the barrier's west end; unsent, so they end facing the way they walked.
   player.setPositionToFace(null);
   // The wait keeps them busy and still for the rest of the tick, as the teleport did: nothing else
@@ -89,18 +93,44 @@ let shownBarrier = null;
 
 const BARRIERS = [Shared.LOC.BARRIER, Shared.LOC.BARRIER_CLOSED, Shared.LOC.BARRIER_FINISHING];
 
-function pass({ player, objectId }) {
+function leave(player) {
+  cross(player, false);
+  Game.leave(player);
+}
+
+/**
+ * The question Pass asks on the way out. The Yes counts only while nothing has changed: the player
+ * alive on the same tile, not through the barrier since, and still in the game if they were.
+ */
+function askToLeave(player) {
+  const question = {};
+  const tile = player.getLocation().clone();
+  const area = player.getPrivateArea();
+  const playing = Game.isPlaying(player);
+  asked.set(player, question);
+  Shared.options(player, "Are you sure you want to leave?",
+    "Yes.", () => {
+      if (asked.get(player) !== question || ObstacleRunner.isBusy(player) || !player.isRegistered()
+        || player.isDyingReturn() || player.getHitpoints() <= 0 || Game.isPlaying(player) !== playing
+        || player.getPrivateArea() !== area || !player.getLocation().equals(tile)) return;
+      leave(player);
+    },
+    "No.");
+}
+
+/** Pass, and Quick-pass which never asks. */
+function pass({ player, objectId }, ask = true) {
   if (!Shared.isLoc(objectId, ...BARRIERS)) return false;
   if (ObstacleRunner.isBusy(player)) return true;
-  ArriveDelay.afterArrival(Shared.core(), player, () => goThrough(player));
+  ArriveDelay.afterArrival(Shared.core(), player, () => goThrough(player, ask));
   return true;
 }
 
-/** What Pass does once the player stands at the barrier: out, or in if they may. */
-function goThrough(player) {
+/** What they do once the player stands at the barrier: out, or in if they may. */
+function goThrough(player, ask) {
   if (insideBarrier(player)) {
-    cross(player, false);
-    Game.leave(player);
+    if (ask) askToLeave(player);
+    else leave(player);
     return;
   }
   const reason = refusal(player);
@@ -148,6 +178,11 @@ module.exports = {
     ArriveDelay.ignoreInputWhenDue(api);
     Game.on("ended", gameEnded);
     Game.on("rifts-closed", riftsClosed);
-    api.onObjectInteraction("Barrier", { Pass: pass, Peek: peek, "Quick-pass": pass, "Visual-effects": visualEffects });
+    api.onObjectInteraction("Barrier", {
+      Pass: (event) => pass(event),
+      Peek: peek,
+      "Quick-pass": (event) => pass(event, false),
+      "Visual-effects": visualEffects,
+    });
   },
 };

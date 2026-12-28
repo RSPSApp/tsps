@@ -92,3 +92,73 @@ for (const [from, beside, to] of [[[3615, 9478], LOBBY, INSIDE], [[3615, 9488], 
     assert.deepEqual(sent.at(-1), step(to));
   });
 }
+
+const pass = (f) => f.connection.dispatch([{ type: "object_option", id: BARRIER, x: AT[0], y: AT[1], clickType: 1 }]); // Pass
+const question = (f) => h.MultiChatboxPrompt.getPending(f.player);
+// The first option's click as the client sends it, whether or not the server still has the question up.
+const yes = (f) => f.connection.dispatch([{ type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+
+/** Inside the game with Pass's question open. */
+async function asking(t) {
+  const f = stand(t, LOBBY);
+  await click(f);
+  h.turn(f);
+  h.turn(f);
+  await pass(f);
+  h.turn(f);
+  return f;
+}
+
+test("Pass goes in without asking, and out only after the Yes", async (t) => {
+  const f = stand(t, LOBBY), sent = moves(t, f);
+  await pass(f);
+  h.turn(f);
+  h.turn(f);
+  assert.deepEqual([h.at(f), question(f)], [INSIDE, null]);
+  await pass(f);
+  h.turn(f);
+  assert.deepEqual(question(f), { title: "Are you sure you want to leave?", options: ["Yes.", "No."] });
+  assert.deepEqual([h.at(f), playing(f)], [INSIDE, 1]);
+  await h.choose(f, "Yes.");
+  h.turn(f);
+  assert.deepEqual([h.at(f), playing(f), sent], [LOBBY, 0, [step(INSIDE), step(LOBBY)]]);
+});
+
+test("No. keeps the player in the game", async (t) => {
+  const f = await asking(t), sent = moves(t, f);
+  await h.choose(f, "No.");
+  h.turn(f);
+  assert.deepEqual([h.at(f), playing(f), sent], [INSIDE, 1, []]);
+});
+
+const meanwhile = {
+  "teleported away": (f) => f.player.moveTo(new h.core.Location(3222, 3218, 0)),
+  "moved inside": (f) => f.player.moveTo(new h.core.Location(3615, 9490, 0)),
+  "died": (f) => f.player.setHitpoints(0),
+  "logged out": (f) => t_unregister(f),
+  "gone out by Quick-pass": async (f) => { await click(f); h.turn(f); h.turn(f); },
+  "out and back by Quick-pass": async (f) => { for (let i = 0; i < 2; i++) { await click(f); h.turn(f); h.turn(f); } },
+};
+const t_unregister = (f) => { f.player.isRegistered = () => false; };
+
+for (const [what, change] of Object.entries(meanwhile)) {
+  test(`a Yes after the player has ${what} does nothing`, async (t) => {
+    const f = await asking(t);
+    await change(f);
+    h.turn(f);
+    const before = [h.at(f), playing(f)], sent = moves(t, f);
+    await yes(f);
+    h.turn(f);
+    assert.deepEqual([h.at(f), playing(f), sent], [...before, []]);
+    if (what === "logged out") delete f.player.isRegistered;
+  });
+}
+
+test("a second Pass replaces the question and its Yes leaves once", async (t) => {
+  const f = await asking(t), sent = moves(t, f);
+  await pass(f);
+  h.turn(f);
+  await h.choose(f, "Yes.");
+  h.turn(f);
+  assert.deepEqual([h.at(f), playing(f), sent], [LOBBY, 0, [step(LOBBY)]]);
+});

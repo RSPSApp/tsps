@@ -24,8 +24,9 @@ import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
  * 36: upper ground and roofs flagged to show from below (0x8) draw with the ground on every plane, not only plane 1.
  * 37: an animated multiloc follows the ground when the variant it shows does, not its map parent.
  * 38: floor decorations are cut and lifted where their tile's drawn ground covered them.
+ * 39: minimap floors are ground colours, walls and sprites instead of a picture.
  */
-export const CACHE_FORMAT = 38;
+export const CACHE_FORMAT = 39;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

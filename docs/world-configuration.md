@@ -547,6 +547,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CatacombsOfKourend` | CatacombsOfKourend | areas | yes | Catacombs of Kourend access: King Rada's statue, the vine ladder back up, the corner vines and the surface holes they open, and bones restoring Prayer points while buried or crushed there. (members only) |
 | `ChampionsGuild` | ChampionsGuild | areas | yes | Lets players into the Champions' Guild in Varrock only with 32 Quest Points, with the Guildmaster's refusal and greeting. |
 | `CharredIsland` | CharredIsland | areas | yes | Charred Island's dark hole down to the Charred Dungeon (a rope tied once), and the dungeon's Old chest of Zamorakian paint, unlocked with the charred key. (members only) |
+| `ChasmOfFireBarrier` | ChasmOfFireBarrier | areas | yes | The Chasm of Fire's fire barrier: Pass to the infernal shale once Yama's contract is signed, and back. (members only) |
 | `ChasmOfFireLifts` | ChasmOfFireLifts | areas | yes | Reports which Chasm of Fire floor a lift ride ends on. (members only) |
 | `Chill` | Chill | areas | yes | The cold north of Trollheim: every ten ticks each skill drains by 1 and the special attack energy empties, a hit of 1 follows, and the snow falls over the whole area. (members only) |
 | `ColossalWyrmAgility` | ColossalWyrmAgility | areas | yes | Colossal Wyrm Agility Course rewards: termites spawning on the course and scooped up, and Worm Tongue's Wares. (members only) |
@@ -1003,6 +1004,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TwistedBow` | TwistedBow | items | yes | Gives the twisted bow its accuracy and damage scaling from the target's Magic level, with a higher cap inside Chambers of Xeric. (members only) |
 | `TwistedRelicHunterCane` | TwistedRelicHunterCane | items | yes | The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn, and refused in combat. (members only) |
 | `UgthankiDung` | UgthankiDung | items | yes | Ugthanki dung: the kebab seller's red hot sauce, the Pollnivneach trough's dung and the Camulet camels' dung. (members only) |
+| `UnbankableRewards` | UnbankableRewards | items | yes | Experience lamps and books that can't be banked, the random events' lamp and Book of Knowledge among them. |
 | `VenatorBow` | VenatorBow | items | yes | Adds the venator bow and its echo version: charging with ancient essence and shots that ricochet to extra targets in multicombat. (members only) |
 | `VoidEquipment` | VoidEquipment | items | yes | Applies the Void Knight set bonuses for melee, ranged and magic, normal or elite, and redraws the combat tab when the set changes. (members only) |
 | `VolcanicForge` | VolcanicForge | items | yes | Lets players combine the three Odium or Malediction ward shards at the Volcanic Forge in the Wilderness. (members only) |

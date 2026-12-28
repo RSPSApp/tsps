@@ -104,6 +104,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         if (!input || data.doorOnly || data.locOnly || input.instance || input.overrideRenderPos) return;
         this.minimapSources.set(getMapSquareId(data.mapX, data.mapY), { ...input, loadedTextureIds: new Set() });
         for (let level = 0; level < 4; level++) this.osrsClient.setMinimapImageUrl(data.mapX, data.mapY, undefined, level);
+        this.osrsClient.minimapFloors.remove(data.mapX, data.mapY);
     }
 
     clearMinimapSources(): void {
@@ -111,7 +112,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         this.minimapRequests.clear();
     }
 
-    async requestMinimapImage(mapX: number, mapY: number, level: number): Promise<void> {
+    /** Builds a floor the square was not loaded with, and its picture for the world map. */
+    async requestMinimapFloor(mapX: number, mapY: number, level: number): Promise<void> {
         if (!Number.isInteger(level) || level < 0 || level >= 4) return;
         const mapId = getMapSquareId(mapX, mapY);
         const source = this.minimapSources.get(mapId);
@@ -123,8 +125,10 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         this.minimapRequests.set(key, request);
         try {
             const data = await this.osrsClient.workerPool.queueMinimap(source, level);
-            const blob = data?.minimapBlobs[level];
-            if (blob && this.minimapSources.get(mapId) === source) {
+            if (!data || this.minimapSources.get(mapId) !== source) return;
+            this.osrsClient.minimapFloors.install(data, true);
+            const blob = data.minimapBlobs[level];
+            if (blob) {
                 this.osrsClient.setMinimapImageUrl(mapX, mapY, URL.createObjectURL(blob), level);
             }
         } catch (error) {

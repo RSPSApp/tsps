@@ -27,9 +27,28 @@
 import { LocModelType } from "../config/loctype/LocModelType";
 import { LocTypeLoader } from "../config/loctype/LocTypeLoader";
 import { Scene } from "../scene/Scene";
-import { getIdFromTag, isEntityInteractive } from "../scene/entity/EntityTag";
+import type { SceneTile } from "../scene/SceneTile";
+import { type EntityTag, getIdFromTag, isEntityInteractive } from "../scene/entity/EntityTag";
 import { IndexedSprite } from "../sprite/IndexedSprite";
 import { SpritePixels } from "../sprite/SpritePixels";
+
+/** What stands on a minimap floor. Coordinates are tiles from the map square's south-west corner. */
+export interface MinimapPlacements {
+    /**
+     * Four bytes per wall: x, y, shape (LocModelType) and flags (bits 0-1 rotation, 4 interactive,
+     * 8 on the plane above, shown through this one).
+     */
+    walls: Uint8Array;
+    /**
+     * Six values per map-scene sprite: sprite, x, y, the loc's width and height, and drawing order
+     * within the tile (wall, loc, floor decoration, then the same on the plane above). Tiles around
+     * the square are included, for sprites that reach into it.
+     */
+    sprites: Int16Array;
+}
+
+/** 0xRRGGBB to 0xBBGGRR, so the bytes are in RGBA order. */
+const swapRedBlue = (rgb: number): number => ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff);
 
 const tileShape2D = [
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -60,6 +79,100 @@ export class MinimapImageRenderer {
         readonly mapScenes: IndexedSprite[],
     ) {}
 
+    /**
+     * The ground colours the minimap is drawn from, without the scene's border. Two values per
+     * tile, x first from the south-west: (shape * 4 + rotation) << 24 | base colour, then the
+     * overlay colour of a shaped tile. A tile that shows several surfaces keeps the others at the
+     * end, in drawing order, as [tile index, base, overlay].
+     */
+    renderTerrain(scene: Scene, level: number, border: number): Uint32Array {
+        const sizeX = scene.sizeX - border * 2;
+        const sizeY = scene.sizeY - border * 2;
+        const tiles = new Uint32Array(sizeX * sizeY * 2);
+        const extra: number[] = [];
+        const add = (tile: SceneTile | undefined, index: number): void => {
+            const model = tile?.tileModel;
+            if (!model) return;
+            const solid = model.shape <= 1;
+            const base = swapRedBlue(model.shape === 1 ? model.overlayRgb : model.underlayRgb);
+            const packed = solid ? base : (((model.shape * 4 + model.rotation) << 24) | base) >>> 0;
+            if (packed === 0) return;
+            // The client keeps black apart from "no colour" on a shaped tile's overlay.
+            const overlay = solid ? 0 : (swapRedBlue(Math.max(1, model.overlayRgb)) | 0xff000000) >>> 0;
+            if (tiles[index * 2] !== 0) extra.push(index, packed, overlay);
+            else {
+                tiles[index * 2] = packed;
+                tiles[index * 2 + 1] = overlay;
+            }
+        };
+        for (let y = 0; y < sizeY; y++) {
+            for (let x = 0; x < sizeX; x++) {
+                const sceneX = x + border;
+                const sceneY = y + border;
+                const index = y * sizeX + x;
+                if ((scene.tileRenderFlags[level][sceneX][sceneY] & 0x18) === 0) {
+                    const tile = scene.tiles[level][sceneX][sceneY];
+                    // A bridge deck without a colour of its own shows the ground under it.
+                    const deck = tile?.tileModel;
+                    if (tile?.linkedBelow && !(deck?.shape === 1 ? deck.overlayRgb : deck?.underlayRgb)) {
+                        add(tile.linkedBelow, index);
+                    }
+                    add(tile, index);
+                }
+                if (level < 3 && (scene.tileRenderFlags[level + 1][sceneX][sceneY] & 0x8) !== 0) {
+                    add(scene.tiles[level + 1][sceneX][sceneY], index);
+                }
+            }
+        }
+        if (extra.length === 0) return tiles;
+        const result = new Uint32Array(tiles.length + extra.length);
+        result.set(tiles);
+        result.set(extra, tiles.length);
+        return result;
+    }
+
+    /** The walls and map-scene sprites of a floor. Needs no loc models. */
+    collectPlacements(scene: Scene, level: number, border: number): MinimapPlacements {
+        const walls: number[] = [];
+        const sprites: number[] = [];
+        const add = (plane: number, sceneX: number, sceneY: number, tag: EntityTag, order: number): void => {
+            if (tag === 0n) return;
+            const x = sceneX - border;
+            const y = sceneY - border;
+            const slot = order + (plane === level ? 0 : 3);
+            const locType = this.locTypeLoader.load(getIdFromTag(tag));
+            if (locType.mapSceneId !== -1) {
+                sprites.push(locType.mapSceneId, x, y, locType.sizeX, locType.sizeY, slot);
+                return;
+            }
+            // A wall never leaves its tile, so the square it stands in is enough.
+            const inside = x >= 0 && y >= 0 && sceneX < scene.sizeX - border && sceneY < scene.sizeY - border;
+            if (!inside || order === 2) return;
+            const flags = scene.getLocFlags(plane, sceneX, sceneY, tag);
+            const shape = flags & 0x1f;
+            const drawn = order === 1
+                ? shape === LocModelType.WALL_DIAGONAL
+                : shape === LocModelType.WALL || shape === LocModelType.WALL_CORNER ||
+                  shape === LocModelType.WALL_RECT_CORNER;
+            if (!drawn) return;
+            walls.push(x, y, shape,
+                ((flags >> 6) & 3) | (isEntityInteractive(tag) ? 4 : 0) | (plane === level ? 0 : 8));
+        };
+        const addTile = (plane: number, sceneX: number, sceneY: number): void => {
+            add(plane, sceneX, sceneY, scene.getWallTag(plane, sceneX, sceneY), 0);
+            add(plane, sceneX, sceneY, scene.getLocTag(plane, sceneX, sceneY), 1);
+            add(plane, sceneX, sceneY, scene.getFloorDecorationTag(plane, sceneX, sceneY), 2);
+        };
+        for (let x = 0; x < scene.sizeX; x++) {
+            for (let y = 0; y < scene.sizeY; y++) {
+                if ((scene.tileRenderFlags[level][x][y] & 0x18) === 0) addTile(level, x, y);
+                if (level < 3 && (scene.tileRenderFlags[level + 1][x][y] & 0x8) !== 0) addTile(level + 1, x, y);
+            }
+        }
+        return { walls: Uint8Array.from(walls), sprites: Int16Array.from(sprites) };
+    }
+
+    /** The floor as one picture at 4 pixels per tile, for the world map and the map editor. */
     renderMinimap(scene: Scene, level: number): Int32Array {
         const width = scene.sizeX * 4;
         const height = scene.sizeY * 4;

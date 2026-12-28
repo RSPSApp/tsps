@@ -173,7 +173,12 @@ its own floor it uses the long-route planner (`LongRoutePlanner.PlayerSdk.js`, a
 (the goal behind a wall, across water), it travels: `planTravel`'s route, its walking done tile by
 tile and each transport clicked (stairs, ladders, trapdoors, shortcuts, boats), routing around one
 that doesn't take it where the route says. The planner is `plugins/player-sdk/client/navigation/Travel.PlayerSdk.js`,
-shared with `travel_to`. A way that needs what the player hasn't got (Agility for a shortcut, a
+shared with `travel_to`. `actions.planRoute` plans on two worker threads (`runtime/TravelWorkerPool.PlayerSdk.js`; `TRAVEL_WORKER_COUNT` sets how many,
+`TRAVEL_WORKER_DISABLED=1` turns them off); a route the player's client would find blocked, or one a worker cannot answer, is
+planned on the game thread. A long `walkTo` plans its way a hop at a time on the game thread, while it walks, and asks a worker only
+when that finds none. What the game thread does, planning or making the workers' map squares, takes at most `PLAN_MS_PER_TICK` (80)
+ms a tick for all players together.
+A way that needs what the player hasn't got (Agility for a shortcut, a
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then

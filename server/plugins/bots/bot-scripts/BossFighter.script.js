@@ -57,8 +57,8 @@ function noteDeath({ sdk, state, log }) {
 
 /** The serial of the last death the chat tells of. */
 const lastDeath = (sdk) => sdk.client.read.getChat({ types: ["game"] }).filter(({ text }) => text === DEATH_MESSAGE).at(-1)?.serial ?? 0;
-/** Whether the player died since the last death it dealt with, wherever that was: outside the lair only the chat tells. */
-const diedSince = ({ sdk, state }) => state.diedAt === null && lastDeath(sdk) > state.deathSeen;
+/** Whether the player died since the last death it dealt with: outside the lair only the chat tells. One in the lair is "come out"'s. */
+const diedSince = ({ sdk, state }) => state.visit === null && state.diedAt === null && lastDeath(sdk) > state.deathSeen;
 
 /** What a player keeps an eye on wherever it is: dying, poison and hitpoints. The fight has its own (Fight.turn). */
 function lookAfter(ctx) {

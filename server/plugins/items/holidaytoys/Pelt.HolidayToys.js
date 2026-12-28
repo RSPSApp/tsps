@@ -13,8 +13,15 @@
  * progress 11, start height 15, end 40+10 per tile). A hit locks the projectile (end height 11)
  * and, delayed to the landing, plays sequence 424 and spotanim 862 on the target with area sound
  * 3292 range 3. The one miss (tick 546) does not lock, ends at height 0, and plays tile spotanim
- * 858 and area sound 3295 range 3. Throws were 5 ticks apart. The farthest recorded throw is 10
- * tiles. Wiki "damaged-in-combat" does not match these sounds; the recording wins.
+ * 858 and area sound 3295 range 3. Throws in that segment land 5 ticks apart; Chris confirms live
+ * keeps throwing on one Pelt until walk, another player option, out of range, or out of snowballs.
+ * The farthest recorded throw is 10 tiles. Wiki "damaged-in-combat" does not match these sounds;
+ * the recording wins.
+ *
+ * A hit on someone seated on a POH chair (not the Sit down emote): Chris, live — no flinch
+ * (sequence 424), impact spotanim and hit sound still play; they stay seated. No public rsprox
+ * capture of that case was found in the archive search; seated-chair behaviour follows Chris.
+ * Wiki: a hit interrupts emotes; POH Sit-on is furniture, not that emote.
  *
  * Ours, not in that observer recording: option slot 5 (this client keeps Attack, Trade and Follow
  * on 1-3), one snowball consumed from the weapon slot, a miss aimed at the target's tile (the
@@ -37,6 +44,9 @@ const MISS_SOUND = 3295;
 
 const shown = new WeakMap();
 const readyAt = new WeakMap();
+const peltingTarget = new WeakMap();
+/** POH Sit-on; Construction registers the real check at attach time. */
+let chairSittingCheck = () => false;
 let api = null;
 let core = null;
 let ids = null;
@@ -85,10 +95,41 @@ function refresh(player) {
   player.getPacketSender().sendPlayerOption(PELT_SLOT, want ? PELT : "", priority);
 }
 
+function stopPelting(player) {
+  peltingTarget.delete(player);
+}
+
+function canPelt(player, target) {
+  return wielding(player) && player.isRegistered() && player.getHitpoints() > 0
+    && target?.isRegistered?.() && target.getHitpoints() > 0
+    && player.getLocation().isWithinDistance(target.getLocation(), RANGE);
+}
+
+function continuePelting(player) {
+  const target = peltingTarget.get(player);
+  if (!target) return;
+  if (!canPelt(player, target)) {
+    stopPelting(player);
+    return;
+  }
+  const now = core.World.getProcessCycle();
+  if ((readyAt.get(player) ?? 0) > now) return;
+  throwAt(player, target);
+}
+
 function route(event) {
-  if (event.option !== PELT_SLOT || !wielding(event.player)) return;
+  if (!wielding(event.player)) return;
+  if (event.option !== PELT_SLOT) {
+    stopPelting(event.player);
+    return;
+  }
   event.handled = true;
+  peltingTarget.set(event.player, event.target);
   approach(event.player, event.target);
+}
+
+function onWalk(event) {
+  if (peltingTarget.has(event.player)) stopPelting(event.player);
 }
 
 function approach(player, target) {
@@ -101,11 +142,18 @@ function approach(player, target) {
 }
 
 function throwAt(player, target) {
-  if (!wielding(player)) return refresh(player);
+  if (!wielding(player)) {
+    stopPelting(player);
+    return refresh(player);
+  }
   const now = core.World.getProcessCycle();
   if ((readyAt.get(player) ?? 0) > now) return;
-  if (!player.getLocation().isWithinDistance(target.getLocation(), RANGE)) return;
+  if (!player.getLocation().isWithinDistance(target.getLocation(), RANGE)) {
+    stopPelting(player);
+    return;
+  }
   readyAt.set(player, now + THROW_TICKS);
+  peltingTarget.set(player, target);
   const id = resolve();
   const from = player.getLocation();
   const to = target.getLocation().clone();
@@ -117,12 +165,13 @@ function throwAt(player, target) {
   core.Sounds.playAreaSound({ soundId: THROW_SOUND, x: from.getX(), y: from.getY(), level: from.getZ(), radius: 5, source: player });
   player.getEquipment().deleteAtSlot(core.Equipment.WEAPON_SLOT, 1);
   refresh(player);
+  if (!wielding(player)) stopPelting(player);
   const hit = Math.random() * 100 < hitChance(player);
   const shot = new core.Projectile(from, to, hit ? target : null, id.projectile, 62, end, hit ? 15 : 16, hit ? 11 : 0, player.getPrivateArea())
     .withAngle(15).withProgress(11).withSource(player);
   shot.sendProjectile();
   if (hit) {
-    target.performAnimation(new core.Animation(id.hitSeq, end));
+    if (!chairSittingCheck(target)) target.performAnimation(new core.Animation(id.hitSeq, end));
     target.performGraphic(core.Graphic.delayed(id.impact, end));
     core.Sounds.playAreaSound({ soundId: HIT_SOUND, x: to.getX(), y: to.getY(), level: to.getZ(), radius: 3, delay: end, source: target });
   } else {
@@ -134,11 +183,27 @@ function throwAt(player, target) {
 function register(pluginApi) {
   api = pluginApi;
   core = api.core;
-  api.onCustomEvent("equipment:changed", ({ player }) => refresh(player));
+  api.onCustomEvent("equipment:changed", ({ player }) => {
+    refresh(player);
+    if (!wielding(player)) stopPelting(player);
+  });
   api.onCustomEvent("player:bootstrap-complete", ({ player }) => refresh(player));
   api.onCustomEvent("player:option-route", route);
-  api.onPlayerProcess(({ player }) => refresh(player));
-  api.onPlayerLogout(({ player }) => { shown.delete(player); readyAt.delete(player); });
+  api.onWalkRoute(onWalk);
+  api.onPlayerProcess(({ player }) => {
+    refresh(player);
+    continuePelting(player);
+  });
+  api.onPlayerLogout(({ player }) => {
+    shown.delete(player);
+    readyAt.delete(player);
+    stopPelting(player);
+  });
+  api.onPlayerDeath(({ player }) => stopPelting(player));
 }
 
-module.exports = { register, _test: { hitChance, throwAt, refresh, PELT_SLOT, RANGE, THROW_TICKS } };
+function setSittingOnChairCheck(check) {
+  chairSittingCheck = typeof check === "function" ? check : () => false;
+}
+
+module.exports = { register, setSittingOnChairCheck, _test: { hitChance, throwAt, refresh, continuePelting, stopPelting, setSittingOnChairCheck, PELT_SLOT, RANGE, THROW_TICKS } };

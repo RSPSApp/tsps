@@ -180,6 +180,27 @@ test('a wielded snowball pelts with the recorded throw, and a hit plays the reco
  assert.deepEqual(areas.map(a=>[a.soundId,a.radius,a.delay??0]),[[2708,5,0],[3292,3,70]]);
  Pelt._test.throwAt(thrower.p,victim.p);
  assert.equal(shots.length,1,'the next throw waits the recorded 5 ticks');
+ let cycle=core.World.getProcessCycle();
+ const advance=t.mock.method(core.World,'getProcessCycle',()=>cycle);
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,10));
+ for(let i=0;i<4;i++){cycle++;Pelt._test.continuePelting(thrower.p);}
+ assert.equal(shots.length,1,'still on cooldown at 4 ticks');
+ cycle++;Pelt._test.continuePelting(thrower.p);
+ assert.equal(shots.length,2,'one Pelt repeats on the 5th tick');
+ advance.mock.restore();
+});
+test('a snowball hit on someone seated on a POH chair skips the flinch but still splashes',(t)=>{
+ const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
+ const thrower=player('gublinch_snowball',true),victim=player('gublinch_snowball');
+ thrower.p.setLocation(new core.Location(3221,3218,0));victim.p.setLocation(new core.Location(3224,3219,0));
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,4));
+ t.mock.method(Math,'random',()=>0);
+ Pelt._test.setSittingOnChairCheck(()=>true);
+ t.after(()=>Pelt._test.setSittingOnChairCheck(()=>false));
+ const gfx=[];victim.p.performGraphic=g=>gfx.push(g.getId());
+ Pelt._test.throwAt(thrower.p,victim.p);
+ assert.deepEqual(victim.log.anims,[],'no human_unarmedblock on a seated chair');
+ assert.deepEqual(gfx,[c.getSpotanimId('gub_xmas_2006_snowball_impact_anim')]);
 });
 test('a missed snowball uses the recorded unlocked projectile, tile splash and landing sound',(t)=>{
  const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');

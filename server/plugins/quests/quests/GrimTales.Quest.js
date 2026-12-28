@@ -1221,9 +1221,19 @@ module.exports = function registerGrimTalesQuest(api) {
     if (message) TaskManager.submit(new CountdownTask(player, 1, () => player.sendMessage(message)));
   }
 
+  /**
+   * In a game of Barbarian Assault the potion is kept and this animation plays instead (Wiki: Shrink-me-quick, and the file page of its
+   * clip for the id). The Wiki names no message there, so none is sent.
+   */
+  const BARBARIAN_ASSAULT_DRINK_ANIMATION = 6525; // grim_spitting
+
   function drinkShrinkPotion(event) {
     const { player } = event;
     event.handled = true;
+    if (player.getArea()?.pluginName === "BarbarianAssault") {
+      player.performAnimation(new Animation(BARBARIAN_ASSAULT_DRINK_ANIMATION));
+      return;
+    }
     const refusal = shrinkRefusal(player);
     if (refusal) player.sendMessage(refusal);
     else shrinking.start(player, event.slot);

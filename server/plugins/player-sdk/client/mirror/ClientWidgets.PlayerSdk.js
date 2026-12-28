@@ -153,7 +153,7 @@ function apply(state, frame, tick = 0) {
       const varps = readPairs(p, 7, true);
       const bits = readPairs(p, varps.next, true);
       for (const [id, value] of Object.entries(varps.values)) { widgets.vars.varps[id] = value; state.client.varps[id] = value; }
-      for (const [id, value] of Object.entries(bits.values)) { widgets.vars.varbits[id] = value; state.client.varbits[id] = value; }
+      for (const [id, value] of Object.entries(bits.values)) { widgets.vars.varbits[id] = value; if (state.client.varbits) state.client.varbits[id] = value; }
       let cursor = bits.next;
       const hidden = p[cursor++];
       for (let i = 0; i < hidden; i++) { state.hidden.set(p.readInt32BE(cursor), true); cursor += 4; }

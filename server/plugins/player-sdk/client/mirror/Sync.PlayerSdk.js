@@ -133,9 +133,7 @@ class PlayerSyncContext {
   constructor(maxPlayers = 2048) {
     this.maxPlayers = maxPlayers;
     this.flags = new Uint8Array(maxPlayers);
-    this.states = Array.from({ length: maxPlayers }, (_, index) => ({
-      index, active: false, tileX: 0, tileY: 0, level: 0, running: false, orientation: 0, hasKnownPosition: false, movementType: 1,
-    }));
+    this.states = new Array(maxPlayers); // each made when its player is first told of (stateFor)
     this.playersIndices = [];
     this.emptyIndices = [];
     this.pendingUpdateIndices = [];
@@ -148,7 +146,12 @@ class PlayerSyncContext {
   setBase(baseX, baseY) { this.baseX = baseX | 0; this.baseY = baseY | 0; }
   setLocalIndex(index) { this.localIndex = index | 0; this.ensureInitialIndexLists(); }
   beginCycle() { this.pendingUpdateIndices.length = 0; this.pendingRemovalIndices.length = 0; }
-  stateFor(index) { return this.states[index & (this.maxPlayers - 1)]; }
+  stateFor(index) {
+    const at = index & (this.maxPlayers - 1);
+    return (this.states[at] ??= {
+      index: at, active: false, tileX: 0, tileY: 0, level: 0, running: false, orientation: 0, hasKnownPosition: false, movementType: 1,
+    });
+  }
 
   deactivate(index) {
     const state = this.stateFor(index);
@@ -159,7 +162,7 @@ class PlayerSyncContext {
   }
 
   markForUpdate(index) {
-    if (!this.states[index].active) return;
+    if (!this.states[index]?.active) return;
     if (!this.pendingUpdateIndices.includes(index)) this.pendingUpdateIndices.push(index);
   }
 

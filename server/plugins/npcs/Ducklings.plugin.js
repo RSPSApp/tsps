@@ -20,6 +20,10 @@ const LOOK_TICKS = 4;
 /** The farthest she may be: past 15 tiles the core ends a follow. */
 const SEARCH_TILES = 15;
 const SPAWN_TILES = 5;
+/** The wander radius while following: past its radius an NPC walks home, and her own takes the duckling farther than its. */
+const FOLLOW_RADIUS = SEARCH_TILES + SPAWN_TILES;
+/** The wander radius each following duckling had before. A dead one's clone copies its radius, so it has to be back by then. */
+const ownRadius = new Map();
 
 let core = null;
 let youngIds = new Set();
@@ -45,16 +49,29 @@ function motherOf(young) {
   return mother;
 }
 
-function look(npcs) {
-  for (const npc of npcs) {
-    if (!npc || !youngIds.has(npc.getId())) continue;
-    if (busy(npc)) {
-      if (npc.getFollowing()?.getId?.() !== motherId) continue;
+/** Lets go of the ducklings that are busy or gone, and gives those and any whose follow has ended their own radius back. */
+function letGo() {
+  for (const [npc, radius] of ownRadius) {
+    const following = npc.getFollowing()?.getId?.() === motherId;
+    if (following && npc.isRegistered() && !busy(npc)) continue;
+    if (following) {
       npc.setFollowing(null);
       npc.getMovementQueue().reset();
-    } else if (!npc.getFollowing()) {
-      npc.setFollowing(motherOf(npc));
     }
+    npc.getMovementCoordinator().setRadius(radius);
+    ownRadius.delete(npc);
+  }
+}
+
+function look(npcs) {
+  for (const npc of npcs) {
+    if (!npc || !youngIds.has(npc.getId()) || busy(npc) || npc.getFollowing()) continue;
+    const mother = motherOf(npc);
+    if (!mother) continue;
+    const movement = npc.getMovementCoordinator();
+    ownRadius.set(npc, movement.getRadius());
+    movement.setRadius(FOLLOW_RADIUS);
+    npc.setFollowing(mother);
   }
 }
 
@@ -71,10 +88,13 @@ module.exports = {
     api.onServerStartup(() => {
       setCore(api.core);
       core.TaskManager.submit(new (class DucklingsTask extends core.Task {
-        constructor() { super(LOOK_TICKS, null, false); }
-        execute() { look(core.World.getActiveNpcsForUpdate()); }
+        constructor() { super(1, null, false); this.ticks = 0; }
+        execute() {
+          letGo(); // each tick, before a duckling can wander or come back with the wide radius
+          if (++this.ticks % LOOK_TICKS === 0) look(core.World.getActiveNpcsForUpdate());
+        }
       })());
     });
   },
-  _test: { look, setCore },
+  _test: { letGo, look, setCore },
 };

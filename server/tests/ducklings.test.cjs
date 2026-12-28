@@ -10,7 +10,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { PluginManager } = require("../dist/plugins/PluginManager");
-const { look, setCore } = require("../plugins/npcs/Ducklings.plugin")._test;
+const { letGo, look, setCore } = require("../plugins/npcs/Ducklings.plugin")._test;
 const core = PluginManager.getCoreApi();
 const { NPC, World, Location, CacheDefinitions } = core;
 
@@ -56,15 +56,67 @@ for (const name of ["duckling", "duck_update_ducklings"]) {
 test("a duckling with no female by its spawn, or one being fought, follows nobody", (t) => {
   const far = npcAt(t, "duck_female", 7, 0), male = npcAt(t, "duck", 1, 1), young = npcAt(t, "duckling", 0, 0);
   look([far, male, young]);
-  assert.ok(young.getFollowing() === null);
+  assert.ok(!young.getFollowing());
 
   const mother = npcAt(t, "duck_female", 0, 1);
   look([young]);
   assert.ok(young.getFollowing() === mother);
   young.getCombat().setTarget(male);
-  look([young]);
+  letGo();
   assert.ok(young.getFollowing() === null, "let go in a fight");
   young.getCombat().setTarget(null);
   look([young]);
   assert.ok(young.getFollowing() === mother, "and taken up again after");
+});
+
+test("a duckling stays by a mother who rests far from its spawn", (t) => {
+  const mother = npcAt(t, "duck_female", 0, 0), young = npcAt(t, "duckling", 1, 0);
+  young.getMovementCoordinator().setRadius(5);
+  look([young]);
+  core.PathFinder.calculateWalkRoute(mother, X - 8, Y, true);
+  for (let i = 0; i < 12; i++) { mother.process(); young.process(); }
+  assert.ok(mother.getLocation().equals(at(-8, 0)), "she rests past its own radius");
+  const beside = young.getLocation().clone();
+  let cycle = World.getProcessCycle();
+  t.mock.method(World, "getProcessCycle", () => cycle); // an NPC looks for its way home once a cycle
+  for (let i = 0; i < 40; i++) {
+    cycle++;
+    letGo();
+    mother.process();
+    young.process();
+    assert.ok(young.getLocation().equals(beside), `it stands still (tick ${i})`);
+  }
+});
+
+test("a duckling that is let go has its own wander radius back: in a fight, at its mother's death and at its own", (t) => {
+  const mother = npcAt(t, "duck_female", 0, 0), young = npcAt(t, "duckling", 1, 0), movement = young.getMovementCoordinator();
+  movement.setRadius(2);
+  const follow = () => {
+    look([young]);
+    assert.ok(young.getFollowing() === mother);
+    assert.ok(movement.getRadius() > 2);
+    letGo();
+    assert.ok(young.getFollowing() === mother, "nothing lets it go");
+  };
+
+  follow();
+  young.getCombat().setTarget(mother);
+  letGo();
+  assert.equal(movement.getRadius(), 2, "in a fight");
+  young.getCombat().setTarget(null);
+
+  follow();
+  const hitpoints = mother.getHitpoints();
+  mother.setHitpoints(0);
+  young.process();
+  assert.ok(young.getFollowing() === null, "the core ends the follow");
+  letGo();
+  assert.equal(movement.getRadius(), 2, "at her death");
+  mother.setHitpoints(hitpoints);
+  mother.setDying(false);
+
+  follow();
+  young.setDying(true);
+  letGo();
+  assert.equal(young.clone().getMovementCoordinator().getRadius(), 2, "the one that comes back after its own death");
 });

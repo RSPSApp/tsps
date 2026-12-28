@@ -448,17 +448,24 @@ function fillChest(request) {
   if (request.result.ok) screen.refreshViewers(Store.chest());
 }
 
-/** Whether all the chest holds of an item is worth next to nothing. One with no known price is no junk. */
-function isJunk({ id, amount }) {
-  const definition = core.ItemDefinition.forId(id);
-  const base = definition && core.ItemDefinition.forId(definition.unNote());
-  return !!base?.hasGuidePrice() && base.getGuidePrice() * amount < JUNK_VALUE;
+/** The items of which all the chest holds, noted and plain together, is worth next to nothing. One with no known price is no junk. */
+function junk() {
+  const amounts = new Map();
+  for (const { id, amount } of Store.chest()) {
+    const plain = core.ItemDefinition.unnotedId(id);
+    amounts.set(plain, (amounts.get(plain) ?? 0) + amount);
+  }
+  return new Set([...amounts].filter(([id, amount]) => {
+    const definition = core.ItemDefinition.forId(id);
+    return !!definition?.hasGuidePrice() && definition.getGuidePrice() * amount < JUNK_VALUE;
+  }).map(([id]) => id));
 }
 
 /** Party Pete throws the junk out, but not from under a drop that has been paid for. */
 function clearJunk() {
-  if (dropping() || !Store.discard(isJunk)) return;
-  screen.refreshViewers(Store.chest());
+  if (dropping()) return;
+  const cheap = junk();
+  if (Store.discard(({ id }) => cheap.has(core.ItemDefinition.unnotedId(id)))) screen.refreshViewers(Store.chest());
 }
 
 function startClearing() {

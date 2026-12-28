@@ -56,6 +56,27 @@ test('cheap items leave the chest and its file; what has some value stays', () =
   assert.deepEqual(JSON.parse(fs.readFileSync(FILE, 'utf8')).chest.map(({ id, amount }) => [id, amount]), left);
 });
 
+test('noted and plain ones count together, and all of an item goes or none', () => {
+  const noted = core.ItemDefinition.forId(ids.POT).getNoteId();
+  const few = Math.ceil(100 / price(ids.POT) / 2);
+  assert.ok(few * price(ids.POT) < 100, 'neither half is worth 100 coins');
+  fill([ids.POT, few], [noted, few]);
+  run(CLEARING);
+  assert.deepEqual(held(), [[ids.POT, few], [noted, few]]);
+  Room.reset();
+  fs.rmSync(FILE);
+  fill([ids.POT, few - 1], [noted, few - 1]);
+  run(CLEARING);
+  assert.deepEqual(held(), []);
+});
+
+test('entries of one item are counted together in a chest file that has it twice', () => {
+  const few = Math.ceil(100 / price(ids.POT) / 2);
+  fs.writeFileSync(FILE, JSON.stringify({ version: 1, chest: [{ id: ids.POT, amount: few }, { id: ids.POT, amount: few }], confirmed: {} }));
+  run(CLEARING);
+  assert.deepEqual(held(), [[ids.POT, few], [ids.POT, few]]);
+});
+
 test('an item nobody knows the price of stays', (t) => {
   t.mock.method(core.ItemDefinition.forId(ids.POT), 'hasGuidePrice', () => false);
   fill([ids.POT, 1]);

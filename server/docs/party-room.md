@@ -35,7 +35,7 @@ Halls in `plugins/interface/partychest/`.
   Tina) answer "If there are high value items in the party room chest:" from the chest's Grand Exchange guide price (50,000
   free / 76,000 members), so their party-room line is only offered while there is a party in the chest.
 - **Party Pete's clearing:** he "will also remove items from the chest that fall below a certain threshold of value" (Wiki:
-  Party chest). Every 1,000 ticks he throws out each item whose whole amount in the chest is worth under 100 coins at its
+  Party chest). Every 1,000 ticks he throws out each item whose whole amount in the chest, noted and plain together, is worth under 100 coins at its
   guide price; an item with no known price stays, and so does everything while balloons are falling or lying about.
 - **Shouts:** while the chest holds that much, Falador's guards, bankers, three men (3109, 3264, 3265), Norman, Emily, Kaylee,
   Tina and the drunken man call out one of five lines over their heads ("Someone's having a big party!"), and once

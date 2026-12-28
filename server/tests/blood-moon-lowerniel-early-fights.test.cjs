@@ -13,7 +13,7 @@ function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
   t.mock.method(Math, 'random', () => 0.1); // every pick a combo, every jab a left one
   const now = { t: 100 };
   const hits = [], messages = [], graphics = [], bossAnims = [], allyLines = [], efaritayLines = [];
-  const splats = [], playerLines = [], veliafLines = [], veliafAnims = [];
+  const sounds = [], splats = [], playerLines = [], veliafLines = [], veliafAnims = [];
   class Location {
     constructor(x, y, z) { this.x = x; this.y = y; this.z = z; }
     getX() { return this.x; } getY() { return this.y; } getZ() { return this.z; }
@@ -39,7 +39,7 @@ function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
     forceChat: (line) => playerLines.push([now.t, line]),
     performGraphicInSlot() {},
     getDisplayName: () => 'Blurite Rock',
-    getPacketSender: () => ({ sendGraphic: (g, at) => graphics.push([g.getId(), at.getX(), at.getY()]), sendAreaSound() {} }),
+    getPacketSender: () => ({ sendGraphic: (g, at) => graphics.push([g.getId(), at.getX(), at.getY()]), sendAreaSound: (...args) => sounds.push([now.t, ...args]) }),
     sendMessage: (m) => messages.push(m),
     performAnimation() {},
   };
@@ -88,7 +88,7 @@ function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
     playerLoc.x = x; playerLoc.y = y;
   };
   return { now, hits, messages, graphics, bossAnims, allyLines, efaritayLines, fight, boss, player, early, step, roll,
-    splats, playerLines, veliafLines, veliafAnims, efaritayLoc, setHp: (v) => { hp = v; } };
+    sounds, splats, playerLines, veliafLines, veliafAnims, efaritayLoc, setHp: (v) => { hp = v; } };
 }
 
 const SPARKLES = [3834, 3835, 3836, 3837, 3838, 3839, 3840];
@@ -158,6 +158,9 @@ test('Siege: Efaritay calls her judgement every 51 ticks, heals the player 19 wi
   assert.deepEqual(judgements, [106, 157]);
   assert.deepEqual(f.splats, [[108, 19, 6], [159, 19, 6]], 'the heal shows two ticks after each');
   assert.equal(f.player.hp, 118, 'over the maximum by one heal at most');
+  const at = [f.efaritayLoc.x, f.efaritayLoc.y, f.fight.efaritay.getLocation().getZ()];
+  assert.deepEqual(f.sounds.filter(([, id]) => id === 11733),
+    [[108, 11733, ...at, 1, 10, 11], [159, 11733, ...at, 1, 10, 11]], 'the heal is heard at Efaritay');
   assert.equal(f.efaritayLines.length, 2, 'no distance call while she is clear');
   f.efaritayLoc.x = 3170; f.efaritayLoc.y = 7853 - 1;
   f.step();

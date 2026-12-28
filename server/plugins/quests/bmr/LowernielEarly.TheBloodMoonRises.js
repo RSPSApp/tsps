@@ -34,7 +34,7 @@
  *   "Hallowed judgement!" about every 51 ticks (4288 siege: 25669, 25720, 25771, ...), the first 5-15 ticks into
  *   each attempt, and "Create some distance for me, <player>!" when he is on top of her (Wiki). Two ticks after
  *   the judgement the player and she glow (3991) and the player is healed 19, over the maximum too (99 to 118 at
- *   24632, 25095 and 25671): all 33 of them.
+ *   24632, 25095 and 25671): all 33 of them, each with sound 11733 at her tile.
  * - Veliaf's battleaxe shout, "Raarrrrrgggggghhhhhhh!" (4288 19321 and 19435): rampage 1056, sound 2538, and the
  *   player shouts and glows (2112) with him. None of the player's levels changes.
  *
@@ -73,7 +73,7 @@ const COACHING = Object.freeze([
   "Maybe if you weren't so busy eating, I could make us an opening!",
 ]);
 const JUDGEMENT = Object.freeze({ anim: 14062, spot: 3846, spotSlot: 20, glow: 3991, glowSlot: 11, heal: 19,
-  splat: Object.freeze({ mine: 6, others: 6 }), healDelay: 2, every: 51 });
+  splat: Object.freeze({ mine: 6, others: 6 }), healDelay: 2, every: 51, sound: 11733, soundDelay: 10, soundRange: 11 });
 const RAMPAGE = Object.freeze({ anim: 1056, glow: 2112, glowSlot: 2, sound: 2538, line: "Raarrrrrgggggghhhhhhh!" });
 const SPEAR_LINE = "You're supposed to avoid the spear!";
 const DODGES_TO_UNLOCK = 4; // 4288: first damage right after the fourth dodged cycle in both attempts (Wiki 3-5)
@@ -381,6 +381,8 @@ module.exports = function createLowernielEarly({ api, hit }) {
       const ceiling = player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS) + JUDGEMENT.heal;
       player.setHitpoints(Math.max(hp, Math.min(ceiling, hp + JUDGEMENT.heal)));
       player.showHitsplat(JUDGEMENT.heal, JUDGEMENT.splat);
+      const at = ef.getLocation();
+      player.getPacketSender?.()?.sendAreaSound?.(JUDGEMENT.sound, at.getX(), at.getY(), at.getZ(), 1, JUDGEMENT.soundDelay, JUDGEMENT.soundRange);
     }
     if (now >= lw.distanceLineAt) {
       const el = ef.getLocation(), fp = footprint(boss);

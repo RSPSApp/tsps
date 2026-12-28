@@ -75,6 +75,10 @@ function packed(sdk) {
   return [...list].map(([name, amount]) => ({ name, amount }));
 }
 
+/** Whether all the food it carries is of kinds on this list: other food is another trip's. */
+const foodIsFrom = (sdk, list) => sdk.client.read.getInventory()
+  .every((item) => !sdk.data.server.isFood(item.id) || list.some(({ name }) => name === item.name));
+
 /** The bank's name for a packed item: itself, or the full potion when that dose is not there. */
 function bankName(sdk, name) {
   const inBank = (wanted) => sdk.client.read.getBankItems().some((item) => item.name === wanted);
@@ -120,4 +124,4 @@ async function restock(sdk, list) {
   return short;
 }
 
-module.exports = { foodCount, eat, dropVial, restorePrayer, boost, packed, restock, bankName };
+module.exports = { foodCount, foodIsFrom, eat, dropVial, restorePrayer, boost, packed, restock, bankName };

@@ -77,15 +77,9 @@ function pour(player, clicked, destination) {
   if (slot < 0) return;
   inventory.setItem(slot, new core.Item(core.ItemIdentifiers.ECTOPHIAL_2, 1)).refreshItems();
   const movement = player.getMovementQueue();
-  movement.setBlockMovement(true).reset();
-  player.getPacketSender().sendVarbit(Common.gameval("varbit", "busy"), 1);
-  Common.animate(player, "ahoy_ecto_teleport");
-  player.performGraphic(new core.Graphic(Common.gameval("spotanim", "ectophial_pour_spotanim")));
-  const at = player.getLocation();
-  core.Sounds.playAreaSound({ soundId: core.Sound.DRINK.getId(), x: at.getX(), y: at.getY(), level: at.getZ(), radius: POUR_SOUND_RADIUS });
-  Common.spam(player, "You empty the ectoplasm onto the ground around your feet...");
   let tick = 0;
-  // Keyed to the player object, not their index, so a walk or click doesn't cancel it.
+  // Keyed to the player object, not their index, so a walk or click doesn't cancel it. Before the hold, so that
+  // whatever fails, this lets go of them.
   core.TaskManager.submit(new (class extends core.Task {
     constructor() { super(1, player, false); }
     execute() {
@@ -110,8 +104,11 @@ function pour(player, clicked, destination) {
       } else if (tick === KNEEL_TICK) {
         kneel(player, true);
       } else if (tick === REFILL_TICK) {
-        refill(player);
-        this.stop();
+        try {
+          refill(player);
+        } finally {
+          this.stop();
+        }
       }
     }
     stop() {
@@ -121,6 +118,13 @@ function pour(player, clicked, destination) {
       super.stop();
     }
   })());
+  movement.setBlockMovement(true).reset();
+  player.getPacketSender().sendVarbit(Common.gameval("varbit", "busy"), 1);
+  Common.animate(player, "ahoy_ecto_teleport");
+  player.performGraphic(new core.Graphic(Common.gameval("spotanim", "ectophial_pour_spotanim")));
+  const at = player.getLocation();
+  core.Sounds.playAreaSound({ soundId: core.Sound.DRINK.getId(), x: at.getX(), y: at.getY(), level: at.getZ(), radius: POUR_SOUND_RADIUS });
+  Common.spam(player, "You empty the ectoplasm onto the ground around your feet...");
 }
 
 /** The empty phial used on the Ectofuntus. */

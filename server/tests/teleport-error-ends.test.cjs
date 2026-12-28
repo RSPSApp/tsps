@@ -16,6 +16,7 @@ const { World } = require("../dist/game/World");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const HomeTeleport = require("../plugins/combat/HomeTeleportSequence");
 const DeathsOffice = require("../plugins/areas/deathsoffice/Instance.DeathsOffice");
+const FairyRings = require("../plugins/world/FairyRings.plugin")._test;
 
 const START = [3222, 3218], LAND = [3100, 3500], VARROCK = [3213, 3424], EDGEVILLE = [3087, 3496];
 const BUSY_VARBIT = 12393, LAW_RUNE = 563, AIR_RUNE = 556, FIRE_RUNE = 554;
@@ -262,6 +263,44 @@ test("Death's portal lets go of a player when taking hold of them, or letting go
     assert.ok(failed(), `${label} failed`);
     assertFree(player, START, label);
     assert.ok(removed.mock.callCount() > 0, `${label}: the overlay closes`);
+    t.mock.restoreAll();
+  }
+});
+
+const here = (player) => [player.getLocation().getX(), player.getLocation().getY()];
+
+test("the ectophial lets go of a player when its pour or its refill fails", async (t) => {
+  const reset = () => core.Animation.DEFAULT_RESET_ANIMATION.getId();
+  for (const [label, method, when] of [
+    ["the pour", "performGraphic", () => true],
+    ["the refill", "performAnimation", (player) => (animation) => animation.getId() === reset() && player.getLocation().getX() > 3600
+      && player.getInventory().contains(I.ECTOPHIAL)],
+  ]) {
+    const { player } = await enter(t);
+    player.getInventory().addItem(new core.Item(I.ECTOPHIAL, 1));
+    const failed = failOnce(t, player, method, label === "the pour" ? when : when(player));
+    use(player, I.ECTOPHIAL, "Empty");
+    ticks(8);
+    assert.ok(failed(), `${label} failed`);
+    assertFree(player, here(player), label);
+    assert.ok(player.getLocation().getX() > 3600, `${label}: by the Ectofuntus`);
+    assert.equal(amount(player, I.ECTOPHIAL), 1, `${label}: full again`);
+    t.mock.restoreAll();
+  }
+});
+
+test("a fairy ring lets go of a player when any of its ticks fails", async (t) => {
+  for (const [label, object, method, when] of [
+    ["taking hold", (p) => p.getMovementQueue(), "reset", (p) => () => p.getMovementQueue().isMovementBlocked()],
+    ["the arrival", (p) => p, "moveTo", () => () => true],
+    ["busy's end", (p) => p.getPacketSender(), "sendVarbit", (p) => (id, value) => id === BUSY_VARBIT && value === 0 && p.getMovementQueue().isMovementBlocked()],
+  ]) {
+    const { player } = await enter(t);
+    const failed = failOnce(t, object(player), method, when(player));
+    try { FairyRings.useExitRing({ player, objectId: core.ObjectIdentifiers.FAIRY_RING_3, location: player.getLocation().clone() }); } catch (error) { assert.equal(error.message, "step failed"); }
+    ticks(10);
+    assert.ok(failed(), `${label} failed`);
+    assertFree(player, here(player), label);
     t.mock.restoreAll();
   }
 });

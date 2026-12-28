@@ -411,8 +411,9 @@ function holdMovement(player, pending) {
   if (lingering) releaseMovement(player, lingering);
   const queue = player.getMovementQueue();
   if (queue.isMovementBlocked()) return;
-  queue.setBlockMovement(true).reset();
+  queue.setBlockMovement(true);
   pending.hold = queue.getBlockMovementGeneration();
+  queue.reset();
 }
 
 /** A finished fairy teleport's hold, given back at the start of the next tick. */
@@ -542,7 +543,6 @@ function fairyTeleport(player, ring, from, fromClick) {
   const pending = { cancelled: false };
   cancelPendingTeleport(player);
   pendingTeleports.set(player, pending);
-  holdMovement(player, pending);
   // Set when busy clears; the hold goes on the next tick.
   let released = null;
   const stillValid = () => !pending.cancelled && pendingTeleports.get(player) === pending &&
@@ -564,7 +564,17 @@ function fairyTeleport(player, ring, from, fromClick) {
       }
     }
 
+    /** An error ends the teleport, with the player free (the task manager logs it). */
     execute() {
+      try {
+        this.play();
+      } catch (error) {
+        this.stop();
+        throw error;
+      }
+    }
+
+    play() {
       tick++;
       if (released) {
         // Tasks run before the player's input: a walk click on the tick busy clears still does nothing.
@@ -636,6 +646,8 @@ function fairyTeleport(player, ring, from, fromClick) {
       }
     }
   })());
+  // After the task that lets go of them.
+  holdMovement(player, pending);
 }
 
 /**

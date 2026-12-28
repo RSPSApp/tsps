@@ -927,6 +927,17 @@ test("what the options turn off is refused with their own line", async (t) => {
   assert.deepEqual([count(a, I.LOBSTER), count(a, I.SUPER_STRENGTH_4_), a.player.getSpecialPercentage()], [1, 1, 100]);
 });
 
+test("a tartare refused by No Food is only refused: it doesn't rot", async (t) => {
+  const pair = both(t);
+  const [a] = pair;
+  for (let i = 0; i < 2; i++) give(a, I.STYMPHIKE_TARTARE);
+  await toFight(t, [DuelRule.NO_FOOD], pair);
+  forget(a);
+  await inventory(a, I.STYMPHIKE_TARTARE, "Eat");
+  assert.deepEqual(said(a), ["Use of food has been turned off for this duel."]);
+  assert.deepEqual([count(a, I.STYMPHIKE_TARTARE), count(a, I.ROTTEN_STYMPHIKE_TARTARE)], [2, 0]);
+});
+
 test("No Weapon Switching: a weapon comes off, but none goes on", async (t) => {
   const pair = both(t);
   const [a] = pair;

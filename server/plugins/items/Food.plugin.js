@@ -300,9 +300,9 @@ function sendFoodEaten({ player }) {
 /** Waits on the eat or combo timer; refuses where food can't be eaten. True when it may go ahead. */
 function mayEat(player, itemId, food) {
   if (pluginApi.emitCanEat(player, itemId) === false) {
-    // "food:refused" { player, itemId, message }: whoever refused it may have their own line.
+    // "food:refusal-line" { player, itemId, message }: whoever refused it may have their own line. Nothing spoils ("food:refused" below).
     const refused = { player, itemId, message: "You cannot eat here." };
-    pluginApi.emitCustomEvent("food:refused", refused);
+    pluginApi.emitCustomEvent("food:refusal-line", refused);
     player.sendMessage(refused.message);
     return false;
   }

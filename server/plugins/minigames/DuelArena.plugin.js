@@ -967,8 +967,8 @@ module.exports = {
     api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
     api.onCanDrink(canDrink);
     api.onCanEquip(canEquip);
-    api.onCustomEvent("food:refused", foodRefused);
-    api.onCustomEvent("potions:refused", drinkRefused);
+    api.onCustomEvent("food:refusal-line", foodRefused);
+    api.onCustomEvent("potions:refusal-line", drinkRefused);
     api.onCustomEvent("mithril-seeds:can-plant", plantsFlowers);
     api.onServerShutdown(shutdown);
     Scoreboard.attach(api);

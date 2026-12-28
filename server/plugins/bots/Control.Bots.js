@@ -50,6 +50,7 @@ const Host = require("./Host.Bots");
 const ScriptFiles = require("./ScriptFiles.Bots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
+const Kit = require("../accounts/setup/Kit.AccountSetup");
 const Plan = require("./Startup.Bots").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
 
@@ -141,7 +142,7 @@ function setup({ username, setup: given, restart = true }) {
   const player = entry?.player ?? api.core.World.getPlayerByName(String(username ?? ""));
   if (!player) throw new Error(`No player named ${username} is online`);
   const plans = Host.setupPlans(given, api.core);
-  for (const plan of plans) applySetup(player, plan, api.core);
+  for (const plan of plans) Kit.giving(player, api.core, plan, () => applySetup(player, plan, api.core));
   const applied = plans.map(describeSetup).join("; ");
   const at = player.getLocation();
   if (!entry) return { username: player.getUsername(), at: { x: at.getX(), y: at.getY(), z: at.getZ() }, applied };

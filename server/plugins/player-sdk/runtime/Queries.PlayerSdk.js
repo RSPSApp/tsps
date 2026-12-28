@@ -724,7 +724,9 @@ class ClientQueries {
     if (!player) return { ok: false, error: "no such player" };
     const AccountSetup = require("../../accounts/setup/Setup.AccountSetup");
     try {
-      return { ok: true, applied: AccountSetup.describeSetup(AccountSetup.applySetup(player, setup, this.core)) };
+      const plan = AccountSetup.planSetup(setup, this.core);
+      const apply = () => AccountSetup.applySetup(player, plan, this.core);
+      return { ok: true, applied: AccountSetup.describeSetup(require("../../accounts/setup/Kit.AccountSetup").giving(player, this.core, plan, apply)) };
     } catch (error) {
       return { ok: false, error: error.message };
     }

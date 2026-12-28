@@ -1,0 +1,43 @@
+{
+  "item": "Bosses/The Hueycoatl",
+  "note": "2026-12-28, fix/hueycoatl-loot-lasts-longer: The Hueycoatl's loot vanished after 200 ticks like any monster's. It now lies for 400. All nine stacks recorded have it: rsprox 234/837 tick 965 and 3274 tick 7044. Those are Grid Master worlds, but the mode is not the reason: the ordinary monster drops recorded there last 200. Verified by the `hueycoatl*` and drop lifetime test files: 59 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "hueycoatl-loot-lasts-longer",
+        "name": "How long The Hueycoatl's loot lies",
+        "rsprox": [
+          {
+            "id": "837",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-25",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The loot is laid for 400 ticks, ordinary monster drops for 200 (t965)."
+            ],
+            "excerptRef": "https://rsprox.net/download/837"
+          },
+          {
+            "id": "3274",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-16",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The loot is laid for 400 ticks (t7044)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3274"
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/bosses/hueycoatl/Kills.Hueycoatl.js",
+    "docs/hueycoatl.md",
+    "server/tests/npc-loot-paths-lifetime.test.cjs"
+  ]
+}

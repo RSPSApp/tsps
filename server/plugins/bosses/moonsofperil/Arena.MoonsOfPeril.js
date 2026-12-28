@@ -240,7 +240,8 @@ function hitMoon({ npc, hit }) {
 
 /**
  * "combat:locked-damage": what a player deals a Moon without attacking it (a ring of recoil, Vengeance, a thrall) comes
- * off their own fight too. It is no attack to the Combat Achievements (docs/moons-of-peril.md), nor to the curses.
+ * off their own fight too. It is no attack to the Combat Achievements (docs/moons-of-peril.md), nor to the curses; a
+ * thrall's still counts towards Sit Back and Relax.
  */
 function hurtMoon({ target, hit }) {
   const arena = Cycle.arenaOfNpc(target);
@@ -251,8 +252,12 @@ function hurtMoon({ target, hit }) {
     hit.setDamage(0);
     return;
   }
+  const lost = Math.min(hit.getDamage(), fight.hp);
   fight.damage(hit.getDamage());
   fight.showHeadBar();
+  if (hit.getOrigin() === "thrall" && lost > 0) {
+    Common.api.emitCustomEvent("combat-achievements:thrall-damage", { player: fight.player, damage: lost });
+  }
 }
 
 /** The Moons are immune to strong burns (Wiki, on each Moon). The one that fights has no name to go by. */

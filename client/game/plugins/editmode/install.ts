@@ -1800,6 +1800,10 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
         }
     };
 
+    /** Whether the region has a map: its own files, or one made or changed in the editor. */
+    const hasMap = (id: number): boolean => editorRegionReplacements.has(id) ||
+        terrainHost(client)?.mapRegionReplacements.has(id) === true ||
+        client.mapFileIndex.getTerrainArchiveId(id >> 8, id & 255) !== -1;
     const dirtyEditorRegions = new Set<number>();
     let editorRebuild: Promise<void> | undefined;
     const rebuildEditorRegions = async () => {
@@ -2340,15 +2344,13 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
                 return;
             }
         },
-        isEditableMapRegion: (id) => editorRegionReplacements.has(id) ||
-            terrainHost(client)?.mapRegionReplacements.has(id) === true ||
-            client.mapFileIndex.getTerrainArchiveId(id >> 8, id & 255) !== -1,
+        isEditableMapRegion: hasMap,
         validateStampRegions: (regions) => {
             const unavailable = regions.filter((id) => !readEditorRegion(client, id, editorRegionReplacements));
             if (unavailable.length === 0) return;
             const retry = () => {
                 const missing = unavailable.find((id) => !readEditorRegion(client, id, editorRegionReplacements));
-                if (missing !== undefined) throw new Error(`Could not read map data for region ${missing}. Try placing the stamp again.`);
+                if (missing !== undefined) throw new Error(`Could not read map data for region ${missing}. Try again.`);
             };
             if (client.js5) return client.js5.settled().then(retry);
             retry();
@@ -2585,7 +2587,15 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
             }
             return buildAreaClipboard(
                 bounds,
-                (tileX, tileY) => buildEditorRegionPack(client, { tileX, tileY, plane: 0 }, sceneEdits(edits), editorRegionReplacements).data,
+                (tileX, tileY) => {
+                    const id = regionIdForTile(tileX, tileY);
+                    if (!hasMap(id)) return undefined;
+                    // Reading it queued the download of a region that is not here yet.
+                    if (!readEditorRegion(client, id, editorRegionReplacements)) {
+                        throw new Error("Map data is still loading; try Copy again shortly");
+                    }
+                    return buildEditorRegionPack(client, { tileX, tileY, plane: 0 }, sceneEdits(edits), editorRegionReplacements).data;
+                },
                 hasWideTerrain(client), copyAreaNpcs(spawns, edits),
             );
         },

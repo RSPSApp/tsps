@@ -206,6 +206,62 @@ failRegion = undefined;
 assert.equal(plugin.undo(), true, "failed pastes leave undo history intact");
 assert.deepEqual(plugin.getConfig().edits, before);
 
+// An area whose north and east edge is a region border, beside regions without a map.
+async function borderPaste(): Promise<void> {
+    const own = (64 >> 6 << 8) | (64 >> 6);
+    const bounds = { minX: 126, maxX: 127, minY: 126, maxY: 127 };
+    const edge = JSON.parse(buildAreaClipboard(bounds, (x, y) => {
+        const id = ((x >> 6) << 8) | (y >> 6);
+        return id === own ? f.base(id, [{ kind: "height", locId: 13, tileX: 127, tileY: 126, plane: 1, shape: 0, rotation: 0 }]) : undefined;
+    }, true));
+    assert.equal(edge.heights.length, 3 * 3 * 4);
+    const height = (x: number, y: number, plane: number) => edge.heights.find((v: any) => v.x === x && v.y === y && v.plane === plane).height;
+    assert.equal(height(2, 0, 1), 13, "level with the mapped tile to its west");
+    assert.equal(height(1, 2, 1), height(1, 1, 1), "level with the mapped tile to its south");
+    assert.equal(height(2, 2, 1), height(1, 2, 1), "the corner too");
+    assert.throws(() => buildAreaClipboard({ ...bounds, maxX: 128 }, (x, y) =>
+        ((x >> 6) << 8 | (y >> 6)) === own ? f.base(own) : undefined, true), /Region 513 has no map/);
+
+    const mapped = new Set([own]);
+    const exported: number[] = [];
+    let loads: (() => void)[] = [];
+    const host: any = {
+        getCanvas: () => undefined, getPointerTile: () => destination, getPointerLoc: () => undefined,
+        isLoggedIn: () => true, cancelPendingClick() {}, hasWideTerrain: () => true,
+        onLocAddChange() {}, onLocDel() {}, restoreLoc() {}, setTerrainOverlay() {}, clearTerrainOverride() {},
+        spawnNpc: () => 1, despawnNpc() {}, refreshEditedRegions() {},
+        isEditableMapRegion: (id: number) => mapped.has(id),
+        exportRegionPack: (tile: any, edits: EditModeEdit[]) => {
+            const id = ((tile.tileX >> 6) << 8) | (tile.tileY >> 6);
+            if (!mapped.has(id)) throw Error("Region is not loaded");
+            exported.push(id);
+            return { regionId: id, data: f.base(id, edits) };
+        },
+    };
+    const editor = new EditModePlugin();
+    editor.attach(host);
+    editor.setConfig({ enabled: true, active: true, edits: [] });
+    const spot = { tileX: 126, tileY: 126, plane: 0 };
+    assert.equal(editor.pasteArea(JSON.stringify(edge), spot), undefined);
+    assert.deepEqual(exported, [own], "regions without a map are left out");
+    assert.ok(editor.getConfig().edits.every((e) => e.tileX < 128 && e.tileY < 128));
+    assert.ok(editor.undo());
+
+    // A neighbour with a map that is not loaded yet: the paste waits for it, then changes everything at once.
+    mapped.add(513);
+    host.validateStampRegions = (ids: number[]) => {
+        assert.deepEqual(new Set(ids), mapped);
+        return new Promise<void>((resolve) => loads.push(resolve));
+    };
+    const waiting = editor.pasteArea(JSON.stringify(edge), spot);
+    assert.ok(waiting instanceof Promise);
+    assert.deepEqual(editor.getConfig().edits, [], "nothing changes before the map data is here");
+    loads.splice(0).forEach((resolve) => resolve());
+    await waiting;
+    assert.ok(editor.getConfig().edits.some((e) => e.kind === "height" && e.tileX === 128), "the edge heights are set in the neighbour");
+}
+borderPaste().catch(error=>{console.error(error);process.exitCode=1;});
+
 async function clipboardUi(): Promise<void> {
     const dom = new JSDOM('<!doctype html><html><body><div class="game-viewport"><div class="game-canvas-shell"></div></div></body></html>', {url:'http://localhost:3000/?edit',pretendToBeVisual:true});
     Object.assign(globalThis, {window:dom.window,document:dom.window.document,self:dom.window,

@@ -406,10 +406,13 @@ export function parseRegionPack(pack: Uint8Array): ParsedRegionPack {
     };
 }
 
-/** Copies selected tiles on every plane from the same edited packs used by Save. */
+/**
+ * Copies selected tiles on every plane from the same edited packs used by Save. `getPack` answers undefined for a region
+ * without a map: one that only holds the area's far edge is empty, any other is an error.
+ */
 export function buildAreaClipboard(
     bounds: { minX: number; maxX: number; minY: number; maxY: number },
-    getPack: (tileX: number, tileY: number) => Uint8Array,
+    getPack: (tileX: number, tileY: number) => Uint8Array | undefined,
     wideTerrain: boolean,
     npcs: readonly BrowserHostNpcSpawn[] = [],
 ): string {
@@ -424,7 +427,12 @@ export function buildAreaClipboard(
     const contains = (x: number, y: number) => x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY;
     for (let mapX = bounds.minX >> 6; mapX <= (bounds.maxX + 1) >> 6; mapX++) {
         for (let mapY = bounds.minY >> 6; mapY <= (bounds.maxY + 1) >> 6; mapY++) {
-            const pack = parseRegionPack(getPack(mapX * MAP_SIZE, mapY * MAP_SIZE));
+            const packData = getPack(mapX * MAP_SIZE, mapY * MAP_SIZE);
+            if (!packData) {
+                if (mapX * MAP_SIZE > bounds.maxX || mapY * MAP_SIZE > bounds.maxY) continue;
+                throw new Error(`Region ${(mapX << 8) | mapY} has no map`);
+            }
+            const pack = parseRegionPack(packData);
             if (pack.regionId !== ((mapX << 8) | mapY)) throw new Error("Wrong region returned for selection");
             for (const loc of decodeLocs(pack.objectData)) {
                 const x = mapX * MAP_SIZE + loc.x;
@@ -463,6 +471,7 @@ export function buildAreaClipboard(
             }
         }
     }
+    fillEmptyEdgeHeights(heights, bounds.maxX - bounds.minX + 1, bounds.maxY - bounds.minY + 1);
     // Raw terrain records preserve heights (including procedural height opcodes), flags,
     // underlays, overlays, shapes and rotations exactly. The origin retains noise coordinates.
     return JSON.stringify({ format: "elvarg-map-area", version: 1, origin: { x: bounds.minX, y: bounds.minY },
@@ -471,6 +480,23 @@ export function buildAreaClipboard(
         npcs: npcs.filter(npc => contains(npc.tileX, npc.tileY)).map(npc => ({
             ...npc, tileX: npc.tileX - bounds.minX, tileY: npc.tileY - bounds.minY,
         })) });
+}
+
+/** A far-edge vertex in a region without a map stands level with the mapped tile beside it, as the scene draws it. */
+function fillEmptyEdgeHeights(heights: Array<{ x: number; y: number; plane: number; height: number }>, width: number, height: number): void {
+    if (heights.length === (width + 1) * (height + 1) * PLANE_COUNT) return;
+    const known = new Map(heights.map((vertex) => [`${vertex.plane}:${vertex.x}:${vertex.y}`, vertex.height]));
+    for (let plane = 0; plane < PLANE_COUNT; plane++) {
+        for (let x = 0; x <= width; x++) {
+            for (let y = 0; y <= height; y++) {
+                const key = `${plane}:${x}:${y}`;
+                if (known.has(key)) continue;
+                const beside = (x === width ? known.get(`${plane}:${x - 1}:${y}`) : undefined) ?? known.get(`${plane}:${x}:${y - 1}`)!;
+                known.set(key, beside);
+                heights.push({ x, y, plane, height: beside });
+            }
+        }
+    }
 }
 
 /** Snapshots visible persisted NPCs and editor additions, retaining spawn settings rather than wandering positions. */

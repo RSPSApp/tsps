@@ -106,6 +106,8 @@ function character(name, profile = "league", { login = true, restore = null, ses
         case "isWorldMapOpen": return () => sent.mapOpen;
         case "toggleWorldMap": return () => ((sent.mapOpen = !sent.mapOpen), sent.mapToggles++, sender);
         case "sendInterfaceRemoval": return () => (sent.removals++, sender);
+        // Nothing is left open: each close counted is one the content asked for itself.
+        case "hasModalInterface": case "hasInputPrompt": return () => false;
         default: return () => sender;
       }
     },

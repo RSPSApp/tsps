@@ -7,7 +7,7 @@
  */
 const { onTheWay } = require("../../world/Landing");
 const Common = require("./Common.LeagueAreaUnlocks");
-const { startHomeTeleport, castOf, BUSY_VARBIT } = require("../../combat/HomeTeleportSequence");
+const { startHomeTeleport, castOf, closeWindows, BUSY_VARBIT } = require("../../combat/HomeTeleportSequence");
 
 /** Players with the home menu up: closing it any way (Esc, walking off, a pick) clears busy. */
 const menuOpen = new WeakSet();
@@ -52,6 +52,8 @@ function yama(player, home) {
 function throughPortal(player, home, target) {
   const { core } = Common;
   const { portal, fall, fallTick, landTick, land, landGraphic, landGraphicHeight } = home.yama;
+  // At the click and again before the move, as the other home teleports do.
+  closeWindows(player);
   const start = player.getLocation().clone();
   const onWay = onTheWay(player);
   let tick = 0;
@@ -74,6 +76,7 @@ function throughPortal(player, home, target) {
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
       movement.reset();
       if (!onWay()) return;
+      closeWindows(player);
       player.moveTo(target);
       core.PluginManager?.emitCustomEvent?.("teleport:landed", { player, from: start, fromInstance: false, to: target });
       landed(player, target);

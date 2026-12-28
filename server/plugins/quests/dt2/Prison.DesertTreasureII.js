@@ -753,6 +753,13 @@ const FROZEN_ENDING = {
     sender.sendVarbit?.(12401, 0);
     let screen = sceneLayers(player, fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
     const reopen = () => fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    // The prison's own dusk (97) is this scene's family: if it retook the slot after somebody else's layer came and went
+    // over the black, the scene's fade still opens the screen; over somebody else's layer it does not (as at the state tick).
+    const liftOwnFade = () => {
+      const mountedLayer = sender.getSubInterfaceAt?.((161 << 16) | 1);
+      if (mountedLayer && mountedLayer !== screen.black() && mountedLayer.groupId === 97) sender.closeSubInterfaceMount?.(mountedLayer);
+      screen.lift(reopen);
+    };
     endings.add(player);
     let frozen = null;
     let interfaceOn = false;
@@ -802,7 +809,7 @@ const FROZEN_ENDING = {
     });
     later(player, FROZEN_ENDING.fadeInTicks, () => {
       if (!stillPlaying()) return;
-      screen.lift(reopen);
+      liftOwnFade();
     });
     later(player, FROZEN_ENDING.walkTicks, () => {
       if (!stillPlaying()) return;
@@ -843,10 +850,11 @@ const FROZEN_ENDING = {
       }
       cleanup();
       player.moveTo(areaLocation(area, 2978, 6370, 2));
+      still = onTheWay(player); // asked anew: the scene's own move is not the player leaving
       player.setPositionToFace?.(areaLocation(area, 2978, 6369, 2));
       spawnAssassin(player, area);
     });
-    later(player, FROZEN_ENDING.restoreTicks + 2, () => { if (stillPlaying()) screen.lift(reopen); });
+    later(player, FROZEN_ENDING.restoreTicks + 2, () => { if (stillPlaying()) liftOwnFade(); });
   }
 
   function handleProcess(event) {

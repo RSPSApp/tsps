@@ -3059,7 +3059,7 @@ module.exports = function registerDesertTreasureII(api) {
       return npc;
     };
     const sceneNpcs = [];
-    let over = false;
+    let over = false, handed = false;
     const cleanup = () => {
       for (const npc of sceneNpcs.splice(0)) if (npc?.isRegistered?.()) api.removeNpc?.(npc);
       area.enteringAsylum = false;
@@ -3067,10 +3067,10 @@ module.exports = function registerDesertTreasureII(api) {
       sender().sendCameraReset?.();
     };
     const step = (ticks, action) => nextTicks(p, ticks, () => {
-      if (over) return;
+      if (over && !handed) return;
       // Teleported out or dead meanwhile: nothing more moves them, the gate plays the scene
       // again, and the screen opens with their camera and tabs back.
-      if (!stillComing()) { over = true; cleanup(); return screen.lift(() => ghorrock.fadeIn(p), false); }
+      if (!stillComing()) { over = true; handed = false; cleanup(); return screen.lift(() => ghorrock.fadeIn(p), false); }
       action();
     });
     // Asked every tick, so whoever teleports out, is taken elsewhere or dies has their screen, minimap, camera and feet
@@ -3128,7 +3128,8 @@ module.exports = function registerDesertTreasureII(api) {
       stillComing = onTheWay(p); // asked anew after the scene's own move, as above
       startSucellusArena(p, area);
       syncNativeProgress(p);
-      nextTicks(p, 2, () => { if (stillComing()) screen.show(() => ghorrock.fadeIn(p)); else screen.lift(() => ghorrock.fadeIn(p), false); });
+      handed = true; // the watch stays alive until this fade has landed, for a player taken meanwhile
+      nextTicks(p, 2, () => { handed = false; if (stillComing()) screen.show(() => ghorrock.fadeIn(p)); else { cleanup(); screen.lift(() => ghorrock.fadeIn(p), false); } });
     });
   }
 

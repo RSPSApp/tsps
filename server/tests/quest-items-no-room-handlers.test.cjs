@@ -638,6 +638,8 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
     assert.deepEqual(lying(f), []);
   });
 
+  /** Everything on the floor that is the player's own, by item id. */
+  const floorIds = (f) => ground().ownedBy(f.player.getUsername()).map((stack) => stack.getItem().getId()).sort((a, b) => a - b);
   /** A player in the house on the tick in which Janus is caught. */
   const caught = async () => {
     const f = h.actor(t, { stage: 22, at: [1640, 3080, 0], done: [], items: [I.MAKESHIFT_BLACKJACK, I.EMPTY_SACK] });
@@ -650,26 +652,30 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
       if (h.shown(f)) await h.continueLine(f);
     }
     assert.equal(h.stage(f), 23);
+    // Still in the scene's own copy, with that one's floor (rsprox 232/3128 ticks 1113-1145, 237/1162 the same).
+    assert.deepEqual(floorIds(f), [I.KNIFE, I.BUCKET, I.CHEESE]);
     return f;
   };
   await t.test("after the trap scene", async () => {
     const f = await caught();
+    const copy = f.player.getPrivateArea();
+    for (let i = 0; i < 5 && f.player.getPrivateArea() === copy; i++) h.tick(f);
+    assert.equal(f.player.getPrivateArea() === copy, false, "back in the house");
+    h.ticks(f, 3);
     await dismiss(f);
-    // The sack went to Vibia, so the house has one again, as before the trap.
-    assert.deepEqual(lying(f), ["knife", "sack"]);
+    // The sack went to Vibia and none comes back (rsprox 232/3128 tick 1145, 237/1162 tick 8746).
+    assert.deepEqual(floorIds(f).filter((id) => id === LOOT.knife[0] || id === LOOT.sack[0]), [LOOT.knife[0]]);
     at(f, 1650, 3095);
     await take(f, "knife");
-    await take(f, "sack");
   });
   for (const [how, leave] of [
-    ["a logout", (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() })],
-    ["a teleport", (f) => at(f, 3222, 3218)],
+    // The world's own logout, and its ticks without the player.
+    ["a logout", (f) => { h.core.World.removeNow(f.player); for (let i = 0; i < 3; i++) { h.core.World.processCycle++; h.core.TaskManager.process(); } }],
+    ["a teleport", (f) => { at(f, 3222, 3218); h.ticks(f, 3); }],
   ]) await t.test(`${how} on the tick Janus is caught leaves none of it behind`, async () => {
     const f = await caught();
-    assert.deepEqual(lying(f), ["knife", "sack"]);
     leave(f);
-    h.ticks(f, 3);
-    assert.deepEqual(ground().ownedBy(f.player.getUsername()).map((stack) => stack.getItem().getId()), []);
+    assert.deepEqual(floorIds(f), []);
   });
 });
 

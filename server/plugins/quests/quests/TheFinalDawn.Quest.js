@@ -1160,7 +1160,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     for (const entry of loot) {
       if ([KNIFE_ITEM, ItemIdentifiers.BUCKET, ItemIdentifiers.CHEESE].includes(entry.itemId) && held(player, entry.itemId)) continue;
       if (entry.itemId === POTATO_SACK_ITEM &&
-        (heldPotatoSack(player) || held(player, EMPTY_SACK_ITEM))) continue;
+        (hasBit(player, BIT_SACK_GIVEN) || heldPotatoSack(player) || held(player, EMPTY_SACK_ITEM))) continue;
       if (entry.itemId === COIN_PURSE_ITEM &&
         (held(player, COIN_PURSE_ITEM) || held(player, EMPTY_COIN_PURSE_ITEM) || held(player, SANDY_COIN_PURSE_ITEM))) continue;
       const tile = new Location(entry.x, entry.y, entry.z);

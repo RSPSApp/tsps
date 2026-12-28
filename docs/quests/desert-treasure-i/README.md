@@ -77,11 +77,11 @@ blocks and the cold. Tick numbers below are that capture's.
 - **fixed** Closing the completion scroll switches to the Ancient spellbook, "A strange wisdom has filled
   your mind...", then the player's "I should go and let Eblis know what's happened here..." (capture ticks
   9953-9959); the line used to come before the scroll and the spellbook waited for the altar.
-- **open** The pyramid's floor traps (#8561 item 19): the Wiki has them on Levels 1-3, random, checked
-  against Agility and Thieving (Mod Ash), landing the player outside on the pyramid's south side with no
-  damage; no source gives their chance, save formula or message, and the capture crossed every floor
-  without one, so they are not modelled (searched again 2026-12-26: no recording of one firing in the
-  local rsprox database or the public archive). The player report's "spiked boots can be removed on
+- **fixed** The pyramid's floor traps (#8561 item 19): on Levels 1-3 one opens under the player now and then
+  and puts them outside by the south side, unhurt; Agility and Thieving both help (Wiki, Mod Ash), and an open
+  interface or House Options holds them off (Wiki) until a click to walk or a hit closes it. Ours: the chance, 1 in 400 a step down to 1 in 800 at 99 in
+  both skills (the shortest way through is 427 steps), and no message, since none is known. No recording found of
+  one firing. The player report's "spiked boots can be removed on
   the trail" has no source and was left as it is.
 - **fixed** Kamil now takes no effect from non-fire magic, as he already took no damage from it: Bind, Snare, Entangle, the
   ice spells' freezes, curses and an Arceuus grasp's bind are refused on him; fire spells keep theirs

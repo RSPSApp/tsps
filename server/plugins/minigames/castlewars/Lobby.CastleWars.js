@@ -10,6 +10,7 @@ const FoodPlugin = require("../../items/Food.plugin");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const RewardShop = require("./RewardShop.CastleWars");
 const Entering = require("../../combat/EnteringInCombat");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 let api;
 let game;
@@ -72,7 +73,7 @@ function refuseEntry(player, reason) {
 function portalLoadoutRefusal(player) {
   if (player.getEquipment().getSlot(core.Equipment.CAPE_SLOT) > 0) return "You can't wear capes in the arena.";
   // Recorded (rsprox 03233): food and tools use the same non-combat items message.
-  if (player.getInventory().getItems().some(isNonCombatItem)) return "You can't take non-combat items into the arena.";
+  if (player.getInventory().getItems().some(isNonCombatItem) || HiddenPets.refuses(api, player) || HiddenPets.carried(api, player)) return "You can't take non-combat items into the arena.";
   return null;
 }
 

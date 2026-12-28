@@ -54,8 +54,9 @@ The beautiful tree stump (57113), log (57112) and rock (57114) stand in the Aubu
 1098 tick 16910 shows the player turning to the loc on the arrival, then one tick later sitting down
 (`emote_sit_loop`, 10061) with the message.
 
-The message follows the Wiki ("You stop and admire the scenery.", Beautiful rock). Recording 1098 tick
-16911 shows "You stop to admire the scenery." instead. That is the recorded difference.
+The message is the recording's: "You stop to admire the scenery." as a spam line with the sit
+(recording 1098 tick 16911; also 1100). The Wiki's wording ("You stop and admire the scenery.",
+Beautiful rock) is not used.
 
 Not covered: the run energy restore. The Wiki gives 20% run energy, and its own message, for admiring the
 same piece a passing Vale Totems ent admires. That needs the ents walking between the totem sites.

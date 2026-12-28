@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, feat/dt1-pyramid-traps: House Options opens as a side modal over the side tabs, as in every recorded opening (rsprox 2568, 3121), instead of in place of the Settings tab. A click on the world, a teleport and a hit now close it; before, it stayed open until its own close button. The hit rests on the Wiki (Ancient Pyramid). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/poh-house-options.test.cjs"
+  ]
+}

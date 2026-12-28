@@ -35,3 +35,19 @@ To capture the actual transition, a temporary loopback inspector attached only t
 The complete suite emits existing AdventurePaths fixture startup warnings (Hunter/WarpedSceptre null context). A baseline loader compiled both changed product units from exact base in memory and reproduced1/1 passing selected login test with the same warnings (both loaded:true); critical pet suites emit real startup and have no hook errors. Base source SHA256 Pets8C0DC35FFA31124BE6EBC60E11B1561D4BED2E0324CFAF7C89AC63E9F7904064 and MovementQueueCC6ED245A05F52971F00592CC9435ED3E98C3247CC93BEB8938048C453C20A5D. No unrelated fixture repair included.
 
 Own server/client/browser and temporary inspector stopped;3107/43707/49807/9229 closed. Own slot7 reservation cleared/backed up. Claude and live checkout unchanged.
+
+## Places that hide a follower (28 December 2026)
+
+Source: Wiki, Pet, "Hidden follower", and its updates of 16 and 23 September 2026. The pet is hidden with the line "Your pet has been hidden as you enter this area.", can't be called, and is beside its owner again once they leave. One-off pets following their owner no longer have to be banked for a minigame, Fossil Island's sea floor or the Coral Nurseries; the updates leave cats and dogs out, so the entrances turn those away. Kraken, Chaos Elemental Jr., Soup, Tiny Tempor and Lil'viathan stay visible under water and at sea.
+
+- An area opts in with `hidesFollowers(player, petNpcId)` and, for the line when a pet is dropped there, `followerRefusal`. Places without an area of their own are `ZONES` in `Hidden.Pets.js`.
+- An entrance asks `refuses(api, player)` before it charges or takes anything. Only entrances ask, so a player who is already inside with a cat or dog stays.
+- The entrances' lines:
+  - Fishing Trawler: recorded for a dog on 5 October 2026 (rsprox 241/900064 tick 729); a cat has the Wiki's own line (Fishing Trawler).
+  - Brimhaven Agility Arena, Fossil Island and the Coral Nurseries: the Wiki's from before the updates (Pet, revision 15338237 of 9 September 2026), when they turned every follower away.
+  - Barbarian Assault, Soul Wars, Trouble Brewing and the Sorceress's Garden: the Wiki's. Castle Wars says what it says of any item it refuses.
+- **A pet in the pack**, one-off or not, is turned away (`carried`) where the Wiki's table says No under Inventory: Barbarian Assault, Castle Wars, the Fishing Trawler (rsprox 241/900064 tick 739) and Soul Wars. The Rogues' Den and Trouble Brewing let no item in. Fossil Island's sea floor did so before the updates, which are about followers.
+- **Last Man Standing refuses no follower.** Neither the Wiki, in any of these revisions, nor a recording has a refusal there, so a cat or dog comes along hidden.
+- `MovementQueue` emits `movement:pet-follow` for an owned pet each tick; a handler that sets `held` keeps it still.
+- Ours: the refusal under Fossil Island is the Coral Nurseries' line, since the Wiki gives none for it.
+- No recording found of the hidden line.

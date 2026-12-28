@@ -170,19 +170,19 @@ test("the Strong Tree grapple, not the barehanded swim, credits the crossbow tas
   const bare = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: bare, shortcut: "Strong Tree (Karamja)", method: "barehanded" });
   assert.equal(done(bare).has(F.TASK.crossbow), false);
-  // rsprox 227/1858: the first grapple lands on the island and gives nothing, the second gives the task.
-  const cross = (...landings) => {
-    const player = playerAt(2874, 3142);
-    return landings.map((y) => {
-      player.getLocation = () => new core.Location(2874, y, 0);
-      api.emitCustomEvent("agility:obstacle", { player, shortcut: "Strong Tree (Karamja)", method: "grapple" });
-      return done(player).has(F.TASK.crossbow);
-    });
+  // One click now crosses bank to bank (rsprox-361, rsprox-1858): the finish event carries
+  // the start tile, and only a bank start landing on the far shore credits the task.
+  const cross = (fromY, toY) => {
+    const player = playerAt(2874, fromY);
+    player.getLocation = () => new core.Location(2874, toY, 0);
+    api.emitCustomEvent("agility:obstacle", { player, shortcut: "Strong Tree (Karamja)", method: "grapple", start: { x: 2874, y: fromY, z: 0 } });
+    return done(player).has(F.TASK.crossbow);
   };
-  assert.deepEqual(cross(3136, 3127), [false, true], "going south, as recorded");
-  assert.deepEqual(cross(3133, 3142), [false, true], "going north");
-  assert.deepEqual(cross(3136, 3142), [false, false], "to the island and back is not a crossing");
-  assert.deepEqual(cross(3133, 3127), [false, false], "nor from the south");
+  assert.equal(cross(3142, 3127), true, "going south, as recorded");
+  assert.equal(cross(3127, 3142), true, "going north");
+  assert.equal(cross(3136, 3142), false, "from the island is not a crossing");
+  assert.equal(cross(3133, 3127), false, "nor from the south island tile");
+  assert.equal(cross(3142, 3136), false, "bank to island alone does not count");
 
   const wrong = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: wrong, shortcut: "Stepping stones (Eastern Brimhaven Dungeon)" });

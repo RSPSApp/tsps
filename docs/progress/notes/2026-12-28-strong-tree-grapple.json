@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-28, branch fix/strong-tree-grapple: the Karamja Strong Tree grapple now crosses both channels in one click as recorded (rsprox-361-rev230 ticks 6187-6212; rsprox-1858-rev227, a Leagues V world): fire animation 4230 with synth 2928 and the side tabs closed, the success line three ticks later (the island-to-south-bank leg alone says \"the tree on the opposite shore\"), ropes across the channel with the trees tied/grappled for 14 ticks, and the recorded swims (4464/4465) with splash and synth 2929. From the island it is one grapple. The barehanded 78 crossing is unchanged. Verified by server/tests/agility.test.cjs. Task statuses unchanged. Review fix: the Karamja crossbow diary task credits the one-click bank-to-bank crossing (the finish event carries its start tile), the tree stays grappleable as 17075/17076 while ropes are out, and the island walk goes round the tree on its east side with the recorded pause (rsprox-361 ticks 6191-6204, rsprox-1858 ticks 21261-21272). Verified by server/tests/agility.test.cjs and server/tests/karamja-diary-finish.test.cjs.",
+  "implementedIn": [
+    "server/plugins/skills/agility/shortcuts/Karamja.Agility.js",
+    "server/tests/agility.test.cjs",
+    "server/tests/karamja-diary-finish.test.cjs"
+  ]
+}

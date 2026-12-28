@@ -1446,6 +1446,9 @@ class BarbarianAssaultMatch {
   }
 }
 
+/** Wiki (Pet): at the way in with a follower, and when one is dropped inside. */
+const FOLLOWER_LINE = "The barbarians don't want you to take your follower in.";
+
 class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model/areas/impl/PrivateArea").PrivateArea) {
   /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
   pluginName = "BarbarianAssault";
@@ -1458,9 +1461,8 @@ class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model
   /** The arena is multi-combat: without this, Area.isMulti() is false and a Penance fighting one player cannot be hit by anyone else. */
   isMulti() { return true; }
   getName() { return this.match?.arena?.name ?? "Barbarian Assault"; }
-  allowSummonPet() { return false; }
-  /** No follower comes in either (Wiki: Barbarian Assault): a following pet waits outside. */
-  barsFollowers() { return true; }
+  hidesFollowers() { return true; }
+  followerRefusal = FOLLOWER_LINE;
 
   /** Arena supplies must not leave the match through a teammate trade. */
   canTrade() { return false; }
@@ -1501,6 +1503,7 @@ function attachCombat(api) {
 }
 
 module.exports = {
+  FOLLOWER_LINE,
   attachCombat,
   BarbarianAssaultMatch,
   MatchArea,

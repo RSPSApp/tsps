@@ -1172,6 +1172,65 @@ async function toLastPress(pair, stakes) {
   assert.equal(session(a)?.accepted.size, 1);
 }
 
+test("each amount is staked, and taken back, across the slots that hold the item, each with its own charges", async (t) => {
+  const WINDOW = 30011;
+  const pair = both(t);
+  const [a, b] = pair;
+  give(a, I.COINS, 1000);
+  for (let i = 0; i < 12; i++) give(a, I.LOBSTER);
+  await challenge(a, b);
+  await option(b, a);
+  ticks();
+  const offered = (id) => [...session(a).offers.get(a.player).values()].filter((item) => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0);
+  const slot = slotOf(a, I.LOBSTER) + 3;
+  const put = (op) => click(a, 85, 0, { op, slot, id: I.LOBSTER });
+  const back = (op, id = I.LOBSTER) => click(a, WINDOW, 12, { op, slot: 0, id });
+  await put(1);
+  assert.deepEqual([...session(a).offers.get(a.player).keys()], [slot], "the clicked one first");
+  for (const [act, expected] of [[() => put(1), 2], [() => put(2), 7], [() => put(3), 12], [() => put(4), 12], [() => back(1), 11],
+    [() => back(2), 6], [() => back(3), 0], [() => put(3), 10], [() => back(4), 0], [() => put(4), 12], [() => back(4), 0]]) {
+    await act();
+    assert.equal(offered(I.LOBSTER), expected);
+  }
+  const amount = async (open, value) => {
+    await open();
+    a.player.getEnteredAmountAction().execute(value);
+  };
+  await amount(() => put(5), 8);
+  assert.equal(offered(I.LOBSTER), 8);
+  await amount(() => back(5), 3);
+  assert.equal(offered(I.LOBSTER), 5);
+  // A slot that changed since the click: the answer does nothing.
+  await put(5);
+  a.player.getInventory().setItem(slot, new core.Item(I.LOGS, 1));
+  a.player.getEnteredAmountAction().execute(7);
+  assert.equal(offered(I.LOBSTER), 5);
+  a.player.getInventory().setItem(slot, new core.Item(I.LOBSTER, 1));
+  // Its own data goes along with each, as in a trade.
+  await back(4);
+  assert.equal(offered(I.LOBSTER), 0);
+  await cancelled(pair);
+  a.player.getInventory().getItems()[slot + 1].setMetaValue("charges", 7);
+  await challenge(a, b);
+  await option(b, a);
+  ticks();
+  forget(a);
+  await put(4);
+  assert.equal(scripts(a, 149).filter(([target]) => target === uid(WINDOW, 12)).length, 1, "one change");
+  assert.deepEqual([...session(a).offers.get(a.player)].filter(([, item]) => item.getMetaValue("charges") === 7).map(([at]) => at), [slot + 1]);
+  await stake(a, I.COINS);
+  assert.deepEqual([offered(I.LOBSTER), offered(I.COINS), count(a, I.LOBSTER)], [12, 1000, 12]);
+  ticks(legacy.acceptDelay);
+  for (const f of pair) await click(f, OPTIONS, ACCEPT);
+  assert.match(scripts(a, 6193).at(-1)[0], /<br>Your stake: Lobster x 12, Coins x 1,000<br>/);
+  ticks(legacy.confirmDelay);
+  for (const f of pair) await click(f, CONFIRM, 51);
+  assert.deepEqual([count(a, I.LOBSTER), count(a, I.COINS)], [0, 0]);
+  Battle.fightFor(a.player).forfeit(a.player);
+  assert.deepEqual([count(b, I.LOBSTER), count(b, I.COINS)], [12, 1000]);
+  assert.equal(b.player.getInventory().getItems().filter((item) => item.getMetaValue?.("charges") === 7).length, 1);
+});
+
 test("no room on the server for another arena copy: the stakes stay where they are, and the options are back", async (t) => {
   const pair = both(t);
   const [a, b] = pair;

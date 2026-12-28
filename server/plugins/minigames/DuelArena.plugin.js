@@ -204,9 +204,12 @@ function renderAccept(player, accepted = false) {
   ]);
 }
 function stakeText(player) {
-  return [...sessions.get(player).offers.get(player).values()]
-    .map(item => `${item.getDefinition().getName()} x ${item.getAmount().toLocaleString("en-US")}`)
-    .join(", ") || "Nothing";
+  const amounts = new Map();
+  for (const item of sessions.get(player).offers.get(player).values()) {
+    const name = item.getDefinition().getName();
+    amounts.set(name, (amounts.get(name) ?? 0) + item.getAmount());
+  }
+  return [...amounts].map(([name, amount]) => `${name} x ${amount.toLocaleString("en-US")}`).join(", ") || "Nothing";
 }
 function renderStakes(player, session) {
   for (const [component, owner, inventoryId] of [
@@ -230,6 +233,17 @@ function allowStake(player, session) {
   if (request.allow !== false) return true;
   if (request.message) player.sendMessage(request.message);
   return false;
+}
+/**
+ * The inventory slots an amount is staked from or taken back from, as a trade picks them (Trading.moveItems): a stack
+ * only from the clicked slot; anything else from there and on through the others with the same item, each with its own data.
+ */
+function stakeSlots(player, offer, clicked, removing) {
+  const items = player.getInventory().getItems();
+  const item = items[clicked];
+  if (item.getDefinition().isStackable()) return [clicked];
+  const others = removing ? [...offer.keys()] : items.map((_, slot) => slot).filter(slot => items[slot].isTradeable());
+  return [clicked, ...others.filter(slot => slot !== clicked && items[slot].getId() === item.getId())];
 }
 function handleStake(event) {
   event.handled = true;
@@ -260,11 +274,18 @@ function handleStake(event) {
         || player.getInterfaceId() !== OPTIONS || session.offers.get(player) !== offer
         || session.players.some((p, i) => snapshot(p) !== snapshots[i])) return;
     if (!Number.isSafeInteger(amount) || amount <= 0) return;
-    const previous = offer.get(inventorySlot)?.getAmount() ?? 0;
-    const quantity = removing ? Math.max(0, previous - amount) : Math.min(2147483647, item.getAmount(), previous + amount);
-    if (quantity === previous) return;
-    if (quantity) offer.set(inventorySlot, item.clone().setAmount(quantity));
-    else offer.delete(inventorySlot);
+    let left = amount;
+    for (const from of stakeSlots(player, offer, inventorySlot, removing)) {
+      const held = player.getInventory().getItems()[from];
+      const previous = offer.get(from)?.getAmount() ?? 0;
+      const moved = Math.min(left, removing ? previous : held.getAmount() - previous);
+      if (moved === 0) continue;
+      left -= moved;
+      const quantity = removing ? previous - moved : previous + moved;
+      if (quantity) offer.set(from, held.clone().setAmount(quantity));
+      else offer.delete(from);
+    }
+    if (left === amount) return;
     setRules(session, session.mask);
     session.changedAt = World.getProcessCycle();
     session.snapshots = session.players.map(snapshot);

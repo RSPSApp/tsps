@@ -16,8 +16,8 @@ const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
 const { BonusManager } = require("../dist/game/model/equipment/BonusManager");
 
 const GOBLIN = 3029, VYREWATCH = 3717;
-// Damien (9564), Vanstrom Klause, the Wyrd and Lowerniel Drakan: the quest bosses as they are fought.
-const QUEST_BOSSES = [9564, 9569, 9571, 16212, 16204, 16209, 16210, 16211, 16227, 16347];
+// Damien (9564), Vanstrom Klause (3735 in Darkness of Hallowvale), the Wyrd and Lowerniel Drakan: the quest bosses as they are fought.
+const QUEST_BOSSES = [9564, 3735, 9569, 9571, 16212, 16204, 16209, 16210, 16211, 16227, 16347];
 const IVANDIS_FLAIL = 22398, RUNE_SCIMITAR = 1333, EFARITAYS_AID = 21140;
 
 let core, rolledMax, index = 1650;

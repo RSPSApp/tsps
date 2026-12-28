@@ -74,6 +74,11 @@ for (const [name, npcId, task, xp] of [
   ["a revenant dragon, as recorded and not as the Wiki", 7940, "Revenants", 182],
   ["a giant spider, as recorded and not as the Wiki", 3018, "Spiders", 32],
   ["a hellhound, whose hitpoints it is", 105, "Hellhounds", 116],
+  ["Vet'ion's second form, the one he dies in", 6612, "Skeletons", 624.6],
+  ["a level 119 Scarab Mage", 11508, "Scabarites", 120],
+  ["a Mining Guild dwarf with 18 hitpoints", 1406, "Dwarves", 18],
+  ["a lava dragon", 6593, "Lava Dragons", 241.4],
+  ["a Ruptura Araxyte", 13673, "Spiders", 58],
 ]) {
   test(`${name} gives ${xp} Slayer XP on task and none off it`, (t) => {
     assert.equal(kill(slayer(t, task), npcId), xp);

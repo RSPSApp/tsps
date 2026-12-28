@@ -151,6 +151,33 @@ test("no creature can be attacked, and one killed by force leaves nothing behind
   }
 });
 
+const FIRE = 26185;
+function fireAt(t, x, y) {
+  const fire = new core.GameObject(FIRE, new core.Location(x, y, 0), 10, 0, null);
+  core.ObjectManager.register(fire, true);
+  t.after(() => core.ObjectManager.deregister(fire, true));
+  return () => core.MapObjects.get(FIRE, fire.getLocation(), null) != null;
+}
+
+test("a tile with a fire on it is not cast at", (t) => {
+  const burning = fireAt(t, ...TILE);
+  const s = scene(t, [0, 0, 0.49, 0]);
+  s.run(CAST_EVERY);
+  assert.notDeepEqual(s.seen.find(([, what]) => what === "bolt").slice(3, 5), TILE);
+  s.run(40);
+  assert.ok(burning(), "the fire is left");
+});
+
+test("a fire lit under the bolt stays, and a creature comes instead of a fungus", (t) => {
+  const s = scene(t, [0, 0, 0.49, 0]);
+  s.run(CAST_EVERY);
+  const burning = fireAt(t, ...TILE);
+  s.run(3);
+  assert.ok(s.creature(), "a creature");
+  assert.ok(core.MapObjects.get(FUNGUS, new core.Location(...TILE, 0), null) == null, "no fungus on it");
+  assert.ok(burning(), "the fire is left");
+});
+
 test("he casts two or three tiles away, never beside him or on a tile that is taken up", (t) => {
   const s = scene(t, []), landed = new Set();
   const { sendProjectile } = s.f.player.getPacketSender();

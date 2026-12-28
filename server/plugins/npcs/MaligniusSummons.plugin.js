@@ -68,7 +68,8 @@ function cast(random) {
   const malignius = findMalignius();
   if (!malignius) return null;
   const from = malignius.getLocation().clone();
-  const tiles = OFFSETS.map(([x, y]) => from.transform(x, y)).filter((tile) => !core.RegionManager.blocked(tile, null));
+  const tiles = OFFSETS.map(([x, y]) => from.transform(x, y))
+    .filter((tile) => !core.RegionManager.blocked(tile, null) && !core.ObjectManager.existsLocation(tile));
   if (!tiles.length) return null;
   const tile = pick(tiles, random);
   malignius.forceChat(pick(CHANTS, random));
@@ -84,7 +85,8 @@ function cast(random) {
 function land(summons, random) {
   const { malignius, tile } = summons;
   graphicAt(LANDING_GRAPHIC, tile);
-  if (random() < 0.5) {
+  // Asked again as it lands: a fungus would take away a fire lit there since the cast.
+  if (random() < 0.5 && !core.ObjectManager.existsLocation(tile)) {
     summons.fungus = new core.GameObject(core.ObjectIdentifiers.FUNGUS_4, tile.clone(), FUNGUS.type, FUNGUS.rotation, null);
     core.ObjectManager.register(summons.fungus, true);
     soundAt(FUNGUS.sound, tile);

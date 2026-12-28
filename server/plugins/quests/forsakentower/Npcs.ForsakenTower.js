@@ -8,23 +8,33 @@
  *   Lovakengj's "Ah yes, the urgent matter..." (t26742, with the start message and the pylons' and
  *   fluids' setup) and 2 with Unkar's "Could you go to him..." (t26788). The completion comes on the
  *   continue after "Well here you go, have this then." (t29906) and her "Oh. The human is still here."
- *   once the scroll closes (t29913).
+ *   once the scroll closes (t29913), which goes on as her talk after the quest.
  * - Undor: sends the player to Ignisia until she has spoken to them (the Wiki's "before talking to
  *   Ignisia"), briefs them, and the stage is 3 with "The Forsaken Tower, as it's now known..."
  *   (t27273). The hammer is handed over by using it on him (t29502) or through "Let's talk about my
  *   quest." (the Wiki's transcript); the stage is 10 with "You give Dinh's Hammer to Undor." (t29503).
  * - Ignisia: her first talk is the transcript's first-time one (live played it, t26825); having had
  *   it is what Undor waits for.
- * - Chatheads: live shows the spawned multinpcs' heads (11145, 11146, 11147, 8626).
+ * - Chatheads: live shows the spawned multinpcs' heads (11145, 11146, 11147, 8626), here and after the quest.
  */
 module.exports = function attachForsakenTowerNpcs(api, ft) {
   const { state, common } = ft;
   const { STAGE, VARBIT } = state;
-  const { NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
-  const { Skill, NpcDialogue, DialogueChainBuilder, ActionDialogue } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
+  const { NPC, VULCANA_IDS, UNKAR_IDS, JORRA_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
+  const { Skill, World, CacheDefinitions } = api.core;
+  const { startTranscript, loadTranscripts, completionScrollKey, giveReward } = require("../QuestRuntime");
+
+  const CHATHEADS = require("../data/the-forsaken-tower-chatheads.json");
 
   const ASSEMBLY_IDS = new Set([...VULCANA_IDS, ...UNKAR_IDS]);
+  /** The quest's NPCs by the name their lines carry. */
+  const TALKERS = new Map([
+    ...[...VULCANA_IDS].map((id) => [id, "Lady Vulcana Lovakengj"]),
+    ...[...UNKAR_IDS].map((id) => [id, "Councillor Unkar"]),
+    ...[...UNDOR_IDS].map((id) => [id, "Undor"]),
+    ...[...JORRA_IDS].map((id) => [id, "Jorra"]),
+    [NPC.IGNISIA, "Ignisia"],
+  ]);
   const quest = () => ft.quest();
   const stage = (player) => state.stage(player);
 
@@ -40,6 +50,7 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   });
   const AFTER = Object.freeze({
     VULCANA: { page: "Lady Vulcana Lovakengj", variant: "standard-dialogue-after-the-forsaken-tower" },
+    VULCANA_LOST_PAGE: { page: "Lady Vulcana Lovakengj", variant: "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir" },
     UNKAR: { page: "Councillor Unkar", variant: "after-completing-the-forsaken-tower-quest" },
     IGNISIA_FIRST: { page: "Ignisia", variant: "first-time-talking-to-her" },
   });
@@ -68,23 +79,42 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   const COMPLETE_ACTION = "g4UeAw";
   const AFTER_SCROLL_ACTION = "wqFb1o";
   const QUEST_SCROLL = 153;
-  /** Her line once the scroll closes (t29913, chatcon1). */
+  /** Her line once the scroll closes (t29913). */
   const STILL_HERE = "Oh. The human is still here.";
-  const STILL_HERE_ANIMATION = 575;
+  /** The Wiki's transcript of Lady Vulcana Lovakengj gives a lost page back with this. */
+  const LOST_PAGE_LINE = "Apparently you need a reward or something? Here you go.";
+  const PAGE_ADDED_VARBIT = CacheDefinitions.getVarbitId("kourend_diary_lova_teleport"); // 7920
+  const WELCOME_BACK = "Welcome back, ";
+  const HOW_TO_HELP = "What can I do to help?";
+  const FINE_THANKS = "I'm fine thanks.";
+  const ALL_THANKS = "That's all thanks.";
   const REQUIREMENT_QUEST = "client_of_kourend";
 
   const ownsPage = (pages) => Array.isArray(pages) && pages.some((entry) => entry?.page === PAGE);
   const scrollOwed = new WeakSet();
+  /** Players in Ignisia's first talk, until she is talked to again. */
+  const firstTalk = new WeakSet();
 
   function requirementsMet(player) {
     return common.questComplete(player, REQUIREMENT_QUEST);
+  }
+
+  /** The memoir page neither carried, banked nor on the floor, and never put in the memoirs (KourendTravelItems). */
+  function lostPage(player) {
+    if (!quest().isComplete(player) || common.owns(player, ITEM.MEMOIR_PAGE)) return false;
+    if (player.getPacketSender().getVarbit(PAGE_ADDED_VARBIT)) return false;
+    return !World.getItems().some((item) => !item.isPendingRemoval()
+      && item.getOwner() === player.getUsername() && item.getItem().getId() === ITEM.MEMOIR_PAGE);
   }
 
   // --- Variants and conditions
 
   function assemblyVariant(npcId, player) {
     const current = stage(player);
-    if (current >= STAGE.COMPLETE) return VULCANA_IDS.has(npcId) ? AFTER.VULCANA : AFTER.UNKAR;
+    if (current >= STAGE.COMPLETE) {
+      if (!VULCANA_IDS.has(npcId)) return AFTER.UNKAR;
+      return lostPage(player) ? AFTER.VULCANA_LOST_PAGE : AFTER.VULCANA;
+    }
     if (current >= STAGE.HAMMER_GIVEN) return V.REWARD;
     if (current >= STAGE.STARTED) return V.ASSEMBLY_AGAIN;
     return V.ASSEMBLY;
@@ -101,8 +131,12 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
 
   /** Her first talk; having had it is saved (Undor's "why not talk to that fiery lass?"). */
   function ignisiaVariant(player) {
-    if (state.talkedToIgnisia(player)) return null;
+    if (state.talkedToIgnisia(player)) {
+      firstTalk.delete(player);
+      return null;
+    }
     state.setTalkedToIgnisia(player);
+    firstTalk.add(player);
     return AFTER.IGNISIA_FIRST;
   }
 
@@ -133,8 +167,30 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     return null;
   }
 
+  /**
+   * Her first talk has just told them how to help, so its menu has no "What can I do to help?" and closes with
+   * "That's all thanks.", which she answers as "I'm fine thanks." (1002135 t26955-26962, 1002193 t434-438). The later
+   * talks have the whole menu (ignisiaLaterMenu). No recording asks a topic in the first talk; the menu keeps its form after one.
+   */
+  function ignisiaMenu(notice) {
+    if (!firstTalk.has(notice.player)) return;
+    notice.options = (notice.options ?? []).filter((option) => option.text !== HOW_TO_HELP).map((option) => {
+      if (option.text !== FINE_THANKS) return option;
+      return { ...option, text: ALL_THANKS, steps: option.steps.map((step) => (step.player === FINE_THANKS ? { ...step, player: ALL_THANKS } : step)) };
+    });
+  }
+
+  /**
+   * Her later talk goes on from "Welcome back, brother. How may I be of assistance?" to the first talk's menu, whole
+   * (rsprox.net 727 t2856-2858). The page writes a jump "above" there, which finds no menu.
+   */
+  function ignisiaLaterMenu() {
+    return loadTranscripts(api)[AFTER.IGNISIA_FIRST.page].variants[AFTER.IGNISIA_FIRST.variant].filter((step) => step.type === "choice");
+  }
+
   /** Live asks the start with its own prompt (t26707): "Yes." plays "I'm looking for a quest.", "No." "Nothing.". */
   function handleMenu(notice) {
+    if (notice.npcId === NPC.IGNISIA) return ignisiaMenu(notice);
     if (!ASSEMBLY_IDS.has(notice.npcId) || stage(notice.player) !== STAGE.NOT_STARTED) return;
     const options = notice.options ?? [];
     const yes = options.find((option) => option.text === START_OPTION);
@@ -163,11 +219,34 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     if (current >= STAGE.STARTED && current < STAGE.FIND_HAMMER) quest().setStage(player, STAGE.FIND_HAMMER);
   }
 
+  /**
+   * The head and its animation as live sends them, on the quest's page and in these NPCs' talks after it: the spawned
+   * multinpc whatever it shows (rsprox.com 9405d6837b8244138374f753124a1f84 t9084 has 11145 with the quest complete),
+   * and the recorded animation of a line data/chathead-animations.json does not have. A recorded line the talks repeat
+   * where no public recording plays it keeps that animation (inferred).
+   */
+  function recordedHead(request) {
+    const { step } = request;
+    const spoken = typeof step?.player === "string";
+    const speaker = spoken ? "player" : step?.speaker ?? TALKERS.get(request.npcId);
+    const head = spoken ? undefined : HEAD_BY_SPEAKER[speaker];
+    if (head !== undefined && head !== null) {
+      request.speakerId = head;
+      request.speakerName ??= speaker; // the spawned NPC's own name is "null"
+    }
+    const animation = CHATHEADS[speaker]?.[step?.player ?? step?.npc ?? step?.text];
+    if (animation !== undefined) request.expression = animation;
+  }
+
   function handleLine(request) {
-    if (!ownsPage(request.pages)) return;
-    const { player, step, text } = request;
-    const head = HEAD_BY_SPEAKER[step?.speaker];
-    if (head !== undefined && head !== null) request.speakerId = head;
+    const { player, text } = request;
+    const quests = ownsPage(request.pages);
+    if (quests || TALKERS.has(request.npcId)) recordedHead(request);
+    if (text === LOST_PAGE_LINE && VULCANA_IDS.has(request.npcId)) {
+      request.before = () => { if (lostPage(player)) giveReward(player, ITEM.MEMOIR_PAGE, 1); };
+    }
+    if (request.npcId === NPC.IGNISIA && String(text).startsWith(WELCOME_BACK)) request.steps = ignisiaLaterMenu();
+    if (!quests) return;
     if (typeof text !== "string") return;
     if (text.startsWith(START_LINE)) request.before = () => startQuest(player);
     else if (text.startsWith(SENT_LINE) || text.startsWith(SENT_AGAIN_LINE)) request.before = () => sendToUndor(player);
@@ -249,16 +328,16 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     }
   }
 
-  /** The scroll closed (t29913): her line, then the talk is over. */
+  /**
+   * The scroll closed: "Oh. The human is still here." in place of her greeting, then the rest of her talk after the
+   * quest, its menu first (rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 t1963-1966).
+   */
   function scrollClosed({ player, interfaceId }) {
-    if (interfaceId !== QUEST_SCROLL || !scrollOwed.has(player)) return;
-    scrollOwed.delete(player);
-    const line = new NpcDialogue(0, NPC.VULCANA, STILL_HERE, "Lady Vulcana Lovakengj", STILL_HERE_ANIMATION);
-    const end = new ActionDialogue(1, { execute: () => {
-      player.getDialogueManager().reset?.();
-      player.getPacketSender().sendInterfaceRemoval();
-    } });
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line).add(end));
+    if (interfaceId !== QUEST_SCROLL || completionScrollKey(player) !== quest().key || !scrollOwed.delete(player)) return;
+    if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+    const { page, variant } = AFTER.VULCANA;
+    startTranscript(api, player, NPC.VULCANA, page, variant,
+      ([, ...rest]) => [{ type: "line", speaker: "Lady Vulcana Lovakengj", text: STILL_HERE }, ...rest]);
   }
 
   api.onNpcDialogueVariant(selectVariant);

@@ -62,6 +62,44 @@ test("equipItem with the bank open wears from the bank's side panel, and the ban
   assert.throws(() => s.sdk.client.write.bankWear(0), /nothing|empty/i, "an empty slot is no click");
 });
 
+test("eatFood with the bank open eats from the side panel, and the bank stays open", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0], inventory: ["Shark"], hitpoints: 10, skills: { hitpoints: 99 } });
+  s.sdk.client.read.getPlayer();
+  s.player.getBank(0).open();
+  await s.ticks(1);
+  assert.equal(s.sdk.client.read.isBankOpen(), true);
+  const result = await s.run('return sdk.client.actions.eatFood("Shark")', { maxTicks: 6 });
+  assert.equal(result.result?.success, true, JSON.stringify(result.result ?? result.error));
+  assert.equal(s.sdk.client.read.countInventoryItems("Shark"), 0, "the shark is eaten");
+  assert.equal(s.sdk.client.read.isBankOpen(), true, "never closed for it");
+});
+
+test("eatFood with the bank open refuses when the bank hides its inventory options", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0], inventory: ["Shark"], hitpoints: 10, skills: { hitpoints: 99 } });
+  s.sdk.client.read.getPlayer();
+  s.player.getBank(0).open();
+  await s.ticks(1);
+  const hideId = s.core.CacheDefinitions.getVarbitId("bank_hidesideops");
+  s.player.getPacketSender().sendVarbit(hideId, 1);
+  await s.ticks(1);
+  const result = await s.run('return sdk.client.actions.eatFood("Shark")', { maxTicks: 6 });
+  assert.match(result.error ?? "", /Hide inventory options/);
+  assert.equal(s.sdk.client.read.countInventoryItems("Shark"), 1);
+});
+
+test("unequipItem with the bank open removes from its worn items panel, and the bank stays open", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0], equipment: ["Rune scimitar"], skills: { attack: 60 } });
+  s.sdk.client.read.getPlayer();
+  s.player.getBank(0).open();
+  await s.ticks(1);
+  assert.equal(s.sdk.client.read.isBankOpen(), true);
+  const result = await s.run('return sdk.client.actions.unequipItem("Rune scimitar")', { maxTicks: 6 });
+  assert.equal(result.result?.success, true, JSON.stringify(result.result ?? result.error));
+  assert.equal(s.sdk.client.read.getEquipment().some((item) => item?.name === "Rune scimitar"), false);
+  assert.equal(s.sdk.client.read.countInventoryItems("Rune scimitar"), 1);
+  assert.equal(s.sdk.client.read.isBankOpen(), true, "never closed for it");
+});
+
 test("withdrawing one item after another takes each from the slot the client shows, gaps and placeholders included", async (t) => {
   const names = ["Rune scimitar", "Amulet of power", "Lobster", "Shark"];
   const s = await scenario(t, { at: [3222, 3218, 0], bank: names });
@@ -80,7 +118,7 @@ test("a wait that starts while the client's scene is being rebuilt waits on, ins
   // Watching a bot restarts its frame stream (Player.setSession moves the frame taps), and until the new stream's first player
   // update the client knows no tile of its own, as between login and the first update. Live, a walk then threw
   // "Cannot read properties of null (reading 'x')" in waitForSettle.
-  const ClientScene = require("../plugins/player-sdk/ClientScene.PlayerSdk");
+  const ClientScene = require("../plugins/player-sdk/client/mirror/ClientScene.PlayerSdk");
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   assert.deepEqual(here(bot), [3222, 3218]);
   const ownTile = ClientScene.ownTile;

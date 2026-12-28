@@ -163,6 +163,7 @@ function pass({ player }) {
     Common.statement(player, texts.exitOnlyAltar);
     return true;
   }
+  if (!ashuelotSpokenTo(player)) return true;
   if (state.fight) {
     Common.statement(player, texts.inProgress);
     return true;
@@ -175,6 +176,13 @@ function pass({ player }) {
   }
   enter(player);
   return true;
+}
+
+/** The Frozen Door miniquest (FrozenDoor.Quest.js) turns a player back who has not spoken to Ashuelot in the safe room. */
+function ashuelotSpokenTo(player) {
+  const request = { player, blocked: false };
+  Common.api.emitCustomEvent("nex:barrier", request);
+  return !request.blocked;
 }
 
 function enter(player) {
@@ -215,10 +223,17 @@ function peek({ player }) {
 
 // ------------------------------------------------------------------ the Area
 
-/** Shared by the public chamber and private ones: her mages can't be attacked until called. */
+/**
+ * Shared by the public chamber and private ones: her mages can't be attacked until called, nor she while she is
+ * immune (rsprox_transcripts/234/03284.txt: each click told so and nothing was fired, until her first attack).
+ */
 function canAttackIn(attacker, target) {
   if (!attacker?.isPlayer?.()) return null;
   const fight = Fight.fightOf(target);
+  if (fight && target === fight.boss && fight.isImmune()) {
+    attacker.getAsPlayer().sendMessage(Common.data.fight.immune);
+    return false;
+  }
   if (!fight?.isImmuneMage(target)) return null;
   attacker.getAsPlayer().sendMessage(Common.data.fight.mageImmune.replace("[name]", target.getCurrentDefinition().getName()));
   return false;
@@ -299,7 +314,7 @@ function attachChamber(api) {
 }
 
 module.exports = {
-  mayJoin,
+  mayJoin, ashuelotSpokenTo,
   attachChamber, arena, fight, fightFor, startFight, scheduleSpawn, sendBarrier, chamberPlayers, canAttackIn, recordDeath, recordKill, pass, peek,
   get state() { return state; },
 };

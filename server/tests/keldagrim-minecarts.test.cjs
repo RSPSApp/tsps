@@ -7,6 +7,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -90,7 +91,7 @@ function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
       sendInventory: (id, size, list) => player.worn.push(list.map((entry) => entry?.id ?? -1)),
     }),
   };
-  return player;
+  return freeToAct(player);
 }
 
 /** One game tick: every running task ticks; tasks submitted meanwhile start on the next. */

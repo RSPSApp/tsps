@@ -68,11 +68,17 @@ const asks = (f, fare) => new RegExp(`for ${fare.toLocaleString("en-US")} coins`
 const RING = () => new core.Item(I.RING_OF_CHAROS_A_, 1);
 const NONE = () => new core.Item(-1, 0);
 
+/** The player on `tile`, where the crew were asked for a trip (every way to the fare question records it). */
+function boardFrom(p, tile) {
+  p.setLocation(tile);
+  Charter.traders.set(p, { npc: null, from: tile });
+}
+
 /** A player at the route's first port, `coins` in the inventory, the ring worn or not. */
 function setup(t, { ring, coins = 100000 }) {
   const f = actor(t);
   const r = route();
-  f.p.setLocation(r.tile);
+  boardFrom(f.p, r.tile);
   f.p.getEquipment().setItem(core.Equipment.RING_SLOT, ring ? RING() : NONE());
   f.inv.setItem(0, new core.Item(I.COINS, coins));
   f.to = r.to;
@@ -145,7 +151,7 @@ test("Yes rechecks the map's requirements: a destination no longer offered charg
   }
   assert.ok(to && from, "a gated destination with a fare from some port");
   const f = actor(t);
-  f.p.setLocation(tileOf(from));
+  boardFrom(f.p, tileOf(from));
   f.inv.setItem(0, new core.Item(I.COINS, 100000));
   const gate = core.CacheDefinitions.getVarbitId(gates[to.slug]);
   f.p.getPacketSender().sendVarbit(gate, needed[gates[to.slug]]);
@@ -199,7 +205,7 @@ test("a normal double Yes with the fare unchanged charges once", (t) => {
 test("taking off a ring of charos(a) after the half-fare question is asked again at the full fare", (t) => {
   const f = actor(t);
   const { to, tile } = route();
-  f.p.setLocation(tile);
+  boardFrom(f.p, tile);
   f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_CHAROS_A_, 1));
   const half = Charter.fareFor(f.p, Charter.portAt(tile), to);
   f.inv.setItem(0, new core.Item(I.COINS, 100000));
@@ -219,7 +225,7 @@ test("taking off a ring of charos(a) after the half-fare question is asked again
 test("with nothing changed, Yes charges the fare asked", (t) => {
   const f = actor(t);
   const { to, tile } = route();
-  f.p.setLocation(tile);
+  boardFrom(f.p, tile);
   const fare = Charter.fareFor(f.p, Charter.portAt(tile), to);
   f.inv.setItem(0, new core.Item(I.COINS, 100000));
   Charter.offerFare(f.p, to, fare);

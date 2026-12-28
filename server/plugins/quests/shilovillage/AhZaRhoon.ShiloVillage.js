@@ -6,7 +6,8 @@
  *   (831) with sound 1470 and the five lines two ticks apart, the fissure (2218) appearing with the fifth
  *   (t2464-2474). The dug fissure turns back into the mound 49 ticks later (t2521, seen once), and a dig
  *   then opens it again with human_dig (830), human_stumble_back (846) two ticks on and the box two more
- *   ticks on (t2539-2543);
+ *   ticks on (t2539-2543). The spade used on the mound needs no search and makes no sound (rsprox.com, four
+ *   recordings: `digWithUsedSpade`);
  * - the fissure: the torch dropped in (menu, seq 827 a tick on, the torch's object box; stage 5 and the
  *   torch gone on its continue, then "The torch burns out." and "Some rope might help here.", t2502-2513);
  *   the rope (seq 827 two ticks on, the roped fissure 2219, stage 6 and the rope's box a tick later,
@@ -22,12 +23,14 @@
  *   apart with human_dig (830) and then 827, the box, the Spirit of Zadimus rising in smoke for his line,
  *   and on its continue the corpse turned into the bone shard in its slot (t3199-3227); stage 8 stays;
  * - leaving Ah Za Rhoon at stage 7 by any way out is stage 8 (a glory teleport at t2885).
- * The strange looking stone, the smashed table, the waterfall rocks and the stone-plaque were not played
- * in the capture: their transcript lines and the old handling are kept.
+ * The strange looking stone's chisel is as rsprox.com be4024c7 t1029-1030 shows it. The smashed table and
+ * the waterfall rocks were not played: their transcript lines and the old handling are kept.
  */
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+
 module.exports = function attachAhZaRhoon(api, sv) {
   const { ObstacleRunner, STAGE, MECH, NPC, ITEM, LOC } = sv;
-  const { Location, GameObject, ObjectManager, CacheDefinitions, Graphic, Area, Boundary } = api.core;
+  const { Location, GameObject, ObjectManager, CacheDefinitions, Graphic, Area, Boundary, Skill } = api.core;
 
   const MOUND_TILE = { x: 2921, y: 2999, z: 0 };
   const MOUND_SIZE = 3;
@@ -37,10 +40,24 @@ module.exports = function attachAhZaRhoon(api, sv) {
   const FISSURE_REVERT_TICKS = 49;
   const FISSURE_IDS = new Set([LOC.FISSURE, LOC.ROPE_FISSURE]);
 
+  /** Agility XP: the narrow gap (Wiki, Cave in; be4024c7 t1051) and the loose rocks (Wiki; 2 or 1 a drop, be4024c7 t1086, c01f812a t4358). */
+  const GAP_XP = 1;
+  const LOOSE_ROCKS_XP = 1.5;
+  /** Down the rope: 3 with the third line (be4024c7 t1008, 59a6ff70 t4075, c01f812a t4210, 0854cee5 t27076, 491323d8 t2922; Wiki, Fissure). */
+  const CLIMB_DOWN_XP = 3;
+  /** The plaque: 5 Crafting XP (be4024c7 t1030), and the Wiki's level for a chisel (Strange looking stone). */
+  const PLAQUE_XP = 5;
+  const PLAQUE_LEVEL = 9;
+  /** Ours: the Bone shard's refusal with this level (no source words the stone's). */
+  const PLAQUE_REFUSAL = `You need to have a Crafting level of at least ${PLAQUE_LEVEL} to work this material.`;
+
   const DIG_LONG = 831; // human_dig_long
   const DIG = 830; // human_dig
   const STUMBLE_BACK = 846; // human_stumble_back
+  const STAND = -1; // ends the dig's sequence
   const DIG_SOUND = 1470;
+  /** The client's BUSY varbit, which the used spade's dig sets and clears on its own ticks (`digWithUsedSpade`). */
+  const VARBIT_BUSY = 12393;
   const PICK_UP = 827; // human_pickupfloor
   const DIG_LINES = [
     "You start digging...",
@@ -66,6 +83,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
     "KQb6l2", "mMnKe7", // "You search the gallows..."
     "h7oBf7", "SZVWc5", "rNzYF1", "9wZ4y3", // the burial's chat lines
   ]);
+  const CHOICE_MOVE_ROCKS = "Yes, I'll carefully move the rocks to see what's behind them.";
   const STEP_SCROLL_FROM_ROCKS = "kT_QSL";
   const STEP_CORPSE_FROM_GALLOWS = "7-ya_6";
   const STEP_SPIRIT_RISES = "qOlYQB";
@@ -198,20 +216,43 @@ module.exports = function attachAhZaRhoon(api, sv) {
     sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-look-at-mound-of-earth");
   }
 
-  /** Stage 3: the first dig (t2464-2474). The quest's stage is set on the click. */
+  /** The first dig from its second line on: two ticks apart, the fissure with the fifth. */
+  const restOfFirstDig = (player) => [
+    { msg: DIG_LINES[1] },
+    { wait: 2 }, { msg: DIG_LINES[2] },
+    { wait: 2 }, { msg: DIG_LINES[3] },
+    { wait: 2 }, { msg: DIG_LINES[4] },
+    { run: () => { placeFissure(player, LOC.FISSURE); scheduleRevert(player); } },
+  ];
+
+  /** The spade's Dig at stage 3: the first dig (t2464-2474). The quest's stage is set on the click. */
   function firstDig(player) {
     sv.advance(player, STAGE.DUG_MOUND);
     ObstacleRunner.run({ player }, [
       { anim: DIG_LONG },
       { sound: DIG_SOUND },
       { msg: DIG_LINES[0] },
-      { wait: 2 }, { msg: DIG_LINES[1] },
-      { wait: 2 }, { msg: DIG_LINES[2] },
-      { wait: 2 }, { msg: DIG_LINES[3] },
-      { wait: 2 }, { msg: DIG_LINES[4] },
-      { run: () => { placeFissure(player, LOC.FISSURE); scheduleRevert(player); } },
+      { wait: 2 }, ...restOfFirstDig(player),
       { wait: 2 },
     ], { busyVarbit: true });
+  }
+
+  /**
+   * The first dig with the spade used on the mound (rsprox.com be4024c7 t946-957, c01f812a t4146, 0854cee5 t27005,
+   * 491323d8 t2832-2843): no sound; BUSY is set with the first line after a walk there, a tick later for a player
+   * who was already standing there; the sequence ends 10 ticks after the first line, and BUSY is cleared at 11.
+   */
+  function digWithUsedSpade(player, walkedUp) {
+    const busy = { varbit: [VARBIT_BUSY, 1] };
+    sv.advance(player, STAGE.DUG_MOUND);
+    ObstacleRunner.run({ player }, [
+      { anim: DIG_LONG },
+      { msg: DIG_LINES[0] },
+      ...(walkedUp ? [busy, { wait: 2 }] : [{ wait: 1 }, busy, { wait: 1 }]),
+      ...restOfFirstDig(player),
+      { wait: 2 }, { anim: STAND },
+      { wait: 1 },
+    ], { keepAnimation: true, onFinish: () => player.getPacketSender().sendVarbit(VARBIT_BUSY, 0) });
   }
 
   /** A dig once dug: the fissure open again, the stumble, and the box (t2539-2543). */
@@ -229,13 +270,30 @@ module.exports = function attachAhZaRhoon(api, sv) {
     ], { keepAnimation: true });
   }
 
-  /** The spade at the mound: Dig from the inventory or the spade used on it. False when it isn't this dig. */
+  /** The spade's Dig beside the mound. False when it isn't this dig. */
   function digMound(player) {
     if (ObstacleRunner.isBusy(player)) return true;
     const stage = sv.stage(player);
     if (stage < STAGE.SEARCHED_MOUND) return false;
     if (stage === STAGE.SEARCHED_MOUND) firstDig(player);
     else digAgain(player);
+    return true;
+  }
+
+  /**
+   * The spade used on the mound or its fissure. The first dig needs no search (varp 116 from 1 to 4) and comes two
+   * ticks after a walk's arrival (0854cee5 t27003, 491323d8 t2830), at once for a player already there (be4024c7
+   * t946, c01f812a t4146). False when it isn't this dig.
+   */
+  function useSpadeOnMound(player) {
+    const stage = sv.stage(player);
+    if (stage < STAGE.STARTED || stage >= STAGE.DUG_MOUND || ObstacleRunner.isBusy(player)) return digMound(player);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (!player.isRegistered() || ObstacleRunner.isBusy(player)) return;
+      if (!sv.held(player, ITEM.SPADE) || sv.stage(player) >= STAGE.DUG_MOUND) return;
+      digWithUsedSpade(player, walkedUp);
+    });
     return true;
   }
 
@@ -304,7 +362,11 @@ module.exports = function attachAhZaRhoon(api, sv) {
       { wait: 1 }, { msg: CLIMB_DOWN_LINES[0] },
       { wait: 1 }, { msg: CLIMB_DOWN_LINES[1] }, { anim: PICK_UP },
       { wait: 1 }, { msg: CLIMB_DOWN_LINES[2] },
-      { run: () => sv.advance(player, STAGE.ENTERED_TEMPLE) },
+      // The XP is not an `xp` step: a logout part-way skips the stage, and would still pay that.
+      { run: () => {
+        sv.advance(player, STAGE.ENTERED_TEMPLE);
+        player.getSkillManager().addExperiences(Skill.AGILITY, CLIMB_DOWN_XP);
+      } },
       { tele: AH_ZA_RHOON_TILE },
     ]);
   }
@@ -312,19 +374,25 @@ module.exports = function attachAhZaRhoon(api, sv) {
   // --- Ah Za Rhoon ------------------------------------------------------------------------------
   function searchLooseRocks(player) {
     if (sv.complete(player)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-loose-rocks");
-    sv.scene(player, NPC.TRUFITUS, sv.held(player, ITEM.TATTERED_SCROLL)
+    sv.scene(player, NPC.TRUFITUS, sv.owns(player, ITEM.TATTERED_SCROLL)
       ? "visiting-ah-za-rhoon-search-loose-rocks-after-taking-the-scroll"
       : "visiting-ah-za-rhoon-search-loose-rocks");
   }
 
   function searchOldSacks(player) {
     if (sv.complete(player)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-old-sacks");
-    if (!sv.held(player, ITEM.CRUMPLED_SCROLL)) sv.give(player, ITEM.CRUMPLED_SCROLL);
+    // Ours: no source shows the sacks searched again during the quest; the Wiki's line for them empty stands for it.
+    if (sv.owns(player, ITEM.CRUMPLED_SCROLL)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-old-sacks");
+    if (!hasRoom(player)) return;
+    sv.giveFind(player, [ITEM.CRUMPLED_SCROLL]);
     sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-search-old-sacks");
   }
 
+  /** The corpse and what comes of it. */
+  const CORPSE_FORMS = [ITEM.ZADIMUS_CORPSE, ITEM.BONE_SHARD, ITEM.BONE_KEY];
+
   function corpseTaken(player) {
-    return [ITEM.ZADIMUS_CORPSE, ITEM.BONE_SHARD, ITEM.BONE_KEY].some((id) => sv.held(player, id));
+    return sv.owns(player, ...CORPSE_FORMS);
   }
 
   /** "You search the gallows..." in chat, and the box three ticks later (t2723-2733, t2755-2758). */
@@ -356,13 +424,39 @@ module.exports = function attachAhZaRhoon(api, sv) {
       : "visiting-ah-za-rhoon-craft-smashed-table");
   }
 
+  /** Ours: a full inventory is refused before anything is taken (no source shows one). True when there is room. */
+  function hasRoom(player) {
+    if (sv.freeSlots(player) > 0) return true;
+    player.getInventory().full();
+    return false;
+  }
+
+  /** The chisel: seq 827, and a tick later the plaque, its object box and the XP (be4024c7 t1029-1030). */
   function cutPlaque(player) {
-    if (sv.held(player, ITEM.STONE_PLAQUE)) {
+    if (sv.complete(player)) {
+      sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-using-items-on-strange-looking-stone");
+      return;
+    }
+    if (ObstacleRunner.isBusy(player)) return;
+    if (sv.owns(player, ITEM.STONE_PLAQUE)) {
       player.sendMessage("It looks as if something has been cut from this stone.");
       return;
     }
-    sv.give(player, ITEM.STONE_PLAQUE);
-    sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-use-chisel-on-strange-looking-stone");
+    if (sv.craftingLevel(player) < PLAQUE_LEVEL) {
+      player.sendMessage(PLAQUE_REFUSAL);
+      return;
+    }
+    if (!hasRoom(player)) return;
+    ObstacleRunner.run({ player }, [
+      { anim: PICK_UP },
+      { wait: 1 },
+      { run: () => {
+        if (!sv.held(player, ITEM.CHISEL) || !hasRoom(player)) return;
+        sv.giveFind(player, [ITEM.STONE_PLAQUE]);
+        player.getSkillManager().addExperiences(Skill.CRAFTING, PLAQUE_XP);
+        sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-use-chisel-on-strange-looking-stone");
+      } },
+    ], { keepAnimation: true });
   }
 
   function openScroll(player, scroll) {
@@ -438,7 +532,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
     if (itemId === ITEM.SPADE && (objectId === LOC.MOUND_OF_EARTH || FISSURE_IDS.has(objectId))) {
-      if (digMound(player)) event.handled = true;
+      if (useSpadeOnMound(player)) event.handled = true;
     } else if (LIGHTS.has(itemId) && FISSURE_IDS.has(objectId)) {
       event.handled = true;
       lightFissure(player, itemId);
@@ -487,6 +581,9 @@ module.exports = function attachAhZaRhoon(api, sv) {
       climbDown(player);
     } else if (option === "Yes, I'll wriggle through.") {
       sv.teleport(player, player.getLocation().getY() > 9344 ? CAVE_IN_UPPER_TILE : CAVE_IN_LOWER_TILE);
+      player.getSkillManager().addExperiences(Skill.AGILITY, GAP_XP);
+    } else if (option === CHOICE_MOVE_ROCKS && !hasRoom(player)) {
+      event.end = true;
     }
   }
 
@@ -520,11 +617,19 @@ module.exports = function attachAhZaRhoon(api, sv) {
       return;
     }
     if (stepId === STEP_SCROLL_FROM_ROCKS) {
-      if (!sv.held(player, ITEM.TATTERED_SCROLL)) sv.give(player, ITEM.TATTERED_SCROLL);
+      if (sv.owns(player, ITEM.TATTERED_SCROLL)) return;
+      if (!hasRoom(player)) {
+        // The inventory filled up behind the first box.
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      sv.giveFind(player, [ITEM.TATTERED_SCROLL]);
+      player.getSkillManager().addExperiences(Skill.AGILITY, LOOSE_ROCKS_XP);
       return;
     }
     if (stepId === STEP_CORPSE_FROM_GALLOWS) {
-      if (!corpseTaken(player)) sv.give(player, ITEM.ZADIMUS_CORPSE);
+      if (!corpseTaken(player)) sv.giveFind(player, CORPSE_FORMS);
       sv.mechSet(player, MECH.FOUND_CORPSE, true);
       return;
     }
@@ -603,6 +708,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
 
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  ignoreInputWhenDue(api);
   api.onItemAction(handleItemAction);
   api.onItemAction("Spade", { Dig: handleSpadeDig });
   api.onNpcDialogueCondition(answerCondition);

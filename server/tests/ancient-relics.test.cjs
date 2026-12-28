@@ -130,6 +130,7 @@ function makeWorld({ kudos = "museum" } = {}) {
     onNpcDialogueCondition(handler) { PluginManager.npcDialogueConditionHooks.push({ pluginName: "AncientRelicTest", handler }); },
     onNpcDialogueVariant() {},
     onInterfaceActionButton() {},
+    onItemDropPolicy() {},
     onAnyNpcInteraction(actions) { anyNpc = actions; },
     onPlayerLogin() {},
     registerArea() {},

@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
-const Travel = require("../plugins/player-sdk/Travel.PlayerSdk");
+const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
 
 // Lumbridge Castle's top floor down to the courtyard: two staircases (transports) and the walks between them.
 const ROOF = [3209, 3220, 2], COURTYARD = [3222, 3218, 0];

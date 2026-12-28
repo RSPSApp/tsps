@@ -6,12 +6,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-const view = require(path.join(__dirname, "../plugins/player-sdk/ClientView.PlayerSdk.js"));
-const Widgets = require(path.join(__dirname, "../plugins/player-sdk/ClientWidgets.PlayerSdk.js"));
+const view = require(path.join(__dirname, "../plugins/player-sdk/client/mirror/ClientView.PlayerSdk.js"));
+const Widgets = require(path.join(__dirname, "../plugins/player-sdk/client/mirror/ClientWidgets.PlayerSdk.js"));
 const fs = require("node:fs");
 
 test("every state method has a record or is wire-tapped", () => {
-  const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/ClientView.PlayerSdk.js"), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/client/mirror/ClientView.PlayerSdk.js"), "utf8");
   const recorded = new Set([...source.matchAll(/^ {4}(\w+): \(/gm)].map((m) => m[1]).concat(["sendSubInterface", "mountSubInterface"]));
   const missing = Object.entries(view.SENDER_METHODS)
     .filter(([name, kind]) => kind === "state" && !recorded.has(name) && !view.WIRE_TAPPED.has(name))

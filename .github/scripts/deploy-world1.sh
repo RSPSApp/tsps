@@ -5,6 +5,9 @@ set -efu
 command=${SSH_ORIGINAL_COMMAND:-"$*"}
 case "$command" in
     'web-upload --server '*)
+        # Leave room for the live forum and database even if post-publish cleanup fails.
+        available=$(df -Pk /var/lib | awk 'NR == 2 {print $4}')
+        [ "$available" -ge 6291456 ] || { echo 'Web upload blocked: less than 6 GiB free' >&2; exit 1; }
         install -d -m 700 /var/lib/rsps-web /var/lib/rsps-web/baseline
         SSH_ORIGINAL_COMMAND="rsync ${command#web-upload }"
         export SSH_ORIGINAL_COMMAND
@@ -58,5 +61,8 @@ if [ -n "$id" ]; then
     # Only the last verified upload is needed as the next transfer's checksum/delta basis.
     rm -rf "/var/lib/rsps-web/$id"
 fi
+# The world is live by now, so a page that can't be updated is reported and doesn't fail the deploy.
+node ../.github/scripts/web-deploy.mjs progress ../docs/progress/osrs-progress.json /var/www/flarum \
+    || printf 'World 1 is deployed, but not every copy of the rsps.app/progress file was updated (see above)\n' >&2
 install -m 755 ../.github/scripts/deploy-world1.sh /usr/local/bin/tsps-deploy
 git log -1 --format='World 1 is running %h %s'

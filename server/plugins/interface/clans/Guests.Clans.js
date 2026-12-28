@@ -118,7 +118,7 @@ function viewClan(player, clan) {
 
 function discard(player) {
   Core.removeGuestViewer(player);
-  player.getPacketSender().sendVarbit(LOAD_AS_GUEST_VARBIT, 0).sendVarbit(APPLYING_VARBIT, 0);
+  Core.clearGuestScreenVarbits(player);
 }
 
 // ---------------------------------------------------------------- the guest channel
@@ -206,7 +206,12 @@ function applicantOf(clan, player) {
 function applicantStats(player) {
   const skills = player.getSkillManager();
   const levels = core.Skill.values().map((skill) => skills.getMaxLevel(skill));
-  return [player.getUsername(), skills.getCombatLevel(), skills.getTotalLevel(), ...levels].join("|");
+  return [Core.savedNameOf(player), skills.getCombatLevel(), skills.getTotalLevel(), ...levels].join("|");
+}
+
+/** An applicant is saved by account and login name, and shown by display name. */
+function applicantName(entry) {
+  return Core.shownName(entry.account, entry.name);
 }
 
 function toggleApplication(player, clan) {
@@ -222,7 +227,7 @@ function toggleApplication(player, clan) {
     player.sendMessage(refused);
     return;
   }
-  clan.applicants = [...(clan.applicants ?? []), { account: Core.accountOf(player), name: player.getUsername(), stats: applicantStats(player) }];
+  clan.applicants = [...(clan.applicants ?? []), { account: Core.accountOf(player), name: Core.savedNameOf(player), stats: applicantStats(player) }];
   Store.save();
   sender.sendVarbit(APPLYING_VARBIT, 1);
   for (const member of clan.members) {
@@ -248,7 +253,7 @@ function openApplicants(player, clan) {
   sender.sendClientScript(APPLICANT_INFO_SCRIPT, "");
   const applicants = clan.applicants ?? [];
   for (let row = 0; row < APPLICANT_ROWS; row++) {
-    sender.sendClientScript(APPLICANT_ROW_SCRIPT, row, applicants[row]?.name ?? "");
+    sender.sendClientScript(APPLICANT_ROW_SCRIPT, row, applicants[row] ? applicantName(applicants[row]) : "");
   }
 }
 
@@ -280,22 +285,22 @@ function settleApplicant(player, clan, accept) {
   const online = Core.onlinePlayer(chosen.account);
   online?.getPacketSender().sendVarbit(APPLYING_VARBIT, 0);
   // A ban placed after they applied withdraws the application: accepting it would override the ban.
-  if (accept && Core.isBanned(clan, chosen.name)) {
+  if (accept && Core.isBanned(clan, chosen.account)) {
     Store.save();
-    player.sendMessage(`${chosen.name} is banned from ${clan.name}, so their application has been withdrawn.`);
+    player.sendMessage(`${applicantName(chosen)} is banned from ${clan.name}, so their application has been withdrawn.`);
   } else if (!accept) {
     Store.save();
     online?.sendMessage(`Your application to ${clan.name} has been declined.`);
   } else if (online && !Core.clanOf(online)) {
     discard(online);
     Core.addMember(clan, online);
-    player.sendMessage(`You have accepted ${chosen.name} into ${clan.name}.`);
+    player.sendMessage(`You have accepted ${applicantName(chosen)} into ${clan.name}.`);
   } else if (!online && !Store.byMember(chosen.account)) {
     Core.addOfflineMember(clan, chosen.account, chosen.name);
-    player.sendMessage(`You have accepted ${chosen.name} into ${clan.name}.`);
+    player.sendMessage(`You have accepted ${applicantName(chosen)} into ${clan.name}.`);
   } else {
     Store.save();
-    player.sendMessage(`${chosen.name} can't join: they are already in a clan.`);
+    player.sendMessage(`${applicantName(chosen)} can't join: they are already in a clan.`);
   }
   openApplicants(player, clan);
 }
@@ -321,7 +326,7 @@ function clickApplicants(event) {
   if (childId === APPLICANT_LIST) {
     const chosen = (clan.applicants ?? [])[action];
     selectedApplicant.set(player, chosen);
-    player.getPacketSender().sendClientScript(APPLICANT_INFO_SCRIPT, chosen?.stats ?? "");
+    player.getPacketSender().sendClientScript(APPLICANT_INFO_SCRIPT, chosen ? [applicantName(chosen), ...chosen.stats.split("|").slice(1)].join("|") : "");
     return;
   }
   if (childId !== APPLICANT_BUTTONS) return;

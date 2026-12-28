@@ -82,7 +82,7 @@ test("::staff shows connected human staff with every rank, refreshes on reopen, 
   assert.equal(rights.get("staff"), core.PlayerRights.NONE);
   const texts = new Map(), calls = [];
   const sender = Object.fromEntries(["sendConfig", "sendSubInterface", "sendInterfaceFlagsRange", "sendInterfaceScript",
-    "sendInterfaceDisplayState", "closeSubInterface"].map((name) => [name, (...args) => calls.push([name, ...args])]));
+    "sendInterfaceDisplayState", "closeInterface"].map((name) => [name, (...args) => calls.push([name, ...args])]));
   sender.sendString = (text, uid) => texts.set(uid, text);
   const player = { getPacketSender: () => sender };
   const run = () => handlers.get("staff")({ player });
@@ -101,10 +101,15 @@ test("::staff shows connected human staff with every rank, refreshes on reopen, 
   assert.equal(texts.get((119 << 16) | 11), "<col=000080>No staff are currently online.</col>");
   assert.deepEqual(calls.at(-1), ["sendInterfaceScript", 2523, [0, 1]]);
   buttons.get((119 << 16) | 8)({ player });
-  assert.deepEqual(calls.at(-1), ["closeSubInterface", (161 << 16) | 18]);
+  assert.deepEqual(calls.at(-1), ["closeInterface", 119]);
   players.push(...Array.from({ length: 211 }, (_, i) => member(`Mod${i}`, core.PlayerRights.MODERATOR)));
   texts.clear();
   run();
   assert.equal(texts.size, 211, "title plus at most the native journal's 210 rows");
   assert.match(texts.get((119 << 16) | 220), /More staff/);
+});
+
+test("no command opens an outside website", () => {
+  const { handlers } = register();
+  assert.deepEqual(["store", "donate", "thread"].filter((name) => handlers.has(name)), []);
 });

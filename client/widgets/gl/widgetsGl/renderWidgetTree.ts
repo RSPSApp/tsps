@@ -57,14 +57,16 @@ import { dropStaleClickTarget } from "./clickTypes";
 import { drawBeforeContextMenu, type GLRenderOpts } from "./glRenderOpts";
 import { drawLine, drawThickLine } from "./drawLines";
 import { renderArcWidget } from "./arcWidget";
+import { currentAnimatedModel, type AnimatedModel } from "./animatedModelMemo";
 import { drawScrollBar } from "./scrollbarDraw";
 import { drawWorldMapLabelGL, getWorldMapFlashTexture } from "./worldMapLabels";
 import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
 import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
 import { rectangleAlphas } from "./rectFill";
-import { usesLocalPlayerPose } from "./playerPose";
+import { isLivePlayerModel, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
 import { ObjStackability } from "../../../rs/config/objtype/ObjStackability";
+import { sequenceInterpolation, type FrameInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import {
     formatIf1Text,
     heldWidgetTransparency,
@@ -185,7 +187,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     }
     const widgetManager = opts.widgetManager;
     const widgetFlagsVersion = widgetManager?.getWidgetFlagsVersion?.() ?? 0;
-    const widgetFlagsFrameCache = new Map<number, number>();
+    const widgetFlagsFrameCache: Map<number, number> = (canvasAny.__widgetFlagsFrameCache ??= new Map());
+    widgetFlagsFrameCache.clear();
     const getCachedWidgetFlags = (w: any): number => {
         if (!widgetManager || !w) return ((w?.flags ?? 0) as number) | 0;
         const uid = typeof w.uid === "number" ? w.uid | 0 : undefined;
@@ -1216,7 +1219,12 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         // IMPORTANT: Actively dragged widgets should NOT be culled - they need to be deferred
         // for rendering on top, even when dragged outside their parent's clip bounds.
         const hasRenderableChildren = hasChildren || (isContainer && hasStaticChildren);
-        if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive) {
+        // A live player model stands outside its box: a partial pass over just its head cleared that
+        // part of it, so it draws again.
+        const liveBounds = clipOpt ? w._liveModelBounds : undefined;
+        const liveModelInClip = !!liveBounds && isClipValid(
+            calculateStandardClip(clip, liveBounds.x, liveBounds.y, liveBounds.width, liveBounds.height));
+        if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive && !liveModelInClip) {
             return; // IF3 widget is completely outside visible area and has no children
         }
         // A partial pass outside this container draws none of it: an IF3 layer clips its children.
@@ -2613,8 +2621,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         );
                         if (!icons || icons.length === 0) continue;
 
+                        const peekSprite = (tc as any).peekSpriteById;
                         for (const icon of icons) {
-                            const iconTex = tc.getBySpriteId(icon.spriteId | 0);
+                            // Never decode/upload a whole area's icons inside this frame: missing
+                            // ones are queued and warmed a couple of ms at a time (WidgetsOverlay).
+                            const iconTex = typeof peekSprite === "function"
+                                ? peekSprite.call(tc, icon.spriteId | 0)
+                                : tc.getBySpriteId(icon.spriteId | 0);
                             if (!iconTex) continue;
 
                             const iconWorldX = baseX + (icon.localX | 0) + 0.5;
@@ -3391,6 +3404,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // localPlayer.getModelInternal() which bakes in the live idle animation.
             // Inject the local player's movement sequence so the widget model animates.
             let liveMovementFrame: number | undefined;
+            let interpolation: FrameInterpolation | undefined;
             // A player-composition model (model type 7: the worn-equipment and makeover previews)
             // always stands in the local player's own pose at its live frame, whatever sequence
             // the widget carries, so the preview breathes and holds its weapon stance.
@@ -3403,6 +3417,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         if (ms && (ms.seqId | 0) >= 0) {
                             sequenceId = ms.seqId | 0;
                             liveMovementFrame = ms.frame | 0;
+                            // Animation Smoothing blends it as it does the player in the world.
+                            if (osrsClient.clientPlugins?.smoothsPlayer(sequenceId)) {
+                                interpolation = sequenceInterpolation(
+                                    osrsClient.seqTypeLoader.load(sequenceId), liveMovementFrame, ms.frameCycle,
+                                    osrsClient.seqFrameLoader, "movement", ms.loopCounter,
+                                );
+                            }
                         }
                     }
                 } catch {}
@@ -3508,31 +3529,29 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // and redraw it until the frame or anything else it was drawn with changes.
             const sequenceFrame =
                 liveMovementFrame !== undefined ? liveMovementFrame : (w.modelFrame ?? 0) | 0;
+            // A model far taller than its widget is drawn as far as the screen goes. Across it stays
+            // near its widget, so the same model side by side (the snow's columns) is one picture.
+            const screenAbove = Math.max(512, Math.ceil((y + height / 2) / rootScaleY));
+            const screenBelow = Math.max(512, Math.ceil((glr.height - y - height / 2) / rootScaleY));
             const animatedKey =
                 (isAnimated || w.recycleModel === true) && !cacheKey && !isPlayerDesignPreview && !isPlayerModel &&
                 ((w as any).isPlayerChathead !== true ||
                     (!!appearanceKey && !appearanceKey.startsWith("npc:")))
                     ? `wa:${modelCacheId}:${sequenceId}:${sequenceFrame}:${rx}:${ry}:${rz}:${zoom}:${offX}:${offY}:o${
                           ortho ? 1 : 0
-                      }:${width}:${height}${cacheSuffix}`
+                      }:${width}:${height}:${screenAbove}:${screenBelow}${cacheSuffix}`
                     : null;
-            let animatedMemo: Map<
-                number,
-                { key: string; tex: any; offsetX: number; offsetY: number; w: number; h: number }
-            > = canvasAny2.__animatedModelMemo;
+            let animatedMemo: Map<number, AnimatedModel> = canvasAny2.__animatedModelMemo;
             if (!animatedMemo) {
                 animatedMemo = new Map();
                 canvasAny2.__animatedModelMemo = animatedMemo;
             }
-            const lastAnimated = animatedKey ? animatedMemo.get(w.uid) : undefined;
 
             // Check cache before expensive rendering
             const cached = cacheKey
                 ? modelCache.get(cacheKey)
-                : lastAnimated &&
-                    lastAnimated.key === animatedKey &&
-                    glr.getTexture(`wm:dyn:${w.uid}`) === lastAnimated.tex
-                  ? lastAnimated
+                : animatedKey
+                  ? currentAnimatedModel(glr, animatedMemo, w.uid, animatedKey)
                   : null;
 
             if (cached) {
@@ -3559,40 +3578,56 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             } else {
                 modelCacheMisses++;
                 // No cache hit - do expensive CPU model rendering
-                const res = opts.renderModelCanvas(
-                    modelId,
-                    {
-                        xan2d: rx,
-                        yan2d: ry,
-                        zan2d: rz,
-                        zoom2d: zoom,
-                        offsetX2d: offX,
-                        ambient: w.modelAmbient,
-                        contrast: w.modelContrast,
-                        lightX: w.modelLightX,
-                        lightY: w.modelLightY,
-                        lightZ: w.modelLightZ,
-                        offsetY2d: offY,
-                        orthographic: ortho,
-                        widget: w,
-                        sequenceId,
-                        sequenceFrame,
-                        // Native UI models use cache face priorities/painter order.
-                        // Z rejection hides contents painted after translucent faces.
-                        depthTest: false,
-                    },
-                    // The model is drawn in logical pixels: a model bigger than its widget is cut
-                    // to the larger of the logical and drawn sizes.
-                    Math.max(width, logicalWidth | 0),
-                    Math.max(height, logicalHeight | 0),
-                );
+                const modelParams = {
+                    xan2d: rx,
+                    yan2d: ry,
+                    zan2d: rz,
+                    zoom2d: zoom,
+                    offsetX2d: offX,
+                    ambient: w.modelAmbient,
+                    contrast: w.modelContrast,
+                    lightX: w.modelLightX,
+                    lightY: w.modelLightY,
+                    lightZ: w.modelLightZ,
+                    offsetY2d: offY,
+                    orthographic: ortho,
+                    widget: w,
+                    sequenceId,
+                    sequenceFrame,
+                    interpolation,
+                    // Native UI models use cache face priorities/painter order.
+                    // Z rejection hides contents painted after translucent faces.
+                    depthTest: false,
+                    screenAbove: animatedKey ? screenAbove : undefined,
+                    screenBelow: animatedKey ? screenBelow : undefined,
+                    // An animated model's triangles go to the GPU: filling a full-screen one (the
+                    // smoke, the snow) in software took 50-100 ms a frame, ten frames a second.
+                    triangles: animatedKey ? glr.modelTriangles : undefined,
+                };
+                // The model is drawn in logical pixels: a model bigger than its widget is cut
+                // to the larger of the logical and drawn sizes.
+                const modelWidth = Math.max(width, logicalWidth | 0);
+                const modelHeight = Math.max(height, logicalHeight | 0);
+                const triangles = modelParams.triangles;
+                if (triangles) triangles.filled = false;
+                let res = opts.renderModelCanvas(modelId, modelParams, modelWidth, modelHeight);
+                let gpuTexture: ReturnType<GLRenderer["renderModelTexture"]>;
+                if (res && triangles?.filled) {
+                    gpuTexture = glr.renderModelTexture(`wm:dyn:${w.uid}`, triangles);
+                    if (!gpuTexture) {
+                        modelParams.triangles = undefined;
+                        res = opts.renderModelCanvas(modelId, modelParams, modelWidth, modelHeight);
+                    }
+                }
                 if (res) {
                     const can = res.canvas;
                     // Animated/dynamic model widgets must update a stable GPU texture each frame.
                     // Using a varying cache key here would leak textures and prevent animation updates.
                     const texKey = cacheKey ? cacheKey : `wm:dyn:${w.uid}`;
                     if (!cacheKey && !animatedKey) animatedMemo.delete(w.uid);
-                    const tex = cacheKey
+                    const tex = gpuTexture
+                        ? gpuTexture
+                        : cacheKey
                         ? glr.createTextureFromCanvas(texKey, can)
                         : glr.updateTextureFromCanvas(texKey, can);
 
@@ -3636,6 +3671,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         const drawY =
                             y + ((height / 2) | 0) - Math.round((res.offsetY | 0) * modelScaleY);
                         glr.drawTexture(tex, drawX, drawY, drawW, drawH, 1, 1);
+                        if (isLivePlayerModel(w)) {
+                            noteLiveModelBounds(w, { x, y, width, height }, drawX, drawY, drawW, drawH);
+                        }
                     }
                 }
             }

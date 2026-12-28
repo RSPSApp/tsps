@@ -91,7 +91,7 @@
     ]
   },
   "Stalker Den": {
-    "source": "Ancient zygomite spawns, the only ones in npc-spawns.json: x 1289-1321, y 9775-9795, plus a 20-tile margin for the den.",
+    "source": "The den's Ancient Fungi (471) in npc-spawns.json: x 1289-1321, y 9775-9795, plus a 20-tile margin for the den.",
     "boxes": [
       [
         1269,

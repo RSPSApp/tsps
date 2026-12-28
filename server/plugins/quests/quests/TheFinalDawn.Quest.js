@@ -31,7 +31,7 @@
  * 32 drinks solved, 34 lever pulled, 35 eavesdropping ends, 36 report,
  * 37 Neypotzli, 38 Eyatlalli, 39 fragment, 40 locate, 41 symbol, 43 twins,
  * 44 twins dead, 45 Attala leaves, 46 crypt attacked, 47 waves, 50 waves clear,
- * 51 Ennius, 52 Ennius dead, 55 cavern, 60 both puzzles done, 61 doors,
+ * 51 Ennius, 52 Ennius dead, 53 descent fade, 54 lower crypt, 55 cavern, 60 both puzzles done, 61 doors,
  * 62 Metzli, 63 Metzli dead, 64 archive, 65 explore, 66 explore done,
  * 67 finale, 68 complete.
  *
@@ -49,9 +49,11 @@
  * Gaps / approximations:
  *  - Key captured camera/fade beats are implemented with QuestScenes at the
  *    Queen, temple, basement, safe-house, Cam Torum, Teumo, twins, crypt,
- *    Ennius, Metzli, archive and exploration hooks. Arc camera moves, some
- *    shakes and full instancing are still approximated; multi-speaker lines
- *    share the transcript NPC chathead.
+ *    Ennius, Metzli and archive hooks, with the backroom's two arc-and-rotate
+ *    moves, the eavesdrop's and Ennius entry's timed moves, and the puzzle and
+ *    ruins-door shakes as recorded (3128 and 1162). The archive cutscene's
+ *    third shot and the wave cameras at stages 48-49 are still missing;
+ *    multi-speaker lines share the transcript NPC chathead.
  *  - The temple chest uses the shared captured four-pin lockpicking interface 811
  *    with real base-6 guesses and base-3 feedback; the sun puzzle uses Quest Helper's two altar orders and
  *    the player must tell Itzla where to stand; the moon puzzle uses the captured
@@ -60,13 +62,15 @@
  *    Tullus and Augur Metzli) are scripted from rsprox recordings 3128 and 1162
  *    in ../finaldawn/, each keyed on its NPC ids rather than the quest stage.
  *  - The safe-house window/door sequence and purse/branch steps use the captured
- *    stages, objects and a private Janus trap scene; the potato sack, knife and
+ *    stages and objects, and Janus walks into the trap in
+ *    ../finaldawn/JanusTrap.TheFinalDawn.js; the potato sack, knife and
  *    purse are the captured ground pickups. The Enforcer patrol and detection
- *    are simulated from capture 3128; the Tonali agility shortcuts are not.
- *  - The descent (stage 53) still moves the player straight to the cavern. The
- *    crypt's lower floors (Strange Tiles here; stairs, ropes and lifts in Ladders
- *    and LocTeleports) are walkable from then on, and the lift platform activates
- *    when inspected, as captured at stage 54.
+ *    are simulated from capture 3128; the Tonali agility shortcuts (stepping stone, log balance, ropes and
+ *    the Mokhaiotl pillar) are in the shared agility/LocTeleports data.
+ *  - The descent (stage 53) fades to the crypt's landing tile, stage 54 walks its lower floors (Strange
+ *    Tiles here; stairs, ropes and lifts in Ladders and LocTeleports), and stage 55 arrives in the corridor
+ *    south of the lift. The lift platform activates when inspected, as captured. Ours: a stage-54 player who
+ *    logs out or dies before that corridor comes back at 55 with the chambers open, as walking it would.
  *  - Post-quest: Itzla sells a lost Arkan blade back for 250,000 coins only
  *    when none is carried, wielded or banked (one blade at a time, per the Wiki).
  *
@@ -74,8 +78,10 @@
  * every id via scripts/lookup-gameval.ts and the cache definitions.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const Letters = require("../finaldawn/Letters.TheFinalDawn");
 const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
 const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerTheFinalDawnQuest(api) {
   const {
@@ -87,7 +93,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     GameObject,
     Graphic,
     Item,
+    ItemDefinition,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectManager,
@@ -96,8 +104,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList, giveReward } = require("../QuestRuntime");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
 
   const PAGE = "The Final Dawn";
@@ -131,7 +140,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const STAGE_JANUS = 23; // Janus knocked out
   const STAGE_BASEMENT_KEY = 24;
   const STAGE_QUEEN_CAM = 25; // Queen reveals Cam Torum and the crypt
-  const STAGE_TRAVEL = 26; // travel offer
+  const STAGE_TRAVEL = 26; // the Queen's travel offer is open: from her menu until the group meets Katlo
   const STAGE_ARRIVED = 27; // accepted the Queen's teleport
   const STAGE_CAM_TORUM = 28; // Katlo cutscene ends
   const STAGE_MARKET = 29; // Attala in the market
@@ -155,6 +164,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const STAGE_ENNIUS = 51; // Ennius fight
   const STAGE_ENNIUS_DEAD = 52;
   const STAGE_DESCEND = 53;
+  const STAGE_LOWER_CRYPT = 54; // walking the crypt's lower floors after Itzla stays to fight the nagua
   const STAGE_CAVERN = 55; // sun and moon chambers are both available
   const STAGE_PUZZLES_DONE = 60; // both chambers finished
   const STAGE_DOORS = 61; // final doors opened
@@ -194,7 +204,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     14376, // vmq4_servius_palace
   ]);
   const SERVIUS_BASEMENT_ID = 14311; // vmq4_servius_teumo_house_downstairs (captured Talk-to variant)
-  const SERVIUS_CRYPT_ID = 14309; // vmq4_servius_tal_teklan
+  const SERVIUS_CRYPT_ID = 14309; // vmq4_servius_tal_teklan (the cache shows him from stage 45)
   const QUEEN_IDS = new Set([
     NpcIdentifiers.QUEEN_ZYANYI_ARKAN, // 11012
     NpcIdentifiers.QUEEN_ZYANYI_ARKAN_2, // 13695
@@ -256,8 +266,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
     13415, 14337, 14338, 14340, 16669,
   ]);
   const ATTALA_TALK_ID = 13415; // cam_torum_attala (transcript metadata)
+  const ATTALA_CHAMBER_ID = 14340; // vmq4_attala_keystone_chamber (the cache shows her at stage 44)
   const ATTALA_BASEMENT_ID = 14338; // vmq4_attala_teumo_house (captured basement Talk-to variant)
   const GALNA_ID = NpcIdentifiers.GALNA; // 14342
+  const ATTALA_HOUSE_ID = 14337; // vmq4_attala_teumo_house
+  const SERVIUS_HOUSE_ID = 14310; // vmq4_servius_teumo_house
+  /** Who waits upstairs in Teumo's house at stages 29 and 30, where capture 3128 adds them (ticks 1351-1353). */
+  const TEUMO_HOUSE_GROUP = {
+    galna: [GALNA_ID, 1470, 9570],
+    "attala-house": [ATTALA_HOUSE_ID, 1466, 9571],
+    "servius-house": [SERVIUS_HOUSE_ID, 1468, 9568],
+  };
   const VIBIA_OUTSIDE_ID = 14302; // vmq4_captain_vibia_outside_house
   const VIBIA_INSIDE_ID = 14303; // vmq4_captain_vibia_inside_house
   const VIBIA_IDS = new Set([
@@ -266,6 +285,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     NpcIdentifiers.CAPTAIN_VIBIA_3, // 14301
     VIBIA_OUTSIDE_ID,
     VIBIA_INSIDE_ID,
+    14252, // vmq4_captain_vibia_basement
   ]);
   const EYATLALLI_IDS = new Set([
     NpcIdentifiers.EYATLALLI, // 12869
@@ -297,6 +317,30 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [14371, 1648, 9495, 1652, 9492], // Kualti hasta
     [NpcIdentifiers.CAPTAIN_VIBIA_2, 1652, 9490, 1652, 9492], // Vibia
   ];
+  // Who stands there once the cutscene ends (3128 tick 1198): the basement's own forms, which can be talked to at stages 25
+  // and 26. The cutscene copies above have no options. Each faces the way it is recorded.
+  const INTERROGATION_WAITING_CAST = [
+    [14249, 1653, 9494, 1652, 9493], // vmq4_servius_basement
+    [14250, 1655, 9492, 1655, 9491], // vmq4_janus_dead_basement
+    [14251, 1653, 9492, 1652, 9492], // vmq4_queen_basement
+    [14252, 1652, 9490, 1652, 9491], // vmq4_captain_vibia_basement
+    [14253, 1649, 9490, 1649, 9491], // vmq4_kualti_warhammer_basement
+    [14254, 1651, 9495, 1651, 9494], // vmq4_kualti_scimitar_basement
+    [14255, 1648, 9495, 1648, 9494], // vmq4_kualti_hasta_basement
+    [14256, 1646, 9490, 1646, 9491], // vmq4_kualti_battleaxe_basement
+  ];
+  // The group at Cam Torum's gate, which the cache shows at stages 26 and 27. No recording has these forms; the tiles are
+  // where the same people stand as the arrival cutscene opens (3128 tick 1228), all facing north.
+  const CAM_TORUM_GROUP = {
+    "gate-queen": [14261, 1439, 9520], // vmq4_queen_cam_torum_entrance
+    "gate-servius": [14262, 1439, 9519], // vmq4_servius_cam_torum_entrance
+    "gate-warhammer": [14257, 1442, 9520], // vmq4_kualti_warhammer_cam_torum
+    "gate-scimitar": [14258, 1437, 9520], // vmq4_kualti_scimitar_cam_torum
+    "gate-hasta": [14259, 1440, 9517], // vmq4_kualti_hasta_cam_torum
+    "gate-battleaxe": [14260, 1439, 9517], // vmq4_kualti_battleaxe_cam_torum
+  };
+  const TRAVEL_OFFER = /Are you ready to go\?$|do you wish to travel with us to Cam Torum\?$/;
+  const INTERROGATION_ZONE = { minX: 1644, maxX: 1660, minY: 9486, maxY: 9500, levels: [0] };
   const FURIA_TALK_ID = NpcIdentifiers.FURIA_TULLUS_10; // 14330 prisoner
   const EMISSARY_TEMPLE_ID = NpcIdentifiers.EMISSARY_ASCENDED; // 13706
   // Captured temple-family NPCs; 13744 is the visible transformed Ascended.
@@ -329,6 +373,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BRANCH_ITEM = ItemIdentifiers.BRANCH_4; // 30945
   const ALANS_BONES_ITEM = ItemIdentifiers.ALANS_BONES; // 30973
   const BONES_ITEM = ItemIdentifiers.BONES; // 526
+  const BIG_BONES_ITEM = ItemIdentifiers.BIG_BONES; // 532
   const COOKED_MEAT_ITEM = ItemIdentifiers.COOKED_MEAT; // 2142
   const RAW_MEAT_IDS = new Set([
     ItemIdentifiers.RAW_BEEF, // 2132
@@ -355,14 +400,21 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const TEMPLE_CHEST_SOLVED_ATTRIBUTE = "the-final-dawn:chest-lockpick-solved";
   const TEMPLE_PATROL_TILE = { x: 1684, y: 9706, z: 0 };
   const TEMPLE_PATROL_MAX_X = 1703;
+  // Captures 3128 and 1162: a tile a tick, the next step four ticks after he reaches an end, or after the one before he shouts.
+  const TEMPLE_PATROL_END_WAIT = 3;
+  const TEMPLE_PATROL_SHOUT_WAIT = 2;
   const TEMPLE_PATROL_KICK_TILE = { x: 1679, y: 9698, z: 0 };
   const POTATO_SACK_ITEM = 5424; // sack_potato_3
-  const TEMPLE_ENTRY_OBJECTS = new Set([56528, 56539, 56540]); // chamber entry and door
+  const TEMPLE_ENTRY_OBJECT = 56528; // twilight_temple_metzli_chamber_entry
+  const TEMPLE_ENTRY_OBJECTS = new Set([TEMPLE_ENTRY_OBJECT, 56539, 56540]); // chamber entry and door
   const TEMPLE_STAIRS_OBJECT = 54518; // twilight_temple_stairs
   const TEMPLE_BASEMENT_STAIRS_OBJECT = 56518; // The basement's Climb-up staircase
   /** Where captures 3128 and 1162 stand to use the stairs from above. */
   const TEMPLE_STAIRS_TOP_TILE = { x: 1678, y: 3246, z: 0 };
   const TEMPLE_BASEMENT_ENTRY_TILE = { x: 1672, y: 9687, z: 0 };
+  // Ours: the basement's extent; 1162 is refused at 1712,9707 and walks it from 1672,9687 to 1723,9714.
+  const TEMPLE_BASEMENT_ZONE = { minX: 1664, maxX: 1727, minY: 9680, maxY: 9720, z: 0 };
+  const KEEP_ROBES_ON_MESSAGE = "You should leave your robes on while you're in the temple."; // 1162 ticks 8387-8389
 
   // The sermon (captures 3128, 1162). Tiles are the real temple's; the scene plays in a copy of it.
   // Both captured runs faded out as the player walked in as far as x 1691.
@@ -397,6 +449,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_WINDOW_OBJECT = 56498;
   const SAFEHOUSE_DOOR_OBJECT = 56513;
   const SAFEHOUSE_DOOR_OPEN = 56514; // vmq4_janus_house_puzzle_door_open at (1648,3093) face3
+  const SAFEHOUSE_FRONT_DOORS = new Set(["left", "right"].map((leaf) => api.core.CacheDefinitions.getLocId(`vmq4_janus_house_front_door_${leaf}`)));
+  const FRONT_DOORS_LOCKED = "The doors are securely locked.";
+  const LOCKED_SOUND = 2402; // locked
+  const SAFEHOUSE_TRAPDOOR_OBJECT = 56512; // vmq4_janus_basement_entry, at 1643,3092
+  const SAFEHOUSE_BASEMENT_STAIRS_OBJECT = 56511; // vmq4_janus_basement_stairs, at 1641,9492
+  // No recording climbs either way, so these are the free tiles in front of each.
+  const SAFEHOUSE_TRAPDOOR_TILE = { x: 1644, y: 3092, z: 0 };
+  const SAFEHOUSE_BASEMENT_TILE = { x: 1644, y: 9492, z: 0 };
   const SAFEHOUSE_ZONE = { minX: 1643, maxX: 1655, minY: 3087, maxY: 3099, levels: [0, 1, 2] };
   const STRANGE_TILE_LINKS = new Map([
     ["1299,9455,1", [1304, 9446, 2]], ["1304,9446,2", [1299, 9455, 1]],
@@ -442,6 +502,22 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_PLANT_OBJECT = 56470;
   const SAFEHOUSE_SAND_POT_OBJECT = 56472;
   const SAFEHOUSE_STAIRS_OBJECT = 52630;
+  // What happens in the house is told in item boxes and, with nothing to show, message boxes, each with its sound on the
+  // same tick (rsprox 232/3128 ticks 974-1151, a normal world; 237/1162 ticks 8552-8752, Leagues, the same).
+  const BASEMENT_KEY_ITEM = api.core.CacheDefinitions.getObjId("vmq4_basement_key");
+  const COINS_PICTURE = api.core.CacheDefinitions.getObjId("coins_5"); // the pile the opened purse's box draws
+  const PURSE_COINS = 5;
+  const PURSE_OPEN_SOUND = 10473;
+  const PURSE_FILL_SOUND = 2584;
+  const BRANCH_CUT_SOUND = 10468;
+  const BLACKJACK_BIND_SOUND = 3769;
+  const WINDOW_FORCE_ANIM = 3685; // human_throw_away
+  const WINDOW_FORCE_SOUND = 2097; // 10 client cycles late
+  const JANUS_SEARCH_ANIM = 827; // human_pickupfloor
+  const SAFEHOUSE_INSPECTIONS = new Map([
+    [SAFEHOUSE_PLANT_OBJECT, "This plant doesn't seem to be quite as healthy as the others. It has a few dead branches sprouting from it."],
+    [SAFEHOUSE_SAND_POT_OBJECT, "This plant pot has been filled with sand."],
+  ]);
   // Teumo's basement (Cam Torum, region ~1463-1471, 9560-9573).
   const TEUMO_SHELF_OBJECTS = new Set([56487, 56489]); // vmq4_teumo_basement_shelf[_op]
   const TEUMO_STAIRS_OBJECT = 56476; // vmq4_teumo_house_stairs_down
@@ -461,18 +537,45 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [1337, 9453], [1339, 9446], [1337, 9439], [1330, 9436],
     [1323, 9439], [1320, 9446], [1323, 9453], [1330, 9456],
   ];
-  const SUN_ALTAR_NAMES = ["north-east", "east", "south-east", "south", "south-west", "west", "north-west", "north"];
+  // The altars' loc tiles in the same order (cache placements of 56687); the grind sounds at each one's centre, +1,+1.
+  const SUN_ALTAR_LOCS = [
+    [1337, 9453], [1339, 9445], [1337, 9437], [1329, 9435],
+    [1321, 9437], [1319, 9445], [1321, 9453], [1329, 9455],
+  ];
   const SUN_WORDS = { 2: "Oma", 4: "Naui", 5: "Kuli", 6: "Chaki", 7: "Koma", 8: "Ueai" };
+  // The backroom cutscene (captures 3128 ticks 465-518, 1162 ticks 8205-8244): the opening camera, then the two
+  // arc-and-rotate moves on the player's lines, walks included. Metzli and Furia enter from the south room and
+  // leave back through it; the player hides in the north room and re-enters from it, no door animation captured.
+  const BACKROOM_SCENE = "temple-backroom";
+  const BACKROOM_BOUNDS = [[1683, 1713, 9697, 9709, 0], [1709, 1713, 9710, 9715, 0]];
+  const BACKROOM_START = [1706, 9706, 0];
+  const BACKROOM_INTRO_CAMERA = [[1705, 9706, 1000], [1707, 9706, 680]];
+  const BACKROOM_ARC_ONE = { centre: [1706, 9712], to: [1708, 9716], height: 1000, look: [1710, 9703], lookHeight: 10, cycles: 300 };
+  const BACKROOM_ARC_TWO = { centre: [1710, 9715], to: [1711, 9713], height: 410, look: [1708, 9714], lookHeight: 900, cycles: 150 };
+  const BACKROOM_HIDE_PAUSE = 6; // "Uh oh..."'s pause while Metzli and Furia walk in, as recorded (3128 ticks 492-500)
+  const BACKROOM_END_TILE = { x: 1712, y: 9713, z: 0 };
+  const BACKROOM_METZLI_ID = 14319; // vmq4_metzli_cs
+  const BACKROOM_FURIA_ID = 14325; // vmq4_furia_cs
   // QH VMQ4_SUN_PUZZLE_ORDER: [Itzla altar, player altar], clockwise from NE.
   const SUN_ORDER_STEPS = {
     1: [[1, 5], [7, 3], [6, 4]],
     2: [[7, 3], [1, 5], [6, 4]],
   };
   // Capture 3128 moon order 2 accepts these three offerings.
+  // The Teumo eavesdrop cutscene's recorded camera move (captures 3128, 1162): a fixed shot, then the timed move
+  // on to the pull (1162 ticks 9065-9069, reset at tick 9108).
+  const EAVESDROP_SCENE = "teumo-eavesdrop";
+  const EAVESDROP_START = [1478, 9560, 0];
+  const EAVESDROP_FURIA = [14324, 1487, 9550, 0]; // vmq4_furia_civilian_cs
+  const EAVESDROP_ENNIUS = [14334, 1488, 9550, 0]; // vmq4_ennius_civilian_cs
+  const EAVESDROP_TEUMO = [14344, 1487, 9548, 0]; // vmq4_teumo_cs_2
+  const EAVESDROP_CAMERA = [[1487, 9550, 650], [1481, 9556, 20]];
+  const EAVESDROP_TIMED_MOVE = { to: [1485, 9548], height: 650, look: [1490, 9557], lookHeight: 20, cycles: 180 };
   const MOON_KINDLING_NEEDS = [2, 6, 6];
   const DIRECTION_INDEX = { "North-east.": 0, "East.": 1, "South-east.": 2, "South.": 3, "South-west.": 4, "West.": 5, "North-west.": 6, "North.": 7 };
   // Neypotzli / Mokhaiotl (captured base ids).
   const GLOWING_SYMBOL_OBJECT = 56620; // vmq4_keystone_chamber_entrance
+  const CHAMBER_EXIT_OBJECT = 56622; // vmq4_keystone_chamber_exit
   const NEYPOTZLI_ENTRY_OBJECT = 51375; // pmoon_telebox
   const STREAMBOUND_ENTRY_OBJECT = 51376; // pmoon_telebox_diagonal
   const EARTHBOUND_ENTRY_OBJECT = 51378; // pmoon_telebox_cave
@@ -486,14 +589,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   const TEMPLE_CORRIDOR_TILE = { x: 1711, y: 9704, z: 0 };
   const TEMPLE_HIDDEN_ROOM_TILE = { x: 1723, y: 9708, z: 0 };
+  /** Before the painting in the chamber; its back, in the hidden room, is at 1720. */
+  const TEMPLE_PAINTING_TILE = { x: 1718, y: 9706, z: 0 };
   // Captures 3128 tick 649 and 1162 tick 8346: the fight starts with the player moved to the
   // chamber's middle and the Enforcer three tiles west of them.
+  const TEMPLE_ENTRY_TILE = { x: 1706, y: 9706, z: 0 }; // the corridor's side; the door is on its east edge
   const TEMPLE_ENFORCER_TILE = { x: 1712, y: 9706, z: 0 };
   const TEMPLE_FIGHT_TILE = { x: 1715, y: 9706, z: 0 };
-  const PALACE_TILE = { x: 1680, y: 3176, z: 0 };
-  const CAM_TORUM_TILE = { x: 1440, y: 9560, z: 1 };
-  const CAM_TORUM_MARKET_TILE = { x: 1441, y: 9550, z: 1 };
-  const TEUMO_HOUSE_TILE = { x: 1466, y: 9571, z: 1 };
+  const PALACE_TILE = { x: 1673, y: 3158, z: 2 }; // beside the Queen on the top floor, as the meeting ends (3128, 1162)
+  const TEUMO_HOUSE_Z = 1;
   const TEUMO_BASEMENT_TILE = { x: 1468, y: 9572, z: 0 };
   const NEYPOTZLI_TILE = { x: 1439, y: 9600, z: 1 };
   const NEYPOTZLI_INTERIOR_TILE = { x: 1440, y: 9616, z: 1 };
@@ -503,8 +607,39 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Capture 3128 tick 1905: the twins appear on these tiles as the fight starts.
   const LUCIUS_TILE = { x: 1361, y: 9513, z: 0 };
   const CHIMALLI_TILE = { x: 1365, y: 9513, z: 0 };
+  // 3128 tick 2054, 1162 tick 9437: Attala and three guards in the chamber once the twins are dead, until she leaves.
+  const CHAMBER_GROUP = {
+    "attala-chamber": [ATTALA_CHAMBER_ID, 1363, 9516],
+    "chamber-guard-1": [14356, 1361, 9518],
+    "chamber-guard-2": [14358, 1363, 9518],
+    "chamber-guard-3": [14360, 1365, 9518],
+  };
+  const CHAMBER_TALK_TILE = { x: 1362, y: 9511, z: 0 }; // where 3128 tick 2054 puts the player
+  const SYMBOL_OUTSIDE_TILE = { x: 1375, y: 9538, z: 0 }; // where both recordings touch the symbol from
   const TWINS_ARENA_LANDING = { x: 1363, y: 9518, z: 0 }; // capture 3128 after the twins cutscene
-  const TONALI_CAVERN_TILE = { x: 1330, y: 9450, z: 1 };
+  // The descent (captures 3128 ticks 3105-3157, 1162 ticks 9837-9868): stage 54 stays behind to fight the nagua,
+  // and stage 55 arrives in the corridor on the way to the chambers (3128 tick 3252).
+  const DESCENT_LANDING_TILE = { x: 1330, y: 9368, z: 0 };
+  const DESCENT_NAGUA_LINE = "Nagua! I'll deal with them. You go on ahead. Don't worry, I'll catch up.";
+  const CAVERN_TRIGGER_ZONE = { minX: 1304, maxX: 1313, minY: 9436, maxY: 9440, levels: [2] };
+  // Sun-puzzle feedback from the same captures (3128 and 1162): the runecraft cast on both altars is a grinding
+  // sound with a small camera shake; a failed imbue also takes 5 damage (Wiki, Sun puzzle). The moon's failed and
+  // accepted offerings, and the door's screech, sound and shake the same way (1162 t10348, t10592).
+  const SUN_CAST_ANIM = 9361; // human_runecraft_walkmerge
+  const SUN_CAST_GRAPHIC = 186; // runecrafting, height 92
+  const SUN_CAST_SOUNDS = [2710, 10464];
+  // An area sound at the centre of both altars of the pair, the clicked one first, the tick after
+  // (3128 t3310/t3346/t3381, 1162 t10011/t10041/t10070).
+  const SUN_GRIND_SOUND = 10475;
+  const SUN_GRIND_RANGE = 10;
+  const PUZZLE_REJECT_SOUNDS = [10477, 10476];
+  const PUZZLE_REJECT_HISS = 1384;
+  // Every accepted offering plays 10465; the final one adds 10462 (1162 t10212 and t10300, 3128 t3732).
+  const PUZZLE_ACCEPT_SOUND = 10465;
+  const PUZZLE_FINAL_ACCEPT_SOUND = 10462;
+  const PUZZLE_ACCEPT_SPOTANIM = 3063; // league05_guardian_attack_magic_impactanim_01, delay 30 cycles, height 240
+  const PUZZLE_FAIL_HITS = 5;
+  const DOOR_SCRAPE_SOUND = 10279;
   const METZLI_CHAMBER_TILE = { x: 1311, y: 9497, z: 1 };
   /** 3128: the chamber's floor, the player's tile after the cutscene (3876), Itzla's when the fight starts (4083). */
   const METZLI_CHAMBER = { minX: 1304, maxX: 1318, minY: 9490, maxY: 9504, z: 1 };
@@ -570,6 +705,27 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FINAL_RANUL_VARBIT = 16696; // vmq4_final_chamber_ranul_inspect
   const FINAL_TABLET_VARBIT = 16697; // vmq4_final_chamber_tablet_inspect
   const FINAL_DOOR_VARBIT = 16717; // vmq4_final_chamber_door_inspect
+  // Set as the first Sun Chamber talk's last line shows (1162 tick 9986, 3128 tick 3285).
+  const SUN_INTRO_VARBIT = 16706; // vmq4_itzla_puzzle_initial_chat
+  const BETWEEN_CHAMBERS_TALK = "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers";
+  // Live's last line of that talk (1162 tick 9986, 3128 tick 3285); the Wiki's ends "Let's have a look around...".
+  const SUN_INTRO_LAST_LINE = {
+    type: "line",
+    speaker: "Prince Itzla Arkan",
+    text: "Anyway, there hasn't been any sign of Metzli or Furia, but they must have come this way. I wonder if this room might play a role in finding a way forward...",
+    speaker_ids: [SUN_PUZZLE_ITZLA_ID],
+  };
+  const SUN_INTRO_HEADS = [568, 576, 570, 569]; // chathap2, chatcon2, chathap4, chathap3 (1162 ticks 9982-9986)
+  // The Moon Chamber Itzla (14281) has his own talk at stage 55 (1162 tick 10088: "Ah, the teleporter seems to have
+  // separated us.", chatcon1); the rest of it is the Wiki's (Transcript:The Final Dawn, Moon Chamber).
+  const MOON_CHAMBER_TALK = "crypt-assault-moon-chamber-talking-to-prince-itzla";
+  const MOON_FIRST_LINE = "Ah, the teleporter seems to have separated us.";
+  const MOON_FIRST_HEAD = 575; // chatcon1 (1162 tick 10088)
+  // The last line of the Wiki's first-time branch. No recording reaches it, so when live sets
+  // vmq4_itzla_moon_puzzle_initial_chat is not seen; ours sets it as this line shows, as the Sun Chamber's 16706 is.
+  const MOON_INTRO_LAST_LINE = "Well, I might still be able to be of use from here. These look like pressure plates. I might be able to use them to help you in some way.";
+  const MOON_INTRO_VARBIT = 16713; // vmq4_itzla_moon_puzzle_initial_chat
+  const SERVIUS_DOWNSTAIRS_VARBIT = 16668; // vmq4_servius_palace_vis: 1 shows him on the palace's ground floor (14054)
   const WAVE_ATTRIBUTE = "the-final-dawn:wave";
   const SAFEHOUSE_ATTRIBUTE = "quest.the_final_dawn.safehouse-talked";
   const TEUMO_INTRO_ATTRIBUTE = "quest.the_final_dawn.teumo-intro";
@@ -585,6 +741,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BIT_BLADE_PENDING = 1 << 8;
   const BIT_HOLE_SEEN = 1 << 9;
   const BIT_DOOR = 1 << 10;
+  const BIT_SUN_STATUE_READ = 1 << 11;
+  const BIT_SUN_INTRO = 1 << 12;
+  const BIT_MOON_INTRO = 1 << 13;
   const EXPLORE_BITS = BIT_TABLET_ONE | BIT_TABLET_TWO | BIT_RALOS | BIT_RANUL | BIT_DOOR;
 
   // Condition step ids (page "The Final Dawn").
@@ -608,6 +767,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const COND_LEVER_PULLED = "y941EW";
   const COND_SUN_FIRST = "52ox-c";
   const COND_SUN_PROGRESS = "QX5yBI";
+  // Moon Chamber talk. Ours does not move the Moon Chamber Itzla between plates, so "moved" is read as "kindling
+  // placed", which live only allows once he has been moved past the fires.
+  const COND_MOON_NOT_MOVED = "39eDor";
+  const COND_MOON_FIRST = "CWTpDI";
+  const COND_MOON_SPOKEN = "iGEw8B";
+  const COND_MOON_MOVED_NO_KINDLING = "q0hpP8";
+  const COND_MOON_KINDLING = "bQpHGR";
   const COND_SUN_NO_ESSENCE = "SHgONb";
   const COND_SUN_ESSENCE = "7s3Ci4";
   const COND_SUN_OK = "fdj1r5";
@@ -632,18 +798,20 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_MEETING_ENDS = "EPLBr8";
   const ACTION_SERMON_PRISONER = "wjmcOW";
   const ACTION_SERMON_ENDS = "dt9a48";
+  const ACTION_BACKROOM_STARTS = "pyiN3N";
   const ACTION_BACKROOM_ENDS = "1cZjnd";
   const ACTION_CHEST_CUTSCENE = "eBkDUz";
   const ACTION_CHEST_FIGHT = "6XJh_e";
   const ACTION_SAFEHOUSE_ENTER = "y4Y42F";
   const ACTION_SACK_GIVEN = "pghDpt";
-  const ACTION_JANUS_CAPTURE = "XR0VTA";
   const ACTION_INTERROGATE_ARRIVE = "ZWqy3O";
+  const ACTION_INTERROGATION_ENDS = "UUadRX";
   const ACTION_TRAVEL_CAM_TORUM = "U0zok7";
-  const ACTION_CAM_TORUM_ENDS = "_IdqnD";
   const ACTION_ATTALA_DEPART = "Suwm5i";
   const ACTION_BEER_GIVEN = "FvNbYY";
   const ACTION_PULL_LEVER = "pRXkuK";
+  const ACTION_EAVESDROP_STARTS = "P7wxgd";
+  const ACTION_TEUMO_ARRIVES = "Hrn9xX";
   const ACTION_HIDDEN_ENDS = "oo0Amt";
   const ACTION_REPORT2_DEPART = "AxIldc";
   const ACTION_FRAGMENT_GIVEN = "PEbJCo";
@@ -652,6 +820,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_ATTALA_DEPARTS = "CyoNQR";
   const ACTION_WAVES_ENDS = "QwN4C2";
   const ACTION_DESCEND = "Lv4I-P";
+  /** The house's transcript messages that show an item. Ours: the branch and Alan's bones, which no recording has. */
+  const MESSAGE_ITEMS = new Map([
+    [ACTION_SACK_GIVEN, EMPTY_SACK_ITEM],
+    ["G1-QRD", BRANCH_ITEM],
+    ["eybo3x", MAKESHIFT_BLACKJACK_ITEM],
+    ["7FvRb5", BASEMENT_KEY_ITEM],
+    ["ULlVbf", ALANS_BONES_ITEM],
+  ]);
   const ACTION_DOORS_OPEN = "Harl6K";
   const METZLI_FIGHT_LINE = "Time to finish this.";
   const ACTION_COMPLETE = "P0uE8w";
@@ -664,13 +840,21 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Per-player owner-only quest NPCs. */
   const trackedNpcs = new Map();
   const safehouseDoorNpcs = new WeakMap();
-  const safehouseTrapNpcs = new WeakMap();
   const safehouseTopObjects = new WeakMap();
   const teumoBarrels = new WeakMap();
   const teumoFireplace = new WeakMap();
   const strangeTileArrivals = new WeakMap();
   const moonKindlingPrompt = new WeakMap();
-  const Scenes = createQuestScenes(api, { recoveryAttribute: SERMON_EXIT_ATTRIBUTE });
+  const Scenes = createQuestScenes(api, {
+    recoveryAttribute: SERMON_EXIT_ATTRIBUTE,
+    onEnd: (player, scene, logout) => scene.rules.afterEnd?.(logout),
+  });
+  // Only their own lines lead to the end of the trap, which lets the player go, and of Janus' interrogation, which gives the
+  // camera back: no other click may close one. The talk after the interrogation can be left as any other.
+  holdSceneClicks(api, (player) => {
+    const name = Scenes.get(player)?.name;
+    return JanusTrap.holds(player) || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
+  });
   let quest;
 
   // ==========================================================================
@@ -738,6 +922,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return true;
   }
 
+  function showItem(player, itemId, text, sound) {
+    if (sound) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+  }
+
+  function showStatement(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  }
+
+  /** A gesture, and what comes of it a tick later. Ours: not for a player who is gone or has moved by then. */
+  function gesture(player, animation, ready, action) {
+    const from = player.getLocation().clone();
+    player.performAnimation(new Animation(animation));
+    Scenes.later(player, 1, () => {
+      if (player.isRegistered() && player.getLocation().equals(from) && ready()) action();
+    });
+  }
+
   function questActive(player) {
     return quest.getStage(player) >= STAGE_STARTED && !quest.isComplete(player);
   }
@@ -772,6 +974,37 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const body = equipment.get(Equipment.BODY_SLOT)?.getId?.();
     const legs = equipment.get(Equipment.LEG_SLOT)?.getId?.();
     return body === ItemIdentifiers.EMISSARY_ROBE_TOP && legs === ItemIdentifiers.EMISSARY_ROBE_BOTTOM;
+  }
+
+  const EMISSARY_ROBE_IDS = new Set([
+    ItemIdentifiers.EMISSARY_HOOD,
+    ItemIdentifiers.EMISSARY_ROBE_TOP,
+    ItemIdentifiers.EMISSARY_ROBE_BOTTOM,
+    ItemIdentifiers.EMISSARY_SANDALS,
+  ]);
+
+  function robedInBasement(player) {
+    const location = player.getLocation();
+    const { minX, maxX, minY, maxY, z } = TEMPLE_BASEMENT_ZONE;
+    if (location.getZ() !== z || location.getX() < minX || location.getX() > maxX) return false;
+    return location.getY() >= minY && location.getY() <= maxY && wearingEmissaryRobes(player);
+  }
+
+  /** 1162 ticks 8386-8389: in the temple's basement in robes, every piece of gear put on is refused, a line each. */
+  function keepRobesOn(event) {
+    if (EMISSARY_ROBE_IDS.has(event.item?.getId?.()) || !robedInBasement(event.player)) return;
+    event.allow = false;
+    if (!event.unprompted) event.player.sendMessage(KEEP_ROBES_ON_MESSAGE);
+  }
+
+  /**
+   * The Wiki's Final Dawn guide: "While in the basement you will be unable to unequip your robes." No recording
+   * shows the attempt. Ours: the line, reused from the equip refusal, as the Wiki gives no text.
+   */
+  function keepRobesOnWhenRemoving(event) {
+    if (!EMISSARY_ROBE_IDS.has(event.item?.getId?.()) || !robedInBasement(event.player)) return;
+    event.allow = false;
+    event.player.sendMessage(KEEP_ROBES_ON_MESSAGE);
   }
 
   function play(player, npcId, variant, select, npc = null) {
@@ -867,7 +1100,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (existing?.isRegistered?.() && existing.getId?.() === definition.id) {
       const at = existing.getLocation?.();
-      if (at && (at.getX() !== definition.x || at.getY() !== definition.y || at.getZ() !== definition.z)) {
+      if (at && !definition.patrols && (at.getX() !== definition.x || at.getY() !== definition.y || at.getZ() !== definition.z)) {
         existing.moveTo?.(new Location(definition.x, definition.y, definition.z));
       }
       return existing;
@@ -883,14 +1116,39 @@ module.exports = function registerTheFinalDawnQuest(api) {
     { itemId: KNIFE_ITEM, x: 1646, y: 3095, z: 0 },
   ];
 
-  /** Captured ground loot inside the Janus house; the purse appears upstairs. */
+  /** What ensureSafehouseLoot has put down, by username. */
+  const safehouseLoot = new Map();
+
+  /** The player's own loot that was put down outside `area` (every one without it) goes. */
+  function clearSafehouseLoot(player, area) {
+    const username = player.getUsername();
+    const placed = (safehouseLoot.get(username) ?? []).filter((ground) => !ground.isPendingRemoval());
+    const inside = (ground) => area !== undefined && ground.getPrivateArea() === area;
+    for (const ground of placed) if (!inside(ground)) api.getItemOnGroundManager().deregister(ground);
+    const kept = placed.filter(inside);
+    if (kept.length) safehouseLoot.set(username, kept);
+    else safehouseLoot.delete(username);
+    return kept;
+  }
+
+  /**
+   * Captured ground loot inside the Janus house; the purse appears upstairs. It lies where the player can take it:
+   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open. It is the player's
+   * alone and stays (rsprox 232/3128 t980: 65534 ticks); the street's house has an ordinary knife as well (t941).
+   */
   function ensureSafehouseLoot(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_HOME || stage > STAGE_JANUS) return;
+    if (stage < STAGE_HOME || stage > STAGE_JANUS || !inSafehouseZone(player)) return;
+    if (stage >= STAGE_HOUSE_OPEN && Scenes.get(player)?.name !== "safehouse-door") return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
-    const loot = stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND
+    const placed = clearSafehouseLoot(player, area);
+    safehouseLoot.set(player.getUsername(), placed);
+    // The purse is there again for a player whose blackjack is lost: another needs both parts.
+    const purse = (stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND)
+      || (stage === STAGE_TRAP && !ownsAnywhere(api, player, MAKESHIFT_BLACKJACK_ITEM));
+    const loot = purse
       ? [...SAFEHOUSE_LOOT, { itemId: COIN_PURSE_ITEM, x: 1649, y: 3096, z: 1 }]
       : SAFEHOUSE_LOOT;
     for (const entry of loot) {
@@ -901,23 +1159,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
         (held(player, COIN_PURSE_ITEM) || held(player, EMPTY_COIN_PURSE_ITEM) || held(player, SANDY_COIN_PURSE_ITEM))) continue;
       const tile = new Location(entry.x, entry.y, entry.z);
       if (manager.getGroundItem?.(player.getUsername(), entry.itemId, tile, area)) continue;
-      manager.registerLocation(player, new Item(entry.itemId, 1), tile);
+      const options = { goesGlobal: false, despawnDelay: 65534 };
+      placed.push(Scenes.prop(manager.registerLocation(player, new Item(entry.itemId, 1), tile, area, options)));
     }
+  }
+
+  /** A blackjack or purse destroyed in the house: the purse lies upstairs again at once, not at the next visit. */
+  function replaceDestroyedPurse({ player, itemId }) {
+    if (![MAKESHIFT_BLACKJACK_ITEM, COIN_PURSE_ITEM, EMPTY_COIN_PURSE_ITEM, SANDY_COIN_PURSE_ITEM].includes(itemId)) return;
+    if (inSafehouseZone(player)) ensureSafehouseLoot(player);
   }
 
   /** Owner-only temple patrol from capture 3128; stops at the Enforcer fight. */
   function startTemplePatrol(player, npc) {
     if (patrolStates.has(player)) return;
-    const state = { npc, x: TEMPLE_PATROL_TILE.x, direction: 1, key: {} };
+    const state = { npc, x: npc.getLocation().getX(), direction: 1, wait: 0, key: {} };
     patrolStates.set(player, state);
     const step = () => {
       if (patrolStates.get(player) !== state || npc.isRegistered?.() === false) return;
-      state.x += state.direction;
-      if (state.x > TEMPLE_PATROL_MAX_X || state.x < TEMPLE_PATROL_TILE.x) {
-        state.direction *= -1;
-        state.x += state.direction * 2;
-      }
-      npc.moveTo?.(new Location(state.x, TEMPLE_PATROL_TILE.y, TEMPLE_PATROL_TILE.z));
       const location = player.getLocation();
       const guard = npc.getLocation?.();
       if (
@@ -931,6 +1190,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
         npc.forceChat?.("This area is off limits to you!");
         player.sendMessage("A guard spots you in a restricted area and kicks you out.");
         player.moveTo(new Location(TEMPLE_PATROL_KICK_TILE.x, TEMPLE_PATROL_KICK_TILE.y, TEMPLE_PATROL_KICK_TILE.z));
+        state.wait = TEMPLE_PATROL_SHOUT_WAIT;
+      } else if (state.wait > 0) {
+        state.wait--;
+      } else if (guard && !npc.isNeedsPlacement()) {
+        // Walked, not placed: an NPC placed anew each tick is never sent to the player he throws out.
+        state.x += state.direction;
+        npc.getMovementQueue().addCheckpoint(new Location(state.x, TEMPLE_PATROL_TILE.y, TEMPLE_PATROL_TILE.z));
+        if (state.x >= TEMPLE_PATROL_MAX_X || state.x <= TEMPLE_PATROL_TILE.x) {
+          state.direction = state.x >= TEMPLE_PATROL_MAX_X ? -1 : 1;
+          state.wait = TEMPLE_PATROL_END_WAIT;
+        }
       }
       TaskManager.submit(new CountdownTask(state.key, 1, step));
     };
@@ -954,7 +1224,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       : null);
     const patrolActive = stage >= STAGE_SERMON && stage < STAGE_FIGHT;
     const patrol = syncTracked(player, "temple-patrol", patrolActive
-      ? { id: TEMPLE_PATROL_ID, ...TEMPLE_PATROL_TILE, wanderRadius: 0 }
+      ? { id: TEMPLE_PATROL_ID, ...TEMPLE_PATROL_TILE, wanderRadius: 0, patrols: true }
       : null);
     if (patrolActive && patrol) startTemplePatrol(player, patrol);
     else stopTemplePatrol(player);
@@ -970,9 +1240,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
     syncTracked(player, "janus-captured", stage === STAGE_JANUS && hasBit(player, BIT_JANUS_CAPTURED)
       ? { id: JANUS_UNCONSCIOUS_ID, x: 1647, y: 3093, z: 0, wanderRadius: 0 }
       : null);
-    syncTracked(player, "galna", stage >= STAGE_MARKET && stage < STAGE_NEYPOTZLI
-      ? { id: GALNA_ID, x: TEUMO_HOUSE_TILE.x, y: TEUMO_HOUSE_TILE.y, z: TEUMO_HOUSE_TILE.z, wanderRadius: 0 }
-      : null);
+    const groupAtGate = stage === STAGE_TRAVEL || stage === STAGE_ARRIVED;
+    for (const [key, [id, x, y]] of Object.entries(CAM_TORUM_GROUP)) {
+      syncTracked(player, key, groupAtGate ? { id, x, y, z: 1, face: 1, wanderRadius: 0 } : null);
+    }
+    for (const [key, [id, x, y]] of Object.entries(TEUMO_HOUSE_GROUP)) {
+      // Attala and Servius go down to the basement once it is open; Galna stays.
+      const until = id === GALNA_ID ? STAGE_NEYPOTZLI : STAGE_TEUMO_BASEMENT;
+      syncTracked(player, key, stage >= STAGE_MARKET && stage < until
+        ? { id, x, y, z: TEUMO_HOUSE_Z, wanderRadius: 0 }
+        : null);
+    }
     const inTeumoBasement = stage >= STAGE_TEUMO_BASEMENT && stage < STAGE_NEYPOTZLI;
     syncTracked(player, "attala-basement", inTeumoBasement
       ? { id: ATTALA_BASEMENT_ID, x: 1466, y: 9571, z: 0, wanderRadius: 0 }
@@ -989,9 +1267,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
       syncTracked(player, "chimalli", null);
       syncTracked(player, "lucius", null);
     }
+    for (const [key, [id, x, y]] of Object.entries(CHAMBER_GROUP)) {
+      syncTracked(player, key, stage === STAGE_TWINS && !groupArriving.has(player) ? { id, x, y, z: 0, face: 1, wanderRadius: 0 } : null);
+    }
     // A saved stage-62 fight resumes with the captured Metzli actor; spawnMetzli is idempotent.
     if (stage === STAGE_METZLI) spawnMetzli(player);
-    syncTracked(player, "servius-teklan", stage === STAGE_TWINS || stage === STAGE_ATTALA_DONE || stage === STAGE_CRYPT
+    syncTracked(player, "servius-teklan", stage === STAGE_ATTALA_DONE || stage === STAGE_CRYPT
       ? { id: SERVIUS_CRYPT_ID, x: 1236, y: 3105, z: 0, wanderRadius: 0 }
       : null);
     const itzlaTile = itzlaTileForStage(stage);
@@ -1007,11 +1288,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
       ? { id: MOON_PUZZLE_ITZLA_ID, x: MOON_PUZZLE_ITZLA_TILE.x, y: MOON_PUZZLE_ITZLA_TILE.y, z: MOON_PUZZLE_ITZLA_TILE.z, wanderRadius: 0 }
       : null);
     ensureTeumoBarrels(player);
-    ensureSafehouseLoot(player);
   }
 
   function itzlaTileForStage(stage) {
-    if (stage >= STAGE_ENNIUS && stage <= STAGE_DESCEND) return { x: 1312, y: 9493, z: 1 };
+    if (stage >= STAGE_ENNIUS && stage <= STAGE_ENNIUS_DEAD) return { x: 1312, y: 9493, z: 1 };
+    if (stage === STAGE_DESCEND || stage === STAGE_LOWER_CRYPT) return { x: 1324, y: 9371, z: 0 };
     if (stage === STAGE_CAVERN) return { x: 1327, y: 9446, z: 1 };
     if (stage >= STAGE_PUZZLES_DONE && stage <= STAGE_DOORS) return { x: 1311, y: 9464, z: 1 };
     // 3128 3846: in the confrontation Itzla stands by the doors (14278 at 1312,9490), Metzli on her own tile.
@@ -1028,18 +1309,23 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const sun = Math.max(0, Math.min(3, Number(player.getAttribute(SUN_ATTRIBUTE)) || 0));
     const moon = Math.max(0, Math.min(3, Number(player.getAttribute(MOON_ATTRIBUTE)) || 0));
     const sender = player.getPacketSender();
+    // He leaves the ground floor for good as the meeting upstairs ends (3128 tick 139, 1162 tick 7462).
+    if (stage >= STAGE_TASKED) sender.sendVarbit(SERVIUS_DOWNSTAIRS_VARBIT, 0);
     sender.sendVarbit(BEER_GIVEN_VARBIT, stage >= STAGE_TEUMO_BASEMENT ? 1 : 0);
     // The key actually opening the drawers is only represented by its result:
     // the canvas was taken or has already been used on the painting.
     sender.sendVarbit(TEMPLE_DRAW_UNLOCKED_VARBIT,
       stage >= STAGE_BACKROOM && (held(player, CANVAS_PIECE_ITEM) || stage >= STAGE_SCROLL) ? 1 : 0);
     sender.sendVarbit(SUN_PROGRESS_VARBIT, sun);
-    sender.sendVarbit(SUN_ITZLA_STATE_VARBIT, sun < 3 && ensureSunItzla(player) !== -1 ? 1 : 0);
+    // The first engraving read sets it until the puzzle is solved (3128 t3265 to t3380); a placed Itzla also does.
+    sender.sendVarbit(SUN_ITZLA_STATE_VARBIT, sun < 3 && (hasBit(player, BIT_SUN_STATUE_READ) || ensureSunItzla(player) !== -1) ? 1 : 0);
     sender.sendVarbit(MOON_PROGRESS_VARBIT, moon);
     sender.sendVarbit(FINAL_RALOS_VARBIT, flags & BIT_RALOS ? 1 : 0);
     sender.sendVarbit(FINAL_RANUL_VARBIT, flags & BIT_RANUL ? 1 : 0);
     sender.sendVarbit(FINAL_TABLET_VARBIT, flags & BIT_TABLET_ONE ? 1 : 0);
     sender.sendVarbit(FINAL_DOOR_VARBIT, flags & BIT_DOOR ? 1 : 0);
+    sender.sendVarbit(SUN_INTRO_VARBIT, heardSunIntro(player) ? 1 : 0);
+    sender.sendVarbit(MOON_INTRO_VARBIT, hasBit(player, BIT_MOON_INTRO) ? 1 : 0);
     sender.sendVarbit(LIFT_ACTIVATED_VARBIT, liftActivated(player) ? 1 : 0);
   }
 
@@ -1069,6 +1355,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     quest.setStage(player, stage);
     if (stage === STAGE_CAVERN) ensureSunItzla(player);
     ensureQuestNpcs(player);
+    ensureSafehouseLoot(player);
     syncQuestVarbits(player);
   }
 
@@ -1080,10 +1367,27 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Talk-to handlers
   // ==========================================================================
 
+  /** The meeting with the Queen, from the cutscene's opening on, out of the talk that starts the quest. */
+  function meetingSteps() {
+    const find = (steps) => {
+      const opens = steps.findIndex((step) => step.id === ACTION_MEETING_OPENS);
+      if (opens >= 0) return steps.slice(opens);
+      for (const step of steps) {
+        for (const branch of [step, ...(step.options ?? [])]) {
+          const found = Array.isArray(branch.steps) ? find(branch.steps) : null;
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    return find(loadTranscripts(api)?.[PAGE]?.variants?.["infiltration-ii-talking-to-servius"] ?? []) ?? [];
+  }
+
   function talkServius(event) {
     const npcId = npcIdOf(event);
     if (!SERVIUS_IDS.has(npcId)) return false;
     const { player } = event;
+    if (waitsInTeumoHome(event, SERVIUS_HOUSE_ID) && talkInTeumoHome(player)) return true;
     // Yield only during Twilight's crypt conversation, preserving later quests'
     // post-quest dialogue when the earlier quest is already complete.
     if (npcId === NpcIdentifiers.SERVIUS_TEOKAN_OF_RALOS_2 && twilightOwnsCrypt(player)) return false;
@@ -1092,8 +1396,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (!questActive(player)) {
-      // Cache 14054 transforms to 13694/14377 on varbit 16668; all are the
-      // same palace Servius and must be able to offer the start.
+      // Cache 14054 transforms to 13694 on varbit 16668: the palace Servius, who offers the start.
       if (!SERVIUS_IDS.has(npcId)) return false;
       // The Heart of Darkness owns Servius for its own stage-74 hand-in; only
       // offer the next quest's start once that quest is actually complete.
@@ -1102,15 +1405,28 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     const stage = quest.getStage(player);
-    if (stage === STAGE_STARTED) {
-      play(player, npcId, "infiltration-ii-talking-to-servius-talking-to-servius-again-before-going-to-meet-with-queen-zyanyi");
+    if (stage < STAGE_TASKED) {
+      // The transcript's next step only points back at the meeting, so play the meeting itself in its place.
+      play(player, npcId, "infiltration-ii-talking-to-servius-talking-to-servius-again-before-going-to-meet-with-queen-zyanyi",
+        (steps) => [...steps.filter((step) => step.type !== "jump"), ...meetingSteps()]);
       return true;
     }
     if (stage < STAGE_REPORTED) {
       play(player, npcId, "infiltration-ii-talking-to-servius-talking-to-servius-again-after-meeting-with-queen-zyanyi");
       return true;
     }
-    if (stage >= STAGE_REPORTED && stage <= STAGE_JANUS) {
+    if (stage === STAGE_REPORTED) {
+      // The report is the same talk with either of them.
+      play(player, npcId, "home-invasion-talking-to-queen-zyanyi-or-servius");
+      setStage(player, STAGE_SAFEHOUSE);
+      return true;
+    }
+    if (stage >= STAGE_SAFEHOUSE && stage < STAGE_QUEEN_CAM) {
+      play(player, npcId, "home-invasion-talking-to-queen-zyanyi-or-servius-talking-to-servius-again");
+      return true;
+    }
+    if (event.npc && event.npc === tracked(player, "gate-servius")) return meetAtGate(player);
+    if (stage >= STAGE_QUEEN_CAM && stage < STAGE_CAM_TORUM) {
       play(player, npcId, "home-invasion-interrogating-janus-talking-to-servius-before-leaving-for-cam-torum");
       return true;
     }
@@ -1126,7 +1442,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "dwarven-traitor-talking-to-servius-or-attala-2");
       return true;
     }
-    if (stage === STAGE_TWINS || stage === STAGE_ATTALA_DONE) {
+    if (stage === STAGE_ATTALA_DONE) {
       play(player, npcId, "crypt-assault-talking-to-servius");
       setStage(player, STAGE_CRYPT);
       return true;
@@ -1136,6 +1452,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     return false;
+  }
+
+  /** For a player who made their own way, or whose meeting with Katlo was cut short: it plays from its start. */
+  function meetAtGate(player) {
+    if (![STAGE_TRAVEL, STAGE_ARRIVED].includes(quest.getStage(player))) return false;
+    CamTorumArrival.begin(player);
+    return true;
   }
 
   function talkQueen(event) {
@@ -1160,6 +1483,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "home-invasion-talking-to-queen-zyanyi-or-servius-talking-to-queen-zyanyi-again");
       return true;
     }
+    if (event.npc && event.npc === tracked(player, "gate-queen")) return meetAtGate(player);
     if (stage >= STAGE_QUEEN_CAM && stage < STAGE_CAM_TORUM) {
       play(player, npcId, "home-invasion-interrogating-janus-talking-to-the-queen-again-after-refusing-her-offer-to-travel-to-cam-torum");
       return true;
@@ -1176,16 +1500,22 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     const stage = quest.getStage(player);
-    if (stage === STAGE_CAVERN && inSunRoom(player)) {
-      play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla");
+    // 14281 stands only in the Moon Chamber, and only at stage 55.
+    if (stage === STAGE_CAVERN && npcId === MOON_PUZZLE_ITZLA_ID) {
+      play(player, npcId, MOON_CHAMBER_TALK, moonChamberSteps(player));
       return true;
     }
-    if (stage >= STAGE_ENNIUS && stage <= STAGE_DESCEND) {
+    if (stage === STAGE_CAVERN && inSunRoom(player)) {
+      play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla",
+        heardSunIntro(player) ? undefined : (steps) => [...sunChamberIntro(), ...steps.filter((step) => step.type === "choice")]);
+      return true;
+    }
+    if (stage >= STAGE_ENNIUS && stage <= STAGE_LOWER_CRYPT) {
       play(player, npcId, "crypt-assault-upon-entering-the-southern-area-of-the-tonali-cavern-after-the-cutscene");
       return true;
     }
     if (stage === STAGE_CAVERN || stage === STAGE_PUZZLES_DONE) {
-      play(player, npcId, "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers");
+      play(player, npcId, BETWEEN_CHAMBERS_TALK);
       return true;
     }
     if (stage === STAGE_METZLI_DEAD) {
@@ -1209,10 +1539,51 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return false;
   }
 
+  /**
+   * The first talk in the Sun Chamber (1162 ticks 9982-9987, 3128 ticks 3279-3286, both at stage 55): the Wiki's
+   * between-chambers opening, ending on live's own last line, then straight to the chamber's menu, with the captured
+   * heads. The talks after it are the Wiki's chamber talk: "I think we're making progress, [player name]." once an
+   * altar is imbued (1162 ticks 10020 and 10045, 3128 ticks 3324 and 3360), else "This room is fascinating...",
+   * which neither recording shows.
+   */
+  function sunChamberIntro() {
+    const opening = loadTranscripts(api)[PAGE].variants[BETWEEN_CHAMBERS_TALK].slice(0, 3);
+    return [...opening, SUN_INTRO_LAST_LINE].map((step, index) => ({ ...step, expression: SUN_INTRO_HEADS[index] }));
+  }
+
+  /**
+   * The opening was heard: its last line has shown, or an altar is imbued. An imbue needs Itzla on the other altar,
+   * which only the talk's menu asks for, so a save part way through the chamber had that talk already.
+   */
+  function heardSunIntro(player) {
+    return hasBit(player, BIT_SUN_INTRO) || (Number(player.getAttribute(SUN_ATTRIBUTE)) || 0) > 0;
+  }
+
+  /**
+   * The Moon Chamber talk with its first-time or spoken-before lines picked as it starts. The Wiki has them as sibling
+   * conditions that each jump on to the shared tail, and the runtime judges the next sibling after a jump: the
+   * first-time branch's last line sets the bit, so judged then, the spoken-before lines would follow it in one talk.
+   */
+  function moonChamberSteps(player) {
+    const first = !hasBit(player, BIT_MOON_INTRO);
+    const pick = (steps) => steps.flatMap((step) => {
+      if (step.type !== "condition") return [step];
+      if (step.id === COND_MOON_FIRST || step.id === COND_MOON_SPOKEN) {
+        return (step.id === COND_MOON_FIRST) === first ? step.steps.filter((inner) => inner.type !== "jump") : [];
+      }
+      return [{ ...step, steps: pick(step.steps ?? []) }];
+    });
+    return pick;
+  }
+
+  /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
+  const groupArriving = new WeakSet();
+
   function talkAttala(event) {
     const npcId = npcIdOf(event);
     if (!ATTALA_IDS.has(npcId)) return false;
     const { player } = event;
+    if (waitsInTeumoHome(event, ATTALA_HOUSE_ID) && talkInTeumoHome(player)) return true;
     if (quest.isComplete(player)) {
       const talked = player.getAttribute(POST_ATTALA_ATTRIBUTE) === true;
       play(player, npcId, talked
@@ -1238,12 +1609,25 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "dwarven-traitor-talking-to-servius-or-attala-2");
       return true;
     }
+    // The chamber's own (a click on 14340 arrives as the form the player sees, 14339): Cam Torum's keeps her usual talk.
+    if (stage === STAGE_TWINS && (npcId === ATTALA_CHAMBER_ID || npcId === NpcIdentifiers.ATTALA_4)) {
+      // Talked to again she starts at "There you are" (1162 tick 9441), without the line about her arrival.
+      play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli",
+        (steps) => steps.filter((step) => step.id !== ACTION_TWINS_DEFEATED));
+      return true;
+    }
     return false;
   }
 
   function talkGalna(event) {
-    if (npcIdOf(event) !== GALNA_ID) return false;
-    const { player } = event;
+    return npcIdOf(event) === GALNA_ID && talkInTeumoHome(event.player);
+  }
+
+  /** The event names the shape shown (14377, 14339); who stands in the house is told by the NPC itself. */
+  const waitsInTeumoHome = (event, id) => event.npc?.getId?.() === id;
+
+  /** The three of them talk as one: whoever is spoken to first, the arrival plays and moves the quest on. */
+  function talkInTeumoHome(player) {
     if (quest.getStage(player) === STAGE_MARKET) {
       play(player, GALNA_ID, "dwarven-traitor-entering-teumo-s-home");
       setStage(player, STAGE_TEUMO);
@@ -1338,10 +1722,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Owner-only open-door state at the captured west tile; global map door stays untouched. */
   function ensureSafehouseDoorState(player) {
     const stage = quest.getStage(player);
-    const doorOpen = stage >= STAGE_HOUSE_OPEN && (stage < STAGE_TRAP || stage === STAGE_JANUS);
+    const doorOpen = stage >= STAGE_HOUSE_OPEN && stage <= STAGE_TRAVEL; // the trapdoor behind it is used until the trip
     if (!doorOpen || !inSafehouseZone(player)) return;
     const current = Scenes.get(player);
-    if (current?.name === "safehouse-door") return;
+    if (current?.name === "safehouse-door" || current?.name === "safehouse-trap") return;
     const scene = Scenes.open(player, "safehouse-door", [
       [SAFEHOUSE_ZONE.minX, SAFEHOUSE_ZONE.maxX, SAFEHOUSE_ZONE.minY, SAFEHOUSE_ZONE.maxY, 0],
       [SAFEHOUSE_ZONE.minX, SAFEHOUSE_ZONE.maxX, SAFEHOUSE_ZONE.minY, SAFEHOUSE_ZONE.maxY, 1],
@@ -1363,6 +1747,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (npc) { scene.area.enter(npc); attached.push(npc); }
     }
     safehouseDoorNpcs.set(player, attached);
+    ensureSafehouseLoot(player);
   }
 
   /** Where a Strange Tile takes the player at this stage, or null. */
@@ -1389,7 +1774,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     // Two ticks after stepping on, if still there: over to the partner tile with the tile's spotanim and sound.
     Scenes.later(player, STRANGE_TILE_DELAY, () => {
       const at = player.getLocation();
-      if (!player.isRegistered() || `${at.getX()},${at.getY()},${at.getZ()}` !== key) return;
+      if (!player.isRegistered() || died(player) || `${at.getX()},${at.getY()},${at.getZ()}` !== key) return;
       const [x, y, z] = destination;
       strangeTileArrivals.set(player, `${x},${y},${z}`);
       player.getMovementQueue().reset();
@@ -1409,35 +1794,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleSafehouseZoneEnter({ player }) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_HOUSE_OPEN || (stage >= STAGE_TRAP && stage !== STAGE_JANUS)) return;
+    ensureSafehouseLoot(player);
+    // Open while the trap is still to be sprung too: a player who left has to get back to Vibia, and to the plant.
+    if (stage < STAGE_HOUSE_OPEN || stage > STAGE_TRAVEL) return;
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
     ensureSafehouseTopObjects(player);
   }
 
-  function openSafehouseScene(player) {
-    if (Scenes.get(player)?.name === "safehouse-trap") return;
-    clearSafehouseTopObjects(player);
-    if (Scenes.get(player)) Scenes.end(player, false);
-    const scene = Scenes.open(player, "safehouse-trap", [[1643, 1652, 3091, 3106, 0]], { beforeEnd: (owner, ending) => {
-      for (const npc of safehouseTrapNpcs.get(owner) ?? []) ending.area?.leave(npc, false);
-      safehouseTrapNpcs.delete(owner);
-    } });
-    Scenes.controls(player, true, true);
-    Scenes.fade(player, true);
-    // The capture's trap instance contains Vibia and the dog as well as Janus.
-    // Re-enter the tracked NPCs after the door scene detached them.
-    const attached = [];
-    for (const key of ["vibia-house", "guard-dog"]) {
-      const npc = tracked(player, key);
-      if (npc) { scene.area.enter(npc); attached.push(npc); }
-    }
-    safehouseTrapNpcs.set(player, attached);
-    Scenes.later(scene, 2, () => {
-      Scenes.actor(scene, 14241, [1648, 3104, 0], [1648, 3093]);
-      Scenes.camera(player, [1648, 3104, 500], [1648, 3103, 499]);
-      Scenes.fade(player, false);
-    });
+  function trapReady(player) {
+    return quest.getStage(player) === STAGE_TRAP && inSafehouseZone(player)
+      && hasBit(player, BIT_SACK_GIVEN) && held(player, MAKESHIFT_BLACKJACK_ITEM);
+  }
+
+  /** Janus is down: the blackjack goes as the stage comes (3128 tick 1143, 1162 tick 8744). */
+  function catchJanus(player) {
+    player.getInventory().deleteNumber(MAKESHIFT_BLACKJACK_ITEM, 1);
+    setBit(player, BIT_JANUS_CAPTURED);
+    setStage(player, STAGE_JANUS);
   }
 
   const TRAP_CONDITION_STEPS = new Set([COND_HAS_EMPTY_SACK, COND_HAS_BRANCH, COND_HAS_BLACKJACK]);
@@ -1510,6 +1884,45 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return scene;
   }
 
+  /** Players whose cutscene has made way for the waiting people. */
+  const heardInterrogation = new WeakSet();
+
+  /** The cutscene's copies make way for the people who wait with the player, who may now leave as from any place. */
+  function placeWaitingCast(scene) {
+    for (const npc of [...scene.actors]) Scenes.removeActor(scene, npc);
+    for (const [id, x, y, faceX, faceY] of INTERROGATION_WAITING_CAST) Scenes.actor(scene, id, [x, y, 0], [faceX, faceY]);
+    scene.rules = { canTeleport: () => null };
+    heardInterrogation.add(scene.owner);
+  }
+
+  /** The cutscene ends (3128 ticks 1196-1202): out, the waiting cast the camera and the controls back two ticks later, in, the talk goes on. */
+  function endInterrogationCutscene(player, resume) {
+    const scene = Scenes.get(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 2, () => {
+      placeWaitingCast(scene);
+      player.getPacketSender().sendCameraReset();
+      Scenes.controls(player, false);
+    });
+    Scenes.later(scene, 4, () => Scenes.fade(player, false));
+    Scenes.later(scene, 6, resume);
+  }
+
+  /** A player who left the basement without the Queen's trip finds them still waiting there. */
+  function handleInterrogationZoneEnter({ player }) {
+    if (![STAGE_QUEEN_CAM, STAGE_TRAVEL].includes(quest.getStage(player)) || Scenes.get(player)) return;
+    placeWaitingCast(Scenes.open(player, "janus-interrogation", INTERROGATION_BOUNDS));
+  }
+
+  /**
+   * Out of the basement before the offer's menu: who heard the interrogation finds the group at Cam Torum's gate, and
+   * for anyone else the trapdoor leads to it again.
+   */
+  function leaveInterrogation(player) {
+    const heard = heardInterrogation.delete(player);
+    if (quest.getStage(player) === STAGE_QUEEN_CAM) setStage(player, heard ? STAGE_TRAVEL : STAGE_BASEMENT_KEY);
+  }
+
   /** The part of the captured transcript after ZWqy3O, so login resumes at the Queen scene. */
   function interrogationContinuationSteps() {
     const steps = loadTranscripts(api)?.[PAGE]?.variants?.["home-invasion-interrogating-janus"];
@@ -1519,13 +1932,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function restoreInterrogationControls(player) {
-    if (quest.getStage(player) !== STAGE_QUEEN_CAM) return;
+    if (![STAGE_QUEEN_CAM, STAGE_TRAVEL].includes(quest.getStage(player))) return;
     if (Scenes.get(player)?.name !== "janus-interrogation") return;
     Scenes.controls(player, false);
   }
 
-  function resumeInterrogation(player) {
-    openInterrogationScene(player, false);
+  function resumeInterrogation(player, movePlayer = false) {
+    openInterrogationScene(player, movePlayer);
     const continuation = interrogationContinuationSteps();
     if (continuation.length) {
       play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus", () => continuation);
@@ -1552,7 +1965,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage >= STAGE_TRAP && stage < STAGE_JANUS) {
-      openSafehouseScene(player);
+      const blackjack = held(player, MAKESHIFT_BLACKJACK_ITEM);
+      const newSack = !hasBit(player, BIT_SACK_GIVEN) && held(player, EMPTY_SACK_ITEM);
+      if (!blackjack && !newSack && !held(player, BRANCH_ITEM)) {
+        // Nothing to show: Vibia's request to keep searching instead of "Reckon we can use this?".
+        play(player, npcId, "home-invasion-in-janus-safehouse-talking-to-vibia-again");
+        return true;
+      }
       play(player, npcId, "home-invasion-talking-to-captain-vibia-2", selectTrapSteps(player, npcId),
         tracked(player, "vibia-house"));
       return true;
@@ -1622,10 +2041,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function searchJanus(event) {
     if (npcIdOf(event) !== JANUS_UNCONSCIOUS_ID) return false;
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_JANUS || !hasBit(player, BIT_JANUS_CAPTURED)) return false;
-    play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
-    setStage(player, STAGE_BASEMENT_KEY);
-    whenIdle(player, () => restoreInterrogationControls(player));
+    const ready = () => quest.getStage(player) === STAGE_JANUS && hasBit(player, BIT_JANUS_CAPTURED);
+    if (!ready()) return false;
+    // 3128 ticks 1151-1152, 1162 ticks 8751-8752.
+    gesture(player, JANUS_SEARCH_ANIM, ready, () => {
+      play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
+      setStage(player, STAGE_BASEMENT_KEY);
+      whenIdle(player, () => restoreInterrogationControls(player));
+    });
     return true;
   }
 
@@ -1680,17 +2103,21 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (GUARD_DOG_IDS.has(npcId)) {
       const stage = quest.getStage(player);
       if (stage < STAGE_REPORTED || stage > STAGE_JANUS) return;
-      if (itemId !== BONES_ITEM && itemId !== COOKED_MEAT_ITEM && itemId !== ALANS_BONES_ITEM && !RAW_MEAT_IDS.has(itemId)) {
+      if (![BONES_ITEM, BIG_BONES_ITEM, COOKED_MEAT_ITEM, ALANS_BONES_ITEM].includes(itemId) && !RAW_MEAT_IDS.has(itemId)) {
         return;
       }
-      event.handled = true;
       if (hasBit(player, BIT_DOG_CALMED)) return;
+      event.handled = true;
       player.getInventory().deleteNumber(itemId, 1);
       setBit(player, BIT_DOG_CALMED);
       if (stage >= STAGE_HOME) setStage(player, STAGE_DOG);
-      play(player, GUARD_DOG_ID, itemId === ALANS_BONES_ITEM
-        ? "home-invasion-giving-the-dog-bones-giving-the-dog-alan-s-bones"
-        : "home-invasion-giving-the-dog-bones");
+      if (itemId === ALANS_BONES_ITEM) {
+        play(player, GUARD_DOG_ID, "home-invasion-giving-the-dog-bones-giving-the-dog-alan-s-bones");
+        return;
+      }
+      // Live's words for bones (1162 tick 8568) and big bones (3128 tick 989), not the Wiki's. Ours: the same for meat.
+      const treat = ItemDefinition.forId(itemId).getName().toLowerCase();
+      showItem(player, itemId, `The dog takes the ${treat}. He quickly calms down and gives your hand a little lick.`);
       return;
     }
     if (npcId === GALNA_ID && itemId === BEER_ITEM && quest.getStage(player) === STAGE_TEUMO) {
@@ -1712,15 +2139,27 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(EMPTY_COIN_PURSE_ITEM, 1);
       player.getInventory().adds(SANDY_COIN_PURSE_ITEM, 1);
       if (stage === STAGE_PURSE_OPEN) setStage(player, STAGE_PURSE_SAND);
-      player.sendMessage("You fill the coin purse with sand from the plant pot.");
+      showItem(player, SANDY_COIN_PURSE_ITEM, "You fill the coin purse with sand from the plant pot.", PURSE_FILL_SOUND);
       return;
     }
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
       event.handled = true;
-      if (quest.getStage(player) !== STAGE_PURSE_SAND || held(player, BRANCH_ITEM)) return;
+      // A lost branch can be cut again (Wiki, Branch (The Final Dawn): "You can obtain another from Janus' house") until the
+      // blackjack is made. Wiki: the cut, the refusal and the second try are all item boxes with the branch.
+      const stage = quest.getStage(player);
+      if (stage < STAGE_PURSE_SAND || stage > STAGE_TRAP) return;
+      const box = (text, sound) => showItem(player, BRANCH_ITEM, text, sound);
+      if ([BRANCH_ITEM, MAKESHIFT_BLACKJACK_ITEM].some((id) => ownsAnywhere(api, player, id))) {
+        box("You've already cut a dead branch from the plant.");
+        return;
+      }
+      if (freeSlots(player) < 1) {
+        box("You go to cut a dead branch from the plant, but realise you don't have room to hold it.");
+        return;
+      }
       player.getInventory().adds(BRANCH_ITEM, 1);
-      setStage(player, STAGE_TRAP);
-      player.sendMessage("You cut a dead branch from the plant.");
+      if (stage === STAGE_PURSE_SAND) setStage(player, STAGE_TRAP);
+      box("You cut a dead branch from the plant.", BRANCH_CUT_SOUND);
       return;
     }
     if (itemId === CANVAS_PIECE_ITEM && TEMPLE_PAINTING_OBJECTS.has(objectId)) {
@@ -1757,7 +2196,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(BRANCH_ITEM, 1);
       player.getInventory().deleteNumber(SANDY_COIN_PURSE_ITEM, 1);
       player.getInventory().adds(MAKESHIFT_BLACKJACK_ITEM, 1);
-      player.sendMessage("You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.");
+      showItem(player, MAKESHIFT_BLACKJACK_ITEM,
+        "You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.", BLACKJACK_BIND_SOUND);
       return;
     }
     if (pair.has(KNIFE_BLADE_ITEM) && pair.has(ANCIENT_ROOTS_ITEM)) {
@@ -1783,14 +2223,29 @@ module.exports = function registerTheFinalDawnQuest(api) {
     fletchAncientRoots(event.player);
   }
 
+  /** The scroll's Read opens Janus's letter (note 291) and, at stage 9, reports (1162 tick 8375). */
   function readEmissaryScroll(event) {
     const { player, itemId, option } = event;
     if (itemId !== EMISSARY_SCROLL_ITEM || (option !== undefined && option !== "Read")) return;
     if (!held(player, EMISSARY_SCROLL_ITEM)) return;
     event.handled = true;
+    Letters.openJanusLetter(player);
     if (quest.getStage(player) !== STAGE_ENFORCER) return;
     setStage(player, STAGE_REPORTED);
-    player.sendMessage("You read the emissary scroll.");
+  }
+
+  /** The tablet's Read opens Maria's letter (stoneplaque 748) and finishes the exploration (1162 tick 10603). */
+  function readMokhaiotlTablet({ player, itemId, option }) {
+    if (itemId !== STONE_TABLET_ITEM || (option !== undefined && option !== "Read")) return false;
+    if (!held(player, STONE_TABLET_ITEM)) return false;
+    Letters.openMariaTablet(player);
+    if (quest.getStage(player) === STAGE_EXPLORE) {
+      setBit(player, BIT_TABLET_ONE);
+      setBit(player, BIT_TABLET_TWO);
+      syncQuestVarbits(player);
+      checkRuinsExplored(player);
+    }
+    return true;
   }
 
   const POTATOES_PER_SACK = 3;
@@ -1817,11 +2272,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const { player, itemId } = event;
     if (itemId !== SANDY_COIN_PURSE_ITEM && itemId !== COIN_PURSE_ITEM) return;
     event.handled = true;
+    if (!held(player, itemId)) return;
     player.getInventory().deleteNumber(itemId, 1);
     player.getInventory().adds(EMPTY_COIN_PURSE_ITEM, 1);
-    if (itemId === COIN_PURSE_ITEM) player.sendMessage("You open the coin purse and find a few coins inside.");
-    else player.sendMessage("You empty the sand from the coin purse.");
-    if (quest.getStage(player) === STAGE_UPSTAIRS) {
+    const first = quest.getStage(player) === STAGE_UPSTAIRS; // opening the purse is what ends this stage
+    if (itemId === SANDY_COIN_PURSE_ITEM) showItem(player, EMPTY_COIN_PURSE_ITEM, "You empty the sand from the coin purse."); // the Wiki's box
+    else if (first) {
+      giveReward(player, COINS_ITEM, PURSE_COINS); // ours: with no room they fall at the player's feet
+      showItem(player, COINS_PICTURE, "You open the coin purse and find a few coins inside.", PURSE_OPEN_SOUND);
+    } else showItem(player, EMPTY_COIN_PURSE_ITEM, "You open the coin purse, but there is nothing inside."); // ours: a purse taken again for a lost one
+    if (first) {
       setStage(player, STAGE_PURSE_OPEN);
       ensureSafehouseTopObjects(player);
     }
@@ -1866,12 +2326,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   /**
-   * Claim the generic Ladders climb for the temple stairs: the map's two staircases do not pair (the
+   * Claim the generic Ladders climb for the safe house's basement and the temple stairs: the temple's two staircases do not pair (the
    * basement is not 6400 tiles north), and the first way down is behind the passphrase.
    */
   function claimTempleStairs(request) {
     if (!request || request.handled || !request.player) return;
     const { player, objectId } = request;
+    if (objectId === SAFEHOUSE_BASEMENT_STAIRS_OBJECT) {
+      request.handled = true;
+      climbSafehouse(player, "ladders:climbUp", SAFEHOUSE_TRAPDOOR_TILE);
+      return;
+    }
     if (objectId === TEMPLE_BASEMENT_STAIRS_OBJECT) {
       request.handled = true;
       climbTempleStairs(player, "ladders:climbUp", TEMPLE_STAIRS_TOP_TILE);
@@ -1883,6 +2348,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     request.handled = true;
     if (stage === STAGE_SERMON) askPassphrase(player, EMISSARY_TEMPLE_ID);
     else climbTempleStairs(player, "ladders:climbDown", TEMPLE_BASEMENT_ENTRY_TILE);
+  }
+
+  /** Between the safe house and its basement. The place left behind ends, so that the other can open its own. */
+  function climbSafehouse(player, event, { x, y, z }) {
+    api.emitCustomEvent(event, {
+      player, destination: new Location(x, y, z), animate: false, onArrival: () => Scenes.end(player, false),
+    });
   }
 
   function climbTempleStairs(player, event, { x, y, z }) {
@@ -1962,6 +2434,252 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function closeSermon(player) {
     Scenes.end(player, false);
     Scenes.restoreTabs(player);
+  }
+
+  /** Recorded arc-and-rotate camera moves, in scene tiles. */
+  function arcBeat(player, scene, arc) {
+    const sender = player.getPacketSender();
+    const tile = (x, y) => Scenes.tileFor(scene, [x, y, 0]);
+    const centre = tile(arc.centre[0], arc.centre[1]), to = tile(arc.to[0], arc.to[1]), look = tile(arc.look[0], arc.look[1]);
+    sender.sendCameraMoveArc(centre.getX(), centre.getY(), to.getX(), to.getY(), arc.height, arc.cycles, "ease_in_out_sine", true);
+    sender.sendCameraRotateToCoordinate(look.getX(), look.getY(), arc.lookHeight, arc.cycles, "ease_in_out_sine");
+  }
+
+  /** A timed move-to with easing, as the captures send it. */
+  function timedCamera(player, scene, move) {
+    const sender = player.getPacketSender();
+    const dest = Scenes.tileFor(scene, [move.to[0], move.to[1], 0]);
+    const look = Scenes.tileFor(scene, [move.look[0], move.look[1], 0]);
+    const motion = { cycles: move.cycles, easing: "ease_in_out_sine", ignoreTerrain: true };
+    sender.sendCameraMoveTo(dest.getX(), dest.getY(), move.height, motion);
+    sender.sendCameraLookAt(look.getX(), look.getY(), move.lookHeight, motion);
+  }
+
+  /** Recorded puzzle feedback: a 2-5 shake on each axis, then the camera back. */
+  function shakeCamera(player, resetTicks = 1, amounts = null) {
+    const sender = player.getPacketSender();
+    for (const axis of [0, 1, 2]) CameraShake.send(sender, "atmospheric", axis, amounts?.[axis] ?? 2 + Math.floor(Math.random() * 4));
+    Scenes.later(player, resetTicks, () => {
+      if (player.isRegistered?.() !== false) sender.sendCameraReset();
+    });
+  }
+
+  function hurtPlayer(player, damage) {
+    const queue = player.getCombat?.()?.getHitQueue?.();
+    if (queue) queue.addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+  }
+
+  // The backroom cutscene, a copy of the temple as the sermon is: the player at its door, Metzli and Furia
+  // whole in the south room (3128 tick 467), then the recorded arc moves on the player's lines as the scene
+  // plays. The doors open through it (sound 62) and their closed shapes and clipping go for this owner only.
+  const BACKROOM_INSTANCE = { sourceChunk: [208, 1210] };
+
+  function swapTempleDoor(player, scene, closedId, closedTile, closedRotation, openTile, openRotation) {
+    const closed = new GameObject(closedId, Scenes.tileFor(scene, [closedTile[0], closedTile[1], 0]), 0, closedRotation, scene.area);
+    ObjectManager.deregister(closed, false);
+    RegionManager.removeObjectClipping(closed);
+    player.getPacketSender().sendObjectRemoval(closed);
+    Scenes.loc(scene, { id: 56540, x: openTile[0], y: openTile[1], z: 0, type: 0, face: openRotation });
+    player.getPacketSender().sendSound(62, 1, 0);
+  }
+
+  /**
+   * A scene's lines belong to it: moved out of its copy (a teleport, a forced move), the player loses the rest of them,
+   * so the line that ends it can't give its stage outside it. Moved out while the screen is going black, the fade-in
+   * in the scene's own tasks never runs, so the black overlay is taken down here.
+   */
+  function sceneRules(player, owner) {
+    return {
+      afterEnd: (logout) => {
+        if (logout || owner.scene?.done) return;
+        dropSceneLines(player);
+        Scenes.closeFade(player);
+      },
+    };
+  }
+
+  function dropSceneLines(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Stage 5's opening camera (3128 tick 468); the walk into the north room rides the first line's continue. */
+  function openBackroom(player, resume) {
+    if (!Scenes.get(player) && quest.getStage(player) !== STAGE_BASEMENT) { resume(); return; }
+    if (Scenes.get(player)?.name !== BACKROOM_SCENE) {
+      const owner = {};
+      const opened = owner.scene = Scenes.open(player, BACKROOM_SCENE, BACKROOM_BOUNDS, sceneRules(player, owner), {
+        instance: BACKROOM_INSTANCE, at: BACKROOM_START, exit: BACKROOM_START,
+      });
+      Scenes.controls(player, true, true);
+      Scenes.hideTabs(player);
+      opened.metzli = Scenes.actor(opened, BACKROOM_METZLI_ID, [1711, 9700, 0], [1711, 9707]);
+      opened.furia = Scenes.actor(opened, BACKROOM_FURIA_ID, [1711, 9699, 0], [1711, 9706]);
+      Scenes.camera(player, ...BACKROOM_INTRO_CAMERA);
+      swapTempleDoor(player, opened, TEMPLE_ENTRY_OBJECT, [1706, 9706], 2, [1707, 9706], 3);
+      Scenes.later(opened, 3, () => { // the long pull-back to the door's own frame (3128 tick 471)
+        if (Scenes.get(player) !== opened) return;
+        player.getMovementQueue().setBlockMovement(false);
+        Scenes.walk(player, [1710, 9706, 0]);
+        Scenes.later(opened, 2, () => player.getMovementQueue().setBlockMovement(true));
+      });
+      whenIdle(player, () => {
+        if (Scenes.get(player) === opened && quest.getStage(player) === STAGE_BASEMENT) {
+          opened.done = true;
+          Scenes.end(player, false);
+          Scenes.restoreTabs(player);
+          Scenes.closeFade(player);
+        }
+      });
+      // The first line lands as the walk east finishes (3128 tick 476).
+      Scenes.later(opened, 6, () => { if (Scenes.get(player) === opened) resume(); });
+      return;
+    }
+    resume();
+  }
+
+  /** The backroom's own lines: the first arc with the walk north, the second as Metzli and Furia enter. */
+  function handleBackroomLine(event) {
+    const { player, text } = event;
+    const scene = Scenes.get(player);
+    if (scene?.name !== BACKROOM_SCENE) return;
+    if (text === "There must be something useful here...") {
+      event.after = () => {
+        if (Scenes.get(player) !== scene) return;
+        arcBeat(player, scene, BACKROOM_ARC_ONE);
+        swapTempleDoor(player, scene, 56539, [1711, 9711], 1, [1711, 9712], 2);
+        Scenes.walk(player, [1712, 9714, 0]);
+      };
+      return;
+    }
+    if (text === "Uh oh...") {
+      event.pauseTicks = BACKROOM_HIDE_PAUSE;
+      event.after = () => {
+        if (Scenes.get(player) !== scene) return;
+        arcBeat(player, scene, BACKROOM_ARC_TWO);
+        swapTempleDoor(player, scene, 56539, [1711, 9702], 3, [1711, 9701], 0);
+        Scenes.walk(scene.metzli, [1711, 9707, 0]);
+        Scenes.walk(scene.furia, [1711, 9706, 0]);
+      };
+    }
+  }
+
+  /** Stage 6 as the screen goes black (3128 tick 516); the player re-enters from the north room (1712,9713). */
+  function endBackroom(player, resume) {
+    const scene = Scenes.get(player);
+    if (scene?.name !== BACKROOM_SCENE || quest.getStage(player) !== STAGE_BASEMENT) {
+      dropSceneLines(player);
+      return;
+    }
+    Scenes.walk(scene.metzli, [1708, 9707, 0]);
+    Scenes.walk(scene.furia, [1708, 9706, 0]);
+    Scenes.later(scene, 3, () => {
+      if (Scenes.get(player) !== scene || quest.getStage(player) !== STAGE_BASEMENT) return;
+      setStage(player, STAGE_BACKROOM);
+      Scenes.fade(player, true);
+    });
+    Scenes.later(scene, 5, () => {
+      if (Scenes.get(player) !== scene) return;
+      Scenes.place(player, [BACKROOM_END_TILE.x, BACKROOM_END_TILE.y, BACKROOM_END_TILE.z]);
+      scene.done = true;
+      endBackroomScene(player, scene);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+      Scenes.later(player, 4, () => { Scenes.closeFade(player); resume(); });
+    });
+  }
+
+  function endBackroomScene(player, scene) {
+    if (Scenes.get(player) !== scene) return;
+    Scenes.end(player, false);
+    Scenes.restoreTabs(player);
+  }
+
+  // The Teumo eavesdrop cutscene in a copy of the basement (3128 ticks 1520-1579, 1162 ticks 9055-9105): the player through the hole,
+  // Furia and Ennius waiting whole, the timed camera pull on to the servant's arrival.
+  const EAVESDROP_INSTANCE = { sourceChunk: [178, 1189] };
+
+  function openEavesdrop(player, resume) {
+    if (quest.getStage(player) < STAGE_LEVER || quest.getStage(player) > STAGE_EAVESDROP) { resume(); return; }
+    const existing = Scenes.get(player);
+    if (existing?.name === EAVESDROP_SCENE) { resume(); return; }
+    const owner = {};
+    const scene = owner.scene = Scenes.open(player, EAVESDROP_SCENE, [[1460, 1495, 9540, 9575, 0]], sceneRules(player, owner), {
+      instance: EAVESDROP_INSTANCE, at: EAVESDROP_START, exit: [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z],
+    });
+    Scenes.controls(player, true, true);
+    Scenes.hideTabs(player);
+    Scenes.actor(scene, EAVESDROP_FURIA[0], [EAVESDROP_FURIA[1], EAVESDROP_FURIA[2], 0], [1487, 9551]);
+    Scenes.actor(scene, EAVESDROP_ENNIUS[0], [EAVESDROP_ENNIUS[1], EAVESDROP_ENNIUS[2], 0], [1488, 9551]);
+    Scenes.camera(player, ...EAVESDROP_CAMERA);
+    Scenes.later(scene, 4, () => Scenes.fade(player, false));
+    Scenes.later(scene, 6, () => {
+      if (Scenes.get(player) === scene) timedCamera(player, scene, EAVESDROP_TIMED_MOVE);
+    });
+    Scenes.later(scene, 10, () => {
+      if (Scenes.get(player) !== scene) return;
+      Scenes.closeFade(player);
+      Scenes.later(player, 1, () => { if (Scenes.get(player) === scene) resume(); });
+    });
+    whenIdle(player, () => {
+      if (Scenes.get(player) === scene && !hasBit(player, BIT_HOLE_SEEN)) {
+        scene.done = true;
+        Scenes.place(player, [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z]);
+        Scenes.end(player, false);
+        Scenes.restoreTabs(player);
+        Scenes.closeFade(player);
+      }
+    });
+  }
+
+  function teumoArrives(player, resume) {
+    const scene = Scenes.get(player);
+    if (scene?.name === EAVESDROP_SCENE && !scene.teumo) {
+      scene.teumo = Scenes.actor(scene, EAVESDROP_TEUMO[0], [EAVESDROP_TEUMO[1], EAVESDROP_TEUMO[2], 0], [1487, 9549]);
+    }
+    resume();
+  }
+
+  /** Stage 35 as the screen goes black (3128 tick 1579); back to the basement tile beside Servius. */
+  function endEavesdrop(player, resume) {
+    const scene = Scenes.get(player);
+    const stage = quest.getStage(player);
+    if (scene?.name !== EAVESDROP_SCENE || stage < STAGE_LEVER || stage > STAGE_EAVESDROP) {
+      dropSceneLines(player);
+      return;
+    }
+    setBit(player, BIT_HOLE_SEEN);
+    setStage(player, STAGE_EAVESDROP);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 3, () => {
+      if (Scenes.get(player) !== scene) return;
+      Scenes.place(player, [TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z]);
+      scene.done = true;
+      Scenes.end(player, false);
+      Scenes.restoreTabs(player);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+      Scenes.later(player, 4, () => { Scenes.closeFade(player); resume(); });
+    });
+  }
+
+  /** The descent (3128 ticks 3105-3157): out of the assault copy to the cavern's landing, Itzla behind fighting. */
+  function descend(player) {
+    Scenes.fade(player, true);
+    setStage(player, STAGE_DESCEND);
+    Scenes.later(player, 2, () => {
+      if (player.isRegistered?.() === false) return;
+      if (Scenes.get(player)?.name === "crypt-assault") Scenes.end(player, false);
+      player.moveTo(new Location(DESCENT_LANDING_TILE.x, DESCENT_LANDING_TILE.y, DESCENT_LANDING_TILE.z));
+      setStage(player, STAGE_LOWER_CRYPT);
+      tracked(player, "itzla")?.forceChat?.(DESCENT_NAGUA_LINE);
+      Scenes.fade(player, false);
+      Scenes.later(player, 2, () => Scenes.closeFade(player));
+    });
+  }
+
+  /** In the corridor south of the lift the chambers open up (3128 tick 3252). */
+  function handleCavernArrival({ player }) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_DESCEND && stage < STAGE_CAVERN) setStage(player, STAGE_CAVERN);
   }
 
   function bringOutPrisoner(player, resume) {
@@ -2044,20 +2762,62 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Object interactions
   // ==========================================================================
 
+  /**
+   * The house's front doors, on the street, are locked (rsprox 243/923118 ticks 2110-2161 the left leaf, 243/975121
+   * ticks 1037-1175 the right): the lock's sound and a message box together, on every Open. Both players had not started
+   * the quest. Ours: the same answer at every stage and from inside. No recording has a player open them; they open only
+   * for Janus as he comes home (JanusTrap.TheFinalDawn.js).
+   */
+  function rattleFrontDoors(player) {
+    player.getPacketSender().sendSoundEffect(LOCKED_SOUND, 1, 0);
+    showStatement(player, FRONT_DOORS_LOCKED);
+  }
+
   function handleObject(event) {
     const { player, objectId } = event;
     const stage = quest.getStage(player);
 
     if (objectId === SAFEHOUSE_WINDOW_OBJECT) {
-      if (stage !== STAGE_VIBIA && stage !== STAGE_WINDOW) return;
+      if (stage < STAGE_VIBIA || stage > STAGE_TRAVEL) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
-        setStage(player, STAGE_WINDOW);
-        player.sendMessage("You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        // 3128 ticks 973-974, 1162 ticks 8551-8552.
+        player.getPacketSender().sendSoundEffect(WINDOW_FORCE_SOUND, 1, 10);
+        gesture(player, WINDOW_FORCE_ANIM, () => quest.getStage(player) === STAGE_VIBIA, () => {
+          setStage(player, STAGE_WINDOW);
+          showStatement(player, "You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        });
       } else {
-        setStage(player, STAGE_HOME);
+        // The window is the only way in from the street, so it stays one for a player who left the house.
+        if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
+      return;
+    }
+
+    const inspection = SAFEHOUSE_INSPECTIONS.get(objectId);
+    if (inspection) {
+      event.handled = true;
+      showStatement(player, inspection);
+      return;
+    }
+
+    if (SAFEHOUSE_FRONT_DOORS.has(objectId)) {
+      event.handled = true;
+      rattleFrontDoors(player);
+      return;
+    }
+
+    if (objectId === SAFEHOUSE_TRAPDOOR_OBJECT) {
+      if (stage < STAGE_BASEMENT_KEY || stage > STAGE_TRAVEL) return;
+      event.handled = true;
+      if (stage === STAGE_BASEMENT_KEY) {
+        // Janus was searched, but the talk was cut short before it reached the basement.
+        setStage(player, STAGE_QUEEN_CAM);
+        resumeInterrogation(player, true);
+        return;
+      }
+      climbSafehouse(player, "ladders:climbDown", SAFEHOUSE_BASEMENT_TILE);
       return;
     }
 
@@ -2135,18 +2895,34 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
 
     if (TEMPLE_PAINTING_OBJECTS.has(objectId)) {
-      // The canvas opened the passage; walking through it again re-enters.
-      if (stage < STAGE_SCROLL || stage >= STAGE_ENFORCER) return;
+      const at = player.getLocation();
+      if (at.getX() > TEMPLE_PAINTING_TILE.x + 1 && at.getZ() === 0) {
+        event.handled = true;
+        player.moveTo(new Location(TEMPLE_PAINTING_TILE.x, TEMPLE_PAINTING_TILE.y, TEMPLE_PAINTING_TILE.z));
+        return;
+      }
+      // The canvas opened the passage; walking through it again re-enters, once he is dead only for a scroll left behind.
+      const scrollLeft = stage === STAGE_ENFORCER && !held(player, EMISSARY_SCROLL_ITEM);
+      if (stage < STAGE_SCROLL || (stage >= STAGE_ENFORCER && !scrollLeft)) return;
       event.handled = true;
       player.moveTo(new Location(TEMPLE_HIDDEN_ROOM_TILE.x, TEMPLE_HIDDEN_ROOM_TILE.y, TEMPLE_HIDDEN_ROOM_TILE.z));
       return;
     }
 
     if (TEMPLE_ENTRY_OBJECTS.has(objectId)) {
+      // Once seen inside, the entry lets through both ways (capture 3128 tick 471 has it stand open): a player who
+      // died to the Enforcer or left has to get back to the chest.
+      if (objectId === TEMPLE_ENTRY_OBJECT && stage >= STAGE_BACKROOM) {
+        event.handled = true;
+        const entering = player.getLocation().getX() <= TEMPLE_ENTRY_TILE.x;
+        if (entering) leaveLostFight(player);
+        player.moveTo(new Location(TEMPLE_ENTRY_TILE.x + (entering ? 1 : 0), TEMPLE_ENTRY_TILE.y, TEMPLE_ENTRY_TILE.z));
+        return;
+      }
       if (stage !== STAGE_BASEMENT) return;
       event.handled = true;
-      play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-entering-the-backroom");
-      player.moveTo(new Location(1712, 9703, 0));
+      // The cutscene puts the player at the door itself (openBackroom).
+      if (Scenes.get(player)?.name !== BACKROOM_SCENE) play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-entering-the-backroom");
       return;
     }
 
@@ -2233,16 +3009,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (objectId === SUN_STATUE_OBJECT) {
       event.handled = true;
       if (stage < STAGE_CAVERN) return;
-      const progress = Number(player.getAttribute(SUN_ATTRIBUTE)) || 0;
-      const [playerAltar, itzlaAltar] = sunPair(player, progress);
-      player.sendMessage("Light reflects off the statue, revealing some words engraved upon it: [Old Ones text]");
-      const words = [playerAltar + 1, itzlaAltar + 1].map((number) => SUN_WORDS[number] ?? SUN_ALTAR_NAMES[number - 1]);
-      player.sendMessage(`The engraving reads: ${words.join(" ")}.`);
-      player.sendMessage(`The engraving points to the ${SUN_ALTAR_NAMES[playerAltar]} and ${SUN_ALTAR_NAMES[itzlaAltar]} altars.`);
-      if (Number(player.getAttribute(SUN_ITZLA_ATTRIBUTE)) !== itzlaAltar) {
-        player.sendMessage(`Itzla needs to stand at the ${SUN_ALTAR_NAMES[itzlaAltar]} altar.`);
-      }
-      play(player, ITZLA_QUEST_ID, "crypt-assault-sun-chamber-inspecting-the-sun-statue");
+      const [playerAltar, itzlaAltar] = sunPair(player, Number(player.getAttribute(SUN_ATTRIBUTE)) || 0);
+      // The engraving as recorded (1162 tick 9968, 3128 tick 3265): Itzla's word, the player's, then -makti, in
+      // the chat and then a message box.
+      const engraving = `${SUN_WORDS[itzlaAltar + 1]} : ${SUN_WORDS[playerAltar + 1]}-makti`;
+      setBit(player, BIT_SUN_STATUE_READ);
+      syncQuestVarbits(player);
+      player.sendMessage(`Statue engraving: <col=3366ff>${engraving}`);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,
+        `Light reflects off the statue, revealing some words engraved upon it:<br><col=0000b2>${engraving}`)));
       return;
     }
 
@@ -2294,15 +3069,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (objectId === RUINS_SKELETON_OBJECT) {
       event.handled = true;
       if (stage !== STAGE_EXPLORE) return;
-      if (!give(player, STONE_TABLET_ITEM, "You search the skeleton and find a tablet, but you don't have enough room to take it.")) return;
-      player.sendMessage("You search the skeleton and find a tablet.");
-      setBit(player, BIT_TABLET_ONE);
-      setBit(player, BIT_TABLET_TWO);
-      syncQuestVarbits(player);
-      for (const axis of [0, 1]) CameraShake.send(player.getPacketSender(), "atmospheric", axis, 4);
-      CameraShake.send(player.getPacketSender(), "atmospheric", 2, 2);
-      Scenes.later(player, 2, () => player.getPacketSender().sendCameraReset());
-      checkRuinsExplored(player);
+      if (!held(player, STONE_TABLET_ITEM) && !give(player, STONE_TABLET_ITEM, "You search the skeleton and find a tablet, but you don't have enough room to take it.")) return;
+      // 1162 t10600: an object box with the tablet.
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ItemStatementDialogue(0, STONE_TABLET_ITEM, "You search the skeleton and find a tablet.")));
       return;
     }
 
@@ -2311,7 +3081,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage !== STAGE_EXPLORE) return;
       setBit(player, BIT_DOOR);
       syncQuestVarbits(player);
+      player.getPacketSender().sendSound(DOOR_SCRAPE_SOUND, 1, 0);
       player.sendMessage("You go to return to the chamber where you found Metzli, but hear a horrifying screeching sound coming from within. You decide it's probably best to remain here.");
+      shakeCamera(player, 5, [4, 4, 2]);
       checkRuinsExplored(player);
       return;
     }
@@ -2356,7 +3128,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage >= STAGE_DESCEND) return;
       event.handled = true;
       if (stage === STAGE_CRYPT) {
-        cameraBeat(player, [1307, 9358, 470], [1313, 9354, 469], 90);
+        cameraBeat(player, [1305, 9357, 500], [1316, 9352, 499], 90);
         fadePulse(player);
         player.moveTo(new Location(1331, 9353, 2));
         openCryptScene(player);
@@ -2366,13 +3138,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
         spawnCultistWave(player);
         return;
       }
-      if (stage === STAGE_WAVES) spawnCultistWave(player);
-      if (stage === STAGE_ENNIUS) {
-        // A death or a logout during the fight leaves no Ennius: going back in starts it again.
+      // Left in the middle of it (a death, a teleport): going back in takes the assault up again.
+      if (stage > STAGE_CRYPT) {
         fadePulse(player);
-        openCryptScene(player);
-        syncTracked(player, "ennius-boss", null);
-        spawnEnnius(player);
+        player.moveTo(new Location(1331, 9353, 2));
+        resumeAssault(player);
       }
     }
   }
@@ -2498,26 +3268,53 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     const need = moonNeed(player, progress);
     player.getInventory().deleteNumber(ROOT_KINDLING_ITEM, amount);
+    const sender = player.getPacketSender();
     if (amount !== need) {
+      // Recorded rejection (1162 ticks 10154-10156): rockfall, the hiss, a shake, and 5 damage.
       player.sendMessage("<col=ff3045>The statue rejects the kindling and incinerates it.");
+      player.performGraphic(api.core.Graphic.delayed(60, 30));
+      for (const sound of PUZZLE_REJECT_SOUNDS) sender.sendSound(sound, 1, 0);
+      sender.sendSound(PUZZLE_REJECT_HISS, 1, 45);
+      shakeCamera(player);
+      hurtPlayer(player, PUZZLE_FAIL_HITS);
       return;
     }
     const next = progress + 1;
     player.setAttribute(MOON_ATTRIBUTE, next);
     syncQuestVarbits(player);
+    player.performGraphic(api.core.Graphic.delayed(PUZZLE_ACCEPT_SPOTANIM, 30, 240));
+    sender.sendSound(PUZZLE_ACCEPT_SOUND, 1, 0);
     if (next >= 3) {
+      sender.sendSound(PUZZLE_FINAL_ACCEPT_SOUND, 1, 0);
       player.sendMessage("<col=a53fff>The statue lights up with energy as it accepts your offering of kindling.");
       if ((Number(player.getAttribute(SUN_ATTRIBUTE)) || 0) >= 3) {
         setStage(player, STAGE_PUZZLES_DONE);
         player.sendMessage("<col=229628>The ruins shake as you activate the final statue.");
+        shakeCamera(player, 3);
+        const itzla = tracked(player, "itzla-moon");
+        if (itzla) Scenes.later(player, 2, () => itzla.forceChat?.(`Nice work, ${player.getUsername()}! I think you did it!`));
       }
       return;
     }
     player.sendMessage("<col=a53fff>The statue seems to glow as it accepts your offering of kindling.");
-    if (progress === 0) player.sendMessage("Whatever you're doing seems to be working. Keep at it!");
+    if (progress === 0) {
+      const itzla = tracked(player, "itzla-moon");
+      if (itzla) Scenes.later(player, 2, () => itzla.forceChat?.("Whatever you're doing seems to be working. Keep at it!"));
+    }
   }
 
-  /** Three successful imbues require the player and Itzla at the engraved altars. */
+  /** The runecraft cast both put on (1162 tick 10010): anim and spotanim on the player, and on Itzla too. */
+  function castSunImbue(player) {
+    const cast = (mobile) => {
+      mobile.performAnimation?.(new Animation(SUN_CAST_ANIM));
+      mobile.performGraphic?.(api.core.Graphic.atHeight(SUN_CAST_GRAPHIC, 92));
+    };
+    cast(player);
+    const itzla = tracked(player, "itzla-sun");
+    if (itzla) cast(itzla);
+  }
+
+  /** Three successful imbues require the two engraved altars held by the player and Itzla, either way round. */
   function imbueSunAltar(player, location) {
     if (quest.getStage(player) < STAGE_CAVERN) return;
     const progress = Number(player.getAttribute(SUN_ATTRIBUTE)) || 0;
@@ -2532,23 +3329,39 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const [playerAltar, itzlaAltar] = sunPair(player, progress);
     const clicked = sunAltarIndex(location);
     const itzla = ensureSunItzla(player);
-    if (clicked !== playerAltar || itzla !== itzlaAltar) {
+    const held_pair = (clicked === playerAltar && itzla === itzlaAltar) || (clicked === itzlaAltar && itzla === playerAltar);
+    if (!held_pair) {
       player.sendMessage("You imbue the altar, but it doesn't seem to work.");
+      hurtPlayer(player, PUZZLE_FAIL_HITS);
       return;
     }
     player.getInventory().deleteNumber(KUHU_ESSENCE_ITEM, 1);
+    castSunImbue(player);
+    const sender = player.getPacketSender();
+    for (const sound of SUN_CAST_SOUNDS) sender.sendSound(sound, 1, 0);
+    for (const index of [clicked, itzla]) {
+      const [x, y] = SUN_ALTAR_LOCS[index];
+      Scenes.later(player, 1, () => player.getPacketSender().sendAreaSound(SUN_GRIND_SOUND, x + 1, y + 1,
+        player.getLocation().getZ(), 1, 0, SUN_GRIND_RANGE));
+    }
+    shakeCamera(player);
     const next = progress + 1;
     player.setAttribute(SUN_ATTRIBUTE, next);
     if (next >= 3) {
       syncQuestVarbits(player);
-      player.sendMessage("You imbue the altar and the central statue lights up with energy.");
+      player.sendMessage("<col=ff8e32>You imbue the altar and the central statue lights up with energy.");
+      const itzlaSun = tracked(player, "itzla-sun");
+      if (itzlaSun) Scenes.later(player, 2, () => itzlaSun.forceChat?.(`I think that's it! Nice one, ${player.getUsername()}!`));
       if ((Number(player.getAttribute(MOON_ATTRIBUTE)) || 0) >= 3) setStage(player, STAGE_PUZZLES_DONE);
       return;
     }
     player.setAttribute(SUN_ITZLA_ATTRIBUTE, -1);
     syncQuestVarbits(player);
-    player.sendMessage("You imbue the altar, and hear a grinding sound coming from the central statue.");
-    if (progress === 0) player.sendMessage("That seemed to do the trick! Keep it up.");
+    player.sendMessage("<col=229628>You imbue the altar and hear a grinding sound coming from the central statue.");
+    if (progress === 0) {
+      const itzlaSun = tracked(player, "itzla-sun");
+      if (itzlaSun) Scenes.later(player, 2, () => itzlaSun.forceChat?.("That seemed to do the trick! Keep it up."));
+    }
   }
 
   function neypotzliCheckpoint(player) {
@@ -2614,9 +3427,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (!player || !source) return;
     const at = (x, y, z) => source.x === x && source.y === y && source.z === z;
     const stage = quest.getStage(player);
-    if (objectId === STREAMBOUND_ENTRY_OBJECT && stage === STAGE_NEYPOTZLI
-      && at(1458, 9650, 1) && request.destination?.x === 1481 && request.destination?.y === 9669
-      && request.destination?.z === 0) {
+    // Any way into the Streambound (map square 23, 151): two entrances, the Earthbound's cave and two tunnels.
+    if (stage === STAGE_NEYPOTZLI && request.destination?.x >> 6 === 23 && request.destination?.y >> 6 === 151) {
       setStage(player, STAGE_LOCATE);
       return;
     }
@@ -2632,10 +3444,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function handleGlowingSymbol(event) {
-    if (event.objectId !== GLOWING_SYMBOL_OBJECT) return;
     const { player } = event;
     const stage = quest.getStage(player);
     const tile = plainTile(event.location);
+    if (event.objectId === CHAMBER_EXIT_OBJECT) {
+      if (!tile || tile.x !== 1362 || tile.y !== 9521 || stage === STAGE_TWINS_FIGHT) return;
+      event.handled = true;
+      fadedStep(player, () => died(player) || player.moveTo(new Location(SYMBOL_OUTSIDE_TILE.x, SYMBOL_OUTSIDE_TILE.y, SYMBOL_OUTSIDE_TILE.z)), 2);
+      return;
+    }
+    if (event.objectId !== GLOWING_SYMBOL_OBJECT) return;
     if (!tile || tile.x !== 1375 || tile.y !== 9537) return;
     event.handled = true;
     if (stage === STAGE_SYMBOL) {
@@ -2646,15 +3464,20 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (stage === STAGE_TWINS_FIGHT) {
       fadedStep(player, () => enterTwinsArena(player), 2);
     }
+    // Attala still waits inside for a player who left before her talk was over.
+    if (stage === STAGE_TWINS) {
+      fadedStep(player, () => player.moveTo(new Location(CHAMBER_TALK_TILE.x, CHAMBER_TALK_TILE.y, CHAMBER_TALK_TILE.z)), 2);
+    }
   }
 
   function handleDoorToggle(request) {
     if (!request?.player) return;
     const { player, objectId } = request;
     if (TEMPLE_ENTRY_OBJECTS.has(objectId)) {
-      if (quest.getStage(player) === STAGE_BASEMENT) {
-        play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-entering-the-backroom");
-      }
+      if (quest.getStage(player) !== STAGE_BASEMENT) return;
+      // The cutscene takes the player through the door (3128 ticks 465-471), so the click does not open it.
+      request.handled = true;
+      if (Scenes.get(player)?.name !== BACKROOM_SCENE) play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-entering-the-backroom");
       return;
     }
     if (!CRYPT_DOOR_OBJECTS.has(objectId)) return;
@@ -2669,12 +3492,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
   }
 
+  /** Runs once the last of the five ruin inspections lands: the tablet's Read, the door, or either memorial. */
   function finishExploration(player) {
     if (quest.getStage(player) !== STAGE_EXPLORE) return;
     setStage(player, STAGE_EXPLORE_DONE);
-    const sender = player.getPacketSender();
-    sender.sendCameraMoveTo(1318, 9524, 455, { rate: 232, rate2: 100 });
-    sender.sendCameraLookAt(1302, 9526, 454, { rate: 232, rate2: 100 });
     play(player, ITZLA_QUEST_ID, "crypt-assault-upon-fully-exploring-the-area");
   }
 
@@ -2696,26 +3517,66 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return npc;
   }
 
+  const CRYPT_HALL = [1300, 1343, 9340, 9385, 2];
+
   function openCryptScene(player) {
     if (Scenes.get(player)) return;
-    const scene = Scenes.open(player, "crypt-assault", [[1300, 1343, 9340, 9385, 2]]);
+    const scene = Scenes.open(player, "crypt-assault", [CRYPT_HALL]);
     for (const [id, x, y, face] of CRYPT_SCENE_LOCS) Scenes.loc(scene, { id, x, y, z: 2, face });
+  }
+
+  /**
+   * The assault from where the quest stands, for a player in the hall (back through the entrance, or logged in there): the
+   * wave they were on, the fight with Ennius, or the talk after either, which leads on. Ours: no recording leaves it.
+   */
+  function resumeAssault(player) {
+    const stage = quest.getStage(player);
+    openCryptScene(player);
+    if (stage === STAGE_WAVES) {
+      // By name, over every NPC: one left from before a login has the earlier Player for its owner.
+      const username = player.getUsername?.();
+      removeCultists(api.getWorld()?.getNpcs?.(), (owner) => owner === player || (username && owner?.getUsername?.() === username));
+      spawnCultistWave(player);
+    } else if (stage === STAGE_WAVES_END) {
+      play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
+    } else if (stage === STAGE_ENNIUS) {
+      syncTracked(player, "ennius-boss", null);
+      spawnEnnius(player);
+    } else if (stage === STAGE_ENNIUS_DEAD) {
+      play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
+    }
+  }
+
+  function inCryptHall(player) {
+    const at = player.getLocation();
+    const [minX, maxX, minY, maxY, z] = CRYPT_HALL;
+    return at.getZ() === z && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+  }
+
+  /** The cultists among `npcs` whose owner is the player's: one left over would keep their wave from coming again. */
+  function removeCultists(npcs, owns) {
+    for (const npc of [...(npcs ?? [])]) {
+      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
+    }
   }
 
   const WAVE_COMPOSITION = [
     [4, 0], [3, 0], [2, 1], [2, 2], [3, 2], [2, 2],
   ];
 
+  // rsprox 1162 (9590-9660) and 3128 (2273-2447): the first wave stands in the hall, the later ones come in by its
+  // south way, wherever the player is.
+  const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
+  const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
+
   function spawnCultistWave(player) {
     if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
     const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
-    const tile = player.getLocation();
-    for (let i = 0; i < melee; i++) {
-      spawnSceneNpc(player, { id: CULTIST_MELEE_ID, x: tile.getX() + 1 + (i % 2), y: tile.getY() + Math.floor(i / 2), z: tile.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
-    }
-    for (let i = 0; i < ranged; i++) {
-      spawnSceneNpc(player, { id: CULTIST_RANGED_ID, x: tile.getX() - 1 - (i % 2), y: tile.getY() + Math.floor(i / 2), z: tile.getZ(), wanderRadius: 2, owner: player, ownerOnly: true });
+    const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
+    for (let i = 0; i < melee + ranged; i++) {
+      const [x, y] = tiles[i % tiles.length];
+      spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
   }
 
@@ -2730,6 +3591,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
     player.moveTo(new Location(TWINS_ARENA_LANDING.x, TWINS_ARENA_LANDING.y, TWINS_ARENA_LANDING.z));
     spawnTwins(player);
     Scenes.controls(player, false);
+  }
+
+  /**
+   * The fight was left (a death, a logout) and the Enforcer is gone: back to the stage before it. At the fight's own stage
+   * the painting has no option in the cache (56525), so nobody could get back to the chest that starts it again.
+   */
+  function leaveLostFight(player) {
+    if (quest.getStage(player) !== STAGE_FIGHT || tracked(player, "enforcer")?.isRegistered?.()) return;
+    syncTracked(player, "enforcer", null);
+    setStage(player, STAGE_SCROLL);
   }
 
   function spawnEnforcer(player) {
@@ -2757,9 +3628,25 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [26209, 1335, 9359], [26209, 1336, 9359], // invisible_type8_blocking
   ];
 
+  /** 1162 ticks 9834-9865: once he has fallen the fires are out, and the player walks north over 1336,9358 and 1336,9359. */
+  function openEnniusArena(player) {
+    const scene = Scenes.get(player);
+    if (!scene) return;
+    const closing = new Set(ENNIUS_ARENA_LOCS.map(([id]) => id));
+    for (const object of scene.locs.filter((loc) => closing.has(loc.getId()))) {
+      scene.locs.splice(scene.locs.indexOf(object), 1);
+      api.core.ObjectManager.deregister(object, true);
+    }
+  }
+
   function spawnEnnius(player) {
     if (tracked(player, "ennius-boss")) return;
-    cameraBeat(player, [1327, 9349, 420], [1336, 9359, 419], 80);
+    cameraBeat(player, [1327, 9349, 420], [1336, 9359, 419], 29);
+    // The timed pull on, a tick after the shot (1162 ticks 9762-9763, reset at 9791).
+    Scenes.later(player, 1, () => {
+      if (player.isRegistered?.() === false || quest.getStage(player) !== STAGE_ENNIUS) return;
+      player.getPacketSender().sendCameraMoveTo(1336, 9348, 420, { cycles: 210, easing: "ease_in_out_sine", ignoreTerrain: true });
+    });
     const scene = Scenes.get(player);
     if (scene) for (const [id, x, y] of ENNIUS_ARENA_LOCS) Scenes.loc(scene, { id, x, y, z: ENNIUS_BOSS_TILE.z });
     player.moveTo(new Location(ENNIUS_PLAYER_TILE.x, ENNIUS_PLAYER_TILE.y, ENNIUS_PLAYER_TILE.z));
@@ -2842,8 +3729,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage !== STAGE_FIGHT) return;
       syncTracked(player, "enforcer", null);
       setStage(player, STAGE_ENFORCER);
-      give(player, EMISSARY_SCROLL_ITEM, "You pick up the emissary scroll.");
-      player.sendMessage("You pick up the emissary scroll.");
+      // With no room it stays behind: the chest gives it at this stage.
+      if (give(player, EMISSARY_SCROLL_ITEM)) player.sendMessage("You pick up the emissary scroll.");
       // The fight happens in the walled-off room; leave it with the scroll.
       player.moveTo(new Location(TEMPLE_CORRIDOR_TILE.x, TEMPLE_CORRIDOR_TILE.y, TEMPLE_CORRIDOR_TILE.z));
       return;
@@ -2865,6 +3752,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (npcId === ENNIUS_BOSS_ID) {
       if (stage !== STAGE_ENNIUS) return;
       syncTracked(player, "ennius-boss", null);
+      openEnniusArena(player);
       setStage(player, STAGE_ENNIUS_DEAD);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
       return;
@@ -2876,7 +3764,25 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (npcId === CHIMALLI_ID || npcId === LUCIUS_ID) {
       if (stage !== STAGE_TWINS_FIGHT) return;
       if (ownedNpcAlive(player, new Set([CHIMALLI_ID, LUCIUS_ID]))) return;
-      play(player, ATTALA_TALK_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli");
+      // 3128 ticks 2051-2055, 1162 ticks 9434-9438: the box opens as the screen goes dark, the group and the player have
+      // their places three ticks later, and a tick after that the screen clears and the box can be continued.
+      // The stage is set at once, so nobody has to fight again after a logout in the dark.
+      groupArriving.add(player);
+      setStage(player, STAGE_TWINS);
+      const fell = player.getHitpoints() <= 0;
+      fadedStep(player, () => {
+        groupArriving.delete(player);
+        ensureQuestNpcs(player);
+        // Nobody who fell with the last of the pair, or got out in the dark, is fetched back.
+        const at = player.getLocation();
+        if (fell || player.getHitpoints() <= 0) return;
+        if (Math.abs(at.getX() - 1363) > 20 || Math.abs(at.getY() - 9515) > 20) {
+          player.getPacketSender().sendInterfaceRemoval();
+          return;
+        }
+        player.moveTo(new Location(CHAMBER_TALK_TILE.x, CHAMBER_TALK_TILE.y, CHAMBER_TALK_TILE.z));
+      }, 3);
+      if (!fell) play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli");
     }
   }
 
@@ -2887,15 +3793,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Captured stage changes that ride on the final archive dialogue lines. */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
-    if (player && quest.getStage(player) === STAGE_TRAP && VIBIA_IDS.has(npcId) && event.step?.speaker === "Guard Dog"
-      && event.pages?.some(page => page.page === PAGE && page.variants?.includes("home-invasion-talking-to-captain-vibia-2"))
-      && Scenes.get(player)?.name === "safehouse-trap") {
-      const actor = tracked(player, "guard-dog");
-      event.actors = actor ? [actor] : [];
-    }
     if (player && isEmissaryTempleNpc(npcId)) {
       handlePassphraseLine(event);
       handleSermonLine(event);
+      handleBackroomLine(event);
+    }
+    // The offer's menu opens at stage 26 (3128 tick 1223).
+    if (player && quest.getStage(player) === STAGE_QUEEN_CAM && TRAVEL_OFFER.test(String(text ?? ""))) {
+      event.after = () => setStage(player, STAGE_TRAVEL);
     }
     // The cutscene's last line ("Time to finish this.") starts the fight.
     if (player && text === METZLI_FIGHT_LINE && quest.getStage(player) === STAGE_METZLI) {
@@ -2903,6 +3808,26 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
+    // The line event fires as the chain is built, every line of the opening at once; `before` runs as this one shows.
+    if (line === SUN_INTRO_LAST_LINE.text && quest.getStage(player) === STAGE_CAVERN) {
+      const prior = event.before;
+      event.before = () => {
+        prior?.();
+        setBit(player, BIT_SUN_INTRO);
+        player.getPacketSender().sendVarbit(SUN_INTRO_VARBIT, 1);
+      };
+    }
+    if (npcId === MOON_PUZZLE_ITZLA_ID && quest.getStage(player) === STAGE_CAVERN) {
+      if (line === MOON_FIRST_LINE) event.expression = MOON_FIRST_HEAD;
+      if (line === MOON_INTRO_LAST_LINE) {
+        const prior = event.before;
+        event.before = () => {
+          prior?.();
+          setBit(player, BIT_MOON_INTRO);
+          player.getPacketSender().sendVarbit(MOON_INTRO_VARBIT, 1);
+        };
+      }
+    }
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
       setStage(player, STAGE_ARCHIVE);
     }
@@ -3002,6 +3927,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
       const moon = Number(player.getAttribute(MOON_ATTRIBUTE)) || 0;
       if (stepId === COND_SUN_FIRST) return sun === 0;
       if (stepId === COND_SUN_PROGRESS) return sun > 0;
+      if (stepId === COND_MOON_NOT_MOVED) return moon === 0;
+      // The talk itself takes these from moonChamberSteps as it starts; the answers agree with that pick.
+      if (stepId === COND_MOON_FIRST) return !hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_SPOKEN) return hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_MOVED_NO_KINDLING) return false;
+      if (stepId === COND_MOON_KINDLING) return moon > 0;
       if (stepId === COND_SUN_NO_ESSENCE) return !held(player, KUHU_ESSENCE_ITEM);
       if (stepId === COND_SUN_ESSENCE) return held(player, KUHU_ESSENCE_ITEM);
       if (stepId === COND_SUN_OK) return true;
@@ -3034,6 +3965,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (MESSAGE_ITEMS.has(stepId)) event.box = { items: [MESSAGE_ITEMS.get(stepId)] };
     switch (stepId) {
       case ACTION_MEETING_OPENS:
         if (!SERVIUS_IDS.has(npcId)) return;
@@ -3059,11 +3991,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         // The fight starts after "Death." (3128 tick 647-649), not while he is still talking.
         if (stepId === ACTION_CHEST_FIGHT) spawnEnforcer(player);
         return;
+      case ACTION_BACKROOM_STARTS:
+        if (!isEmissaryTempleNpc(npcId) || quest.getStage(player) !== STAGE_BASEMENT) return;
+        event.wait = (resume) => openBackroom(player, resume);
+        return;
       case ACTION_BACKROOM_ENDS:
         if (!isEmissaryTempleNpc(npcId) || quest.getStage(player) !== STAGE_BASEMENT) return;
-        cameraBeat(player, [1705, 9706, 1000], [1707, 9706, 680], 40);
-        fadePulse(player);
-        setStage(player, STAGE_BACKROOM);
+        event.wait = (resume) => endBackroom(player, resume);
         return;
       case ACTION_SAFEHOUSE_ENTER:
         if (!VIBIA_IDS.has(npcId)) return;
@@ -3074,33 +4008,22 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (held(player, EMPTY_SACK_ITEM)) player.getInventory().deleteNumber(EMPTY_SACK_ITEM, 1);
         setBit(player, BIT_SACK_GIVEN);
         return;
-      case ACTION_JANUS_CAPTURE:
-        if (!VIBIA_IDS.has(npcId)) return;
-        Scenes.end(player, false);
-        cameraBeat(player, [1652, 3093, 330], [1651, 3093, 329], 30);
-        setBit(player, BIT_JANUS_CAPTURED);
-        setStage(player, STAGE_JANUS);
-        // Capture 3128 returns from the trap instance to the house with the door open.
-        ensureSafehouseDoorState(player);
-        return;
       case ACTION_INTERROGATE_ARRIVE:
         if (npcId !== JANUS_UNCONSCIOUS_ID) return;
         openInterrogationScene(player, true);
         setStage(player, STAGE_QUEEN_CAM);
         return;
+      case ACTION_INTERROGATION_ENDS:
+        if (npcId !== JANUS_UNCONSCIOUS_ID || Scenes.get(player)?.name !== "janus-interrogation") return;
+        event.wait = (resume) => endInterrogationCutscene(player, resume);
+        return;
       case ACTION_TRAVEL_CAM_TORUM:
         if (npcId !== JANUS_UNCONSCIOUS_ID && !QUEEN_IDS.has(npcId)) return;
         Scenes.end(player, false);
         setStage(player, STAGE_TRAVEL);
-        setStage(player, STAGE_ARRIVED);
-        player.moveTo(new Location(CAM_TORUM_TILE.x, CAM_TORUM_TILE.y, CAM_TORUM_TILE.z));
-        // The consent transcript's terminal close would wipe a scene played inline.
-        whenIdle(player, () => play(player, KATLO_TALK_ID, "dwarven-traitor"));
-        return;
-      case ACTION_CAM_TORUM_ENDS:
-        if (npcId !== KATLO_TALK_ID) return;
-        setStage(player, STAGE_CAM_TORUM);
-        player.moveTo(new Location(CAM_TORUM_MARKET_TILE.x, CAM_TORUM_MARKET_TILE.y, CAM_TORUM_MARKET_TILE.z));
+        event.handled = true;
+        event.end = true;
+        CamTorumArrival.begin(player);
         return;
       case ACTION_ATTALA_DEPART:
         if (!ATTALA_IDS.has(npcId)) return;
@@ -3115,13 +4038,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
         setBit(player, BIT_LEVER);
         setStage(player, STAGE_LEVER);
         return;
+      case ACTION_EAVESDROP_STARTS:
+        if (!ATTALA_IDS.has(npcId) || quest.getStage(player) < STAGE_LEVER || quest.getStage(player) > STAGE_EAVESDROP) return;
+        event.wait = (resume) => openEavesdrop(player, resume);
+        return;
+      case ACTION_TEUMO_ARRIVES:
+        if (!ATTALA_IDS.has(npcId) || Scenes.get(player)?.name !== EAVESDROP_SCENE) return;
+        event.wait = (resume) => teumoArrives(player, resume);
+        return;
       case ACTION_HIDDEN_ENDS:
         if (!ATTALA_IDS.has(npcId)) return;
-        cameraBeat(player, [1487, 9550, 650], [1481, 9556, 20], 60);
-        fadePulse(player);
-        setBit(player, BIT_HOLE_SEEN);
-        setStage(player, STAGE_EAVESDROP);
-        player.moveTo(new Location(TEUMO_BASEMENT_TILE.x, TEUMO_BASEMENT_TILE.y, TEUMO_BASEMENT_TILE.z));
+        event.wait = (resume) => endEavesdrop(player, resume);
         return;
       case ACTION_REPORT2_DEPART:
         if (!ATTALA_IDS.has(npcId) && !SERVIUS_IDS.has(npcId)) return;
@@ -3142,11 +4069,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       case ACTION_TWINS_DEFEATED:
         if (!ATTALA_IDS.has(npcId)) return;
-        setStage(player, STAGE_TWINS);
+        event.box = { statement: true, holdTicks: 4 }; // the stage is set as the last of the pair dies
         return;
       case ACTION_ATTALA_DEPARTS:
         if (!ATTALA_IDS.has(npcId)) return;
-        setStage(player, STAGE_ATTALA_DONE);
+        // 3128 ticks 2067-2071: the box holds while the screen goes dark, and they are gone when it clears.
+        event.box = { statement: true, holdTicks: 4 };
+        fadedStep(player, () => setStage(player, STAGE_ATTALA_DONE), 3);
         return;
       case ACTION_WAVES_ENDS:
         if (!QUEEN_IDS.has(npcId)) return;
@@ -3154,9 +4083,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       case ACTION_DESCEND:
         if (!QUEEN_IDS.has(npcId)) return;
-        Scenes.end(player, false);
-        player.moveTo(new Location(TONALI_CAVERN_TILE.x, TONALI_CAVERN_TILE.y, TONALI_CAVERN_TILE.z));
-        setStage(player, STAGE_CAVERN);
+        descend(player);
         return;
       case ACTION_DOORS_OPEN:
         if (npcId !== ITZLA_QUEST_ID) return;
@@ -3195,19 +4122,39 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Login
   // ==========================================================================
 
+  /** Like a logout, a death before the corridor south of the lift would leave stage 54 for good. */
+  function handlePlayerDeath({ player }) {
+    if (player && quest.getStage(player) === STAGE_LOWER_CRYPT) setStage(player, STAGE_CAVERN);
+  }
+
   function handleLogin({ player }) {
     if (quest.getStage(player) === 0 && questComplete(player, "the_heart_of_darkness")) {
-      player.getPacketSender().sendVarbit(16668, 1);
+      player.getPacketSender().sendVarbit(SERVIUS_DOWNSTAIRS_VARBIT, 1);
     }
     markSermonLogin(player);
+    leaveLostFight(player);
+    // Saves from before the offer had its own stage: outside the basement at 25, the player had left the group.
+    if (quest.getStage(player) === STAGE_QUEEN_CAM && !inInterrogationZone(player)) setStage(player, STAGE_TRAVEL);
+    // Stage 54 only ends in the corridor south of the lift; a logout before it opens the chambers (Ours, see header).
+    if (quest.getStage(player) === STAGE_LOWER_CRYPT) setStage(player, STAGE_CAVERN);
+    // A logout inside the descent's fade leaves the player at its landing, on the lower floor. Only a player
+    // caught in the assault area was mid-fade; one saved at stage 53 elsewhere (the chamber) stays put.
+    const at = player.getLocation();
+    if (quest.getStage(player) === STAGE_DESCEND && at.getZ() === 2 && at.getX() >= 1300 && at.getX() <= 1343 && at.getY() >= 9340 && at.getY() <= 9385) {
+      player.moveTo(new Location(DESCENT_LANDING_TILE.x, DESCENT_LANDING_TILE.y, DESCENT_LANDING_TILE.z));
+      setStage(player, STAGE_LOWER_CRYPT);
+    }
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
+    ensureSafehouseLoot(player);
     ensureSafehouseTopObjects(player);
     syncNeypotzliCheckpoint(player);
     syncQuestVarbits(player);
-    if (quest.getStage(player) === STAGE_WAVES) spawnCultistWave(player);
+    // Out of the hall the assault waits for them at the entrance.
+    if (quest.getStage(player) >= STAGE_WAVES && quest.getStage(player) < STAGE_DESCEND && inCryptHall(player)) resumeAssault(player);
     if (quest.getStage(player) === STAGE_METZLI && inMetzliChamber(player)) beginMetzliFight(player);
     if (quest.getStage(player) === STAGE_QUEEN_CAM && inInterrogationZone(player)) resumeInterrogation(player);
+    if (quest.getStage(player) === STAGE_TRAVEL && inInterrogationZone(player)) handleInterrogationZoneEnter({ player });
     refreshQuestList(player);
   }
 
@@ -3223,11 +4170,18 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     cancelMoonKindlingPrompt(player);
+    // A logout in the middle of the interrogation stays in the basement, where the login plays it again.
+    if (heardInterrogation.has(player) || !inInterrogationZone(player)) leaveInterrogation(player);
     Scenes.end(player, true);
     stopTemplePatrol(player);
     clearSafehouseTopObjects(player);
+    clearSafehouseLoot(player);
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
+    // A login in the hall, or the entrance, starts the crypt's wave again (resumeAssault).
+    // Their own NPCs only: this runs at every logout, whoever leaves.
+    const world = api.getWorld();
+    removeCultists(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.(), (owner) => owner === player);
   }
 
   function buildJournal(player, questHandle) {
@@ -3254,7 +4208,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       ];
     }
     const lines = [];
-    if (stage < STAGE_REPORTED) {
+    if (stage < STAGE_TASKED) {
+      lines.push("<col=800000>Queen Zyanyi</col> wants to speak with me. <col=800000>Servius</col> is waiting on the");
+      lines.push("ground floor of the <col=800000>Sunrise Palace</col> to take me to her.");
+    } else if (stage < STAGE_REPORTED) {
       lines.push("I have agreed to infiltrate the <col=800000>Twilight Emissaries</col>");
       lines.push("for Queen Zyanyi and find out what they are doing with Itzla.");
       if (stage >= STAGE_SERMON) lines.push("I watched Metzli present Itzla at the Twilight Temple.");
@@ -3263,12 +4220,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage >= STAGE_BACKROOM) lines.push("I found a canvas piece in the drawers.");
       if (stage >= STAGE_SCROLL) lines.push("I opened the hidden chest behind the painting.");
       if (stage >= STAGE_ENFORCER) lines.push("I defeated the Emissary Enforcer and have the scroll to report.");
+    } else if (stage === STAGE_REPORTED) {
+      lines.push("I have read the Emissary scroll. I should tell <col=800000>Queen Zyanyi</col>");
+      lines.push("what it says, on the top floor of the <col=800000>Sunrise Palace</col>.");
     } else if (stage < STAGE_CAM_TORUM) {
       lines.push("The scroll reveals the cult is using a safe house by the western bank.");
       lines.push("Captain Vibia is waiting there to help me capture Forebearer Janus.");
       if (stage >= STAGE_HOUSE_OPEN) lines.push("The house is secured and Vibia is inside.");
       if (stage >= STAGE_TRAP) lines.push("The trap is ready, we are waiting for Janus to return.");
       if (stage >= STAGE_JANUS) lines.push("Janus is captured. Next stop: Cam Torum.");
+      if (stage === STAGE_QUEEN_CAM) lines.push("<col=800000>Queen Zyanyi</col> is in the basement of the safe house.");
+      if (stage >= STAGE_TRAVEL) lines.push("<col=800000>Queen Zyanyi</col> and her guard are at the gate of Cam Torum.");
     } else if (stage < STAGE_NEYPOTZLI) {
       lines.push("I am in <col=800000>Cam Torum</col> hunting the cult's dwarven contact.");
       lines.push("Attala is helping with the investigation.");
@@ -3281,7 +4243,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       lines.push("In <col=800000>Neypotzli</col> the Tullus twins are after the keystone.");
       if (stage >= STAGE_NEYPOTZLI) lines.push("Eyatlalli gave me a keystone fragment to track them.");
       if (stage >= STAGE_TWINS) lines.push("The twins escaped, but I defeated Lucius and Chimalli.");
-      lines.push("I should report to the Queen at Tal Teklan.");
+      if (stage === STAGE_TWINS) lines.push("I should speak with <col=800000>Attala</col> in the keystone chamber.");
+      if (stage === STAGE_ATTALA_DONE) lines.push("I should report to <col=800000>Servius</col> in <col=800000>Tal Teklan</col>.");
     } else if (stage < STAGE_CAVERN) {
       lines.push("The <col=800000>Crypt of Tonali</col> is under attack by the cult.");
       if (stage >= STAGE_WAVES) lines.push("I am holding the crypt against the cultists.");
@@ -3331,12 +4294,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     questPoints: 3,
     xpRewards: [
       { skillId: Skill.THIEVING.getIndex(), amount: 55000, label: "Thieving" },
-      { skillId: Skill.RUNECRAFTING.getIndex(), amount: 25000, label: "Runecraft" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 25000, label: "Fletching" },
+      { skillId: Skill.RUNECRAFTING.getIndex(), amount: 25000, label: "Runecrafting" },
     ],
     rewardItemId: ARKAN_BLADE_ITEM,
-    rewardItemLabel: "Arkan blade, antique lamp",
-    otherRewards: ["Access to the Crypt of Tonali", "Access to the Doom of Mokhaiotl"],
+    rewardItemLabel: "The Arkan Blade",
+    otherRewards: ["Access to Mokhaiotl", "55,000 Combat XP Lamp"],
+    rewardOrder: ["item", "other", "xp"], // rsprox 232/3128 tick 4531; leagues-vi rsprox 237/1162 tick 10655 shows the same
     buildJournal,
     onReward: grantReward,
   });
@@ -3362,14 +4326,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onItemAction("Sandy coin purse", { Empty: emptyCoinPurse });
   api.onItemAction("Coin purse", { Open: emptyCoinPurse, Empty: emptyCoinPurse });
   api.onItemAction("Emissary scroll", { Read: readEmissaryScroll });
+  api.onItemAction("Stone tablet", { Read: readMokhaiotlTablet });
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
+  const CamTorumArrival = require("../finaldawn/CamTorumArrival.TheFinalDawn")(api, {
+    Scenes, play, setStage, stages: { arrived: STAGE_ARRIVED, met: STAGE_CAM_TORUM },
+  });
+  const JanusTrap = require("../finaldawn/JanusTrap.TheFinalDawn")(api, {
+    Scenes, vibiaIds: VIBIA_IDS, ready: trapReady, caught: catchJanus, back: (player) => handleSafehouseZoneEnter({ player }),
+  });
   require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);
+  api.onCanEquip(keepRobesOn);
+  api.onCanUnequip(keepRobesOnWhenRemoving);
   // The twins' fight (Lucius and Chimalli) keys on their ids alone, so it lives in its own file.
   require("../finaldawn/Twins.TheFinalDawn")(api);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerDeath(handlePlayerDeath);
   api.onPlayerLogout(handleLogout);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
@@ -3388,9 +4362,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     api.onZoneEnter({ minX: x, maxX: x, minY: y, maxY: y, levels: [z] }, handleStrangeTileStep);
   }
   api.onZoneEnter(SERMON_ZONE, handleSermonZoneEnter);
+  api.onZoneEnter(CAVERN_TRIGGER_ZONE, handleCavernArrival);
   api.onZoneEnter(SAFEHOUSE_ZONE, handleSafehouseZoneEnter);
+  api.onZoneEnter(INTERROGATION_ZONE, handleInterrogationZoneEnter);
+  api.onZoneExit(INTERROGATION_ZONE, ({ player }) => leaveInterrogation(player));
+  api.onZoneExit(SAFEHOUSE_ZONE, ({ player }) => clearSafehouseLoot(player));
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);
   api.onCustomEvent("ladders:climb", advanceSafehouseStairs);
+  api.onCustomEvent("destroy-item:destroyed", replaceDestroyedPurse);
   api.onCustomEvent("ladders:climb", claimTempleStairs);
 };

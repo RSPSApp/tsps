@@ -78,6 +78,11 @@ function boundary(box, plane) {
   return new core.Boundary(box[0], box[2], box[1], box[3], plane);
 }
 
+/** Whether a way in or out may still take `player`: one who has died stays where they fell. */
+function canTravel(player) {
+  return player.isRegistered() && player.isDyingReturn?.() !== true;
+}
+
 function later(ticks, action, owner = null) {
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -126,6 +131,15 @@ function edgeDistance(npc, x, y) {
   const dx = x < base.getX() ? base.getX() - x : x > maxX ? x - maxX : 0;
   const dy = y < base.getY() ? base.getY() - y : y > maxY ? y - maxY : 0;
   return Math.max(dx, dy);
+}
+
+/**
+ * Whether a scripted blow of `style` (a CombatType) lands: the server's own NPC accuracy roll, the boss's levels and
+ * attack bonus (the cache dump, which carries the Wiki's) against the player's levels and gear, as an ordinary NPC
+ * attack is rolled. A blow that misses is a 0 (a blocked splat) and takes no further roll with it.
+ */
+function lands(npc, player, style) {
+  return core.AccuracyFormulasDpsCalc.rollAccuracy(npc, player, style) === true;
 }
 
 /**
@@ -198,12 +212,14 @@ module.exports = {
   inEscapeCaves,
   randomTile,
   boundary,
+  canTravel,
   later,
   rules,
   randomBetween,
   alive,
   open,
   edgeDistance,
+  lands,
   bossHit,
   engage,
   isDiaryComplete,

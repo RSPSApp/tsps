@@ -74,6 +74,20 @@ test("loc loot (a stall) is script 7193 with the loc, a key and its category, th
   assert.deepEqual(scripts, [[7197, 38, 1, 11, -1], [7193, 11730, 2, 6, -1], [7194, 11730, 2, 1891, 1], [7192, 3106, 3, 995, 3]]);
 });
 
+test("loot from an item: 7195 as it is used, then 7196 for each item under the same key (ea271680 t273, t277)", () => {
+  const { hooks, player, scripts, attributes } = fixture();
+  attributes.set("loot-tracker:next-key", 69161);
+  const source = { player, objId: 3396, category: 3 };
+  hooks["loot-tracker:add-obj-source"](source);
+  hooks["loot-tracker:add"]({ player, source: 27, category: 5 });
+  hooks["loot-tracker:add-obj"]({ player, objId: 3396, key: source.key, items: [[3450, 1], [995, 0]] });
+  assert.deepEqual(scripts, [[7195, 3396, 69161, 3, -1], [7197, 27, 69162, 5, -1], [7196, 3396, 69161, 3450, 1]]);
+  scripts.length = 0;
+  hooks["loot-tracker:add-obj-source"]({ player, category: 3 });
+  hooks["loot-tracker:add-obj"]({ player, objId: 3396, items: [[3450, 1]] });
+  assert.deepEqual(scripts, [], "nothing without an item or a key");
+});
+
 test("loc loot with nothing found, or without a player, loc or category, sends nothing and takes no key", () => {
   const { hooks, player, scripts, attributes } = fixture();
   hooks["loot-tracker:add-loc"]({ player, locId: 11730, category: 6, items: [] });

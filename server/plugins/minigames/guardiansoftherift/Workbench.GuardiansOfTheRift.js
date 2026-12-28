@@ -6,6 +6,8 @@
  * rsprox captures (rev 241): each tick the gotr_chisel_essence animation and sound 2586, one
  * fragment out and one essence in, until "You have no more guardian fragments to combine." or a
  * full inventory (mesbox "Your inventory is too full to hold any more essence.", sound 2277).
+ * The last fragment leaves its own slot to the essence: rsprox 566 (rev 227, Leagues V) t1259 has
+ * one fragment and no free slot, t1260 the essence, t1261 the "no more" line.
  * Without fragments: objectbox with the fragments, "You'll need at least one guardian fragment
  * to craft guardian essence."
  * Wiki: Crafting XP a level/10 an essence, between 1 and 5.
@@ -36,7 +38,7 @@ function workAt(event) {
 }
 
 function full(player) {
-  if (player.getInventory().getFreeSlots() > 0) return false;
+  if (player.getInventory().getFreeSlots() > 0 || Shared.count(player, Shared.ITEM.FRAGMENTS) === 1) return false;
   Shared.statement(player, "Your inventory is too full to hold any more essence.");
   Shared.sound(player, FULL_SOUND);
   return true;

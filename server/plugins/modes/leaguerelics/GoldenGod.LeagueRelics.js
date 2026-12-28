@@ -7,16 +7,18 @@
  *   (Mage Training Arena's coins, a quest item) gets only the free runes and the level.
  * - 20,000 coins are offered on an altar as one dragon bone, with the altar's own experience (any
  *   altar one prays at gives the bone's burying experience), repeating while the coins last.
- * - What the coin shops sell (Fire Sale's shops) comes noted when it can be (ours: always on).
+ * - What the coin shops sell (Fire Sale's shops) comes noted when it can be, while the shop's Noted items
+ *   toggle is on (ShopNoting.LeagueRelics.js).
  * - The automatic casts pause while the player makes things (smithing, cooking, fletching, crafting,
  *   herblore: the Wiki's "production skilling", its list is ours) and try again each tick. A production
- *   holds to the loop's announced next item ("skills:action-interval"), a smithing session while it is
+ *   holds to the loop's announced next item ("skills:action-scheduled"), a smithing session while it is
  *   open, and otherwise a few ticks after each item made ("skills:produced"). It ends at once when the
  *   loop stops ("skills:production-ended"): each loop stops itself on movement, and those that go on
  *   while walking (fletching, mixing) keep the hold.
  */
 const Common = require("./Common.LeagueRelics");
 const Smithing = require("../../skills/smithing/Sessions.Smithing");
+const ShopNoting = require("./ShopNoting.LeagueRelics");
 
 let core;
 let effect;
@@ -64,7 +66,7 @@ function coinOffering(request) {
 }
 
 function deliverNoted(request) {
-  if (request.currency === effect.currency && active(request.player)) request.deliverId = Common.noted(request.deliverId);
+  if (request.currency === effect.currency && active(request.player) && ShopNoting.noting(request.player)) request.deliverId = Common.noted(request.deliverId);
 }
 
 module.exports = function attach(api) {
@@ -73,7 +75,7 @@ module.exports = function attach(api) {
   producing = new Set(effect.pauseSkills.map((name) => core.Skill[name]));
   api.onCustomEvent("magic:alchemy-policy", alchemy);
   api.onCustomEvent("skills:produced", produced);
-  api.onCustomEvent("skills:action-interval", paced);
+  api.onCustomEvent("skills:action-scheduled", paced);
   api.onCustomEvent("skills:production-ended", ended);
   api.onCustomEvent("bone-altars:offering", coinOffering);
   api.onCustomEvent("shop:delivery", deliverNoted);

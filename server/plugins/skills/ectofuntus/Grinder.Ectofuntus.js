@@ -20,13 +20,15 @@
  * - Status, also two ticks after arrival: "The grinder is empty." / "There are some big bones in
  *   the hopper." / "There are some crushed big bones in the bin." Empty: "The grinder is already empty." / "You need to wind the
  *   handle to grind the big bones." Winding an empty grinder only turns the handle.
- * Not captured: bones used on the loader while the hopper is full; they're wound like the handle.
+ * Not captured: bones used on the loader while the hopper is full; they're wound like the handle. Marinated jogre bones
+ * get the Wiki's line (Marinated j' bones) and stay in the pack; that it comes two ticks after arrival too is ours.
  */
 const Common = require("./Common.Ectofuntus");
 
 const LEVEL = 1;
 /** Where the player stands for each part, all facing north. */
 const TILES = { load: [3660, 3524], wind: [3659, 3524], fill: [3658, 3524] };
+const MARINATED_REFUSAL = "These bones could break the bone grinder. Perhaps I should find some different bones.";
 const LOAD_SOUND = 1133;
 const WIND_SOUND = 1131;
 const FILL_SOUND = 1136;
@@ -144,7 +146,14 @@ function grind(player, stage, bone = null) {
 
 function useOnLoader(event) {
   const { player, objectId, itemId } = event;
-  if (objectId !== Common.core.ObjectIdentifiers.LOADER || !Common.bonemealFor(itemId)) return;
+  if (objectId !== Common.core.ObjectIdentifiers.LOADER) return;
+  const { MARINATED_J_BONES, MARINATED_J_BONES_2 } = Common.core.ItemIdentifiers;
+  if (itemId === MARINATED_J_BONES || itemId === MARINATED_J_BONES_2) {
+    event.handled = true;
+    answer(player, () => player.sendMessage(MARINATED_REFUSAL));
+    return;
+  }
+  if (!Common.bonemealFor(itemId)) return;
   event.handled = true;
   if (Common.grinderStatus(player) === Common.GRINDER_HOPPER) grind(player, "wind");
   else grind(player, "load", itemId);

@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const KILLS_ATTRIBUTE = "abyssal-sire:kills";
 /** The Overseer's progress (varbit 3261) and the parts he holds (varbit 3262). */
@@ -64,9 +65,8 @@ function isSire(npc) {
   return Boolean(npc) && sireIds.has(npc.getId?.());
 }
 
-/** Chebyshev distance from a tile to an NPC's footprint (0 inside it). */
-function distanceToFootprint(location, npc) {
-  const base = npc.getLocation();
+/** Chebyshev distance from a tile to an NPC's footprint (0 inside it), with the NPC at `base`. */
+function distanceToFootprint(location, npc, base = npc.getLocation()) {
   const size = Math.max(1, npc.getSize());
   const dx = Math.max(base.getX() - location.getX(), 0, location.getX() - (base.getX() + size - 1));
   const dy = Math.max(base.getY() - location.getY(), 0, location.getY() - (base.getY() + size - 1));
@@ -87,13 +87,14 @@ function tileGraphic(players, location, id, delay = 0) {
   for (const player of players) player.getPacketSender().sendGraphic(Graphic.delayed(id, delay), location);
 }
 
-/** Typeless damage on the player now: a red splat, or a green one for `poison`. */
+/** The Sire's typeless damage on the player now, his hit all the same: a red splat, or a green one for `poison`. */
 function hurtPlayer(player, amount, poison = false) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
   const mask = damage <= 0 ? HitMask.BLUE : poison ? HitMask.GREEN : HitMask.RED;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, mask)]);
-  return damage;
+  const hit = blockNow(player, new HitDamage(damage, mask).markMonsterHit());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 /** The player busy (varbit 12393) for `ticks`, as the Sire's pulls capture it. */

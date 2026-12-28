@@ -37,11 +37,11 @@
  * The Ice Path's cold is Chill.plugin's.
  *
  * Gaps: the six prerequisite quests are enforced only through the registered
- * quest handles (their varps are not readable); Kamil's immunity to binding and the
- * Stranger's repeated dragon dagger specials are not modelled, nor are the pyramid's floor
- * traps: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
+ * quest handles (their varps are not readable); nor are the pyramid's floor
+ * traps modelled: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
  * player outside on the pyramid's south side with no damage, but no source gives their chance
- * or message, and the capture (243/930043) crossed every floor without one.
+ * or message (renewed search, 2026-12-26: the local rsprox database and the public archive have
+ * no capture of one firing, and the capture (243/930043) crossed every floor without one).
  *
  * The four bosses are this plugin's own spawns, owner-only, never world spawns:
  * Kamil past the central boulder on the path north of the ice cave, Damis in the
@@ -55,6 +55,9 @@
  * Landings and links checked against the cache collision and, where Shortest
  * Path's transport table (live) has them, against its coordinates.
  */
+
+const { onTheWay, died } = require("../../world/Landing");
+
 module.exports = function registerDesertTreasureIQuest(api) {
   const {
     Skill, Equipment, Location, GameObject, Item, Bank, CombatFactory, HitDamage, HitMask,
@@ -511,8 +514,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   };
   const wearingRing = (player) =>
     player.getEquipment().get(Equipment.RING_SLOT)?.getId?.() === RING_OF_VISIBILITY;
-  const hasRingAnywhere = (player) => has(player, RING_OF_VISIBILITY) || wearingRing(player)
-    || player.getBanks?.().some((bank) => bank?.contains?.(RING_OF_VISIBILITY)) === true;
+  const hasRingAnywhere = (player) => Bank.owns(player, RING_OF_VISIBILITY);
 
   function questHandle(key) {
     return getRegisteredQuests().find((entry) => entry.key === key);
@@ -1071,6 +1073,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function liftToChild(player) {
     dt1.fade(player, true);
     dt1.later(player, TROLL_LIFT_MOVE, () => {
+      if (died(player)) return;
       player.moveTo(TROLL_CHILD_LANDING.clone());
       icePath.checkBoots({ player });
     });
@@ -1715,13 +1718,13 @@ module.exports = function registerDesertTreasureIQuest(api) {
     dismissBoss(player, BOSS_DESSOUS);
   }
 
-  function ensureGroundItem(player, itemId, position) {
+  /** `area`: the instance it lies in, theirs unless told; null is the open world. */
+  function ensureGroundItem(player, itemId, position, area = player.getPrivateArea?.() ?? null) {
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation || !manager?.getGroundItem) return null;
-    const area = player.getPrivateArea?.() ?? null;
     const existing = manager.getGroundItem(player.getUsername(), itemId, position, area);
     if (existing) return existing;
-    return manager.registerLocation(player, new Item(itemId, 1), position);
+    return manager.registerLocation(player, new Item(itemId, 1), position, area);
   }
 
   function reclaimSmokeDiamond(player) {
@@ -1953,6 +1956,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function squeezeThroughGate(player, gate, set) {
     if (squeezing.has(player)) return;
     squeezing.add(player);
+    const onWay = onTheWay(player);
     const at = player.getLocation();
     const z = at.getZ();
     const row = Math.max(gate.y - 1, Math.min(gate.y + 1, at.getY()));
@@ -1983,7 +1987,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
         appearance();
       }],
     ];
-    if (set.landing) steps.push([set.landing.tick, () => player.moveTo(set.landing.at.clone())]);
+    if (set.landing) steps.push([set.landing.tick, () => { if (onWay()) player.moveTo(set.landing.at.clone()); }]);
     const last = Math.max(...steps.map(([tick]) => tick));
     let tick = 0;
     const task = new (class extends Task {
@@ -2375,6 +2379,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return;
     }
     if (objectId === SMOKEY_WELL_ID) {
+      // Its second option, Smoke, is the overlay's toggle (world/SmokeOverlay.plugin.js).
+      if (event.clickType === 2) return;
       event.handled = true;
       climbSmokeyWell(event);
       return;
@@ -2564,7 +2570,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       if (!has(player, SHADOW_DIAMOND)) {
         const deathTile = event.npc?.getLocation?.() ?? SHADOW_DIAMOND_RECOVERY_TILE;
         ensureGroundItem(player, SHADOW_DIAMOND,
-          new Location(deathTile.getX(), deathTile.getY(), deathTile.getZ()));
+          new Location(deathTile.getX(), deathTile.getY(), deathTile.getZ()), event.npc?.getPrivateArea?.() ?? null);
       }
       return;
     }
@@ -2752,6 +2758,12 @@ module.exports = function registerDesertTreasureIQuest(api) {
     varbitId: VARBIT_DESERT_TREASURE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 125],
+    scrollItemId: ANCIENT_STAFF,
+    rewardText: ["3 Quest Points", "20,000 Magic XP", "Ability to use", "Ancient Magicks"],
     questPoints: 3,
     xpRewards: [{ skillId: Skill.MAGIC.getIndex(), amount: 20000, label: "Magic" }],
     otherRewards: [
@@ -2814,7 +2826,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onAnyNpcInteraction({ "Smash-ice": smashIceBlock });
   // Smash-ice starts a fight, as Attack does (Wiki, Ice block: "smashing them does damage").
-  api.registerNpcCombatOption?.("Smash-ice");
+  api.registerNpcCombatOption?.("Smash-ice", [706, 707]);
   api.onCanAttack(iceBlockAttack);
   api.onCustomEvent("npc:added", passiveIceBlock);
   api.onNpcBeforeDeath(freeIceBlock);
@@ -2851,15 +2863,18 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onZoneEnter(smokeDungeon.SMOKE_ZONE, smokeDungeon.enterSmoke);
   api.onZoneExit(smokeDungeon.SMOKE_ZONE, smokeDungeon.leaveSmoke);
   api.onCustomEvent("combat:damage-apply", smokeDungeon.smokeLands);
-  api.onNpcHitModify(smokeDungeon.fareedMagic);
+  api.onNpcImmune(smokeDungeon.FAREED_ID, smokeDungeon.fareedMagic);
   api.onCombatHitResolved(smokeDungeon.fareedHeat);
   // Ice Path: spiked boots.
   api.onCanEquip(icePath.canWearBoots);
   api.onZoneExit(icePath.ICE_PATH_ZONE, icePath.checkBoots);
   // Kamil and Damis.
-  api.onNpcHitModify(bossRules.kamilMagic);
+  api.onNpcImmune(bossRules.KAMIL_ID, bossRules.kamilMagic);
+  api.onCustomEvent("magic:hit-effects", bossRules.kamilMagicEffects);
+  api.onCustomEvent("magic:utility-effect-check", bossRules.kamilMagicEffects);
   // The Stranger.
   api.onCombatHitPrepare(stranger.strangerAttacks);
+  stranger.register();
   api.onNpcDeath(stranger.strangerDied);
   api.onPlayerLogout(smokeDungeon.leaveSmoke);
   api.onPlayerDisconnect(smokeDungeon.leaveSmoke);

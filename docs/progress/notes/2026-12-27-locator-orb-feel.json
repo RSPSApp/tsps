@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-27, branch parity/quests-locator-orb: feeling the Locator orb plays its sound and the hurt voice, answers once a tick, still hits a 0 at 1 Hitpoint and says so in a filterable message, as rsprox recordings show (docs/locator-orb.md). Verified by server/tests/dragon-slayer-ii-locator-orb.test.cjs and in game. The two direction lines during the key search have no recording. Task statuses unchanged.",
+  "implementedIn": ["server/tests/dragon-slayer-ii-locator-orb.test.cjs"]
+}

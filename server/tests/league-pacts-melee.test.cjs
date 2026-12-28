@@ -501,9 +501,12 @@ test("a two-handed melee hit has a 5% chance of a Ranged echo; not on a special 
   const echoes = () => emitted.filter(([name]) => name === "league:pact-ranged-echo");
   wield(holder, ITEMS.godsword);
   randoms([0.04]);
-  hooks.onCombatHitResolved({ attacker: holder, target, hit: landed(core.CombatType.MELEE, [splat(4)]) });
+  const swing = landed(core.CombatType.MELEE, [splat(4)]);
+  hooks.onCombatHitResolved({ attacker: holder, target, hit: swing });
   assert.equal(echoes().length, 1);
-  assert.deepEqual({ ...echoes()[0][1] }, { player: holder, target, source: "melee" });
+  const { hit, ...echo } = echoes()[0][1];
+  assert.deepEqual(echo, { player: holder, target, source: "melee" });
+  assert.ok(hit === swing, "the echo follows from the hit");
   // "When hitting": a 0-damage hit is no landed hit (the pact text), so it never echoes.
   randoms([0]);
   hooks.onCombatHitResolved({ attacker: holder, target, hit: landed(core.CombatType.MELEE, [splat(0)]) });
@@ -635,6 +638,21 @@ test("Thorns leaves a task-only monster alone off task, with no XP (rsprox 237/0
   attack();
   assert.deepEqual(attacker.damage, [12, 3, 1], "on task Thorns lands");
   assert.ok(xp > 0);
+});
+
+test("Thorns on an NPC nothing hurts (NPC.setTakesNoDamage) pays no XP", () => {
+  const player = character("pact-thorns-unhurt", { pacts: { [effect("thorns_damage")]: 1 } });
+  shield(player, ITEMS.runeKiteshield);
+  let xp = 0;
+  player.getSkillManager().addExperience = (_skill, amount) => { xp += amount; };
+  const attacker = giant();
+  const attack = () => hooks.onCombatHitResolved({ attacker, target: player, hit: landed(core.CombatType.MELEE, [splat(0)]) });
+  attacker.isTakingNoDamage = () => true;
+  attack();
+  assert.equal(xp, 0);
+  attacker.isTakingNoDamage = () => false;
+  attack();
+  assert.ok(xp > 0, "any other NPC pays it");
 });
 
 test("Thorns pays the current melee style's XP; Attack off a melee weapon or autocasting (rsprox captures)", () => {

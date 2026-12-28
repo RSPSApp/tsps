@@ -82,11 +82,13 @@ function landPlatformFish(player) {
   return caught;
 }
 
-test("a real landed Fishing catch on each Fishing Platform spot advances Ardougne Medium #7", (t) => {
-  for (const spot of DiaryPlugin._test.SPOTS) {
+test("a real landed Fishing catch beside every tile the Fishing Platform's spots move on advances Ardougne Medium #7", (t) => {
+  const site = require("../plugins/skills/data/fishing-spot-sites.json").sites.find(({ id }) => id === 1514);
+  assert.equal(site.tiles.length, 6);
+  for (const spot of site.tiles) {
     const { player, varbits } = playerFixture(t, { at: spot });
     landPlatformFish(player);
-    assert.ok(Progress.doneTasks(player, diary).has(TASK));
+    assert.ok(Progress.doneTasks(player, diary).has(TASK), `a fish from the spot on ${spot}`);
     assert.ok(player.getInventory().contains(core.ItemIdentifiers.RAW_SHRIMPS), "the handler landed the fish");
     assert.equal(Progress.tierCount(player, diary, "medium"), 1);
     assert.equal(varbits.get(diary.tiers.medium.countVarbit), 1);

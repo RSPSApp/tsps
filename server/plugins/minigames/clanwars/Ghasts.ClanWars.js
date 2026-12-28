@@ -1,7 +1,11 @@
 /** Ghastly's shared initial hazards. See docs/clan-wars.md for the bounded TSPS policy. */
 const C = require("./Common.ClanWars");
+const Restrictions = require("./Restrictions.ClanWars");
 const GHAST_GAMEVAL = "templetrek_ghast_vis_2";
 const SPAWNS = Object.freeze([[3410, 4936, 0], [3438, 4983, 0]].map(Object.freeze));
+// Wiki (Ghast): 7/10 of its attacks miss completely; the rest rot a food, or "deal 1-3 points of damage if not".
+const MISS_CHANCE = 0.7;
+const MAX_HURT = 3;
 const MORTAL_ATTRIBUTE = "dev:mortal"; // Mobile's existing developer-immunity setting.
 // Weak records deliberately survive death/leave/finish while old queued hits retain their source.
 const owners = new WeakMap();
@@ -10,27 +14,20 @@ const attacks = new WeakMap();
 const impacts = new WeakMap();
 
 function applies(game) { return game.layout.hazard === "ghasts"; }
-function fighter(game, player) {
-  return player?.isPlayer?.() === true && player.isRegistered() && player.getHitpoints() > 0
-    && !player.isDyingReturn() && !player.isUntargetable() && C.matches.get(player) === game
-    && game.fighters.has(player) && !game.jailed.has(player) && !game.viewers.has(player)
-    && player.getArea() === game.area;
-}
 function current(game, npc) {
   return owners.get(npc) === game && !retired.has(npc) && npc.isRegistered()
     && npc.getHitpoints() > 0 && npc.getArea() === game.area && !game.area.isDestroyed()
     && game.ghasts?.ready === true && game.phase === "combat" && !game.expired();
 }
-function pair(game, npc, player) { return current(game, npc) && fighter(game, player); }
+function pair(game, npc, player) { return current(game, npc) && C.fighting(game, player); }
 function canAttack(game, attacker, target, method) {
   if (!applies(game)) return false;
   const npc = attacker.isNpc() ? attacker : target.isNpc() ? target : null;
   const player = attacker.isPlayer() ? attacker : target.isPlayer() ? target : null;
   if (!npc || !player || !pair(game, npc, player)) return false;
-  if (attacker.isPlayer() && game.rules.specialattacks === 2 && attacker.isSpecialActivated()) return false;
-  // The negotiated restriction governs new player attacks, not the arena hazard.
-  return method == null || method.type() === C.core.CombatType.MELEE
-    && (!attacker.isPlayer() || game.rules.melee === 0);
+  // The terms restrict the players, not the arena's own hazard, which only claws.
+  if (attacker.isPlayer()) return Restrictions.canAttack(attacker, target, method, game.rules);
+  return method == null || method.type() === C.core.CombatType.MELEE;
 }
 function aggression(game, player, npc) { return applies(game) ? pair(game, npc, player) : null; }
 
@@ -134,13 +131,14 @@ function claimDrops(event) { if (owners.has(event.npc)) event.handled = true; }
 
 function combatClass() {
   return class GhastMelee extends C.core.MeleeCombatMethod {
+    /** An arena's own ghast rolls the Wiki's attack, armour or not; its harm becomes rotten food as it lands (damageApply). */
     hits(npc, target) {
-      const hits = super.hits(npc, target);
       const game = owners.get(npc);
-      if (game && pair(game, npc, target)) {
-        for (const hit of hits) attacks.set(hit, { npc, target, game, method: this });
-      }
-      return hits;
+      if (!game || !pair(game, npc, target)) return super.hits(npc, target);
+      const damage = Math.random() < MISS_CHANCE ? 0 : 1 + Math.floor(Math.random() * MAX_HURT);
+      const hit = new C.core.PendingHit(npc, target, this, { damage, rollAccuracy: false });
+      attacks.set(hit, { npc, target, game, method: this });
+      return [hit];
     }
   };
 }
@@ -180,7 +178,7 @@ function spoil(player) {
 function damageApply({ target, hit }) {
   const npc = hit.getSource(), game = npc && owners.get(npc);
   if (!game) return;
-  if (!pair(game, npc, target)) { hit.setDamage(0); return; }
+  if (!pair(game, npc, target)) { hit.cancel(); return; }
   const proof = impacts.get(hit);
   impacts.delete(hit);
   if (!proof || proof.npc !== npc || proof.target !== target || proof.game !== game

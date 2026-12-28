@@ -16,5 +16,6 @@ module.exports = {
     require("./trails/Parts.TreasureTrails")(api);
     require("./trails/Watson.TreasureTrails")(api);
     require("./trails/Wizards.TreasureTrails").attach(api);
+    require("./trails/Mage.TreasureTrails").attach(api);
   },
 };

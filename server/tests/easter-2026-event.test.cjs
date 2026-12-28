@@ -14,6 +14,7 @@ const lifetime = new WeakMap();
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PM.getCoreApi(); c = core.CacheDefinitions; core.RegionManager.init();
+  require("../plugins/interface/Emotes.plugin").register(PM.createApi("Emotes"));
   for (const [name, file] of [["DefinitionArchives", "world/DefinitionArchives"], ["NpcDialogues", "npcs/NpcDialogues"],
     ["HolidayRewards", "world/HolidayRewards"], ["EasterEvents", "world/EasterEvents"]]) {
     require(`../plugins/${file}.plugin.js`).register(PM.createApi(name));
@@ -30,6 +31,7 @@ after(() => window(false));
 
 // Through the real scheduler: the Easter grant goes through events:grant-reward, which trusts only its window.
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLines, unlockSaid } = require("./helpers/holiday-unlock-lines.cjs");
 function window(active) { setWindow(PM, KEY, active); }
 function fixture(name = "easterqa") {
   const { PlayerSession } = require("../dist/net/PlayerSession");
@@ -128,11 +130,14 @@ test("outside the window nothing is placed; the window installs and then restore
 
 test("a full hunt grants Archibald, the play-time eggs and every Diango Easter unlock once", () => {
   window(true);
-  const { p } = fixture("easterfull"); lifetime.set(p, Rewards.RARE_PLAY_SECONDS);
+  const { p, messages } = fixture("easterfull"); lifetime.set(p, Rewards.RARE_PLAY_SECONDS);
   hunt(p);
   assert.equal(state(p).caught, true); assert.equal(count(p, "easter26_runaway_egg"), 1);
   talk(p); core.TaskManager.process();
   assert.equal(state(p).complete, true);
+  assert.deepEqual(p.getAttribute("emotes:unlocked"), ["emote_bunny_hop"], "any Easter event unlocks Rabbit Hop (Wiki)");
+  assert.equal(messages.filter(m => m === "You've unlocked an emote: <col=ef1020>Rabbit Hop</col>").length, 1);
+  assert.deepEqual(unlockSaid(messages), unlockLines(c, Rewards.UNLOCKS.filter(symbol => symbol !== "easter26_egg_companion")), "Archibald is handed over");
   assert.equal(count(p, "easter26_egg_companion"), 1);
   assert.equal(count(p, "cert_easter_egg"), 2);
   assert.equal(count(p, "easter26_runaway_egg"), 0);
@@ -149,6 +154,7 @@ test("a hunt finished before EventScheduler kept completions is imported on logi
   const { p } = fixture("easterlegacy");
   Progress.write(PM.createApi("EasterLegacy"), p, { ...state(p), started: true, complete: true });
   Rewards.importClaim(PM.createApi("EasterLegacy"), { player: p });
+  assert.deepEqual(p.getAttribute("emotes:unlocked"), ["emote_bunny_hop"]);
   assert.deepEqual(p.getAttribute("events:completions"), [KEY]);
   // A caught egg on a rolled-back save still cannot pass the recorded completion: the stale egg is
   // taken silently and Diango's unlocks are sent again.

@@ -105,14 +105,16 @@ function deathCost(player, skulled) {
 }
 
 function died({ player, killer, skulled }) {
-  if (!killer) return;
+  // A killer who had left the world before the death began is paid nothing: the coffer keeps its coins.
+  if (!killer || core.PlayerDeathTask.killerLeftBefore(player, killer)) return;
   // An Ironman killer takes no other player's loot (PlayerDeathTask.lootOwner, as every other PvP payout asks): the
   // coins stay in the victim's coffer. This paid the killer directly, so an Ironman got another player's coins.
   if (core.PlayerDeathTask.lootOwner(player, killer) !== killer) return;
   const cost = deathCost(player, skulled);
   if (cost <= 0 || !core.PlayerDeathTask.allowsLoot(player, killer, core.ItemIdentifiers.COINS)) return;
   player.setAttribute(COFFER_ATTRIBUTE, balance(player) - cost);
-  killer.getInventory().forceAdd(killer, new core.Item(core.ItemIdentifiers.COINS, cost));
+  core.PlayerDeathTask.giveKiller(killer, new core.Item(core.ItemIdentifiers.COINS, cost));
+  pluginApi.emitCustomEvent("persistence:save", { players: [player, killer], reason: "bounty-hunter-coffer" });
 }
 
 function cofferLine(request) {

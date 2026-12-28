@@ -24,6 +24,8 @@ const { Common, Voyages, Andras } = Ferries._test;
 const PHASMATYS = [3671, 3542, 0];
 const SLEPE = [3661, 3277, 0];
 const FADE_OVERLAY = 174;
+/** Where each Andras stands (npc-spawns.json). */
+const ANDRAS_TILES = { slepe_boatman: [3671, 3543, 0], slepe_boatman_return: [3662, 3278, 0] };
 
 let core;
 let index = 3000;
@@ -53,7 +55,8 @@ function actor(gameval, tile, { coins: carried = 0, permanent = false } = {}) {
   if (carried) p.getInventory().adds(ItemIdentifiers.COINS, carried);
   if (permanent) p.setAttribute(Andras.PERMANENT_ATTRIBUTE, true);
   const connection = new ClientConnection(channel); connection.player = p;
-  const npc = gameval ? core.NPC.create(CacheDefinitions.getNpcId(gameval), new Location(...tile)) : null;
+  const npc = gameval ? core.NPC.create(CacheDefinitions.getNpcId(gameval), new Location(...ANDRAS_TILES[gameval])) : null;
+  if (npc) core.World.getNpcs().add(npc);
   const sent = { subs: [], closed: [], varbits: [], sounds: [], items: [], lines: [] };
   const sender = p.getPacketSender();
   const wrap = (name, record) => {
@@ -67,7 +70,8 @@ function actor(gameval, tile, { coins: carried = 0, permanent = false } = {}) {
   wrap("sendSound", (id) => sent.sounds.push(id));
   wrap("sendItemOnInterfaces", (uid, item) => sent.items.push(item));
   wrap("sendString", (text) => sent.lines.push(text));
-  cleanups.push(() => { Voyages.landNow({ player: p }); p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
+  cleanups.push(() => {
+    if (npc) core.World.getNpcs().remove(npc); Voyages.landNow({ player: p }); p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
   const send = async (packet) => { await connection.dispatch([packet]); connection.processTurnPackets(); };
   const next = () => send({ type: "dialogue_continue", widgetId: (p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
   async function choose(text) {

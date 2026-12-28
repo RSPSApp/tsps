@@ -1,5 +1,6 @@
 package gateway.session
 
+import gateway.cache.ArchivedDefinitions
 import gateway.cache.Cache
 import gateway.cache.EnumTypes
 import gateway.cache.InterfaceComponents
@@ -25,12 +26,14 @@ class GatewayContext(
     val huffman: HuffmanCodecProvider,
     /** The revision tsps checks LOGIN against: the cache's. */
     val revision: Int,
+    /** The definitions tsps adds to the cache, which every client is served. */
+    private val archived: () -> ArchivedDefinitions.Result,
     val allocator: ByteBufAllocator = ByteBufAllocator.DEFAULT,
 ) {
-    val objs = ObjTypes(cache)
+    val objs = ObjTypes(cache) { archived().objs }
     val npcTypes = NpcTypes(cache)
     val components = InterfaceComponents(cache)
-    val vars = VarTypes(cache)
+    val vars = VarTypes(cache) { archived().varbits }
     val enums = EnumTypes(cache)
     val identKitCount = UpdatePlayerModel.identKitCount(cache)
     /** Built last: it binds its port, so a cache read failing above cannot leave the port held. */

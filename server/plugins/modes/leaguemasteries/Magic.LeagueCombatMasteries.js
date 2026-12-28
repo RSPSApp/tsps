@@ -1,8 +1,8 @@
 /**
  * The Magic masteries (https://oldschool.runescape.wiki/w/Magic_I .. Magic_VI): I a landed roll
- * above 90% of the max hit deals 50% more; II the max hit rises 5% for every idle tick between two
- * magic attacks, up to +40% (our reading of "per tick in-between": the gap less the attack's own
- * tick, and the cap for the first cast since login); IV a roll above 90% heals 10% of the damage when the hit lands; VI the max hit rises 1%
+ * above 90% of the max hit deals 50% more; II the max hit rises 5% for every tick since the last
+ * magic attack, up to +40% (casts one tick apart get +5%, two apart +10%; Grid Master recordings 3347, 3386 and 3389
+ * at the Judge of Yama; the cap for the first cast since login); IV a roll above 90% heals 10% of the damage when the hit lands; VI the max hit rises 1%
  * for every 100 hitpoints the target has, up to +10%, and a target with fewer hitpoints than the
  * max hit (before Magic I, Wiki) takes the max hit. The max hit changes ride the core's
  * `combat:magic-max-hit` request, so every magic max hit (and Magic I's threshold) includes them;
@@ -26,7 +26,7 @@ const MAGIC = () => core.CombatType.MAGIC;
 /**
  * Magic II notes a cast on its first accuracy roll of a cycle (before the max hit is asked; a
  * special rolls before the attack-speed hook, a normal cast after it). With no cast known since
- * login the idle ticks are taken as the cap.
+ * login the gap is taken as the cap.
  */
 function noteCast(attacker) {
   const second = Common.effect(attacker, "magic", 2);
@@ -39,8 +39,8 @@ function noteCast(attacker) {
   const previous = lastCast.get(attacker);
   if (previous === cycle) return;
   const cap = Math.round(second.cap * 100);
-  const idle = previous === undefined ? Infinity : Math.max(0, cycle - previous - 1);
-  bonus.set(attacker, Math.min(cap, idle * Math.round(second.perTick * 100)));
+  const gap = previous === undefined ? Infinity : Math.max(0, cycle - previous);
+  bonus.set(attacker, Math.min(cap, gap * Math.round(second.perTick * 100)));
   lastCast.set(attacker, cycle);
 }
 

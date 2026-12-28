@@ -1,0 +1,8 @@
+{
+  "$comment": "Npc attacks that land with a sound of their own: it plays at once for the struck player in place of the block sound or hurt voice, once a tick (docs/block-sounds.md). 'style' limits a row to that attack of the npc.",
+  "impacts": [
+    {"sound": 273, "name": "goo_hit", "npcs": [2, 3, 4, 5, 6, 7, 7279, 7402], "evidence": ["242/920226 tick 2457", "243/921919 tick 14505", "231/03023 tick 6837"]},
+    {"sound": 860, "name": "stone_impact", "style": "RANGED", "npcs": [931, 932, 933, 934, 935, 4135, 4136, 4137, 4138, 4139, 5822, 5825, 5830, 15169], "evidence": ["243/923509 tick 5429", "227/01858 tick 9295", "243/970784 tick 7627", "235/00948 tick 9256"]},
+    {"sound": 1184, "name": "acid_burn", "style": "RANGED", "npcs": [5628, 5629, 5630], "evidence": ["227/01875 tick 11549", "227/910356 tick 735", "227/01846 tick 3216"]}
+  ]
+}

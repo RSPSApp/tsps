@@ -130,6 +130,13 @@ function markVisitedTitheFarm({ player }) {
 }
 
 function canStartTeleport(player) {
+  // Content may close the minigame teleports ("minigame-teleport:allowed", Deadman's disabled list).
+  const request = { player, allowed: true, message: "You can't use the minigame teleports on this world." };
+  pluginApi.emitCustomEvent("minigame-teleport:allowed", request);
+  if (request.allowed !== true) {
+    player.sendMessage(request.message);
+    return false;
+  }
   const left = minutesLeft(Number(player.getAttribute(LAST_MINIGAME_TELEPORT_ATTRIBUTE)));
   if (left > 0) {
     player.sendMessage(`You must wait another ${left} minutes before you can use the minigame teleports.`);

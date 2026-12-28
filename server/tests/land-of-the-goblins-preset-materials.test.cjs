@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/land-of-the-goblins-preset-materials.test.cjs
-// Land of the Goblins: only plain law runes and glass pay for Oldak's teleport, and grinding black dye turns the vial
-// into the dye in place, so a preset vial gives a preset dye. Preset copies are untradeable, unbankable and preset,
+// Land of the Goblins: only plain law runes and glass pay for Oldak's teleport, and black dye is made of the vial's own
+// copy, in the first free slot, so a preset vial gives a preset dye. Preset copies are untradeable, unbankable and preset,
 // as Presets.PvpMode tags them. Real engine: every plugin loaded, a real Player and Inventory, Oldak's dialogue
 // conditions and action, and the quest's own item-on-item handler. tests/oldak-spheres.test.cjs covers buying spheres.
 const assert = require("node:assert/strict");
@@ -98,7 +98,8 @@ test("the clicked vial and mushroom are the ones used: a preset vial or mushroom
   f.inv.setItem(3, new core.Item(I.BLACK_MUSHROOM, 1));
   f.inv.setItem(5, new core.Item(I.VIAL, 1));
   itemOnItem(f, I.VIAL, I.BLACK_MUSHROOM, { used: 5, usedWith: 3 });
-  assert.equal(f.inv.getItems()[5].getId(), I.BLACK_DYE, "the clicked vial in slot 5");
+  assert.equal(f.inv.getItems()[5].getId(), -1, "the clicked vial in slot 5");
+  assert.equal(f.inv.getItems()[3].getId(), I.BLACK_DYE, "the dye in the first free slot (rsprox.com 2f3fc822 tick 16953)");
   assert.equal(f.inv.getItems()[1].getId(), I.VIAL);
   f.inv.setItem(3, new core.Item(I.BLACK_MUSHROOM, 1));
   itemOnItem(f, I.PESTLE_AND_MORTAR, I.BLACK_MUSHROOM, { used: 4, usedWith: 3 });
@@ -154,7 +155,7 @@ test("with only preset molten glass Oldak's dialogue takes the has-materials bra
   assert.equal(condition("PwO-Ik"), false, "not sent off for materials it holds");
   assert.equal(condition("4j8klO"), true);
   const at = f.p.getLocation().clone();
-  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: OLDAK, stepId: "6cDx_0", handled: false });
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, startedOn: at, npcId: OLDAK, stepId: "6cDx_0", handled: false });
   assert.equal(f.messages.at(-1), PRESET_TEXT);
   for (let tick = 0; tick < 12; tick++) core.TaskManager.process(); // a trip would land on the 11th tick
   assert.ok(f.p.getLocation().equals(at), "no teleport");

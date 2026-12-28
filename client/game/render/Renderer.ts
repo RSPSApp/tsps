@@ -51,7 +51,8 @@ export abstract class Renderer {
     private _timeoutId?: ReturnType<typeof setTimeout>;
     private _initPromise?: Promise<void>;
     private _useTimeout: boolean = false;
-    private _framePacingDebtMs: number = 0;
+    private _nextFrameTimeMs: number | undefined;
+    private _pacingFpsLimit: number = -1;
 
     constructor() {
         this.canvas = document.createElement("canvas");
@@ -71,7 +72,8 @@ export abstract class Renderer {
     start() {
         if (this.running) return;
         this.running = true;
-        this._framePacingDebtMs = 0;
+        this._nextFrameTimeMs = undefined;
+        this._pacingFpsLimit = -1;
         this._updateVisibilityMode();
         this._scheduleNextFrame();
         if (this.runInBackground) {
@@ -81,7 +83,8 @@ export abstract class Renderer {
 
     stop() {
         this.running = false;
-        this._framePacingDebtMs = 0;
+        this._nextFrameTimeMs = undefined;
+        this._pacingFpsLimit = -1;
         document.removeEventListener("visibilitychange", this._onVisibilityChange);
         if (this.animationId !== undefined) {
             cancelAnimationFrame(this.animationId);
@@ -191,6 +194,47 @@ export abstract class Renderer {
             const usingTimeoutScheduler = this._useTimeout;
             this._recordSchedulerCallback(time, usingTimeoutScheduler, fpsLimit);
 
+            // Pace capped rendering against a fixed schedule of due times, also requiring a
+            // minimum elapsed time since the last render. A debt accumulator can drift out of
+            // phase with the display and alternate short and long frames (0 then 2 skipped
+            // callbacks), and burst after a stall. The due time avoids aliasing when the
+            // display refresh is not a multiple of the target (90 Hz at 60 FPS); the elapsed
+            // floor keeps a slightly fast display (e.g. 59.94 Hz at 30 FPS) on every second
+            // vsync instead of drifting into an occasional 50 ms frame. Snap the schedule
+            // forward after a missed budget so a stall never causes a catch-up burst.
+            if (usingTimeoutScheduler) {
+                this._nextFrameTimeMs = undefined;
+            } else if (fpsLimit > 0) {
+                if (this._pacingFpsLimit !== fpsLimit) {
+                    this._pacingFpsLimit = fpsLimit;
+                    this._nextFrameTimeMs = undefined;
+                }
+                const frameBudgetMs = 1000 / fpsLimit;
+                const toleranceMs = Math.min(2, frameBudgetMs * 0.1);
+                const dueMs = this._nextFrameTimeMs;
+                const lastMs = this.stats.lastFrameTime;
+                if (dueMs !== undefined && lastMs !== undefined) {
+                    const elapsedMs = time - lastMs;
+                    if (elapsedMs < frameBudgetMs - toleranceMs && time + toleranceMs < dueMs) {
+                        this.stats.noteLimiterSkip(Math.max(0, dueMs - time));
+                        return;
+                    }
+                }
+                if (dueMs === undefined) {
+                    this._nextFrameTimeMs = time + frameBudgetMs;
+                } else {
+                    let next = dueMs + frameBudgetMs;
+                    if (next > time + frameBudgetMs) next = time + frameBudgetMs;
+                    if (next <= time - frameBudgetMs) next = time + frameBudgetMs;
+                    this._nextFrameTimeMs = next;
+                }
+            } else {
+                this._nextFrameTimeMs = undefined;
+                this._pacingFpsLimit = fpsLimit;
+            }
+
+            // Only a rendered frame needs the canvas size; skipped callbacks should not force
+            // a layout read on every display refresh.
             const resized = resizeCanvas(this);
             if (resized) {
                 if (isResizeDebug()) {
@@ -201,26 +245,6 @@ export abstract class Renderer {
             }
 
             const deltaTime = this.stats.getDeltaTime(time);
-
-            if (usingTimeoutScheduler) {
-                this._framePacingDebtMs = 0;
-            }
-
-            // Pace capped rendering from raw callback cadence rather than rendered-frame delta.
-            // This avoids 90Hz->60fps aliasing without depending on foreground setTimeout timers.
-            if (!usingTimeoutScheduler && fpsLimit > 0 && this.stats.lastFrameTime !== undefined) {
-                const frameBudgetMs = 1000 / fpsLimit;
-                const callbackDeltaMs = Math.max(0, this.stats.callbackDeltaMs);
-                this._framePacingDebtMs = Math.min(
-                    frameBudgetMs * 2,
-                    this._framePacingDebtMs + callbackDeltaMs,
-                );
-                if (this._framePacingDebtMs < frameBudgetMs) {
-                    this.stats.noteLimiterSkip(frameBudgetMs - this._framePacingDebtMs);
-                    return;
-                }
-                this._framePacingDebtMs = Math.max(0, this._framePacingDebtMs - frameBudgetMs);
-            }
 
             this.stats.update(time);
 
@@ -264,7 +288,8 @@ export abstract class Renderer {
     forceImmediateRender(): void {
         if (!this.running) return;
         const time = performance.now();
-        this._framePacingDebtMs = 0;
+        const fpsLimit = this.getEffectiveFpsLimit();
+        this._nextFrameTimeMs = fpsLimit > 0 && !this._useTimeout ? time + 1000 / fpsLimit : undefined;
         const resized = resizeCanvas(this);
         if (resized) {
             this.onResize(this.canvas.width, this.canvas.height);

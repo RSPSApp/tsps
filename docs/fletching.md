@@ -24,8 +24,10 @@ Status:
     - gem bolt tips (pearls give 6 or 24, onyx 24; a jeweller's chisel cuts them every 2 ticks);
     - wolfbone arrowtips;
     - kebbit and antler bolts;
+    - atlatl dart tips (100 from a broken antler);
     - the toxic blowpipe;
     - the hunters' sunlight crossbow.
+  - **Seeking arrows:** bloodwood sap on logs, shafts, headless arrows and arrows, sap-treated logs into shafts, feathers and arrowtips, and seeking headless arrows on made arrows ([Bloodwood sap](#bloodwood-sap-and-seeking-arrows)).
   - **Other assembled items:** the mith grapple, the light and heavy ballistae, the webweaver bow (u).
   - **Requirements:**
     - Big Chompy Bird Hunting started (ogre arrows);
@@ -78,7 +80,7 @@ From the captures:
 | Mith grapple tip on a mithril bolt | No menu. A tick after the click: `human_fletching_add_bolt_tips_mithril`, synth sound 2605, "You add a grapple tip to a mithril bolt.", the tip and one bolt out, the mith grapple in, 11 XP (recording 801, ticks 594-595, an event world paying 15 times: 165). |
 | Rope on the mith grapple | No menu and no animation. A tick after the click: synth sound 2605, "You attach a rope to the mithril grapple.", the grapple and rope out, the roped grapple in, no XP (recording 801, ticks 617-618). |
 
-Every Fletching line is a spam (filterable) message. Every capture of darts and bolts was on Leagues worlds, where a click made 20 or 30. The main game makes one set of 10 per click (Wiki, Darts and Bolts).
+Every Fletching line is a spam (filterable) message. The earlier Leagues-world captures of darts and bolts made 20 or 30 a click; the main game makes one set of 10 per click (Wiki, Darts and Bolts). When a relic batches darts (Production Master or Grid Master's Production Prodigy), one click makes up to ten sets and sends one line with the total made, "You finish making 100 darts." (Grid Master: rsprox 234/3276 ticks 7869, 8069 and 8087; rsprox 234/3280 ticks 2163, 2165, 2167 and 2169). The line is sent on the first set before its XP, so it precedes a level-up message (rsprox 227/96 tick 32986 for darts; 227/89 tick 456 for bolts). Bolts keep one line per set: Raging Echoes sends ten "You fletch 10 bolts." lines (rsprox 227/4308 tick 2232). A part-set's recorded line does not match the darts made (46 tips say "30", 3280 tick 2166), so TSPS reports the total actually made.
 
 A task submitted from a click first runs on the next game cycle, so a recipe's `firstTick` n is the capture's tick +n after the choice.
 
@@ -88,8 +90,36 @@ From the Wiki recipes:
 - **Javelins:** 1 tick.
 - **Darts and bolts in Make-X:** 2 ticks.
 - **Ogre arrow shafts and wolfbone tips:** 2 to 6 per log or bone.
+- **Ogre arrows:** 4 feathers for each ogre arrow shaft (Wiki, Flighted ogre arrow: 6 shafts and 24 feathers make 6 flighted ogre arrows, 0.9 XP each). Holding fewer than 24 feathers makes as many flighted arrows as the feathers and shafts cover (6 feathers make 1; 10 feathers with 8 shafts make 2; 23 make 5; 24 feathers with 3 shafts make 3). Each batch sends the spam line "You attach 8 feathers to 2 ogre arrow shafts." (a live recording, normal world, tick 294: 10 feathers on 8 shafts, 8 feathers and 2 shafts used, leaving 2 feathers, 6 shafts and 2 flighted arrows). Public recordings show the line for [24 feathers](https://rsprox.com/recordings/60044141b7174d7f9a7f733c17f1a593/?from=884&to=888) and, in the same range, "You attach four feathers to an ogre arrow shaft." for one, and for [20](https://rsprox.com/recordings/b165e47ccfc4476ba94c1e1085ac7747/?from=665&to=665), [12](https://rsprox.com/recordings/02541b7d88214cfc913245b3e8d13750/?from=456&to=456) and [8 feathers](https://rsprox.com/recordings/4fe63981396c4167881a54e74f08bf79/?from=4811&to=4811). With fewer than 4 feathers a click consumes nothing and says "You need at least 4 matching feathers to make an ogre arrow." (the same live recording, tick 305, with the 2 feathers left over). Not sent: the lines for tipping flighted ogre arrows with wolfbone arrowtips ("You make 6 ogre arrows.", "You make an ogre arrow.").
 
-No capture covers javelin timing or the Varlamore and Sailing recipes, nor messages for the other knife products, crossbows, ogre arrows or kebbit and antler bolts. Their timing follows the Wiki. The bow string spool's chat is Transcript:Bow string spool. Where no animation is recorded, the generic `human_fletching` plays; a recipe recorded with none (the grapple's rope) sets `"animation": false`. Two grapple tips (or two grapples and two ropes) at once open the generic make menu: no capture shows more than one held. The rope's tick follows recording 801 (+1); Leagues recording 4308 attached it on the click's own tick, and neither is a main-game world.
+No capture covers javelin timing or the Varlamore and Sailing recipes, nor messages for the other knife products, crossbows, kebbit and antler bolts or atlatl dart tips (the tips use the antler bolts' animation). Their timing follows the Wiki. The bow string spool's chat is Transcript:Bow string spool. Where no animation is recorded, the generic `human_fletching` plays; a recipe recorded with none (the grapple's rope) sets `"animation": false`. Two grapple tips (or two grapples and two ropes) at once open the generic make menu: no capture shows more than one held. The rope's tick follows recording 801 (+1); Leagues recording 4308 attached it on the click's own tick, and neither is a main-game world.
+
+## Bloodwood sap and seeking arrows
+
+No recording shows any of this. Sources: the Wiki's pages for the [sap](https://oldschool.runescape.wiki/w/Bucket_of_bloodwood_sap?oldid=15438221), the sap-treated logs, the seeking shafts, headless arrows and each seeking arrow (levels, XP, ticks, amounts), and Jagex's release post of 30 June 2026 (sap on arrow shafts and headless arrows, 15 a bucket; not on poisoned or fire arrows).
+
+| Use | Makes |
+| --- | --- |
+| Sap on logs (normal to redwood, no level) | One sap-treated log a bucket, one a tick. |
+| Knife on sap-treated logs | 15 to 105 seeking arrow shafts, at the levels and XP of ordinary shafts. The pace is theirs too, except that a fletching knife saves its tick from the first log on: the Wiki's one-log delay is for arrow shafts only. |
+| Any feather on seeking arrow shafts | 15 seeking headless arrows, 15 XP. |
+| Arrowtips on seeking headless arrows | 15 seeking arrows, at the ordinary arrow's level and XP. |
+| Seeking headless arrows on made arrows | 150 seeking arrows a set, up to 28 sets, no level and no XP. Fewer than 150 convert as one smaller set. |
+| Sap on arrows, headless arrows or arrow shafts | 15 a bucket, one bucket a tick, no level and no XP. |
+| A lit fire arrow with sap | "The sap begins to violently shrivel from the fire. You cannot apply it to this arrow." |
+
+Ours:
+- no message on any of them, the ordinary steps' animations and sounds, none for the sap and the 150 sets;
+- the Make-X menus and their titles, and a first bucket one tick after the click;
+- the bucket goes with the sap: the Wiki's recipes list no empty bucket among what they make;
+- fewer than 150 made arrows convert too, as a smaller last set does in the game's other one-for-one arrow steps. The Wiki only says "sets of 150";
+- seeking steel arrows give 75 XP, as steel arrows do. The Wiki's page says level 30 and 70 XP in its text and iron's 15 and 37.5 in its recipe; every other metal matches its ordinary arrow.
+
+Brown and black feathers now work wherever another coloured feather does (Wiki, [Black feather](https://oldschool.runescape.wiki/w/Black_feather)).
+
+The buckets come from the two Aranei bucket dealers on Vampyrium (`server/plugins/npcs/AraneiBuckets.plugin.js`): Take gives one, Take-many fills the inventory, both offered once the player has talked to either dealer. The sap comes from the [bloodwood trees](bloodwood-trees.md).
+
+`node --test tests/bloodwood-sap.test.cjs`.
 
 ## Testing
 

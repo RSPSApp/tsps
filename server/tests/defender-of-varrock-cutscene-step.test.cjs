@@ -293,6 +293,39 @@ test('in the copy the first gate takes three bottles of mist, opens for its owne
 });
 
 
+test('the first balcony\'s cutscene leaves the first gate standing for the player, shut and ready for the mist', async (t) => {
+  // The view shows the gate broken open (50148 in its place); afterwards the gate itself has to be drawn again.
+  const [x, y] = GATE_1_TILE, GATE = core.ObjectIdentifiers.GATE_290, BROKEN = 50148;
+  const f = actor(t, 14, BIT.ENTERED | BIT.UNLOCKED, [SCENES.balcony1.stand[0], SCENES.balcony1.stand[1], 0]), { p } = f;
+  const area = enterCopy(f), sender = p.getPacketSender();
+  const tile = area.sourceTile(x, y, 0), drawn = [];
+  for (const [name, shown] of [['sendObject', true], ['sendObjectRemoval', false]]) {
+    const send = sender[name].bind(sender);
+    t.mock.method(sender, name, (object, ...rest) => {
+      if (object.getLocation().equals(tile) && object.getType() === 0) drawn.push(shown ? object.getId() : -1);
+      return send(object, ...rest);
+    });
+  }
+  const rail = new core.GameObject(core.ObjectIdentifiers.BALCONY, area.sourceTile(3564, 4570, 0), 10, 2, area);
+  assert.equal(click(p, rail), true);
+  for (let i = 0; i < 300 && !(Number(p.getAttribute(BITS)) & BIT.BALCONY_1 && i > 20 && !p.getDialogueManager().isActive()); i++) {
+    if (p.getDialogueManager().isActive()) {
+      const group = sender.getChatboxGroupId();
+      await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 }]);
+    }
+    f.tick(1);
+  }
+  f.tick(6);
+  assert.equal(p.getAttribute(STAGE), 18, 'the cutscene has played');
+  assert.ok(drawn.includes(BROKEN), 'the view showed the broken gate');
+  assert.equal(drawn.at(-1), GATE, 'the last thing the player was sent there is the gate');
+  const gate = area.getTemplateObjects(tile).find(object => object.getId() === GATE);
+  assert.ok(gate, 'and it stands there');
+  p.getInventory().adds(core.ItemIdentifiers.BOTTLE_OF_MIST, 3);
+  assert.equal(click(p, gate), true);
+  assert.equal(p.getAttribute(STAGE), 20, 'it takes the mist');
+});
+
 // Remaining gameplay regressions after the captured-scene rewrite.
 let nextPlayer = 9100;
 function character(t, stage, at = [3282, 3501, 0]) {
@@ -359,4 +392,57 @@ test('#7614 a pet taking the follower slot retires Elias without clearing the pe
   assert.equal(p.getAttribute('defender-of-varrock:elias-following'), 0);
   assert.equal(p.getPacketSender().getVarp(447), pet);
   assert.equal(p.getPacketSender().getVarbit(9658), 0);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// The invaded Varrock's red tint (interface 79 in the atmosphere slot), on every way out of the copy
+// ---------------------------------------------------------------------------------------------------------------
+
+const ATMOSPHERE = (161 << 16) | 1, TINT = 79, FADE = 174;
+const overlayOf = p => p.getPacketSender().getSubInterfaceAt(ATMOSPHERE)?.groupId ?? null;
+const INVADED = [3917, 4914, 0], SQUARE = [3213, 3424, 0], ROAD = [3213, 3442, 0];
+
+/** A player who has walked into the invaded Varrock and stands under its tint. */
+function invaded(t) {
+  const f = actor(t, 38, 0, [3213, 3441, 0]);
+  f.tick();
+  assert.equal(overlayOf(f.p), null);
+  f.p.setLocation(new core.Location(...ROAD));
+  f.tick(4);
+  assert.deepEqual([at(f.p), overlayOf(f.p)], [INVADED, TINT], 'the walk in brings the tint');
+  return f;
+}
+
+test('a teleport out of the invaded Varrock takes the red tint away, and walking in again brings it back', (t) => {
+  const f = invaded(t), { p } = f;
+  core.TeleportHandler.teleport(p, new core.Location(...SQUARE), core.TeleportType.NORMAL, false);
+  f.tick(6);
+  assert.deepEqual([at(p), overlayOf(p)], [SQUARE, null]);
+  p.setLocation(new core.Location(...ROAD));
+  f.tick(4);
+  assert.deepEqual([at(p), overlayOf(p)], [INVADED, TINT]);
+});
+
+test('a player who logged out at the south edge of the invaded Varrock loses the tint with a teleport too', (t) => {
+  // (3918, 4906) is a tile outside the walk-out zone, where a logout during the three-tick walk out saves them.
+  const f = actor(t, 38, 0, [3918, 4906, 0]), { p } = f;
+  PM.emitPlayerLogin({ player: p, username: p.getUsername() });
+  f.tick();
+  assert.equal(overlayOf(p), TINT, 'the login brings the tint');
+  p.moveTo(new core.Location(...SQUARE));
+  f.tick();
+  assert.equal(overlayOf(p), null);
+});
+
+test('leaving the invaded Varrock closes only the tint: the walk out keeps its fade, and another overlay stays', (t) => {
+  const walked = invaded(t);
+  walked.p.setLocation(new core.Location(3918, 4906, 0));
+  walked.tick(5);
+  assert.deepEqual([at(walked.p), overlayOf(walked.p)], [[3214, 3434, 0], FADE]);
+
+  const other = invaded(t);
+  other.p.getPacketSender().sendSubInterface(ATMOSPHERE, FADE, 1);
+  other.p.moveTo(new core.Location(...SQUARE));
+  other.tick();
+  assert.equal(overlayOf(other.p), FADE, 'the fade of whatever moved the player');
 });

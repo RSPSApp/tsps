@@ -24,6 +24,8 @@
  */
 
 const EQUIPMENT_SLOTS = 12;
+/** The beard's wire slot. An item in it (a Clan wars cape) is drawn in the beard's place. */
+const JAW_SLOT = 11;
 const BODY_COLOR_COUNT = 5;
 
 // CP1252 decoding map (reverse of encoding)
@@ -67,6 +69,8 @@ export interface DecodedAppearance {
     headIconPrayer: number;
     npcTransformationId: number;
     equipment: number[];
+    /** The item shown in the beard's place, or -1. */
+    jawItemId: number;
     secondaryEquipment: number[];
     colors: number[];
     kits: number[];
@@ -89,6 +93,8 @@ export interface DecodedAppearance {
     ammoItemId: number;
     ringItemId: number;
     weaponQuantity: number;
+    /** Wearpos-indexed recolour/retexture overrides from the appearance customisation block. */
+    colorTextureOverrides: Array<{ colors: number[] | null; textures: number[] | null } | undefined>;
 }
 
 /**
@@ -177,6 +183,40 @@ function decodeAnimSequence(value: number): number {
     return value === 65535 ? -1 : value;
 }
 
+/** Rev 241 obj-type customisation: flags, then the flagged recolour/retexture lists and models. */
+function readObjTypeCustomisation(reader: AppearanceReader): {
+    colors: number[] | null;
+    textures: number[] | null;
+} {
+    const flags = reader.readUnsignedByte();
+    const colors = (flags & 0x1) !== 0 ? readReplacements(reader) : null;
+    const textures = (flags & 0x2) !== 0 ? readReplacements(reader) : null;
+    if ((flags & 0x10) !== 0) {
+        reader.readUnsignedByte();
+        reader.readUnsignedShort();
+    }
+    if ((flags & 0x4) !== 0) {
+        reader.readInt();
+        reader.readInt();
+    }
+    if ((flags & 0x8) !== 0) {
+        reader.readInt();
+        reader.readInt();
+    }
+    return { colors, textures };
+}
+
+function readReplacements(reader: AppearanceReader): number[] {
+    const count = reader.readUnsignedByte();
+    const values: number[] = [];
+    for (let i = 0; i < count; i++) {
+        const index = reader.readUnsignedByte();
+        const value = reader.readUnsignedShort();
+        values[index] = value;
+    }
+    return values;
+}
+
 /**
  * Decode player appearance from OSRS binary format.
  */
@@ -200,6 +240,7 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
         // 4. Equipment array (12 slots)
         const equipment: number[] = new Array(EQUIPMENT_SLOTS).fill(-1);
         const kits: number[] = new Array(8).fill(-1);
+        let jawItemId = -1;
         let npcTransformationId = -1;
 
         for (let slot = 0; slot < EQUIPMENT_SLOTS; slot++) {
@@ -227,6 +268,8 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
                 const eqIdx = wireToEquipSlot[slot];
                 if (eqIdx !== undefined) {
                     equipment[eqIdx] = result.value;
+                } else if (slot === JAW_SLOT) {
+                    jawItemId = result.value;
                 }
             } else if (result.type === "kit") {
                 // Map wire slot → kit array index (body part index)
@@ -286,20 +329,14 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
         // 11. isHidden (byte)
         const isHidden = reader.readUnsignedByte() === 1;
 
-        // 12. Color/texture override flags (unsigned short)
+        // 12. Color/texture override flags (unsigned short). Bit 1<<(12-wearpos) marks a slot;
+        // bit 0x8000 is a model-refresh marker with no extra bytes.
         const overrideFlags = reader.readUnsignedShort();
-
-        // If override flags are set, skip the override data
-        // (We're not implementing appearance overrides for now)
-        if (overrideFlags > 0 && overrideFlags !== 32768) {
+        const colorTextureOverrides: DecodedAppearance["colorTextureOverrides"] = [];
+        if (overrideFlags > 0) {
             for (let slot = 0; slot < EQUIPMENT_SLOTS; slot++) {
-                const hasBit = (overrideFlags >> (12 - slot)) & 1;
-                if (hasBit === 1) {
-                    // Skip override data for this slot
-                    // The format is complex, so we'll skip based on equipment
-                    // For now, just read and discard some bytes
-                    reader.readUnsignedShort(); // Simplified - actual format is more complex
-                }
+                if (((overrideFlags >> (12 - slot)) & 1) === 0) continue;
+                colorTextureOverrides[slot] = readObjTypeCustomisation(reader);
             }
         }
 
@@ -336,6 +373,7 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
             headIconPrayer,
             npcTransformationId,
             equipment,
+            jawItemId,
             secondaryEquipment,
             colors,
             kits,
@@ -358,6 +396,7 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
             ammoItemId,
             ringItemId,
             weaponQuantity,
+            colorTextureOverrides,
         };
     } catch (err) {
         console.warn("[AppearanceDecoder] Failed to decode binary appearance", err);

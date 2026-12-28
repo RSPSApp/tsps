@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-26, branch fix/bmr-puzzles: the Castle Drakan lab refiner takes one ingredient into its slot and makes a chemical vial from the second (water and essence 6, blood and water 13, blood and essence 17, blood and daeyalt ore 42), refuses a second of the same with the recorded box, and the lab basin's panel (varbit 15534) and refiner slot (15544) now reach the client; the panel opens the way at exactly 53 and overflows back to 0 past it, as in rsprox 239/4288 and the first Blood Moon submission. The chapel basins send their varbits 15527-15530 so the poured basins show filled, and a potion on the wrong basin is no longer answered with an invented line. The refiner, Ranis's cracked wall, the Sangvesti fancy house door and bookshelf, and the Sangvesti chapel altar (which drains Prayer) answer with the recorded lines, and the rubble-blocked strange wall beneath the Meiyerditch Laboratories can be cleared with a pickaxe at 78 Mining (the Wiki; both recordings are above it) to reveal its cave (varbit 13719), which then needs 93 Agility; the infernal pickaxe swings at it, and at Motherlode veins, with its recorded wall animation 4481. Verified by server/tests/blood-moon-castle-puzzles.test.cjs. Ours: the vials pour in the order they were made; the daeyalt ore's slot value and the water/essence-with-ore pairs are unrecorded; the altar's drain is a quarter of the points left (one recording, 94 to 71); the cave's way through at 93 Agility is not recorded; below 78 Mining the wall shows only its box, as no refusal is recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/MeiyerditchLabCaveWall.plugin.js",
+    "server/tests/blood-moon-castle-puzzles.test.cjs"
+  ]
+}

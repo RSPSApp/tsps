@@ -1,11 +1,12 @@
 /**
  * Fire Sale (https://oldschool.runescape.wiki/w/Fire_Sale), Trailblazer Reloaded's tier 3 relic:
  * every shop with the standard shop interface that takes coins sells for nothing (its stock still
- * limits what can be bought), what it sells comes noted when it can be (the Wiki's toggle has no
- * button in this interface: ours, always on), and shops no longer buy anything for coins. Tokkul
+ * limits what can be bought), what it sells comes noted when it can be while the shop's Noted items
+ * toggle is on (ShopNoting.LeagueRelics.js), and shops no longer buy anything for coins. Tokkul
  * and the other currencies are untouched, as are costs outside shops.
  */
 const Common = require("./Common.LeagueRelics");
+const ShopNoting = require("./ShopNoting.LeagueRelics");
 
 let effect;
 
@@ -18,7 +19,7 @@ function free(request) {
 }
 
 function deliverNoted(request) {
-  if (applies(request)) request.deliverId = Common.noted(request.deliverId);
+  if (applies(request) && ShopNoting.noting(request.player)) request.deliverId = Common.noted(request.deliverId);
 }
 
 function refuseSale(request) {

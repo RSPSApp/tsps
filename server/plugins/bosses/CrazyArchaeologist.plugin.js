@@ -230,7 +230,7 @@ function combatClass(api) {
             player
               .getCombat()
               .getHitQueue()
-              .addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+              .addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
           }
         }
       }

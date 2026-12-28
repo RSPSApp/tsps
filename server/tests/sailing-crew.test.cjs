@@ -385,6 +385,10 @@ test("a sloop names its sides: starboard before port, facilities by crew_facilit
   const labels = assign.crewFacilities(owned).map((job) => assign.optionLabel(job, false));
   assert.deepEqual(labels, ["Starboard side adamant salvaging hook (D2).", "Port side adamant salvaging hook (D2)."]);
   assert.deepEqual(assign.helmJob(owned).requirement, [1, 3], "a sloop's helm needs H3 (table 181)");
+  build(owned, "advanced chum station", 1);
+  const chum = assign.crewFacilities(owned).find(({ label }) => /chum/.test(label));
+  assert.equal(assign.orderLine({ crew: { name: "Jobless Jim" } }, chum), "Jobless Jim, take control of the advanced chum station!",
+    "without one (video 6JUnwo6c70g, 2368 s)");
 });
 
 test("a crewmate below a facility's stat is refused: 'Your crewmate requires N <stat> to use that facility.'", () => {
@@ -499,6 +503,130 @@ test("a crewmate on a salvaging hook casts at a wreck in range and fills the car
     assert.ok(player.messages().includes("You gain some experience by watching your crew work."));
     assert.ok(animations.includes(13577), "the hook's idle every 5 ticks");
   } finally {
+    Sailing.disembark(player, "the_pandemonium");
+  }
+});
+
+test("a cannon, a hook and sorting take each other's place, and a guest's hook sends the crewmate off it", () => {
+  const shipwrecks = require("../plugins/skills/sailing/Shipwrecks.Salvaging");
+  const salvaging = require("../plugins/skills/sailing/Salvaging.Sailing");
+  const cannons = require("../plugins/skills/sailing/seacombat/Cannon.SeaCombat");
+  const { Item } = require("../dist/game/model/Item");
+  const SALVAGE = 32847;
+  const options = {};
+  const deploys = [];
+  const catching = { ...api, onServerStartup() {}, setDeckReach() {}, onObjectInteraction: (name, ops) => {
+    if (typeof name === "function") deploys.push(name);
+    else options[name] = ops;
+  } };
+  salvaging.register(catching);
+  cannons(catching);
+  const player = captain({ level: 99 });
+  const guest = captain({ level: 99 });
+  player.levels.set("Ranged", 99);
+  recruited(player, JIM);
+  common.update(player, (crew) => { crew.slots[0] = JIM; });
+  const owned = Sailing.giveBoat(player, "sloop", "the_pandemonium");
+  const hooks = [build(owned, "bronze salvaging hook", 1), build(owned, "bronze salvaging hook", 3)].map(({ id }) => id);
+  const cannon = build(owned, "bronze cannon", 1).id;
+  assert.equal(Sailing.board(player, "the_pandemonium"), null);
+  const boat = Sailing.instanceAboard(player);
+  tick();
+  assert.equal(Sailing.boardAsGuest(guest, player, "the_pandemonium", 5), null);
+  const [jim] = common.crewAboard(boat);
+  const locOn = (hotspot) => BoatManager.getSpec(boat).locs.find((candidate) => candidate.hotspot === hotspot);
+  const stand = (who, x, y) => who.setLocation(new Location(boat.deckBaseX + x, boat.deckBaseY + y, 0));
+  const click = (who, hotspot) => ({ player: who, objectId: locOn(hotspot).id, clickType: 1, handled: false,
+    location: { x: boat.deckBaseX + locOn(hotspot).x, y: boat.deckBaseY + locOn(hotspot).y, z: 0 } });
+  const deploy = (who, hotspot, ticks = 3) => {
+    const event = { ...click(who, hotspot), definition: { getName: () => "Bronze salvaging hook", getInteractions: () => ["Deploy"] } };
+    for (const handler of deploys) handler(event);
+    tick(ticks);
+  };
+  const operate = (who, hotspot) => options["Bronze cannon"].Operate(click(who, hotspot));
+  /** The hotspots the side panel has a player at, then the varbits of a manned cannon. */
+  const state = (who) => [[...Array(11).keys()].filter((n) => who.varbits.get(19193 + n)), who.varbits.get(19103) ?? 0, who.varbits.get(19105) ?? 0];
+  const random = Math.random;
+  try {
+    shipwrecks.start();
+    const at = salvaging.hookTile(boat, locOn(hooks[0]));
+    Object.assign(shipwrecks.all().find((candidate) => candidate.raised), { x: at.x + 1, y: at.y, z: at.level });
+    Math.random = () => 0.999;
+    stand(player, 3, 7);
+    stand(guest, 3, 7);
+
+    deploy(player, hooks[0]);
+    assert.deepEqual(state(player), [[hooks[0]], 0, 0]);
+    operate(player, cannon);
+    assert.deepEqual(state(player), [[cannon], cannon + 1, 4], "hook to cannon");
+    deploy(player, hooks[1]);
+    assert.deepEqual(state(player), [[hooks[1]], 0, 0], "cannon to hook");
+    assert.equal(cannons.mannedBy(player), undefined);
+    deploy(player, hooks[0]);
+    assert.deepEqual(state(player), [[hooks[0]], 0, 0], "hook to hook");
+
+    // A station and the cannon across the deck from it are used from one tile, without a step.
+    operate(player, cannon);
+    player.getInventory().addItem(new Item(SALVAGE, 6));
+    options["Salvaging station"]["Sort-salvage"]({ player });
+    assert.deepEqual([state(player), cannons.mannedBy(player)], [[[], 0, 0], undefined], "cannon to sorting");
+    operate(player, cannon);
+    tick(6);
+    assert.equal(player.getInventory().getAmount(SALVAGE), 6, "sorting to cannon");
+
+    /** How many ticks after `ends` the hook on a hotspot winds in, of the next four. */
+    const windsIn = (hotspot, ends) => {
+      const { locReset } = salvaging.hookAnims(locOn(hotspot).id);
+      ends();
+      player.sent.length = 0;
+      return [1, 2, 3, 4].filter(() => {
+        tick();
+        return player.sent.splice(0).some(([key, loc, animation]) => key === "sendObjectAnimation"
+          && loc.getId() === locOn(hotspot).id && animation.getId() === locReset);
+      });
+    };
+    // A step is taken after the tick's tasks, so the first of these ticks is the one after it (rsprox 3792: run at 107, wound in at 109).
+    for (const [x, y] of [[3, 8], [3, 9]]) {
+      stand(player, 3, 7);
+      deploy(player, hooks[0]);
+      assert.deepEqual(state(player), [[hooks[0]], 0, 0]);
+      assert.deepEqual(windsIn(hooks[0], () => stand(player, x, y)), [2], `off to ${x},${y}`);
+      assert.deepEqual(state(player), [[], 0, 0]);
+    }
+    deploy(player, hooks[0]);
+    assert.deepEqual(windsIn(hooks[0], () => operate(player, cannon)), [2], "left for a cannon");
+
+    // Sorting ends with a step too (rsprox 1016 tick 639, where the next sort was due).
+    options["Salvaging station"]["Sort-salvage"]({ player });
+    stand(player, 3, 8);
+    tick(3);
+    assert.equal(player.getInventory().getAmount(SALVAGE), 6);
+
+    assign.order(player, boat, owned, jim, assign.jobAt(owned, common.POSITION.HOTSPOT0 + hooks[0]));
+    deploy(guest, hooks[1]);
+    assert.equal(jim.position, common.POSITION.HOTSPOT0 + hooks[0], "the other hook is not his");
+    assert.deepEqual(state(guest), [[hooks[1]], 0, 0], "as the captain's");
+    deploy(guest, hooks[0]);
+    assert.equal(jim.position, common.POSITION.IDLE);
+    assert.equal(player.varbits.get(VARBIT.SLOT0_POSITION), 0, "the captain's crew, not the guest's");
+    assert.deepEqual([state(guest), state(player)], [[[hooks[0]], 0, 0], [[], 0, 0]]);
+
+    // Nor is he sent back to it while a player works it, from the cast on.
+    const job = assign.jobAt(owned, common.POSITION.HOTSPOT0 + hooks[0]);
+    for (const [who, off] of [[guest, 8], [player, 9]]) {
+      stand(who, 3, 7);
+      deploy(who, hooks[0], 0);
+      assert.deepEqual([boat, { ...boat }].map((one) => salvaging.playerAt(one, hooks[0])), [true, false], "on this boat alone");
+      player.sent.length = 0;
+      assign.order(player, boat, owned, jim, job);
+      assert.deepEqual([player.messages(), jim.position], [["A player is already working at that facility."], common.POSITION.IDLE]);
+      stand(who, 3, off);
+      tick();
+      assign.order(player, boat, owned, jim, job);
+      assert.equal(jim.position, job.position, "once they have left it");
+    }
+  } finally {
+    Math.random = random;
     Sailing.disembark(player, "the_pandemonium");
   }
 });

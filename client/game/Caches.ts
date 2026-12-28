@@ -262,14 +262,20 @@ function getDeferredIndexIds(info: CacheInfo): number[] {
 /**
  * Deferred indices worth bulk-downloading in the background once the login
  * screen is up. Their groups are tiny and scattered (idx7 averages ~1KB across
- * 60k groups spread over 77MB), so fetching them on demand costs one full
- * round trip each — hundreds per map square, which is what makes a cold login
- * spend ~30s in a black world. Streaming them at bulk throughput instead
- * removes those round trips entirely, and Js5Persistence keeps them.
+ * 60k groups spread over 77MB; sound effects are 20.0MB of payload across 13k
+ * groups, 24.2MB once whole sectors are fetched), so fetching them on demand
+ * costs one full round trip each — hundreds per map square, which is what makes
+ * a cold login spend ~30s in a black world, and a cold sound's first play waits
+ * on that fetch. Streaming them at bulk throughput instead removes those round
+ * trips entirely, and Js5Persistence keeps them.
+ *
+ * The order is the download order: animations, then models, then sounds.
+ * Sound effects sit between animations and models in the dat2, so sorting by
+ * file position would start the model download only after the sound region.
  */
-function getPrefetchIndexIds(info: CacheInfo): number[] {
+export function getPrefetchIndexIds(info: CacheInfo): number[] {
     return info.game === "oldschool"
-        ? [IndexType.DAT2.models, IndexType.DAT2.animations]
+        ? [IndexType.DAT2.animations, IndexType.DAT2.models, IndexType.DAT2.soundEffects]
         : [];
 }
 
@@ -437,7 +443,9 @@ export async function prefetchIndexRegions(
 
     const started = performance.now();
     let fetchedBytes = 0;
-    for (const run of mergeSectorRuns(regions)) {
+    // Keep the caller's order. mergeSectorRuns sorts by position in the dat2,
+    // which would download sound effects before models.
+    for (const run of regions) {
         for (let start = run.start; start < run.end; start += PREFETCH_CHUNK_SECTORS) {
             if (signal?.aborted) {
                 return;

@@ -305,11 +305,12 @@ test("the pots give the key; the locked door takes it in one click and swings op
   assert.ok(seen.sounds.some(([id]) => id === 62));
 });
 
-test("once unlocked (2578 = 1), Open on the ghetto door swings it open at once, with no locked message or key", (t) => {
+test("once unlocked (2578 = 1), Open on the ghetto door swings it open, with no locked message or key", (t) => {
   const { p, seen } = player(t, 65, [3608, 3221, 0], { 2578: 1 });
   assert.equal(varbit(p, 2578), 1);
   assert.equal(p.getInventory().getAmount(9654), 0);
   assert.ok(click(p, 18091, "Open", [3608, 3221, 0], 2, 0));
+  tick();
   assert.ok(seen.messages.includes("You swing the door open."));
   assert.ok(!seen.messages.includes("The door seems to be locked."));
   assert.ok(seen.sounds.some(([id]) => id === 62));
@@ -328,11 +329,11 @@ test("after the quest a reward door (18057) opens for two ticks and lets the pla
   const walk = (p, n = 1) => { for (let i = 0; i < n; i++) { tick(); p.getMovementQueue().process(); } };
   const { p, seen } = player(t, 320, [3594, 3218, 0]);
   assert.ok(click(p, 18057, "Open", [3594, 3219, 0], 3, 0));
+  walk(p);
   assert.ok(core.ObjectManager.exists(38848, at(3594, 3219)), "inviswall in the doorway");
   assert.ok(core.ObjectManager.exists(18058, at(3594, 3218)), "the open leaf on the tile across");
   assert.ok(seen.sounds.some(([id]) => id === 62), "door_open");
-  walk(p);
-  assert.deepEqual(where(p), [3594, 3219, 0], "north through the door");
+  assert.deepEqual(where(p), [3594, 3219, 0], "north through the door, on the same tick");
   walk(p, 2);
   assert.ok(core.ObjectManager.exists(18057, at(3594, 3219)) && !core.ObjectManager.exists(18058, at(3594, 3218)), "shut two ticks later");
   assert.equal(p.hasFlag?.("movement:ignore-clipping") === true, false, "clipping is back afterwards");
@@ -394,6 +395,7 @@ test("the hideout: latch box, knife (70), the wall, the symbol, the rug, the tra
   assert.equal(texts(seen, OBJBOX).at(-1), "You use your knife to unhook the latch.");
   p.getDialogueManager().advance();
   assert.ok(click(p, 17980, "Push", [3640, 3253, 0], 3, 0));
+  tick();
   assert.ok(seen.messages.includes("You push the door to one side."));
   p.moveTo(new core.Location(3639, 3251, 0));
   tick(3);

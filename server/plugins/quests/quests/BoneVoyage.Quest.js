@@ -60,6 +60,7 @@
 module.exports = function registerBoneVoyageQuest(api) {
   const { CacheDefinitions, CountdownTask, ItemIdentifiers, Location, NpcIdentifiers, Skill, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, startTranscript, giveReward } = require("../QuestRuntime");
+  const { tileOf } = require("../../world/LastClick");
 
   const PAGE = "Bone Voyage";
   const JUNIOR_PAGE = "Junior Navigator";
@@ -311,7 +312,7 @@ module.exports = function registerBoneVoyageQuest(api) {
   /** The barge's fade crossings: the Ferries plugin's routes (plugins/world/data/ferries.json), or the plain move. */
   function ferry(player, route, fallback) {
     // Ferries answers true or false (already travelling, a locked destination); only no answer moves plainly.
-    const request = { player, route, handled: undefined };
+    const request = { player, route, from: tileOf(player), handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     if (request.handled === undefined) player.moveTo(toLocation(fallback));
     return true;

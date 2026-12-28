@@ -17,7 +17,7 @@ before(async () => {
   core = PluginManager.getCoreApi();
   core.World.getProcessCycle = () => tick;
   const plugin = require("../plugins/world/AttackDummies.plugin");
-  plugin.register({ core, onObjectInteraction: () => {} });
+  plugin.register({ core, onObjectInteraction: () => {}, persistAttribute: () => {} });
   hit = plugin._test.hit;
 });
 
@@ -61,5 +61,5 @@ test("Prifddinas' dummy gives no experience; another loc of the name is not one"
   assert.equal(hit({ player: p, ...dummy(36566) }), true);
   assert.equal(p.getSkillManager().getExperience(core.Skill.ATTACK), 0);
   assert.deepEqual(p.sent.messages, ["You hit the dummy."]);
-  assert.equal(hit({ player: p, ...dummy(2038) }), false, "the Combat Training Camp's 'Hit' dummy");
+  assert.equal(hit({ player: p, ...dummy(18242) }), false, "Witchaven's, which has no option");
 });

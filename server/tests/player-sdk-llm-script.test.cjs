@@ -2,11 +2,12 @@
 // sdk.llm (ScriptLlm.PlayerSdk.js): a saved script on a granted bot thinks with a model that acts only through the bot's own client
 // groups. Runs on test doubles: no network, no credential. Run: node --test tests/player-sdk-llm-script.test.cjs
 const assert = require("node:assert/strict");
+const { core } = require("./helpers/sdk-core.cjs");
 const { clientOf } = require("./helpers/client-fake.cjs");
 const { test, beforeEach } = require("node:test");
 const Llm = require("../plugins/player-sdk/plan/Llm.PlayerSdk");
-const { llmFor } = require("../plugins/player-sdk/ScriptLlm.PlayerSdk");
-const Script = require("../plugins/player-sdk/Script.PlayerSdk");
+const { llmFor } = require("../plugins/player-sdk/llm/ScriptLlm.PlayerSdk");
+const Script = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 
 const loose = { minIntervalMs: 0, maxCallsPerMinute: 1000 };
 
@@ -213,7 +214,7 @@ test("a model cannot make the bot type a command: '::' text is refused as a tool
 });
 
 test("a tick script a bot runs at its turn gets the script view: no server player, no flat methods, and sdk.llm", async () => {
-  const { startTurnScript } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
+  const { startTurnScript } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
   const seen = {};
   const raw = { ...botSdk(), player: { server: true }, core: {}, getInventory: () => [] };
   const script = Script.defineBotScript({
@@ -232,9 +233,7 @@ test("a tick script a bot runs at its turn gets the script view: no server playe
 });
 
 test("an answer wrapped in < > or spaces still cannot form a command once the server strips the tags", async () => {
-  // What ChatPacketListener does before it looks for "::".
-  const asServer = (text) => String(text).replace(/[<>]/g, "").trim();
-  const answers = ["<::item 995 1", " <>::tele 3093 3493", "<b>::master</b>", "> : ::bank", "<<::>>::item 1 1"];
+  const answers = ["<::item 995 1", " <>::tele 3093 3493", "<b>::master</b>", "> : ::bank", "\u0001::bank", "<<::>>::item 1 1"];
   Llm.useProvider(scripted([...answers]));
   Llm.grant("Bot One", { limits: loose });
   const llm = llmFor("Bot One", botSdk());
@@ -247,10 +246,10 @@ test("an answer wrapped in < > or spaces still cannot form a command once the se
 
 // ---- Astra's audit of 5930745861: each case below failed before its fix ----
 
-const asServer = (text) => String(text).replace(/[<>]/g, "").trim(); // ChatPacketListener's reading, before "::" runs a command
+const asServer = (text) => core.Misc.commandText(text); // the server's own reading, before "::" runs a command
 
 test("llm_chat never says a command, whatever the model's line becomes after the script's own clean-up", async () => {
-  const { script } = require("../plugins/bots/bot-scripts/LlmChatScript.plugin.js");
+  const { script } = require("../plugins/bots/bot-scripts/LlmChat.script.js");
   const replies = ["\u{1F600}::item 995 1", "\"::bank\"", "' ::tele 3093 3493'", "​::master", "hi there"];
   const said = [];
   let serial = 1;
@@ -268,7 +267,7 @@ test("llm_chat never says a command, whatever the model's line becomes after the
 });
 
 test("a line that is not a command never becomes one when say splits it into 80-character chat lines", () => {
-  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
   const sent = [];
   const sdk = Object.create(PlayerSDK.prototype);
   sdk.send = (message) => { sent.push(message.text); return { success: true }; };
@@ -366,7 +365,7 @@ test("a multi-step run works under the default limits: the interval is between a
 });
 
 test("say at the exact 80-character boundary, with whitespace and tags: no later line is a command, ordinary long speech still goes", () => {
-  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
   const sent = [];
   const sdk = Object.create(PlayerSDK.prototype);
   sdk.send = (message) => { sent.push(message.text); return { success: true }; };

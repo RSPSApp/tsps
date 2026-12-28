@@ -13,7 +13,7 @@
  *   A cast spends its charge without a message.
  */
 const Common = require("./Common.RatBoneWeapons");
-const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, distance } = require("../PoweredStaff");
+const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, distance, NOWHERE } = require("../PoweredStaff");
 
 const MAX_CHARGES = 20000;
 const CHARGES_META_KEY = "bone-staff-charges";
@@ -73,6 +73,8 @@ function defineStaff() {
   const id = core.ItemIdentifiers.BONE_STAFF;
   return definePoweredStaff(api, {
     name: "Bone staff",
+    called: "the Bone staff",
+    pvpPlaces: NOWHERE, // it can only attack rats
     chargesKey: CHARGES_META_KEY,
     maxCharges: MAX_CHARGES,
     // It has no uncharged version: an empty bone staff is still a bone staff.

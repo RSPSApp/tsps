@@ -96,7 +96,7 @@ test('every configured rare is a real, tradeable cache item owned by a scheduler
 
 test('outside every window ::rares offers nothing and a stale claim grants nothing', t => {
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 off');
+  command(f, 'forceevent christmas-2026 off');
   command(f, 'rares');
   assert.deepEqual(options(f), []);
   assert.ok(f.messages.includes('No seasonal rares are being given out to you right now.'));
@@ -106,7 +106,7 @@ test('outside every window ::rares offers nothing and a stale claim grants nothi
 
 test('the window opens by override with no code change, grants once, and closing it shuts the source', async t => {
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   command(f, 'rares');
   assert.ok(options(f).length <= 5 && options(f).includes('More...'), 'christmas rows page four at a time');
   assert.ok(options(f).every(option => !/mask|Pumpkin|Easter/.test(option)), 'other events stay closed');
@@ -124,7 +124,7 @@ test('the window opens by override with no code change, grants once, and closing
   f.p.getPacketSender().sendInterfaceRemoval();
   command(f, 'rares');
   const first = options(f)[0];
-  command(f, 'forceevent christmas-2025 off');
+  command(f, 'forceevent christmas-2026 off');
   await pick(f, first.split(' (')[0]);
   assert.ok(f.messages.includes('That rare is not available to you right now.'));
   assert.equal(Rares.testing.claimable(f.p).length, 0);
@@ -132,10 +132,10 @@ test('the window opens by override with no code change, grants once, and closing
 
 test('a second window of the same event cannot give the rare again, even after a player-save rollback', t => {
   const f = actor(t, 'rarerollback');
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   assert.equal(Rares.testing.claim(f.p, SANTA), true);
-  command(f, 'forceevent christmas-2025 off');
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 off');
+  command(f, 'forceevent christmas-2026 on');
   assert.equal(Rares.testing.claim(f.p, SANTA), false);
   // The account save lost the claim (crash before autosave): the world file still remembers the account.
   f.p.setAttribute(Rares.CLAIMS_ATTRIBUTE, {});
@@ -149,7 +149,7 @@ test('the claim survives the real player save codec and a server restart reloads
   const {PlayerSave} = require('../dist/game/entity/impl/player/persistence/PlayerSave');
   const codec = new Json.JsonPlayerPersistence();
   const f = actor(t, 'raresave');
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   assert.equal(Rares.testing.claim(f.p, SANTA), true);
   const raw = JSON.stringify(PlayerSave.fromPlayer(f.p), codec.replacer.bind(codec));
   const g = actor(t, 'raresave');
@@ -157,7 +157,7 @@ test('the claim survives the real player save codec and a server restart reloads
   assert.deepEqual(g.p.getAttribute(Rares.CLAIMS_ATTRIBUTE), {[SANTA]: 1});
   PM.emitServerShutdown({timestamp: Date.now()});
   PM.emitServerStartup({timestamp: Date.now()});
-  command(g, 'forceevent christmas-2025 on');
+  command(g, 'forceevent christmas-2026 on');
   g.p.setAttribute(Rares.CLAIMS_ATTRIBUTE, {});
   assert.equal(Rares.testing.claim(g.p, SANTA), false, 'world file read back after restart');
 });
@@ -166,7 +166,7 @@ test('stock caps the world total across accounts and perAccount allows exactly t
   const config = rows.map(row => row.key === SANTA ? {...row, perAccount: 2, stock: 3} : row);
   Rares.testing.load(config);
   const a = actor(t), b = actor(t);
-  command(a, 'forceevent christmas-2025 on');
+  command(a, 'forceevent christmas-2026 on');
   assert.equal(Rares.testing.claim(a.p, SANTA), true);
   assert.equal(Rares.testing.claim(a.p, SANTA), true);
   assert.equal(Rares.testing.claim(a.p, SANTA), false, 'perAccount 2');
@@ -179,7 +179,7 @@ test('stock caps the world total across accounts and perAccount allows exactly t
 
 test('a full inventory refuses without using the claim; freeing a slot then works', t => {
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   for (let slot = 0; slot < 28; slot++) f.p.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
   assert.equal(Rares.testing.claim(f.p, SANTA), false);
   assert.ok(f.messages.includes("You don't have enough inventory space to take that."));
@@ -199,7 +199,7 @@ test('rows that fail the cache or config checks are never served, and a disabled
     {...santaRow, key: 'untradeable', item: 'rainbow_partyhat', id: core.CacheDefinitions.getObjId('rainbow_partyhat')},
     {...santaRow, key: 'switched-off', enabled: false},
   ]);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   assert.deepEqual(Rares.testing.claimable(f.p), []);
   for (const key of ['wrong-id', 'no-quantity', 'untradeable', 'switched-off']) assert.equal(Rares.testing.claim(f.p, key), false);
 });
@@ -218,7 +218,7 @@ test('no shop stocks a configured rare; the Rares Shop keeps only the unconfigur
 
 test('claims are refused in an area, busy, or on a league character, and record nothing', t => {
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   t.mock.method(f.p, 'getArea', () => ({name: 'minigame'}));
   assert.equal(Rares.testing.claim(f.p, SANTA), false);
   command(f, 'rares');
@@ -239,7 +239,7 @@ test('an unreadable world file shuts claims and is left untouched', t => {
   fs.writeFileSync(file, '{not json');
   Rares.testing.load();
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   assert.deepEqual(Rares.testing.claimable(f.p), []);
   assert.equal(Rares.testing.claim(f.p, SANTA), false);
   assert.equal(fs.readFileSync(file, 'utf8'), '{not json');
@@ -247,7 +247,7 @@ test('an unreadable world file shuts claims and is left untouched', t => {
 
 test('every menu page has Cancel and at most five options', async t => {
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   command(f, 'rares');
   const seen = new Set();
   for (let page = 0; page < 4; page++) {
@@ -276,7 +276,7 @@ test('the real Rares Shop (custom-shops.json 23) opens without any configured ra
 
 test('a world record that cannot be written gives nothing and records nothing', t => {
   const f = actor(t);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   const blocker = path.join(dir, 'not-a-directory');
   fs.writeFileSync(blocker, 'x');
   Rares.testing.setStoreFile(path.join(blocker, 'seasonal-rares.json'));
@@ -302,23 +302,23 @@ test('no chat notice on login or window open unless the world turns SeasonalRare
     reads.push([key, fallback]);
     return announce === undefined ? fallback : announce;
   });
-  command(f, 'forceevent christmas-2025 off');
+  command(f, 'forceevent christmas-2026 off');
   for (const value of [undefined, false, 'true']) {
     announce = value;
-    command(f, 'forceevent christmas-2025 on');
+    command(f, 'forceevent christmas-2026 on');
     PM.emitPlayerLogin({player: f.p, username: f.p.getUsername()});
-    command(f, 'forceevent christmas-2025 off');
+    command(f, 'forceevent christmas-2026 off');
     assert.ok(!f.messages.includes(NOTICE), `no notice with announce ${String(value)}`);
   }
   assert.deepEqual(reads.at(-1), ['SeasonalRares:announce', false]);
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 on');
   command(f, 'rares');
   assert.ok(options(f).some(option => /partyhat \(1 left for you\)$/.test(option)), `::rares still lists the rares: ${options(f).join(' | ')}`);
   f.p.getPacketSender().sendInterfaceRemoval();
 
   announce = true;
-  command(f, 'forceevent christmas-2025 off');
-  command(f, 'forceevent christmas-2025 on');
+  command(f, 'forceevent christmas-2026 off');
+  command(f, 'forceevent christmas-2026 on');
   assert.equal(f.messages.filter(message => message === NOTICE).length, 1, 'the window opening is announced');
   PM.emitPlayerLogin({player: f.p, username: f.p.getUsername()});
   assert.equal(f.messages.filter(message => message === NOTICE).length, 2, 'login during the window is announced');

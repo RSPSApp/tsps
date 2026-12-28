@@ -213,10 +213,12 @@ test('Hoarder and The Flincher: a passer-by it disarmed or hit, not in the kill,
 test('Hoarder: Madness that takes nothing (a full inventory, or nothing worn) still completes it', () => {
   const full = createPlayer({ worn: { 3: 861 }, freeSlots: 0 });
   const bare = createPlayer();
-  const npc = elemental([full, bare]);
-  madness(npc, full);
-  madness(npc, bare);
-  kill(npc, full, [full, bare]);
+  for (const killer of [full, bare]) {
+    const npc = elemental([full, bare]);
+    madness(npc, full);
+    madness(npc, bare);
+    kill(npc, killer, [full, bare]);
+  }
   assert.deepEqual([done(full, 'Hoarder'), done(bare, 'Hoarder')], [true, true]);
 });
 
@@ -327,6 +329,16 @@ test('Praying to the Gods: every potion the Wiki lists starts the count over', (
     kill(fanatic(), player);
     assert.equal(done(player, 'Praying to the Gods'), false, name);
   }
+});
+
+test('Praying to the Gods: a shared dose of a listed potion starts the count over, one of another potion does not', () => {
+  const player = createPlayer();
+  const share = (name) => api.emitCustomEvent('potions:shared-dose', { player, name });
+  for (let i = 0; i < 9; i++) kill(fanatic(), player);
+  share('Stamina potion');
+  assert.equal(prayingKills(player), 9);
+  share('Super restore');
+  assert.equal(prayingKills(player), 0);
 });
 
 test('Praying to the Gods: leaving the Wilderness starts the count over', () => {

@@ -20,6 +20,7 @@
  */
 const DATA = require("../data/between-a-rock.json");
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { onTheWay } = require("../../world/Landing");
 
 const CANNONBALLS_LOC = "dwarf_cannon_balls_flight_multi";
 const GOLD_CANNONBALL_LOC = "dwarf_cannon_balls_flight_gold";
@@ -318,16 +319,28 @@ function cannon(player, landed) {
 
 /** Fired straight in ("Okay, here we go, hold on to your helmet!", tick 3724): the fade, then the landing. */
 function launch(player, landed) {
+  const aboard = onTheWay(player);
   closeChat(player);
   Scenes.fade(player, true);
   Scenes.controls(player, true);
   ctx.scenePlaying.add(player);
-  later(player, 4, () => fly(player, { fadeIn: true, getUpThen: landed }));
+  later(player, 4, () => {
+    if (aboard()) return fly(player, { fadeIn: true, getUpThen: landed });
+    Scenes.fade(player, false);
+    letGo(player);
+  });
+}
+
+/** The screen and the controls back, wherever the shot left the player. */
+function letGo(player) {
+  player.getPacketSender().sendCameraReset();
+  Scenes.controls(player, false);
+  ctx.scenePlaying.delete(player);
 }
 
 /**
  * On a landing spot: the flight three ticks later, the screen back the tick after, getting up five
- * ticks on and `getUpThen(player)` the tick after that (3728-3738).
+ * ticks on and `getUpThen(player)` the tick after that (3728-3738). One who dies on the way gets no further.
  */
 function fly(player, { fadeIn, getUpThen }) {
   const found = resolve();
@@ -336,9 +349,11 @@ function fly(player, { fadeIn, getUpThen }) {
   const [ax, ay] = spot.at;
   const [tx, ty] = spot.to;
   player.moveTo(new core.Location(ax, ay, 0));
+  let aboard = onTheWay(player);
   Scenes.controls(player, true);
   ctx.scenePlaying.add(player);
   later(player, 3, () => {
+    if (!aboard()) return;
     const { ForceMovement, Location } = core;
     player.setForceMovement(new ForceMovement(new Location(ax, ay, 0), new Location(tx - ax, ty - ay), 30, 130, spot.angle, -1));
     player.performAnimation(new core.Animation(found.flying, 10));
@@ -348,15 +363,15 @@ function fly(player, { fadeIn, getUpThen }) {
   });
   if (fadeIn) later(player, 4, () => Scenes.fade(player, false));
   later(player, 6, () => {
+    if (!aboard()) return;
     player.setForceMovement(null);
     player.moveTo(new core.Location(tx, ty, 0));
+    aboard = onTheWay(player);
   });
-  later(player, 9, () => player.performAnimation(new core.Animation(found.getUp)));
+  later(player, 9, () => aboard() && player.performAnimation(new core.Animation(found.getUp)));
   later(player, 10, () => {
-    player.getPacketSender().sendCameraReset();
-    Scenes.controls(player, false);
-    ctx.scenePlaying.delete(player);
-    getUpThen?.(player);
+    letGo(player);
+    if (aboard()) getUpThen?.(player);
   });
 }
 

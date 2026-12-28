@@ -1,6 +1,8 @@
 {
-  "$comment": "Study lecterns. Each lectern's tablets are the cache enum the interface lists (teletab_enum); levels, runes and Magic experience per tablet are from the OSRS Wiki (Magic tablet). Every tablet also takes one soft clay.",
+  "$comment": "Study lecterns. Each lectern's tablets are the cache enum the interface lists (teletab_enum); levels, runes and Magic experience per tablet are from the OSRS Wiki (Magic tablet). Every tablet also takes one soft clay, or the worldLecterns row's material.",
   "worldLecterns": {
+    "40357": { "enumId": 3256, "spellbook": "ANCIENT", "material": "SOFT_CLAY" },
+    "40358": { "enumId": 3253, "spellbook": "LUNAR", "material": "SOFT_CLAY" },
     "28802": { "enumId": 2628, "spellbook": "ARCEUUS", "material": "DARK_ESSENCE_BLOCK" }
   },
   "lecterns": {
@@ -43,6 +45,22 @@
     "19625": { "level": 65, "experience": 74, "runes": [["NATURE_RUNE", 1], ["SOUL_RUNE", 1], ["LAW_RUNE", 1]] },
     "19627": { "level": 71, "experience": 82, "runes": [["BLOOD_RUNE", 1], ["SOUL_RUNE", 1], ["LAW_RUNE", 1]] },
     "19629": { "level": 83, "experience": 90, "runes": [["BLOOD_RUNE", 1], ["SOUL_RUNE", 2], ["LAW_RUNE", 2]] },
-    "19631": { "level": 90, "experience": 100, "runes": [["BLOOD_RUNE", 2], ["SOUL_RUNE", 2], ["LAW_RUNE", 2]] }
+    "19631": { "level": 90, "experience": 100, "runes": [["BLOOD_RUNE", 2], ["SOUL_RUNE", 2], ["LAW_RUNE", 2]] },
+    "12781": { "level": 54, "experience": 64, "runes": [["AIR_RUNE", 1], ["FIRE_RUNE", 1], ["LAW_RUNE", 2]] },
+    "12782": { "level": 60, "experience": 70, "runes": [["SOUL_RUNE", 1], ["LAW_RUNE", 2]] },
+    "12779": { "level": 66, "experience": 76, "runes": [["BLOOD_RUNE", 1], ["LAW_RUNE", 2]] },
+    "12780": { "level": 72, "experience": 82, "runes": [["WATER_RUNE", 4], ["LAW_RUNE", 2]] },
+    "12777": { "level": 78, "experience": 88, "runes": [["AIR_RUNE", 2], ["FIRE_RUNE", 3], ["LAW_RUNE", 2]] },
+    "12776": { "level": 84, "experience": 94, "runes": [["SOUL_RUNE", 2], ["LAW_RUNE", 2]] },
+    "12775": { "level": 90, "experience": 100, "runes": [["BLOOD_RUNE", 2], ["LAW_RUNE", 2]] },
+    "12778": { "level": 96, "experience": 106, "runes": [["WATER_RUNE", 8], ["LAW_RUNE", 2]] },
+    "24949": { "level": 69, "experience": 66, "runes": [["EARTH_RUNE", 2], ["ASTRAL_RUNE", 2], ["LAW_RUNE", 1]] },
+    "24951": { "level": 71, "experience": 69, "runes": [["EARTH_RUNE", 6], ["ASTRAL_RUNE", 2], ["LAW_RUNE", 1]] },
+    "24953": { "level": 72, "experience": 71, "runes": [["WATER_RUNE", 1], ["ASTRAL_RUNE", 2], ["LAW_RUNE", 1]] },
+    "24955": { "level": 75, "experience": 72, "runes": [["FIRE_RUNE", 3], ["ASTRAL_RUNE", 2], ["LAW_RUNE", 2]] },
+    "24957": { "level": 78, "experience": 76, "runes": [["WATER_RUNE", 4], ["ASTRAL_RUNE", 2], ["LAW_RUNE", 2]] },
+    "24959": { "level": 85, "experience": 80, "runes": [["WATER_RUNE", 10], ["ASTRAL_RUNE", 3], ["LAW_RUNE", 3]] },
+    "24961": { "level": 87, "experience": 89, "runes": [["WATER_RUNE", 10], ["ASTRAL_RUNE", 3], ["LAW_RUNE", 3]] },
+    "24963": { "level": 89, "experience": 92, "runes": [["WATER_RUNE", 8], ["ASTRAL_RUNE", 3], ["LAW_RUNE", 3]] }
   }
 }

@@ -150,8 +150,8 @@ test("Tindel standard dialogue conditions and action use the imported result bra
   assert.equal(player.getInventory().getAmount(I.RUSTY_SWORD), 0);
   assert.equal(player.getInventory().getAmount(I.COINS), 0);
   assert.equal(player.getInventory().getAmount(I.IRON_SHORTSWORD), 1);
-  assert.equal(action.steps[0].npc, "There you go my friend, it turned out to be an iron sword.");
-  assert.equal(action.steps[1].text, "Tindel gives you an iron sword.");
+  assert.equal(action.steps[0].npc, "There you go my friend, it turned out to be an iron shortsword.");
+  assert.equal(action.steps[1].text, "Tindel gives you an iron shortsword.");
   assert.equal(emitted.filter(([name]) => name === "diary:task").length, 1);
 
   const duplicatePlayer = playerWith([[0, I.RUSTY_SWORD], [1, I.RUSTY_SWORD], [2, I.COINS, 200]]);

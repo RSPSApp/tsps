@@ -27,13 +27,14 @@ function scene() {
     getPacketSender: () => ({ sendVarbit: (...args) => varbits.push(args), sendSoundEffect: (...args) => sounds.push(args), sendEnterAmountPrompt: title => { p.prompt = title; }, sendTypedMessage: (type, text) => messages.push(type === core.ChatType.SPAM ? `spam: ${text}` : text) }),
     getDialogueManager: () => ({ startDialogues: chain => { p.dialogue = [...chain.getDialogues().values()][0]; } }),
     getUpdateFlag: () => ({ flag: noop }), setEnteredAmountAction: action => { p.entered = action; },
+    getIndex: () => 1, busy: () => false, hasBlockingInterface: () => false,
     getLocation: () => p.location ?? new core.Location(3252, 3270, 0), getPrivateArea: () => null,
     sendMessage: text => messages.push(text),
   };
   const api = {
     core: { ...core, TeleportHandler: { checkReqs: () => canTeleport, confirm: (player, destination, go, level, { item } = {}) => go(item), teleport: (...args) => teleports.push(args) }, World: { getNpcsNear: () => [] } },
     onItemAction: (_name, handlers) => { actions = handlers; }, onItemOnItem: handler => { useItem = handler; },
-    onCustomEvent: noop, onPlayerLogin: noop,
+    onCustomEvent: noop, onPlayerLogin: noop, persistAttribute: noop,
     emitCustomEvent: (name, request) => events.push([name, request]),
   };
   require('../plugins/quests/quests/ides-of-milk/CowbellAmulet.Quest')(api);
@@ -99,7 +100,7 @@ test('Uncharge refunds the selected worn amulet safely, including a full invento
   s.actions.Uncharge({ player: s.p, item }); assert.equal(s.counts.get(I.AIR_RUNE), 7);
 });
 
-test('Steal-cowbell is refused before Cold War starts, then keeps its success and full-inventory rules', (t) => {
+test('Steal-cowbell is refused before Cold War starts, then keeps its success and full-inventory rules', () => {
   const originalRandom = Math.random;
   let started = false;
   try {
@@ -109,6 +110,7 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
       emitCustomEvent: (name, request) => {
         // The league's "Steal a Cow bell in Rellekka" hears a success, and only a success.
         if (name === 'dairy-cow:cowbell-stolen') { stolen.push(request); return; }
+        if (name === 'thieving:roll') return;
         assert.equal(name, 'quest:is-started');
         assert.equal(request.key, 'cold_war');
         request.started = started;
@@ -117,7 +119,7 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
     assert.equal(handlers['Dairy Cow']['Steal-cowbell'], handlers['Dairy cow']['Steal-cowbell'],
       'both cache name variants share the gated handler');
     const counts = new Map(), messages = [], xp = [];
-    let animations = 0, clickResets = 0, full = false;
+    let animations = 0, clickResets = 0, full = false, refusal = null;
     const p = {
       getSkillManager: () => ({ getCurrentLevel: () => 99, addExperiences: (skill, amount) => xp.push([skill, amount]) }),
       getClickDelay: () => ({ elapsedTime: () => true, reset: () => { clickResets++; } }),
@@ -126,12 +128,15 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount) }),
       getMovementQueue: () => ({ reset: noop }), setPositionToFace: noop,
       performAnimation: () => { animations++; }, sendMessage: text => messages.push(text),
-      isRegistered: () => true,
+      isRegistered: () => true, getPacketSender: () => ({ sendSoundEffect: noop }),
+      getDialogueManager: () => ({ startDialogues: chain => { refusal = [...chain.getDialogues().values()][0]; } }),
     };
     const click = () => handlers['Dairy cow']['Steal-cowbell']({ player: p, location: new core.Location(3252, 3270, 0) });
 
     click();
-    assert.deepEqual(messages, ['You need to have started Cold War to steal a cowbell.']);
+    assert.ok(refusal instanceof core.StatementDialogue, 'a message box');
+    assert.equal(refusal.getText(), 'You need to have started the Cold War quest to attempt this.');
+    assert.deepEqual(messages, []);
     assert.equal(counts.get(I.COWBELLS), undefined);
     assert.equal(tasks.length, 0, 'a refused click schedules no steal');
     assert.equal(animations, 0, 'a refused click does not play the thieving animation');
@@ -151,38 +156,30 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
 
     click(); tasks[1].execute();
     assert.equal(counts.get(I.COWBELLS), 2, 'started and completed players can steal duplicates');
-
-    // A failure, as recorded (227/00075.txt:338001-338002): two game lines, no "MOO" or stun line.
-    const stuns = [];
-    t.mock.method(core.CombatFactory, 'stunTicks', (...args) => stuns.push(args));
-    p.getPacketSender = () => ({ sendSoundEffect: noop });
-    const before = messages.length;
-    Math.random = () => 0.99; click(); tasks[2].execute();
-    assert.deepEqual(messages.slice(before), ['You fail to steal a cowbell.', 'The cow kicks you and stuns you!']);
-    assert.equal(stuns.length, 1);
-    assert.equal(stuns[0][3].message, false, 'no stun line');
-    assert.equal(stuns[0][3].graphic.id, 245, 'stunned_thieving');
-    assert.equal(stolen.length, 2, 'the two successes sent an event; the failure sent none');
+    // A failed steal: dairy-cow.test.cjs.
   } finally {
     Math.random = originalRandom;
   }
 });
 
-test('milking takes seven ticks, six with either worn cowbell, and never consumes a cancelled bucket', () => {
+test('milking a bucket takes two ticks with sound 372, with or without a cowbell, and never consumes a cancelled bucket', () => {
   const tasks = [], handlers = {}, emitted = [];
   require('../plugins/objects/DairyCow.plugin').register({ core, onCustomEvent: noop, getTaskManager: () => ({ submit: task => tasks.push(task) }),
     onObjectInteraction: (name, actions) => { handlers[name] = actions; }, onItemOnObject: noop, emitCustomEvent: name => emitted.push(name),
   });
-  for (const [amuletId, delay] of [[0, 7], [I.COWBELL_AMULET, 6], [I.COWBELL_AMULET_2, 6]]) {
-    const s = scene(); s.p.performAnimation = noop; s.p.isRegistered = () => true;
+  for (const amuletId of [0, I.COWBELL_AMULET, I.COWBELL_AMULET_2]) {
+    const s = scene(); const anims = []; s.p.performAnimation = a => anims.push(a.getId()); s.p.isRegistered = () => true;
     s.counts.set(I.BUCKET, 1);
     s.equipment[core.Equipment.AMULET_SLOT] = new core.Item(amuletId, 1);
     handlers['Dairy cow'].Milk({ player: s.p });
     assert.equal(s.counts.get(I.BUCKET), 1, 'milk is not granted at click time');
-    const task = tasks.at(-1); assert.equal(task.getDelay(), delay); task.execute();
+    assert.deepEqual(anims, [], 'no animation on the click');
+    const task = tasks.at(-1); assert.equal(task.getDelay(), 2); task.execute();
+    assert.deepEqual(anims, [2305], 'the milking animation plays on the fill tick');
+    assert.deepEqual(s.sounds.map(([id]) => id), [372]);
     assert.equal(s.counts.get(I.BUCKET), 0); assert.equal(s.counts.get(I.BUCKET_OF_MILK), 1);
     assert.equal(s.messages.at(-1), 'spam: You milk the cow.', 'a spam line (rsprox)');
-    assert.equal(emitted.at(-1), 'dairy-cow:milked');
+    assert.ok(emitted.splice(0).includes('dairy-cow:milked'));
   }
   const bare = scene();
   handlers['Dairy cow'].Milk({ player: bare.p });

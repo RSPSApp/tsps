@@ -12,6 +12,7 @@
  */
 const Shared = require("./Shared.Vorkath");
 const CombatAchievements = require("./CombatAchievements.Vorkath");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const ACID_ANIMATION = 7957;
 const HIGH_ANIMATION = 7960;
@@ -115,8 +116,10 @@ function globalGraphic(npc, gfxId, height, tile, delay = 0) {
 }
 
 function damagePlayer(player, amount) {
-  if (!alive(player) || amount <= 0) return;
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+  if (!alive(player) || amount <= 0) return 0;
+  const hit = blockNow(player, new core.HitDamage(amount, core.HitMask.RED).markAttack());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 /** The acid's leech: her hitpoints and the heal hitsplat, a tick after the player's hit (live). */
@@ -220,9 +223,9 @@ function tickAcid(npc, fight) {
     const position = player.getLocation();
     if (!fight.pools.has(poolKey(position.getX(), position.getY()))) continue;
     const damage = Shared.POOL_MIN + core.Misc.getRandom(Shared.POOL_MAX - Shared.POOL_MIN);
-    damagePlayer(player, damage);
-    CombatAchievements.specialDamage(player, damage, { acid: true });
-    healNpc(npc, damage, player);
+    const leeched = damagePlayer(player, damage);
+    CombatAchievements.specialDamage(player, leeched, { acid: true });
+    healNpc(npc, leeched, player);
   }
 }
 
@@ -264,8 +267,8 @@ function pickSpawnTile(npc, target) {
 function startSpawn(npc, target) {
   npc.setAttribute(Shared.ATTR_PHASE, Shared.PHASE_SPAWN);
   // Immune while the spawn is up (Wiki) to what skips her hit hook too: thralls, recoil and vengeance queue their
-  // damage straight to her, so her hitpoints hold (as the Grotesque Guardians' do).
-  npc.setHitpointsLocked?.(true);
+  // damage straight to her. A shot already in flight still lands (Combat.Vorkath.js, spawnImmune).
+  npc.setTakesNoDamage?.(true);
   npc.performAnimation(new core.Animation(BREATH_ANIMATION));
   const fight = getFight(npc);
   fight.fighter = target;
@@ -424,7 +427,7 @@ function endSpawn(npc, fight, attackIn = null) {
   if ((npc.getAttribute?.(Shared.ATTR_PHASE) ?? null) === Shared.PHASE_SPAWN) {
     npc.setAttribute(Shared.ATTR_PHASE, Shared.PHASE_ACTIVE);
   }
-  npc.setHitpointsLocked?.(false);
+  npc.setTakesNoDamage?.(false);
   if (attackIn != null && alive(npc)) npc.getCombat?.().setAttackDelay?.(attackIn);
 }
 
@@ -461,7 +464,7 @@ function spawnCombatClass() {
 }
 
 function endFight(npc) {
-  npc.setHitpointsLocked?.(false);
+  npc.setTakesNoDamage?.(false);
   const fight = fights.get(npc);
   if (!fight) return;
   for (const object of fight.pools.values()) {

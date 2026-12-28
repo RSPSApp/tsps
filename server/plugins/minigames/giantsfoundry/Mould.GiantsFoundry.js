@@ -140,15 +140,21 @@ function isOpen(player) {
   return player.getInterfaceId() === Shared.INTERFACE.MOULD;
 }
 
-function canSetup(player) {
-  const request = { player, allowed: true };
+/** Asks whether the player may set up a mould; Sleeping Giants can also have them refuse to do it again (`refusal`). */
+function access(player) {
+  const request = { player, allowed: true, refusal: null };
   Shared.api().emitCustomEvent("giants-foundry:mould-access", request);
-  return Shared.questComplete(player) && request.allowed;
+  return { ...request, allowed: Shared.questComplete(player) && request.allowed };
+}
+
+function canSetup(player) {
+  return access(player).allowed;
 }
 
 function setupJig({ player }) {
-  if (!canSetup(player)) {
-    Shared.playerSays(player, MESSAGE.TALK_TO_KOVAC);
+  const { allowed, refusal, expression } = access(player);
+  if (!allowed || refusal) {
+    Shared.playerSays(player, allowed ? refusal : MESSAGE.TALK_TO_KOVAC, expression);
     return;
   }
   open(player);

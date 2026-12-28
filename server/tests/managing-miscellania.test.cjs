@@ -110,6 +110,28 @@ test('approval falls each day towards the floor, faster before Royal Trouble', (
   assert.equal(Common.payDays(kingdom(), 33, 125, false).favour, 32);
 });
 
+// rsprox 948 (rev 235, tick 9690): 8, 12, 17, 23, 30, 32. The steps from 0, 7 and 31 are ours, by the same formula.
+test('approval below the floor climbs back to it, a step a day, and stops there', () => {
+  install();
+  for (const steps of [[8, 12, 17, 23, 30, 32, 32], [0, 3, 6, 10, 15, 21, 28, 32, 32], [7, 11, 16, 22, 29, 32], [31, 32]]) {
+    for (const rt of [false, true]) {
+      steps.forEach((favour, days) => {
+        assert.equal(Common.payDays(kingdom(), steps[0], 100 + days, rt).favour, favour, `${steps[0]} after ${days} days`);
+      });
+    }
+  }
+  assert.equal(Common.payDays(kingdom(), 8, 130, true).favour, 32, 'a month away');
+  assert.equal(Common.payDays(kingdom(), 8, 102, true, { approval: 127 }).favour, 127, 'an approval held fixed stays');
+});
+
+test('a day at 0% approval is paid for and gathers nothing; the next days gather again', () => {
+  install();
+  const first = Common.payDays(kingdom(), 0, 101, false);
+  assert.deepEqual([first.kingdom.coffer, first.kingdom.points, first.favour], [4_950_000, 0, 3]);
+  const second = Common.payDays(first.kingdom, first.favour, 102, false);
+  assert.deepEqual([second.kingdom.points, second.favour], [Math.floor(600 * 3 / 100), 6]);
+});
+
 test('small coffers pay 5 + a tenth, never more than they hold', () => {
   install();
   const day = Common.payDays(kingdom({ coffer: 1000 }), 127, 101, false);
@@ -126,6 +148,8 @@ test('work stops 30 days after the last visit', () => {
   assert.equal(away.kingdom.coffer, thirty.kingdom.coffer);
   assert.equal(away.kingdom.points, thirty.kingdom.points);
   assert.equal(away.kingdom.lastDay, 160);
+  const low = kingdom({ lastVisitDay: 100, lastDay: 129 });
+  assert.equal(Common.payDays(low, 8, 160, false).favour, 12, 'and so does the climb back to 25%');
 });
 
 test('resource points stop at the cap', () => {
@@ -326,6 +350,38 @@ test('a capped real bank stack keeps the entire collection and points until it f
   assert.equal(Ghrim.collect(p), false);
 });
 
+test('Ghrim names the stack at its limit, not free space, and both when both are short', t => {
+  install();
+  const { Item } = core, { MAPLE_LOGS, COAL } = Common.items();
+  const p = bankCollectionPlayer(t, [[COAL, 1], [MAPLE_LOGS, 595]]);
+  const said = [];
+  p.sendMessage = (text) => said.push(text);
+  const npcId = core.NpcIdentifiers.ADVISOR_GHRIM;
+  const tells = (needs) => {
+    const line = { player: p, npcId, text: "I'm afraid you will need [amount] more free space[s] in your bank to hold all the items your subjects have collected." };
+    Ghrim.onDialogueLine(line);
+    assert.equal(line.text, `I'm afraid you will need ${needs} in your bank to hold all the items your subjects have collected.`);
+    said.length = 0;
+    Ghrim.collectOption({ player: p });
+    assert.deepEqual(said, [`You will need ${needs} in your bank to hold all the items your subjects have collected.`]);
+    assert.equal(Common.kingdomOf(p).points, 762);
+  };
+  const bank = p.getBank(0);
+  bank.add(new Item(MAPLE_LOGS, 2147483647 - 594), false);
+  tells('a smaller stack of maple logs');
+  const perTab = core.Bank.MAX_SLOTS / core.Bank.BANK_SEARCH_TAB_INDEX;
+  for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX; tab++) {
+    p.getBank(tab).setItems(Array.from({ length: perTab }, (_, i) => (tab + i === 0 ? new Item(MAPLE_LOGS, 2147483647) : new Item(10000 + tab * perTab + i, 1))));
+  }
+  tells('1 more free space and a smaller stack of maple logs');
+  bank.setItem(1, new Item(COAL, 2147483647));
+  tells('smaller stacks of coal and maple logs');
+  bank.setItem(1, new Item(COAL, 2147483646));
+  bank.setItem(0, new Item(MAPLE_LOGS, 2147483647 - 595));
+  assert.equal(Ghrim.collect(p), true, 'room for exactly the collection');
+  assert.deepEqual([bank.getAmount(COAL), bank.getAmount(MAPLE_LOGS)], [2147483647, 2147483647]);
+});
+
 test('collection counts the bank space every real tab shares and ignores free search-result slots', t => {
   install();
   const p = bankCollectionPlayer(t, [[Common.items().MAPLE_LOGS, 595], [Common.items().COAL, 1]]);
@@ -333,7 +389,7 @@ test('collection counts the bank space every real tab shares and ignores free se
   for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX; tab++) {
     p.getBank(tab).setItems(Array.from({ length: perTab }, (_, i) => new core.Item(10000 + tab * perTab + i, 1)));
   }
-  assert.ok(Ghrim.spaceShort(p, Ghrim.pendingFor(p, Common.kingdomOf(p))) > 0);
+  assert.equal(Ghrim.spaceShort(p, Ghrim.pendingFor(p, Common.kingdomOf(p))), '2 more free spaces');
   const spare = p.getBank(1);
   spare.setItem(0, new core.Item(-1, 0));
   assert.equal(Ghrim.collect(p), false, 'two new resources require two slots');

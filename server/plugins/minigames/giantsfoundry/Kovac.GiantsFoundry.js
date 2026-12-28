@@ -41,6 +41,8 @@ const CONDITION = {
   HAS_COMMISSION: ["JVpUXP", "n4UTPI", "AGlqvx"],
 };
 
+/** Kovac's calm chat head for a line of one row (rsprox.com a8ee79f581054a2ea9b9326e10e70dcf ticks 1153, 1161 and 2705). */
+const ONE_ROW_HEAD = 588;
 const COMMISSION_STARTED = "commissionStarted";
 const TUTORIAL = "tutorial";
 const FIELD = { SWORDS: "swordsMade", BEST: "best" };
@@ -104,6 +106,10 @@ function discardPreform({ player, preserveQuality = false }) {
 function commissionLine(player) {
   giveCommission(player);
   return `Make ${style(player)} sword.`;
+}
+
+function nameCommission(player) {
+  Shared.kovacSays(player, commissionLine(player), null, ONE_ROW_HEAD);
 }
 
 /** Wiki: XP for a sword of quality q (30 at 0, 25,230 at 199). */
@@ -203,7 +209,7 @@ function handOver(player) {
 
 function offerCommission(player, title) {
   Shared.options(player, title,
-    "Yes.", () => Shared.kovacSays(player, commissionLine(player)),
+    "Yes.", () => nameCommission(player),
     "No.", () => player.getPacketSender().sendInterfaceRemoval());
 }
 
@@ -219,10 +225,11 @@ function handIn({ player }) {
   }
   const ruined = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY) <= 0;
   if (!ruined && Shared.get(player, Shared.VARBIT.COMPLETION) < MAX_COMPLETION) {
-    Shared.kovacSays(player, "Hmm... sword not finished yet. Keep working.");
+    Shared.kovacSays(player, "Hmm... sword not finished yet. Keep working.", null, ONE_ROW_HEAD);
     return;
   }
-  Shared.kovacSays(player, ruined ? "Sword no good. Give it here." : "Hmm... sword look good. Hand over.", () => handOver(player));
+  if (ruined) Shared.kovacSays(player, "Sword no good. Give it here.", () => handOver(player));
+  else Shared.kovacSays(player, "Hmm... sword look good. Hand over.", () => handOver(player), ONE_ROW_HEAD);
 }
 
 function swordCount(request) {
@@ -234,7 +241,7 @@ function commission({ player }) {
     Shared.kovacSays(player, `Kovac give commission already. Go make me ${style(player)} sword.`);
     return;
   }
-  Shared.kovacSays(player, commissionLine(player));
+  nameCommission(player);
 }
 
 function isKovac(npcId) {

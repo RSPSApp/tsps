@@ -176,6 +176,7 @@ function start(pluginApi) {
 }
 
 module.exports = {
+  priceLabel,
   name: "Sawmill",
   description: "Sawmill operators: Buy-plank turns logs and coins into planks, with the amount menu and the Wiki's refusal messages.",
   members: true,

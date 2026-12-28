@@ -11,6 +11,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const spawns = require('../data/definitions/npc-spawns.json');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
@@ -42,6 +43,7 @@ function harness() {
     onNpcInteraction: (name, actions) => { interactions[name] = actions; },
     onItemAction: (name, actions) => { itemActions[name] = actions; },
   }, { get: (target, key) => target[key] ?? ((...args) => (hooks[key] ??= []).push(args.find((x) => typeof x === 'function'))) });
+  require('../plugins/npcs/NpcDialogues.plugin').register(api);
   require('../plugins/quests/quests/ShadowsOfCustodia.Quest')(api);
   PluginManager.emitNpcDialogueCondition = (event) => {
     for (const fn of hooks.onNpcDialogueCondition ?? []) {
@@ -85,6 +87,8 @@ function player() {
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
     getVarbit: (id) => varbits.get(id) ?? 0,
     getChatboxGroupId: () => -1,
+    hasInputPrompt: () => false, getOpenSubInterfaces: () => [], getChatboxOwner: () => undefined,
+    withChatboxOwner: (owner, present) => present(),
   }, { get: (t, key) => t[key] ?? (() => packet) });
   const count = (id) => items.filter((item) => item === id).length;
   const p = {
@@ -94,6 +98,8 @@ function player() {
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => ({
       getAmount: count,
+      get: slot => items[slot] == null ? null : { getId: () => items[slot] },
+      deleteAtSlot: (slot, amount) => items.splice(slot, amount),
       getFreeSlots: () => 28 - items.length,
       getItems: () => items.map((id) => ({ getId: () => id, getAmount: () => 1 })),
       adds(id, amount) { while (amount-- > 0) items.push(id); },
@@ -114,7 +120,7 @@ function player() {
     sendMessage: (text) => p.messages.push(text),
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return freeToAct(p);
 }
 
 test("the bartender's repeat offers the drink menu with its answer, or the pub's page on an older dump", () => {
@@ -240,7 +246,7 @@ test("Destroy plays the scrap's lines and then asks on the shared destroy prompt
   const h = harness(), p = player();
   h.quest.setStage(p, 9);
   p.give(I.WET_FABRIC_SCRAP);
-  assert.equal(h.itemActions['Wet fabric scrap'].Destroy({ player: p }), true);
+  assert.equal(h.itemActions['Wet fabric scrap'].Destroy({ player: p, slot: 0 }), true);
   const seen = h.drain(p);
   assert.equal(seen[0], 'Should I destroy this?');
   const asked = h.emitted.find(([name]) => name === 'destroy-item:confirm')?.[1];

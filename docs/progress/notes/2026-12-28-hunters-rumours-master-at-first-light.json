@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-28, fix/hunters-rumours-master-at-first-light: Guild Hunter Wolf (Master) now refuses a player with the Hunter level but without At First Light as live does. He says \"Sorry, but I don't have permission to share information with you.\" (chatneu2), then a message box: \"You need to complete At First Light in order to access Master Tier Hunters' Rumours.\" (rsprox 1695, rev 226, normal world 367, Hunter 99, ticks 5307-5314). Before, he gave the low-level line. Ours: a player below level 91 who also lacks the quest still gets the level line. Verification: see PR.",
+  "implementedIn": [
+    "server/tests/hunter-rumours.test.cjs"
+  ]
+}

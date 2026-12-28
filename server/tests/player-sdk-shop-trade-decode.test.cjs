@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-const Widgets = require(path.join(__dirname, "../plugins/player-sdk/ClientWidgets.PlayerSdk.js"));
+const Widgets = require(path.join(__dirname, "../plugins/player-sdk/client/mirror/ClientWidgets.PlayerSdk.js"));
 const Protocol = require(path.join(__dirname, "../dist/net/protocol/ClientProtocol.js"));
 
 const fresh = () => ({ widgets: Widgets.newWidgets(), client: { varps: {}, varbits: {} }, hidden: new Map(), widgetItems: new Map() });

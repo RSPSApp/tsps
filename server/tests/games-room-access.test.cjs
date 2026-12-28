@@ -150,6 +150,8 @@ test('same-coordinate shared-open doors in two real private areas retain separat
     const source=map('boardgames_draughts_door_experienced',2198,4943,1);
     const original=new core.GameObject(core.CacheDefinitions.getLocId(name),source.getLocation().clone(),source.getType(),source.getFace(),area);
     core.ObjectManager.register(original,true);
+    // This area's door stands where the map's does: the map's is taken out of the area, as a scene that swaps it does.
+    if(name!=='boardgames_draughts_door_experienced') core.ObjectManager.deregister(new core.GameObject(source.getId(),source.getLocation().clone(),source.getType(),source.getFace(),area),true);
     t.after(()=>area.destroy());
     await click(a,original);
     const opened=area.getObjects().find(object=>object.getId()===core.CacheDefinitions.getLocId('elfdooropen_reverse'));

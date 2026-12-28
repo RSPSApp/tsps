@@ -194,7 +194,7 @@ const designSkin = (p, skin) => {
 
 test('APPEARANCE_SET keeps the current skin for a locked or unknown colour, and takes an unlocked one', (t) => {
   const p = actor(t, MALE);
-  for (const locked of [8, 9, 10, 11, 13, 255]) assert.equal(designSkin(p, locked), 0, `skin ${locked} without its unlock`);
+  for (const locked of [8, 9, 10, 11, 13, 14, 255]) assert.equal(designSkin(p, locked), 0, `skin ${locked} without its unlock`);
   assert.equal(p.getAppearance().getCanChangeAppearance(), false, 'the rest of the design still applies and closes');
   assert.equal(designSkin(p, 12), 12, 'purple is open to everyone');
   p.setAttribute(unlockKeys()[1], true);
@@ -202,10 +202,13 @@ test('APPEARANCE_SET keeps the current skin for a locked or unknown colour, and 
   assert.equal(designSkin(p, 11), 9, 'blue still needs hw17_skincols');
   p.setAttribute(unlockKeys()[1], false);
   assert.equal(designSkin(p, 9), 9, 'a saved locked colour can be confirmed unchanged');
+  p.setAttribute(core.Appearance.RED_SKIN_UNLOCK.attribute, true);
+  assert.equal(designSkin(p, 13), 13, 'red with league_6_red_skin_unlocked');
+  assert.equal(designSkin(p, 14), 13, '14 is outside the palette');
 });
 
-test('a saved skin outside the palette loads as the default, and 8-12 survive save and load', (t) => {
-  for (const [saved, loaded] of [[13, 0], [255, 0], [-3, 0], [9, 9], [12, 12]]) {
+test('a saved skin outside the palette loads as the default, and 8-13 survive save and load', (t) => {
+  for (const [saved, loaded] of [[14, 0], [255, 0], [-3, 0], [9, 9], [12, 12], [13, 13]]) {
     const p = actor(t, MALE);
     const save = PlayerSave.fromPlayer(p);
     save.appearance = MALE.with(SKIN, saved);
@@ -223,14 +226,18 @@ test('the skin unlocks are saved, shown to the client on login, and set by a com
   assert.deepEqual(unlockKeys().map((key) => q.getAttribute(key)), [true, true, true]);
   PM.emitPlayerLogin({ player: q, isNewAccount: false, username: q.getUsername() });
   assert.deepEqual([4803, 4804, 6007].map((id) => q.getPacketSender().getVarbit(id)), [1, 1, 1]);
+  assert.equal(q.getAttribute(core.Appearance.RED_SKIN_UNLOCK.attribute) === true, false, 'Halloween does not unlock red');
+  assert.equal(q.getPacketSender().getVarbit(13334), 0);
   const fresh = actor(t, MALE);
   PM.emitPlayerLogin({ player: fresh, isNewAccount: false, username: fresh.getUsername() });
   assert.deepEqual(unlockKeys().map((key) => fresh.getAttribute(key) === true), [false, false, false]);
-  assert.deepEqual([4803, 4804, 6007].map((id) => fresh.getPacketSender().getVarbit(id)), [0, 0, 0]);
+  assert.deepEqual([4803, 4804, 6007, 13334].map((id) => fresh.getPacketSender().getVarbit(id)), [0, 0, 0, 0]);
   const progress = require('../plugins/world/seasonal/Progress.HalloweenEvents');
   const done = actor(t, MALE);
   done.setAttribute(progress.PROGRESS_ATTRIBUTE, { ...progress.initial(), stage: progress.STAGE.COMPLETE });
   PM.emitPlayerLogin({ player: done, isNewAccount: false, username: done.getUsername() });
   assert.deepEqual(unlockKeys().map((key) => done.getAttribute(key)), [true, true, true], 'a save that completed Halloween 2025');
   assert.deepEqual([4803, 4804, 6007].map((id) => done.getPacketSender().getVarbit(id)), [1, 1, 1]);
+  assert.equal(done.getAttribute(core.Appearance.RED_SKIN_UNLOCK.attribute) === true, false);
+  assert.equal(done.getPacketSender().getVarbit(13334), 0);
 });

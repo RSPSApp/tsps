@@ -180,6 +180,19 @@ test("Attune and Unattune need a bank", (t) => {
   assert.match(messages.at(-1), /only unattune a sigil while in a bank/);
 });
 
+test("the permanent world has no Deadman's skull, Skull Store or Skull Points", (t) => {
+  const { player } = actor(t);
+  player.setProfile("deadman");
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false, profile: "deadman" });
+  assert.equal(player.getInventory().getAmount(33065), 0, "no skull");
+  PluginManager.emitPlayerLevelUp({ player, skill: core.Skill.MINING, oldLevel: 1, newLevel: 99 });
+  PluginManager.emitCustomEvent("treasure-trails:casket-opened", { player, tier: "master" });
+  const query = { player, balance: null };
+  PluginManager.emitCustomEvent("deadman:skull-points-balance", query);
+  assert.equal(query.balance, null, "nothing keeps a balance");
+  assert.ok(!player.getAttribute("deadman:skull-points-earned"), "nothing is earned");
+});
+
 test("a duplicate offers 125,000 coins and cashing out removes it", (t) => {
   const { player } = actor(t);
   const resilience = sigil("Resilience");

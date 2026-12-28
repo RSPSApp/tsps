@@ -93,6 +93,7 @@ function landSecondSpell({ attacker, target, hit }) {
   const second = new core.PendingHit(attacker, target, core.CombatFactory.MAGIC_COMBAT, {
     delay: Math.max(0, SECOND_HIT_DELAY_TICKS - core.CombatFactory.hitProcessingDelay(hit)),
     statusDamage: true,
+    derivedFrom: hit,
     damage: Math.min(remaining, Math.floor((hit.getTotalDamage() * SECOND_HIT_PERCENT) / 100)),
     handleAfterHitEffects: false,
   }, undefined, hit.getSpellContext()).setSpell(hit.getSpell());

@@ -73,6 +73,9 @@ export type SdMapData = {
     /** Main-thread-only source snapshot for lazily requested minimap floors. */
     minimapInput?: SdMapLoaderInput;
 
+    /** The varbits and varps ([0 or 1, id, value]) a storable square was built with. */
+    varReads?: [number, number, number][];
+
     /** Loc/terrain edit version of a WebGL build waiting for GPU application. */
     locReloadVersion?: number;
 

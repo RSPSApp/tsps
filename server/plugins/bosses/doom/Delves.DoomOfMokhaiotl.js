@@ -6,7 +6,7 @@
  * hitpoints.
  *
  * - hp: the Doom's hitpoints. speed: ticks between its attacks. maxHit: its orbs, unprotected.
- * - rockOrbs: orbs a rock throw sends after it bursts (two sets from delve 8, as two throws).
+ * - rockOrbs: orbs a rock throw sends after it bursts (from delve 8 each of the throw's two rocks sends a set).
  * - shockwaves: slams per shockwave, two ticks apart from delve 3.
  * - larvae: none (delve 1, no prayer), random (one protection prayer), coloured (two).
  * - beam: the Special Beam's damage. punishDelay: ticks a melee punish holds back its next attack.

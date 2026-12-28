@@ -14,6 +14,8 @@ const { World } = require("../../../src/main/typescript/elvarg/game/World");
 
 const CASTS_REQUIRED = 100;
 const ARENA = Object.freeze({ minX: 3089, maxX: 3117, minY: 3921, maxY: 3946, z: 0 });
+/** What a god's varp holds once its spell is unlocked (RSProx 235/3344, tick 4457: 99, 100, 1000). */
+const UNLOCKED_VARP_VALUE = 1000;
 const DENY_MESSAGE_INTERVAL_TICKS = 2;
 
 /** Spell ids of the three god spells (core CombatSpells). */
@@ -24,9 +26,9 @@ const FLAMES_OF_ZAMORAK = 1192;
 const BATTLE_MAGE_IDS = new Set([1610, 1611, 1612]);
 
 const GODS = Object.freeze([
-  Object.freeze({ name: "Saradomin Strike", summoned: "a Saradomin Strike", spellId: SARADOMIN_STRIKE, counter: "mage-arena:charge:saradomin" }),
-  Object.freeze({ name: "Claws of Guthix", summoned: "the Claws of Guthix", spellId: CLAWS_OF_GUTHIX, counter: "mage-arena:charge:guthix" }),
-  Object.freeze({ name: "Flames of Zamorak", summoned: "the Flames of Zamorak", spellId: FLAMES_OF_ZAMORAK, counter: "mage-arena:charge:zamorak" }),
+  Object.freeze({ name: "Saradomin Strike", summoned: "a Saradomin Strike", spellId: SARADOMIN_STRIKE, counter: "mage-arena:charge:saradomin", varp: 268 }),
+  Object.freeze({ name: "Claws of Guthix", summoned: "the Claws of Guthix", spellId: CLAWS_OF_GUTHIX, counter: "mage-arena:charge:guthix", varp: 269 }),
+  Object.freeze({ name: "Flames of Zamorak", summoned: "the Flames of Zamorak", spellId: FLAMES_OF_ZAMORAK, counter: "mage-arena:charge:zamorak", varp: 270 }),
 ]);
 const GOD_BY_SPELL = new Map(GODS.map((god) => [god.spellId, god]));
 
@@ -47,12 +49,6 @@ function isUnlocked(player, god) {
   return chargeOf(player, god) >= CASTS_REQUIRED;
 }
 
-/** The spell the player just cast, wherever the combat state currently holds it. */
-function spellOf(player) {
-  const combat = player?.getCombat?.();
-  return combat?.getSelectedSpell?.() ?? combat?.getPreviousCast?.() ?? null;
-}
-
 /**
  * The message box that follows the unlock line on the same tick, its text logged to the chat as a
  * mesbox line first (RSProx 235/3344 ticks 4457 and on: messagebox 229, for all three gods).
@@ -68,13 +64,24 @@ function showChargedBox(player, god) {
   ));
 }
 
+function sendCounter(player, god, value) {
+  player.getPacketSender().sendConfig(god.varp, value);
+}
+
+/** At login: the casts so far, or 1000 for an unlocked spell. */
+function sendCounters({ player }) {
+  for (const god of GODS) sendCounter(player, god, isUnlocked(player, god) ? UNLOCKED_VARP_VALUE : chargeOf(player, god));
+}
+
 /** One resolved cast on a battle mage. Returns true when it counted. */
 function awardCast(player, god) {
   const current = chargeOf(player, god);
   if (current >= CASTS_REQUIRED) return false;
   const next = current + 1;
   player.setAttribute(god.counter, next);
+  sendCounter(player, god, next);
   if (next === CASTS_REQUIRED) {
+    sendCounter(player, god, UNLOCKED_VARP_VALUE);
     // RSProx 235/3344: "You can now cast Claws of Guthix outside the Arena." (also Saradomin Strike, Flames of Zamorak).
     player.sendMessage(`You can now cast ${god.name} outside the Arena.`);
     showChargedBox(player, god);
@@ -83,11 +90,11 @@ function awardCast(player, god) {
 }
 
 /** A spell hit resolved (it lands after this, splash or not); count it if it qualifies. */
-function hitResolved({ attacker, target }) {
+function hitResolved({ attacker, target, hit }) {
   if (attacker?.isPlayer?.() !== true || target?.isNpc?.() !== true) return;
   if (!BATTLE_MAGE_IDS.has(target.getId?.())) return;
   if (!inArena(attacker)) return;
-  const god = GOD_BY_SPELL.get(spellOf(attacker)?.spellId?.());
+  const god = GOD_BY_SPELL.get(hit.getSpell()?.spellId());
   if (god) awardCast(attacker, god);
 }
 
@@ -120,6 +127,7 @@ module.exports = function registerSpells(pluginApi) {
   api.persistAttribute(GODS[0].counter);
   api.persistAttribute(GODS[1].counter);
   api.persistAttribute(GODS[2].counter);
+  api.onPlayerLogin(sendCounters);
   api.onSpellDisabled(spellDisabled);
   api.onCombatHitResolved(hitResolved);
 };
@@ -137,7 +145,6 @@ Object.assign(module.exports, {
     inArena,
     chargeOf,
     isUnlocked,
-    spellOf,
     awardCast,
     chargedBoxText,
     hitResolved,

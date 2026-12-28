@@ -38,6 +38,7 @@ before(async () => {
   // The two mode questions the refusals ask, answered from the fake players themselves.
   api.onCustomEvent("ironman:mode", (query) => { query.mode = query.player.ironMode ?? "none"; });
   api.onCustomEvent("grouping:get", (query) => { query.group = query.player.group ?? null; });
+  api.onCustomEvent("player:can-answer", require("../plugins/bots/Spawn.Bots").answerForBot);
 });
 
 beforeEach(() => {
@@ -151,6 +152,15 @@ test("the panel with a partner says who, drops the button line, and offers to di
   assert.equal(strings[0][2], "Current partner: <col=ffffff>beta</col>");
   assert.equal(strings[1][2], Partner.RULES);
   assert.deepEqual(a.sent.find(([kind, id]) => kind === "script" && id === Partner.LABEL_SCRIPT), ["script", Partner.LABEL_SCRIPT, "Dismiss partner"]);
+});
+
+test("a bot is not offered a partnership: nothing opens on it", () => {
+  const a = player("alpha");
+  const b = player("beta");
+  b.isPlayerBot = () => true;
+  assert.equal(Partner.offer(a, b), false);
+  assert.equal(b.dialogues.length, 0);
+  assert.ok(a.messages.includes("That player is currently busy."), JSON.stringify(a.messages));
 });
 
 test("an invite tells the inviter it is sending, and offers the target Accept. or Decline.", () => {

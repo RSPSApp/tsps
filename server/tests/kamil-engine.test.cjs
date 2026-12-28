@@ -18,6 +18,8 @@ const Kamil = require('../plugins/npcs/Kamil.plugin');
 
 const KAMIL = 3458;
 const SPAWN = [2853, 3760];
+/** Where the quest raises him, nine ticks after its message. */
+const QUEST_SPAWN = [2856, 3756];
 /** South of the central boulder (2853,3757): no straight line to Kamil's spawn. */
 const BEHIND_ROCK = [2853, 3754];
 let core, quest, serial = 0;
@@ -165,10 +167,10 @@ test('the rock mid-fight: the player steps west behind it and Kamil comes round 
 test('the rock, reached through the quest: raised past the boulder, he finds a player who hides behind it', (t) => {
   pinRandom(t, 0.99);
   const p = player(t, [2860, 3757], 11);
-  run(2);
+  assert.notEqual(run(15, () => {}, () => kamilOf(p)), null, 'the quest raised Kamil');
   const npc = kamilOf(p);
-  assert.ok(npc, 'the quest raised Kamil');
-  assert.deepEqual(tileOf(npc), SPAWN);
+  // He takes his first step in on the tick he appears.
+  assert.ok(tileOf(npc).every((at, axis) => Math.abs(at - QUEST_SPAWN[axis]) <= 1), `he rose by the boulder (at ${tileOf(npc)})`);
   watch(npc);
   // The player runs behind the rock: clicks again whenever a freeze stopped the walk.
   const hide = new core.Location(...BEHIND_ROCK, 0);

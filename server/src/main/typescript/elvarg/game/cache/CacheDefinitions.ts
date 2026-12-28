@@ -1,4 +1,7 @@
+import * as fs from "fs";
+import * as path from "path";
 import { ArchiveVarBitTypeLoader } from "./codec/rs/config/vartype/bit/VarBitTypeLoader";
+import { VarBitType } from "./codec/rs/config/vartype/bit/VarBitType";
 import { ArchiveIdkTypeLoader } from "./codec/rs/config/idktype/IdkTypeLoader";
 import { ArchiveSpotAnimTypeLoader } from "./codec/rs/config/spotanimtype/SpotAnimTypeLoader";
 import { SpotAnimType } from "./codec/rs/config/spotanimtype/SpotAnimType";
@@ -26,13 +29,20 @@ import { Type } from "./codec/rs/config/Type";
 import { ArchivedTypeLoader, decodeArchivedType } from "./codec/rs/config/ArchivedTypeLoader";
 import { ArchiveTypeLoader } from "./codec/rs/config/TypeLoader";
 import { SeqType } from "./codec/rs/config/seqtype/SeqType";
-import { ArchivedDefinitionRegistry, ArchivedDefinitionBundle, ArchivedDefinitionKind, ArchivedDefinitionContext } from "./codec/rs/config/ArchivedDefinitionRegistry";
+import { ArchivedDefinitionRegistry, ArchivedDefinitionBundle, ArchivedDefinitionKind, ArchivedDefinitionContext, archivedFileKinds } from "./codec/rs/config/ArchivedDefinitionRegistry";
+import type { ArchivedFileKind } from "./codec/rs/config/ArchivedDefinitionRegistry";
 import { archivedDefinitionBytes } from "./codec/rs/config/ArchivedDefinitionBytes";
 import { MAX_GAME_MESSAGE_BYTES } from "../../net/BinaryChannel";
 import { encodeContentData } from "../../net/protocol/ClientProtocol";
 import { customAnimation, customAnimationRows, registerSampledAnimations, sampledAnimationPackets, type SampledAnimationRow } from "./CustomAnimations";
 
 const STRUCT_PARAMS_OPCODE = 249;
+/** Definitions live added after the cache this repository runs on: see {@link CacheDefinitions.getCacheAdditions}. */
+const CACHE_ADDITIONS_FILE = path.join("data", "definitions", "cache-additions.json");
+/** The config archive each carried file kind belongs to; models and scripts have an index of their own. */
+const FILE_CONFIGS: Partial<Record<ArchivedFileKind, number>> = {
+    varbit: ConfigType.DAT2.varbits, enum: ConfigType.DAT2.enums, dbrow: ConfigType.OSRS.dbRow,
+};
 const CACHE_EDITOR_SOURCE = "cache-editor";
 type CustomDefinitionFields = { baseId: number | null; fields: Record<string, unknown> };
 
@@ -104,6 +114,115 @@ export interface CustomDefinitionBytes {
     data: string;
 }
 
+const IF3_MARKER = 0xff;
+const LAYER_COMPONENT = 0;
+const TEXT_COMPONENT = 4;
+const MODEL_COMPONENT = 6;
+const CONTENT_TYPE_BYTES = 2;
+/** Width, height and the four size and position modes. */
+const SIZE_BYTES = 8;
+const HIDDEN_BYTES = 1;
+const FONT_BYTES = 2;
+/** The scroll size and the click-through flag. */
+const LAYER_BYTES = 5;
+const FLAGS_BYTES = 3;
+/** Drag zone, drag time and the scroll bar flag. */
+const DRAG_BYTES = 3;
+const INT_ARGUMENT = 0;
+/** The client's scripts that draw a window's frame and write its title, their first text argument (the plain and the resized frame). */
+const WINDOW_FRAME_SCRIPTS = new Set([227, 703]);
+const IF1_BUTTON_TYPE_BYTES = 1;
+/** Width, height and opacity. */
+const IF1_SIZE_BYTES = 5;
+const IF1_HOVER_BYTES = 2;
+const IF1_CONDITION_BYTES = 3;
+/** Two alignments, line height, font and shadow. */
+const IF1_TEXT_STYLE_BYTES = 6;
+const NO_PARENT = 0xffff;
+
+/** How the cache draws an interface component until the server changes it. */
+export interface InterfaceComponentLook {
+    x: number;
+    y: number;
+    /** The component it is inside of, by id, or null. */
+    parent: number | null;
+    /** A text component's own words. */
+    text?: string;
+    /** A model component's own model. */
+    model?: number;
+    /** The title of the window whose frame this is: the client's frame script writes it when the window opens. */
+    title?: string;
+}
+
+/** A component as the cache has it (the layouts the client's WidgetLoader decodes: IF3, and the older IF1 of the first quests' puzzles). */
+function interfaceComponentLook(data: Int8Array): InterfaceComponentLook {
+    const buf = new ByteBuffer(data);
+    const first = buf.readUnsignedByte();
+    return first === IF3_MARKER ? if3Look(buf) : if1Look(buf, first);
+}
+
+function placedLook(x: number, y: number, parent: number): InterfaceComponentLook {
+    return { x, y, parent: parent === NO_PARENT ? null : parent };
+}
+
+function if3Look(buf: ByteBuffer): InterfaceComponentLook {
+    const type = buf.readUnsignedByte();
+    buf.offset += CONTENT_TYPE_BYTES;
+    const x = buf.readShort();
+    const y = buf.readShort();
+    buf.offset += SIZE_BYTES;
+    const look = placedLook(x, y, buf.readUnsignedShort());
+    buf.offset += HIDDEN_BYTES;
+    if (type === MODEL_COMPONENT) look.model = buf.readInt();
+    if (type === TEXT_COMPONENT) {
+        buf.offset += FONT_BYTES;
+        look.text = buf.readString();
+    }
+    if (type === LAYER_COMPONENT) {
+        buf.offset += LAYER_BYTES;
+        const title = windowTitle(loadScript(buf));
+        if (title) look.title = title;
+    }
+    return look;
+}
+
+/** The script a component runs as it loads and its arguments, read from behind the component's own fields. */
+function loadScript(buf: ByteBuffer): Array<number | string> {
+    buf.offset += FLAGS_BYTES;
+    buf.readString();
+    for (let actions = buf.readUnsignedByte(); actions > 0; actions--) buf.readString();
+    buf.offset += DRAG_BYTES;
+    buf.readString();
+    return Array.from({ length: buf.readUnsignedByte() }, () => (buf.readUnsignedByte() === INT_ARGUMENT ? buf.readInt() : buf.readString()));
+}
+
+function windowTitle([script, ...args]: Array<number | string>): string | undefined {
+    if (!WINDOW_FRAME_SCRIPTS.has(Number(script))) return undefined;
+    return args.find((arg): arg is string => typeof arg === "string");
+}
+
+function if1Look(buf: ByteBuffer, type: number): InterfaceComponentLook {
+    buf.offset += IF1_BUTTON_TYPE_BYTES + CONTENT_TYPE_BYTES;
+    const x = buf.readShort();
+    const y = buf.readShort();
+    buf.offset += IF1_SIZE_BYTES;
+    const look = placedLook(x, y, buf.readUnsignedShort());
+    buf.offset += IF1_HOVER_BYTES;
+    // Its conditions and the small scripts that feed them come before its own fields.
+    const conditions = buf.readUnsignedByte();
+    buf.offset += conditions * IF1_CONDITION_BYTES;
+    for (let scripts = buf.readUnsignedByte(); scripts > 0; scripts--) {
+        const length = buf.readUnsignedShort();
+        buf.offset += length * 2;
+    }
+    if (type === MODEL_COMPONENT) look.model = buf.readInt();
+    if (type === TEXT_COMPONENT) {
+        buf.offset += IF1_TEXT_STYLE_BYTES;
+        look.text = buf.readString();
+    }
+    return look;
+}
+
 export class CacheDefinitions {
     static readonly ITEM_VISUALS_VERSION=1;
     private static readonly SPELL_WIDGET_PARAM_ID = 596;
@@ -116,7 +235,8 @@ export class CacheDefinitions {
     private static spellWidgetGroups?: Set<number>;
     private static state?: {
         npcs: ArchivedTypeLoader<NpcType>;
-        varbits: ArchiveVarBitTypeLoader;
+        varbits: ArchivedTypeLoader<VarBitType>;
+        nativeVarbits: ArchiveVarBitTypeLoader;
         identKits: ArchiveIdkTypeLoader;
         items: PostProcessedObjTypeLoader;
         objects: ArchivedTypeLoader<LocType>;
@@ -125,6 +245,10 @@ export class CacheDefinitions {
         objArchives: ArchivedTypeLoader<ObjType>;
         archives: ArchivedDefinitionRegistry;
         archiveContext: ArchivedDefinitionContext;
+        /** Bundles every world has, whatever event is open. */
+        additions: readonly ArchivedDefinitionBundle[];
+        /** Bundles installed for an open event. */
+        installed: readonly ArchivedDefinitionBundle[];
         info: CacheInfo;
     };
     private static customItems = new Map<number, ServerCustomItem>();
@@ -154,8 +278,6 @@ export class CacheDefinitions {
     /** The struct archive, read once: re-reading it per struct took ~75 ms each. */
     private static structArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
     private static enumArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
-    /** The sprite index's reference table, read once: decoding it per name lookup took ~3 ms each. */
-    private static spriteIndex?: CacheIndexDat2;
     private static frames?: {
         store: ReturnType<typeof CachePipeline.getStore>;
         indexes: Map<number, CacheIndexDat2>;
@@ -190,8 +312,28 @@ export class CacheDefinitions {
             // Only archived animations are decoded here (validation); playback is client-side.
             seq: new ArchiveTypeLoader(SeqType, info, configs.getArchive(ConfigType.DAT2.seqs)),
         };
+        const indexes = new Map<number, CacheIndexDat2>();
+        const indexOf = (id: number) => {
+            let index = indexes.get(id);
+            if (!index) indexes.set(id, index = CacheIndexDat2.fromStore(id, store));
+            return index;
+        };
+        // Unpacking a config archive is the slow part of a check, and a bundle names many files of one.
+        const fileArchives = new Map<number, Archive>();
+        const fileArchive = (config: number) => {
+            let archive = fileArchives.get(config);
+            if (!archive) fileArchives.set(config, archive = configs.getArchive(config));
+            return archive;
+        };
         const archiveContext: ArchivedDefinitionContext = {
             cacheInfo: info,
+            currentFile: (kind, id) => {
+                const config = FILE_CONFIGS[kind];
+                if (config !== undefined) return fileArchive(config).getFile(id)?.data;
+                const index = indexOf(kind === "model" ? IndexType.DAT2.models : IndexType.DAT2.clientScript);
+                if (index.getArchiveCount() <= 0) return null;
+                return index.archiveExists(id) ? index.getFile(id, 0)?.data : undefined;
+            },
             counts: {
                 npc: native.npc.getCount(), loc: native.loc.getCount(), obj: native.obj.getCount(),
                 seq: native.seq.getCount(),
@@ -203,10 +345,14 @@ export class CacheDefinitions {
             }),
         };
         const archives = new ArchivedDefinitionRegistry(archiveContext);
+        const additions = this.readCacheAdditions(active.name);
+        archives.replace(additions);
+        const nativeVarbits = new ArchiveVarBitTypeLoader(info, configs.getArchive(ConfigType.DAT2.varbits));
         const objArchives = new ArchivedTypeLoader(native.obj, ObjType,
             id => archives.getSource("obj", id), () => archives.getCount("obj"));
         this.state = {
-            varbits: new ArchiveVarBitTypeLoader(info, configs.getArchive(ConfigType.DAT2.varbits)),
+            varbits: new ArchivedTypeLoader(nativeVarbits, VarBitType, id => archives.getFileSource("varbit", id)),
+            nativeVarbits,
             sequences: new ArchivedTypeLoader(native.seq, SeqType,
                 id => archives.getSource("seq", id), () => archives.getCount("seq")),
             spotAnims: new ArchiveSpotAnimTypeLoader(info, configs.getArchive(ConfigType.DAT2.spotAnims)),
@@ -219,6 +365,8 @@ export class CacheDefinitions {
             objArchives,
             archives,
             archiveContext,
+            additions,
+            installed: [],
             info,
         };
         console.debug(
@@ -232,10 +380,27 @@ export class CacheDefinitions {
             ?? this.getState().npcs.load(id);
     }
 
+    /**
+     * The bundles in data/definitions/cache-additions.json made for the running cache: things live
+     * added since, that players keep (an event's rewards). They act as part of the cache, under
+     * their live ids, so a save made with them stays right when the server moves to a newer cache.
+     * That move retires them by itself, as a bundle names the one cache it adds to.
+     */
+    static getCacheAdditions(): readonly ArchivedDefinitionBundle[] {
+        return this.getState().additions;
+    }
+
+    private static readCacheAdditions(cacheName: string): readonly ArchivedDefinitionBundle[] {
+        const file = path.resolve(process.cwd(), CACHE_ADDITIONS_FILE);
+        if (!fs.existsSync(file)) return [];
+        const { bundles } = JSON.parse(fs.readFileSync(file, "utf8")) as { bundles: ArchivedDefinitionBundle[] };
+        return bundles.filter((bundle) => bundle.targetCache.name === cacheName);
+    }
+
     static registerDefinitionArchives(bundles: readonly ArchivedDefinitionBundle[]): Record<ArchivedDefinitionKind, number[]> {
         const state = this.getState(), registry = state.archives;
         const candidate = new ArchivedDefinitionRegistry(state.archiveContext);
-        candidate.replace(bundles);
+        candidate.replace([...state.additions, ...bundles]);
         this.checkArchivedSampledAnimationIds(candidate);
         for (const kind of ["npc", "loc", "obj"] as const) {
             for (const id of candidate.ids(kind)) {
@@ -245,7 +410,9 @@ export class CacheDefinitions {
             }
         }
         const before = { npc: registry.ids("npc"), loc: registry.ids("loc"), obj: registry.ids("obj"), seq: registry.ids("seq") };
-        registry.replace(bundles);
+        registry.replace([...state.additions, ...bundles]);
+        state.installed = registry.getBundles().slice(state.additions.length);
+        this.forgetArchivedReads();
         this.customDefinitionCache.clear();
         if (before.obj.length > 0 || registry.ids("obj").length > 0) {
             this.spellNamesByWidget = undefined;
@@ -266,17 +433,28 @@ export class CacheDefinitions {
         return changed;
     }
 
+    /** The bundles open events installed; {@link getCacheAdditions} has the ones every world has. */
     static getDefinitionArchiveBundles(): readonly ArchivedDefinitionBundle[] {
-        return this.getState().archives.getBundles();
+        return this.getState().installed;
+    }
+
+    /** Drops what was read through carried files, which the next read takes from the new set. */
+    private static forgetArchivedReads(): void {
+        this.getState().varbits.clearArchivedCache();
+        this.enumValues.clear();
+        this.dbRows.clear();
+        this.dbTables.clear();
+        this.namesByKind.clear();
+        this.idsByName.clear();
     }
 
     /**
      * Every installed archived definition as a client cache file: its kind, id and bytes (base64), the
      * registry's rebound ids written in. The RuneLite gateway serves them over JS5.
      */
-    static getDefinitionArchiveFiles(): { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] {
+    static getDefinitionArchiveFiles(): { kind: ArchivedDefinitionKind | ArchivedFileKind; id: number; dataBase64: string }[] {
         const registry = this.getState().archives;
-        const files: { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] = [];
+        const files: { kind: ArchivedDefinitionKind | ArchivedFileKind; id: number; dataBase64: string }[] = [];
         for (const kind of ["npc", "loc", "obj", "seq"] as const) {
             for (const id of registry.ids(kind).sort((a, b) => a - b)) {
                 // One definition that can't be served must not take the others (or the gateway's league content) with it.
@@ -288,6 +466,11 @@ export class CacheDefinitions {
                 }
             }
         }
+        for (const kind of archivedFileKinds) {
+            for (const id of registry.fileIds(kind).sort((a, b) => a - b)) {
+                files.push({ kind, id, dataBase64: registry.getFileSource(kind, id)!.dataBase64 });
+            }
+        }
         return files;
     }
 
@@ -295,7 +478,7 @@ export class CacheDefinitions {
     static getDefinitionArchiveChanges(bundles: readonly ArchivedDefinitionBundle[]): Record<ArchivedDefinitionKind, number[]> {
         const state = this.getState();
         const candidate = new ArchivedDefinitionRegistry(state.archiveContext);
-        candidate.replace(bundles);
+        candidate.replace([...state.additions, ...bundles]);
         this.checkArchivedSampledAnimationIds(candidate);
         const changed = (kind: ArchivedDefinitionKind) =>
             [...new Set([...state.archives.ids(kind), ...candidate.ids(kind)])].filter(id =>
@@ -353,9 +536,9 @@ export class CacheDefinitions {
     static getDbRow(id: number): DbRowType | undefined {
         const cached = this.dbRows.get(id);
         if (cached) return cached;
-        const file = this.getDbArchive().getFile(id);
-        if (!file) return undefined;
-        const row = DbRowType.decode(id, file.data);
+        const data = this.getState().archives.getFile("dbrow", id) ?? this.getDbArchive().getFile(id)?.data;
+        if (!data) return undefined;
+        const row = DbRowType.decode(id, data);
         this.dbRows.set(id, row);
         return row;
     }
@@ -364,8 +547,14 @@ export class CacheDefinitions {
     static getDbTableRows(tableId: number): readonly DbRowType[] {
         const cached = this.dbTables.get(tableId);
         if (cached) return cached;
-        const ids = this.getDbRowIdsByTable().get(tableId);
-        if (!ids) return [];
+        const native = this.getDbRowIdsByTable().get(tableId) ?? [];
+        const archives = this.getState().archives;
+        // A carried row may stand in for one of the cache's, so its own bytes say which table it is in.
+        const carried = archives.fileIds("dbrow").filter((id) => DbRowType.readTableId(archives.getFile("dbrow", id)!) === tableId);
+        if (!native.length && !carried.length) return [];
+        const ids = carried.length
+            ? [...native.filter((id) => !archives.getFile("dbrow", id)), ...carried].sort((a, b) => a - b)
+            : native;
         const rows = ids.map((id) => this.getDbRow(id)!);
         this.dbTables.set(tableId, rows);
         return rows;
@@ -446,12 +635,12 @@ export class CacheDefinitions {
 
     /** Every named loc: id -> gameval name. */
     static getLocNames(): ReadonlyMap<number, string> {
-        return this.getGamevals().namesOf(GamevalKind.LOC);
+        return this.names(GamevalKind.LOC);
     }
 
     /** Every named obj: id -> gameval name. */
     static getObjNames(): ReadonlyMap<number, string> {
-        return this.getGamevals().namesOf(GamevalKind.OBJ);
+        return this.names(GamevalKind.OBJ);
     }
 
     /** Every named graphic: id -> gameval name. */
@@ -461,12 +650,12 @@ export class CacheDefinitions {
 
     /** Every named varbit: id -> gameval name. */
     static getVarbitNames(): ReadonlyMap<number, string> {
-        return this.getGamevals().namesOf(GamevalKind.VARBIT);
+        return this.names(GamevalKind.VARBIT);
     }
 
     /** Every named db row: id -> gameval name. */
     static getDbRowNames(): ReadonlyMap<number, string> {
-        return this.getGamevals().namesOf(GamevalKind.DBROW);
+        return this.names(GamevalKind.DBROW);
     }
 
     /** Every named db table: id -> gameval name. */
@@ -486,7 +675,7 @@ export class CacheDefinitions {
 
     /** Every named NPC: id -> gameval name. */
     static getNpcNames(): ReadonlyMap<number, string> {
-        return this.getGamevals().namesOf(GamevalKind.NPC);
+        return this.names(GamevalKind.NPC);
     }
 
     /** A database row's id by its gameval name (`mixology_rewards`), or null. */
@@ -496,7 +685,7 @@ export class CacheDefinitions {
 
     /** A database row's gameval name, or null when the cache has none for it. */
     static getDbRowName(id: number): string | null {
-        return this.getGamevals().namesOf(GamevalKind.DBROW).get(id) ?? null;
+        return this.names(GamevalKind.DBROW).get(id) ?? null;
     }
 
     /** A graphic's id by its gameval name, or null. */
@@ -504,11 +693,12 @@ export class CacheDefinitions {
         return this.idByName(GamevalKind.SPOTANIM).get(name) ?? null;
     }
 
-    /** A sprite archive by its cache name, including multi-frame overhead icons. */
+    /**
+     * A sprite archive by its gameval name, including multi-frame overhead icons, or null. The names, not the sprites'
+     * own index: a browser-hosted world's cache has no sprites.
+     */
     static getSpriteId(name: string): number | null {
-        this.spriteIndex ??= CacheIndexDat2.fromStore(IndexType.DAT2.sprites, CachePipeline.getStore());
-        const id = this.spriteIndex.getArchiveId(name);
-        return id < 0 ? null : id;
+        return this.idByName(GamevalKind.SPRITE).get(name) ?? null;
     }
 
     /** An interface's gameval name by group id (`bank`), or null. */
@@ -519,6 +709,25 @@ export class CacheDefinitions {
     /** Every named component of an interface group: component id to its gameval name. Empty when the cache has none. */
     static getInterfaceComponents(group: number): Map<number, string> {
         return this.getGamevals().allInterfaces().get(group)?.components ?? new Map();
+    }
+
+    private static interfaceIndex?: CacheIndexDat2;
+    private static interfaceLooks = new Map<number, Map<number, InterfaceComponentLook>>();
+
+    /** How the cache draws an interface group's components: component id to its look. Empty when the cache has none. */
+    static getInterfaceLooks(group: number): Map<number, InterfaceComponentLook> {
+        const known = this.interfaceLooks.get(group);
+        if (known) return known;
+        this.interfaceIndex ??= CacheIndexDat2.fromStore(IndexType.DAT2.interfaces, CachePipeline.getStore());
+        const looks = new Map<number, InterfaceComponentLook>();
+        const files = this.interfaceIndex.getFileIds(group);
+        const archive = files?.length ? this.interfaceIndex.getArchive(group) : null;
+        for (const id of files ?? []) {
+            const data = archive?.getFile(id)?.data;
+            if (data?.length) looks.set(id, interfaceComponentLook(data));
+        }
+        this.interfaceLooks.set(group, looks);
+        return looks;
     }
 
     /** `interface:component` for a packed widget uid, or null. */
@@ -543,10 +752,35 @@ export class CacheDefinitions {
         let ids = this.idsByName.get(kind);
         if (!ids) {
             ids = new Map();
-            for (const [id, name] of this.getGamevals().namesOf(kind)) ids.set(name, id);
+            for (const [id, name] of this.names(kind)) ids.set(name, id);
             this.idsByName.set(kind, ids);
         }
         return ids;
+    }
+
+    private static readonly namesByKind = new Map<GamevalKind, ReadonlyMap<number, string>>();
+
+    /** A kind's names by id: the cache's, and those of what is carried on top of it under live ids. */
+    private static names(kind: GamevalKind): ReadonlyMap<number, string> {
+        const known = this.namesByKind.get(kind);
+        if (known) return known;
+        const native = this.getGamevals().namesOf(kind);
+        const carried = this.carriedNames(kind);
+        const names = carried?.size ? new Map([...native, ...carried]) : native;
+        this.namesByKind.set(kind, names);
+        return names;
+    }
+
+    private static carriedNames(kind: GamevalKind): ReadonlyMap<number, string> | undefined {
+        const archives = this.getState().archives;
+        switch (kind) {
+            case GamevalKind.OBJ: return archives.getLiveNames("obj");
+            case GamevalKind.NPC: return archives.getLiveNames("npc");
+            case GamevalKind.LOC: return archives.getLiveNames("loc");
+            case GamevalKind.VARBIT: return archives.fileNames("varbit");
+            case GamevalKind.DBROW: return archives.fileNames("dbrow");
+            default: return undefined;
+        }
     }
 
     private static gamevals?: Gamevals;
@@ -640,6 +874,12 @@ export class CacheDefinitions {
     static getEnumValues(id: number): ReadonlyMap<number, number | string> {
         const cached = this.enumValues.get(id);
         if (cached) return cached;
+        const carried = this.getState().archives.getFile("enum", id);
+        if (carried) {
+            const values = this.decodeEnumValues(carried);
+            this.enumValues.set(id, values);
+            return values;
+        }
         // The enums archive is decoded once; decompressing it for each new enum caused a hitch.
         this.enumArchive ??= CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore())
             .getArchive(ConfigType.DAT2.enums);
@@ -743,7 +983,7 @@ export class CacheDefinitions {
             case "item":
                 return this.hasCustomDefinition("item", id) || id < counts.obj || this.customItems.has(id) || state.archives.ids("obj").includes(id);
             case "varbit":
-                return state.varbits.archive.getFile(id) !== undefined;
+                return state.archives.getFile("varbit", id) !== undefined || state.nativeVarbits.archive.getFile(id) !== undefined;
             case "seq":
                 // A registered sampled animation is a real sequence too (getSeq answers it), but it only
                 // plays on its own model: callers that link a sequence to another model check

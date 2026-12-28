@@ -74,16 +74,20 @@ test('fixed Magic hits keep Elysian and incoming damage reductions', () => {
     assert.equal(hit.getTotalDamage(), 6, '16 reduced by Elysian25%, then incoming50% at impact');
   } finally { core.DamageFormulas.sourceHitBounds = oldBounds; Math.random = oldRandom; }
 });
-test('guild cyclopes reject real lightning through existing non-melee immunity and give no XP', () => {
-  let immune;
+test('guild cyclopes reject real lightning through existing non-melee immunity and give no XP', (t) => {
+  const immune = new Map();
   require('../plugins/areas/warriors-guild/Common.WarriorsGuild').init({ core });
   require('../plugins/areas/warriors-guild/Cyclopes.WarriorsGuild')(new Proxy({
-    onNpcHitModify: (handler) => { immune = handler; },
+    onNpcImmune: (ids, handler) => ids.forEach((id) => immune.set(id, handler)),
   }, { get: (object, key) => object[key] ?? (() => {}) }));
   const source = attacker(), cyclops = target();
   cyclops.getId = () => core.NpcIdentifiers.CYCLOPS_10;
+  t.mock.method(PluginManager, 'isNpcImmune', (npc, hit, combatType, from) => {
+    const event = { npc, hit, combatType, attacker: from, immune: false };
+    immune.get(npc.getId())(event);
+    return event.immune;
+  });
   const hit = lightning(source, cyclops);
-  immune({ npc: cyclops, hit });
   hit.getCombatMethod().handleAfterHitEffects(hit);
   assert.equal(hit.getTotalDamage(), 0);
   assert.deepEqual(source.xp, []);

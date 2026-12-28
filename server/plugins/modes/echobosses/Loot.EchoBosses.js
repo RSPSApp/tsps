@@ -72,7 +72,10 @@ function rollUniques(boss, killCount, received, random, league = 6) {
   return drops;
 }
 
-/** Puts the equipment where the encounter's normal loot goes. */
+/**
+ * Puts the equipment where the encounter's normal loot goes: `location`, with `area` and `exit` as on "npc-drops:place" for
+ * a controller that completes it as the player leaves (the Guardians).
+ */
 function deliver(event, drops) {
   const items = drops.map(({ itemId, amount }) => ({ itemId, amount }));
   if (typeof event.queueReward === "function") { event.queueReward(items); return; }
@@ -80,7 +83,8 @@ function deliver(event, drops) {
   if (!items.length) return;
   const npc = event.npcs?.[0] ?? null;
   api.emitCustomEvent("npc-drops:roll", { player: event.player, npc, npcId: npc?.getId?.(), drops: items, countKill: false, echo: true });
-  api.emitCustomEvent("npc-drops:place", { player: event.player, drops: items, location: event.location ?? npc?.getLocation?.() });
+  api.emitCustomEvent("npc-drops:place", { player: event.player, drops: items, location: event.location ?? npc?.getLocation?.(),
+    area: event.area, exit: event.exit });
 }
 
 /**

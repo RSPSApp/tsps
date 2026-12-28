@@ -54,20 +54,27 @@ test('all five cache Open options pay inclusive current Wiki quantity endpoints'
   }
 });
 
+// Live refuses a coin bag at 0 free slots with the bag in an objectbox and opens it at 1 (rsprox local 1002482 t8550/t9721, t8987):
+// cf54ea9c98 and 46f1819037. The refusal comes before any roll, whatever the last bag or a matching coin stack could free.
+function refused(p) {
+  assert.equal(p.getDialogueManager().isActive(), true, 'the refusal box is up');
+  p.getDialogueManager().reset();
+}
 test('a full inventory and remaining bag stack preserve every input and award no partial coins', () => {
-  const { p, inv, bag, messages } = fixture(2);
+  const { p, inv, bag } = fixture(2);
   fill(inv);
   const before = inv.getCopiedItems();
   rng(0, () => open(p));
   assert.deepEqual(inv.getItems(), before);
   assert.equal(inv.getAmount(bag), 2);
   assert.equal(inv.getAmount(id('coins')), 0);
-  assert.ok(messages.includes('Not enough space in your inventory.'));
+  refused(p);
 });
 
-test('the last bag frees its exact slot and can open in a full inventory', () => {
+test('the last bag frees its exact slot and can open with one free slot', () => {
   const { p, inv, bag } = fixture();
   fill(inv);
+  inv.deleteAtSlot(27, 1, false);
   const other = inv.getItems()[1];
   rng(0, () => open(p));
   assert.equal(inv.getAmount(bag), 0);
@@ -76,10 +83,21 @@ test('the last bag frees its exact slot and can open in a full inventory', () =>
   assert.equal(inv.getItems()[1], other);
 });
 
-test('existing matching coins allow a full inventory opening without freeing the bag stack', () => {
+test('a full inventory is refused even when matching coins could take the payout', () => {
   const { p, inv, bag } = fixture(2);
   fill(inv);
   inv.setItem(1, new core.Item(id('coins'), 10));
+  rng(0, () => open(p));
+  assert.equal(inv.getAmount(bag), 2);
+  assert.equal(inv.getAmount(id('coins')), 10);
+  refused(p);
+});
+
+test('with one free slot matching coins take the payout without freeing the bag stack', () => {
+  const { p, inv, bag } = fixture(2);
+  fill(inv);
+  inv.setItem(1, new core.Item(id('coins'), 10));
+  inv.deleteAtSlot(27, 1, false);
   rng(0, () => open(p));
   assert.equal(inv.getAmount(bag), 1);
   assert.equal(inv.getAmount(id('coins')), 810);
@@ -124,10 +142,11 @@ test('an unrelated metadata coin stack is neither merged nor overwritten', () =>
   assert.equal(inv.getItems()[0].getAmount(), 2);
   assert.equal(inv.getItems()[1].getAmount(), 99);
   assert.deepEqual(inv.getItems()[1].getMeta(), { preset: true });
+  refused(p); // 0 free slots: refused before any roll, so the next opening rolls fresh
   inv.deleteAtSlot(2, 1, false);
   rng(0.999999, () => open(p));
   assert.equal(inv.getItems()[2].getId(), id('coins'));
-  assert.equal(inv.getItems()[2].getAmount(), 800);
+  assert.equal(inv.getItems()[2].getAmount(), 1200);
   assert.equal(inv.getItems()[2].getMeta(), null);
 });
 
@@ -160,9 +179,12 @@ test('repeat clicks consume only the actual bag count; Examine cannot award', ()
 test('blocked payout survives real bank transfer and save hydration, then the next bag rolls fresh', () => {
   const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
   const Json = require('../plugins/persistence/JsonPlayerPersistence.plugin');
+  const { MAX_STACK_AMOUNT: CAP } = require('../dist/game/model/container/StackType');
   const { p, inv, bag } = fixture(2);
-  fill(inv);
+  // A free slot, but the coins stack is one short of its cap: the 800 roll is blocked and kept (a full inventory is refused before a roll).
+  inv.setItem(1, new core.Item(id('coins'), CAP - 799));
   rng(0, () => open(p));
+  assert.equal(inv.getAmount(bag), 2);
   p.getBank(0).open();
   core.Bank.deposit(p, bag, 0, 2, false);
   assert.equal(inv.getAmount(bag), 0);
@@ -177,7 +199,7 @@ test('blocked payout survives real bank transfer and save hydration, then the ne
   rng(0.999999, () => open(restored, ri.getSlotForItemId(bag)));
   assert.equal(ri.getAmount(bag), 2);
   restored.getBank(0).open();
-  core.Bank.deposit(restored, id('knife'), ri.getSlotForItemId(id('knife')), 1, false);
+  core.Bank.deposit(restored, id('coins'), ri.getSlotForItemId(id('coins')), CAP - 799, false);
   restored.getPacketSender().sendInterfaceRemoval();
   rng(0.999999, () => open(restored, ri.getSlotForItemId(bag)));
   assert.equal(ri.getAmount(id('coins')), 800);

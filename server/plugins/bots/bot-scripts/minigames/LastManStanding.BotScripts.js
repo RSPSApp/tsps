@@ -12,7 +12,6 @@
 // trigger (lms-waiting, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
-const Briefing = require("../Briefing.BotScripts");
 
 const LOBBY = [3123, 3626, 3150, 3650];
 const LISA_STAND = { x: 3141, y: 3635, z: 0 };
@@ -31,8 +30,9 @@ const CHASE_STEP = 20;
 const WANDER_RADIUS = 10;
 const CHEST_RADIUS = 20;
 const TALK_EVERY_MS = 3000;
-function inGame(S, self, here) {
-  return Briefing.instance(S, self) != null && !M.inBox(here, LOBBY);
+/** In a game: the plan's briefing names its instance (no client can tell), and it is out of the lobby. */
+function inGame(ctx, here) {
+  return ctx.params.briefing?.instance != null && !M.inBox(here, LOBBY);
 }
 
 /** The arena, from the bot's client: the overlay, the fog's varbits, who is about. */
@@ -111,7 +111,7 @@ function play(ctx, nowMs) {
   const memo = ctx.minigame.memo;
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
-  if (inGame(S, self, here)) {
+  if (inGame(ctx, here)) {
     memo.played = true;
     return arena(ctx, here, nowMs);
   }
@@ -138,11 +138,6 @@ const lastManStanding = M.defineMinigameScript({
     again: { type: "boolean", label: "Queue again after a game", default: false },
   },
   play,
-  // In the arena there is no way out but the end: the engine never retreats or teleports.
-  defensive(ctx, request) {
-    const S = ctx.sdk;
-    return inGame(S, request.player, S.client.read.location(request.player)) ? { handled: false, status: "running" } : null;
-  },
 });
 
 module.exports = { lastManStanding, MODES, LOBBY, LISA_STAND, MIN_PLAYERS_FLOOR, _test: { play, decideInArena } };

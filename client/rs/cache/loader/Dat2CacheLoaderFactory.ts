@@ -2,7 +2,8 @@ import { CustomSeqTypeLoader } from "../../../custom/animations/CustomSeqTypeLoa
 import { CustomDefinitionLoader } from "../../../custom/definitions/CustomDefinitionStore";
 import { CustomObjTypeLoader } from "../../../custom/items/CustomObjTypeLoader";
 import { CustomNpcTypeLoader } from "../../../custom/npcs/CustomNpcTypeLoader";
-import { createDefinitionArchiveView } from "../../../custom/archives/ArchivedDefinitionStore";
+import { createDefinitionArchiveView, hasDefinitionArchives } from "../../../custom/archives/ArchivedDefinitionStore";
+import type { ArchivedDefinitionRegistry, ArchivedFileKind } from "../../config/ArchivedDefinitionRegistry";
 import { ArchivedTypeLoader } from "../../config/ArchivedTypeLoader";
 import { LocType } from "../../config/loctype/LocType";
 import { NpcType } from "../../config/npctype/NpcType";
@@ -20,6 +21,7 @@ import {
     DeferredArchiveEnumTypeLoader,
     EnumTypeLoader,
 } from "../../config/enumtype/EnumTypeLoader";
+import { EnumType } from "../../config/enumtype/EnumType";
 import {
     ArchiveOverlayFloorTypeLoader,
     ArchiveUnderlayFloorTypeLoader,
@@ -73,6 +75,7 @@ import {
     IndexVarBitTypeLoader,
     VarBitTypeLoader,
 } from "../../config/vartype/bit/VarBitTypeLoader";
+import { VarBitType } from "../../config/vartype/bit/VarBitType";
 import {
     ArchiveWorldEntityTypeLoader,
     WorldEntityTypeLoader,
@@ -103,7 +106,24 @@ export class Dat2CacheLoaderFactory implements CacheLoaderFactory {
     private archivedLoaders?: {
         npc: NpcTypeLoader; loc: LocTypeLoader; obj: ObjTypeLoader; seq: SeqTypeLoader;
         hasSequence: (id: number) => boolean;
+        view: () => ArchivedDefinitionRegistry;
     };
+
+    /** The files server bundles carry on top of the cache; undefined while there are none. */
+    private archivedFiles(): ArchivedDefinitionRegistry | undefined {
+        return hasDefinitionArchives() && this.cacheInfo.game === "oldschool" ? this.getArchivedLoaders().view() : undefined;
+    }
+
+    /** A carried file's bytes (a model, a client script), or undefined when the cache's own applies. */
+    getArchivedFile(kind: ArchivedFileKind, id: number): Int8Array | undefined {
+        return this.archivedFiles()?.getFile(kind, id);
+    }
+
+    /** The registry while it carries DB rows: a new object each time what it holds changes. */
+    getArchivedDbRows(): ArchivedDefinitionRegistry | undefined {
+        const files = this.archivedFiles();
+        return files?.fileIds("dbrow").length ? files : undefined;
+    }
 
     private getArchivedLoaders() {
         if (this.archivedLoaders) return this.archivedLoaders;
@@ -128,6 +148,7 @@ export class Dat2CacheLoaderFactory implements CacheLoaderFactory {
             }),
         });
         return this.archivedLoaders = {
+            view,
             npc: new CustomDefinitionLoader(new ArchivedTypeLoader(native.npc, NpcType,
                 id => view().getSource("npc", id), () => view().getCount("npc")), "npc"),
             loc: new CustomDefinitionLoader(new ArchivedTypeLoader(native.loc, LocType,
@@ -208,10 +229,9 @@ export class Dat2CacheLoaderFactory implements CacheLoaderFactory {
         } else {
             const configIndex = this.cacheSystem.getIndex(IndexType.DAT2.configs);
             const varbitsArchive = configIndex.getArchive(ConfigType.DAT2.varbits);
-            return (this.varBitTypeLoader = new ArchiveVarBitTypeLoader(
-                this.cacheInfo,
-                varbitsArchive,
-            ));
+            const native = new ArchiveVarBitTypeLoader(this.cacheInfo, varbitsArchive);
+            return (this.varBitTypeLoader = new ArchivedTypeLoader(native, VarBitType,
+                id => this.archivedFiles()?.getFileSource("varbit", id)));
         }
     }
 
@@ -370,9 +390,11 @@ export class Dat2CacheLoaderFactory implements CacheLoaderFactory {
 
         // The browser streams config archives on demand. Reading it here can race
         // startup and permanently leave the CS2 VM without enum definitions.
-        return this.enumTypeLoader = new DeferredArchiveEnumTypeLoader(this.cacheInfo, () =>
+        const native = new DeferredArchiveEnumTypeLoader(this.cacheInfo, () =>
             configIndex.getArchive(ConfigType.DAT2.enums),
         );
+        return this.enumTypeLoader = new ArchivedTypeLoader(native, EnumType,
+            id => this.archivedFiles()?.getFileSource("enum", id));
     }
 
     getStructTypeLoader(): StructTypeLoader | undefined {
@@ -432,7 +454,7 @@ export class Dat2CacheLoaderFactory implements CacheLoaderFactory {
     getModelLoader(): ModelLoader {
         if (this.modelLoader) return this.modelLoader;
         const modelIndex = this.cacheSystem.getIndex(IndexType.DAT2.models);
-        return (this.modelLoader = new IndexModelLoader(modelIndex));
+        return (this.modelLoader = new IndexModelLoader(modelIndex, id => this.getArchivedFile("model", id)));
     }
 
     getSeqBaseLoader(): SeqBaseLoader {

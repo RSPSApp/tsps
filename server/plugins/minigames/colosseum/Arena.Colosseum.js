@@ -169,7 +169,7 @@ function dieInRun(event) {
 }
 
 /**
- * The death animation has started: whatever moves the player out next is that death. A first death that loses items
+ * The death has the player (the tick after the blow): whatever moves the player out next is that death. A first death that loses items
  * goes to Death's Office (its death hook can answer before dieInRun), and leaving the arena that way was ended as a
  * teleport: the run's Glory and the death on the scoreboard were lost.
  */
@@ -190,7 +190,7 @@ function returnToLobby({ player }) {
 
 module.exports = function registerColosseumArena(api) {
   Shared.bind(api);
-  api.persistAttribute(Run.ATTR_RUN);
+  api.persistAttribute(Run.ATTR_RUN, undefined, { boundToPlace: true });
   api.onNpcRoute(reachMinimus);
   api.onNpcInteraction("Minimus", { "Start-wave": startWave, Leave: leave });
   api.onInterfaceActionButton(MOD_BUTTONS, pickModifier);
@@ -201,7 +201,7 @@ module.exports = function registerColosseumArena(api) {
   api.onCustomEvent("player:world-input", refuseWalkWhileLocked);
   api.onCustomEvent("combat:npc-poison", noAutoVenom);
   api.onPlayerDeath(dieInRun);
-  api.onCustomEvent("player:dying", dyingInRun);
+  api.onCustomEvent("player:death-held", dyingInRun);
   api.onPlayerLogin(returnToLobby);
 };
 

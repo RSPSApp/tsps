@@ -1,0 +1,24 @@
+{
+  "id": "default-castle_wars",
+  "name": "Castle Wars (default setup)",
+  "description": "A PvP kit of its tier with the head and cape bare for the team's hood and cloak, and no food (the portal refuses it).",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "castle_wars"
+    ]
+  },
+  "rows": [
+    {
+      "script": "castle_wars",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "pvpKit": {
+          "game": "castle_wars",
+          "tier": "$tier"
+        }
+      }
+    }
+  ]
+}

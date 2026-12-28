@@ -1,7 +1,8 @@
 # Nechryael death spawns
 
 `server/plugins/npcs/Nechryael.plugin.js` lets nechryael (8, 11) and greater nechryael (7278,
-11240) summon death spawns (10). Tests: `server/tests/nechryael.test.cjs`.
+11240) summon death spawns (10). Tests: `server/tests/nechryael.test.cjs`. Their superior, the nechryarch, calls three
+chaotic ones: [superior-slayer-monsters.md](superior-slayer-monsters.md#nechryarch).
 
 ## From rsprox captures
 
@@ -26,7 +27,7 @@ All recorded on Leagues worlds; the summon itself is the same monster script.
   nechryael; none while the nechryael can't attack the player (safespotted).
 - [Death spawn](https://oldschool.runescape.wiki/w/Death_spawn): max hit 2, 100% prayer
   penetration; in single-way combat it attacks a player who is fighting its nechryael; auto
-  retaliate doesn't target it; it doesn't stop a logout; it stops attacking a player more than 7
+  retaliate doesn't target it; it doesn't stop a logout or a home teleport; it stops attacking a player more than 7
   tiles away; it leaves after a minute.
 
 ## Ours
@@ -38,7 +39,3 @@ All recorded on Leagues worlds; the summon itself is the same monster script.
 - In single-way combat, a player fighting a living nechryael (its target or its attacker) is
   refused an attack on that nechryael's death spawns, with the core single-combat line "I'm
   already under attack." The Wiki gives the rule; no capture shows the refusal or its message.
-
-## Not covered
-
-- Wiki: the spawn's hits don't interrupt a home teleport.

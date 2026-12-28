@@ -185,6 +185,27 @@ function initializeCache() {
   return cacheReady;
 }
 
+const FLAKE_MESSAGE = "The spirit flakes enabled you to catch an extra fish.";
+
+test("Harpoon sends the spirit flakes line once after the shark, both as spam", async () => {
+  const { core, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, ChatType } = core;
+  await withRandom(0.02, async () => {
+    const p = fisher({ items: [[I.HARPOON], [I.SPIRIT_FLAKES, 404]] });
+    const sent = [];
+    const sender = p.getPacketSender();
+    sender.sendTypedMessage = (type, text) => sent.push([type, text]);
+    p.getPacketSender = () => sender;
+    start(p, spot(N.FISHING_SPOT_20, 2), "Harpoon");
+    sent.length = 0;
+    ticks(4);
+    assert.equal(amount(p, I.RAW_SHARK), 2);
+    assert.equal(amount(p, I.SPIRIT_FLAKES), 403);
+    assert.equal(p.xp, 110);
+    assert.deepEqual(sent, [[ChatType.SPAM, "You catch a shark!"], [ChatType.SPAM, FLAKE_MESSAGE]]);
+  });
+});
+
 test("Spirit flakes: 50% for a second fish, one flake per fish caught, stacking with Rada's blessing", async () => {
   const { core, Fishing, fisher, amount } = await fishingLoop();
   const { ItemIdentifiers: I } = core;
@@ -202,13 +223,14 @@ test("Spirit flakes: 50% for a second fish, one flake per fish caught, stacking 
     assert.equal(amount(p, I.RAW_LOBSTER), 2, "just inside 50%");
     assert.equal(amount(p, I.SPIRIT_FLAKES), 9, "one flake used");
     assert.equal(p.xp, FISH.LOBSTER.experience, "no experience for the second fish");
-    assert.deepEqual(p.messages.filter((m) => /extra fish/.test(m)), [], "no blessing message");
+    assert.deepEqual(p.messages.filter((m) => /extra fish/.test(m)), [FLAKE_MESSAGE], "only the flakes contributed");
   });
   // "Players will always lose a flake per fish caught, regardless of whether they get a single or double catch."
   await withRandom(0.501, async () => {
     const p = fisher({ items: [[I.LOBSTER_POT], [I.SPIRIT_FLAKES, 10]] });
     lobster(p);
     assert.equal(amount(p, I.RAW_LOBSTER), 1, "just outside 50%");
+    assert.ok(!p.messages.includes(FLAKE_MESSAGE));
     assert.equal(amount(p, I.SPIRIT_FLAKES), 9, "a single catch still uses a flake");
   });
   await withRandom(0.001, async () => {
@@ -224,6 +246,20 @@ test("Spirit flakes: 50% for a second fish, one flake per fish caught, stacking 
     lobster(crowded);
     assert.equal(amount(crowded, I.RAW_LOBSTER), 1, "no room for the second");
     assert.equal(amount(crowded, I.SPIRIT_FLAKES), 9);
+    assert.ok(!crowded.messages.includes(FLAKE_MESSAGE));
+  });
+  // The natural 14 fill the stack. The extra roll succeeds but stores nothing.
+  await withRandom(0.02, async () => {
+    const max = 2147483647;
+    const p = fisher({ level: 65, items: [[I.SMALL_FISHING_NET], [I.SPIRIT_FLAKES, 5], [I.RAW_KARAMBWANJI, max - 14]] });
+    const inventory = p.getInventory();
+    inventory.getAddableAmount = item => Math.min(item.getAmount(), max - inventory.getAmount(item.getId()));
+    const add = inventory.addItem;
+    inventory.addItem = item => { if (inventory.getAddableAmount(item)) add(item); };
+    p.getInventory = () => inventory;
+    Fishing.landCatch(p, TOOLS.KARAMBWANJI_NET, Fishing.findTool(p, TOOLS.KARAMBWANJI_NET), [FISH.KARAMBWANJI]);
+    assert.equal(amount(p, I.RAW_KARAMBWANJI), max);
+    assert.ok(!p.messages.includes(FLAKE_MESSAGE));
   });
   // The last flake is used up and its slot freed.
   await withRandom(0.001, async () => {
@@ -238,6 +274,7 @@ test("Spirit flakes: 50% for a second fish, one flake per fish caught, stacking 
       const p = wear(fisher({ items: [[I.LOBSTER_POT], [I.SPIRIT_FLAKES, 10]] }), I.RADAS_BLESSING_4);
       lobster(p);
       assert.equal(amount(p, I.RAW_LOBSTER), count, `roll ${value}`);
+      assert.ok(!p.messages.includes(FLAKE_MESSAGE));
       assert.equal(p.messages.some((m) => /Rada's blessing enabled/.test(m)), message);
     });
   }

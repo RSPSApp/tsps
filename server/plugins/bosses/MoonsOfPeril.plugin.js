@@ -28,8 +28,10 @@ module.exports = {
     require("./moonsofperil/EclipseMoon.MoonsOfPeril")(api);
     require("./moonsofperil/Camps.MoonsOfPeril")(api);
     require("./moonsofperil/River.MoonsOfPeril")(api);
+    require("./moonsofperil/Hud.MoonsOfPeril").attachHud(api);
     require("./moonsofperil/Chest.MoonsOfPeril")(api);
     require("./moonsofperil/Scoreboard.MoonsOfPeril").attachScoreboard(api);
+    require("./moonsofperil/CombatAchievements.MoonsOfPeril").attachCombatAchievements(api);
     require("./moonsofperil/Commands.MoonsOfPeril")(api);
   },
 };

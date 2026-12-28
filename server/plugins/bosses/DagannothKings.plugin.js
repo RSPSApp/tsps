@@ -9,8 +9,7 @@
  * exist in data/definitions and plugins; this plugin only adds the missing behaviour.
  *
  * Follow-ups: rented private instances, Supreme's facing-based multi-target cone,
- * spinolyp engine-hit-rate parity (its magic rolls magic accuracy; live rolls ranged
- * accuracy), and the Slayer-lair crack Peek.
+ * and the Slayer-lair crack Peek.
  */
 const Common = require("./dagannothkings/Common.DagannothKings");
 const FightPrime = require("./dagannothkings/Fight.Prime.DagannothKings");

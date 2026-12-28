@@ -62,6 +62,8 @@ const LOOT_SPIN = { MASK: 9509, BODY: 9510, CHAPS: 9511, FANG: 9512, WARD: 9513,
 const SOUND_CHEST_OPEN = 52;
 const SOUND_FOUND_GEM = 2655;
 const CHEST_OPEN_DELAY = 20;
+/** human_pickuptable, 10 cycles in: the player reaching into the chest, a tick before the lid. */
+const CHEST_REACH_ANIMATION = { id: 832, delay: 10 };
 /**
  * The chest as it looks open (toa_vault_chest_open02, 44788) and its shape and facing where live
  * swaps it (rev 243 capture, tick 3333: shape 10, rotation 1), and TOA_PERSONAL_CONTRIBUTION,
@@ -85,6 +87,8 @@ const SLOT_CHESTS = [
 const CHEST_STATE = { MINE: 2, EMPTY: 4 };
 const SARCOPHAGUS_STATE = { NONE: 0, SOMEONE_ELSES: 1, MINE: 3 };
 
+const VICTORY_TRACK = 731;
+
 class RewardRoom extends Raid.Room {
   build() {
     const spirit = this.spawn(SPIRIT, SPIRIT_SPOT, { scale: false, points: 0, face: 1 });
@@ -98,6 +102,11 @@ class RewardRoom extends Raid.Room {
 
   onPlayerArrive(player) {
     sendChests(player);
+  }
+
+  /** `toa_victory` plays on in the burial chamber. */
+  getMusicTrack() {
+    return VICTORY_TRACK;
   }
 
   /** The finder opens the sarcophagus: it slides open, then the unique joins their loot. */
@@ -165,7 +174,7 @@ function lootSpin(unique) {
 function rollLoot(raid) {
   if (raid.lootRolled) return;
   raid.lootRolled = true;
-  raid.chestSlots = new Map(raid.players.map((player, slot) => [player, slot]));
+  raid.chestSlots = new Map(raid.roll().map((player, slot) => [player, slot]));
   const { uniqueWinner, petWinner } = Rewards.rollRaidLoot(raid);
   // The party hears of the unique when its finder claims it (announceUnique).
   if (uniqueWinner) raid.sarcophagusOwner = uniqueWinner;
@@ -175,6 +184,11 @@ function rollLoot(raid) {
 
 function raidWon({ raid }) {
   rollLoot(raid);
+}
+
+/** Back in the raid: what was rolled while they were logged out is theirs now. */
+function rejoined({ player, previous }) {
+  Rewards.takeHeldLoot(player, previous);
 }
 
 /** As in OSRS, the party hears of a unique once its finder claims it. */
@@ -262,30 +276,33 @@ function bankFor(player, id) {
 
 /** Moves up to `amount` of one loot slot into the inventory or bank; returns how many moved. */
 function take(player, entry, amount, destination) {
-  const { Item } = Shared.core();
+  const { Item, ItemDefinition } = Shared.core();
   const wanted = Math.max(0, Math.min(entry.amount, amount));
   if (wanted === 0) return 0;
   if (destination === "bank") {
-    const bank = bankFor(player, entry.id);
+    // A bank holds the item itself, never its note, as an ordinary deposit does it.
+    const id = ItemDefinition.forId(entry.id).unNote();
+    const bank = bankFor(player, id);
     if (!bank) {
       player.sendMessage("You need more space in your bank.");
       return 0;
     }
-    const banked = bank.getAddableAmount(new Item(entry.id, wanted));
+    const banked = bank.getAddableAmount(new Item(id, wanted));
     if (banked <= 0) {
       player.sendMessage("You need more space in your bank.");
       return 0;
     }
-    bank.add(new Item(entry.id, banked), false);
+    bank.add(new Item(id, banked), false);
     return banked;
   }
   const inventory = player.getInventory();
-  const moved = inventory.getAddableAmount(new Item(entry.id, wanted));
+  const id = entry.noted ? Rewards.notedId(entry.id) : entry.id;
+  const moved = inventory.getAddableAmount(new Item(id, wanted));
   if (moved <= 0) {
     player.sendMessage("You don't have enough inventory space.");
     return 0;
   }
-  inventory.add(new Item(entry.id, moved), false);
+  inventory.add(new Item(id, moved), false);
   inventory.refreshItems();
   return moved;
 }
@@ -314,7 +331,7 @@ function lootOpen(player) {
 }
 
 function clickBankAll({ player }) {
-  if (lootOpen(player)) takeAll(player, "bank");
+  if (lootOpen(player) && Shared.core().Bank.takesDeliveries(player)) takeAll(player, "bank");
 }
 
 function clickInventoryAll({ player }) {
@@ -345,20 +362,21 @@ function clickLootItem(event) {
   if (!entry) return;
   const op = event.opId ?? event.action;
   if (op === 4) {
-    player.setEnteredAmountAction({ execute: (value) => takeSome(player, loot, slot, value | 0) });
+    player.setEnteredAmountAction({ execute: (value) => lootOpen(player) && takeSome(player, entry, value | 0) });
     player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
     return;
   }
-  takeSome(player, loot, slot, op === 2 ? 5 : op === 3 ? entry.amount : 1);
+  takeSome(player, entry, op === 2 ? 5 : op === 3 ? entry.amount : 1);
 }
 
-function takeSome(player, loot, slot, amount) {
-  const entry = loot[slot];
-  if (!entry) return;
+/** By the stack and not its slot: the chest may have changed while the amount was asked. */
+function takeSome(player, entry, amount) {
+  const loot = Rewards.lootOf(player);
+  if (!loot.includes(entry)) return;
   entry.amount -= take(player, entry, amount, "inventory");
-  if (entry.amount <= 0) loot.splice(slot, 1);
-  Rewards.setLoot(player, loot);
-  sendLoot(player, loot);
+  const left = loot.filter((other) => other.amount > 0);
+  Rewards.setLoot(player, left);
+  sendLoot(player, left);
 }
 
 // ------------------------------------------------------------------ objects and the spirit
@@ -393,8 +411,24 @@ function openChest(event) {
   }
   // The lid opens only on a chest that has something in it: an empty one says so and stays shut,
   // as nothing would ever close the loot interface to put it back.
-  if (inReward && Rewards.hasLoot(player)) openChestObject(player, event.object);
-  openLoot(player);
+  if (!inReward || !Rewards.hasLoot(player)) return openLoot(player);
+  reachIntoChest(player, event.object);
+}
+
+/** Players reaching into the vault chest, so a second click in that tick opens nothing twice. */
+const reaching = new WeakSet();
+
+/** Live: the player's animation on the click's tick, then the lid, the sounds and the loot on the next. */
+function reachIntoChest(player, object) {
+  if (reaching.has(player)) return;
+  reaching.add(player);
+  player.performAnimation?.(new (Shared.core().Animation)(CHEST_REACH_ANIMATION.id, CHEST_REACH_ANIMATION.delay));
+  Shared.later(player, 1, () => {
+    reaching.delete(player);
+    if (Raid.raidOf(player)?.roomFor(player)?.key !== "REWARD") return;
+    openChestObject(player, object);
+    openLoot(player);
+  });
 }
 
 /** Players with the vault chest open, so its open form can be put back on closing. */
@@ -415,10 +449,9 @@ function openChestObject(player, object) {
   room.setObject(CHEST_OPEN_LOC, { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, type, face);
   // TOA_PERSONAL_CONTRIBUTION goes back to 0 as the chest is rolled (live t=3333: 22598 -> 0).
   player.getPacketSender().sendConfig(VARP_PERSONAL_CONTRIBUTION, 0);
-  // Its own sound pair: the lid with the 20-cycle delay live sends, the find on the next tick (live
-  // sends both on 3333; a tick apart is tsps's, and audibly the same).
+  // Its own sound pair, both on the lid's tick: the lid with the 20-cycle delay live sends, and the find.
   Shared.sound(player, SOUND_CHEST_OPEN, CHEST_OPEN_DELAY);
-  Shared.later(player, 1, () => Shared.sound(player, SOUND_FOUND_GEM));
+  Shared.sound(player, SOUND_FOUND_GEM);
 }
 
 /** The chest closes again: its own form goes back as the loot interface closes, emptied or not. */
@@ -500,6 +533,7 @@ module.exports = function registerTombsRewards(api) {
   Raid.registerRoom("REWARD", RewardRoom);
   api.onObjectInteraction(openChest);
   api.onCustomEvent("toa:raid-won", raidWon);
+  api.onCustomEvent("toa:rejoined", rejoined);
   api.onNpcInteraction(talkToSpirit);
   api.onInterfaceActionButton((Shared.INTERFACE.LOOT << 16) | LOOT_COMPONENT.BANK_ALL, clickBankAll);
   api.onInterfaceActionButton((Shared.INTERFACE.LOOT << 16) | LOOT_COMPONENT.INVENTORY_ALL, clickInventoryAll);
@@ -507,6 +541,7 @@ module.exports = function registerTombsRewards(api) {
   api.onInterfaceActionButton(LOOT_ITEMS_UID, clickLootItem);
   api.onCustomEvent("interface:closed", lootInterfaceClosed);
   api.persistAttribute(Rewards.ATTR_LOOT);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => items.push(...Rewards.lootOf(player)));
   api.persistAttribute(Rewards.ATTR_THREAD);
   api.persistAttribute(Rewards.ATTR_SARCOPHAGUS);
   api.persistAttribute(ATTR_MET_OSMUMTEN, 0);

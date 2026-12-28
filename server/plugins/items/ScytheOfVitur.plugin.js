@@ -228,6 +228,22 @@ function takeVials(inventory, amount) {
   return amount - left;
 }
 
+/**
+ * "scythe:blood-cost" { player, runesPerCharge }: content may make charging cost blood runes alone, this many a
+ * charge (the leagues: 3, no vials). 0 keeps the vial and 200 runes per 100.
+ */
+function bloodOnly(player) {
+  const request = { player, runesPerCharge: 0 };
+  pluginApi?.emitCustomEvent("scythe:blood-cost", request);
+  return request.runesPerCharge > 0 ? request.runesPerCharge : 0;
+}
+
+/** What one set of 100 charges costs this player. */
+function setCost(player) {
+  const per = bloodOnly(player);
+  return per ? { runes: per * CHARGES_PER_VIAL, vials: 0 } : { runes: BLOOD_RUNES_PER_VIAL, vials: 1 };
+}
+
 /** The well's stored charges are per player: its varbit is the player's own well state. */
 function wellCharges(player) {
   const saved = Number(player.getAttribute?.(WELL_ATTRIBUTE));
@@ -309,15 +325,17 @@ function addScytheCharges(player, item, amount) {
   return added;
 }
 
-const NEED_MATERIALS = `You need at least ${BLOOD_RUNES_PER_VIAL} blood runes and 1 vial of blood to start filling the well.`;
+const needMaterials = (cost) =>
+  `You need at least ${cost.runes} blood runes${cost.vials ? " and 1 vial of blood" : ""} to start filling the well.`;
 
-/** Sets the inventory pays for (a vial and 200 blood runes each), up to the well's room. */
+/** Sets the inventory pays for (setCost each), up to the well's room. */
 function affordableSets(player) {
   const inventory = player.getInventory();
+  const cost = setCost(player);
   return Math.min(
     Math.floor((WELL_MAX_CHARGES - wellCharges(player)) / CHARGES_PER_VIAL),
-    vialCount(inventory),
-    Math.floor(bloodRunes(inventory) / BLOOD_RUNES_PER_VIAL)
+    cost.vials ? vialCount(inventory) : Infinity,
+    Math.floor(bloodRunes(inventory) / cost.runes)
   );
 }
 
@@ -327,12 +345,13 @@ function fillWellSets(player, requested) {
   const sets = Math.min(requested, affordableSets(player));
   if (sets < 1) {
     if (onlyPresets(player)) return;
-    player.sendMessage(NEED_MATERIALS);
+    player.sendMessage(needMaterials(setCost(player)));
     return;
   }
   const inventory = player.getInventory();
-  takeVials(inventory, sets);
-  takePlain(inventory, bloodRuneId, sets * BLOOD_RUNES_PER_VIAL);
+  const cost = setCost(player);
+  takeVials(inventory, sets * cost.vials);
+  takePlain(inventory, bloodRuneId, sets * cost.runes);
   inventory.refreshItems();
   publishWell(player, wellCharges(player) + sets * CHARGES_PER_VIAL);
   // Live: "You fill the well with 160 charges."; the transcript has "one charge" for a single set.
@@ -348,13 +367,14 @@ function fillWell({ player }) {
     dialogues.mesbox(player, "The well is full.");
     return true;
   }
-  if (vialCount(player.getInventory()) < 1 || bloodRunes(player.getInventory()) < BLOOD_RUNES_PER_VIAL) {
+  const cost = setCost(player);
+  if (vialCount(player.getInventory()) < cost.vials || bloodRunes(player.getInventory()) < cost.runes) {
     if (onlyPresets(player)) return true;
-    player.sendMessage(NEED_MATERIALS);
+    player.sendMessage(needMaterials(cost));
     return true;
   }
   dialogues.mesbox(player,
-    `Mixing 1 vial of blood with the power of ${BLOOD_RUNES_PER_VIAL} blood runes into this well will add ${CHARGES_PER_VIAL} charges per set.`,
+    `Mixing ${cost.vials ? "1 vial of blood with " : ""}the power of ${cost.runes} blood runes into this well will add ${CHARGES_PER_VIAL} charges per set.`,
     () => {
       const most = affordableSets(player);
       if (most < 1) return;
@@ -475,18 +495,21 @@ function emptyWell({ player }) {
     dialogues.mesbox(player, "The well is empty.");
     return true;
   }
-  const runes = new core.Item(bloodRuneId, sets * BLOOD_RUNES_PER_VIAL);
-  const vials = new core.Item(notedVialId, sets);
-  if (!refundsFit(inventory, [runes, vials])) {
+  const cost = setCost(player);
+  const runes = new core.Item(bloodRuneId, sets * cost.runes);
+  const vials = cost.vials ? new core.Item(notedVialId, sets) : null;
+  if (!refundsFit(inventory, vials ? [runes, vials] : [runes])) {
     player.sendMessage("You don't have enough inventory space.");
     return true;
   }
   inventory.add(runes, false);
-  inventory.add(vials, false);
+  if (vials) inventory.add(vials, false);
   inventory.refreshItems();
   publishWell(player, 0);
   dialogues.mesbox(player,
-    `You take ${format(runes.getAmount())} blood runes and ${format(sets)} vial${sets === 1 ? "" : "s"} of blood out of the well - which are magically converted to noted form.`);
+    vials
+      ? `You take ${format(runes.getAmount())} blood runes and ${format(sets)} vial${sets === 1 ? "" : "s"} of blood out of the well - which are magically converted to noted form.`
+      : `You take ${format(runes.getAmount())} blood runes out of the well.`);
   return true;
 }
 
@@ -510,6 +533,37 @@ function scytheOnWell(event) {
   return true;
 }
 
+/** Blood runes alone (leagues): "How many charges do you want to apply? (Up to N)", N the runes' worth up to the scythe's room. */
+function chargeWithRunes(player, scythe, per) {
+  const most = () => Math.min(Math.floor(bloodRunes(player.getInventory()) / per), MAX_CHARGES - charges(scythe));
+  if (charges(scythe) >= MAX_CHARGES) {
+    player.sendMessage("Your scythe cannot hold any more charges.");
+    return;
+  }
+  if (most() < 1) {
+    const own = core.ItemDefinition.forId(scythe.getId())?.getName?.() || "Scythe of vitur (uncharged)";
+    player.sendMessage(`You don't appear to have any blood runes which you can use to charge your ${own}.`);
+    return;
+  }
+  dialogues.count(player, `How many charges do you want to apply? (Up to ${format(most())})`, (requested) => {
+    if (requested < 1 || !stillHeld(player, scythe)) return;
+    const amount = Math.min(requested, most());
+    if (amount < 1) return;
+    takePlain(player.getInventory(), bloodRuneId, amount * per);
+    addScytheCharges(player, scythe, amount);
+    const name = core.ItemDefinition.forId(scythe.getId())?.getName?.() || "Scythe of Vitur";
+    dialogues.itemBox(player, scythe.getId(), `You apply ${format(amount)} charges to your ${name}.`);
+  });
+}
+
+/** The uncharged scythe's "Charge": only where blood runes alone pay for it. */
+function chargeOption({ player, item }) {
+  const per = bloodOnly(player);
+  if (!per) return false;
+  chargeWithRunes(player, item, per);
+  return true;
+}
+
 /** One vial of blood and 200 blood runes buy 100 charges, as many batches as the inventory affords (Wiki). */
 function chargeScythe(event) {
   const { player, usedItem, usedWithItem, usedItemId, usedWithItemId } = event;
@@ -521,6 +575,9 @@ function chargeScythe(event) {
   if (!vialIds.includes(otherId) && otherId !== bloodRuneId) {
     return;
   }
+  const per = bloodOnly(player);
+  // Blood runes alone pay for the Charge option only: using them on the scythe does nothing (rsprox 227/01845 t5118).
+  if (per) return;
   const inventory = player.getInventory();
   const room = MAX_CHARGES - charges(scythe);
   if (room < CHARGES_PER_VIAL) {
@@ -596,6 +653,9 @@ module.exports = {
     api.onItemAction("Scythe of Vitur", { Check: checkCharges, Uncharge: uncharge });
     api.onItemAction("Holy Scythe of Vitur", { Check: checkCharges, Uncharge: uncharge });
     api.onItemAction("Sanguine Scythe of Vitur", { Check: checkCharges, Uncharge: uncharge });
+    for (const name of ["Scythe of Vitur", "Holy Scythe of Vitur", "Sanguine Scythe of Vitur"]) {
+      api.onItemAction(`${name} (uncharged)`, { Charge: chargeOption });
+    }
     api.onItemOnItem(chargeScythe, { noted: false });
     api.onCustomEvent("item:fill-charges", fillCharges);
     api.onItemOnObject(scytheOnWell);

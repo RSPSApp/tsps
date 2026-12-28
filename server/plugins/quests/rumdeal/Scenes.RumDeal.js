@@ -24,6 +24,7 @@
  *   the fade in with the talk on at +8.
  */
 const { createQuestScenes } = require("../QuestScenes");
+const { onTheWay } = require("../../world/Landing");
 const { NPCS, TILES, VARBITS, ATTRIBUTES } = require("./State.RumDeal");
 
 const KNOCK_SPOTANIM = 245;
@@ -245,11 +246,16 @@ module.exports = function rumDealScenes(api, ctx) {
   function lift(player, to, resume) {
     Scenes.controls(player, true);
     Scenes.later(player, 2, () => Scenes.fade(player, true));
-    Scenes.later(player, 6, () => player.moveTo(new Location(...to)));
+    let aboard = onTheWay(player);
+    Scenes.later(player, 6, () => {
+      if (!aboard()) return;
+      player.moveTo(new Location(...to));
+      aboard = onTheWay(player);
+    });
     Scenes.later(player, 8, () => {
       Scenes.controls(player, false);
       Scenes.fade(player, false);
-      resume();
+      if (aboard()) resume();
     });
   }
 

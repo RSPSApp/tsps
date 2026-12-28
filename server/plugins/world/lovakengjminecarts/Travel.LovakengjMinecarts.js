@@ -11,6 +11,7 @@
  * The six conductors the generated spawns lack (the stations added in 2024) are placed here.
  */
 const Common = require("./Common.LovakengjMinecarts");
+const { maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const MENU_SCRIPT = 217;
@@ -54,7 +55,7 @@ function openMenu(player, from) {
   sender.sendInterface(menu);
   sender.sendClientScript(MENU_SCRIPT, 1, Common.data.menuTitle, labels.join("|"));
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);
-  pendingMenus.set(player, { from });
+  pendingMenus.set(player, { from, at: tileOf(player) });
 }
 
 /** A line from a station's conductor (their transcript variant, or one line). */
@@ -131,7 +132,7 @@ function chooseOption(event) {
   const index = event.slot ?? event.action;
   event.player.getPacketSender().sendInterfaceRemoval();
   const to = Common.data.stations[index];
-  if (to) ride(event.player, pending.from, to);
+  if (to && maySetOff(event.player, { from: pending.at })) ride(event.player, pending.from, to);
 }
 
 function closeMenu({ player }) {
@@ -161,7 +162,7 @@ function travelCart({ player, objectId, location }) {
 
 /** "(Lovakengj Minecart Network interface opens.)" in a conductor's talk. */
 function onAction(event) {
-  if (!OPEN_ACTION.test(String(event.text ?? ""))) return;
+  if (!OPEN_ACTION.test(String(event.text ?? "")) || !talkMaySetOff(event)) return;
   const station = Common.ids.conductors.get(event.npcId) ?? conductorOf(event.npc) ?? Common.stationAt(event.player.getLocation());
   event.handled = true;
   event.end = true;

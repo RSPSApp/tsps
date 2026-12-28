@@ -14,7 +14,8 @@
  * - `spell(core)`: the spell's look - `castAnimation`, `startGraphic`, `castSound` (sound id),
  *   `impactSound` (sound id, an area sound at the target when the hit lands) and
  *   `castProjectile(cast, castOn)`.
- * - `hitDelay(attacker, target)`: ticks until the hit lands (default: the usual magic delay).
+ * - `hitDelay(attacker, target)`: the delay to give the hit (default: the usual magic delay). For a hit live
+ *   shows N ticks after the cast, `hitDelayFor(core, target, N)`.
  * - `impact(attacker, target, accurate, hit)`: when set, the impact (or splash) is sent with the cast,
  *   delayed to the projectile's arrival, as live does; return { graphic, areaSound }. Otherwise
  *   `endGraphic` is shown when the hit lands, and a miss splashes, as for spellbook spells.
@@ -23,12 +24,15 @@
  * - `specialId`: while this special is armed the resolver steps aside, so the special's own
  *   method attacks.
  * - `canAttack(player, target)`: false refuses (after sending its own message).
+ * - `called`: the staff's name mid-sentence ("the warped sceptre"), for the refusal on a player.
+ * - `pvpPlaces`: where its spell can be used on a player (default `PVP_PLACES`), or `ANYWHERE`.
  * - `useChargeAt`: "canAttack" (default) or "start".
  * - `noChargesMessage`, `ranOutMessage`, `chargeUsed(player, staff, left)`, `emptied(player)`.
- * - `methodFlags`: properties copied onto the combat method for other content to read. Every
- *   staff's method carries `poweredStaff: true` and `poweredStaffCharged(player)` (the dwarf
+ * - Every staff's method carries `poweredStaff: true` and `poweredStaffCharged(player)` (the dwarf
  *   multicannon's accuracy reads both: an uncharged staff is no powered staff to it).
  * - `swapWhenEmpty`: false keeps an emptied staff charged (a revenant weapon keeps its deposit).
+ * - `chargeless`: true for a staff that never needs charges (the Dawnbringer): it always casts, no charge is
+ *   spent, and `chargesKey`, `maxCharges` and the charge messages are not needed.
  */
 
 const LONGRANGE_EXTRA = 2;
@@ -38,6 +42,17 @@ const IMPACT_SOUND_RANGE = 10;
 const POWERED_STAFF_SPELL = "poweredStaffSpell";
 /** Every item id a configured powered staff answers to (charged and uncharged), for content that has only the item. */
 const poweredStaffItemIds = new Set();
+
+/**
+ * Where a powered staff works on another player (docs/powered-staves.md). Wiki, Powered staff (revision 15414781): "the
+ * only way" is Castle Wars, the TzHaar Fight Pit, Soul Wars and Clan Wars, whose page has the free-for-all portal too; and
+ * Combat ring (revision 14913428), in a house's combat room: "All weapons" and spells. Each names itself in "combat:safe-pvp".
+ */
+const PVP_PLACES = Object.freeze(["Castle Wars", "TzHaar Fight Pit", "Soul Wars", "Clan Wars", "Combat room"]);
+/** Thammaron's and the accursed sceptre. */
+const ANYWHERE = "anywhere";
+/** A staff no page lets loose on players. */
+const NOWHERE = Object.freeze([]);
 
 function clamp(value, max) {
   return Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
@@ -54,7 +69,7 @@ function definePoweredStaff(api, config) {
   const weaponOf = (player) => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] ?? null;
   const isCharged = (id) => unchargedByCharged.has(Number(id));
   const isStaff = (id) => isCharged(id) || chargedByUncharged.has(Number(id));
-  const chargesOf = (item) => clamp(item?.getMetaValue?.(config.chargesKey), config.maxCharges);
+  const chargesOf = (item) => (config.chargeless ? Infinity : clamp(item?.getMetaValue?.(config.chargesKey), config.maxCharges));
 
   function wields(player, chargedOnly = false) {
     const id = weaponOf(player)?.getId?.();
@@ -76,7 +91,7 @@ function definePoweredStaff(api, config) {
    * (the PvP Arena's load-outs) asks for a full one: charged, at its most charges.
    */
   function fillCharges(event) {
-    if (!isStaff(event.item?.getId?.())) return;
+    if (config.chargeless || !isStaff(event.item?.getId?.())) return;
     setCharges(event.item, config.maxCharges);
     event.handled = true;
   }
@@ -107,7 +122,7 @@ function definePoweredStaff(api, config) {
   /** Takes a charge; an emptied staff becomes the uncharged one. */
   function useCharge(player) {
     const staff = weaponOf(player);
-    if (!staff) return;
+    if (!staff || config.chargeless) return;
     // Content may spare the charge (a league relic): the question every powered staff asks.
     // `extra`: charges given back on top (Demonic Pacts' Regenerate above 100%), up to the staff's most.
     const consume = { player, itemId: staff.getId(), skip: false, extra: 0, magic: true };
@@ -147,7 +162,7 @@ function definePoweredStaff(api, config) {
           player.getCombat().reset();
           return false;
         }
-        if (config.canAttack && config.canAttack(player, target) === false) {
+        if (refuses(player, target) || (config.canAttack && config.canAttack(player, target) === false)) {
           player.getCombat().reset();
           return false;
         }
@@ -216,8 +231,13 @@ function definePoweredStaff(api, config) {
   }
 
   function getMethod() {
-    // Flags other content reads off the method (the Wilderness plugin's warpedSceptreBuiltInSpell).
-    return method ?? (method = Object.assign(buildMethod(), { poweredStaff: true, poweredStaffCharged }, config.methodFlags ?? {}));
+    // Flags other content reads off the method (the dwarf multicannon).
+    return method ?? (method = Object.assign(buildMethod(), { poweredStaff: true, poweredStaffCharged }));
+  }
+
+  /** Whether this staff can't be used on `target`, a player, here; says so. */
+  function refuses(player, target) {
+    return refusesPlayer(api, player, target, config.called, config.pvpPlaces);
   }
 
   /** Whether the player's worn staff has a charge to cast with. */
@@ -238,8 +258,8 @@ function definePoweredStaff(api, config) {
 
   /**
    * "powered-staff:spell" { player, spell: null }: for the worn staff's special, its built-in
-   * spell, `charges`, `useCharge()`, `attackDistance(character)`, `hitDelay(target)` and
-   * `sendImpact(target, accurate)` (when the staff times its own impact).
+   * spell, `charges`, `useCharge()`, `refusesPlayer(target)`, `attackDistance(character)`,
+   * `hitDelay(target)` and `sendImpact(target, accurate)` (when the staff times its own impact).
    */
   function answerSpell(request) {
     const player = request?.player;
@@ -247,6 +267,7 @@ function definePoweredStaff(api, config) {
     request.spell = spellFor(player);
     request.charges = chargesOf(weaponOf(player));
     request.useCharge = () => useCharge(player);
+    request.refusesPlayer = (target) => refuses(player, target);
     request.attackDistance = (character) => getMethod().attackDistance(character);
     request.hitDelay = (target) => (config.hitDelay
       ? config.hitDelay(player, target)
@@ -260,6 +281,7 @@ function definePoweredStaff(api, config) {
     method: getMethod,
     spellFor,
     useCharge,
+    refusesPlayer: refuses,
     chargesOf,
     setCharges,
     fillCharges,
@@ -286,9 +308,33 @@ function distance(from, to, CombatPosition) {
   return Math.max(dx, dy);
 }
 
-/** Ticks until a hit lands with a projectile ending `endCycle` (30 cycles a tick). */
+/** The tick live shows a hit on, after the cast, when its projectile ends at `endCycle` (30 cycles a tick). */
 function ticksFor(endCycle) {
   return Math.max(1, Math.ceil(endCycle / 30));
+}
+
+/**
+ * The delay to give a hit that live shows `ticks` after the cast. The engine shows a hit
+ * `CombatFactory.hitProcessingDelay` after its delay: a tick against an NPC, none against a player
+ * (PID decides there), so that much comes off.
+ */
+function hitDelayFor(core, target, ticks) {
+  return Math.max(0, ticks - core.CombatFactory.hitProcessingDelay({ getTarget: () => target }));
+}
+
+/**
+ * True, and says so, when `target` is a player and the fight is not in one of `places`. Asked by the method itself, so a
+ * special, an autocast and a retaliation meet it too, before a charge or energy is spent. `called`: the staff mid-sentence.
+ */
+function refusesPlayer(api, player, target, called, places = PVP_PLACES) {
+  if (!target?.isPlayer?.() || places === ANYWHERE) return false;
+  if (places.length > 0) {
+    const fight = { attacker: player, target, safe: false, place: null };
+    api.emitCustomEvent("combat:safe-pvp", fight);
+    if (fight.safe === true && places.includes(fight.place)) return false;
+  }
+  player.sendMessage(`You can't use ${called} against other players.`);
+  return true;
 }
 
 /** True for a built-in powered staff spell (from this helper). */
@@ -369,4 +415,4 @@ function dismantleForEther(api, player, item, text, confirm) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };
+module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, refusesPlayer, ANYWHERE, NOWHERE, PVP_PLACES, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };

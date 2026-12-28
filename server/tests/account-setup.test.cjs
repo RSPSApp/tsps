@@ -168,7 +168,7 @@ test("sdk.admin and the account actions change an account the same way a setup d
   const s = await scenario(t, {});
   const { core, player } = s;
   const Actions = require("../plugins/accounts/setup/Actions.AccountSetup");
-  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const server = new ClientQueries(core, player.getUsername(), player, { actor: "any" });
   // A script plays as a player does: account setup is the plan's and the agent MCP's, never a script's.
   const own = new ClientQueries(core, player.getUsername(), player);
@@ -248,7 +248,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
     [{ gender: "robot" }, /gender is male, female/],
     [{ kits: { tail: 1 } }, /kits has hair, beard/],
     [{ kits: [1, 2] }, /list has 7 values/],
-    [{ colors: { skin: 99 } }, /colors\.skin is a whole number 0-12/],
+    [{ colors: { skin: 99 } }, /colors\.skin is a whole number 0-13/],
     [{ hair: 1 }, /unknown hair/],
   ]) assert.throws(() => planSetup({ appearance }, core), error);
 });
@@ -256,7 +256,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
 test("an NPC's hitpoints can be set for testing a phase: sdk.admin (MCP code only) and ::sethp", async (t) => {
   const s = await scenario(t, { at: [3222, 3218] });
   const { core, player } = s;
-  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const loc = player.getLocation();
   const npc = new core.NPC(3029, loc.transform(2, 0));
   core.World.getNpcs().add(npc, true);
@@ -330,7 +330,7 @@ test("every shipped default plan's setup resolves in a real core, and `tools` gi
 });
 
 test("a script may set its own persisted attribute but never its account's setup", async (t) => {
-  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const s = await scenario(t, { at: [3222, 3218] });
   const own = new ClientQueries(s.core, s.player.getUsername(), s.player);
   assert.throws(() => own.setup(s.player, { inventory: ["Coins"] }), /plays as a player does/);

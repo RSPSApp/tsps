@@ -5,6 +5,7 @@ import { Location } from "../../../model/Location";
 import { GameObject } from "./GameObject";
 import { MapObjects } from "./MapObjects";
 import { PluginContext } from "../../../../plugins/PluginContext";
+import { NativeClientMap } from "../../../collision/NativeClientMap";
 
 import type { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 export class ObjectManager {
@@ -66,11 +67,50 @@ export class ObjectManager {
         return true;
     }
 
-    /** The map objects hidden from this player alone (hideMapObjectFor), while they view the main world. */
+    // A shared replacement can appear after a player has entered a different
+    // quest state. Match its id as well as its tile and shape, so unrelated
+    // objects that later occupy the same slot are unaffected.
+    private static readonly suppressed = new WeakMap<Player, Map<string, GameObject>>();
+
+    public static suppressedFor(player: Player, object: GameObject): boolean {
+        const entries = this.suppressed.get(player);
+        return !!entries?.size && !object.getOwner() && !object.getPrivateArea()
+            && entries.get(this.shownKey(object))?.getId() === object.getId();
+    }
+
+    /** Suppress a shared loc, including future spawns, while a personal replacement is active. */
+    public static suppressShared(player: Player, object: GameObject, active: boolean, notify = true): void {
+        const key = this.shownKey(object);
+        if (active) {
+            this.playerMap(this.suppressed, player).set(key, object.clone());
+        } else {
+            const entries = this.suppressed.get(player);
+            if (entries?.get(key)?.getId() !== object.getId()) return;
+            entries.delete(key);
+        }
+        if (!notify) return;
+        const at = object.getLocation();
+        if (this.viewedArea(player) || !player.getSession().isTileInScene(at.getX(), at.getY(), at.getZ())) return;
+        const standing = MapObjects.get(object.getId(), at.clone(), null);
+        if (!standing) return;
+        if (active) {
+            player.getPacketSender().sendObjectRemoval(standing);
+            this.shownObjects.get(player)?.delete(key);
+            this.missedRemovals.get(player)?.delete(key);
+        } else this.sendShown(player, standing);
+    }
+
+    /** Only subtract clipping for suppressed locs that actually stand in the world. */
     public static hiddenMapObjectsFor(player: Player): GameObject[] {
         const hidden = ObjectManager.hiddenFor.get(player);
-        if (!hidden || hidden.size === 0 || ObjectManager.viewedArea(player)) return [];
-        return [...hidden.values()];
+        const suppressed = this.suppressed.get(player);
+        if ((!hidden?.size && !suppressed?.size) || ObjectManager.viewedArea(player)) return [];
+        const result = hidden ? [...hidden.values()] : [];
+        for (const object of suppressed?.values() ?? []) {
+            const standing = MapObjects.get(object.getId(), object.getLocation().clone(), null);
+            if (standing) result.push(standing);
+        }
+        return result;
     }
 
     /** The objects shown to this player alone (an owner's), in the area their client views. */
@@ -105,7 +145,7 @@ export class ObjectManager {
             missed.delete(key);
             // A removal also hides the map's own loc there, so put that back instead.
             const standing = MapObjects.getType(location.clone(), object.getType(), null);
-            if (standing && !World.getRemovedObjects().some((removed) => ObjectManager.sameObjectIdentity(removed, standing))) {
+            if (standing && !this.suppressedFor(player, standing) && !World.getRemovedObjects().some((removed) => ObjectManager.sameObjectIdentity(removed, standing))) {
                 player.getPacketSender().sendObject(standing);
             } else {
                 player.getPacketSender().sendObjectRemoval(object);
@@ -195,14 +235,17 @@ export class ObjectManager {
     }
 
     /** The area whose objects a player sees: the main world for someone on a boat deck. */
-    private static viewedArea(player: Player): PrivateArea | null {
+    public static viewedArea(player: Player): PrivateArea | null {
         const area = player.getPrivateArea();
         return area?.countsAsMainWorld() ? null : area;
     }
 
     public static onRegionChange(player: Player, baseX: number, baseY: number) {
         const viewedArea = this.viewedArea(player);
-        if (!viewedArea) this.sendMissedRemovals(player, baseX, baseY);
+        if (!viewedArea) {
+            this.sendMissedRemovals(player, baseX, baseY);
+            NativeClientMap.show(player, baseX, baseY);
+        }
         // Region sync should only target the requesting player.
         // Broadcasting every object spawn globally here causes redundant updates.
         // Apply base-map removals before additions, including replacements with a different shape.
@@ -212,7 +255,7 @@ export class ObjectManager {
             if (!object) {
                 continue;
             }
-            if (viewedArea !== object.getPrivateArea()) {
+            if (this.suppressedFor(player, object) || viewedArea !== object.getPrivateArea()) {
                 continue;
             }
             const location = object.getLocation();
@@ -239,7 +282,7 @@ export class ObjectManager {
                     if (object.getOwner() && object.getOwner() !== player) {
                         continue;
                     }
-                    if (viewedArea !== object.getPrivateArea()) {
+                    if (this.suppressedFor(player, object) || viewedArea !== object.getPrivateArea()) {
                         continue;
                     }
                     if (this.matchesBaseMapObject(object)) {
@@ -268,7 +311,7 @@ export class ObjectManager {
             if (o.getType() === object.getType() && object.getPrivateArea() == o.getPrivateArea()
                 && object.getOwner() === o.getOwner()) {
                 // Replacing a solid loc with an empty form must clear its old clipping too.
-                if (playerUpdate) MapObjects.remove(o);
+                if (playerUpdate) ObjectManager.takeClippingOut(o, () => MapObjects.remove(o));
                 if (o !== object) o.getPrivateArea()?.detach(o);
                 ObjectManager.removeFromWorld(o);
             }
@@ -286,12 +329,15 @@ export class ObjectManager {
             if (removed.getPrivateArea() !== object.getPrivateArea()) {
                 continue;
             }
-            RegionManager.removeObjectClipping(removed);
+            ObjectManager.takeClippingOut(removed, () => RegionManager.removeObjectClipping(removed));
             // A fresh scene still needs to remove the cached loc before adding a different shared loc.
             if (!removed.getPrivateArea() && !ObjectManager.sameObjectIdentity(removed, object)) {
                 continue;
             }
-            World.getRemovedObjects().splice(index, 1);
+            // The map's own wall stays gone from an instance that puts another in its place (a gate, then a damaged one).
+            const anotherWall = removed.getType() <= 3 && !ObjectManager.sameObjectIdentity(removed, object)
+                && ObjectManager.matchesBaseMapObject(removed);
+            if (!anotherWall) World.getRemovedObjects().splice(index, 1);
             // It takes a removed map object's place (a door closed again): removing it later must
             // hide that spot on scene reloads, as for the original.
             object.markBaseMap();
@@ -338,8 +384,27 @@ export class ObjectManager {
         return placed != null && placed.isBaseMap() && placed.getType() === object.getType();
     }
 
+    /** A wall the map (or an instance's template) does not have there, such as an open door leaf. */
+    private static isSpawnedWall(object: GameObject): boolean {
+        if (object.getType() > 3 || object.getOwner()) return false;
+        // An instance marks whatever takes a removed loc's tile as the map's (register), an open leaf included.
+        if (object.isBaseMap() && !object.getPrivateArea()) return false;
+        const at = object.getLocation();
+        const map = MapObjects.mapObjects.get(MapObjects.getHash(at.getX(), at.getY(), at.getZ()))?.filter((loc) => loc.isBaseMap());
+        // The face too: a door that keeps its id when it opens turns on its own tile.
+        return ![...(map ?? []), ...(object.getPrivateArea()?.getTemplateObjects(at) ?? [])].some((loc) =>
+            loc.getId() === object.getId() && loc.getType() === object.getType() && loc.getFace() === object.getFace());
+    }
+
+    /** Runs `remove`, which takes an object's clipping out; a spawned wall leaves the walls beside it as they were. */
+    private static takeClippingOut(object: GameObject, remove: () => void, spawnedWall = ObjectManager.isSpawnedWall(object)): void {
+        if (spawnedWall) RegionManager.keepWallsStanding(object, remove);
+        else remove();
+    }
+
     public static deregister(object: GameObject, playerUpdate: boolean) {
-        // Before the despawn takes it out of MapObjects.
+        // Both before the despawn takes it out of MapObjects.
+        const spawnedWall = playerUpdate && ObjectManager.isSpawnedWall(object);
         const mapObject = object.getPrivateArea() != null || ObjectManager.standsForMapObject(object);
         for (const existing of [...ObjectManager.objectsAt(object.getLocation())]) {
             if (ObjectManager.sameObjectIdentity(existing, object)) {
@@ -352,13 +417,16 @@ export class ObjectManager {
         object.getPrivateArea()?.removeTemplateObject(object);
 
         if (playerUpdate) {
-            ObjectManager.perform(object, OperationType.DESPAWN);
+            const despawn = () => ObjectManager.perform(object, OperationType.DESPAWN);
+            ObjectManager.takeClippingOut(object, despawn, spawnedWall);
         }
 
         // Only map objects have to stay hidden when a scene reloads. Runtime objects (fires,
         // traps, temporary locs) used to pile up here for good: every scene load re-sent their
         // removals and every register/deregister scanned them all.
-        if (!mapObject) {
+        // A destroyed instance's objects are left out too: nobody loads that scene again, and destroy()
+        // has already cleared its entries, so one added now would keep the scene and its player for good.
+        if (!mapObject || object.getPrivateArea()?.isDestroyed()) {
             return;
         }
         const alreadyMarkedRemoved = World.getRemovedObjects().some((removed) =>
@@ -402,6 +470,7 @@ export class ObjectManager {
             case OperationType.DESPAWN:
                 World.forEachNetworkPlayer((player) => {
                     if (object.getOwner() && object.getOwner() !== player) return;
+                    if (this.suppressedFor(player, object)) return;
                     if (this.viewedArea(player) != object.getPrivateArea()) {
                         // Inside a private area when a main-world loc it was shown goes: put right on return.
                         if (type == OperationType.DESPAWN && !object.getPrivateArea()) this.recordMissedRemoval(player, object);

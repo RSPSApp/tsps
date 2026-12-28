@@ -4,7 +4,7 @@
  * (plugins/skills/data/herblore.json); animation, sound and messages are from rsprox captures.
  */
 const Common = require("./Common.Herblore");
-const { actionExperience, recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
+const { actionExperience, scheduledTicks, recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /** Mixing a secondary into a potion (rsprox captures; the vial and unfinished potion steps). */
 const COMBINE_LEVEL_MESSAGE = (level) => `You need a Herblore level of ${level} to combine those.`;
@@ -32,8 +32,13 @@ function available(player, id) {
   return plain >= 1 ? plain + pouchHeld(player, id) : plain;
 }
 
+/** Whether the player carries the tool a recipe needs, if any (`tool`: the pestle and mortar for anti-odour salt). */
+function hasTool(player, recipe) {
+  return !recipe.tool || player.getInventory().contains(Common.gameval("obj", recipe.tool));
+}
+
 function hasIngredients(player, recipe) {
-  return recipe.ingredients.every(({ id, count }) => available(player, id) >= count);
+  return hasTool(player, recipe) && recipe.ingredients.every(({ id, count }) => available(player, id) >= count);
 }
 
 /**
@@ -81,11 +86,22 @@ function collectRecipes({ recipes }) {
     const facts = recipeItemFacts(Common.api, recipe.productId);
     if (!facts) continue;
     recipes.push({ ...facts, key: recipeKey(recipe), itemId: recipe.productId, skill: "herblore",
-      source: "mix", level: recipe.level, members: true, amount: 1,
+      source: "mix", level: recipe.level, members: true, amount: recipe.amount ?? 1,
       usedAsIngredient: ingredients.has(recipe.productId) });
   }
 }
 
+/** The mixing animation and sound; a recipe with a pestle and mortar grinds instead, with the same sound (Ours). */
+function playMix(player, recipe) {
+  Common.animate(player, recipe.tool ? "human_herbing_grind" : Common.MIX_ANIMATION);
+  Common.sound(player, Common.MIX_SOUND);
+}
+
+/**
+ * One potion: the ingredients go, the product (and any emptied vials) come, with XP. A grimy herb
+ * the Herblore cape cleans on the way in says so and gives its cleaning XP, without the mixing
+ * animation or sound (rsprox captures).
+ */
 function makeOne(player, recipe) {
   const inventory = player.getInventory();
   if (!hasIngredients(player, recipe)) return false;
@@ -102,20 +118,19 @@ function makeOne(player, recipe) {
   if (!mix.consume.every(({ id, count }) => count <= 0 || available(player, id) >= count)) return false;
   const key = recipeKey(recipe);
   const outputId = mix.productId === recipe.productId && canResolveRecipe(recipe)
-    ? recipeOutput(Common.api, player, key, mix.productId, 1) : mix.productId;
+    ? recipeOutput(Common.api, player, key, mix.productId, recipe.amount ?? 1) : mix.productId;
   for (const { id, count } of mix.consume) if (count > 0) takeConsumed(player, id, count);
   inventory.refreshItems();
-  inventory.addItem(new Common.core.Item(outputId, 1));
+  inventory.addItem(new Common.core.Item(outputId, recipe.amount ?? 1));
   for (const { id, count } of mix.returns) if (count > 0) inventory.addItem(new Common.core.Item(id, count));
   if (recipe.cleaned) {
     Common.spam(player, `You clean the ${Common.core.ItemDefinition.forId(recipe.cleaned.grimyId).getName()}.`);
     Common.addXp(player, recipe.cleaned.xp);
   } else {
-    Common.animate(player, Common.MIX_ANIMATION);
-    Common.sound(player, Common.MIX_SOUND);
+    playMix(player, recipe);
   }
-  if (outputId === mix.productId) Common.spam(player, message(recipe));
-  recipeGranted(Common.api, player, key, mix.productId, outputId, 1);
+  if (outputId === mix.productId && recipe.message) Common.spam(player, message(recipe));
+  recipeGranted(Common.api, player, key, mix.productId, outputId, recipe.amount ?? 1);
   const baseDose = dose(recipe.productId);
   const xp = baseDose && recipe.xp > 0 ? actionExperience(Common.api, player, "HERBLORE", mix.productId, recipe.xp) : recipe.xp;
   Common.addXp(player, xp);
@@ -125,7 +140,7 @@ function makeOne(player, recipe) {
   if (mix.productId !== recipe.productId && baseDose === "3" && dose(mix.productId) === "4") {
     Common.api.emitCustomEvent("herblore:extra-dose", { player, itemId: mix.productId });
   }
-  Common.api.emitCustomEvent("skills:produced", { player, skill: Common.core.Skill.HERBLORE, itemId: outputId, amount: 1, xp: recipe.xp, kind: "mix" });
+  Common.api.emitCustomEvent("skills:produced", { player, skill: Common.core.Skill.HERBLORE, itemId: outputId, amount: recipe.amount ?? 1, xp: recipe.xp, kind: "mix" });
   // A "herblore:made" listener may end the batch after this potion (an amulet of chemistry that crumbled, set to stop).
   return mix.stop !== true;
 }
@@ -213,8 +228,7 @@ function start(player, recipe, amount) {
   if (recipe.cleaned) {
     if (!makeOne(player, recipe) || --remaining <= 0) return;
   } else {
-    Common.animate(player, Common.MIX_ANIMATION);
-    Common.sound(player, Common.MIX_SOUND);
+    playMix(player, recipe);
   }
   let wait = 1;
   Common.run(player, () => {
@@ -225,7 +239,7 @@ function start(player, recipe, amount) {
       if (!makeOne(player, recipe)) return false;
       if (--remaining <= 0) return false;
     }
-    wait = recipe.ticks;
+    wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, recipe.ticks);
     return remaining > 0;
   });
 }
@@ -272,7 +286,7 @@ function mix(event) {
     return;
   }
   const found = Common.recipesWith(usedItemId, usedWithItemId);
-  const recipes = found.length > 0 ? found : capeRecipes(player, usedItemId, usedWithItemId);
+  const recipes = found.length > 0 ? found.filter((recipe) => hasTool(player, recipe)) : capeRecipes(player, usedItemId, usedWithItemId);
   if (recipes.length === 0) return;
   event.handled = true;
   const recipe = chooseRecipe(player, recipes);

@@ -274,8 +274,7 @@ class EchoFight {
     } else {
       CombatFactory.applyStyleDamage(hit, ECHO.orbs.damage.max, { minHit: ECHO.orbs.damage.min, bypassProtectionPrayer: true });
       if (multiplier !== 1) {
-        for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * multiplier));
-        hit.updateTotalDamage();
+        hit.multiplyRolls(multiplier);
       }
     }
     this.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
@@ -336,8 +335,7 @@ class EchoFight {
     if (!style) return;
     this.lastStyle = style;
     if (style !== this.protecting) return;
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * ECHO.overhead.protectedDamage));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(ECHO.overhead.protectedDamage);
   }
 
   prayAgainstLastStyle() {

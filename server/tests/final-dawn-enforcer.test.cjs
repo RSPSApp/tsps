@@ -256,6 +256,8 @@ test('a step sideways off the trail before he crosses avoids the charge (Wiki qu
   const aside = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => [at.getX() + dx, at.getY() + dy])
     .find(([x, y]) => !trail.has(`${x},${y}`) && !(x === e.npc.getLocation().getX() && y === e.npc.getLocation().getY()));
   tick(1);
+  // A walk click ends the attack: one still attacking follows him back onto the trail.
+  f.player.getCombat().reset();
   f.player.setLocation(new core.Location(aside[0], aside[1], 0));
   tick(3);
   assert.deepEqual(f.hits.filter(([when]) => when === shout + 3), []);
@@ -323,6 +325,9 @@ test('the room: prayers, gear and teleports are refused while he fights the play
 
   assert.equal(f.player.getEquipment().getAmount(1115), 0, 'still in the pack');
   assert.equal(f.messages.at(-1)[1], BLOCKED_MESSAGE, '3128 758');
+  const said = f.messages.length;
+  assert.equal(PM.emitCanEquip(f.player, core.Equipment.AMMUNITION_SLOT, new core.Item(884, 1), true), false);
+  assert.equal(f.messages.length, said, "no message for an item the player didn't put on (an Ava's device's find)");
   assert.equal(PM.emitCanTeleport(f.player, 20), false, 'Wiki: no teleporting');
 
   // When he is gone the rules go with him.

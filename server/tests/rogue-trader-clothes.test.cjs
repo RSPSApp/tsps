@@ -58,7 +58,7 @@ test('"What do you mean by animal pelt?" explains and goes on to the same questi
   H.setState(f, { clothes: 1, blackjacks: 1 });
   await H.talkTo(f, npc); await H.read(f); await H.choose(f, 1);
   const { lines } = await H.read(f);
-  assert.ok(lines.includes('Just get me 3 cowhides, 3 wolf or snake skins or the shearings of 3 sheep. Simpler still get me 3 pots of dye and, remember, I won\'t accept banknotes.'));
+  assert.ok(lines.includes('Just get me 3 cowhides, 3 wolf or snake skins or the shearings of 3 sheep. Simpler still get me 3 pots of dye and whatever you do, don\'t bring me banknotes!'));
   assert.equal(state(f).clothes, 2);
 });
 
@@ -109,7 +109,7 @@ test('after supplying and before Ali has asked, Siamun only asks about the sales
 
 test('3170 t1125-1158: Ali\'s report on the clothes (915 -> 1), five options, the garments stock and 922 = 5', async (t) => {
   const f = H.actor(t);
-  H.setState(f, { clothes: 3, blackjacks: 4, toldAli: 1, runes: 5, stallvar: 2, cheapflights: 1 });
+  H.setState(f, { askedMerchant: 1, clothes: 3, blackjacks: 4, toldAli: 1, runes: 5, stallvar: 2, cheapflights: 1 });
   await H.replay(f, H.fixture('ali-clothes-report'), { start: async () => { await H.talk(f); for (let i = 0; i < 3; i++) await H.nextLine(f); } });
   const stock = core.ShopDefinition.forId(f.shops[0]).getOriginalStock();
   assert.deepEqual(stock.map((s) => s.id), [6392, 6394, 6396, 6398, 6400, 6402, 6404, 6406], 'Menaphite hat, top, robe, kilt, then red (3170 t1158: 311)');
@@ -130,7 +130,7 @@ test('the desert outfits\' stock after the pelts (3170 t1448: 312), 922 = 3', as
 
 test('with all three errands done the menu has "I hear you\'re planning to expand your business here..." and no reminder (3170 t1146)', async (t) => {
   const f = H.actor(t);
-  H.setState(f, { clothes: 3, blackjacks: 4, toldAli: 1, garments: 1, runes: 5 });
+  H.setState(f, { clothes: 3, blackjacks: 4, toldAli: 1, garments: 1, runes: 5, askedMerchant: 1 });
   await H.talk(f);
   const { pending } = await H.read(f);
   assert.equal(pending.options.at(-1), "I hear you're planning to expand your business here...");
@@ -139,7 +139,7 @@ test('with all three errands done the menu has "I hear you\'re planning to expan
 
 test('the expand answers follow the Wiki and end in a junk sale (ours: the Captain Dalbur branch is left out)', async (t) => {
   const f = H.actor(t);
-  H.setState(f, { clothes: 3, blackjacks: 4, toldAli: 1, garments: 1, runes: 5 });
+  H.setState(f, { clothes: 3, blackjacks: 4, toldAli: 1, garments: 1, runes: 5, askedMerchant: 1 });
   f.p.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 100), true);
   await H.talk(f); await H.read(f); await H.choose(f, 5);
   const first = await H.read(f);

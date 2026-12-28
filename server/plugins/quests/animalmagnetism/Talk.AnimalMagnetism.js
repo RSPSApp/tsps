@@ -577,11 +577,30 @@ function createTalk(api, common, { scene, devices }) {
   // Clicks
   // ---------------------------------------------------------------------------
 
+  /**
+   * After Ghosts Ahoy the crone asks which matter it is before this quest's talks too: rsprox.com
+   * 6a2e12566b9e46298af1fce846130f3c ticks 1033 (stage 70) and 1081 (73), and c8aad1271f484ae8b7d09803c79f8a0d 5745 and
+   * 5798. Her "Old crone" page has the menu; the farmers' option leads into the stage's own talk. Stage 76 was not
+   * recorded: it follows the two before it, and her page keeps the menu after the quest.
+   */
+  function croneMenu(event, stage) {
+    const { player } = event;
+    if (stage < STAGE.CRONE || stage > STAGE.AMULET || !common.questComplete(player, "ghosts_ahoy")) return;
+    const menu = steps(CRONE_PAGE.variant, CRONE_PAGE.page).find((step) => step.type === "choice");
+    const [necrovarus, farmers] = menu.options;
+    event.handled = startTranscript(api, player, NPC.CRONE, PAGE, croneVariant(player, stage),
+      (talk) => [{ ...menu, options: [necrovarus, { ...farmers, steps: talk }] }], event.npc);
+  }
+
   function npcInteraction(event) {
     const { player, npcId, clickType } = event;
-    if (npcId !== NPC.AVA) return;
+    if (npcId !== NPC.AVA && npcId !== NPC.CRONE) return;
     const action = event.definition?.getActions?.()[clickType - 1];
     const stage = common.stage(player);
+    if (npcId === NPC.CRONE) {
+      if (action === "Talk-to") croneMenu(event, stage);
+      return;
+    }
     if (action === "Devices" || action === "Trade") {
       if (stage >= STAGE.COMPLETE) {
         if (action !== "Devices") return; // her shop

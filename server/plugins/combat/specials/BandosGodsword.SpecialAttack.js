@@ -1,14 +1,15 @@
+const godswordAnimation = require("./GodswordAnimation.SpecialAttack");
 const { mechanicSchema, mechanicSettings } = require("./Mechanics.SpecialAttack");
 // TODO: ported from xrsps-typescript; untested.
 // A Warstrike that drains nothing asks "combat-special:missed-drain" whether the target still
 // loses some levels (Tekton: 10, https://oldschool.runescape.wiki/w/Bandos_godsword).
 function buildSpecial(api) {
-  const { Animation, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Skill, Sound, Sounds } = api.core;
+  const { CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Skill, Sound, Sounds } = api.core;
 
   const ID = "bandos_godsword";
   const DRAIN = 50;
   const SLASH_DEFENCE_BONUS_INDEX = 1;
-  const ANIMATION = new Animation(7642);
+  const animationOf = godswordAnimation(api.core, 7642, ItemIdentifiers.BANDOS_GODSWORD_OR_, 7643);
   const GRAPHIC = new Graphic(1212, Priority.HIGH);
 
   // OSRS drains one damage per level in this order; NPCs have no Prayer stat. Wiki (Bandos godsword): "the current stat
@@ -49,7 +50,7 @@ function buildSpecial(api) {
   class BandosGodswordCombatMethod extends MeleeCombatMethod {
     start(character, target) {
       CombatSpecial.drain(character, DRAIN);
-      character.performAnimation(ANIMATION);
+      character.performAnimation(animationOf(character));
       character.performGraphic(GRAPHIC);
       Sounds.playAreaSoundAt(character, Sound.GODSWORD_SPECIAL);
     }

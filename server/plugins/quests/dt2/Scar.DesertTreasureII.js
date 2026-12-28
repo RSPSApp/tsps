@@ -1,16 +1,16 @@
 /**
  * Desert Treasure II, Perseriya's chapter: the Scar's live effects, as rsprox 1703 (lines 83500-167000)
  * shows them. The quest file keeps its rooms and state; this unit owns what the player sees and hears:
- * the disturbance messages, the shipwreck searches, tablets and burning, the stepping-stone hops and
- * the Leviathan's exit.
+ * the disturbance messages, the shipwreck searches, tablets and burning, the stepping-stone hops,
+ * the sanguispheras' blood spell and the Leviathan's exit.
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
+const { died, landing, onTheWay, taken, watchScene } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
+const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
-const LEVIATHAN_DATA = require("../../bosses/data/leviathan.json");
-const { inAura: inLeviathanAura, key: tileKey } = require("../../bosses/leviathan/Model.Leviathan");
 
 /** Chat lines rsprox 1703 sends for each level of disturbance (type 0, with sound 2655). */
 const DISTURBED = {
@@ -38,6 +38,32 @@ const SHIP_BURNED = "You burn the ship, causing the Scar to spit you out...";
 const SHIP_TOO_DAMP = "You try to light the ship's wood, but it's too damp. You will need something else to accelerate the burning.";
 const SMOKE_WARNING = "The area down this passage has filled with smoke. While your face protection will help, there will still be some risk.";
 const SMOKE_PROMPT = "The area down this passage is dangerous.";
+/**
+ * The burnt ships' smoke in the second and the final passage (`two` and `three`). Wiki, quest page: "subsequent
+ * passages will require a slayer helmet or facemask, or you will periodically choke and take 10 damage. The final
+ * passage will deal damage to the player even with a facemask, although it will be reduced". rsprox 1703, the final
+ * passage with a mask, landed on 7205: the line on 7606, 7656, 7806, 7856 and 7906 and 2 off the tick after, and
+ * nothing on the ticks between that found the player in one of the three puzzle rooms. The line without a mask is
+ * not recorded, so it is the same one.
+ */
+const SMOKE = {
+  every: 50,
+  line: "Your lungs feel the effects of the smoke.",
+  unmasked: 10,
+  /** Each passage's map corner, what its smoke does through a mask, and its puzzle rooms ([x, y, x, y] on that map). */
+  passages: {
+    two: { source: [1696, 6400], masked: 0, rooms: [
+      [1731, 6418, 1755, 6423], [1731, 6424, 1752, 6429], [1732, 6412, 1752, 6417], // the axons
+      [1770, 6424, 1789, 6441], [1773, 6420, 1787, 6423], // the nerve endings
+      [1735, 6439, 1754, 6450], [1738, 6451, 1749, 6456], // the summoning circle
+    ] },
+    three: { source: [1856, 6400], masked: 2, rooms: [
+      [1899, 6429, 1916, 6446], // the growths
+      [1888, 6402, 1906, 6410], // the brain pillar
+      [1862, 6423, 1876, 6440], // the unlit veins
+    ] },
+  },
+};
 /** Live's stoneplaque (748) lines ms1..ms11 (components 3..13) for each tablet, read with its op2. */
 const TABLET_LINES = {
   28438: ["", "By order of the Praefectus Classis, all vessels are to be prepared for", "battle.", "",
@@ -132,6 +158,40 @@ const KNOCKOUT_LANDING = [2196, 6452];
 const TETHER = { x: 2210, y: 6433, severed: 49393, sound: 2566, snapSound: 2383 };
 
 /*
+ * The sanguispheras' blood spell (crimson 12369, radiant 12370), rsprox 1703 ticks 5629-5728, nine casts.
+ * Each plays seq 1789, area sound 106 (range 10) round the sphere and projectile 374 (launched at 20
+ * cycles, landing at 46 + 5 a tile, angle 15, progress 0, heights 0 to 19). An accurate cast sends the
+ * line (type 105) on its tick with graphic 375 and sound 104 timed to the landing: the eight lines
+ * follow the eight such casts, and the splash at 5728 (graphic 85 at height 124, sound 227) sends none.
+ * The damage shows 1 + (1 + tiles) / 3 ticks later (3 at 5 tiles, 2 at 2 and 3) and heals the sphere
+ * as much, as a heal splat of the same value (5678, 5682, 5702). The recorded hits go up to 6, the
+ * highest of the nine casts, so that is the spell's maximum (the definition's max hit of 1, from the
+ * Wiki, is not what 1703 shows; Ours: no higher hit is known). A cast at a player praying Protect from Magic
+ * splashes (graphic 85, sound 227, no line), as 1703's cast made with the prayer on does (cited in the
+ * review of #10622).
+ */
+const SANGUISPHERA = {
+  line: "<col=e00a19>The Sanguisphera leeches some of your life using blood magic.",
+  anim: 1789,
+  castSound: 106,
+  soundRadius: 10,
+  projectile: 374,
+  launch: 20,
+  landingBase: 46,
+  landingPerTile: 5,
+  angle: 15,
+  heights: [0, 19],
+  impact: 375,
+  impactSound: 104,
+  splash: 85,
+  splashHeight: 124,
+  splashSound: 227,
+  maxHit: 6,
+};
+/** Hitsplat 6, the heal splat the spheres show (rsprox 1703 `hit id=6`). */
+const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
+
+/*
  * The summoning room (passage `two`, source region 1696,6400), rsprox 1703:142513-144545. Four
  * lesser demons (12376) kneel round the circle at 1744,6447 (seq 4630 every four ticks), each a
  * worshipper; four scarred imps (12377) feed the circle (projectile 2009, area sound 5237) and,
@@ -184,6 +244,8 @@ const BOARDING = {
   exit: { perstenTo: [2058, 6436], playerTo: [2061, 6436], fade: 2, camp: 4 },
 };
 
+const STATEMENT_BOX = 229;
+
 /*
  * The second rowboat: the Leviathan's reveal, rsprox 1703:152877-153400. Live plays it in another
  * rebuild with the camera panning east at height 900 towards "The Leviathan?" (12221), which rises
@@ -221,17 +283,6 @@ const LEVIATHAN_LAIR = {
   boatNoop: 49216,
   killsVarp: 3968,
 };
-/*
- * The enraged Leviathan's abyssal pathfinder (12220, 3x3), rsprox 1703:161087-162422: with "The
- * Leviathan focuses on you intensely..." it appears north-west of the boss on 2074,6377 with seq
- * 10296 facing east, takes its first step three ticks later, then one tile a tick clockwise round the
- * boss (east along 6377, south along 2086, west along 6365: the Wiki's "spawns north-west and moves
- * clockwise"); it goes as the boss starts to die. The corners (3x3 centres) and timings are the boss
- * plugin's (bosses/data/leviathan.json), as is its aura.
- */
-const LEVIATHAN_PATHFINDER = 12220;
-const LEVIATHAN_PATHFINDER_SPAWN_SEQ = 10296;
-const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /** rsprox 1703:163925-164083: the second hop's box (no continue) and fade, Persten on 2098,6374, the box again. */
 const PERSTEN_ROWS_OUT = {
   text: "As you cross the stepping stones, Persten rows out to join you.",
@@ -254,6 +305,10 @@ module.exports = function createScar(api, ctx) {
       execute() { this.stop(); if (p.isRegistered?.() !== false) action(); }
     })());
   }
+  /** A scene the player left (a teleport, a death) stops short of its fade in: its own `black` lifts all the same, and what has taken the overlay since stays. */
+  function reopen(p, black) {
+    if (holds(p, black)) Scenes.fade(p, false);
+  }
   function animate(p, id) { p.performAnimation?.(new Animation(id)); }
   function sound(p, id, delay = 0) { p.getPacketSender().sendSound(id, 0, delay); }
   /** A filterable chat line (message type 105). */
@@ -275,6 +330,57 @@ module.exports = function createScar(api, ctx) {
     chain(p, new ItemStatementDialogue(0, itemId, text));
   }
   function playerLine(p, text) { chain(p, new PlayerDialogue(0, text)); }
+
+  /**
+   * The blood spell of the Scar's sanguispheras (SANGUISPHERA above): the quest registers it for both. Made on first
+   * use, so a unit built over a partial core (the lair tests) needs no combat classes.
+   */
+  let sanguispheraCombat = null;
+  function sanguispheraCombatClass() {
+    if (sanguispheraCombat) return sanguispheraCombat;
+    const { MagicCombatMethod, PendingHit, Projectile, Graphic, Sound, Sounds, PrayerHandler } = api.core;
+    /** The spheres already given the spell's maximum (SANGUISPHERA.maxHit). */
+    const armed = new WeakSet();
+    const sphereTiles = (npc, target) => Projectile.flightDistance(npc.getLocation(), target.getLocation(), target);
+    const sphereLanding = (npc, target) => SANGUISPHERA.landingBase + sphereTiles(npc, target) * SANGUISPHERA.landingPerTile;
+    sanguispheraCombat = class SanguispheraCombat extends MagicCombatMethod {
+      start(npc, target) {
+        animate(npc, SANGUISPHERA.anim);
+        Sounds.playAreaSoundAt(npc, new Sound(SANGUISPHERA.castSound, 1, 0, 0), SANGUISPHERA.soundRadius);
+        Projectile.createProjectile(npc, target, SANGUISPHERA.projectile, SANGUISPHERA.launch, sphereLanding(npc, target), ...SANGUISPHERA.heights)
+          .withAngle(SANGUISPHERA.angle).withProgress(0).sendProjectile();
+      }
+      hits(npc, target) {
+        if (!armed.has(npc)) {
+          npc.setCombatOverride({ maxHit: SANGUISPHERA.maxHit });
+          armed.add(npc);
+        }
+        const hit = new PendingHit(npc, target, this, { delay: 1 + Math.floor((1 + sphereTiles(npc, target)) / 3), handleAfterHitEffects: true });
+        const landing = sphereLanding(npc, target);
+        const prayed = target.isPlayer?.() && PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
+        if (hit.isAccurate() && !prayed) {
+          target.performGraphic(Graphic.delayed(SANGUISPHERA.impact, landing));
+          if (target.isPlayer?.()) {
+            spam(target, SANGUISPHERA.line);
+            sound(target, SANGUISPHERA.impactSound, landing);
+          }
+        } else {
+          target.performGraphic(Graphic.delayed(SANGUISPHERA.splash, landing, SANGUISPHERA.splashHeight));
+          if (target.isPlayer?.()) sound(target, SANGUISPHERA.splashSound, landing);
+        }
+        return [hit];
+      }
+      /** The life it leeches heals the sphere, unless it died meanwhile. Ours: a 0 hit heals nothing (1703 has none). */
+      handleAfterHitEffects(hit) {
+        const sphere = hit.getAttacker();
+        const damage = hit.getTotalDamage();
+        if (!hit.isAccurate() || damage <= 0 || !sphere?.isRegistered?.() || sphere.getHitpoints() <= 0) return;
+        sphere.heal(damage);
+        sphere.showHitsplat(damage, HEAL_SPLAT);
+      }
+    };
+    return sanguispheraCombat;
+  }
 
   /** "You ... disturb this level of the Scar": a full disturbance also shakes the camera for three ticks. */
   function disturb(p, level) {
@@ -375,15 +481,20 @@ module.exports = function createScar(api, ctx) {
     p.getInventory().deleteNumber(GUNPOWDER_2, 1);
     p.setAttribute(passage.burned, true);
     p.setAttribute(ctx.SCAR_SHIP_BURNING, true);
+    const stillComing = onTheWay(p);
     animate(p, SHIP_BURN_ANIM);
     ctx.setScarVarbit(p, passage.value);
     CHALLENGE_VARBITS.forEach((id) => p.getPacketSender().sendVarbit(id, 0));
     const queue = p.getMovementQueue?.();
     queue?.reset?.();
     queue?.setBlockMovement?.(true);
+    const screen = sceneLayers(p);
+    let hidden = false; // the minimap, by this scene
     later(p, 3, () => {
       p.sendMessage(SHIP_BURNED);
-      Scenes.fade(p, true);
+      if (!stillComing()) return;
+      screen.darken(() => Scenes.fade(p, true));
+      hidden = true;
       p.getPacketSender().sendVarbit(6719, 2);
     });
     later(p, 6, () => { for (let i = 0; i < 5; i++) sound(p, SHIP_BURN_SOUND, i * 30); });
@@ -396,13 +507,19 @@ module.exports = function createScar(api, ctx) {
       }
       p.setAttribute(passage.area, null);
       passage.leave?.(p);
+      p.getMovementQueue?.().setBlockMovement?.(false);
+      // Teleported out or dead meanwhile: the Scar does not spit them out, and they keep the key.
+      if (!stillComing()) {
+        reopen(p, screen.black());
+        if (hidden) p.getPacketSender().sendVarbit(6719, 0);
+        return;
+      }
+      screen.show(() => Scenes.fade(p, false));
       const camp = ctx.enterScar(p);
       p.moveTo(camp.tile(43, 36, 0));
-      p.getMovementQueue?.().setBlockMovement?.(false);
       if (ctx.has(p, SLIMY_KEY)) p.getInventory().deleteNumber(SLIMY_KEY, 1);
       animate(p, EJECT_LANDING_ANIM);
       sound(p, EJECT_LANDING_SOUND);
-      Scenes.fade(p, false);
       p.getPacketSender().sendVarbit(6719, 0);
     });
     return true;
@@ -410,7 +527,8 @@ module.exports = function createScar(api, ctx) {
 
   /**
    * Stepping stones: one click, a two-tile exact move per hop every two ticks with seq 741 and
-   * sound 2461 (entry stones rsprox 1703:98175, the Leviathan's 163782/163931). `then` runs on landing.
+   * sound 2461 (entry stones rsprox 1703:98175, the Leviathan's 163782/163931). `then` runs on landing. Whoever has died or been
+   * taken elsewhere on the way is not brought back by a landing, and the next hop is only for one who stands on its stone.
    */
   function hopStones(p, start, dx, hops, then) {
     const direction = dx > 0 ? 1 : 3;
@@ -418,10 +536,12 @@ module.exports = function createScar(api, ctx) {
     p.moveTo(start);
     const hop = (index) => {
       const from = new Location(start.getX() + dx * index, start.getY(), start.getZ?.() ?? 0);
+      const landed = () => !died(p) && p.getLocation().getX() === from.getX() + dx && p.getLocation().getY() === from.getY();
       sound(p, STONE_HOP_SOUND);
-      TaskManager.submit(new ForceMovementTask(p, 2, new ForceMovement(from, new Location(dx, 0, 0), 30, 45, direction, STONE_HOP_ANIM)));
-      if (index + 1 < hops) later(p, 2, () => hop(index + 1));
-      else if (then) later(p, 2, then);
+      TaskManager.submit(landing(new ForceMovementTask(p, 2, new ForceMovement(from, new Location(dx, 0, 0), 30, 45, direction, STONE_HOP_ANIM)),
+        p, onTheWay(p)));
+      if (index + 1 < hops) later(p, 2, () => landed() && hop(index + 1));
+      else if (then) later(p, 2, () => landed() && then());
     };
     hop(0);
   }
@@ -429,7 +549,8 @@ module.exports = function createScar(api, ctx) {
   /** The handholds out of the Leviathan's lair (47594): seq 827 and the step onto the ledge. */
   function climbHandholds(p, to) {
     animate(p, HANDHOLD_DOWN_ANIM);
-    later(p, 1, () => p.moveTo(to));
+    const stillComing = onTheWay(p);
+    later(p, 1, () => stillComing() && p.moveTo(to));
   }
 
   /**
@@ -440,7 +561,9 @@ module.exports = function createScar(api, ctx) {
     if (area.dt2BrainHoldsUsed) return;
     area.dt2BrainHoldsUsed = true;
     animate(p, HANDHOLD_UP_ANIM);
+    const stillComing = onTheWay(p);
     later(p, 1, () => {
+      if (!stillComing()) return void (area.dt2BrainHoldsUsed = false);
       p.moveTo(to);
       spam(p, "The brain holds fall away as you use them.");
       if (!area.isDestroyed?.()) replaceLairLoc(area, LEVIATHAN_LAIR.holds, LEVIATHAN_LAIR.holdsWall, 0);
@@ -450,9 +573,18 @@ module.exports = function createScar(api, ctx) {
 
   /** The quest kill counts as the boss's first kill: live sends the same line and varp 3968 as Leviathan.plugin. */
   function announceLeviathanKill(p) {
-    const kills = (Math.trunc(Number(p.getAttribute("leviathan:kills"))) || 0) + 1;
+    const own = (Math.trunc(Number(p.getAttribute("leviathan:kills"))) || 0) + 1;
+    let announced = false;
+    const announce = (kills) => {
+      announced = true;
+      sendBossKillCount(p, `Your Leviathan kill count is: <col=ff0000>${kills}</col>.`);
+    };
+    // In the kill count, in no task.
+    const request = { player: p, monster: "Leviathan, The", count: own, announce, quest: true };
+    api.emitCustomEvent("combat-achievements:kill", request);
+    const kills = Number.isInteger(request.total) ? request.total : own;
+    if (!announced) announce(kills);
     p.setAttribute("leviathan:kills", kills);
-    sendBossKillCount(p, `Your Leviathan kill count is: <col=ff0000>${kills}</col>.`);
     p.getPacketSender().sendConfig(LEVIATHAN_LAIR.killsVarp, kills);
   }
 
@@ -493,45 +625,6 @@ module.exports = function createScar(api, ctx) {
     return npc;
   }
 
-  function spawnLeviathanPathfinder(p, area) {
-    const corners = LEVIATHAN_DATA.arena.pathCorners;
-    const [cx, cy] = corners[0];
-    const npc = spawnOwned(p, area, LEVIATHAN_PATHFINDER, lairTile(area, [cx - 1, cy - 1]), true);
-    npc.setFlag?.(api.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
-    npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
-    npc.performAnimation?.(new Animation(LEVIATHAN_PATHFINDER_SPAWN_SEQ));
-    npc.setPositionToFace?.(lairTile(area, corners[1]));
-    npc.__dt2LeviathanPath = {
-      centre: [cx, cy], destination: 1,
-      next: api.core.World.getProcessCycle() + LEVIATHAN_DATA.pathfinder.spawnDelayTicks,
-    };
-    return npc;
-  }
-  /** One tile a tick along the corners, clockwise, through anything in the way (the boss plugin's walk). */
-  function stepLeviathanPathfinder(area, npc) {
-    const path = npc?.__dt2LeviathanPath;
-    if (!path || npc.isRegistered?.() === false) return;
-    const cycle = api.core.World.getProcessCycle();
-    if (cycle < path.next) return;
-    const corners = LEVIATHAN_DATA.arena.pathCorners;
-    if (tileKey(path.centre) === tileKey(corners[path.destination])) path.destination = (path.destination + 1) % corners.length;
-    const target = corners[path.destination];
-    path.centre = [path.centre[0] + Math.sign(target[0] - path.centre[0]), path.centre[1] + Math.sign(target[1] - path.centre[1])];
-    const movement = npc.getMovementQueue?.();
-    movement?.reset?.();
-    movement?.addSteps?.(lairTile(area, [path.centre[0] - 1, path.centre[1] - 1]));
-    path.next = cycle + LEVIATHAN_DATA.pathfinder.stepTicks;
-  }
-  /** The pathfinder's aura round where it actually stands (the boss plugin's, unawakened); same plane assumed. */
-  function inLeviathanPathfinderAura(npc, location) {
-    const at = npc?.isRegistered?.() ? npc.getLocation?.() : null;
-    if (!at || !location) return false;
-    return inLeviathanAura([at.getX() + 1, at.getY() + 1], [location.getX(), location.getY()], false);
-  }
-  function removeLeviathanPathfinder(area, npc) {
-    if (npc) despawn(area, npc);
-  }
-
   /**
    * Crossing the stones after the kill: on the second hop the box (no continue) and a fade; Persten
    * (`arrive`) comes on 2098,6374 three ticks later; then the fade in and the box to continue. The
@@ -539,16 +632,22 @@ module.exports = function createScar(api, ctx) {
    */
   function perstenRowsOut(p, arrive) {
     const { at, text } = PERSTEN_ROWS_OUT;
+    const screen = sceneLayers(p), from = p.getLocation(), [x, y] = [from.getX(), from.getY()];
+    // By the distance, not `onTheWay`: the hops themselves move the player.
+    const here = () => !died(p) && Math.max(Math.abs(p.getLocation().getX() - x), Math.abs(p.getLocation().getY() - y)) <= 16;
     later(p, at.box, () => {
+      if (!here()) return;
       p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
         new ActionDialogue(0, { execute: () => StatementDialogue.send(p, text, false) }, true)));
-      Scenes.fade(p, true);
+      screen.darken(() => Scenes.fade(p, true));
     });
-    later(p, at.minimap, () => Scenes.controls(p, true));
-    later(p, at.arrive, () => arrive());
+    later(p, at.minimap, () => { if (here()) Scenes.controls(p, true); });
+    later(p, at.arrive, () => here() && arrive());
     later(p, at.fadeIn, () => {
-      Scenes.fade(p, false);
       Scenes.controls(p, false);
+      p.getMovementQueue?.()?.setBlockMovement?.(taken(p)); // a death or a teleport under way lets go of them itself
+      if (!here()) return reopen(p, screen.black());
+      screen.show(() => Scenes.fade(p, false));
       mesbox(p, text);
     });
   }
@@ -558,18 +657,22 @@ module.exports = function createScar(api, ctx) {
    * 1913,6426 with the room's dry passages (49419) in place, then the partial disturbance.
    */
   function finishMemoryRoom(p, { area, exit, passages, done }) {
+    const stillComing = onTheWay(p);
     sound(p, 2195);
-    Scenes.fade(p, true);
+    const screen = sceneLayers(p, Scenes.fade(p, true));
     later(p, 4, () => {
+      // Teleported out or dead meanwhile: the room isn't left, the growths can be touched again, and the screen opens.
+      if (!stillComing()) return reopen(p, screen.black());
       p.moveTo(exit);
       for (const passage of passages) {
         area?.add?.(passage);
         p.getPacketSender().sendObject(passage);
       }
-      Scenes.fade(p, false);
+      screen.show(() => Scenes.fade(p, false));
+      const inRoom = onTheWay(p);
       later(p, 2, () => {
         done();
-        disturb(p, "partial");
+        if (inRoom()) disturb(p, "partial");
       });
     });
   }
@@ -577,6 +680,22 @@ module.exports = function createScar(api, ctx) {
   /** The smoke-filled passage's warning, then live's option box (rsprox 1703:134621-134687). */
   function smokeWarning(p, enter) {
     mesbox(p, SMOKE_WARNING, () => api.sendMultiChatboxPrompt(p, SMOKE_PROMPT, "I'll be alright.", enter, "I'll come back later.", () => {}));
+  }
+
+  /** Each tick of a smoke-filled passage: the count starts at the landing and runs on through the puzzle rooms. */
+  function smokeTick(p, area, passage) {
+    area.smokeTicks = (area.smokeTicks ?? -1) + 1;
+    if (area.smokeTicks <= 1 || area.smokeTicks % SMOKE.every !== 1) return;
+    const { source, masked, rooms } = SMOKE.passages[passage];
+    const [x, y] = toSource(area, source, p.getLocation());
+    if (rooms.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return;
+    const damage = require("../../skills/Mining.plugin.js").wearsBreathingFilter(p) ? masked : SMOKE.unmasked;
+    if (damage <= 0) return;
+    spam(p, SMOKE.line);
+    later(p, 1, () => {
+      if (p.getPrivateArea?.() !== area || !(p.getHitpoints() > 0)) return;
+      p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+    });
   }
 
   /** An NPC only `p` sees, in `area`, added as the quest file adds its own. */
@@ -689,6 +808,7 @@ module.exports = function createScar(api, ctx) {
     const queue = p.getMovementQueue?.();
     queue?.reset?.();
     queue?.setBlockMovement?.(true);
+    const stillComing = onTheWay(p);
     // 1703:5960-5966: the message, spotanim 560, seq 3170 and sound 577; seq 836; the fade; back at
     // 2196,6452 saying "Ouch!" as the orbs reset; then the hit (7 in the capture; the Wiki's 5-10).
     p.sendMessage(KNOCKED_OUT);
@@ -696,20 +816,26 @@ module.exports = function createScar(api, ctx) {
     animate(p, 3170);
     sound(p, 577);
     later(p, 1, () => animate(p, 836));
-    later(p, 3, () => Scenes.fade(p, true, 25));
+    const screen = sceneLayers(p);
+    later(p, 3, () => { if (stillComing()) screen.darken(() => Scenes.fade(p, true, 25)); });
     later(p, 5, () => {
+      p.getMovementQueue?.()?.setBlockMovement?.(false);
+      state.knockout = false;
+      // Teleported out or dead meanwhile: the room does not take them back, nor strike them, and the screen opens.
+      if (!stillComing()) return reopen(p, screen.black());
+      screen.show(() => Scenes.fade(p, false));
+      animate(p, -1); // rsprox 1703 t5965, 5986 and 6090; 836 lies there for over six minutes
       if (!area.isDestroyed?.()) {
         p.moveTo(mazeOneTile(area, ...KNOCKOUT_LANDING));
         spawnNeuronOrbs(p, area);
       }
       p.forceChat?.("Ouch!");
-      Scenes.fade(p, false);
-      p.getMovementQueue?.()?.setBlockMovement?.(false);
-      state.knockout = false;
+      // Asked anew: the room's own move above is not the player leaving.
+      const stillHere = onTheWay(p);
+      later(p, 1, () => stillHere() && p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([
+        new api.core.HitDamage(5 + Math.floor(Math.random() * 6), api.core.HitMask.RED),
+      ]));
     });
-    later(p, 6, () => p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([
-      new api.core.HitDamage(5 + Math.floor(Math.random() * 6), api.core.HitMask.RED),
-    ]));
   }
   /** One tick of the room, from the passage's area process: the orbs move, the rings follow, the floor bites. */
   function neuronTick(p, area) {
@@ -856,31 +982,52 @@ module.exports = function createScar(api, ctx) {
   }
   /**
    * The first boarding: `talk` opens the transcript at the capture's tick; its closing action
-   * (4b6oDl) calls endBoardingScene. `area` is the Scar camp (source 2000,6400).
+   * (4b6oDl) calls endBoardingScene. `area` is the Scar camp (source 2000,6400). Whoever dies in the scene, is taken elsewhere or
+   * loses Persten's talk is let go at once, and the boat plays it again.
    */
   function boardingScene(p, area, talk) {
     const toTile = (x, y) => area.tile(x - 2000, y - 6400, 0);
     p.getMovementQueue?.()?.reset?.();
     p.setPositionToFace?.(toTile(BOARDING.player[0] + 1, BOARDING.player[1]));
-    Scenes.fade(p, true);
+    const screen = sceneLayers(p, Scenes.fade(p, true));
     Scenes.hold(p);
-    const scene = { area };
+    const scene = { area, screen, held: false };
+    let there = onTheWay(p), talking = false;
     p.__dt2BoardingScene = scene;
-    later(p, BOARDING.at.actors, () => {
+    const over = () => p.__dt2BoardingScene !== scene, letGo = (here) => leaveBoat(p, scene, here);
+    watchScene(p, later, { over, there: () => there(), talking: () => talking, letGo });
+    const step = (ticks, action) => later(p, ticks, () => over() || (there() ? action() : letGo(false)));
+    step(BOARDING.at.actors, () => {
       cinematic(p, true);
+      scene.held = true;
       p.moveTo(toTile(...BOARDING.player));
+      there = onTheWay(p); // the scene's own move is not the player leaving
       scene.persten = spawnOwned(p, area, BOARDING.persten, toTile(...BOARDING.perstenFrom));
       scene.persten.setPositionToFace?.(toTile(...BOARDING.player));
     });
-    later(p, BOARDING.at.camera, () => camera(p, BOARDING.camera[0], BOARDING.camera[1], toTile));
-    later(p, BOARDING.at.fadeIn, () => {
-      Scenes.fade(p, false);
+    step(BOARDING.at.camera, () => camera(p, BOARDING.camera[0], BOARDING.camera[1], toTile));
+    step(BOARDING.at.fadeIn, () => {
+      screen.lift(() => Scenes.fade(p, false));
       scene.persten?.getMovementQueue?.()?.addCheckpoint?.(toTile(...BOARDING.perstenTo));
     });
-    later(p, BOARDING.at.talk, () => {
+    step(BOARDING.at.talk, () => {
       p.setPositionToFace?.(toTile(...BOARDING.perstenTo));
       talk();
+      talking = true;
     });
+  }
+  /** What the boat's scene has taken goes back: Persten of the scene, her talk, the tabs, the minimap, their feet, the camera and the screen. */
+  function leaveBoat(p, scene, here) {
+    if (p.__dt2BoardingScene === scene) p.__dt2BoardingScene = null;
+    despawn(scene.area, scene.persten);
+    p.getDialogueManager().reset();
+    p.getPacketSender().sendInterfaceRemoval?.();
+    if (scene.held) {
+      cinematic(p, false);
+      p.getMovementQueue?.()?.setBlockMovement?.(taken(p)); // a death or a teleport under way lets go of them itself
+      p.getPacketSender().sendCameraReset?.();
+    }
+    scene.screen.lift(() => Scenes.fade(p, false), here);
   }
   /** After "Absolutely! Come, I'll explain back at my camp.": the walk west, the fade, then `atCamp`. */
   function endBoardingScene(p, atCamp) {
@@ -891,13 +1038,19 @@ module.exports = function createScar(api, ctx) {
     const toTile = (x, y) => area.tile(x - 2000, y - 6400, 0);
     scene.persten?.getMovementQueue?.()?.addCheckpoint?.(toTile(...BOARDING.exit.perstenTo));
     p.getMovementQueue?.()?.addCheckpoint?.(toTile(...BOARDING.exit.playerTo));
-    later(p, BOARDING.exit.fade, () => Scenes.fade(p, true));
-    later(p, BOARDING.exit.camp, () => {
+    const there = onTheWay(p);
+    let over = false;
+    const letGo = () => { over = true; leaveBoat(p, scene, false); };
+    watchScene(p, later, { over: () => over, there, letGo });
+    const step = (ticks, action) => later(p, ticks, () => over || (there() ? action() : letGo()));
+    step(BOARDING.exit.fade, () => scene.screen.darken(() => Scenes.fade(p, true)));
+    step(BOARDING.exit.camp, () => {
+      over = true;
       despawn(area, scene.persten);
       cinematic(p, false);
       p.getPacketSender().sendCameraReset?.();
       atCamp();
-      Scenes.fade(p, false);
+      scene.screen.lift(() => Scenes.fade(p, false));
     });
   }
   /**
@@ -906,58 +1059,74 @@ module.exports = function createScar(api, ctx) {
    * cam_moveto_cycles over 600 client cycles; the rate is inferred to cover the 16 tiles in that time).
    */
   function leviathanReveal(p, enterLair, title, revealed) {
-    const { ticks } = LEVIATHAN_REVEAL;
+    const { ticks, at: [bx, by], camera: { from, to, north, height } } = LEVIATHAN_REVEAL;
     p.getMovementQueue?.()?.reset?.();
-    Scenes.fade(p, true);
+    const screen = sceneLayers(p, Scenes.fade(p, true));
     Scenes.hold(p);
-    const scene = {};
-    later(p, ticks.enter, () => {
-      scene.area = enterLair();
-      cinematic(p, true);
-      const toTile = (x, y) => scene.area.tile(x - 2056, y - 6336, 0);
-      scene.toTile = toTile;
-      scene.orb = spawnOwned(p, scene.area, LEVIATHAN_REVEAL.dormant, toTile(...LEVIATHAN_REVEAL.at), true);
-      scene.orb.setPositionToFace?.(toTile(LEVIATHAN_REVEAL.at[0] - 30, LEVIATHAN_REVEAL.at[1]));
-    });
-    const [bx, by] = LEVIATHAN_REVEAL.at;
-    const { from, to, north, height } = LEVIATHAN_REVEAL.camera;
-    later(p, ticks.camera, () => scene.toTile && camera(p, [bx + from, by + north, height], [bx + from + 1, by + north, height - 1], scene.toTile));
-    later(p, ticks.fadeIn, () => {
-      Scenes.fade(p, false);
-      if (!scene.toTile) return;
-      camera(p, [bx + to, by + north, height], [bx + to + 1, by + north, height - 1], scene.toTile, { rate: 4, rate2: 0 });
-    });
-    later(p, ticks.title, () => title());
-    later(p, ticks.rise, () => {
-      if (!scene.toTile) return;
-      scene.risen = spawnOwned(p, scene.area, LEVIATHAN_REVEAL.risen, scene.toTile(bx, by), true);
-      scene.risen.performAnimation?.(new Animation(LEVIATHAN_REVEAL.riseAnim));
-      sound(p, LEVIATHAN_REVEAL.riseSound);
-    });
-    later(p, ticks.dormantGone, () => despawn(scene.area, scene.orb));
-    later(p, ticks.fadeOut, () => Scenes.fade(p, true));
-    later(p, ticks.end, () => {
-      despawn(scene.area, scene.risen);
-      despawn(scene.area, scene.orb);
-      cinematic(p, false);
-      p.getDialogueManager?.()?.reset?.();
-      p.getPacketSender().sendCameraReset?.();
-      // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
-      if (scene.area && !scene.area.isDestroyed?.()) revealed?.(scene.area);
-      Scenes.fade(p, false);
-    });
+    let stillThere = onTheWay(p), area = null, orb = null, risen = null;
+    const toTile = (x, y) => area.tile(x - 2056, y - 6336, 0);
+    const moments = {
+      [ticks.enter]: () => {
+        area = enterLair();
+        stillThere = onTheWay(p); // asked anew: the boat's own move is not the player leaving
+        cinematic(p, true);
+        orb = spawnOwned(p, area, LEVIATHAN_REVEAL.dormant, toTile(bx, by), true);
+        orb.setPositionToFace?.(toTile(bx - 30, by));
+      },
+      [ticks.camera]: () => camera(p, [bx + from, by + north, height], [bx + from + 1, by + north, height - 1], toTile),
+      [ticks.fadeIn]: () => {
+        screen.show(() => Scenes.fade(p, false));
+        camera(p, [bx + to, by + north, height], [bx + to + 1, by + north, height - 1], toTile, { rate: 4, rate2: 0 });
+      },
+      [ticks.title]: () => title(screen),
+      [ticks.rise]: () => {
+        risen = spawnOwned(p, area, LEVIATHAN_REVEAL.risen, toTile(bx, by), true);
+        risen.performAnimation?.(new Animation(LEVIATHAN_REVEAL.riseAnim));
+        sound(p, LEVIATHAN_REVEAL.riseSound);
+      },
+      [ticks.dormantGone]: () => despawn(area, orb),
+      [ticks.fadeOut]: () => screen.darken(() => Scenes.fade(p, true)),
+    };
+    let tick = 0;
+    // One task with a key of its own: a TaskManager.cancelTasks(player) elsewhere must not leave the player in the scene.
+    TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, {}); }
+      execute() {
+        if (p.isRegistered?.() === false) return this.stop();
+        tick++;
+        // Asked on every tick, so whoever teleports out or dies gets their own camera, tabs and screen back at once, not at the
+        // scene's end. The boat does not take a player whose teleport has begun.
+        const there = stillThere() && !(area === null && taken(p));
+        if (there && tick < ticks.end) return moments[tick]?.();
+        this.stop();
+        despawn(area, risen);
+        despawn(area, orb);
+        p.getDialogueManager?.()?.reset?.();
+        p.getPacketSender().closeInterface?.(STATEMENT_BOX); // the empty one `hold` opened (1703:8357, 162:565)
+        if (area) {
+          cinematic(p, false); // the death holds one who has died, in the same tick
+          p.getPacketSender().sendCameraReset?.();
+        }
+        // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
+        if (there && !area.isDestroyed?.()) revealed?.(area);
+        if (there) ctx.openAfterLanding(p, screen.black());
+        else reopen(p, screen.black());
+      }
+    })());
   }
 
   return {
-    DISTURBED, SHIP_BURNED, SMOKE_WARNING, TABLET_LINES, CHALLENGE_VARBITS,
+    DISTURBED, SHIP_BURNED, SMOKE_WARNING, SMOKE, TABLET_LINES, CHALLENGE_VARBITS,
     PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL, LEVIATHAN_LAIR,
-    LEVIATHAN_PATHFINDER, PERSTEN_ROWS_OUT,
-    setLairBoat, escapeLair, spawnRestingLeviathan, spawnLeviathanPathfinder, stepLeviathanPathfinder,
-    inLeviathanPathfinderAura, removeLeviathanPathfinder, perstenRowsOut,
+    PERSTEN_ROWS_OUT,
+    get SanguispheraCombat() { return sanguispheraCombatClass(); },
+    setLairBoat, escapeLair, spawnRestingLeviathan, perstenRowsOut,
     onNeuronFloor, spawnNeuronOrbs, clearNeuronOrbs, pushNeuronOrb, neuronTick, neuronOrb, severTether,
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
-    openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, finishMemoryRoom,
-    fade: (p, out) => Scenes.fade(p, out),
+    openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
+    /** `clear`: how far the screen opens, or was open (255: all of it). Returns the fade's mount. */
+    fade: (p, out, clear = 255) => Scenes.fade(p, out, 50, clear),
+    controls: (p, held) => Scenes.controls(p, held),
   };
 };

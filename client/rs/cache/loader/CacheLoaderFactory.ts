@@ -1,3 +1,4 @@
+import type { ArchivedDefinitionRegistry, ArchivedFileKind } from "../../config/ArchivedDefinitionRegistry";
 import { BasTypeLoader } from "../../config/bastype/BasTypeLoader";
 import { EnumTypeLoader } from "../../config/enumtype/EnumTypeLoader";
 import { FloorTypeLoader, OverlayFloorTypeLoader } from "../../config/floortype/FloorTypeLoader";
@@ -55,6 +56,9 @@ export interface CacheLoaderFactory {
     getTextureLoader(): TextureLoader;
 
     getModelLoader(): ModelLoader;
+    /** What server bundles carry on top of an OSRS cache; other caches have none. */
+    getArchivedFile?(kind: ArchivedFileKind, id: number): Int8Array | undefined;
+    getArchivedDbRows?(): ArchivedDefinitionRegistry | undefined;
     getSeqFrameLoader(): SeqFrameLoader;
     getSkeletalSeqLoader(): SkeletalSeqLoader | undefined;
 

@@ -51,7 +51,9 @@ const categoryCache = new Map();
 function categoryOf(itemId) {
   if (categoryCache.has(itemId)) return categoryCache.get(itemId);
   const definition = ItemDefinition.forId(itemId);
-  const name = definition?.isNoted?.() ? "" : definition?.getName?.() ?? "";
+  // Part-emptied fish crates: a hold keeps only ids and amounts, so their fish would be lost.
+  const unstorable = definition?.isNoted?.() || content().cargo.unstorable.includes(itemId);
+  const name = unstorable ? "" : definition?.getName?.() ?? "";
   let found = null;
   for (const [category, rule] of Object.entries(content().cargo.categories)) {
     if (rule.names?.includes(name) || rule.namePrefixes?.some((prefix) => name.startsWith(prefix))) {
@@ -83,6 +85,11 @@ function isStackable(itemId) {
 /** The hold's slots: its tier's for the boat's size (BoatFacilities.cargoCapacityOf). */
 function capacityOf(boat) {
   return cargoCapacityOf(boat);
+}
+
+/** What a hold without room says (video jQSgW57nehw, 1184 s, 28 November 2025: a max capacity of 210). */
+function fullLine(boat) {
+  return `The cargo hold is full. It has a max capacity of ${capacityOf(boat)}.`;
 }
 
 function inventoryIdOf(boat) {
@@ -230,6 +237,7 @@ module.exports = {
   isStorable,
   isStackable,
   capacityOf,
+  fullLine,
   inventoryIdOf,
   sentInventoryIdOf,
   countIn,

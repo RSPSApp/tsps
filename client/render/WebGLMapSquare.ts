@@ -14,7 +14,7 @@ import PicoGL, {
 } from "picogl";
 
 import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
-import { MapGeometryUpload, mapGeometrySources } from "./MapGeometryUpload";
+import { MapGeometryUpload, mapGeometrySources, type MapUploadBudget } from "./MapGeometryUpload";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
 import { NpcTypeLoader } from "../rs/config/npctype/NpcTypeLoader";
 import { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
@@ -378,7 +378,7 @@ export class WebGLMapSquare {
     private static readonly pendingGeometry = new Map<SdMapData,
         { app: PicoApp; upload: MapGeometryUpload<VertexBuffer> }>();
 
-    static prepareLoad(app: PicoApp, data: SdMapData): boolean {
+    static prepareLoad(app: PicoApp, data: SdMapData, budget?: MapUploadBudget): boolean {
         prepareMapTriangleCorners(data);
         let pending = this.pendingGeometry.get(data);
         if (!pending) {
@@ -392,7 +392,7 @@ export class WebGLMapSquare {
             this.pendingGeometry.set(data, pending);
         }
         try {
-            return pending.upload.step();
+            return pending.upload.step(budget);
         } catch (error) {
             this.cancelPreparedLoad(data);
             throw error;
@@ -1081,8 +1081,15 @@ export class WebGLMapSquare {
         }
         for (const unused of prepared?.values() ?? []) unused.delete();
         mapSquare.farOnly = !!mapData.farOnly;
+        mapSquare.placedScene = mapData.renderPosX != null;
         return mapSquare;
     }
+
+    /**
+     * An instance scene or a boat deck: the loader gives it a render position. That may well be its
+     * square's own corner, so the position itself doesn't tell.
+     */
+    placedScene = false;
 
     constructor(
         readonly mapX: number,
@@ -1413,13 +1420,12 @@ export class WebGLMapSquare {
     }
 
     delete() {
-        // An instance scene or a boat deck is drawn away from its square's corner and is only
-        // ever replaced by a rebuilt copy of itself: its server NPCs live on into the copy (the
-        // server still has them in view and removes them itself). A world square is unloaded
-        // because the player went far away, and its NPCs go with it.
-        const rebuiltInPlace = this.renderPosX !== this.mapX || this.renderPosY !== this.mapY;
+        // An instance scene or a boat deck is only ever replaced by a rebuilt copy of itself: its
+        // server NPCs live on into the copy (the server still has them in view and removes them
+        // itself). A world square is unloaded because the player went far away, and its NPCs go
+        // with it.
         runMapSquareAction(this.mapX, this.mapY, "npcEcs.destroyNpcsForMap", () =>
-            this._npcEcs?.destroyNpcsForMap(this.mapX, this.mapY, rebuiltInPlace),
+            this._npcEcs?.destroyNpcsForMap(this.mapX, this.mapY, this.placedScene),
         );
         releaseDrawCallRange(this.drawCall);
         releaseDrawCallRange(this.drawCallAlpha);

@@ -6,8 +6,9 @@
  * (4414) and the fowl (4419) in it. The ten lines are ordinary click-to-continue chat lines and every part of
  * the chase starts when the line before it is continued (data/scene.json holds each part's events by the
  * ticks after that continue). anma_main becomes 100 three ticks after the fowl's line is continued (1821),
- * while Malcolm bags it; the last continue plays the closing jingle, fades out and puts the player back at
- * the farm gate (3617, 3525).
+ * while Malcolm bags it; the last continue plays the closing jingle, fades out and puts the player back on
+ * the tile the chase began from (rsprox.com 6a2e12566b9e46298af1fce846130f3c, ticks 1196 and 1313: 3621,3530;
+ * five more recordings, each on its own tile, are in docs/quests/animal-magnetism/README.md).
  *
  * The words are the dump's "...returning-to-alice-catching-the-chicken" lines; the heads and chat
  * animations per line are the capture's.
@@ -16,7 +17,7 @@
  * answer to that was not recorded. hidelocops has no sender here.
  */
 const DATA = require("./data/scene.json");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const VARIANT = "the-alive-undead-chickens-returning-to-alice-catching-the-chicken";
 const SCENE = "animal-magnetism-chicken-chase";
@@ -48,15 +49,18 @@ function createScene(api, common) {
     for (const [name, value] of DATA.varps) sender.sendConfig(cache.getVarpId(name), on ? value : 0);
   }
 
+  // Normal world 6a2e12566b9e46298af1fce846130f3c, ticks 1199 and 1304.
+  const jingleLengthMs = { 235: 104000, 236: 5000 };
+
   /** Silence, then the jingle (1679 and 1833); the copy's own track is silence, so the farm's music stays off. */
   function music(player, jingle) {
     const session = player.getSession?.();
     if (typeof session?.setCurrentMusicTrack === "function") {
       session.setCurrentMusicTrack(DATA.silence);
-      player.getPacketSender().sendJingle(jingle);
-      return;
+    } else {
+      player.getPacketSender().sendSong(DATA.silence);
     }
-    player.getPacketSender().sendSong(DATA.silence).sendJingle(jingle);
+    player.getPacketSender().sendJingle(jingle, jingleLengthMs[jingle]);
   }
 
   function closeChat(player) {
@@ -145,7 +149,7 @@ function createScene(api, common) {
   }
 
   function open(player, state) {
-    state.scene = Scenes.open(player, SCENE, DATA.bounds, { musicTrack: DATA.silence }, { instance: DATA.instance, at: DATA.at, exit: DATA.exit });
+    state.scene = Scenes.open(player, SCENE, DATA.bounds, { musicTrack: DATA.silence }, { instance: DATA.instance, at: DATA.at, exit: state.exit });
     Scenes.controls(player, true, true);
     sceneVars(player, true);
     Scenes.hideTabs(player);
@@ -154,12 +158,12 @@ function createScene(api, common) {
     // The later events of the opening segment were queued on the player; nothing else to move over.
   }
 
-  /** Behind the fade: the real farm at the gate, the cutscene state off, then the fade in (1842). */
+  /** Behind the fade: the real farm where the chase began, the cutscene state off, then the fade in (1842). */
   function finish(player, state) {
     playing.delete(player);
     state.done = true;
     Scenes.end(player, false, { release: false });
-    player.moveTo(new Location(...DATA.exit));
+    player.moveTo(new Location(...state.exit));
     release(player);
   }
 
@@ -180,15 +184,15 @@ function createScene(api, common) {
     Scenes.cancel(player);
     if (!logout) {
       release(player);
-      const [x, y, z] = DATA.exit;
-      player.moveTo(new Location(x, y, z));
+      player.moveTo(new Location(...state.exit));
     }
   }
 
   /** Starts the chase: called when "Stand back while I catches 'em..." is continued. */
   function play(player) {
     if (playing.has(player)) return false;
-    const state = { scene: null, cast: {}, words: lines(), done: false };
+    const from = player.getLocation();
+    const state = { scene: null, cast: {}, words: lines(), done: false, exit: [from.getX(), from.getY(), from.getZ()] };
     playing.set(player, state);
     closeChat(player);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -204,14 +208,12 @@ function createScene(api, common) {
   }
 
   /**
-   * The chase moves on from the continue of its own lines: Escape or a click on the world that dropped the chat
-   * would leave the player in the copy with movement locked. Both are kept while a line is up.
+   * The chase moves on from the continue of its own lines: a click that dropped the chat would leave the player in
+   * the copy with movement locked.
    */
-  function protect(event) {
-    if (playing.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
-  }
+  holdSceneClicks(api, (player) => playing.has(player));
 
-  return { play, loggedOut, protect, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
+  return { play, loggedOut, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
 }
 
 module.exports = { createScene };

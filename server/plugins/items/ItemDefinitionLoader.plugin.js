@@ -209,6 +209,8 @@ function loadItemAlch() {
     if (definition === ItemDefinition.DEFAULT) continue;
     definition.highAlch = Number.isSafeInteger(values?.highalch) ? values.highalch : 0;
     definition.lowAlch = Number.isSafeInteger(values?.lowalch) ? values.lowalch : 0;
+    // Listed with values (0 coins too: the Wiki's "0 coins", alched for nothing) or empty ("Not alchemisable").
+    definition.alchable = Number.isSafeInteger(values?.highalch) && Number.isSafeInteger(values?.lowalch);
     // The export is keyed by the unnoted ids: the note alchs for the same (as loadItemPrices prices it), so a
     // noted copy of an unalchable item is refused too rather than keeping the cache's value.
     const noteId = definition.getNoteId();
@@ -217,6 +219,7 @@ function loadItemAlch() {
       if (note.isNoted() && note.getNoteId() === id) {
         note.highAlch = definition.highAlch;
         note.lowAlch = definition.lowAlch;
+        note.alchable = definition.alchable;
       }
     }
     loaded += 1;

@@ -414,11 +414,17 @@ test('Vampyre Slayer Harlow resolves stage 2 with real null bank tabs and runs b
     assert.equal(player.items.get(I.STAKE) ?? 0, 1, 'stake handed over by the real message action');
     assert.equal(quest.getStage(player), 2);
 
-    // Post-quest Harlow must stay generic, and Morgan keeps all three variants.
+    // Post-quest Harlow asks about the Count once (Wiki, Transcript:Dr Harlow, "Single time dialogue
+    // after Vampyre Slayer"), then stays generic; Morgan keeps all three variants.
     player.items.clear();
     quest.setStage(player, 3);
     PluginManager.emitNpcInteraction(harlowEvent(player));
-    assert.match(currentText(player) ?? '', /Buy me a drink pleassh/);
+    assert.match(currentText(player) ?? '', /Yoush back! Killed that vampyre yet\?/);
+    player.manager.advance();
+    assert.match(currentText(player) ?? '', /I have indeed\. Count Draynor is no more\./);
+    finishDialogue(player);
+    PluginManager.emitNpcInteraction(harlowEvent(player));
+    assert.match(currentText(player) ?? '', /^Buy me a drink pleassh/);
     finishDialogue(player);
     const variant = (npcId) => PluginManager.emitNpcDialogueVariant({ player, npcId });
     quest.setStage(player, 1);

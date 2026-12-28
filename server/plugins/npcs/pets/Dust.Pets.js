@@ -23,6 +23,7 @@ function useDust(event) {
   }
   inventory.deletedItem(new Item(itemId, 1), slot, true);
   services.unlockMorphFamily(player, family);
+  api.emitCustomEvent("pets:morph-unlocked", { player, itemId });
   api.emitCustomEvent("persistence:save", { player, reason: "pet-metamorphosis" });
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new ItemStatementDialogue(0, itemId, `You sprinkle the dust over ${dust.name}. Congratulations! You may now metamorphise them.`),

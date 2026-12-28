@@ -22,10 +22,11 @@ const registerSmokeStaffEffects = require("./effects/SmokeStaves.EquipmentEffect
 const registerVirtusRobeEffects = require("./effects/VirtusRobes.EquipmentEffects");
 const registerBloodbarkArmourEffects = require("./effects/BloodbarkArmour.EquipmentEffects");
 const registerAquaniteHopperEffects = require("./effects/AquaniteHopper.EquipmentEffects");
+const registerDinhsBulwarkEffects = require("./effects/DinhsBulwark.EquipmentEffects");
 
 module.exports = {
   name: "EquipmentEffects",
-  description: "Worn-gear combat effects: Dharok's, obsidian, Inquisitor's, Justiciar, the Salve amulet, dragon hunter, demonbane and golembane gear, the confliction gauntlets, the smoke staves' standard-spellbook bonus, the Virtus robes' Ancient Magicks damage, the bloodbark armour's Blood spell healing, the Aquanite hopper's second crossbow shot, and similar sets.",
+  description: "Worn-gear combat effects: Dharok's, obsidian, Inquisitor's, Justiciar, the Salve amulet, dragon hunter, demonbane and golembane gear, the confliction gauntlets, the smoke staves' standard-spellbook bonus, the Virtus robes' Ancient Magicks damage, the bloodbark armour's Blood spell healing, the Aquanite hopper's second crossbow shot, Dinh's bulwark's Pummel and Block, and similar sets.",
   register(api) {
     registerDharoksArmourEffects(api);
     registerObsidianEffects(api);
@@ -51,5 +52,6 @@ module.exports = {
     registerVirtusRobeEffects(api);
     registerBloodbarkArmourEffects(api);
     registerAquaniteHopperEffects(api);
+    registerDinhsBulwarkEffects(api);
   },
 };

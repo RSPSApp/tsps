@@ -525,7 +525,7 @@ export class SceneBuffer {
                 yield;
                 for (let level = 0; level < scene.levels; level++) for (let y = 0; y < scene.sizeY; y++) {
                     const forced = getForcedGroundTerrainTile(scene, level, x, y);
-                    if (forced) blend.addTile(forced, level);
+                    if (forced) blend.addTile(forced, 0);
                     const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
                     if (!tile) continue;
                     blend.addTile(tile, level);
@@ -535,8 +535,10 @@ export class SceneBuffer {
             }
             const hasShoreline = yield* blend.repairShorelines((x, y, originalLevel) => {
                 if (x < 0 || x >= scene.sizeX || y < 0 || y >= scene.sizeY) return;
-                const forced = getForcedGroundTerrainTile(scene, 0, x, y);
-                if (forced?.originalLevel === originalLevel) return forced;
+                for (let above = scene.levels - 1; above > 0; above--) {
+                    const forced = getForcedGroundTerrainTile(scene, above, x, y);
+                    if (forced?.originalLevel === originalLevel) return forced;
+                }
                 const tile = getRenderableTerrainTile(scene, 0, x, y, maxLevel);
                 if (tile?.originalLevel === originalLevel) return tile;
                 const linked = getBridgeLinkedBelow(tile);
@@ -970,12 +972,17 @@ export class SceneBuffer {
             throw new Error("Model has face textures but no texture coordinates");
         }
 
+        // Each priority the model uses keeps a band of its own (VertexBuffer.packedPriorities).
+        const packedPriorities = model.faceRenderPriorities
+            ? VertexBuffer.packedPriorities(model.faceRenderPriorities)
+            : undefined;
+
         for (const face of faces) {
             const index = face.index;
             const alpha = face.alpha;
             const vertexAlpha = decalRankAlpha(alpha, model.faceDecalRanks?.[index]);
             const priority = face.priority;
-            const renderLayer = face.renderLayer;
+            const renderLayer = face.renderLayer ?? packedPriorities?.[priority & 0xff];
             const textureId = face.textureId;
             const textureIndex = this.textureIdIndexMap.get(textureId) ?? -1;
 

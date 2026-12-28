@@ -366,3 +366,19 @@ test("if Ivan falls the fight ends in the hideout and the stage stays, so Ivan c
   assert.deepEqual([h.p.getLocation().getX(), h.p.getLocation().getY()], [3599, 9615]);
   assert.ok(h.messages.some((m) => m.startsWith("Ivan falls before he can finish the spell.")));
 });
+
+test("coming down to look for Ivan finds the hideout empty, and he is there once he has packed (rsprox 4288 ticks 288-365)", (t) => {
+  const h = hero(t, STARTED);
+  h.p.setAttribute("the-blood-moon-rises:start-dialogue-complete", true);
+  assert.equal(h.varbits.get(15467), 0, "Ivan is away");
+  PM.emitPlayerMapSquareChange({ player: h.p });
+  turn(h, 2);
+  assert.equal(text(h), null, "not before the fade clears");
+  turn(h, 1);
+  assert.equal(text(h), "Hmm... Looks like Ivan isn't here.");
+  assert.equal(h.varbits.get(MYQ6), 6);
+  h.p.getDialogueManager().advance();
+  PM.emitPlayerMapSquareChange({ player: h.p });
+  turn(h, 4);
+  assert.equal(text(h), null, "said once");
+});

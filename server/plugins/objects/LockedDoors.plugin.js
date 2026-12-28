@@ -47,13 +47,14 @@ function refuseLockedDoor(request) {
   if (!door) return;
   request.handled = true;
   const { player } = request;
+  if (door.anim) player.performAnimation(new core.Animation(door.anim));
   if (!door.delay) {
     answerLockedDoor(player, door);
     return;
   }
-  // The outhouse's man answers a tick after the player turns to the door. One answer is
-  // pending per player: a second click in that tick replaces the first rather than playing
-  // the line twice. A player who logged out, or was moved off the tile by a forced move
+  // The outhouse's man, Marim's trapdoor and Sophanem's boarded-up gate answer a tick after the
+  // player turns to them. One answer is pending per player: a second click in that tick replaces
+  // the first rather than playing the line twice. A player who logged out, or was moved off the tile by a forced move
   // (a teleport, say), gets no line (ours: live recorded neither).
   const at = player.getLocation().clone();
   const token = {};
@@ -80,6 +81,12 @@ function answerLockedDoor(player, door) {
   }
 }
 
+/** A listed door whose name Doors doesn't take; any other loc of that name goes on to its own handler. */
+function openUnroutedDoor(event) {
+  refuseLockedDoor(event);
+  return event.handled === true;
+}
+
 /** Undo Doors' face-only reach for a locked door. */
 function routeLockedDoor(event) {
   if (lockedDoorFor(event.objectId) && event.blockAccessFlags) event.blockAccessFlags &= ~0x5;
@@ -93,12 +100,13 @@ function registerLockedDoorRoutes() {
 
 module.exports = {
   name: "LockedDoors",
-  description: "Doors that never open (the Port Sarim jail cells, Neitiznot's houses, a Civitas illa Fortis door, the occupied outhouses) answer Open with their recorded locked line.",
+  description: "Doors that never open (the Port Sarim jail cells, Neitiznot's houses, a Civitas illa Fortis door, Marim's bamboo doors and trapdoors, Sophanem's boarded-up gate, the occupied outhouses) answer Open with their locked line.",
   register(api) {
     pluginApi = api;
     core = api.core;
     api.onCustomEvent("door:toggle", refuseLockedDoor);
+    api.onObjectInteraction("Bamboo Door", { Open: openUnroutedDoor });
     api.onServerStartup(registerLockedDoorRoutes);
   },
-  _test: { DOORS, lockedDoorFor, refuseLockedDoor, routeLockedDoor },
+  _test: { DOORS, lockedDoorFor, refuseLockedDoor, openUnroutedDoor, routeLockedDoor },
 };

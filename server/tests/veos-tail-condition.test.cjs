@@ -24,7 +24,7 @@ const runtime = require("../plugins/quests/QuestRuntime");
 const { chooseCondition } = require("../plugins/npcs/NpcDialogues.plugin");
 
 let core, index = 16000;
-const PORT_SARIM = [3028, 3217, 0];
+const PORT_SARIM = [3028, 3217, 0], VEOS_AT = [3028, 3218, 0];
 const TELL = "Tell me more about Great Kourend.";
 const TAKE = "That's great, can you take me there please?";
 const PROHIBITED = "I'm afraid access to Great Kourend is currently prohibited.";
@@ -57,7 +57,8 @@ async function talkVeos(npcId, { xmarks, client }, script) {
   questByKey("client_of_kourend").setStage(p, client);
   const connection = new ClientConnection(channel);
   connection.player = p;
-  const npc = core.NPC.create(npcId, new Location(...PORT_SARIM));
+  const npc = core.NPC.create(npcId, new Location(...VEOS_AT));
+  core.World.getNpcs().add(npc);
   const lines = [];
   const sender = p.getPacketSender();
   const original = sender.sendString.bind(sender);
@@ -78,10 +79,11 @@ async function talkVeos(npcId, { xmarks, client }, script) {
     if (!p.getDialogueManager().getCurrent()) break;
     await send({ type: "dialogue_continue", widgetId: (p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
   }
+  for (let i = 0; i < 12; i++) core.TaskManager.process(); // his ship's trip
   const end = p.getLocation();
   if (end.getX() !== start.getX() || end.getY() !== start.getY()) teleports.push(`${end.getX()},${end.getY()},${end.getZ()}`);
   const open = !!p.getDialogueManager().getCurrent();
-  p.setRegistered(false); core.TaskManager.cancelTasks(p);
+  p.setRegistered(false); core.TaskManager.cancelTasks(p); core.World.getNpcs().remove(npc);
   return { lines, teleports, open };
 }
 

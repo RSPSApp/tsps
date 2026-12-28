@@ -74,6 +74,29 @@ test('rooms are whole chunks small enough for an instance', () => {
   }
 });
 
+test("the Morytania Diary's hard companion comes with the thanks, before the token (rsprox 227/83 tick 16886)", (t) => {
+  const events = [];
+  t.mock.method(Common, 'varbit', () => {});
+  for (const quiet of ['minimap', 'followerVarp', 'restoreTabs', 'fade']) t.mock.method(Common, quiet, () => {});
+  let thanked = 0;
+  t.mock.method(Common, 'chat', () => { thanked++; });
+  const api = Common.api;
+  Common.init({ core: { Location: class { constructor(...at) { this.at = at; } } }, spawnNpc: () => null, emitCustomEvent: (name, event) => events.push([name, event.task]) });
+  t.after(() => Common.init(api ?? { core: {} }));
+  for (const difficulty of ['easy', 'medium', 'hard']) {
+    const follower = Common.data.followers.find((entry) => entry.difficulty === difficulty);
+    const player = { isRegistered: () => true, sendMessage() {}, moveTo() {}, getPacketSender: () => ({ closeSubInterface() {} }) };
+    const trip = new Trek.Trek(player, follower);
+    trip.closeArea = () => {};
+    trip.schedule = (_ticks, run) => run();
+    trip.reward = () => assert.fail('the token waits for the player to continue');
+    events.length = 0;
+    trip.arrive();
+    assert.deepEqual(events, difficulty === 'hard' ? [['diary:task', 'complete-a-temple-trek-with-a-hard-companion']] : [], difficulty);
+  }
+  assert.equal(thanked, 3);
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);

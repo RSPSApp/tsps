@@ -27,7 +27,7 @@ module.exports = {
     Common.init(api);
     api.persistAttribute(Common.TOKEN_POINTS_ATTRIBUTE);
     api.persistAttribute(Common.PACK_ATTRIBUTE);
-    api.persistAttribute(Common.RETURN_ATTRIBUTE);
+    api.persistAttribute(Common.RETURN_ATTRIBUTE, undefined, { boundToPlace: true });
     Trek.attachTrek(api);
     require("./templetrekking/Followers.TempleTrekking").attachFollowers(api);
     require("./templetrekking/Combat.TempleTrekking").attachCombat(api);

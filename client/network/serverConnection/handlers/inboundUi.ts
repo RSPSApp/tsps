@@ -238,6 +238,7 @@ export function handleInboundUi(msg: any): boolean {
                 from: payload.from,
                 prefix: payload.prefix,
                 playerId: payload.playerId,
+                style: payload.style,
             };
             for (const cb of state.chatMessageListeners) cb(event);
         } catch (err) {

@@ -9,6 +9,7 @@ const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManage
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const { PacketSender } = require('../dist/net/packet/PacketSender');
+const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const runtime = require('../plugins/quests/QuestRuntime');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
@@ -61,6 +62,8 @@ function harness(name) {
     line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
     talk(p, npcId) { const choice = hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? 'Misthalin Mystery' : choice.page, typeof choice === 'string' ? choice : choice.variant); },
+    // A logout runs the quest's hook, then the engine stops every task of the player (Player.onLogout).
+    logout(p) { hooks.onPlayerLogout[0]({ player: p }); api.core.TaskManager.cancelTasks(p); },
     tick(count) { while (count-- > 0) { [...tasks].forEach(task => task.tick());npcs.forEach(npc=>npc.step()); } },
     choose(p, text) { const prompt = p.prompt; assert.ok(prompt, `no menu for ${text}`); const index = prompt.options.findIndex(label => label === text); assert.ok(index >= 0, `missing ${text} in ${prompt.options}`); p.prompt = null; prompt.pairs[index * 2 + 1](); },
     // A scene opens and closes behind a few ticks of fade with no dialogue up; those ticks pass here.
@@ -197,7 +200,7 @@ test('rowboat fades before its message and uses the captured two-tick crossing i
 test('logging out during rowboat fade cancels travel and releases movement',()=>{
   const h=harness('MisthalinMystery'),p=player();h.quest.setStage(p,10);
   const origin=p.getLocation().clone();object(h,p,core.ObjectIdentifiers.ROWBOAT_9);h.tick(1);
-  h.hooks.onPlayerLogout[0]({player:p});h.tick(10);
+  h.logout(p);h.tick(10);
   assert.ok(p.getLocation().equals(origin));assert.equal(p.getArea(),null);assert.equal(p.blocked,false);assert.equal(p.varbits.get(12393),0);
 });
 test('Misthalin writes only its stage varbit and restores partial candles independently',()=>{
@@ -249,7 +252,7 @@ test('taking the table knife plays the native pickup before its grant without du
   const full=player();full.full=true;object(h,full,core.ObjectIdentifiers.TABLE_258);h.tick(2);
   assert.equal(full.items.get(I.KNIFE),undefined);assert.deepEqual(full.animations,[]);
   const leaving=player();object(h,leaving,core.ObjectIdentifiers.TABLE_258);h.tick(1);
-  h.hooks.onPlayerLogout[0]({player:leaving});h.tick(2);
+  h.logout(leaving);h.tick(2);
   assert.equal(leaving.items.get(I.KNIFE),undefined);assert.equal(leaving.blocked,false);
 });
 
@@ -718,8 +721,8 @@ test('the rescue leaves the knife behind with a game message once the player is 
 });
 
 // ---- Manor handlers (rsprox 1001334) ----
-function useOn(h,p,itemId,id,x=1647,y=4841){
-  const event={player:p,itemId,objectId:id,definition:{id},location:{x,y,z:0},object:new core.GameObject(id,new core.Location(x,y,0),10,0)};
+function useOn(h,p,itemId,id,x=1647,y=4841,itemSlot){
+  const event={player:p,itemId,itemSlot,objectId:id,definition:{id},location:{x,y,z:0},object:new core.GameObject(id,new core.Location(x,y,0),10,0)};
   h.hooks.onItemOnObject[0](event);return event;
 }
 test('the piano marks a note only when it is the next one in DEAD, and clears the marks once the wrong attempt is answered',()=>{
@@ -767,11 +770,33 @@ test('lighting the fuse takes three ticks before the stage and the player\'s lin
   useOn(h2,q,I.TINDERBOX,core.ObjectIdentifiers.BARREL_139,1646,4829);h2.tick(1);area.leave(q,false);q.text='';h2.tick(3);
   assert.equal(h2.quest.getStage(q),55);assert.equal(q.text,'');assert.equal(q.blocked,false);
 });
-test('the filled bucket and the slashed painting show boxes and then the live fallback message',()=>{
-  const h=harness('MisthalinMystery'),p=player();island(h,p,20);p.items.set(I.BUCKET,1);
-  useOn(h,p,I.BUCKET,core.ObjectIdentifiers.A_BARREL_OF_RAINWATER_2,1615,4829);
+// rsprox.com 1e4dc952 t573-575 uses slot 4. A second bucket checks which one is spent.
+test('the barrel uses the selected bucket and then shows the live fallback message',()=>{
+  const h=harness('MisthalinMystery'),p=player();island(h,p,20);
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  inventory.setItem(0, new core.Item(I.BUCKET, 1));
+  for (let slot = 1; slot < 4; slot++) inventory.setItem(slot, new core.Item(I.LOGS, 1));
+  inventory.setItem(4, new core.Item(I.BUCKET, 1));
+  useOn(h,p,I.BUCKET,core.ObjectIdentifiers.A_BARREL_OF_RAINWATER_2,1615,4829,4);
+  assert.equal(inventory.forSlot(4).getId(), I.BUCKET_OF_WATER);
+  assert.equal(inventory.forSlot(0).getId(), I.BUCKET);
   assert.equal(p.text,'You fill the bucket from the barrel.');assert.ok(p.animations.includes(832));assert.equal(h.quest.getStage(p),25);
   assert.equal(p.messages.includes('Nothing interesting happens.'),false);p.manager.advance();assert.ok(p.messages.includes('Nothing interesting happens.'));
+});
+test('a stale barrel click cannot spend another bucket or advance the quest', () => {
+  const h = harness('MisthalinMystery'), p = player();
+  island(h, p, 20);
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  inventory.setItem(0, new core.Item(I.BUCKET, 1));
+  inventory.setItem(4, new core.Item(I.LOGS, 1));
+  useOn(h, p, I.BUCKET, core.ObjectIdentifiers.A_BARREL_OF_RAINWATER_2, 1615, 4829, 4);
+  assert.equal(inventory.forSlot(0).getId(), I.BUCKET);
+  assert.equal(inventory.forSlot(4).getId(), I.LOGS);
+  assert.equal(inventory.getAmount(I.BUCKET_OF_WATER), 0);
+  assert.equal(h.quest.getStage(p), 20);
+  assert.ok(!p.animations.includes(832));
 });
 test('talking to the dead Hewey after the reveal has the player\'s line',()=>{
   const h=harness('MisthalinMystery'),p=player(),area=island(h,p,120);

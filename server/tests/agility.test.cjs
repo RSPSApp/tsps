@@ -16,6 +16,9 @@ const AchievementDiaries = require("../plugins/achievements/AchievementDiaries.p
 const DiaryData = require("../plugins/achievements/diaries/Data.AchievementDiaries");
 const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const YanilleGrappleDiary = require("../plugins/achievements/diaries/ArdougneYanilleGrappleDiary.AchievementDiaries");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+MithGrapple.breakChance = 0; // no grapple breaks but where a test says so (catherby-grapple.test.cjs)
 
 /** Runs submitted tasks on demand instead of on the game loop. */
 const tasks = [];
@@ -64,7 +67,12 @@ const agilityApi = {
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerProcess() {},
   onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
-  onCustomEvent: (name, handler) => { hooks.listeners[name] = handler; },
+  onNpcDialogueCondition() {},
+  // Every listener of an event runs, as in PluginManager.
+  onCustomEvent: (name, handler) => {
+    const earlier = hooks.listeners[name];
+    hooks.listeners[name] = earlier ? (event) => { earlier(event); handler(event); } : handler;
+  },
   emitCustomEvent: (name, payload) => {
     hooks.events.push({ name, payload });
     hooks.answers[name]?.(payload);
@@ -338,10 +346,12 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     answerForm(LAP_FORMS[course.key]);
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
+    MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
     try {
       runLap(course, player);
     } finally {
       Math.random = random;
+      MithGrapple.breakChance = 0;
       answerForm(null);
     }
 
@@ -932,6 +942,68 @@ test("native Lizardman Canyon handholds enter and leave both crossings at level 
   }
 });
 
+test("the Corsair Cove Resource Area rocks are climbed as recorded, both ways (rsprox 230/00355 ticks 5204-5212, 5529-5536)", () => {
+  const { RegionManager, MapObjects } = PluginManager.getCoreApi();
+  RegionManager.init();
+  RegionManager.loadMapFiles(2487, 2898);
+  const WEST = 3; // ForceMovement direction 3 is exactmove angle 512
+  const TOP = [2485, 2898, 0];
+  const BOTTOM = [2489, 2898, 0];
+  // `far`: a tile on the rock's own side that is nearer the other end, across the cliff.
+  for (const [gameval, id, at, option, from, to, message, far] of [
+    ["ds2_corsair_shortcut_bottom", 31758, [2488, 2898, 0], "Climb-up", BOTTOM, TOP, "You climb up the rocks.", [2486, 2909, 0]],
+    ["ds2_corsair_shortcut_top", 31759, [2486, 2898, 0], "Climb-down", TOP, BOTTOM, "You climb down the rocks.", [2487, 2884, 0]],
+  ]) {
+    const object = MapObjects.get(id, new Location(...at), null);
+    assert.equal(object?.getDefinition().getActions()[0], option, `${gameval} is on the map at ${at}`);
+    for (const tile of [from, to]) assert.equal(RegionManager.blocked(new Location(...tile), null), false, `${tile} is open floor`);
+    const player = createPlayer(...from, 30);
+    const log = [];
+    const startTick = ticksPlayed;
+    const stamp = (...entry) => log.push([ticksPlayed - startTick, ...entry]);
+    const { setForceMovement, performAnimation, getPacketSender, setPositionToFace } = player;
+    player.setPositionToFace = (tile) => { stamp("face", tile.getX() - player.getLocation().getX(), tile.getY() - player.getLocation().getY()); return setPositionToFace(tile); };
+    player.performAnimation = (animation) => { stamp("anim", animation.getId()); return performAnimation(animation); };
+    player.setForceMovement = (value) => {
+      if (value) stamp("move", value.getEnd().getX(), value.getEnd().getY(), value.getSpeed(), value.getReverseSpeed(), value.getDirection());
+      return setForceMovement(value);
+    };
+    player.getPacketSender = () => {
+      const sender = getPacketSender();
+      const { sendTypedMessage, sendSoundEffect } = sender;
+      sender.sendTypedMessage = (type, text) => { stamp("message", text); return sendTypedMessage(type, text); };
+      sender.sendSoundEffect = (...sound) => { stamp("sound", ...sound); return sendSoundEffect(...sound); };
+      return sender;
+    };
+    assert.notEqual(operate(player, id, at), false);
+    const climb = CacheDefinitions.getSeqId("death_human_climbing_down");
+    assert.deepEqual(log, [
+      // Tick 0 turns them to the rock they clicked (the object click's own turn); then west, whichever way they climb.
+      [1, "face", -1, 0],
+      [2, "message", message],
+      [2, "sound", 2454, 6, 12],
+      [2, "anim", climb],
+      [2, "move", to[0] - from[0], 0, 0, 120, WEST],
+      [6, "anim", 0xffff], // the reset, on landing
+    ], option);
+    assert.deepEqual(player.state.spam, [message], "a spam message, and no other");
+    assert.deepEqual(player.state.messages, [message]);
+    assert.deepEqual(tileOf(player), to);
+    assert.equal(player.state.xp, 2, "2 Agility XP each way");
+    assert.equal(player.state.renders, undefined, "no climbing walk");
+    assert.equal(player.state.blocked, false, "landing releases movement");
+    for (const start of [from, far, to]) {
+      const route = { player: createPlayer(...start, 30), object, objectId: id, clickType: 1, destination: null };
+      hooks.route.forEach(handler => handler(route));
+      assert.deepEqual(route.destination, { x: from[0], y: from[1], z: 0 }, `from ${start} the rock is climbed from its own side`);
+    }
+    const low = createPlayer(...from, 29);
+    operate(low, id, at);
+    assert.deepEqual(tileOf(low), from, "29 Agility is not enough");
+    assert.equal(low.state.xp, 0);
+  }
+});
+
 test("the native Draynor underwall tunnel crosses both ways in one click (rsprox 4001)", () => {
   const core = PluginManager.getCoreApi();
   core.RegionManager.init();
@@ -1011,6 +1083,115 @@ test("the Draynor underwall tunnel plays the tunnel sound with the crawl (rsprox
     assert.deepEqual(player.state.sounds, [2452]);
     assert.deepEqual(player.state.animations.slice(-2), [844, 65535], "the crawl, then reset on landing");
   }
+});
+
+/** Clicks a loose railing from `from` and returns what the player gets as [ticks after the click, event] rows. */
+function squeeze(objectId, railing, from, justArrived = false) {
+  const player = createPlayer(...from, 0, 63);
+  const startTick = ticksPlayed;
+  const rows = [];
+  const log = (event) => rows.push([ticksPlayed - startTick, event]);
+  const { getMovementQueue, getPacketSender, setLocation, performAnimation, setForceMovement } = player;
+  player.getMovementQueue = () => Object.assign(getMovementQueue(), {
+    didMovePreviousCycle: () => justArrived && ticksPlayed === startTick,
+  });
+  player.getPacketSender = () => Object.assign(getPacketSender(), {
+    sendVarbit: (id, value) => log(id === 12393 ? `busy ${value}` : `varbit ${id}`),
+    sendTypedMessage: (type, text) => log(`spam: ${text}`),
+  });
+  player.sendMessage = (text) => log(`game: ${text}`);
+  player.setLocation = (next) => { log(`walk ${next.getX()},${next.getY()}`); return setLocation(next); };
+  player.performAnimation = (animation) => { log(`anim ${animation.getId()}`); performAnimation(animation); };
+  player.setForceMovement = (move) => {
+    if (move) log(`slide ${move.getSpeed()}-${move.getReverseSpeed()} ${["north", "east", "south", "west"][move.getDirection()]}`);
+    return setForceMovement(move);
+  };
+  operate(player, objectId, [...railing, 0]);
+  assert.equal(player.state.blocked, false, "free once across");
+  assert.equal(player.state.xp, 0, "no Agility XP");
+  return { rows, tile: tileOf(player).slice(0, 2) };
+}
+
+/** A squeeze's rows from tick `at`: the line, the railing's sequence and the slide, then BUSY off two ticks later. */
+const squeezed = (at, facing) => [
+  [at, "spam: You squeeze through the loose railing."], [at, "anim 3844"], [at, `slide 15-90 ${facing}`], [at + 2, "busy 0"],
+];
+
+test("Yanille's loose railing: BUSY comes with the squeeze from a standing start (rsprox local 1002873, 1002897, 1002949), a tick before it for a player who just walked up (1001800, 1002235, 1003073, 1003208)", () => {
+  const railing = [2515, 3161];
+  const outside = [2515, 3160];
+  assert.deepEqual(squeeze(2186, railing, outside), { rows: [[1, "busy 1"], ...squeezed(1, "north")], tile: railing });
+  assert.deepEqual(squeeze(2186, railing, railing), { rows: [[1, "busy 1"], ...squeezed(1, "south")], tile: outside });
+  assert.deepEqual(squeeze(2186, railing, outside, true), { rows: [[1, "busy 1"], ...squeezed(2, "north")], tile: railing });
+  // local 1003073 ticks 3037-3045: clicked from inside the maze, the route ends beside the railing's tile;
+  // the player steps onto it with BUSY and squeezes out a tick later, in one click.
+  assert.deepEqual(squeeze(2186, railing, [2516, 3161], true), {
+    rows: [[1, "busy 1"], [1, "walk 2515,3161"], ...squeezed(2, "south")], tile: outside,
+  });
+});
+
+test("McGrubor's Wood's loose railing: a tick facing it, then BUSY with the squeeze, the player facing west (rsprox local 1002816, 1003106, 1003155)", () => {
+  const railing = [2662, 3500];
+  const outside = [2661, 3500];
+  for (const justArrived of [false, true]) {
+    assert.deepEqual(squeeze(51, railing, outside, justArrived), { rows: [[1, "busy 1"], ...squeezed(1, "west")], tile: railing });
+  }
+  assert.deepEqual(squeeze(51, railing, railing), { rows: [[1, "busy 1"], ...squeezed(1, "west")], tile: outside });
+  for (const beside of [[2662, 3499], [2662, 3501]]) {
+    assert.deepEqual(squeeze(51, railing, beside), {
+      rows: [[0, "walk 2662,3500"], [1, "busy 1"], ...squeezed(1, "west")], tile: outside,
+    }, "one click crosses from beside the railing too");
+  }
+});
+
+test("Taverley Dungeon's loose railing: its own line and squeeze, BUSY only for a player who just walked up (rsprox 362, 3250, local 1002289, rsprox.com 41b45f22, 714ad099)", () => {
+  const railing = [2935, 9810];
+  const inside = [2936, 9810];
+  const fence = (at, facing) => [[at, "game: You squeeze through the fence."], [at, "anim 1237"], [at, `slide 0-76 ${facing}`]];
+  assert.deepEqual(squeeze(28849, railing, railing), { rows: fence(1, "east"), tile: inside });
+  assert.deepEqual(squeeze(28849, railing, inside, true), { rows: [[1, "busy 1"], ...fence(2, "west"), [2, "busy 0"]], tile: railing });
+});
+
+test("Taverley Dungeon's loose railing takes a click from the squeeze's own tick on; the others hold the player two ticks (rsprox.com 41b45f22 t823-825, 714ad099 t1413-1416)", () => {
+  for (const [objectId, railing, stalledTicks] of [[28849, [2935, 9810], [0]], [2186, [2515, 3161], [0, 1, 2]], [51, [2662, 3500], [0, 1, 2]]]) {
+    const player = createPlayer(...railing, 0, 63);
+    const startTick = ticksPlayed;
+    const stalled = [];
+    let freed = null;
+    const setAttribute = player.setAttribute;
+    player.setAttribute = (key, value) => {
+      // The runner lets go of its own attribute as the run ends: only the feet were held until then.
+      if (key === "agility.obstacle" && value === null) freed = ticksPlayed - startTick;
+      return setAttribute(key, value);
+    };
+    const { getCombat } = player;
+    let from = null;
+    player.getCombat = () => Object.assign(getCombat(), {
+      holdFullStall: () => { from = ticksPlayed; },
+      releaseFullStall: () => { for (let t = from; t < ticksPlayed; t++) stalled.push(t - startTick); from = null; },
+    });
+    operate(player, objectId, [...railing, 0]);
+    assert.deepEqual(stalled, stalledTicks, `${objectId}: ticks whose clicks are dropped`);
+    assert.equal(freed, objectId === 28849 ? 2 : 3, `${objectId}: when the player can walk again`);
+    assert.equal(player.state.blocked, false);
+  }
+});
+
+test("Hemenster's loose railing crosses both ways as Yanille's does", () => {
+  const railing = [2522, 3375];
+  const across = [2523, 3375];
+  assert.deepEqual(squeeze(19171, railing, [2522, 3374]), { rows: [[0, "walk 2522,3375"], [1, "busy 1"], ...squeezed(1, "east")], tile: across });
+  assert.deepEqual(squeeze(19171, railing, across), { rows: [[1, "busy 1"], ...squeezed(1, "west")], tile: railing });
+});
+
+test("a railing crossing cut short by a death clears BUSY and leaves the player unlocked where they are", () => {
+  const player = createPlayer(2515, 3160, 0, 1);
+  const { getHitpoints } = player;
+  player.getHitpoints = () => (player.state.varbits.get(12393) === 1 ? 0 : getHitpoints());
+  operate(player, 2186, [2515, 3161, 0]);
+  assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]]);
+  assert.equal(player.state.blocked, false);
+  assert.deepEqual(tileOf(player), [2515, 3161, 0], "the squeeze changes the tile at once");
 });
 
 test("the Piscatoris colony wall hole: a two-tick entry, three-tick crawl and exit, with its sounds (rsprox 224/1440)", () => {
@@ -1782,9 +1963,79 @@ test("failures roll the OSRS low/high success chance the Wiki charts", () => {
     const unlucky = createPlayer(3208, 9572, 0, 1);
     operate(unlucky, ObjectIds.STEPPING_STONE_2, stones);
     assert.equal(unlucky.state.xp, 1, "failure: 1 XP");
-    assert.equal(unlucky.state.hits, 1);
   } finally {
     Math.random = random;
+  }
+});
+
+/** The Lumbridge Swamp Caves' two stones, both ways: [object, stone, near end, far end, the water tile a fall lands on]. */
+const SWAMP_CAVE_STONES = [
+  [5949, [3221, 9554, 0], [3221, 9556, 0], [3221, 9552, 0], [3222, 9554, 0]],
+  [5949, [3221, 9554, 0], [3221, 9552, 0], [3221, 9556, 0], [3220, 9554, 0]],
+  // Ours: every recording is of 5949, so this stone's falls mirror it.
+  [5948, [3206, 9572, 0], [3208, 9572, 0], [3204, 9572, 0], [3206, 9571, 0]],
+  [5948, [3206, 9572, 0], [3204, 9572, 0], [3208, 9572, 0], [3206, 9573, 0]],
+];
+
+test("the Lumbridge Swamp Caves' stones: two leaps three ticks apart, the XP with the second (rsprox.com 162a4e1e t19319, 57c9276c t11741)", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  for (const [id, stone, from, to] of SWAMP_CAVE_STONES) {
+    const player = createPlayer(...from, 1);
+    const ticks = timeline(player, id, stone);
+    assert.deepEqual(ticks.map((entry) => entry.tile), [stone, stone, stone, to, to, to, to], "placed as each leap starts");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(769)), [0, 3]);
+    assert.deepEqual(player.state.soundDetails, [[2461, 1, 35], [2461, 1, 35]]);
+    assert.deepEqual(ticks.map((entry) => entry.xp), [0, 0, 0, 3, 0, 0, 0]);
+    assert.deepEqual(player.state.animations, [769, 769], "no reset at the end");
+    assert.deepEqual(player.state.spam, ["You leap across with a mighty leap!"]);
+    assert.deepEqual(player.state.messages, player.state.spam, "spam only, and no end line");
+    assert.deepEqual(player.state.varbitLog.filter(([varbit]) => varbit === 12393), [[12393, 1], [12393, 0]]);
+    const { moves } = crossLogged(createPlayer(...from, 1), id, stone);
+    assert.deepEqual(moves.map((move) => move.cycles), [[47, 59], [47, 59]]);
+  }
+});
+
+test("falling off a Lumbridge Swamp Caves stone: into the water on the left, out on the far bank, unhurt (rsprox.com 38b2f7d2 t4088, 3501e226 t2547)", (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  for (const [id, stone, from, to, water] of SWAMP_CAVE_STONES) {
+    const player = createPlayer(...from, 1);
+    const ticks = timeline(player, id, stone);
+    assert.deepEqual(ticks.map((entry) => entry.tile), [stone, stone, stone, stone, water, water, to, to, to]);
+    assert.deepEqual(ticks.map((entry) => entry.messages), [
+      ["You leap across with a mighty leap!"], [], [], ["You slip over on the slimy stone."], [], [], [], [], ["You scramble out of the muddy water."],
+    ]);
+    assert.deepEqual(player.state.spam, player.state.messages, "all spam");
+    assert.deepEqual(ticks.map((entry) => entry.sounds), [[2461], [], [], [2493, 2493], [1658], [], [], [], []]);
+    assert.deepEqual(player.state.soundDetails[1], [2493, 7, 0]);
+    assert.deepEqual(player.state.animations, [769, 764], "no reset at the end");
+    assert.deepEqual(ticks.map((entry) => entry.render), [-1, -1, -1, -1, 765, 765, 765, -1, -1], "human_drowning in the water");
+    assert.deepEqual(player.state.tileGraphics, [[68, 1, ...water]], "the splash");
+    assert.deepEqual(ticks.map((entry) => entry.xp), [0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    assert.equal(player.state.hits, 0);
+    assert.equal(player.state.temporaryMovementType, 1, "two tiles to the bank, drawn as a walk");
+    const { moves } = crossLogged(createPlayer(...from, 1), id, stone);
+    assert.deepEqual(moves.map((move) => move.cycles), [[47, 59], [0, 5]]);
+  }
+});
+
+test("the swamp caves' water puts out a candle, not a sapphire or bullseye lantern (rsprox.com 3501e226 t2224, 38b2f7d2 t4094; Wiki: Light sources)", (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  const { Item } = require("../dist/game/model/Item");
+  const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
+  // Only its core: extinguishAll needs nothing else of the plugin.
+  require("../plugins/items/LightSources.plugin").register(new Proxy({ core: PluginManager.getCoreApi() }, { get: (api, key) => api[key] ?? (() => {}) }));
+  for (const [lights, after, sounds] of [
+    [[ItemIdentifiers.LIT_CANDLE], [ItemIdentifiers.CANDLE], [2412]],
+    [[ItemIdentifiers.SAPPHIRE_LANTERN_3, ItemIdentifiers.BULLSEYE_LANTERN_3], [ItemIdentifiers.SAPPHIRE_LANTERN_3, ItemIdentifiers.BULLSEYE_LANTERN_3], []],
+    [[], [], []],
+  ]) {
+    const player = createPlayer(3221, 9556, 0, 1);
+    const items = lights.map((id) => new Item(id, 1));
+    const inventory = player.getInventory();
+    player.getInventory = () => ({ ...inventory, getItems: () => items });
+    const ticks = timeline(player, 5949, [3221, 9554, 0]);
+    assert.deepEqual(items.map((item) => item.getId()), after);
+    assert.deepEqual(ticks[6].sounds, sounds, "as the player reaches the bank");
   }
 });
 
@@ -1828,6 +2079,57 @@ test("a failure that still crosses moves the player and hurts them (Wiki: Juttin
     assert.equal(player.state.hits, 1);
     assert.equal(player.state.xp, 6, "the failure's 6 XP");
   } finally {
+    Math.random = random;
+  }
+});
+
+test("Slayer Tower's spikey chains: a failed climb still arrives, with the recorded message, 6 XP and 2-5 damage on that tick", () => {
+  const RIPPED = "You rip your hands to pieces on the chain as you climb.";
+  const random = Math.random;
+  const chains = [
+    { id: 16537, at: [3422, 3550, 0], from: [3422, 3549, 0], level: 61, to: 1 },
+    { id: 16538, at: [3422, 3550, 1], from: [3422, 3549, 1], level: 61, to: 0 },
+    { id: 16537, at: [3447, 3576, 1], from: [3447, 3577, 1], level: 71, to: 2 },
+    { id: 16538, at: [3447, 3576, 2], from: [3447, 3577, 2], level: 71, to: 1 },
+  ];
+  // The Morytania Diary counts this event: only a climb without damage does (Wiki).
+  const cleared = [];
+  hooks.answers["agility:obstacle"] = ({ player }) => cleared.push(player);
+  try {
+    for (const { id, at, from, level, to } of chains) {
+      Math.random = () => 0.99;
+      const ripped = createPlayer(...from, level);
+      const ticks = timeline(ripped, id, at);
+      const arrival = ticks.findIndex((entry) => entry.moved);
+      assert.equal(ripped.getLocation().getZ(), to, "still climbed");
+      assert.equal(arrival, 1);
+      assert.deepEqual(ticks[arrival].messages, [RIPPED]);
+      assert.deepEqual(ripped.state.spam, [RIPPED], "a spam message");
+      assert.equal(ticks[arrival].xp, 6);
+      assert.equal(ripped.state.xp, 6);
+      assert.deepEqual(ripped.state.damage, [5], "the most it hurts");
+      assert.deepEqual(cleared, [], "a failed climb is no diary climb");
+
+      // The climb's roll fails, the damage rolls its lowest.
+      let rolls = 0;
+      Math.random = () => (rolls++ === 0 ? 0.99 : 0);
+      const scratched = createPlayer(...from, level);
+      timeline(scratched, id, at);
+      assert.deepEqual(scratched.state.damage, [2], "the least");
+      assert.deepEqual(cleared, []);
+
+      Math.random = () => 0;
+      const climbed = createPlayer(...from, level);
+      timeline(climbed, id, at);
+      assert.equal(climbed.getLocation().getZ(), to);
+      assert.equal(climbed.state.xp, 3);
+      assert.equal(climbed.state.hits, 0);
+      assert.deepEqual(climbed.state.messages, []);
+      assert.deepEqual(cleared, [climbed]);
+      cleared.length = 0;
+    }
+  } finally {
+    delete hooks.answers["agility:obstacle"];
     Math.random = random;
   }
 });
@@ -2506,6 +2808,16 @@ test("a mark of grace is rolled when a lap is completed, and lasts 10 minutes fo
   assert.deepEqual(marks[0].options, { goesGlobal: false, despawnDelay: 1000 });
   const { x, y, z } = { x: marks[0].position.getX(), y: marks[0].position.getY(), z: marks[0].position.getZ() };
   assert.ok(draynor.marks.tiles.some((tile) => tile[0] === x && tile[1] === y && tile[2] === z), "on one of the course's mark tiles");
+});
+
+test("a lap of the Gnome Stronghold or Barbarian Outpost course can leave a mark on its one tile (Wiki: since 8 May 2024)", () => {
+  for (const [key, level, at] of [["gnome", 1, [2486, 3421, 2]], ["barbarian", 35, [2532, 3547, 1]]]) {
+    const { marks, beforeLast } = lapWithMarkRolls(key, createPlayer(3200, 3200, 0, level), [0]);
+    assert.equal(beforeLast, 0, key);
+    assert.deepEqual(marks.map(({ position }) => [position.getX(), position.getY(), position.getZ()]), [at], key);
+    assert.deepEqual([0.24, 0.26].map((roll) => markCount(key, level + 19, [roll])), [1, 0], `${key}: one in four`);
+    assert.deepEqual([0.04, 0.06].map((roll) => markCount(key, level + 20, [roll])), [1, 0], `${key}: a fifth of it 20 levels over`);
+  }
 });
 
 test("every course's loot tracker source is the cache's entry for it (enum 4976)", () => {
@@ -3440,10 +3752,12 @@ test("Agility Pyramid: jump gaps and low walls go straight over, never along (rs
   }
 });
 
-test("the ice troll caves' rope bridge: a step onto the end, then a three-tile gap jump, both ways, with no level, XP or message (rsprox 3026 tick 2917)", () => {
-  for (const [objectId, objectTile, from, to] of [
-    [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263]],
-    [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260]],
+test("the Ice Troll King's lair's rope bridges: a step onto the end, a three-tile gap jump and a step off, both ways, with no level, XP or message (rsprox 3026 ticks 2917, 2291, 2440)", () => {
+  for (const [objectId, objectTile, from, to, off] of [
+    [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263], [2385, 10264, 1]],
+    [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260], [2385, 10259, 1]],
+    [21318, [2397, 10258, 1], [2398, 10258, 1], [2394, 10258], [2393, 10258, 1]],
+    [21319, [2394, 10258, 1], [2393, 10258, 1], [2397, 10258], [2398, 10258, 1]],
   ]) {
     const player = createPlayer(...from, 1);
     const moves = [];
@@ -3458,11 +3772,10 @@ test("the ice troll caves' rope bridge: a step onto the end, then a three-tile g
     const ticks = timeline(player, objectId, objectTile);
     assert.deepEqual(moves.map((move) => move.to), [to], `${objectId}: one exact move across the gap`);
     assert.deepEqual(moves[0].cycles, [53, 85], "exactmove delay1 53, delay2 85");
-    assert.deepEqual(tileOf(player).slice(0, 2), to, `${objectId}: lands on the far end`);
     const jumps = ticksWith(ticks, (entry) => entry.animations.includes(3067));
     assert.deepEqual(jumps, [1], `${objectId}: agility_pyramid_gap_jump the tick after stepping onto the bridge end`);
     assert.deepEqual(ticks[1].sounds, [2465], "synth 2465 with the jump");
-    assert.deepEqual(tileOf(player), to.concat(1));
+    assert.deepEqual(tileOf(player), off, `${objectId}: steps off the far end`);
     assert.equal(player.state.xp, 0);
     assert.deepEqual(player.state.messages, []);
   }
@@ -3715,6 +4028,20 @@ test("the Tree Gnome Village crumbled wall shows its rubble message box and cros
   assert.equal(ticks, 2, "free 2 ticks after the continue");
   assert.deepEqual(tileOf(player), [2509, 3254, 0]);
   assert.deepEqual(player.state.animations, [840], "the climb is not reset");
+});
+
+test("the crumbled wall's continue counts only while the player is still at the wall", () => {
+  const player = createPlayer(2509, 3251, 0);
+  const chains = [];
+  player.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain), reset() {} });
+  const sender = player.getPacketSender();
+  player.getPacketSender = () => ({ ...sender, sendInterfaceRemoval() {} });
+  operate(player, 2185, [2509, 3253, 0]);
+  assert.equal(chains.length, 1);
+  player.setLocation(new Location(2509, 3240, 0));
+  chains[0].getDialogues().get(1).send(player);
+  assert.equal(player.getAttribute("agility.obstacle") == null, true, "no crossing starts");
+  assert.deepEqual(tileOf(player), [2509, 3240, 0]);
 });
 
 test("a confirm entry needs a mesbox", () => {

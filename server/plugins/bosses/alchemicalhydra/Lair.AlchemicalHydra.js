@@ -2,7 +2,8 @@
  * The Alchemical Hydra's test chamber in Karuulm Slayer Dungeon (Wiki: Alchemical Hydra/Strategies),
  * one private copy per player, following the engine's PrivateArea pattern (as Vorkath's crater):
  * - the Alchemical door from the observation room takes the player into their own chamber, with
- *   their own Hydra; the world's spawn of it there stays out;
+ *   their own Hydra; the world's spawn of it there stays out. Orrvor quo Maten warns a player whose items he still
+ *   holds first (Retrieval.AlchemicalHydra.js);
  * - the doors are jammed while the Hydra lives ("The door is jammed."); teleporting out still works;
  * - its three vents erupt together every 8 ticks of the world's clock while the player is in the
  *   chamber, between Hydras too, and go off 5 ticks later (rsprox); Fight.eruptVents judges them
@@ -15,7 +16,8 @@
  * - leaving the chamber (the door after a kill, a teleport, death, a dropped connection) ends it,
  *   the Hydra and its pools, currents and fires with it; a player whose connection drops inside
  *   comes back outside;
- * - the Hydra only takes damage from a player on a hydra Slayer task.
+ * - the Hydra only takes damage from a player on a hydra Slayer task;
+ * - the dungeon's extreme heat burns in the chamber too, without the boots or the diary's reward (Wiki).
  */
 const Common = require("./Common.AlchemicalHydra");
 const { Fight, logHitpointsChange } = require("./Fight.AlchemicalHydra");
@@ -103,9 +105,12 @@ class Lair {
     }
   }
 
-  /** After a kill, another Hydra comes back in this chamber (Wiki infobox: 43 ticks). */
+  /** After a kill, another Hydra comes back in this chamber: sooner on a league world (data.kill). */
   respawnLater() {
-    Common.later(Common.data.kill.respawnTicks, () => {
+    const { respawnTicks, leagueRespawnTicks } = Common.data.kill;
+    const timing = { npc: this.hydra, ticks: respawnTicks, leagueTicks: leagueRespawnTicks };
+    Common.api.emitCustomEvent("npc:respawn-ticks", timing);
+    Common.later(timing.ticks, () => {
       if (this.area.isDestroyed?.() === true || this.hydraAlive()) return;
       if (this.players().length === 0) return;
       this.spawnHydra();
@@ -150,6 +155,8 @@ function defineAreaClass() {
     process(mobile) {
       if (mobile === this.lair.player) {
         this.lair.tick();
+        // The dungeon's hot floor (KaruulmSlayerDungeon.plugin.js) runs on in here.
+        Common.api.emitCustomEvent("karuulm-dungeon:heat", { player: mobile.getAsPlayer() });
         return;
       }
       if (mobile !== this.lair.hydra) return;
@@ -230,6 +237,16 @@ function doorSounds(player, y) {
   Common.areaSound([player], "doorClose", tile);
 }
 
+/** From the observation room, a tile through the door into the player's own chamber. */
+function goThroughDoor(player) {
+  const y = doorRow(player);
+  const [doorX] = Common.data.room.doorTiles[0];
+  // His warning leaves time to be elsewhere.
+  if (lairOf(player) || player.getHitpoints() <= 0 || !player.getLocation().isWithinDistance(new Common.core.Location(doorX, y, 0), 2)) return;
+  enterLair(player, new Common.core.Location(doorX + 1, y, 0));
+  doorSounds(player, y);
+}
+
 /**
  * The Alchemical door: through it a tile into the chamber from the observation room, or a tile out
  * once the Hydra is dead (rsprox: the player steps across the door's own row).
@@ -242,8 +259,7 @@ function openDoor({ player, objectId }) {
   const y = doorRow(player);
   const [doorX] = Common.data.room.doorTiles[0];
   if (!inside) {
-    enterLair(player, new Common.core.Location(doorX + 1, y, 0));
-    doorSounds(player, y);
+    if (!require("./Retrieval.AlchemicalHydra").warn(player)) goThroughDoor(player);
     return true;
   }
   const lair = lairOf(player);
@@ -312,6 +328,11 @@ function directHydraHit({ target, hit }) {
   if (fight) hit.setDamage(fight.reduce(hit.getDamage()));
 }
 
+/** The Flask of Fervour's explosion is halted by the shield too (Wiki: normal damage once it is lured over the correct vent). */
+function flaskOnHydra(blast) {
+  if (Common.isHydra(blast.npc)) blast.damage = blast.npc.__hydraFight?.reduce(blast.damage) ?? blast.damage;
+}
+
 /** The logout button in the chamber: refused (Wiki); the combat refusal, when it applies, is left to show. */
 function holdLogout(event) {
   const { player } = event;
@@ -326,12 +347,21 @@ function leaveWorld({ player }) {
   leaveLair(player);
 }
 
+/** Orrvor quo Maten keeps a death's items (Retrieval.AlchemicalHydra.js); kept ones that don't fit lie by the door (ours). */
+function graveOutside(request) {
+  if (!lairOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.room.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineAreaClass();
   api.onObjectInteraction("Alchemical door", { Open: openDoor, "Quick-open": openDoor });
   api.onCanSpawnNpc(blockWorldSpawn);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onNpcHitModify(hydraHit);
   api.onCustomEvent("combat:damage-apply", directHydraHit);
+  api.onCustomEvent("league:flask-of-fervour-damage", flaskOnHydra);
   api.onCustomEvent("combat:hit-queued", absorbedHit);
   api.onCustomEvent("skills:current-level-changed", logHitpointsChange);
   api.onCanLogout(holdLogout);
@@ -339,4 +369,4 @@ function attach(api) {
   api.onPlayerDisconnect(leaveWorld);
 }
 
-module.exports = { attach, Lair, lairOf, enterLair, leaveLair, openDoor, blockWorldSpawn, hydraHit, absorbedHit, holdLogout, LAIR_ATTRIBUTE };
+module.exports = { attach, Lair, lairOf, enterLair, leaveLair, openDoor, goThroughDoor, blockWorldSpawn, hydraHit, absorbedHit, holdLogout, LAIR_ATTRIBUTE };

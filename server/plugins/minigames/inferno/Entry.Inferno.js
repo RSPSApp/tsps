@@ -2,7 +2,9 @@
 // Rules: https://oldschool.runescape.wiki/w/The_Inferno#Getting_there
 // TzHaar-Ket-Keh's talk is the wiki transcript (NpcDialogues plugin); this answers its
 // conditions and carries out the fire cape hand-over.
+const { landing } = require("../../world/Landing");
 const run = require("./Run.Inferno");
+const Entering = require("../../combat/EnteringInCombat");
 
 let api;
 let core;
@@ -115,7 +117,7 @@ const FALL = {
   fadeOutTicks: 6,
   landTicks: 16,
   fadeInTicks: 17,
-  // The capture never shows the overlay closed; as TzHaar-Ket-Rak's challenges, 2 ticks on.
+  // The capture never shows the overlay closed: calibrated, 2 ticks on.
   fadeCloseTicks: 19,
   releaseTicks: 26,
 };
@@ -153,7 +155,7 @@ function jumpIn({ player }) {
     player.sendMessage("You'll need to sacrifice a fire cape to TzHaar-Ket-Keh before you can enter the Inferno.");
     return true;
   }
-  if (run.sessionOf(player) || falling(player)) return true;
+  if (run.sessionOf(player) || falling(player) || Entering.refused(player)) return true;
   fall(player);
   return true;
 }
@@ -166,8 +168,8 @@ function fall(player) {
   player.getMovementQueue().setBlockMovement(true);
   player.getMovementQueue().reset();
   // North (direction 0), from where they stand into the chasm.
-  TaskManager.submit(new ForceMovementTask(player, 1,
-    new ForceMovement(from, new Location(0, FALL.leapTiles, 0), FALL.leapStartCycles, FALL.leapEndCycles, 0, FALL.jumpAnim)));
+  TaskManager.submit(landing(new ForceMovementTask(player, 1,
+    new ForceMovement(from, new Location(0, FALL.leapTiles, 0), FALL.leapStartCycles, FALL.leapEndCycles, 0, FALL.jumpAnim)), player));
   const live = () => player.isRegistered() && player.getAttribute(ATTR_FALLING) === token;
   for (const [ticks, text] of FALL.boxes) {
     later(ticks, () => live() && StatementDialogue.send(player, text, false));

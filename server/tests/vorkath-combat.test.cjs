@@ -38,7 +38,7 @@ test("leaving the crater removes owned spawn and acid state", () => {
     World: { getAddNPCQueue: () => addQueue, getRemoveNPCQueue: () => removeQueue },
     ObjectManager: { deregister: () => { deregistered++; } },
   };
-  const hooks = { onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onNpcBeforeDeath() {}, registerNpcCombatMethodProvider() {}, onCustomEvent() {}, onServerStartup() {}, onPlayerLogin() {} };
+  const hooks = { onItemDropPolicy() {}, onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onNpcBeforeDeath() {}, registerNpcCombatMethodProvider() {}, onCustomEvent() {}, onServerStartup() {}, onPlayerLogin() {} };
   const pluginApi = { core, getCombatFactory: () => ({}), ...hooks };
   Specials.fights.clear();
   Specials.attach(pluginApi);
@@ -93,7 +93,7 @@ test("Vorkath's crater refuses players before Dragon Slayer II and allows its qu
   Area.attach({
     core: { PrivateArea: class {}, Boundary: class {} },
     emitCustomEvent(name, request) { if (name === "quest:is-complete") request.complete = completed.has(request.key); },
-    onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onServerStartup() {}, onPlayerLogin() {},
+    onItemDropPolicy() {}, onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onServerStartup() {}, onPlayerLogin() {},
   });
   const player = (stage, trip = false) => ({ getAttribute: (key) => key === "quest.dragon_slayer_ii.stage" ? stage
     : key === "dragon-slayer-ii:ungael-trip" ? trip : undefined });
@@ -206,13 +206,14 @@ test("only the canonical Crumble Undead spell one-shots Vorkath's spawn", () => 
   attach({
     core: {
       CombatSpells: { CRUMBLE_UNDEAD: { spellId: () => 1171 } },
-      BonusManager: { ATTACK_MAGIC: 3 },
+      BonusManager: { ATTACK_MAGIC: 3, against: (player) => player.getBonusManager() },
       NpcIdentifiers: { VORKATH_5: 8061 },
       CombatMethod: class {},
       CombatType: { MELEE: 0, RANGED: 1, MAGIC: 2 },
     },
     getPrayerHandler: () => ({}),
     getCombatFactory: () => ({}),
+    onNpcImmune() {},
     onNpcHitModify: (callback) => { onHit = callback; },
     onCombatHitRoll: (callback) => { onRoll = callback; },
     registerNpcCombatMethodProvider() {},
@@ -324,7 +325,7 @@ test("the protection lines go to the spam channel; only \"horribly burnt\" is a 
   const Vorkath = require("../plugins/bosses/vorkath/Combat.Vorkath");
   Vorkath.attach({
     core, getPrayerHandler: () => ({}), getCombatFactory: () => ({}),
-    onNpcHitModify() {}, onCombatHitRoll() {}, registerNpcCombatMethodProvider() {},
+    onNpcImmune() {}, onNpcHitModify() {}, onCombatHitRoll() {}, registerNpcCombatMethodProvider() {},
   });
   const { breathMessages, sendBreathLine } = Vorkath._test;
   const sent = [];

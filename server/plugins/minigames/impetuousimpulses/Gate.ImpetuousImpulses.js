@@ -277,7 +277,7 @@ function register(pluginApi) {
   pluginApi.onNpcInteraction("Wandering impling", { "Talk-to": talk, "Check-gates": checkGates });
   pluginApi.onCustomEvent("npc-dialogue:action", cutsceneStep);
   pluginApi.onPlayerLogout(logout);
-  pluginApi.persistAttribute(RETURN_ATTRIBUTE, null);
+  pluginApi.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   pluginApi.onPlayerLogin(login);
 }
 

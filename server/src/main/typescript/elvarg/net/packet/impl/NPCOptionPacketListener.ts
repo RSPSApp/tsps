@@ -1,5 +1,6 @@
 import { CrossFloor } from "../../../game/CrossFloor";
 import { World } from "../../../game/World";
+import { CombatSpell } from "../../../game/content/combat/magic/CombatSpell";
 import { CombatSpells } from "../../../game/content/combat/magic/CombatSpells";
 import { EffectSpells } from "../../../game/content/combat/magic/EffectSpells";
 import { Spell } from "../../../game/content/combat/magic/Spell";
@@ -27,7 +28,7 @@ export class NPCOptionPacketListener {
     if (!player || clickType < 1 || clickType > 5) { trace("DROPPED: clickType"); return; }
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
-    const dropped = NPCOptionPacketListener.clickDropReason(player, npc);
+    const dropped = NPCOptionPacketListener.clickDropReason(player, npc, clickType);
     if (dropped) { trace(`DROPPED: ${dropped}`, npc); return; }
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
@@ -39,14 +40,14 @@ export class NPCOptionPacketListener {
 
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (NpcDefinition.isCombatOption(option)) {
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
       if (!definition?.isAttackable() || npc.getHitpoints?.() <= 0) {
         trace("DROPPED: not attackable / hp<=0", npc);
         return;
       }
       trace("ACCEPTED attack", npc);
       if (PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false })) return;
-      if (player.getCombat?.().getAutocastSpell?.() != null) player.getCombat().setCastSpell(null);
+      player.getCombat().setCastSpell?.(null); // a cast still waiting for the cooldown: this click replaces it
       player.getCombat().attack(npc);
       return;
     }
@@ -60,11 +61,14 @@ export class NPCOptionPacketListener {
     };
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
+      // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+      // the option, as clickDropReason refuses the click itself. So does the option being switched off meanwhile.
+      if (player.busy() || npc.isOptionEnabled?.(clickType) === false) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
       const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-      if (NpcDefinition.isCombatOption(option)) return;
+      if (NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
 
       NPCOptionPacketListener.operate(player, npc, index, clickType, definition, option);
 
@@ -75,7 +79,7 @@ export class NPCOptionPacketListener {
         npc.setMobileInteraction?.(player);
         npc.setPositionToFace?.(player.getLocation());
       }
-    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, routeEvent.range,
+    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, undefined,
     routeEvent.reachDiagonal === true);
   }
 
@@ -83,12 +87,16 @@ export class NPCOptionPacketListener {
    * Why a click on this NPC is dropped before anything is done with it, or null when it gets to the
    * NPC: an option on it, or an item or a spell used on it. Only a click that gets to the NPC makes
    * it the one the player last interacted with (Player.getLastInteractedNpc), reached or not.
+   * `clickType` is the menu option clicked: one this NPC has switched off (NPC.setEnabledOps) isn't in the
+   * client's menu. Items and spells don't depend on the options.
    */
-  public static clickDropReason(player: any, npc: any): string | null {
+  public static clickDropReason(player: any, npc: any, clickType?: number): string | null {
     if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return "busy/hp";
     if (!npc) return "npc slot empty";
+    if (clickType !== undefined && npc.isOptionEnabled?.(clickType) === false) return "option switched off";
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) return "foreign owner";
+    if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
       // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the
@@ -107,8 +115,17 @@ export class NPCOptionPacketListener {
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (!option || NpcDefinition.isCombatOption(option)) return;
-    if (!BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES)) {
+    if (!option) return;
+    const inReach = BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES);
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
+      // No fight across ships here; content only answers the click (sailing: "That enemy cannot
+      // be fired on by boats.", rsprox The Red Reef tick 640, 15 tiles off).
+      if (inReach && definition?.isAttackable() && npc.getHitpoints?.() > 0) {
+        PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false });
+      }
+      return;
+    }
+    if (!inReach) {
       player.sendMessage("I can't reach that!");
       return;
     }
@@ -195,7 +212,10 @@ export class NPCOptionPacketListener {
     // Only a CombatSpell may enter Combat.castSpellOn: an effect spell has no hits/maximumHit, so
     // the combat method would throw on it. Utility spells stay on the scripted route, which also
     // rejects them when no plugin takes the cast.
-    const allowed = !!combatSpell && (areaPermission ?? !!npc.getCurrentDefinition?.(player)?.isAttackable?.());
+    // A plugin whose scene answers a combat spell on an attackable NPC sets `scripted`, and its spell-on-NPC hook gets the cast.
+    const route = { player, npc, spell, spellId, scripted: false };
+    if (combatSpell && areaPermission !== false) PluginManager.emitCustomEvent("magic:npc-spell-route", route);
+    const allowed = !!combatSpell && !route.scripted && (areaPermission ?? !!npc.getCurrentDefinition?.(player)?.isAttackable?.());
     if (!allowed) {
       if (BoatManager.rootLocation(player).getZ() !== BoatManager.rootLocation(npc).getZ()) return false;
       player.getMovementQueue().reset();
@@ -208,6 +228,18 @@ export class NPCOptionPacketListener {
     }
     player.getCombat().castSpellOn(npc, spell);
     return true;
+  }
+
+  /**
+   * A sight line to the NPC's south-west tile, or for a large one to its tile nearest the player: the ice over Enakhra's
+   * fountain is two tiles wide and is hit from the east (rsprox.com 7471478c65284343bc2a59e9b52ddf2f tick 5035). The size
+   * is that of the form this player sees: a multi NPC's own can be smaller.
+   */
+  private static seesNpc(player: any, npc: any): boolean {
+    if (RegionManager.canProjectileAttackTarget(player, npc)) return true;
+    const size = npc.getCurrentDefinition?.(player)?.getSize?.() ?? 1;
+    return size > 1 && RegionManager.withProjectileActors([player, npc], () => RegionManager.canProjectileAttackBounds(
+      player.getLocation(), npc.getLocation(), 1, 1, size, size, player.getPrivateArea()));
   }
 
   private static castSpellOnScriptedNpc(player: any, index: number, npc: any, spell: any, approached = false): boolean {
@@ -225,7 +257,7 @@ export class NPCOptionPacketListener {
         (npcBoat && npcBoat !== playerBoat) ||
         !spell.canCastOnTarget(player, npc) || !spell.canCast(player, false)) return false;
     const inApproachDistance = playerLocation.isWithinDistance(targetLocation, 10) &&
-        (!needsLineOfSight || RegionManager.canProjectileAttackTarget(player, npc));
+        (!needsLineOfSight || NPCOptionPacketListener.seesNpc(player, npc));
     if (!inApproachDistance) {
       // A spell on an NPC is an approach-distance op (LostCity apnpct, live: Wind Strike on
       // the Draynor tree): out of 10 tiles or out of sight, the player walks in and the cast
@@ -233,11 +265,17 @@ export class NPCOptionPacketListener {
       if (approached) return false;
       player.getMovementQueue().walkToEntity(
         npc,
-        () => NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true),
+        () => {
+          // As for an option: a trade, a teleport or a death on the way ends the cast.
+          if (player.busy()) return;
+          NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true);
+        },
         10,
         !needsLineOfSight,
         false,
         1,
+        false,
+        () => NPCOptionPacketListener.seesNpc(player, npc),
       );
       return false;
     }
@@ -260,6 +298,7 @@ export class NPCOptionPacketListener {
         const sound = spell.castSound();
         if (sound) Sounds.sendSound(player, sound);
         spell.startCast(player, npc);
+        if (spell instanceof CombatSpell) spell.launchUnrolledProjectile(player);
         const experience = Number(spell.baseExperience()) || 0;
         if (experience > 0) player.getSkillManager().addExperiences(Skill.MAGIC, experience);
         return true;

@@ -459,6 +459,27 @@ test("at 180 the boat is the Morytania fade trip to the dock, and the rock jump 
   assert.equal(seen.messages.length, before, "no message (t5460)");
 });
 
+test("Board follows the ferries' answer, during the quest and after it", (t) => {
+  let closed = true;
+  PM.createApi("HallowvaleBoatAnswerStandIn").onCanTeleport((event) => {
+    if (closed && event.destination?.getX?.() === DOCK.x && event.destination?.getY?.() === DOCK.y) event.allow = false;
+  });
+  t.after(() => { closed = false; });
+  for (const stage of [STAGE.SENT_BACK, STAGE.COMPLETE]) {
+    closed = true;
+    const { p } = player(t, stage, { x: 3525, y: 3170, z: 0 });
+    assert.equal(click(p, SEA_BOAT, [3522, 3169, 0]), true);
+    tick(16);
+    assert.deepEqual(tile(p), [3525, 3170, 0]);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(stageOf(p), stage);
+    closed = false;
+    click(p, SEA_BOAT, [3522, 3169, 0]);
+    tick(12);
+    assert.deepEqual(tile(p), [3605, 3161, 1]);
+  }
+});
+
 test("after the quest the rock is the ferries' (their own jump and line)", (t) => {
   const { p, seen } = player(t, STAGE.COMPLETE, DOCK);
   assert.equal(click(p, JUMP_ROCK, [3605, 3163, 1]), true);
@@ -479,4 +500,13 @@ test("a logout on the first ride lands the player at the dock with the ride coun
 test("Board does nothing before the boat is in the water", (t) => {
   const { p } = player(t, STAGE.CHUTE_FIXED, { x: 3525, y: 3170, z: 0 });
   assert.equal(click(p, SEA_BOAT, [3522, 3169, 0]), false);
+});
+
+test("a server stop on the first ride saves the player at the dock with the ride counted", (t) => {
+  const { p } = player(t, STAGE.CHUTE_FIXED, { x: 3525, y: 3170, z: 0 }, { [VARBIT.BOAT_BROKEN]: 2, [VARBIT.SEA_BOAT_VISIBLE]: 1 });
+  click(p, SEA_BOAT, [3522, 3169, 0]);
+  tick(1);
+  PM.emitServerShutdown({ timestamp: 0 });
+  assert.deepEqual(tile(p), [3605, 3161, 1]);
+  assert.equal(stageOf(p), STAGE.BOAT_RIDE);
 });

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/player-sdk-frames.test.cjs
 //
-// Frame decoders (plugins/player-sdk/Frames.PlayerSdk.js): the REAL server encoders write the frames, the decoder applies them to a
+// Frame decoders (plugins/player-sdk/client/mirror/Frames.PlayerSdk.js): the REAL server encoders write the frames, the decoder applies them to a
 // mirror, and the mirror holds what the client would. Also: a session with a frame tap hands every frame to it, and a bot session
 // has no connection yet still passes frames to its taps.
 const assert = require("node:assert/strict");
@@ -11,7 +11,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { encodeGroundItems, encodeGroundItemsDelta } = require("../dist/net/protocol/ClientProtocol");
 const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
-const Frames = require("../plugins/player-sdk/Frames.PlayerSdk.js");
+const Frames = require("../plugins/player-sdk/client/mirror/Frames.PlayerSdk.js");
 
 const stack = (id, itemId, x, y, extra = {}) => ({ id, itemId, quantity: 3, x, y, level: 0, createdTick: 10, privateUntilTick: 0, expiresTick: 0, ownerId: -1, isPrivate: false, ownership: 0, enabledOps: 0x1f, ...extra });
 const fresh = () => ({ ground: new Map() });

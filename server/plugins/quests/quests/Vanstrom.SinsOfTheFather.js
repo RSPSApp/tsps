@@ -82,7 +82,7 @@ module.exports = function createSinsVanstrom(api, { cutscenes, advance, stageOf,
   const graphic = (mobile, id, delay = 0, height = 0) => mobile?.performGraphic(Graphic.delayed(id, delay, height));
   const tileGraphic = (fight, [x, y], id, delay = 0, height = 0) =>
     fight.player.getPacketSender().sendGraphic(Graphic.delayed(id, delay, height), fight.cut.tile([x, y, 0]));
-  const hurt = (player, damage) => player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+  const hurt = (player, damage) => player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
   const source = (fight, mobile) => fight.cut.scene.area.toSource(mobile.getLocation());
   const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
 

@@ -14,7 +14,7 @@
  *   Without the ingredients for any, Aggie says "You don't have the ingredients I'd need for my dyes,
  *   dearie..." with chatquiz3 (local recording 1001362, rev 240, tick 1471).
  * - Talk-to's "Okay, make me some red dye please." ends in the transcript's "The player receives red
- *   dye." (npc-dialogues.json "Aggie", and Prince Ali Rescue's copy while that quest picks her lines); that action opens the same menu with that dye only (recording
+ *   dye." (npc-dialogues.json "Aggie", and Prince Ali Rescue's and Land of the Goblins' copies while those quests pick her lines); that action opens the same menu with that dye only (recording
  *   3198, tick 4206). Its refusal is the transcript's own box.
  * - A pick takes the ingredients and 5 coins per bottle, then the dyes, and shows objectbox_double
  *   (ingredient, dye) "You hand the redberries and payment to Aggie.<br>Aggie produces a red bottle
@@ -24,10 +24,10 @@
 
 const NPC_NAME = "Aggie";
 /**
- * Pages that play Aggie's dye talk: her own, and Prince Ali Rescue's (both versions), which carry the
- * same steps under the same ids while the quest picks her variant.
+ * Pages that play Aggie's dye talk: her own, and Prince Ali Rescue's (both versions) and Land of the
+ * Goblins', which carry the same steps under the same ids while the quest picks her variant.
  */
-const PAGES = new Set(["Aggie", "Prince Ali Rescue", "Prince Ali Rescue/Historical"]);
+const PAGES = new Set(["Aggie", "Prince Ali Rescue", "Prince Ali Rescue/Historical", "Land of the Goblins"]);
 const MET_AGGIE_VARBIT = "gobdip_met_aggie";
 const MET_AGGIE_ATTRIBUTE = "aggie-dyes:met";
 /** The line live sets `gobdip_met_aggie` with (recording 1000216, tick 466). */

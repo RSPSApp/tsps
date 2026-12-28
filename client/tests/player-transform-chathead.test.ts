@@ -1,5 +1,5 @@
 // Discovered by client yarn test; directly run with yarn tsx tests/player-transform-chathead.test.ts.
-// Requires the named revision 241 native cache and its models in server/caches.
+// Requires the active native cache (the newest in caches.json) and its models in server/caches.
 // Whole production AST seams avoid unrelated UI/bootstrap imports; changes to those
 // declarations or cache revision/head models require updating and reviewing this fixture.
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import ts from 'typescript';
 import * as protocol from '../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol';
+import { ChatTextLayout } from '../../server/src/main/typescript/elvarg/game/model/dialogues/ChatTextLayout';
 import { DialogueExpression } from '../../server/src/main/typescript/elvarg/game/model/dialogues/DialogueExpression';
 import { decodeServerPacket } from '../network/packet/ServerBinaryDecoder';
 import { decodeAppearanceBinary } from '../game/sync/AppearanceDecoder';
@@ -16,6 +17,7 @@ import { PlayerAppearance } from '../rs/config/player/PlayerAppearance';
 import { PlayerEcs } from '../game/ecs/PlayerEcs';
 import { CacheSystem } from '../rs/cache/CacheSystem';
 import { getCacheLoaderFactory } from '../rs/cache/loader/CacheLoaderFactory';
+import { getLatestCache } from '../rs/cache/CacheInfo';
 import { loadCache, loadCacheInfos } from '../scripts/cache/load-util';
 import { WidgetLoader } from '../widgets/WidgetLoader';
 import { PendingInterfaceUpdates } from '../widgets/custom/PendingInterfaceUpdates';
@@ -50,8 +52,8 @@ const dialogueClass = findOne(dialogueSource, n => ts.isClassDeclaration(n) && n
 const playerDialogueSource = read('../../server/src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue.ts');
 const playerDialogueClass = findOne(playerDialogueSource, n => ts.isClassDeclaration(n) && n.name?.text === 'PlayerDialogue'
     ? n.getText(playerDialogueSource).replace(/^export /, '') : undefined);
-const PlayerDialogue = new Function('Misc', 'DialogueExpression', compile(dialogueClass + '\n' +
-    playerDialogueClass + '\nreturn PlayerDialogue;'))(MiscText, DialogueExpression);
+const PlayerDialogue = new Function('Misc', 'DialogueExpression', 'ChatType', 'ChatTextLayout', compile(dialogueClass + '\n' +
+    playerDialogueClass + '\nreturn PlayerDialogue;'))(MiscText, DialogueExpression, protocol.ChatType, ChatTextLayout);
 const clientSource = read('../game/OsrsClient.ts');
 const widgetCallback = findOne(clientSource, n => ts.isVariableDeclaration(n) &&
     n.name.getText(clientSource) === 'handleWidgetPayload' ? n.initializer!.getText(clientSource) : undefined);
@@ -93,9 +95,8 @@ test('native dialogue head uses transformed NPC geometry and restores player app
     let ecsForCleanup: PlayerEcs | undefined;
     try {
     const infos = loadCacheInfos();
-    const info = infos.find(i => i.name === 'osrs-241_2026-10-20');
-    assert.ok(info, 'the explicitly named active-cache version is available');
-    assert.equal(info.revision, 241);
+    const info = getLatestCache(infos);
+    assert.ok(info, 'the active cache version is available');
     const loaded = loadCache(info);
     const cache = CacheSystem.fromFiles(info, loaded.files);
     const loaders: any = getCacheLoaderFactory(info, cache);
@@ -119,7 +120,11 @@ test('native dialogue head uses transformed NPC geometry and restores player app
     const client: any = Object.assign(new Receiver(), { widgetManager: wm, playerEcs: ecs,
         controlledPlayerServerId: 1, pendingInterfaceUpdates: new PendingInterfaceUpdates(),
         heldWidgetProperties: new HeldWidgetProperties() });
-    const handle = new Function(compile('return ' + widgetCallback)).call(client);
+    const invalidateWidgetContent = (manager: any, w: any, source?: string) => {
+        if (typeof manager?.invalidateWidgetContent === 'function') manager.invalidateWidgetContent(w, source);
+        else manager?.invalidateWidgetRender(w, source);
+    };
+    const handle = new Function('invalidateWidgetContent', compile('return ' + widgetCallback)).call(client, invalidateWidgetContent);
     const npcFactory = new ChatheadFactory(modelLoader, textureLoader);
     const playerFactory = new PlayerChatheadFactory(modelLoader, textureLoader, idkTypeLoader, objTypeLoader);
     // Only the final GPU/canvas sink is replaced; both selected model factories are real.
@@ -134,6 +139,8 @@ test('native dialogue head uses transformed NPC geometry and restores player app
         sendClientPacket: (p: Uint8Array) => sent.push(p),
     }) }, sendChatboxInterface(group: number) { assert.equal(group,217); return this; },
     sendInterfaceAnimation() { return this; }, sendString() { return this; },
+    // The dialogue's chat-history line is outside this head-model test.
+    sendTypedMessage() { return this; },
     sendInterfaceFlagsRange() { return this; } });
     const dialoguePlayer: any = { getPacketSender: () => sender, getDisplayName: () => 'Protocol2410' };
     const normal = PlayerAppearance.defaultMale(idkTypeLoader);

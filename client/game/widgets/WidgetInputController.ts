@@ -128,6 +128,9 @@ export class WidgetInputController {
 
         const isNewClick = input.leftClickX !== -1 && input.leftClickY !== -1;
         const isHolding = input.isDragging();
+        // A finger that has moved before it presses drags the widget it landed on: that is no tap,
+        // and what the pointer is over by now is not what it pressed.
+        const isSwipePress = input.isTouch && input.touchPressMoved;
         // Touch has no held button (a one-finger drag orbits the camera), so a swipe that
         // starts on the world map pans it like a held left button, and the camera stays put.
         const touchDrag = input.isTouch && input.mouseWheelDown;
@@ -139,7 +142,7 @@ export class WidgetInputController {
                 frame.hits,
                 frame.mx,
                 frame.my,
-                isNewClick || touchDragStarted,
+                (isNewClick && !isSwipePress) || touchDragStarted,
                 isHolding || touchDrag,
             );
         if (panningMap && touchDrag) input.consumeCameraDrag();
@@ -149,8 +152,8 @@ export class WidgetInputController {
         // puts it away. A tablet on "desktop site" gets this layout.
         if (isNewClick && input.isTouch && widgetManager.rootInterface !== MOBILE_ROOT) {
             const keyboard = this.deps.getChatKeyboard();
-            if (hitsInclude(frame.hits, CHAT_DISPLAY_UID, widgetManager)) keyboard.show();
-            else keyboard.hide();
+            if (!hitsInclude(frame.hits, CHAT_DISPLAY_UID, widgetManager)) keyboard.hide();
+            else if (!isSwipePress) keyboard.show();
         }
 
         const getPrimaryWidgetAction = createPrimaryWidgetActionResolver(

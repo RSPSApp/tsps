@@ -55,7 +55,7 @@ function player(t, stage, vars = {}, at = GATE_SOUTH) {
   p.setAttribute(STAGE, stage);
   p.getSkillManager().setLevel(core.Skill.MINING, 73);
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
-  const seen = { strings: [], chatbox: [], sounds: [], anims: [], gfx: [], messages: [], items: [], cameras: [], resets: 0, removals: 0 };
+  const seen = { strings: [], chatbox: [], sounds: [], anims: [], gfx: [], messages: [], items: [], cameras: [], resets: 0 };
   const sender = p.getPacketSender();
   const spy = (method, record) => {
     const original = sender[method].bind(sender);
@@ -67,7 +67,6 @@ function player(t, stage, vars = {}, at = GATE_SOUTH) {
   spy("sendItemOnInterfaces", (id, item) => seen.items.push(item));
   spy("sendCameraMoveTo", (x, y, h, rates) => seen.cameras.push(["move", x, y, h, rates?.rate]));
   spy("sendCameraReset", () => { seen.resets++; });
-  spy("sendInterfaceRemoval", () => { seen.removals++; });
   const anim = p.performAnimation.bind(p);
   p.performAnimation = (animation) => { seen.anims.push(animation.getId()); return anim(animation); };
   const graphic = p.performGraphic.bind(p);
@@ -177,12 +176,16 @@ test("approaching at 20, Florin throws every 10 ticks up to varbit 1969 = 3: thr
   tick(30);
   assert.equal(varbit(p, V.PELT), 3, "no throws past 3");
   assert.equal(florinAnims.length, 3);
-  // Out of Florin's sight, 1969 falls by one ~200 ticks after the last throw (t290 -> t491).
+  // Out of Florin's sight, 1969 falls by one 201 ticks after each throw or fall (f46dc501 t2733, 2934, 3135).
   p.setLocation(new core.Location(3490, 3290, 0));
-  tick(168);
+  tick(170);
   assert.equal(varbit(p, V.PELT), 3);
-  tick(2);
-  assert.equal(varbit(p, V.PELT), 2, "1969 falls back once 200 ticks pass");
+  tick();
+  assert.equal(varbit(p, V.PELT), 2);
+  tick(200);
+  assert.equal(varbit(p, V.PELT), 2);
+  tick();
+  assert.equal(varbit(p, V.PELT), 1);
 });
 
 test("a throw closes an open chatbox (t280: Florin's own talk is cut short)", (t) => {
@@ -190,11 +193,10 @@ test("a throw closes an open chatbox (t280: Florin's own talk is cut short)", (t
   const { p, seen } = player(t, 20, {}, { x: 3485, y: 3244, z: 0 });
   talk(p, core.NpcIdentifiers.FLORIN);
   assert.ok(p.getDialogueManager().getCurrent(), "Florin's talk is open");
-  const removals = seen.removals;
   PM.emitPlayerMapSquareChange({ player: p, previous: null, location: p.getLocation() });
   tick();
   assert.equal(varbit(p, V.PELT), 1);
-  assert.ok(seen.removals > removals, "the chatbox is closed by the throw");
+  assert.ok(!p.getDialogueManager().getCurrent(), "the talk is closed by the throw");
   // 3 tiles: lands at 61 (t280), so the splash is delayed 61.
   assert.deepEqual(seen.gfx.at(-1), [31, 61]);
 });
@@ -444,10 +446,29 @@ test("the finds: rubbish at scoop 2 (doublebox, nails and glass), the plaster at
   assert.equal(lastText(seen, DOUBLE), "Some rubbish falls out of the rubble as you pick it up. It's too big to fit in the bucket.");
   assert.equal(p.getInventory().getAmount(I.STEEL_NAILS), 3);
   assert.equal(p.getInventory().getAmount(1469), 1, "broken glass");
-  const floor = core.World.getItems().filter((item) => item.getItem().getId() === I.BRONZE_NAILS && item.getOwner?.() !== undefined);
-  assert.ok(floor.length >= 1, "bronze nails on the floor");
+  assert.equal(p.getInventory().getAmount(I.BRONZE_NAILS), 10, "into the pack too (f46dc501 t2973, 2bfb1300 t4393)");
   assert.equal(p.getInventory().getAmount(7624), 1, "the bucket's second load");
 });
+
+for (const [start, packed, dropped] of [[2_147_483_645, 2, 8], [2_147_483_647, 0, 10]]) {
+  test(`scoop 2 with ${start} bronze nails keeps ${packed} more and drops ${dropped} for the player alone`, (t) => {
+    const { p } = cellar(t, 1, { [V.MESSAGE]: 1 });
+    const inventory = p.getInventory();
+    inventory.add(new core.Item(I.RUNE_PICKAXE, 1));
+    inventory.add(new core.Item(I.SPADE, 1));
+    inventory.add(new core.Item(7622, 1));
+    inventory.add(new core.Item(I.BRONZE_NAILS, start));
+    mineAndScoop(p, sceneLocs(p)[0]);
+    const gained = inventory.getAmount(I.BRONZE_NAILS) - start;
+    const nails = core.ItemOnGroundManager.ownedBy(p.getUsername()).filter((item) => item.getItem().getId() === I.BRONZE_NAILS);
+    assert.equal(gained + nails.reduce((sum, item) => sum + item.getItem().getAmount(), 0), 10);
+    assert.equal(gained, packed);
+    assert.deepEqual(nails.map((item) => item.getItem().getAmount()), [dropped]);
+    const { createdTick, privateUntilTick, expiresTick } = core.ItemOnGroundManager.getTiming(nails[0]);
+    assert.deepEqual([privateUntilTick, expiresTick - createdTick], [0, 200]);
+    assert.ok(nails[0].getPosition().equals(p.getLocation()));
+  });
+}
 
 test("the plaster at scoop 5 with a full bag goes into the bucket (t921)", (t) => {
   const { p, seen } = cellar(t, 4, { [V.MESSAGE]: 1 });

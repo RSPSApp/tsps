@@ -1,0 +1,42 @@
+{
+  "$comment": "What a PvP death does to Bounty Hunter equipment. activated: the coins that activate each item, which its killer gets while the victim keeps the inactive form (<item>INACTIVE_). imbued: the plain weapon the killer gets and the imbue scroll the victim keeps. Names are ItemIdentifiers.",
+  "source": [
+    "https://oldschool.runescape.wiki/w/Bounty_Hunter?oldid=15436975",
+    "https://oldschool.runescape.wiki/w/Ancient_Warriors%27_equipment?oldid=15410447",
+    "https://oldschool.runescape.wiki/w/Corrupted_statius%27s_platebody_(bh)",
+    "https://oldschool.runescape.wiki/w/Dark_bow_(bh)?oldid=15314449"
+  ],
+  "activated": [
+    { "coins": 50000000, "items": ["VESTAS_LONGSWORD_BH_"] },
+    { "coins": 10000000, "items": ["STATIUSS_WARHAMMER_BH_", "MORRIGANS_JAVELIN_BH_"] },
+    {
+      "coins": 5000000,
+      "items": [
+        "VESTAS_SPEAR_BH_", "ZURIELS_STAFF_BH_", "MORRIGANS_THROWING_AXE_BH_",
+        "VESTAS_CHAINBODY_BH_", "VESTAS_PLATESKIRT_BH_",
+        "STATIUSS_FULL_HELM_BH_", "STATIUSS_PLATEBODY_BH_", "STATIUSS_PLATELEGS_BH_",
+        "MORRIGANS_COIF_BH_", "MORRIGANS_LEATHER_BODY_BH_", "MORRIGANS_LEATHER_CHAPS_BH_",
+        "ZURIELS_HOOD_BH_", "ZURIELS_ROBE_TOP_BH_", "ZURIELS_ROBE_BOTTOM_BH_"
+      ]
+    },
+    {
+      "coins": 1500000,
+      "items": [
+        "CORRUPTED_VESTAS_CHAINBODY_BH_", "CORRUPTED_VESTAS_PLATESKIRT_BH_",
+        "CORRUPTED_STATIUSS_FULL_HELM_BH_", "CORRUPTED_STATIUSS_PLATEBODY_BH_", "CORRUPTED_STATIUSS_PLATELEGS_BH_",
+        "CORRUPTED_MORRIGANS_COIF_BH_", "CORRUPTED_MORRIGANS_LEATHER_BODY_BH_", "CORRUPTED_MORRIGANS_LEATHER_CHAPS_BH_",
+        "CORRUPTED_ZURIELS_HOOD_BH_", "CORRUPTED_ZURIELS_ROBE_TOP_BH_", "CORRUPTED_ZURIELS_ROBE_BOTTOM_BH_"
+      ]
+    }
+  ],
+  "imbued": [
+    { "item": "DARK_BOW_BH_", "weapon": "DARK_BOW", "scroll": "DARK_BOW_IMBUE_SCROLL" },
+    { "item": "BARRELCHEST_ANCHOR_BH_", "weapon": "BARRELCHEST_ANCHOR", "scroll": "BARRELCHEST_ANCHOR_IMBUE_SCROLL" },
+    { "item": "DRAGON_MACE_BH_", "weapon": "DRAGON_MACE", "scroll": "DRAGON_MACE_IMBUE_SCROLL" },
+    { "item": "DRAGON_LONGSWORD_BH_", "weapon": "DRAGON_LONGSWORD", "scroll": "DRAGON_LONGSWORD_IMBUE_SCROLL" },
+    { "item": "ABYSSAL_DAGGER_BH_", "weapon": "ABYSSAL_DAGGER", "scroll": "ABYSSAL_DAGGER_IMBUE_SCROLL" },
+    { "item": "ABYSSAL_DAGGER_BH_P_", "weapon": "ABYSSAL_DAGGER_P_", "scroll": "ABYSSAL_DAGGER_IMBUE_SCROLL" },
+    { "item": "ABYSSAL_DAGGER_BH_P_PLUS_", "weapon": "ABYSSAL_DAGGER_P_PLUS_", "scroll": "ABYSSAL_DAGGER_IMBUE_SCROLL" },
+    { "item": "ABYSSAL_DAGGER_BH_P_PLUS_PLUS_", "weapon": "ABYSSAL_DAGGER_P_PLUS_PLUS_", "scroll": "ABYSSAL_DAGGER_IMBUE_SCROLL" }
+  ]
+}

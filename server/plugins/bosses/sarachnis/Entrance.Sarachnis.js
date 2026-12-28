@@ -14,6 +14,7 @@
  */
 const Common = require("./Common.Sarachnis");
 const Lair = require("./Lair.Sarachnis");
+const { died } = require("../../world/Landing");
 
 const COINS = 995;
 /** The chatbox busy flag live raises while the player crawls through the web (rsprox 3932). */
@@ -70,7 +71,7 @@ function passWeb(event, anim) {
   player.performAnimation(new core.Animation(anim));
   Common.later(1, () => {
     if (!player.isRegistered?.()) return;
-    player.moveTo(new core.Location(destination.x, destination.y, destination.z));
+    if (!died(player)) player.moveTo(new core.Location(destination.x, destination.y, destination.z));
     movement.setBlockMovement(false);
   });
 }
@@ -139,7 +140,7 @@ function enterPublic(player) {
     movement.setBlockMovement(false);
     if (!player.isRegistered?.()) return;
     sender.sendVarbit(BUSY_VARBIT, 0);
-    player.moveTo(Common.location(Common.TELEPORT_TILE));
+    if (!died(player)) player.moveTo(Common.location(Common.TELEPORT_TILE));
   });
 }
 

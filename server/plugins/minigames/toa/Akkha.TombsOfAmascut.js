@@ -73,17 +73,34 @@
  * - Trail: 9778, message +2, ends 20 later (00844 973-995). An orb appears a tick after each move
  *   on the tile left, one a tick however far the run went (00553 8196-8197), and with Feeling
  *   Special another one tile ahead (00553 10320). Lives 7 ticks (every orb in 553/554).
- * - Detonate: message +2, tiles 8 after that (227/01753 1066-1074), 245-cycle white tint.
+ * - Detonate: message +2, tiles 8 after that at path levels 0 and 1 (227/01753 1066-1074), 6 at level 3 (227/00581
+ *   7538-7544) and 4 at levels 4 and 5 (227/01759 1500-1504, 3972-3976): 40 of 40, all Leagues V, with a white tint of
+ *   245, 185 and 125 cycles in the 38 without Double Trouble. Level 2 has no capture: 6 there is ours, from the Wiki's
+ *   "every two path levels". His next attack comes 6 ticks after the animation at every level (15 of 15).
+ * - The trail's orbs are "behind you" (00014, main game), and "around you" with Feeling Special: in every fight that says
+ *   so the memory's blasts are 2 ticks apart (nine in rev 227; 243/930108 says it at 2046 and 2140, and its memory from
+ *   2080 to 2102 fits no other spacing).
+ * - Facing: a living shadow faces out from its corner and, in the final stand, Akkha and the fakes face in, never a
+ *   player; a swap moves both, and both vanish first (three runs at raid level 290).
  * - Final stand: his bar reads 0 on the killing hit (2231), then 9779, 11793 and the line a tick on (2232),
  *   11794 and the heal at +2, vanish +4, 11795 and 11798s appear +5 (2234, 2236, 2237), orbs from +7 every 3
  *   (03280 5908-5924). Each of his
- *   hops is a telejump (2237, 2253, 2269): the model stays in view and the shadows do not move.
+ *   hops is a telejump (2237, 2253, 2269): the model stays in view, and the shadow swapped with telejumps too.
  * - The killing blow leaves the bar at 0, the death animation 9792 a tick later (him and all three
  *   shadows, their options and graphics cleared, the orbs gone), and the room over at +3 (2275-2278).
  * - Unstable orb starts and directions: 160, all seen 11-56 times in 3,500 orbs across 41 fights.
  *   Each orb slides by an in-view teleport, spawns facing the direction it travels (spawnangle, 8
  *   values) and ends silently 1-2 ticks after its last move (57 of 58 in a live kill): the impact
  *   graphic 2260 plays only where an orb hits a player (1 of 58).
+ * - Fire (rev 227, all Leagues V): "Argh! It burns!" on the hit, flames 1, 4, 7, 10 and 13 ticks later, each burn a tick
+ *   after its flame, "goes out" at 15 (01757 30277-30292). Whoever stands beside somebody's flame n and doesn't burn yet
+ *   catches it on that tick and has 6 - n flames: from the next tick on after a first flame, from the second after a later
+ *   one (01845 1793, 01838 1060, 00581 5142 and 5147, 01852 31318 and 31324: 17 of 18; the eighteenth raider died on that
+ *   tick, 01753 5014). Beside is where the two stood before that tick's steps (00581 7707). Another direct hit starts it
+ *   over, line and all (01753 4953, 01762 19877 and 19878). Catching the same fire once each is ours: no capture shows a
+ *   second.
+ * - A burn is 2 or 3 x the raid's factor, whose cap of 2.5 is on the raid level alone: 4 or 6 at raid level 310, 4 or 7 at
+ *   300 with path level 3, 5 or 7 at 500 with 1, 5 or 8 at 500 to 555 with 3 to 5 (121 burns).
  * - The killing blow is not one of the hits that move him in the final stand: live's kill (2275)
  *   plays no vanish and makes no hop.
  *
@@ -97,12 +114,13 @@
  *   from Magic (00014, one sample: 13 x 0.75).
  * - Post-rework batches of 3-6 unstable orbs: 20 batches in 03280, 03429, 03431, 00844 (old 5-8).
  *
- * Still only from Near-Reality: the element cooldowns in applyEffect, and how long lightning
- * blocks prayer.
+ * Still only from Near-Reality: the cooldowns of darkness, lightning and ice in applyEffect, and how
+ * long lightning blocks prayer.
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
+const DinhsBulwark = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 /** Every start tile and direction an unstable orb was captured with. */
 const UNSTABLE_ORB_PATHS = [
@@ -167,6 +185,14 @@ const MEMORY_TILES = [{ x: 3679, y: 5406 }, { x: 3680, y: 5406 }, { x: 3679, y: 
 const QUADRANT_BASE = { x: 3681, y: 5408 };
 const QUADRANT_ORIGINS = [{ x: 3681, y: 5408 }, { x: 3681, y: 5407 }, { x: 3680, y: 5407 }, { x: 3680, y: 5408 }];
 const SHADOW_TILES = [{ x: 3685, y: 5412 }, { x: 3685, y: 5401 }, { x: 3674, y: 5401 }, { x: 3674, y: 5412 }];
+/**
+ * The tile each of those corners is held facing, live's face coordinate: the living shadows out, eight tiles
+ * diagonally from their centre, and in the final stand Akkha and the fakes in, seven tiles (three runs, no exception).
+ */
+const SHADOW_FACE_OUT = [{ x: 3694, y: 5421 }, { x: 3694, y: 5394 }, { x: 3667, y: 5394 }, { x: 3667, y: 5421 }];
+const STAND_FACE_IN = [{ x: 3679, y: 5406 }, { x: 3679, y: 5409 }, { x: 3682, y: 5409 }, { x: 3682, y: 5406 }];
+/** He wanders the arena until the challenge starts: the farthest live walked from where he stands (+14). */
+const WANDER_RADIUS = 14;
 const QUADRANT_LIGHTS = [
   [45871, 3682, 5409], [45869, 3682, 5406], [45870, 3679, 5406], [45868, 3679, 5409],
 ];
@@ -200,27 +226,38 @@ const ANIMATION = {
   MELEE: 9770, RANGED: 9772, MAGIC: 9774, VANISH: 9784, APPEAR: 9785, DETONATION: 9776, MEMORY: 9777,
   TRAIL: 9778, FINAL_STAND: 9779, SHADOW_SPAWN: 9790, SHADOW_BLAST: 9777, SHADOW_DEATH: 9792,
 };
+const HEAL_SPLAT = 6;
 const PROJECTILE = { RANGED: 2255, MAGIC: 2253 };
 const SOUND = { STYLE: 5585, HIT: 5688, SYMBOL: 5667, QUADRANT: 5727, TRAIL: 5722, FIRE: 4827, DARKNESS: 5675, RANGED_HIT: 5640, MAGIC_HIT: 5774, UNSTABLE_IMPACT: 5735 };
 /** How far the room's area sounds carry: the style switch 14, a hit reaction and an orb's end 4. */
 const RADIUS = { STYLE: 14, HIT: 10, ORB: 4 };
-const GRAPHIC = { FIRE: 128, UNSTABLE_BURST: 2260 };
+const GRAPHIC = { FIRE: 128, UNSTABLE_BURST: 2260, MAGIC_IMPACT: 2254 };
+/** Ranged and magic are heard, and magic seen, as the projectile lands (live delay 30). */
+const PROJECTILE_DELAY = 30;
 const TINT = {
   IMMUNE: { startCycle: 0, endCycle: 600, hue: 0, saturation: 0, lightness: 106, weight: 40 },
   NONE: { startCycle: 0, endCycle: 0, hue: -1, saturation: -1, lightness: -1, weight: 0 },
   TRAIL: { startCycle: 0, endCycle: 605, hue: 0, saturation: 0, lightness: 0, weight: 112 },
-  DETONATE: { startCycle: 0, endCycle: 245, hue: 8, saturation: 1, lightness: 100, weight: 112 },
+  DETONATE: { startCycle: 0, hue: 8, saturation: 1, lightness: 100, weight: 112 },
 };
 const IMMUNE_TINT_REFRESH = 15;
+/** The fewest ticks between two "currently immune" lines to one player, however fast they attack. */
+const IMMUNE_LINE_SPACING = 6;
 
-const MAX_HIT = { melee: 22, ranged: 18, magic: 18, UNSTABLE: 13, UNSTABLE_CAP: 25, BURN: 5, DARKNESS: 2 };
+const MAX_HIT = { melee: 22, ranged: 18, magic: 18, UNSTABLE: 13, UNSTABLE_CAP: 25, DARKNESS: 2 };
 const ELEMENT_HIT = { min: 12, max: 16 };
 const PRAYER_THROUGH = { melee: 0.25, ranged: 0.15, magic: 0.15 };
 const UNSTABLE_PRAYER_THROUGH = 0.75;
 const SHADOW_TIMER = 50;
 const TRAIL_TICKS = 22;
 const TRAIL_START = 20;
-const DETONATION_TICKS = 10;
+/** Ticks from his animation to the mark, and from the mark to the blast: 2 fewer for every second path level, twice at most. */
+const DETONATION_MARK = 2;
+const DETONATION_FUSE = 8;
+const DETONATION_FASTER = 2;
+/** The white tint covers the wait: 30 client cycles a tick, and 5 more. */
+const TICK_CYCLES = 30;
+const TINT_EXTRA = 5;
 const TRAIL_ORB_LIFE = 7;
 const UNSTABLE_INTERVAL = 3;
 const UNSTABLE_BATCH = { min: 3, max: 6 };
@@ -232,6 +269,8 @@ const AUTOS_VIGILANT = 5;
 const ATTACK_SPEED = 6;
 const STYLE_TIMEOUT = 100; // Wiki: 60 seconds
 const STAT_DRAIN = 3;
+/** Fire: what one flame does before the raid's scaling, how many there are and how far apart. */
+const BURN_HIT = { min: 2, max: 3 };
 const BURNS = 5;
 const BURN_INTERVAL = 3;
 const DARKNESS_TICKS = 5;
@@ -252,6 +291,15 @@ const TASK = { PERFECT: "Perfect Akkha", ORBS: "Dropped the ball", EXPERT: "Akkh
 const AMBIENCE_TRACK = 730;
 const BOSS_TRACK = 739;
 const EXPERT_PATH_LEVEL = 4;
+/** Stab, slash, crush, magic and ranged. */
+const DEFENCE_STYLES = 5;
+const BULWARK_DEFENCE = 1.5;
+
+/** Mod Ash (12 August 2026): the highest of a player's stab, slash, crush, magic and ranged defence, half as much again with a bulwark on. */
+function bestDefence(player) {
+  const best = Math.max(...player.getBonusManager().getDefenceBonus().slice(0, DEFENCE_STYLES));
+  return DinhsBulwark.wearsBulwark(player, Shared.core()) ? best * BULWARK_DEFENCE : best;
+}
 
 class AkkhaRoom extends Raid.Room {
   build() {
@@ -285,6 +333,8 @@ class AkkhaRoom extends Raid.Room {
     this.unstableOrbs = new Set();
     this.unstableTicks = -1;
     this.effects = new Map();
+    /** player -> the fire they burn with, until it goes out: a set of all who have caught that one. */
+    this.fires = new Map();
     this.standing = false;
     this.falling = false;
     /** The final stand's 20% restore has landed, so a hit now is the killing blow. */
@@ -295,8 +345,12 @@ class AkkhaRoom extends Raid.Room {
     this.lastHp = null;
     this.immune = false;
     this.immuneTint = 0;
+    /** player -> the cycle they were last told he is immune. */
+    this.immuneToldAt = new WeakMap();
     this.blastSoundTick = -1;
-    this.memoryIterations = 4 + Math.min(2, Math.floor(this.pathLevel() / 2));
+    const steps = Math.min(2, Math.floor(this.pathLevel() / 2));
+    this.memoryIterations = 4 + steps;
+    this.detonationFuse = DETONATION_FUSE - DETONATION_FASTER * steps;
     // He stands in the arena in his spawn form until the challenge starts: live adds akkha_spawn
     // (11789) three ticks before the click and transforms him to akkha_melee (11790) on it.
     this.akkha = this.spawn(NpcIdentifiers.AKKHA, SPAWN, { points: 1 });
@@ -306,6 +360,9 @@ class AkkhaRoom extends Raid.Room {
     // The living shadows do not stop him: his footprint enters one 9 times in a live kill and he
     // stands on a shadow's own tile on 5 ticks. He keeps his own tiles and players still stop him.
     this.akkha?.setFlag("movement:walk-through-npcs");
+    // Live's chase is the route finder's (779 of 784 steps in three runs; a naive step 636).
+    this.akkha?.setFlag("combat:smart-pathing");
+    this.akkha?.getMovementCoordinator().setRadius(WANDER_RADIUS);
     if (this.akkha) {
       this.akkha.__toaAkkha = true;
       // Live's boss bar is type 19 on every form, 100 wide (his shadows 12, 70 wide).
@@ -314,6 +371,8 @@ class AkkhaRoom extends Raid.Room {
   }
 
   onStart() {
+    this.akkha.getMovementCoordinator().setRadius(0);
+    this.akkha.getMovementQueue().reset();
     this.raid.scale(this.akkha, this.pathLevel());
     this.akkha.setNpcTransformationId(this.forms[0]);
     this.lastHp = this.akkha.getHitpoints();
@@ -407,6 +466,26 @@ class AkkhaRoom extends Raid.Room {
     return this.onShadedQuadrant();
   }
 
+  /**
+   * He has just reached a threshold and the shadows are a tick off: an attack made now does nothing and gets the line
+   * (rsprox 1753 crossing shot lands, swing and line 1158, shadows 1159; the same at 4914 and 6366). A shot still on its
+   * way does not count: 3280 pays for 3 at 5803 and 3429 for 90 at 823 with the crossing shot in the air.
+   */
+  thresholdReached() {
+    const { akkha } = this;
+    const hitpoints = akkha.getHitpoints();
+    return THRESHOLD_SHARES.map((share) => Math.floor(akkha.getMaxHitpoints() * share))
+      .some((threshold) => this.lastHp > threshold && hitpoints <= threshold);
+  }
+
+  /** The hitpoints he has above the next threshold, or undefined below the last. */
+  aboveThreshold() {
+    const hitpoints = this.akkha.getHitpoints();
+    const max = this.akkha.getMaxHitpoints();
+    const floor = THRESHOLD_SHARES.map((share) => Math.floor(max * share)).find((threshold) => hitpoints > threshold);
+    return floor === undefined ? undefined : hitpoints - floor;
+  }
+
   // -------------------------------------------------------------- tick
 
   tick() {
@@ -443,10 +522,7 @@ class AkkhaRoom extends Raid.Room {
     if (Shared.cycle() - this.lastStyleChange >= STYLE_TIMEOUT) this.changeStyle();
   }
 
-  /**
-   * His tint for as long as the immunity lasts. The "currently immune" line is not sent here: live
-   * sends it with the shadows, a tick after the crossing hit (see spawnShadows).
-   */
+  /** His tint for as long as the immunity lasts. The "currently immune" line answers an attack (sayImmune). */
   tickImmunity() {
     const akkha = this.akkha;
     if (!akkha || this.standing) return;
@@ -461,10 +537,15 @@ class AkkhaRoom extends Raid.Room {
     this.immune = immune;
   }
 
-  sayImmune() {
-    for (const player of this.challengePlayers()) {
-      player.sendMessage(`${Shared.highlight("mag")}Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>`);
-    }
+  /**
+   * Told to the attacker as the attack is made, not when the shadows rise (rsprox 14 shadows 2312, swing and
+   * line 2316; 844 line 947, shadows 948), and never twice within 6 ticks (581 ticks 7615, 7621 and 7627).
+   */
+  sayImmune(player) {
+    const now = Shared.cycle();
+    if (now - (this.immuneToldAt.get(player) ?? -Infinity) < IMMUNE_LINE_SPACING) return;
+    this.immuneToldAt.set(player, now);
+    player.sendMessage(`${Shared.highlight("mag")}Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>`);
   }
 
   /**
@@ -490,18 +571,18 @@ class AkkhaRoom extends Raid.Room {
   /**
    * Live's crossing hit stops on the threshold: 218, 436, 654 and 872 of 1090 were each reached
    * exactly (4 of 4, the cumulative damage matching the floor), and the splat shows the applied
-   * amount. Without this the crossing hit went past the floor every time (tsps 877, 651, 398, 166).
+   * amount. capRoll has already cut the roll; this cuts what other hits have since left no room for
+   * (3280 pays for 17 at 5821 and lands 6 at 5823).
    */
   clampToFloor(hit) {
-    const akkha = this.akkha;
-    if (!akkha) return;
-    const hitpoints = akkha.getHitpoints();
-    const max = akkha.getMaxHitpoints();
-    const floor = THRESHOLD_SHARES.map((share) => Math.floor(max * share)).find((threshold) => hitpoints > threshold);
-    if (floor === undefined) return;
+    if (!this.akkha) return;
+    const above = this.aboveThreshold();
+    if (above === undefined) return;
     const parts = hit.getHits();
     const total = parts.reduce((sum, part) => sum + part.getDamage(), 0);
-    let excess = total - (hitpoints - floor);
+    // The other hits landing this tick are queued, not yet off his hitpoints.
+    const room = Math.max(0, above - (this.akkha.getCombat().getHitQueue?.()?.getQueuedDamage?.() ?? 0));
+    let excess = total - room;
     if (excess <= 0) return;
     for (const part of parts) {
       if (excess <= 0) break;
@@ -522,10 +603,10 @@ class AkkhaRoom extends Raid.Room {
 
   tickTimers() {
     if (this.detonationTicks > 0) {
-      if (--this.detonationTicks === DETONATION_TICKS - 2) {
+      if (--this.detonationTicks === this.detonationFuse) {
         for (const player of this.challengePlayers()) {
           player.sendMessage(`${Shared.highlight("pur")}You have been marked for detonation!</col>`);
-          player.tint(TINT.DETONATE);
+          player.tint({ ...TINT.DETONATE, endCycle: this.detonationFuse * TICK_CYCLES + TINT_EXTRA });
         }
       } else if (this.detonationTicks <= 0) {
         this.detonate();
@@ -534,7 +615,7 @@ class AkkhaRoom extends Raid.Room {
     if (this.trailTicks > 0) {
       if (--this.trailTicks === TRAIL_START) {
         for (const player of this.challengePlayers()) {
-          player.sendMessage(`${Shared.highlight("pur")}Magical orbs begin to materialise around you!</col>`);
+          player.sendMessage(`${Shared.highlight("pur")}Magical orbs begin to materialise ${this.feelingSpecial ? "around" : "behind"} you!</col>`);
           player.tint(TINT.TRAIL);
         }
       } else if (this.trailTicks <= 0) {
@@ -607,15 +688,22 @@ class AkkhaRoom extends Raid.Room {
     this.specialIndex++;
   }
 
-  /** Wiki: after a special he goes for the player closest to his centre tile. */
+  /**
+   * Wiki: after a special he goes for the player closest to his centre tile; of several as close, the one whose
+   * best defence bonus is highest, the first in the party's order when those are the same too.
+   */
   aggroNearest() {
     const centre = this.akkha.getLocation().transform(1, 1);
-    const players = this.challengePlayers();
-    let nearest = null;
-    for (const player of players) {
-      if (!nearest || player.getLocation().getDistance(centre) < nearest.getLocation().getDistance(centre)) nearest = player;
+    let chosen = null;
+    let nearest = Infinity;
+    for (const player of this.challengePlayers()) {
+      const distance = player.getLocation().getDistance(centre);
+      if (distance < nearest || (distance === nearest && bestDefence(player) > bestDefence(chosen))) {
+        chosen = player;
+        nearest = distance;
+      }
     }
-    if (nearest) this.akkha.getCombat().attack(nearest);
+    if (chosen) this.akkha.getCombat().attack(chosen);
   }
 
   /** Melee hits his target and anyone beside them in reach. */
@@ -638,8 +726,9 @@ class AkkhaRoom extends Raid.Room {
       const style = magic ? "magic" : "ranged";
       for (const player of this.challengePlayers()) {
         const ticks = Shared.tileProjectile(this.area, akkha, player, magic ? PROJECTILE.MAGIC : PROJECTILE.RANGED,
-          { duration: 30, perTile: 0, startHeight: 101, endHeight: 34, angle: 12 });
-        Shared.sound(player, magic ? SOUND.MAGIC_HIT : SOUND.RANGED_HIT);
+          { duration: 30, perTile: 0, startHeight: 101, endHeight: 34, angle: 12, progress: 32 });
+        Shared.sound(player, magic ? SOUND.MAGIC_HIT : SOUND.RANGED_HIT, PROJECTILE_DELAY);
+        if (magic) player.performGraphic(Shared.gfx(GRAPHIC.MAGIC_IMPACT, { delay: PROJECTILE_DELAY, height: 124 }));
         this.landStyled(player, style, ticks);
       }
     });
@@ -672,7 +761,7 @@ class AkkhaRoom extends Raid.Room {
   startDetonation() {
     const { Animation } = Shared.core();
     this.akkha.performAnimation(new Animation(ANIMATION.DETONATION));
-    this.detonationTicks = DETONATION_TICKS;
+    this.detonationTicks = DETONATION_MARK + this.detonationFuse;
   }
 
   /** Three tiles out from every player in a plus (or with Feeling Special, maybe an x). */
@@ -702,7 +791,7 @@ class AkkhaRoom extends Raid.Room {
 
   /** Memory, shadow, orb and detonation damage, with the quadrant's element. */
   elementHit(player, quadrant, cause) {
-    Shared.damage(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactor()));
+    Shared.bossHit(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactorPastCap()));
     this.failPerfect(`${Shared.displayName(player)} was hit by ${cause}.`);
     this.applyEffect(player, quadrant);
   }
@@ -822,12 +911,10 @@ class AkkhaRoom extends Raid.Room {
     if (this.standing) return;
     const { NpcIdentifiers, Animation } = Shared.core();
     this.shadowsUp = true;
-    // Live sends the shadows line and then the immune line, on the same tick one after the crossing hit
-    // (1867 hit -> 1868 messages, 4 of 4: 1868, 1925, 2017 and 2155).
+    // Live sends the line one tick after the crossing hit (1867 hit -> 1868, 4 of 4: 1868, 1925, 2017 and 2155).
     for (const player of this.challengePlayers()) {
       player.sendMessage(`${Shared.highlight("mag")}${first ? "Shadows appear throughout the room!" : "The shadows in the room are restored!"}</col>`);
     }
-    this.sayImmune();
     for (let i = 0; i < 4; i++) {
       if (this.shadows[i]) this.despawn(this.shadows[i]);
       const shadow = this.spawn(NpcIdentifiers.AKKHAS_SHADOW, { ...SHADOW_TILES[i], z: Z }, { points: 1 });
@@ -837,6 +924,7 @@ class AkkhaRoom extends Raid.Room {
       shadow.__toaScripted = true;
       shadow.__toaShadow = { index: i, counter: 0, delay: 0, immune };
       shadow.getMovementQueue().setBlockMovement(true);
+      shadow.holdFaceTile(Shared.loc({ ...SHADOW_FACE_OUT[i], z: Z }));
       // Live's bar 12, 70 wide, over his shadows.
       Shared.setHealthBar(shadow, Shared.HEALTH_BAR.AKKHA_SHADOW);
       if (immune) shadow.tint(TINT.IMMUNE);
@@ -866,11 +954,14 @@ class AkkhaRoom extends Raid.Room {
   /** Each shadow fills its hourglass and then blasts its own quadrant; the memory pauses them. */
   tickShadows() {
     const { Animation } = Shared.core();
+    // The tint lasts 600 cycles, less than a memory: live sends it every tick, through the memory too.
+    for (const shadow of this.shadows) {
+      if (this.shadowAlive(shadow) && shadow.__toaShadow.immune) shadow.tint(TINT.IMMUNE);
+    }
     if (this.memory.length > 0) return;
     for (const shadow of this.shadows) {
       if (!this.shadowAlive(shadow)) continue;
       const state = shadow.__toaShadow;
-      if (state.immune) shadow.tint(TINT.IMMUNE);
       if (state.delay <= 0) {
         state.counter++;
         const stage = state.counter >= SHADOW_TIMER ? "full" : state.counter >= SHADOW_TIMER / 2 ? "half" : "empty";
@@ -889,8 +980,12 @@ class AkkhaRoom extends Raid.Room {
     }
   }
 
-  /** Killing a shadow shields the others until the next threshold. */
+  /**
+   * Killing a shadow shields the others until the next threshold. One that falls in the same tick as the first was
+   * shielded by it: only one a threshold counts, or the room runs out of open quadrants before his last stand.
+   */
   shadowDied(index) {
+    if (this.shadows[index]?.__toaShadow?.immune) return;
     this.dispelled.add(index);
     this.lastDispelled = index;
     this.setHourglass(index, "gone", 0);
@@ -899,6 +994,8 @@ class AkkhaRoom extends Raid.Room {
       if (i !== index && this.shadowAlive(shadow)) {
         shadow.__toaShadow.immune = true;
         shadow.tint(TINT.IMMUNE);
+        // Live takes the shielded three's bars away on that tick (12 removals a fight, each run).
+        shadow.removeHeadbar(Shared.HEALTH_BAR.AKKHA_SHADOW.id);
       }
     });
   }
@@ -980,7 +1077,7 @@ class AkkhaRoom extends Raid.Room {
   /** Wiki: scales with raid and path level; Protect from Magic comes off before the cap of 25; shared on a tile. */
   unstableDamage(victim, sharing) {
     let damage = this.maxHit(MAX_HIT.UNSTABLE);
-    if (Shared.isProtected(victim, "magic")) damage = Math.floor(damage * UNSTABLE_PRAYER_THROUGH);
+    if (Shared.isProtected(victim, "magic")) damage = Math.floor(damage * this.throughPrayer(UNSTABLE_PRAYER_THROUGH));
     return Math.floor(Math.min(MAX_HIT.UNSTABLE_CAP, damage) / sharing);
   }
 
@@ -995,7 +1092,7 @@ class AkkhaRoom extends Raid.Room {
       const victims = this.challengePlayers().filter((player) => player.getLocation().equals(location));
       if (victims.length > 0) {
         for (const victim of victims) {
-          Shared.damage(victim, this.unstableDamage(victim, victims.length));
+          Shared.bossHit(victim, this.unstableDamage(victim, victims.length));
           this.failPerfect(`${Shared.displayName(victim)} was hit by an unstable orb.`);
         }
         // What an orb that runs into a player leaves behind is an orb that ran into a wall: live
@@ -1030,10 +1127,14 @@ class AkkhaRoom extends Raid.Room {
 
   /** Each quadrant's element: darkness, lightning, ice or fire. */
   applyEffect(player, quadrant) {
+    const kind = QUADRANT_NAMES[quadrant];
+    if (kind === "fire") {
+      this.setAlight(player);
+      return;
+    }
     const now = Shared.cycle();
     const last = this.effects.get(player) ?? {};
-    const kind = QUADRANT_NAMES[quadrant];
-    const cooldown = { shadow: 4, lightning: 6, ice: 25, fire: 30 }[kind];
+    const cooldown = { shadow: 4, lightning: 6, ice: 25 }[kind];
     if (now <= (last[kind] ?? -Infinity) + cooldown) return;
     last[kind] = now;
     this.effects.set(player, last);
@@ -1043,14 +1144,10 @@ class AkkhaRoom extends Raid.Room {
       player.sendMessage(`${Shared.highlight("red")}You have been struck by lightning and can't use protection prayers!</col>`);
       for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
       player.getCombat().getPrayerBlockTimer().start(5);
-    } else if (kind === "ice") {
+    } else {
       player.sendMessage(`${Shared.highlight("red")}Your attacks have been slowed by some ice!</col>`);
       player.__toaIcedUntil = now + ICE_TICKS;
       this.later(ICE_TICKS, () => this.affected(player) && player.sendMessage(`${Shared.highlight("gre")}The ice around you melts away.</col>`));
-    } else {
-      player.forceChat?.("Argh! It burns!");
-      player.sendMessage(`${Shared.highlight("red")}You have been set alight!</col>`);
-      this.later(1, () => this.burn(player, 1));
     }
   }
 
@@ -1066,25 +1163,58 @@ class AkkhaRoom extends Raid.Room {
     this.repeat(1, () => {
       if (!this.affected(player) || ticks++ >= DARKNESS_TICKS) return false;
       Shared.sound(player, SOUND.DARKNESS, 30);
-      Shared.damage(player, this.maxHit(MAX_HIT.DARKNESS));
+      Shared.bossHit(player, this.maxHit(MAX_HIT.DARKNESS));
       return true;
     });
   }
 
-  /** Flames, the burn a tick later and "goes out" a tick after the last (01757 30277-30292). */
-  burn(player, count) {
-    if (!this.affected(player)) return;
+  /** A fire's lines go on the filtered channel: 47 of 47 on live. */
+  fireLine(player, colour, text) {
+    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `${Shared.highlight(colour)}${text}</col>`);
+  }
+
+  /** A hit starts a fire of five flames, also on somebody who burns; caught from a `flame` of `fire`, it goes on from there. */
+  setAlight(player, flame = 0, fire = new Set()) {
+    if (!this.canBurn(player)) return;
+    fire.add(player);
+    this.fires.set(player, fire);
+    player.forceChat?.("Argh! It burns!");
+    this.fireLine(player, "red", flame ? "Someone has set you alight!" : "You have been set alight!");
+    this.later(flame > 1 ? 2 : 1, () => this.burn(player, fire, Math.max(1, flame)));
+  }
+
+  /** One flame: it catches whoever is beside them, burns a tick later, and two ticks after the last the fire is out. */
+  burn(player, fire, flame) {
+    if (this.fires.get(player) !== fire) return;
+    if (!this.canBurn(player)) {
+      this.fires.delete(player);
+      return;
+    }
     Shared.sound(player, SOUND.FIRE, 30);
     player.performGraphic(Shared.gfx(GRAPHIC.FIRE, { height: 124 }));
-    this.later(1, () => {
-      if (!this.affected(player)) return;
-      Shared.damage(player, MAX_HIT.BURN);
-      for (const other of this.challengePlayers()) {
-        if (other !== player && other.getLocation().getDistance(player.getLocation()) <= 1) this.applyEffect(other, 3);
-      }
-    });
-    if (count < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, count + 1));
-    else this.later(2, () => this.affected(player) && player.sendMessage(`${Shared.highlight("gre")}The fire around you goes out.</col>`));
+    const beside = this.challengePlayers((other) => other !== player && other.getLocation().getDistance(player.getLocation()) <= 1);
+    // Each fire once a raider: three side by side could pass its last flame round for ever otherwise.
+    for (const other of beside) if (!this.fires.has(other) && !fire.has(other)) this.setAlight(other, flame, fire);
+    // One line a flame, also beside somebody who burns already.
+    if (beside.some((other) => this.fires.has(other))) this.fireLine(player, "red", "You have set someone alight!");
+    this.later(1, () => this.canBurn(player) && Shared.bossHit(player, this.burnHit(), { carried: true }));
+    if (flame < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, fire, flame + 1));
+    else this.later(2, () => this.putOut(player, fire));
+  }
+
+  putOut(player, fire) {
+    if (this.fires.get(player) !== fire) return;
+    this.fires.delete(player);
+    if (this.canBurn(player)) this.fireLine(player, "gre", "The fire around you goes out.");
+  }
+
+  /** Whoever leaves the raid takes their fire out of it: until their screen has faded they still stand here, which `affected` goes by. */
+  canBurn(player) {
+    return this.isStarted() && this.challengePlayers((other) => other === player).length > 0;
+  }
+
+  burnHit() {
+    return Math.floor(Shared.random(BURN_HIT.min, BURN_HIT.max) * this.damageFactorPastCap());
   }
 
   affected(player) {
@@ -1108,6 +1238,8 @@ class AkkhaRoom extends Raid.Room {
     this.falling = false;
     akkha.setUntargetable(true);
     akkha.getCombat().reset();
+    // In the stand he faces into the room from his corner and never turns to whoever hits him.
+    akkha.setFlag("combat:no-retaliate");
     akkha.getMovementQueue().reset();
     akkha.getMovementQueue().setBlockMovement(true);
     this.trailTicks = 0;
@@ -1135,7 +1267,10 @@ class AkkhaRoom extends Raid.Room {
         this.setObject(HOURGLASSES[i].gone, { x: HOURGLASSES[i].x, y: HOURGLASSES[i].y, z: Z }, 10, 0);
       }
       akkha.setNpcTransformationId(NpcIdentifiers.AKKHA_6);
-      akkha.setHitpoints(Math.floor(akkha.getMaxHitpoints() * FINAL_SHARE));
+      const restored = Math.floor(akkha.getMaxHitpoints() * FINAL_SHARE);
+      akkha.setHitpoints(restored);
+      // Live shows the restore as a heal splat (222 of 1110, 172 of 860, 196 of 980).
+      akkha.showHitsplat(restored, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
       this.standReady = true;
     });
     this.later(4, () => akkha.performAnimation(new Animation(ANIMATION.VANISH)));
@@ -1145,6 +1280,7 @@ class AkkhaRoom extends Raid.Room {
       akkha.telejump(Shared.loc({ ...SHADOW_TILES[this.realTile], z: Z }));
       akkha.setNpcTransformationId(NpcIdentifiers.AKKHA_7);
       akkha.performAnimation(new Animation(ANIMATION.APPEAR));
+      akkha.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[this.realTile], z: Z }));
       akkha.setUntargetable(false);
       this.fakes = SHADOW_TILES.map((tile, index) => {
         if (index === this.realTile) return null;
@@ -1155,6 +1291,7 @@ class AkkhaRoom extends Raid.Room {
         fake.getMovementQueue().setBlockMovement(true);
         fake.performAnimation(new Animation(ANIMATION.APPEAR));
         fake.tint(TINT.IMMUNE);
+        fake.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[index], z: Z }));
         return fake;
       });
       this.unstableTicks = UNSTABLE_INTERVAL - 1;
@@ -1171,19 +1308,21 @@ class AkkhaRoom extends Raid.Room {
     const next = Shared.randomOf(this.fakes.map((fake, index) => (fake ? index : -1)).filter((index) => index !== -1));
     if (next === undefined) return;
     akkha.performAnimation(new Animation(ANIMATION.VANISH));
+    // The shadow he swaps with vanishes with him.
+    this.fakes[next].performAnimation(new Animation(ANIMATION.VANISH));
     akkha.setUntargetable(true);
     this.later(1, () => {
       // He is dying: the swap belongs to a fight that is still on.
       if (this.isCompleted() || this.dying) return;
       const fake = this.fakes[next];
-      // Live's shadows do not blink out of view on the swap, so telejump both. Live's do not move at
-      // all (the room's own note at the top): the fake does move here, as the room's own model of the
-      // swap, and that difference is left as it is.
+      // Neither blinks out of view on the swap: live telejumps both.
       fake?.telejump(Shared.loc({ ...SHADOW_TILES[this.realTile], z: Z }));
       this.fakes[this.realTile] = fake;
       this.fakes[next] = null;
       this.realTile = next;
       akkha.telejump(Shared.loc({ ...SHADOW_TILES[next], z: Z }));
+      akkha.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[next], z: Z }));
+      fake?.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[this.fakes.indexOf(fake)], z: Z }));
       akkha.performAnimation(new Animation(ANIMATION.APPEAR));
       fake?.performAnimation(new Animation(ANIMATION.APPEAR));
       akkha.setUntargetable(false);
@@ -1265,6 +1404,113 @@ function dealsDamage(hit) {
   return hit.getHits().reduce((sum, part) => sum + part.getDamage(), 0) > 0;
 }
 
+/** Whether a hit of this style from this attacker does nothing to him now. */
+function akkhaBlocks(room, type, fromPlayer) {
+  const { CombatType } = Shared.core();
+  // Wiki: Protect from Magic and Missiles at once: melee only, and thralls don't count.
+  if (room.standing) return type !== CombatType.MELEE;
+  return (fromPlayer && type === prayedType(room)) || room.isImmune();
+}
+
+function prayedType(room) {
+  const { CombatType } = Shared.core();
+  return { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC }[room.style];
+}
+
+/**
+ * onNpcImmune: a hit rolled at him or a shadow while immune is a 0 that pays no damage XP (192 "currently immune"
+ * ticks in 14, 844, 1751, 1753, 1759, 1852, 3280, 3429, 3431 and 930108).
+ */
+function immune(event) {
+  const { npc, combatType, attacker } = event;
+  const room = akkhaRoom(npc);
+  if (!room) return;
+  const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
+  const told = player && !event.hit.isStatusDamage?.();
+  if (npc.__toaAkkha) {
+    const shaded = !room.standing && (room.isImmune() || (player && room.thresholdReached()));
+    if (!shaded && !akkhaBlocks(room, combatType, !!player)) return;
+    event.immune = true;
+    if (told && shaded) room.sayImmune(player);
+  } else if (npc.__toaShadow?.immune) {
+    event.immune = true;
+    if (told) player.sendMessage(`${Shared.highlight("mag")}This shadow is currently immune to your attacks.</col>`);
+  } else if (npc.__toaFake) {
+    event.immune = true;
+  }
+}
+
+/** What a hit still being rolled has left above the threshold. */
+const rollRoom = new WeakMap();
+
+/**
+ * "combat:hit-finalize": a roll is no more than the hitpoints he has above the next threshold as the attack is made, and
+ * XP is paid for that: 1751 swings with 25, 31, 4 and 47 left and is paid for exactly those (937, 1016, 1105, 1165), as
+ * are 3280, 3429, 3431, 1753, 1757 and 1759, and no swing in them pays for more.
+ */
+function capRoll({ target, hit, damage }) {
+  if (!target?.__toaAkkha || hit.getBlockedDamage?.() !== undefined) return;
+  const room = akkhaRoom(target);
+  if (room?.akkha !== target || room.standing) return;
+  const left = rollRoom.get(hit) ?? room.aboveThreshold();
+  if (left === undefined) return;
+  damage.capTo(left);
+  rollRoom.set(hit, left - damage.getDamage());
+}
+
+/** Player -> what the hits of their attack this tick have left above the threshold. */
+const attackRoom = new WeakMap();
+
+/**
+ * "combat:hit-queued": the same cap on the final damage, just before its XP, and once for all of a player's hits on him in a
+ * tick: a scythe's three, a dark bow's two and a special that sets its own damage share what he had left. Other players'
+ * attacks keep their own room. That the hits of one attack share it is ours: no recording has one crossing a threshold.
+ */
+function capAttack({ player, target, hit }) {
+  if (!target?.__toaAkkha || hit.getBlockedDamage?.() !== undefined) return;
+  const room = akkhaRoom(target);
+  if (room?.akkha !== target || room.standing) return;
+  const now = Shared.cycle();
+  let mine = attackRoom.get(player);
+  if (mine?.at !== now || mine.target !== target) {
+    mine = { at: now, target, left: room.aboveThreshold() };
+    attackRoom.set(player, mine);
+  }
+  if (mine.left === undefined) return;
+  for (const part of hit.getHits()) {
+    part.capTo(mine.left);
+    mine.left -= part.getDamage();
+  }
+  hit.updateTotalDamage();
+}
+
+/**
+ * "combat:damage-apply": a thrall's hit skips the hit hooks and stops at the threshold too. In 1759, 930108 and 1838 none of
+ * 23 crossings goes past it, and a thrall's hit landing on the crossing tick is a 0 (1759 at 1493 and 10042, 930108 at 1924).
+ * A shielded shadow takes nothing from anything, also from a hit that was on its way when it was shielded.
+ */
+function damageLands({ target, hit }) {
+  if (target?.__toaShadow?.immune) {
+    hit.setDamage(0);
+    return;
+  }
+  if (!target?.__toaAkkha || hit.getOrigin?.() !== "thrall") return;
+  const room = akkhaRoom(target);
+  if (room?.akkha !== target || room.standing) return;
+  if (room.thresholdReached()) hit.setDamage(0);
+  else hit.capTo(room.aboveThreshold() ?? Infinity);
+}
+
+/** "magic:thrall-attack": a thrall's hit skips the hit hooks, and does nothing to him in a shaded quadrant or to a shielded shadow either. */
+function thrallAttack(event) {
+  if (event.target?.__toaShadow?.immune) {
+    event.cancelled = true;
+    return;
+  }
+  const room = event.target?.__toaAkkha ? akkhaRoom(event.target) : null;
+  if (room && !room.standing && room.isImmune()) event.cancelled = true;
+}
+
 /** Immunities: the style he prays against, a shaded quadrant, immune shadows, the final stand. */
 function filterDamage(event) {
   const npc = event.npc;
@@ -1288,8 +1534,9 @@ function filterDamage(event) {
       if (dealsDamage(event.hit)) room.hitReaction(npc);
       return;
     }
-    const prayed = { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC }[room.style];
-    if ((type === prayed && fromPlayer) || room.isImmune()) {
+    const prayed = prayedType(room);
+    // A hit that lands with or right after the crossing one is a 0 (3280 pays for 6 at 5822 and shows a 0 at 5824).
+    if ((type === prayed && fromPlayer) || room.isImmune() || room.thresholdReached()) {
       if (type === prayed && fromPlayer) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
       blockHit(event.hit);
     } else {
@@ -1297,10 +1544,7 @@ function filterDamage(event) {
       room.clampToFloor(event.hit);
     }
   } else if (npc.__toaShadow) {
-    if (npc.__toaShadow.immune) {
-      attacker?.sendMessage?.(`${Shared.highlight("mag")}This shadow is currently immune to your attacks.</col>`);
-      blockHit(event.hit);
-    }
+    if (npc.__toaShadow.immune) blockHit(event.hit);
   } else if (npc.__toaFake) {
     blockHit(event.hit);
   } else {
@@ -1352,6 +1596,12 @@ module.exports = function registerAkkha(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("HET_BOSS", AkkhaRoom);
+  const N = Shared.core().NpcIdentifiers;
+  api.onNpcImmune([N.AKKHA, N.AKKHA_2, N.AKKHA_3, N.AKKHA_4, N.AKKHA_5, N.AKKHA_6, N.AKKHA_7, N.AKKHAS_SHADOW, N.AKKHAS_SHADOW_2], immune);
+  api.onCustomEvent("magic:thrall-attack", thrallAttack);
+  api.onCustomEvent("combat:hit-finalize", capRoll);
+  api.onCustomEvent("combat:hit-queued", capAttack);
+  api.onCustomEvent("combat:damage-apply", damageLands);
   api.onNpcHitModify(filterDamage);
   api.onNpcBeforeDeath(akkhaDowned);
   api.onPlayerDealtDamage(iceSlows);

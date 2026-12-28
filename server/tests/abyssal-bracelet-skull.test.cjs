@@ -29,12 +29,14 @@ function mageTeleport(t, braceletId) {
   const p = new Player(null);
   p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   p.setUsername("abyssbracelet");
+  p.setRegistered(true);
   p.setLocation(new core.Location(3106, 3556, 0));
   const messages = [];
   p.sendMessage = (text) => messages.push(text);
   if (braceletId) p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(braceletId, 1));
-  t.after(() => core.TaskManager.cancelTasks(p));
+  t.after(() => { core.TaskManager.cancelTasks(p); p.setRegistered(false); });
   teleport({ player: p });
+  for (let i = 0; i < 6; i++) core.TaskManager.process(); // the landing, five ticks after the click
   return { p, messages, hands: () => p.getEquipment().getItems()[core.Equipment.HANDS_SLOT]?.getId?.() ?? -1 };
 }
 

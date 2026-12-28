@@ -511,6 +511,56 @@ test("the plaques: the riddle (749), four emblems taken then 'four empty slots',
   assert.ok(after > before, "Scabaras's plaque opens woodplaque");
 });
 
+// rsprox 227/00101 t9699 (a Leagues V world): the riddle plaque's eleven lines (749:3-13) for the gods north to south
+// scarab, human, baboon, crocodile, with the opening and closing sentences around the riddle.
+test("the riddle plaque reads as recorded, its opening and closing included, on the recorded eleven lines", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.LEVERS, { attributes: { [RIDDLE]: [4, 2, 1, 3] } });
+  goTo(f, [3392, 9251, 0]);
+  const from = f.calls.length;
+  await h.clickObject(f, C.LOC.RIDDLE_PLAQUE, f.copy([3391, 9251, 0]));
+  const lines = new Map(f.calls.slice(from).filter((c) => c.name === "sendString" && c.args[1] >> 16 === 749)
+    .map((c) => [c.args[1] & 0xffff, c.args[0]]));
+  assert.deepEqual(Array.from({ length: 11 }, (_, i) => lines.get(3 + i)), [
+    "In the days that followed the great sacrifice, Osmumten was faced",
+    "with the task of ruling without the guidance of his lord. From north and",
+    "south the four avatars came, offering their support. To the one that",
+    "arrived first, he offered some linen. The one that was offered a",
+    "necklace came from just south of the goddess of companionship. The",
+    "god of isolation arrived just before the god of health and was",
+    "offered a carving. The one who arrived third came from north of the",
+    "goddess of resourcefulness but south of another. The one from the",
+    "far south arrived last, just after the one offered some wine. After",
+    "receiving their gifts and offering their guidance, the avatars",
+    "returned from whence they came. But where did they come from?",
+  ]);
+});
+
+// Live's width is 396-398 (the Scabaras plaque's line 6 is 396 wide, the recorded riddle's shortest overflow 399); at
+// 396 every one of the 24 orders must still fit the plaque's eleven lines, nothing cut.
+test("every order of the four gods fits the riddle plaque's eleven lines, from the opening to the closing", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.LEVERS, { attributes: { [RIDDLE]: [4, 2, 1, 3] } });
+  goTo(f, [3392, 9251, 0]);
+  const orders = [];
+  const build = (prefix, rest) => (rest.length ? rest.forEach((v, i) => build([...prefix, v], rest.filter((_, j) => j !== i)))
+    : orders.push(prefix));
+  build([], [1, 2, 3, 4]);
+  const whole = new RegExp("^In the days that followed the great sacrifice, .+ offering their support\\. To the one that arrived first,"
+    + " he offered .+\\. The one that was offered .+ came from just south of the .+\\. The .+ arrived just before the .+ and was"
+    + " offered .+\\. The one who arrived third came from north of the .+ but south of another\\. The one from the far south"
+    + " arrived last, just after the one offered .+\\. After receiving their gifts and offering their guidance, the avatars"
+    + " returned from whence they came\\. But where did they come from\\?$");
+  for (const order of orders) {
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.player.setAttribute(RIDDLE, order);
+    const from = f.calls.length;
+    await h.clickObject(f, C.LOC.RIDDLE_PLAQUE, f.copy([3391, 9251, 0]));
+    const lines = new Map(f.calls.slice(from).filter((c) => c.name === "sendString" && c.args[1] >> 16 === 749)
+      .map((c) => [c.args[1] & 0xffff, c.args[0]]));
+    const text = Array.from({ length: 11 }, (_, i) => lines.get(3 + i)).filter(Boolean).join(" ");
+    assert.match(text, whole, `order ${order}: the whole text on the eleven lines`);
+  }
+});
+
 test("the urns: put by use and by menu, removed, the wall lever refuses until they match the riddle, then 48 (t2604-t2739)", async (t) => {
   const f = await lowerTomb(t, C.STAGE.LEVERS, {
     items: [C.ITEM.RIDDLE_SCARAB, C.ITEM.RIDDLE_HUMAN, C.ITEM.RIDDLE_BABOON, C.ITEM.RIDDLE_CROCODILE] });
@@ -1497,7 +1547,10 @@ test("the head guard down: stage 20 three ticks after his fall, the aftermath's 
   const [guard] = npcsNear(f, C.NPC.HEADGUARD);
   landHit(f.player, guard, guard.getHitpoints());
   await drive(f, 80, () => lineTick(f, /^Nice job keeping things low profile/) !== undefined);
-  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH).tick;
+  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === 9101)?.tick;
+  assert.ok(fell, "he falls with human_death_loop (rsprox 227/00101 t9015)");
+  assert.ok(!f.npcAnims.some((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH), "not with the ordinary death");
+  assert.equal(firstCall(f, (c) => c.name === "sendSoundEffect" && c.args[0] === 512, fell), fell, "with sound 512");
   const stage = stageTick(f, C.STAGE.GUARD_DEFEATED);
   assert.equal(stage - fell, 3, "t929 fall, t932 stage 20");
   const jumps = f.trail.filter((p, i) => i > 0 && p.tick > stage
@@ -1507,6 +1560,98 @@ test("the head guard down: stage 20 three ticks after his fall, the aftermath's 
   assert.equal(copy - fell, 5, "t934");
   assert.equal(firstCall(f, (c) => c.name === "sendCameraMoveTo", copy) - copy, 2, "t936");
   assert.equal(firstCall(f, isFadeIn, copy) - copy, 3, "t937");
+});
+
+/** The fight won: ticks until the head guard's fall. */
+async function fellGuard(t) {
+  const f = await guardScene(t);
+  watchNpcs(f);
+  const [guard] = npcsNear(f, C.NPC.HEADGUARD);
+  landHit(f.player, guard, guard.getHitpoints());
+  const fall = () => f.npcAnims.find((a) => a.ref === guard && a.id === 9101);
+  for (let i = 0; i < 20 && !fall(); i++) h.tick(f);
+  assert.ok(fall(), "he falls");
+  return { f, guard, fell: fall().tick };
+}
+const queued = (npc) => core.World.getRemoveNPCQueue().includes(npc);
+const headGuards = (f) => [...core.World.getNpcs()].filter((npc) => npc && npc.getOwner?.() === f.player && npc.getId() === C.NPC.HEADGUARD);
+
+test("the head guard lies until the aftermath's copy takes him, five ticks after his fall; the other guard's fall is heard (rsprox 227/00101 t9015-t9020)", async (t) => {
+  const { f, guard, fell } = await fellGuard(t);
+  const [other] = npcsNear(f, C.NPC.GUARD_2_COMBAT);
+  const heard = [];
+  const sender = f.player.getPacketSender();
+  const areaSound = sender.sendAreaSound.bind(sender);
+  sender.sendAreaSound = (...args) => { heard.push({ tick: f.tick, args }); return areaSound(...args); };
+  const at = [other.getLocation().getX(), other.getLocation().getY(), other.getLocation().getZ()];
+  const lying = () => {
+    assert.ok(guard.isRegistered() && !queued(guard), `lying ${f.tick - fell} ticks after the fall`);
+    assert.ok(guard.hasFlag("movement:walk-through-entities"), "he blocks no tile");
+    assert.equal(guard.getHitpoints(), 0);
+  };
+  const tick = h.tick;
+  t.after(() => { h.tick = tick; });
+  let taken;
+  h.tick = (g) => {
+    tick(g);
+    if (g !== f) return;
+    if (f.tick - fell < 5) lying();
+    else taken ??= { tick: f.tick, registered: guard.isRegistered(), queued: queued(guard) };
+  };
+  lying();
+  // Attacked as he lies: no swing of the player's, no second death.
+  h.tick(f);
+  h.tick(f);
+  h.tick(f);
+  const swings = f.animations.length;
+  await f.connection.dispatch([{ type: "npc_option", index: guard.getIndex(), clickType: 2 }]);
+  landHit(f.player, guard, 10);
+  await drive(f, 80, () => lineTick(f, /^Nice job keeping things low profile/) !== undefined);
+  assert.equal(f.animations.length, swings, "not attacked");
+  assert.equal(f.npcAnims.filter((a) => a.ref === guard && a.id === 9101).length, 1, "one death");
+  assert.deepEqual(taken, { tick: fell + 5, registered: false, queued: false }, "the copy takes him");
+  const otherFell = f.npcAnims.find((a) => a.ref === other && a.id === C.SEQ.DEATH).tick;
+  assert.equal(otherFell - fell, 3);
+  // sendAreaSound(id, x, y, z, loops, delay, range).
+  assert.deepEqual(heard.filter((s) => s.args[0] === 512), [{ tick: otherFell, args: [512, ...at, 1, 0, 10] }]);
+  h.ticks(f, 40);
+  assert.equal(headGuards(f).length, 0, "gone, and not respawned");
+});
+
+// `by`: the most ticks until he is gone. A logout and a teleport end the scene before the aftermath's copy is due; a
+// death takes long enough that the copy comes first.
+const CUT_OFF = {
+  "a logout": { by: 1, cut: (f) => {
+    // Player.onLogout leaves the area first (callArea "leave", logout true); the event alone doesn't.
+    require("../dist/plugins/PluginManager").PluginManager.callArea(f.player.getArea(), "leave", f.player, true);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  } },
+  "a teleport": { by: 1, cut: (f) => f.player.moveTo(new core.Location(...AT.camp)) },
+  "the player's death": { by: 5, cut: (f) => { f.player.setAttribute("admin:infinite-health", false); f.player.setHitpoints(0); } },
+};
+for (const [name, { by, cut }] of Object.entries(CUT_OFF)) {
+  // 0: with his fall, before his death is settled; 3: as he lies.
+  for (const after of [0, 3]) {
+    test(`${name} ${after} ticks after the head guard's fall: he goes with the scene and does not come back`, async (t) => {
+      const { f, guard } = await fellGuard(t);
+      h.ticks(f, after);
+      assert.ok(guard.isRegistered(), "lying");
+      cut(f);
+      h.ticks(f, by);
+      assert.ok(!guard.isRegistered(), "gone");
+      h.ticks(f, 40);
+      assert.equal(headGuards(f).length, 0, "not respawned");
+    });
+  }
+}
+test("a server stop called off as the head guard lies: the copy still takes him, and the scene goes on to 22", async (t) => {
+  const { f, guard } = await fellGuard(t);
+  h.ticks(f, 3);
+  h.PM.emitServerShutdown({ timestamp: Date.now() });
+  await drive(f, 200, () => h.stage(f) >= C.STAGE.GUARD_TALKED);
+  assert.equal(h.stage(f), C.STAGE.GUARD_TALKED, JSON.stringify(f.said.slice(-3)));
+  assert.ok(!guard.isRegistered());
+  assert.equal(headGuards(f).length, 0);
 });
 
 test("the finale and the camp: every scripted step a walk; the pan walks from three ticks on; 'Excuse me...' before the two come back; Maisa's 'still going' line once (t8449-t8745)", async (t) => {
@@ -1711,3 +1856,23 @@ test("'Osman departs.' stays up through the fade; stage 102 and the camp three t
   assert.match(h.shown(f)?.text ?? "", /^Osman departs\./, "the box stays up (t9172-t9176)");
   assert.ok(f.player.getLocation().getX() < 6000, "at the real camp");
 });
+
+// Thirteen darts in two recordings (one is rsprox 227/00101, t9552-t9635): hits of 5 to 10, held three ticks in all but one.
+for (const [roll, damage] of [[0, 5], [0.999, 10]]) {
+  test(`a tomb dart hits ${damage} on a roll of ${roll} and holds the player three ticks`, async (t) => {
+    const f = await lowerTomb(t, C.STAGE.LOWER_FLOOR);
+    goTo(f, [3411, 9236, 0]);
+    const queue = f.player.getMovementQueue();
+    const hits = [];
+    const hitQueue = f.player.getCombat().getHitQueue(), add = hitQueue.addPendingDamage.bind(hitQueue);
+    t.mock.method(hitQueue, "addPendingDamage", (list) => { hits.push(...list.map((hit) => hit.getDamage())); return add(list); });
+    t.mock.method(Math, "random", () => roll);
+    let waited = 0;
+    while (!hits.length && waited++ < 40) h.tick(f);
+    assert.deepEqual(hits, [damage]);
+    assert.equal(queue.isMovementBlocked(), true);
+    let held = 0;
+    while (queue.isMovementBlocked() && held < 10) { h.tick(f); held++; }
+    assert.equal(held, 3);
+  });
+}

@@ -42,8 +42,8 @@ const MESSAGE = {
   TAKEN: "You take the preform from the handy storage area. It will start to get cold now.",
   KEPT_WARM: "You notice your current commission is being kept warm in the preform storage.",
   FREE_HANDS: "You must free your hands so you can hold the preform.",
-  NOTHING_STORED: "There is no preform in the storage.",
-  NOTHING_TO_STORE: "You have no preform to store.",
+  // Said by Store-preform on the empty storage with none held (rsprox 97b98755 t202: varbit 13947 is 0).
+  NOTHING_STORED: "There is nothing in the storage area to take.",
   GLOVES_COOL: (gloves) => `Your ${gloves} cool the preform as you reach for it.`,
   WATER_THROWN: "You throw the water over the preform.",
   TOO_HOT: "The preform is still molten! You need to cool it down.",
@@ -116,7 +116,7 @@ function store(player) {
 
 function storePreform({ player }) {
   if (!Shared.wornPreform(player)) {
-    player.sendMessage(MESSAGE.NOTHING_TO_STORE);
+    player.sendMessage(MESSAGE.NOTHING_STORED);
     return;
   }
   Shared.stopWork(player);
@@ -171,27 +171,26 @@ function isMouldJig(player, objectId) {
 }
 
 /** Throws the bucket of water over the poured metal: the bucket empties and the jig cools. */
-function throwWater(player) {
+function throwWater(player, slot) {
+  const inventory = player.getInventory();
+  if (slot === undefined) inventory.delete(Shared.ITEM.BUCKET_OF_WATER, 1);
+  else inventory.deleteAtSlot(slot, 1);
   Shared.set(player, Shared.VARBIT.MOULD_STATE, JIG.COOLED);
-  player.getInventory().delete(Shared.ITEM.BUCKET_OF_WATER, 1);
-  player.getInventory().adds(Shared.ITEM.BUCKET, 1);
-  player.getInventory().refreshItems();
+  inventory.adds(Shared.ITEM.BUCKET, 1);
+  inventory.refreshItems();
   Shared.animate(player, ANIM_THROW_WATER);
   spam(player, MESSAGE.WATER_THROWN);
 }
 
-/**
- * Using the bucket on the jig cools the poured metal so it can be taken out: the Wiki's quest
- * walkthrough says "use a bucket of water to cool the sword". The captures only used Pick-up with
- * the bucket held, so using it on the jig takes the same line and animation without the pickup.
- */
+/** Direct use cools the metal without taking it out (rsprox 0a5a5e4d, ticks 14393–14404). */
 function coolMould(event) {
   const { player, itemId } = event;
   if (event.handled || itemId !== Shared.ITEM.BUCKET_OF_WATER || !isMouldJig(player, event.objectId)) return;
   if (!Shared.questComplete(player)) return;
   if (Shared.get(player, Shared.VARBIT.MOULD_STATE) !== JIG.POURED) return;
   event.handled = true;
-  throwWater(player);
+  if (player.getInventory().get(event.itemSlot)?.getId() !== Shared.ITEM.BUCKET_OF_WATER) return;
+  throwWater(player, event.itemSlot);
 }
 
 /** Takes the poured preform from the jig, working out its difficulty, quality and stages. */
@@ -242,6 +241,27 @@ function storeOnLeave(player) {
   if (Shared.wornPreform(player)) store(player);
 }
 
+/** So does dying: this comes just before the death takes what is worn, which would put it in the gravestone. */
+function storeOnDeath({ player }) {
+  storeOnLeave(player);
+}
+
+/**
+ * A preform under way that is neither worn nor stored (an old save: swapped for another weapon then lost, or left in a
+ * gravestone) is back in the storage, where leaving the cave puts it. Its heat and progress are in the varbits, not in the
+ * item, so any item left is deleted: there is only ever one.
+ */
+function recoverPreform(player) {
+  if (Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY) <= 0 || Shared.wornPreform(player)
+    || Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) return;
+  for (const container of [player.getInventory(), ...player.getBanks()]) {
+    const amount = container?.getAmount(Shared.ITEM.PREFORM) ?? 0;
+    if (amount > 0) container.delete(Shared.ITEM.PREFORM, amount);
+  }
+  Shared.api().emitCustomEvent("gravestones:discard", { player, itemIds: [Shared.ITEM.PREFORM] });
+  Shared.set(player, Shared.VARBIT.PREFORM_STORED, 1);
+}
+
 function noticeStoredPreform(player) {
   if (Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) player.sendMessage(MESSAGE.KEPT_WARM);
 }
@@ -255,13 +275,13 @@ function keepPreformWorn(event) {
   event.allow = false;
 }
 
-/** A preform worn outside the cave (an old save) goes back into storage. */
+/**
+ * A lost preform goes back into storage, and so does one still worn: a server stop saves the player without the logout
+ * that stores it.
+ */
 function checkLogin({ player }) {
-  if (Shared.wornPreform(player) && !Shared.inRoom(player.getLocation())) store(player);
-  else if (Shared.wornPreform(player)) {
-    holdStance(player);
-    openHud(player);
-  }
+  recoverPreform(player);
+  storeOnLeave(player);
 }
 
 module.exports = function attachPreform(api) {
@@ -271,9 +291,10 @@ module.exports = function attachPreform(api) {
   api.onItemOnObject(coolMould, { noted: false });
   api.onCanUnequip(keepPreformWorn);
   api.onPlayerLogin(checkLogin);
+  api.onCustomEvent("player:death-announce", storeOnDeath);
 };
 
 Object.assign(module.exports, {
-  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, noticeStoredPreform, openHud, closeHud, MESSAGE,
+  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, recoverPreform, noticeStoredPreform, openHud, closeHud, MESSAGE,
   coolMould, isMouldJig,
 });

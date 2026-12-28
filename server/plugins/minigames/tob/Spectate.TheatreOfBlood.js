@@ -13,6 +13,7 @@
  * camera's chatbox buttons and the war table.
  */
 
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
 
@@ -103,13 +104,6 @@ function watch(viewer, raid, subject) {
   placeIn(viewer, raid, raid.room);
 }
 
-function stopWatching(player, raid) {
-  raid.spectators.delete(player);
-  player.getMovementQueue().setBlockMovement(false);
-  player.setUntargetable(false);
-  raid.closeHud(player);
-}
-
 /** The party reached another room: the spectators follow it. */
 function roomBuilt({ raid, room }) {
   for (const viewer of raid.spectators) placeIn(viewer, raid, room);
@@ -117,7 +111,7 @@ function roomBuilt({ raid, room }) {
 
 /** A spectator leaves the Theatre for the entrance outside. */
 function leave(viewer, raid) {
-  stopWatching(viewer, raid);
+  raid.stopWatching(viewer);
   if (viewer.getArea?.() === raid.area) raid.area.leave(viewer, false);
   viewer.moveTo(Shared.loc(Shared.OUTSIDE));
 }
@@ -125,6 +119,11 @@ function leave(viewer, raid) {
 /** Spectators leave when the party is gone. */
 function raidOver({ raid }) {
   for (const viewer of [...raid.spectators]) leave(viewer, raid);
+}
+
+/** Whether the player is spectating, which is done with nothing carried. */
+function watching(player) {
+  return [...Raid.raids.values()].some((raid) => raid.spectators.has(player));
 }
 
 /** The HUD's Exit: a spectator stops watching and leaves, as when the party is gone. */
@@ -189,8 +188,9 @@ module.exports = function registerTheatreSpectate(api) {
   api.onCustomEvent("tob:may-spectate", friendsOnlyAdmission);
   api.onCustomEvent("tob:room-built", roomBuilt);
   api.onCustomEvent("tob:raid-over", raidOver);
+  shutRemoteSupplies(api, watching);
   api.onNpcInteraction("Abigaila", { "Talk-to": talkTo, Scry: clickScry });
   api.onInterfaceActionButton(api.core.CacheDefinitions.getComponentId(SPECTATOR_EXIT_COMPONENT), exitSpectating);
 };
 
-Object.assign(module.exports, { mayWatch, watch, stopWatching, observe, recentRaid, raidOfName, roomBuilt, raidOver, exitSpectating, carriesAnything });
+Object.assign(module.exports, { mayWatch, watch, observe, recentRaid, raidOfName, roomBuilt, raidOver, exitSpectating, carriesAnything });

@@ -6,6 +6,8 @@
  * - rsprox capture local 1003132 (rev 243): the aunt's round (exactly 127 ticks, over a dozen rounds
  *   between ticks 4400 and 5500), where she noticed the player (tick 5352) and where she didn't, the
  *   door (tick 2113), the trees (ticks 4770-5270) and the chatter (ticks 7391-8090).
+ * - rsprox.com c083e0bca0444119b7e065a14d8b64d3 (rev 243): the trees at 2744,2796 (ticks 4860-4877, full again at
+ *   5376) and 2742,2797 (ticks 5139-5154). A pick here is a game message without a sound, unlike Karamja's trees.
  * - Wiki, Monkey Madness I: "stay on the dark brown ground along the walls"; Sleeping Monkey: a human
  *   on the lighter tiles "becomes visible to the guards". The lighter tiles are the cache's floor.
  * - Wiki, Monkey (Monkey Madness I): poking, feeding and dropping the monkey.
@@ -37,8 +39,7 @@ const WAREHOUSE = Object.freeze({
   light: { minX: 2762, maxX: 2767, minY: 2767, maxY: 2772 },
 });
 
-const TREES = Object.freeze({ full: 4749, empty: 4754, regrow: 500, type: 10 });
-const TREE_TILES = new Map([["2746,2793", 1], ["2744,2796", 1]]);
+const TREES = Object.freeze({ full: 4749, empty: 4754, regrow: 500 });
 
 const MONKEY_HEAD = 5279;
 const MONKEY_PAGE = "Monkey (Monkey Madness I)";
@@ -58,7 +59,7 @@ const AUNT_TILES = (() => {
 })();
 
 module.exports = function createVillage(api, common, { guards, jail, monkeyItem, bananaItem, startTranscript }) {
-  const { CountdownTask, GameObject, Location, ObjectManager, RegionManager, Skill, TaskManager } = api.core;
+  const { CountdownTask, GameObject, Location, MapObjects, ObjectManager, RegionManager, Skill, TaskManager } = api.core;
   let clock = 0;
 
   function sees(npc, player, range) {
@@ -125,8 +126,6 @@ module.exports = function createVillage(api, common, { guards, jail, monkeyItem,
 
   /** Each pick takes one banana off the tree everyone sees; an empty tree fills up again. */
   function pickBanana(player, objectId, location) {
-    const key = `${location.x},${location.y}`;
-    const face = TREE_TILES.get(key);
     if (objectId === TREES.empty) {
       player.sendMessage("There are no bananas left on the tree."); // Ours: the recorded player never tried one.
       return;
@@ -137,12 +136,13 @@ module.exports = function createVillage(api, common, { guards, jail, monkeyItem,
     }
     player.getInventory().adds(bananaItem, 1);
     player.sendMessage("You pick a banana.");
-    if (face === undefined) return;
-    const tree = (id) => new GameObject(id, new Location(location.x, location.y, 0), TREES.type, face, null);
+    const picked = MapObjects.get(objectId, new Location(location.x, location.y, 0), null);
+    if (!picked) return;
+    const tree = (id) => new GameObject(id, picked.getLocation().clone(), picked.getType(), picked.getFace(), null);
     ObjectManager.deregister(tree(objectId), true);
     ObjectManager.register(tree(objectId + 1), true);
     if (objectId + 1 !== TREES.empty) return;
-    TaskManager.submit(new CountdownTask({ tree: key }, TREES.regrow, () => {
+    TaskManager.submit(new CountdownTask({ tree: `${location.x},${location.y}` }, TREES.regrow, () => {
       ObjectManager.deregister(tree(TREES.empty), true);
       ObjectManager.register(tree(TREES.full), true);
     }));

@@ -301,15 +301,48 @@ function onRecordTime({ player, category, size, ticks }) {
   if (player && category && size > 0 && ticks > 0) recordTime(player, category, Math.min(size, Shared.MAX_PARTY_SIZE), ticks);
 }
 
-/** The Record Keeper's "View Stats?" - "Yes.": once the conversation has closed itself. */
-function keeperChoice({ player, stepId }) {
-  if (stepId === "tfa-record-keeper-view-stats") Shared.later(player, 1, () => open(player));
+/** The Record Keeper's "View Stats?" - "Yes." ("Opens statistics interface."): once the conversation has closed itself. */
+function keeperAction(event) {
+  if (event.stepId !== "3bqXwY" || !event.player) return;
+  event.handled = true;
+  const { player } = event;
+  Shared.later(player, 1, () => open(player));
+}
+
+const RECORD_KEEPER = "Record Keeper";
+const GENERAL_MONTOYA = "General Montoya";
+/** The Record Keeper has introduced himself (his transcript's initial dialogue plays once). */
+const ATTR_KEEPER_MET = "fractured-archive:record-keeper-met";
+
+const talkingTo = (pages, name) => pages?.some((page) => page?.page === name) === true;
+
+/**
+ * The Record Keeper's and General Montoya's talks by the player's progress (their transcripts' sections): the Keeper's
+ * introduction the first time, then his greeting for an Aspirant, a Defender (one completion) or a Guardian (the
+ * records room unlocked); Montoya's own after the first completion.
+ */
+function talkVariant({ player, pages }) {
+  if (!player) return null;
+  if (talkingTo(pages, RECORD_KEEPER)) {
+    if (player.getAttribute(ATTR_KEEPER_MET) !== true) {
+      player.setAttribute(ATTR_KEEPER_MET, true);
+      return { page: RECORD_KEEPER, variant: "initial-dialogue" };
+    }
+    if (player.getAttribute(ATTR_UNLOCKED) === true) return { page: RECORD_KEEPER, variant: "subsequent-dialogue-after-unlocking-the-records-room" };
+    if (completionsOf(player) > 0) return { page: RECORD_KEEPER, variant: "subsequent-dialogue-after-completing-the-fractured-archive" };
+    return { page: RECORD_KEEPER, variant: "subsequent-dialogue" };
+  }
+  if (talkingTo(pages, GENERAL_MONTOYA) && completionsOf(player) > 0) {
+    return { page: GENERAL_MONTOYA, variant: "standard-dialogue-after-completing-the-fractured-archive" };
+  }
+  return null;
 }
 
 module.exports = function registerRecords(api) {
   Shared.bind(api);
   api.persistAttribute(ATTR);
   api.persistAttribute(ATTR_UNLOCKED, false);
+  api.persistAttribute(ATTR_KEEPER_MET, false);
   api.onPlayerLogin(onLogin);
   api.onItemOnObject("Archive key", "Strange door", useKeyOnDoor, { noted: false });
   api.onObjectInteraction("Records room", { Enter: enterRecordsRoom });
@@ -322,7 +355,8 @@ module.exports = function registerRecords(api) {
   api.onCustomEvent("fractured-archive:room-complete", onRoomComplete);
   api.onObjectInteraction("Alliance records", { Read: readRecords });
   api.onInterfaceActionClick(tableTrigger);
-  api.onCustomEvent("npc-dialogue:choice", keeperChoice);
+  api.onCustomEvent("npc-dialogue:action", keeperAction);
+  api.onNpcDialogueVariant(talkVariant);
   api.onCustomEvent("fractured-archive:record", onRecord);
   api.onCustomEvent("fractured-archive:record-time", onRecordTime);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
@@ -331,5 +365,5 @@ module.exports = function registerRecords(api) {
 Object.assign(module.exports, {
   ATTR, ATTR_UNLOCKED, CATEGORIES, record, recordTime, recordsOf, open, sendCategory, collectionLogCount,
   itemIds, keyItemId, claimRequirement, completionsOf, updateVisibility, useKeyOnDoor, enterRecordsRoom,
-  exitRecordsRoom, onRoomComplete, claimRecord, inspectRecord,
+  exitRecordsRoom, onRoomComplete, claimRecord, inspectRecord, keeperAction, talkVariant, ATTR_KEEPER_MET,
 });

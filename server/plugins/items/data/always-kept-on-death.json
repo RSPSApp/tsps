@@ -1,0 +1,30 @@
+{
+  "$comment": "https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911, \"Items that are always kept\". By name; `ids` where other items share the name. The old school bond and the steel key ring keep their own rule. The list is of untradeable items, so a full strange old lockpick, which is tradeable, is not on it.",
+  "items": [
+    "Blisterwood stake",
+    "Amulet of the Eye",
+    "Butler's uniform",
+    "Crystal chime",
+    "Dark squall hood",
+    "Dark squall robe top",
+    "Dark squall robe bottom",
+    "Emissary hood",
+    "Emissary robe top",
+    "Emissary robe bottom",
+    "Emissary sandals",
+    "Giantsoul amulet",
+    "Giantsoul amulet (uncharged)",
+    "Sapphire lantern",
+    "Skavid map",
+    "Strange old lockpick",
+    "Captain's log",
+    "Spyglass",
+    "Crowbar",
+    "Current duck",
+    "Boat bottle (full)",
+    "Jeweller's chisel"
+  ],
+  "ids": {
+    "Door key (Witch's House)": 2409
+  }
+}

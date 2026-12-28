@@ -86,6 +86,10 @@ function tryCookFish(player, rawId, random = Math.random) {
   }
   player.getSkillManager().addExperiences(core.Skill.COOKING, request.xp / 2);
   useCharge(player, item);
+  // A league's Cook tasks hear the cooked fish, though none is given (the 5 November 2020 update: "any of the standard Infernal tools").
+  const cooked = { rawId, cookedId: null, xp: null };
+  api.emitCustomEvent("cooking:cooked", cooked);
+  if (cooked.cookedId) api.emitCustomEvent("items:made", { player, itemId: cooked.cookedId, amount: 1 });
   return true;
 }
 

@@ -80,10 +80,10 @@ function check({ player }) {
   return true;
 }
 
-/** Channel: only underwater (elsewhere it falls through, like Puff), and not with breathing gear on. */
+/** Channel: only underwater (elsewhere it falls through, like Puff), and not with breathing gear on, the medallion anywhere. */
 function channel({ player }) {
   if (!shared.isDiving(player)) return false;
-  if (shared.breathingGear(player)) {
+  if (shared.breathingGear(player) || shared.wearsMedallion(player)) {
     player.sendMessage(HELMET_MESSAGE);
     return true;
   }

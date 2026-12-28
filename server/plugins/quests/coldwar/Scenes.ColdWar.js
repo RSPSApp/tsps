@@ -26,6 +26,7 @@
  *   the camera sweeping round it a step a tick (rates 5); the quest completes and the player is back on 2664,3986,1.
  */
 const { createQuestScenes } = require("../QuestScenes");
+const { aboard, onTheWay } = require("../../world/Landing");
 
 const EXIT_ATTRIBUTE = "cold-war:scene-exit";
 const FADE_TICKS = 3;
@@ -126,22 +127,29 @@ module.exports = function createColdWarScenes(api, ids) {
 
   /** Larry's teleport (t272-283). */
   function teleport(player, tile, after) {
-    fadeMove(player, () => player.moveTo(toLocation(tile)), { after });
+    const stillAboard = aboard(player);
+    let landed = false;
+    fadeMove(player, () => {
+      landed = stillAboard();
+      if (landed) player.moveTo(toLocation(tile));
+    }, { after: () => landed && after?.() });
   }
 
   /** A boat (t340-354, t519-536): the ship journey over the black screen for seven ticks. */
   function sail(player, toIceberg, after) {
+    const stillAboard = aboard(player);
     Scenes.controls(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, 2, () => {
       player.getPacketSender().sendInterface(IF.SHIP_JOURNEY);
       Scenes.later(player, 7, () => {
         player.getPacketSender().sendInterfaceRemoval();
-        player.moveTo(toLocation(toIceberg ? ICEBERG : RELLEKKA));
+        const landed = stillAboard();
+        if (landed) player.moveTo(toLocation(toIceberg ? ICEBERG : RELLEKKA));
         Scenes.later(player, FADE_TICKS, () => {
           Scenes.fade(player, false);
           Scenes.controls(player, false);
-          after?.();
+          if (landed) after?.();
         });
       });
     });
@@ -305,6 +313,7 @@ module.exports = function createColdWarScenes(api, ids) {
 
   /** The KGP breach (t3065-3080). */
   function breach(player) {
+    const onWay = onTheWay(player);
     player.sendMessage("The KGP thinks you are a threat.");
     const at = player.getLocation();
     const guard = api.spawnNpc({ id: NPC.KGP_AGENT, x: at.getX(), y: at.getY() - 1, z: at.getZ(), owner: player, ownerOnly: true });
@@ -323,13 +332,17 @@ module.exports = function createColdWarScenes(api, ids) {
     });
     Scenes.later(player, 8, () => {
       if (guard?.isRegistered?.()) api.removeNpc(guard);
-      player.moveTo(toLocation(ICEBERG));
+      if (onWay()) player.moveTo(toLocation(ICEBERG));
       player.performAnimation(new Animation(SEQ.HUMAN_DEATH));
     });
     Scenes.later(player, 12, () => {
       player.performGraphic(Graphic.atHeight(GFX.STUNNED, 124));
       player.getPacketSender().sendSoundEffect(SYNTH.STUNNED, 1, 0);
       Scenes.fade(player, false);
+    });
+    // rsprox 1768 (revision 227), ticks 13108-13123: stunned on 13120, up and free on 13123.
+    Scenes.later(player, 15, () => {
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       Scenes.controls(player, false);
       groggy.add(player);
     });

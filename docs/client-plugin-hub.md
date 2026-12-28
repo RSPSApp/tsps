@@ -68,8 +68,13 @@ Dependencies can load alongside plugins, including Bank Tags for Clue Scroll.
 Plugin-only updates appear on refresh once GitHub caches update. New host APIs need
 a client release with an updated `releaseApi.js`.
 
-If the catalogue is unreachable, invalid or incompatible, the client starts with core
-features only and preserves saved preferences. Reload to try the catalogue again.
+The client keeps the last valid signed catalogue in Cache Storage, once the enabled plugins
+of that release have loaded; until then the previous one and its packages stay. If the catalogue is
+unreachable, invalid or incompatible, the client checks the saved copy's signature and
+uses it, so plugins it has already downloaded start without a connection. Installing a
+plugin that was never downloaded, icons and remote plugin assets still need one. With no
+saved copy the client starts with core features only and preserves saved preferences.
+Reload to try the catalogue again.
 A failed module download can be retried in Configuration. The client includes the
 host API and shared renderer, input and worker support. It has no local plugin catalogue,
 implementation packages or alternate download path.
@@ -104,8 +109,9 @@ send a server ZIP to the browser loader.
 
 Run `yarn --cwd client test plugin-hub runelite-plugin-manager runelite-client-toolbar`,
 `yarn --cwd client typecheck` and `yarn --cwd client build`. The production manifest must
-contain no `plugin-*.chunk.js` entries or plugin asset directories. Block the catalogue
-request and reload to check the unavailable message and core-only startup.
+contain no `plugin-*.chunk.js` entries or plugin asset directories. Block
+`raw.githubusercontent.com` and reload: installed plugins start from the saved copy. Clear the
+site's data and reload again to check the unavailable message and core-only startup.
 
 Test plugin implementations in the [hub repository](https://github.com/RSPSApp/tsps-client-plugins/blob/main/CONTRIBUTING.md).
 To verify downloads in a browser, open Configuration, install Optimal Quest Guide

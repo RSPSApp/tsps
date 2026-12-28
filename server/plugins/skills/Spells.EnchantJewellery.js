@@ -283,3 +283,5 @@ module.exports = function attach(api) {
   api.onSpellOnItem(handleSpellOnItem);
   api.onCustomEvent("level-up:popup-opened", pauseEnchanting);
 };
+/** Every enchant spell, once attached. */
+module.exports.enchantSpells = () => [...spells.values()];

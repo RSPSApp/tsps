@@ -132,11 +132,11 @@ test("zygomites: Zanaris spawns only the Fungi, five of each kind on the capture
 
 test("zygomites: each placeholder shows a Fungi with Pick and rises as the Zygomite of its level", () => {
   const pairs = [...dormantIds].filter(([, { family }]) => family.trigger === "picked").map(([dormant, { awakeId }]) => [dormant, awakeId]);
-  assert.deepEqual(pairs, [[536, 537], [1023, 1024]]);
+  assert.deepEqual(pairs, [[536, 537], [1023, 1024], [471, 7797]]);
   for (const [dormant, awakeId] of pairs) {
     const shown = CacheDefinitions.getNpc(dormant).transforms.map((id) => CacheDefinitions.getNpc(id));
-    assert.ok(shown.some((type) => type.name === "Fungi" && type.actions[0] === "Pick"), `${dormant}`);
-    assert.equal(CacheDefinitions.getNpc(awakeId).name, "Zygomite");
+    assert.ok(shown.some((type) => type.name === (dormant === 471 ? "Ancient Fungi" : "Fungi") && type.actions[0] === "Pick"), `${dormant}`);
+    assert.equal(CacheDefinitions.getNpc(awakeId).name, dormant === 471 ? "Ancient Zygomite" : "Zygomite");
     assert.equal(CacheDefinitions.getNpc(awakeId).combatLevel, CacheDefinitions.getNpc(dormant).combatLevel);
   }
 });

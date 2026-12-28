@@ -1,9 +1,17 @@
 package gateway.down
 
+import gateway.tsps.TspsReader
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class ActorBlocksTest {
+    @Test
+    fun `tsps's text is read as cp1252, the charset rsprot writes it back in`() {
+        val text = byteArrayOf('5'.code.toByte(), 0x80.toByte(), 0xE9.toByte(), 0) // ClientProtocol.ts, cp1252: a euro sign and an e acute
+        assertEquals("5\u20ac\u00e9", TspsReader(text).string())
+        assertEquals("5\u20ac\u00e9", BlockReader(text).string())
+    }
+
     @Test
     fun `an npc's enabled ops follow the mask byte`() {
         // tsps writeNpcUpdateBlock: our mask bit 0x2, then the ops as a byteA (+128): 0b00100, the
@@ -80,6 +88,22 @@ class ActorBlocksTest {
         assertEquals(1163, block.objs[0])
         assertEquals(292, block.kits[11])
         assertEquals(-1, block.objs[11])
+    }
+
+    @Test
+    fun `appearance customisation retextures are read and leave the stream aligned`() {
+        // Cape wearpos 1 is bit 1<<(12-1); retexture flag 0x2, two replacements 0->66 and 1->88.
+        val slot = { v: Int -> if (v == 0) listOf(0) else listOf(v shr 8, v and 0xFF) }
+        val slots = (0 until 12).flatMap { slot(0) }
+        val flags = 1 shl 11
+        val custom = listOf(0x2, 2, 0, 0, 66, 1, 0, 88)
+        val bytes = (listOf(0, 0xFF, 0xFF) + slots + slots + List(5) { 0 } + List(14) { 0 } +
+            listOf('A'.code, 0, 3, 0, 32, 0, flags shr 8, flags and 0xFF) + custom +
+            listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0))
+            .map { it.toByte() }.toByteArray()
+        val block = ActorBlocks.appearance(BlockReader(bytes))
+        assertEquals("A", block.name)
+        assertEquals(mapOf(0 to 66, 1 to 88), block.retextures[1])
     }
 
     @Test

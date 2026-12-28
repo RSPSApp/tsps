@@ -21,7 +21,7 @@ module.exports = function registerGraniteMaulSpecialAttack(api) {
       drain(character);
       character.performAnimation(ANIMATION);
       character.performGraphic(GRAPHIC);
-      Sounds.sendSound(character, Sound.GRANITE_MAUL_SPECIAL);
+      Sounds.sendSoundToFighters(character, target, Sound.GRANITE_MAUL_SPECIAL); // rsprox 241/900122 tick 1853
     }
   }
 

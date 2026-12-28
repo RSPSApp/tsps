@@ -1,19 +1,21 @@
 "use strict";
 
 const { hasQuestJournal, openQuestJournal } = require("../quests/QuestRuntime");
+const { ANY_NAILS_OBJ, nailIds } = require("../skills/construction/Core.Construction");
+const { boatMaterials } = require("./skillguide/BoatMaterials.SkillGuide");
 
 /**
  * The skill guide (skill_guide_v2, interface 860), as live OSRS opens it (rsprox captures, see
  * docs/skill-guide.md): "View <skill> guide" on a Skills tab stat opens the guide in the
  * floater, makes its tabs clickable and runs skill_guide_v2_init with the guide's number for
  * that skill. The guide's own scripts draw it and switch its tabs; the server only opens,
- * re-opens (a link to another skill's guide) and closes it, and opens a quest's journal from
- * the Quest XP tab.
+ * re-opens (a link to another skill's guide) and closes it, opens a quest's journal from
+ * the Quest XP tab, and lists Construction and Sailing materials.
  *
  * With All Settings' "Enable new-style skill guide interface" (row 360, varbit 15321
  * option_skill_guide, on by default) off, the stat opens the old guide (skill_guide, interface
- * 214) instead: the floater, its icons with no events, and skill_guide_content_init with the same
- * arguments. Its own scripts draw it; the server only closes it.
+ * 214) instead: the floater and skill_guide_content_init with the same arguments. Construction
+ * icons can send a materials request in both guides.
  *
  * Before opening, a View guide click (op 2) is offered to other plugins as `skills:stat-clicked`
  * (payload { player, childId, handled }): SetSkillLevel claims it on PvP worlds for its level
@@ -45,6 +47,11 @@ const GUIDE_SKILL_LINK = 18;
 const GUIDE_LIST = 21;
 const TAB_SLOTS = 200;
 const OP1 = 1 << 1;
+const IF_SCRIPT_TRIGGER = 1 << 23;
+const CONSTRUCTION_GUIDE = 22;
+const SAILING_GUIDE = 24;
+/** What cs2 9344 sends first for "Check materials": Construction's items (script 9345), and the Sailing guide's own. */
+const MATERIAL_REQUESTS = new Set([22, 23]);
 
 const SKILL_GUIDE_V2_INIT = 1902;
 /** skill_guide_v2_init's second argument whenever it highlights new unlocks, as captured. */
@@ -165,18 +172,22 @@ function takeNewUnlocks(player, statChild) {
   return [NEW_UNLOCKS_MODE, from, Math.max(from, to)];
 }
 
+function materialsFlags(guideSkill) {
+  return guideSkill === CONSTRUCTION_GUIDE || guideSkill === SAILING_GUIDE ? IF_SCRIPT_TRIGGER : 0;
+}
+
 function openGuide(player, guideSkill, statChild) {
   const sender = player.getPacketSender();
   if (!sender.getVarbit(NEW_STYLE_VARBIT)) {
     sender.sendSubInterface(FLOATER_UID, OLD_GUIDE, OVERLAY);
     sender.sendInterfaceScript(SKILL_GUIDE_CONTENT_INIT, [guideSkill, 0, 0, 0]);
-    sender.sendInterfaceFlagsRange((OLD_GUIDE << 16) | OLD_GUIDE_ICONS, -1, -1, 0);
+    sender.sendInterfaceFlagsRange((OLD_GUIDE << 16) | OLD_GUIDE_ICONS, -1, -1, materialsFlags(guideSkill));
     return;
   }
   // Live clears the waiting level before it opens the guide.
   const highlight = statChild === undefined ? [0, 0, 0] : takeNewUnlocks(player, statChild);
   sender.sendSubInterface(FLOATER_UID, GUIDE, OVERLAY);
-  sender.sendInterfaceFlagsRange(uid(GUIDE_LIST), -1, -1, 0);
+  sender.sendInterfaceFlagsRange(uid(GUIDE_LIST), -1, -1, materialsFlags(guideSkill));
   sender.sendInterfaceFlagsRange(uid(GUIDE_TABS), 0, TAB_SLOTS, OP1);
   sender.sendInterfaceScript(SKILL_GUIDE_V2_INIT, [guideSkill, ...highlight]);
 }
@@ -221,17 +232,106 @@ function viewQuestJournal(event) {
   openQuestJournal(event.player, questId);
 }
 
+/** Cache scripts 9344/9345 send the construction entry's display obj, keyed by the corresponding build table. */
+function constructionMaterials(itemId) {
+  const { CacheDefinitions, ItemIdentifiers } = api.core;
+  const item = CacheDefinitions.getItem(itemId);
+  if (!item?.name) return null;
+
+  // 236/3947, tick 634: the generic armour icon sends the mithril display recipe.
+  // The guide and build icons share their cache model. Keep the guide's name in the reply.
+  const recipeItemId = itemId === CacheDefinitions.getObjId("poh_guide_armour")
+    ? CacheDefinitions.getObjId("poh_trophy_armour_mithril") : itemId;
+
+  const roomTable = CacheDefinitions.getDbTableId("poh_room");
+  const roomObj = CacheDefinitions.getDbColumn(roomTable, "room_obj");
+  const room = CacheDefinitions.getDbTableRows(roomTable).find((row) => row.int(roomObj, -1) === itemId);
+  if (room) {
+    const cost = room.int(CacheDefinitions.getDbColumn(roomTable, "cost"));
+    return { name: item.name, materials: [ItemIdentifiers.COINS, cost] };
+  }
+
+  for (const [tableName, objName, materialsName] of [
+    ["furniture", "model_obj", "material_cost"],
+    ["amenity", "dummyobj", "materials"],
+  ]) {
+    const table = CacheDefinitions.getDbTableId(tableName);
+    const obj = CacheDefinitions.getDbColumn(table, objName);
+    const materials = CacheDefinitions.getDbColumn(table, materialsName);
+    const row = CacheDefinitions.getDbTableRows(table).find((candidate) => candidate.int(obj, -1) === recipeItemId && candidate.column(materials).length > 0);
+    if (row) return { name: item.name, materials: row.column(materials) };
+  }
+  return null;
+}
+
+/** Every line's worth of materials for a display item: a boat part has one for each boat type. */
+function materialsOf(itemId) {
+  const construction = constructionMaterials(itemId);
+  if (construction) return [construction];
+  return (boatMaterials(api.core, itemId) ?? []).map(({ name, materials }) => ({ name, materials: materials.flat() }));
+}
+
+function checkMaterials(event) {
+  if (!event.scriptTrigger || !event.player.getPacketSender().isSubInterfaceOpen(event.groupId)) return;
+  const args = readTriggerInts(event.argsData, 2);
+  if (!args || !MATERIAL_REQUESTS.has(args[0])) return;
+  for (const list of materialsOf(args[1])) if (tellMaterials(event.player, list)) event.handled = true;
+}
+
+/**
+ * The items the guide counts for a material: any nails for Construction's generic ones, and for a boat's Steel nails the
+ * Mithril ones too (rsprox 3792 ticks 14426 and 14433, 908 tick 34018). Only the colour: building still takes Steel nails.
+ */
+function countedAs(id) {
+  const { ItemIdentifiers } = api.core;
+  if (id === ANY_NAILS_OBJ) return nailIds(ItemIdentifiers);
+  return id === ItemIdentifiers.STEEL_NAILS ? [id, ItemIdentifiers.MITHRIL_NAILS] : [id];
+}
+
+/** "Steel keel (skiff): 10 x Steel keel parts, 5 x Lead bar", red where the inventory is short. */
+function tellMaterials(player, { name, materials }) {
+  const { CacheDefinitions, ChatTextLayout } = api.core;
+  const inventory = player.getInventory();
+  const parts = [];
+  for (let i = 0; i + 1 < materials.length; i += 2) {
+    const id = materials[i];
+    const item = CacheDefinitions.getItem(id);
+    const amount = materials[i + 1];
+    if (!item?.name || amount < 0) continue;
+    const held = countedAs(id).reduce((total, kind) => total + inventory.getAmount(kind), 0);
+    const label = amount + "\u00a0x\u00a0" + item.name; // "25000 x Air rune": live has no separator, rsprox 937
+    parts.push(held < amount ? "<col=ef1020>" + label + "</col>" : label);
+  }
+  if (!parts.length) return false;
+  // Use the game chat font (495) and a fixed-width budget that reproduces the 3947 split.
+  for (const line of ChatTextLayout.colouredLines(name + ": " + parts.join(", "), 479, 495)) {
+    player.sendMessage(line);
+  }
+  return true;
+}
+
 /** if_triggeroplocal arguments: ints as zigzag varints. */
-function readTriggerInt(argsData) {
-  if (!argsData?.length) return undefined;
+function readTriggerInts(argsData, count) {
+  const ints = [];
   let value = 0;
   let shift = 0;
-  for (const byte of argsData) {
+  for (const byte of argsData ?? []) {
+    if (shift === 28 && byte > 0x0f) return undefined;
     value |= (byte & 0x7f) << shift;
-    if ((byte & 0x80) === 0) return (value >>> 1) ^ -(value & 1);
-    shift += 7;
+    if ((byte & 0x80) !== 0) {
+      shift += 7;
+      continue;
+    }
+    ints.push((value >>> 1) ^ -(value & 1));
+    if (ints.length === count) return ints;
+    value = 0;
+    shift = 0;
   }
   return undefined;
+}
+
+function readTriggerInt(argsData) {
+  return readTriggerInts(argsData, 1)?.[0];
 }
 
 function closeGuide(event, group) {
@@ -248,11 +348,12 @@ function onInterfaceClick(event) {
   else if (groupId === OLD_GUIDE && childId === OLD_GUIDE_CLOSE) closeGuide(event, OLD_GUIDE);
   else if (groupId === GUIDE && childId === GUIDE_SKILL_LINK) followSkillLink(event);
   else if (groupId === GUIDE && childId === GUIDE_QUEST_LINK) viewQuestJournal(event);
+  else if ((groupId === GUIDE && childId === GUIDE_LIST) || (groupId === OLD_GUIDE && childId === OLD_GUIDE_ICONS)) checkMaterials(event);
 }
 
 module.exports = {
   name: "SkillGuide",
-  description: "Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), and opens a quest's journal from the Quest XP tab.",
+  description: "Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), opens a quest's journal from the Quest XP tab, and lists the materials of what Construction and Sailing build.",
   STATS,
   SKILLS_TAB_STONES,
   MOVED_VIEW_GUIDE_OP,

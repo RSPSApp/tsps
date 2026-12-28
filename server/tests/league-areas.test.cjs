@@ -33,6 +33,7 @@ let core;
 const hooks = {};
 const custom = {};
 const emitted = [];
+const objectOptions = new Map();
 let inCombat = false;
 /** world.json pluginConfig "league:type": a Trailblazer Reloaded world, 5 while a Raging Echoes character is made. */
 let worldLeague = 4;
@@ -67,6 +68,7 @@ before(async () => {
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },
+    onObjectInteraction: (name, options) => objectOptions.set(name, options),
     onObjectFirstClick: (id, handler) => (hooks[`object:${id}`] = handler),
     onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)),
     emitCustomEvent: (name, payload) => {
@@ -206,11 +208,15 @@ test("Trailblazer Reloaded completes each area's diary tasks with it (Wiki, Area
   }
 });
 
-test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", () => {
+test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", (t) => {
   const old = character("olddiaries", "league", { login: false });
   old.setAttribute("league:area-content", [MISTHALIN, KARAMJA]);
   old.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
   const tasks = () => emitted.filter(([name, payload]) => name === "diary:task" && payload.player === old).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  // The diaries plugin's part: a task already sent is done.
+  const before = custom["diary:has-task"];
+  t.after(() => { custom["diary:has-task"] = before; });
+  custom["diary:has-task"] = (before ?? []).concat((query) => { query.done = tasks().includes(`${query.diary}:${query.task}`); });
   hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
   const first = tasks();
   assert.ok(first.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");
@@ -220,10 +226,12 @@ test("a Trailblazer Reloaded character whose area content predates the diary tas
   assert.equal(tasks().length, first.length, "not again");
 });
 
-test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", () => {
+test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", (t) => {
   const fremennik = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
   const rows = require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["8"];
   // The diaries plugin answers `diary:has-task`; here every task of the area is already done.
+  const before = [custom["diary:has-task"], custom["diary:task"]];
+  t.after(() => { [custom["diary:has-task"], custom["diary:task"]] = before; });
   custom["diary:has-task"] = (custom["diary:has-task"] ?? []).concat((query) => { query.done = rows.some(([diary, , task]) => diary === query.diary && task === query.task); });
   custom["diary:task"] = (custom["diary:task"] ?? []).concat(fremennik._test.onDiaryTask);
   worldLeague = 6;
@@ -240,6 +248,33 @@ test("a Demonic Pacts character whose diary tasks were already done is not re-se
   assert.equal(sent.length, 0, "tasks already done are not emitted again");
   assert.deepEqual(old.getAttribute("fremennik-diary:dagannoth-kings"), ["Dagannoth Rex", "Dagannoth Prime"]);
   assert.equal(old.getAttribute("fremennik-diary:tiara-stage"), 2);
+});
+
+test("Demonic Pacts completes Thurgo's pie, the rum and the aether runes with their areas, at login too (Wiki, 23 April 2026)", () => {
+  worldLeague = 6;
+  const old = character("pactstasks", "league", { login: false });
+  old.setAttribute("league:areas", [3, 5, 20]);
+  old.setAttribute("league:area-content", [3, 5, 20]);
+  hooks.onPlayerLogin({ player: old, username: "pactstasks", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
+  assert.deepEqual(done.sort(), ["craft-100-aether-runes", "give-thurgo-a-redberry-pie", "smuggle-some-rum"]);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues["6"].tasks.map((task) => task.id);
+  for (const id of done) assert.ok(tasks.includes(id), id);
+  assert.ok(require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["5"].some(([, , task]) => task === "use-an-ectophial-to-return-to-port-phasmatys"));
+});
+
+test("Raging Echoes completes Conrad King with Kourend and The Garden of Death with the Desert (Wiki, 10 December 2024)", () => {
+  worldLeague = 5;
+  const old = character("echoestasks", "league", { login: false });
+  old.setAttribute("league:areas", [6, 20]);
+  old.setAttribute("league:area-content", [6, 20]);
+  hooks.onPlayerLogin({ player: old, username: "echoestasks", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
+  assert.deepEqual(done.sort(), ["brutally-murder-conrad-king", "complete-the-garden-of-death"]);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues["5"].tasks.map((task) => task.id);
+  for (const id of done) assert.ok(tasks.includes(id), id);
 });
 
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {
@@ -1127,12 +1162,16 @@ test("Demonic Pacts' League Home Teleport: Civitas with the league's cast and it
     assert.ok(Math.abs(landed.getX() - 1666) <= 1 && Math.abs(landed.getY() - 3136) <= 1, `Civitas: ${landed.getX()}, ${landed.getY()}`);
 
     graphics.length = 0;
-    cast(2);
+    const announced = [];
+    const announce = core.TeleportHandler.announceDestination;
+    core.TeleportHandler.announceDestination = (_player, tile) => announced.push(tile);
+    try { cast(2); } finally { core.TeleportHandler.announceDestination = announce; }
     assert.deepEqual(graphics[0].slice(0, 1), [3274], "the portal opens under the caster");
     assert.equal(homer.sent.varbits.get(12393), 1, "busy");
     for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
     const lair = homer.getLocation();
     assert.ok(Math.abs(lair.getX() - 1502) <= 1 && Math.abs(lair.getY() - 5592) <= 1, `Yama's Lair: ${lair.getX()}, ${lair.getY()}`);
+    assert.ok(announced.length === 1 && announced[0].equals(lair), "the client is told once where it lands, as the portal opens");
     assert.equal(homer.getAnimation()?.getId(), 12152, "human_yama_portal_fall_on_face");
     assert.equal(homer.sent.varbits.get(12393), 0);
   } finally {
@@ -1263,6 +1302,27 @@ test("a reload restores the unlocks and their varbits", () => {
 });
 
 
+test("the Poison Waste Dungeon belongs to Kandarin, the Poison Waste above it to Tirannwn", () => {
+  for (const league of [4, 5, 6]) {
+    // Both floors, the quest's last chamber, and the entrance's other copy.
+    for (const [x, y] of [[1476, 4237], [1510, 4230], [1531, 4342], [1507, 4324], [1348, 4236]]) {
+      assert.equal(areaAt(x, y, { league }), KANDARIN, `league ${league}: dungeon tile ${x},${y}`);
+    }
+    assert.equal(areaAt(2321, 3101, { league }), TIRANNWN, `league ${league}: the sewer entrance`);
+  }
+});
+
+test("the Old School Museum under Falador belongs to Asgarnia, not to the Wilderness above its map squares (Wiki, leagueRegion)", () => {
+  for (const league of [4, 5, 6]) {
+    // Both ways in, the staircase in the middle, and the lower level.
+    for (const [x, y] of [[3014, 9951], [3065, 9951], [3039, 9950], [2975, 9950], [2950, 9940]]) {
+      assert.equal(areaAt(x, y, { league }), ASGARNIA, `league ${league}: museum tile ${x},${y}`);
+    }
+    assert.equal(areaAt(3014, 3551, { league }), WILDERNESS, `league ${league}: the ground above`);
+    assert.equal(areaAt(3080, 9951, { league }), WILDERNESS, `league ${league}: Edgeville Dungeon's Wilderness, east of it`);
+  }
+});
+
 test("the Stronghold Slayer Cave belongs to Kandarin in the squares it shares with the Underground Pass (#8258)", () => {
   for (const league of [4, 5, 6]) {
     for (const [x, y] of [[2429, 9824], [2388, 9768], [2405, 9792], [2429, 9807], [2495, 9838], [2380, 9832], [2486, 9838]]) {
@@ -1317,6 +1377,20 @@ test("Misthalin's northeast Lumbridge path and Chasm do not inherit the Desert s
   const denied = { player: pacts, destination: at(3264, 3260), allow: null };
   hooks.onCanTeleport(denied);
   assert.equal(denied.allow, false, "Demonic Pacts still excludes Misthalin");
+});
+
+// Wiki Dorgesh-Kaan South Dungeon and Molanisk: leagueRegion Misthalin. The dungeon's ten molanisks hang all over its square.
+test("the Dorgesh-Kaan South Dungeon is Misthalin's, as the city above it", () => {
+  const { walls } = require("../plugins/skills/data/molanisks.json");
+  for (const league of [2, 4, 5, 6]) {
+    for (const [x, y] of [[2700, 5284], ...walls]) assert.equal(areaAt(x, y, { league }), MISTHALIN, `${league}: ${x},${y}`);
+  }
+  const pacts = character("molanisk-pacts", "league", { login: false });
+  pacts.setAttribute("league:type", 6);
+  pacts.setAttribute("league:areas", [VARLAMORE]);
+  const teleport = { player: pacts, destination: at(2735, 5221), allow: null };
+  hooks.onCanTeleport(teleport);
+  assert.equal(teleport.allow, false, "a Demonic Pacts character can't go there");
 });
 
 /** Native producer setup: a real registered Player, real collision and movement/World/hooks.
@@ -1839,4 +1913,66 @@ test("Trailblazer Reloaded's Desert and Fremennik expand Secrets of the North's 
   assert.ok(quests["8"].includes("Hazeel Cult") && !quests["8"].includes("Olaf's Quest") && !quests["8"].includes("The Fremennik Isles"), "Fremennik");
   assert.ok(!quests["6"].includes("Desert Treasure I") || quests["6"].indexOf("Desert Treasure I") < quests["6"].indexOf("Secrets of the North"), "Desert Treasure I only as the area's own list has it");
   assert.ok(quests["4"].includes("Black Knights' Fortress"), "Kandarin");
+});
+
+test("captured Waystones spawn only in Demonic Pacts and their second Channel option views that area", (t) => {
+  const startup = hooks.onServerStartup;
+  const placed = [];
+  t.mock.method(core.RegionManager, "loadMapFiles", () => {});
+  t.mock.method(core.ObjectManager, "register", (object) => placed.push(object));
+  const oldLeague = worldLeague;
+  t.after(() => { worldLeague = oldLeague; });
+  worldLeague = 5;
+  startup({});
+  const id = core.CacheDefinitions.getLocId("league_6_yama_waystone_varlamore");
+  assert.ok(!placed.some(object => object.getId() === id));
+  placed.length = 0;
+  worldLeague = 6;
+  startup({});
+  const roots = core.CacheDefinitions.getLocId("league_6_yama_roots_corner");
+  assert.equal(placed.filter(object => object.getId() === roots).length, 20);
+  const object = placed.find(object => object.getId() === id);
+  assert.equal(object.getType(), 10);
+  assert.equal(object.getFace(), 1);
+  assert.deepEqual([object.getLocation().getX(), object.getLocation().getY(), object.getLocation().getZ()], [1664, 3138, 0]);
+  const player = character("waystone");
+  const options = objectOptions.get("Waystone");
+  const firstOpen = player.sent.scripts.length;
+  assert.equal(options.Channel({ player, object }), true);
+  assert.ok(player.sent.subs.some(([kind, group]) => kind === "main" && group === AREAS));
+  assert.ok(!player.sent.scripts.slice(firstOpen).some(([id]) => id === 3668), "the first option opens the general view");
+  assert.equal(options["Channel (Varlamore)"]({ player, object }), true);
+  assert.equal(player.sent.varbits.get(LAST_VIEWED), VARLAMORE);
+  assert.equal(player.sent.scripts.at(-1)[1][0], VARLAMORE);
+  const karamja = placed.find((loc) => loc.getId() === core.CacheDefinitions.getLocId("league_6_yama_waystone_karamja"));
+  assert.equal(options["Channel (Karamja)"]({ player, object: karamja }), true);
+  assert.equal(player.sent.varbits.get(LAST_VIEWED), KARAMJA);
+  assert.equal(player.sent.scripts.at(-1)[1][0], KARAMJA);
+});
+
+test("a Demonic Pacts Paddewwa cast in the desert completes the task without moving (Wiki, League changes)", () => {
+  const previous = worldLeague;
+  try {
+    worldLeague = 6;
+    const player = character("paddewwa");
+    player.setAttribute("league:areas", [KARAMJA, 6]);
+    const cast = (x, y, name = "paddewwa teleport") => {
+      player.setLocation(at(x, y));
+      const from = emitted.length;
+      const attempt = query("spell:teleport-cast", { player, name, destination: at(3097, 9880), handled: false });
+      return [attempt.handled, emitted.slice(from).filter(([event]) => event === "league:complete-task").map(([, payload]) => payload.id)];
+    };
+    assert.deepEqual(cast(3355, 2965), [true, ["cast-paddewwa-teleport"]]);
+    assert.deepEqual(cast(2662, 3305), [false, []], "outside the desert");
+    assert.deepEqual(cast(3355, 2965, "lumbridge teleport"), [false, []]);
+  } finally {
+    worldLeague = previous;
+  }
+});
+
+test("a teleport cast without runes is refused in one line", () => {
+  const player = character("norunes", "main");
+  const from = player.sent.messages.length;
+  assert.equal(core.SpellTeleports.handleSelf(player, "Varrock Teleport"), true);
+  assert.equal(player.sent.messages.length, from + 1, player.sent.messages.slice(from).join(" | "));
 });

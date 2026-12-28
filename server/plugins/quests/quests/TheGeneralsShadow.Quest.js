@@ -98,8 +98,7 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
   const wearsRobes = (player) => ROBES.every((id) => player.getEquipment().contains(id));
   const wearsGhostspeak = (player) => GHOSTSPEAK.has(worn(player, Equipment.AMULET_SLOT));
   const carries = (player, id) => player.getInventory().contains(id);
-  const owns = (player, id) => carries(player, id) || player.getEquipment().contains(id)
-    || player.getBanks?.().some((bank) => bank?.contains?.(id)) === true;
+  const owns = (player, id) => api.core.Bank.owns(player, id);
 
   function completed(player, key) {
     const request = { player, key, complete: false };
@@ -367,6 +366,11 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
     event.handled = true;
   }
 
+  /** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+  function answerNeverKept(query) {
+    if (query.item?.getId?.() === SWORD) query.neverKept = true;
+  }
+
   function syncOnLogin({ player }) {
     sendNativeState(player);
   }
@@ -429,6 +433,7 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onCustomEvent("player:bootstrap-complete", syncOnLogin);
   api.onPlayerDeathItemDrop(swordLostOnDeath);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
   api.onPrayerDisabled(fight.blockPrayer);
   api.onNpcHitModify(fight.bouncerHit);
   api.onNpcBeforeDeath(fight.bouncerBeforeDeath);

@@ -293,7 +293,7 @@ function setDefenceless(fight, defenceless) {
 function damage(player, amount) {
   const { HitDamage, HitMask } = core();
   if (!player || player.getHitpoints() <= 0) return;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
 }
 
 module.exports = {

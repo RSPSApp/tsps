@@ -9,12 +9,12 @@ const RABBIT_TRAVEL = 943;
 
 function flush({ player, object }) {
   if (object.getId() !== H.core.ObjectIdentifiers.RABBIT_HOLE) return false;
-  if (!C.nearby(player, object) || !C.requireLevel(player, 27)) return true;
+  if (!C.nearby(player, object) || !C.requireCatchLevel(player, 27, "rabbits")) return true;
   if (!C.questComplete(player, "eagles_peak")) { player.sendMessage("Complete Eagles' Peak before hunting rabbits."); return true; }
   if (!player.getInventory().contains(H.core.ItemIdentifiers.FERRET)) { player.sendMessage("You need a ferret to flush this hole."); return true; }
   if (holes.has(object)) { player.sendMessage("There are no rabbits in this hole at the moment."); return true; }
   C.begin(player, 2, C.ANIM.SMALL, () => {
-    if (holes.has(object) || !C.requireLevel(player, 27) || !player.getInventory().contains(H.core.ItemIdentifiers.FERRET)) return;
+    if (holes.has(object) || !C.requireCatchLevel(player, 27, "rabbits") || !player.getInventory().contains(H.core.ItemIdentifiers.FERRET)) return;
     const groups = [[[2323,3533],[2328,3524],[2329,3537],[2336,3525],[2337,3535],[2339,3530]],
       [[2308,3633],[2313,3628],[2314,3639],[2320,3627],[2322,3638],[2326,3632]],
       [[2325,3608],[2328,3612],[2329,3604],[2334,3605],[2334,3613],[2338,3608]]];

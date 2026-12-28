@@ -68,7 +68,11 @@ function fish({ player, npc, npcId }) {
     if (flakes) exchange(player, [[I.SPIRIT_FLAKES,1]], []);
     const doubled = Math.random() < (flakes ? 0.5 : 0) + (blessing + 1) * 0.02;
     const amount = doubled ? 2 : 1;
-    if (!exchange(player, [], [[fish, amount]]) && fish === I.GOLDEN_TENCH) require("./Context.Hunter").drop(player, [[fish, amount]], player.getLocation());
+    // A league fragment or set may take the fish (Greedy Gatherer, Personal Banker); never the tench.
+    const gather = { player, itemId: fish, amount, stored: 0, skill: H.core.Skill.FISHING, xp: def.fishingXp };
+    if (fish !== I.GOLDEN_TENCH) H.api.emitCustomEvent("league:minigame-gather", gather);
+    if (gather.stored < amount && !exchange(player, [], [[fish, amount]]) && fish === I.GOLDEN_TENCH) require("./Context.Hunter").drop(player, [[fish, amount]], player.getLocation());
+    if (fish === I.GOLDEN_TENCH) H.api.emitCustomEvent("collection-log:obtain", { player, itemId: fish, amount });
     const denominator = Math.max(1, 100 - (combined - 40) * 25 / 59);
     if (Math.random() < 1.5 / denominator) {
       // Content may raise the pearls ("minigame:points" { player, minigame, points }).
@@ -107,7 +111,7 @@ function rollClues(player) {
       H.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: tier.toLowerCase() });
       continue;
     }
-    const id = I[`${require("./Context.Hunter").questComplete(player,"x_marks_the_spot") ? "SCROLL_BOX" : "CLUE_BOTTLE"}_${tier}_`];
+    const id = require("./Context.Hunter").clueItem(player, I[`CLUE_BOTTLE_${tier}_`]);
     if (!exchange(player,[],[[id,1]])) require("./Context.Hunter").drop(player,[[id,1]],player.getLocation());
   }
 }

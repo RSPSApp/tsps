@@ -42,9 +42,12 @@ condition is answered by the same introduction check as the forge.
 **Pickaxe barrels** (`camdozaal/Barrels.Camdozaal.js`): the five cache barrels
 (`camdozaal_pickaxe_barrel`, Take-pickaxe) give a bronze pickaxe with the reach
 animation (832) and an item box, "You take a pickaxe from the barrel.", as captured;
-with any pickaxe Mining knows in the inventory (the Wiki's condition) they answer
-"You already have a pickaxe. Best leave these ones here in case someone else needs
-one." They never run out. The full-inventory wording is not captured.
+they never run out. Both refusals are text boxes with the words of the Wiki's
+[Transcript:Barrel (Ruins of Camdozaal)](https://oldschool.runescape.wiki/w/Transcript:Barrel_(Ruins_of_Camdozaal)?oldid=14365397).
+A full inventory is asked about first, with or without a pickaxe: "You need one free
+inventory space to take a pickaxe." With any pickaxe Mining knows in the inventory
+(the Wiki's condition): "You already have a pickaxe. Best leave these ones here in
+case someone else needs one."
 
 **Preparation Tables** (`camdozaal/Fish.Camdozaal.js`), the two at 2935,5774 and
 2935,5769 (Wiki: Preparation Table, Guppy): Prepare-fish, or a raw fish on a table,

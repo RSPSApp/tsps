@@ -3,10 +3,11 @@
  * - every few attacks a special instead of an auto: the knockback, the corrosive spit or the
  *   whirlwinds (a player at 40 kg worn or more gets the knockback less often - the gryphon
  *   "prioritises" the others, Wiki);
- * - knockback: a player under 40 kg worn is thrown back for up to 30; one at 40 kg or more
- *   stops it, the gryphon left stunned for 2 ticks - hitting it in that window counters the
- *   attack - the gryphon is knocked back a tile and their next attack comes free of attack delay -
- *   and if they don't they are thrown back anyway ("regains its focus");
+ * - knockback (npcs/gryphons/Knockback.Gryphons.js): a player under 40 kg worn is thrown back at
+ *   once, for up to 30 on the next tick; one at 40 kg or more stops it, the gryphon left stunned for
+ *   2 ticks - clicking it in that window counters the attack - the gryphon is knocked back a tile
+ *   and their next attack comes free of attack delay - and if they don't they are thrown back
+ *   anyway ("regains its focus");
  * - corrosive spit at the player's tile: still standing there, their armour corrodes - 6 hits
  *   of one value from 3 to 12, 5 ticks apart (less the more ranged defence they wear, the Wiki's
  *   captures), ended by taking everything off; with nothing on it's just the one hit;
@@ -16,6 +17,14 @@
  * Combat.ShellbaneGryphon.js chooses each attack; this runs the specials.
  */
 const Common = require("./Common.ShellbaneGryphon");
+const Achievements = require("./CombatAchievements.ShellbaneGryphon");
+const Knockback = require("../../npcs/gryphons/Knockback.Gryphons");
+
+/**
+ * The world's tick. The gryphon attacks in its own turn and the fight ticks in the player's, later
+ * in the same tick, so `tickCount` would run the stun a tick short.
+ */
+const cycle = () => Common.core.World.getProcessCycle();
 
 class Fight {
   constructor(cave, boss, random = Math.random) {
@@ -25,7 +34,6 @@ class Fight {
     this.tickCount = 0;
     this.attacks = 0;
     this.warnedNoShield = false;
-    this.knockback = null;
     this.stun = null;
     this.spit = null;
     this.corrosion = null;
@@ -33,10 +41,16 @@ class Fight {
     this.whirling = null;
     this.stopped = false;
     this.freeAttack = null;
+    this.challenges = new Achievements.Challenges();
   }
 
   player() {
     return this.cave.players()[0] ?? null;
+  }
+
+  /** A special's typeless damage. */
+  hurt(player, amount) {
+    if (Common.hurtPlayer(player, amount) > 0) this.challenges.hurt = true;
   }
 
   // --- Choosing
@@ -64,36 +78,46 @@ class Fight {
   // --- Knockback
 
   startKnockback(player) {
-    this.knockback = { lands: this.tickCount + Common.data.knockback.warnTicks };
-    this.boss.performAnimation(new Common.core.Animation(Common.ids.seqs.melee));
-  }
-
-  tickKnockback(player) {
-    if (!this.knockback || this.tickCount < this.knockback.lands) return;
-    this.knockback = null;
     const { knockback } = Common.data;
-    if (Common.wornWeight(player) >= knockback.weight) {
-      player.sendMessage(Common.message("heavyEquipment"));
-      this.boss.getCombat?.().extendAttackDelay?.(knockback.stunTicks);
-      // The stun is the window to counter-attack in (Wiki): hit it and the knockback is beaten.
-      this.stun = { until: this.tickCount + knockback.stunTicks, countered: false };
+    this.boss.performAnimation(new Common.core.Animation(Common.ids.seqs.melee));
+    if (Common.wornWeight(player) < knockback.weight) {
+      this.throwPlayer(player);
       return;
     }
-    Common.hurtPlayer(player, Common.randomInt(0, knockback.max));
-    this.pushAway(player, knockback.push);
+    Knockback.showStun(Common.core, this.boss, player);
+    this.boss.getCombat?.().extendAttackDelay?.(knockback.stunTicks);
+    // The stun is the window to counter-attack in (Wiki): click it and the knockback is beaten.
+    this.stun = { until: cycle() + knockback.stunTicks, countered: false };
+  }
+
+  /** Thrown on the attack's own tick, hurt on the next (recorded). */
+  throwPlayer(player, message) {
+    const { knockback } = Common.data;
+    const base = this.boss.getLocation();
+    // Thrown from the tile half its size north-east of its own, not from its exact middle (recorded).
+    const half = Math.floor(Math.max(1, this.boss.getSize?.() ?? 1) / 2);
+    Knockback.throwBack(Common.core, player, {
+      centre: [base.getX() + half, base.getY() + half],
+      allowed: (tile) => this.cave.contains(tile),
+      cycles: knockback.cycles,
+      message,
+    });
+    Common.later(1, () => {
+      if (!this.stopped && this.player() === player) this.hurt(player, Common.randomInt(...knockback.damage));
+    });
   }
 
   /**
-   * The player attacked the gryphon while it was stunned: the knockback is countered, the gryphon
-   * knocked back one tile, and the player's next attack comes free of attack delay
-   * (Wiki: Shellbane_gryphon/Strategies).
+   * The player clicked the stunned gryphon: the knockback is countered, the gryphon knocked back
+   * one tile, and the player's next attack comes free of attack delay (Wiki:
+   * Shellbane_gryphon/Strategies). A swing they were already making doesn't count (recorded).
    */
   counterKnockback(player) {
-    if (!this.stun || this.stun.countered) return false;
+    if (!this.stun || this.stun.countered || cycle() > this.stun.until) return false;
     if (player !== this.player()) return false;
     this.stun.countered = true;
     this.freeAttack = player;
-    this.shoveBoss(player);
+    Knockback.shove(Common.core, this.boss, player, (tile) => this.cave.contains(tile));
     return true;
   }
 
@@ -108,55 +132,16 @@ class Fight {
     return true;
   }
 
-  /** One tile straight away from the player, if its whole footprint has room on the cave floor. */
-  shoveBoss(player) {
-    const base = this.boss.getLocation();
-    const size = Math.max(1, this.boss.getSize?.() ?? 1);
-    const at = player.getLocation();
-    // Away from the side (or corner) of the footprint the player stands beyond.
-    const away = (own, from) => (own < from ? 1 : own > from + size - 1 ? -1 : 0);
-    const dx = away(at.getX(), base.getX());
-    const dy = away(at.getY(), base.getY());
-    if (!dx && !dy) return false;
-    const to = base.transform(dx, dy);
-    for (let x = 0; x < size; x++) {
-      for (let y = 0; y < size; y++) {
-        const tile = to.transform(x, y);
-        if (!this.cave.contains(tile) || !walkable(tile)) return false;
-      }
-    }
-    this.boss.moveTo(to);
-    return true;
-  }
-
   /** Not countered in time: thrown back anyway, whatever the player weighs (Wiki). */
   tickStun(player) {
     const stun = this.stun;
-    if (!stun || this.tickCount <= stun.until) return;
+    if (!stun || cycle() <= stun.until) return;
     this.stun = null;
     if (stun.countered) return;
-    player.sendMessage(Common.message("regains"));
-    Common.hurtPlayer(player, Common.randomInt(0, Common.data.knockback.max));
-    this.pushAway(player, Common.data.knockback.push);
-  }
-
-  /** Straight away from the gryphon, stopping at anything in the way; the player can fight on at once. */
-  pushAway(player, tiles) {
-    const base = this.boss.getLocation();
-    const half = (Math.max(1, this.boss.getSize?.() ?? 1) - 1) / 2;
-    const at = player.getLocation();
-    let dx = Math.sign(at.getX() - (base.getX() + half));
-    let dy = Math.sign(at.getY() - (base.getY() + half));
-    if (!dx && !dy) dx = -1;
-    let to = at;
-    for (let i = 0; i < tiles; i++) {
-      const next = to.transform(dx, dy);
-      if (!this.cave.contains(next) || !walkable(next)) break;
-      to = next;
-    }
-    if (to === at) return;
-    player.moveTo(to);
-    player.getCombat?.().attack?.(this.boss);
+    // This is its next attack: the one after comes a full attack delay later (recorded).
+    this.boss.performAnimation(new Common.core.Animation(Common.ids.seqs.melee));
+    this.boss.getCombat?.().extendAttackDelay?.(Common.data.combat.attackSpeed);
+    this.throwPlayer(player, Common.message("regains"));
   }
 
   // --- Corrosive spit
@@ -187,7 +172,7 @@ class Fight {
     Common.tileGraphic(player, tile, Common.ids.spotanims.spitSplash);
     if (Common.chebyshev(player.getLocation(), tile) !== 0) return;
     if (!wearsAnything(player)) {
-      Common.hurtPlayer(player, this.corrosionHit(player));
+      this.hurt(player, this.corrosionHit(player));
       return;
     }
     const { spit } = Common.data;
@@ -205,10 +190,11 @@ class Fight {
     if (!corrosion) return;
     if (!wearsAnything(player)) {
       this.endCorrosion();
+      this.challenges.cleaned = true;
       return;
     }
     if (this.tickCount < corrosion.next) return;
-    Common.hurtPlayer(player, corrosion.damage);
+    this.hurt(player, corrosion.damage);
     corrosion.left -= 1;
     corrosion.next = this.tickCount + corrosion.every;
     setCorrosionVarp(player, corrosion.left);
@@ -276,7 +262,7 @@ class Fight {
       const under = this.whirlwindAt(player.getLocation());
       if (under) {
         const [min, max] = whirlwind.perTick[under.strength - 1];
-        Common.hurtPlayer(player, Common.randomInt(min, max));
+        this.hurt(player, Common.randomInt(min, max));
       }
     }
     if (whirling.burstAt !== null && this.tickCount >= whirling.burstAt) this.burst(player);
@@ -292,7 +278,7 @@ class Fight {
       const [min, max] = whirlwind.burst[w.strength - 1];
       hit = Math.max(hit, Common.randomInt(min, max));
     }
-    if (hit > 0) Common.hurtPlayer(player, hit);
+    if (hit > 0) this.hurt(player, hit);
     this.clearWhirlwinds();
   }
 
@@ -317,7 +303,7 @@ class Fight {
     // Immune to poison and venom (Wiki).
     if ((this.boss.getPoisonDamage?.() ?? 0) > 0) this.boss.setPoisonDamage(0);
     this.boss.setVenomed?.(false);
-    this.tickKnockback(player);
+    this.challenges.weigh(player);
     this.tickStun(player);
     this.tickSpit(player);
     this.tickCorrosion(player);
@@ -327,19 +313,11 @@ class Fight {
   stop() {
     this.stopped = true;
     this.freeAttack = null;
-    this.knockback = null;
     this.stun = null;
     this.spit = null;
     this.endCorrosion();
     this.clearWhirlwinds();
   }
-}
-
-/** Nothing in the way on the map (walls, rocks and the like). */
-function walkable(tile) {
-  const { RegionManager } = Common.core;
-  if (!RegionManager?.getClipping) return true;
-  return (RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), null) & RegionManager.BLOCKED_MASK) === 0;
 }
 
 function setCorrosionVarp(player, value) {

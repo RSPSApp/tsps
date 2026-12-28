@@ -346,7 +346,7 @@ test("Brawler's Resolve: melee speed halved, +50% accuracy and defences, double 
     assert.equal(emit("combat:consume-charge", { player, itemId: 1, skip: false }).skip, false, `${player.getUsername()} spends the charge`);
   }
 
-  for (const kind of ["poison", "venom", "dragonfire"]) {
+  for (const kind of ["poison", "venom", "dragonfire", "disease", "icy-breath", "bleed", "corruption"]) {
     assert.equal(emit("combat:status-apply", { target: who.relic, kind, allow: true }).allow, false, `immune to ${kind}`);
     for (const player of others(who)) assert.equal(emit("combat:status-apply", { target: player, kind, allow: true }).allow, true);
   }
@@ -478,7 +478,7 @@ test("Specialist: specials cost a fifth with double accuracy, a miss refunds 10%
   const dealt = (player, special, accurate) => {
     player.setSpecialPercentage(50);
     player.setSpecialActivated(special);
-    hooks.onPlayerDealtDamage({ player, target: who.main, hit: fakeHit({ isAccurate: () => accurate, getFailedAccuracyChecks: () => (accurate ? 0 : 1) }) });
+    hooks.onPlayerDealtDamage({ player, target: who.main, hit: fakeHit({ isAccurate: () => accurate, getFailedAccuracyChecks: () => (accurate ? 0 : 1), isSpecialAttack: () => special }) });
     player.setSpecialActivated(false);
     return player.getSpecialPercentage();
   };

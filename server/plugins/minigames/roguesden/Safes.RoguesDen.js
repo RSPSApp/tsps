@@ -56,7 +56,11 @@ function mazeSafeResult(player, object) {
   if (!run || run.exit || player.isLoggingOut?.()) return;
   const sender = player.getPacketSender();
   sender.sendSoundEffect(SAFE.sound, 1, 0);
-  const over = Common.randomInt(0, Common.DATA.mazeSafe.rollMax) > Common.level(player, "THIEVING");
+  // Content may make the crack likelier ("minigame:chance", a league fragment): `multiplier` times.
+  const find = { player, minigame: "rogues-den", kind: "maze-safe", multiplier: 1 };
+  Common.core().PluginManager.emitCustomEvent("minigame:chance", find);
+  const succeeds = Math.floor((Common.level(player, "THIEVING") + 1) * find.multiplier) - 1;
+  const over = Common.randomInt(0, Common.DATA.mazeSafe.rollMax) > succeeds;
   if (over && Math.random() < 0.5) {
     const at = player.getLocation();
     const spikes = Common.showBriefly(null, Common.ids.floorSpikes, at, 10, 0, SAFE.shownTicks);
@@ -170,7 +174,9 @@ function lobbyAttempt(attempt, tries) {
   // Content may make the safe likelier to open ("minigame:chance").
   const find = { player, minigame: "rogues-den", kind: "lobby-safe", multiplier: 1 };
   Common.core().PluginManager.emitCustomEvent("minigame:chance", find);
-  if (Math.random() < lobbyChance(player) * find.multiplier) {
+  const picked = { player, success: Math.random() < lobbyChance(player) * find.multiplier };
+  Common.core().PluginManager.emitCustomEvent("thieving:roll", picked);
+  if (picked.success) {
     attempts.delete(player);
     if (!lootLobbySafe(player)) return;
     player.getSkillManager().addExperience(Common.core().Skill.THIEVING, Common.DATA.lobbySafe.xp);

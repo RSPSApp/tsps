@@ -16,7 +16,7 @@
  * A logout mid-scene ends it: the player is put back on the scene's exit tile and the quest
  * keeps whichever stage the scene had reached (its `action`s are the checkpoints).
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks, standsIn } = require("../QuestScenes");
 const SCENES = require("./data/scenes.json").scenes;
 
 module.exports = function createValeTotemsScenes(api) {
@@ -168,6 +168,7 @@ module.exports = function createValeTotemsScenes(api) {
     const { player } = scene;
     for (const key of [...scene.actors.keys()]) removeActor(scene, key);
     const area = scene.area;
+    const inside = !area || standsIn(area, player);
     scene.area = null;
     if (area) {
       scene.leaving = true;
@@ -176,7 +177,8 @@ module.exports = function createValeTotemsScenes(api) {
       scene.leaving = false;
     }
     const exitTile = scene.exitTile ?? scene.definition.segments.flat().find((event) => event.exit)?.exit;
-    if (exitTile && (area || logout)) {
+    // A death's respawn has already put them somewhere else, which stays.
+    if (exitTile && inside && (area || logout)) {
       const at = new Location(exitTile.player[0], exitTile.player[1], 0);
       if (logout) player.setLocation?.(at);
       else player.moveTo(at);
@@ -287,11 +289,19 @@ module.exports = function createValeTotemsScenes(api) {
     player.getEquipment().refreshItems();
   }
 
-  /** Ends a running scene now (a logout before its area does it). */
+  /** Ends a running scene now (a logout before its area does it, a server stop). */
   function end(player, logout) {
     const scene = playing.get(player);
-    if (scene) finish(scene, logout);
+    if (!scene) return;
+    finish(scene, logout);
+    if (!logout) Quest.closeFade(player);
   }
+
+  /**
+   * The scenes move on from their own lines or timers: a click that closed the chat while the scene
+   * holds the player would leave the player held in it (the break scene waits on its two lines).
+   */
+  holdSceneClicks(api, active);
 
   return { active, play, end };
 };

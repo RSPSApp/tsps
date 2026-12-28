@@ -190,7 +190,10 @@ function open(player, object) {
 
 /** The Chaos Druid Tower's trap: it goes off when the disarm roll fails. */
 function springTrap(player, door, level) {
-  if (!door.trap || random() * 256 < rollAt(level, door.trap.disarm)) return;
+  if (!door.trap) return;
+  const disarmed = { player, success: random() * 256 < rollAt(level, door.trap.disarm) };
+  api.emitCustomEvent("thieving:roll", disarmed);
+  if (disarmed.success) return;
   const skills = player.getSkillManager();
   const damage = Math.floor(skills.getMaxLevel(core.Skill.HITPOINTS) * door.trap.damage);
   player.sendMessage(MESSAGE.TRAP);
@@ -232,7 +235,9 @@ function resolvePick(player, door, through) {
   }
   springTrap(player, door, level);
   const lockpick = player.getInventory().contains(core.ItemIdentifiers[LOCKPICK_ITEM]);
-  if (random() >= successChance(door, level, lockpick)) {
+  const picked = { player, success: random() < successChance(door, level, lockpick) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (!picked.success) {
     player.sendMessage(MESSAGE.FAIL);
     if (door.failXp) player.getSkillManager().addExperiences(core.Skill.THIEVING, door.failXp);
     return;

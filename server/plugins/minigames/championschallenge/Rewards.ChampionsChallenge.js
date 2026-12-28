@@ -156,6 +156,8 @@ function gateScrollDrops({ player, drops }) {
     const eligible = (Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0) >= REQUIRED_QUEST_POINTS;
     if (eligible && !Common.hasDefeated(player, champion)) {
       player.sendMessage(SCROLL_DROPPED);
+      // Live opens a champion scroll's collection log popup on the line's tick (7 of 7 recordings).
+      if (drops[index] && typeof drops[index] === "object") drops[index].popupLater = false;
       continue;
     }
     drops.splice(index, 1);

@@ -22,6 +22,7 @@
  *   so the prayer they read includes that tick's clicks, as on live.
  */
 const Common = require("./Common.MadAngel");
+const Achievements = require("./CombatAchievements.MadAngel");
 
 const SLOT_SPECIAL = 2;
 /** Each bounce's graphic takes the next slot on the angel, from 11 up (as captured: 11 to 15). */
@@ -104,6 +105,9 @@ class Fight {
     this.dying = false;
     this.stopped = false;
     this.hudShown = false;
+    /** The player's attack being made: the dodge's reward it carries, and whether a roll of it used that. */
+    this.swing = null;
+    this.challenges = new Achievements.Challenges();
   }
 
   get core() {
@@ -230,6 +234,7 @@ class Fight {
     // must run on that scripted damage, not on the zero placeholder.
     hit.deferIncomingDamageUntilImpact();
     blows.set(hit, kind);
+    Achievements.markAvoidable(hit);
     CombatFactory.addPendingHit(hit);
   }
 
@@ -250,13 +255,20 @@ class Fight {
       const shielded = this.protectingFrom(PROTECT_FROM_MAGIC);
       if (shielded && !this.magicPrayerBefore) {
         damage = 0;
-        this.player.setAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE, "max");
+        this.reward("max");
       } else {
+        this.challenges.unrewarded("max");
         const roll = randomInt(Math.ceil(maxHit / 2), maxHit);
         damage = shielded ? Math.floor(roll * protectedFactor) : roll;
       }
     }
     hit.setTotalDamage(damage);
+  }
+
+  /** A dodge's reward: the player's next attack on it is "accurate" or a "max" hit. */
+  reward(buff) {
+    this.player.setAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE, buff);
+    this.challenges.rewarded(buff);
   }
 
   // ------------------------------------------------------------------ the attack slot
@@ -317,11 +329,14 @@ class Fight {
     this.npc.performAnimation(new Animation(melee.anim));
     target.getPacketSender?.()?.sendSoundEffect(melee.sound, 1, 0);
     const hit = new PendingHit(this.npc, target, meleeStyle(), melee.hitDelay);
-    // Protect from Melee doesn't block it: it lowers the max hit from 31 to 5 (Wiki).
-    if (PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MELEE)) {
-      for (const damage of hit.getHits()) damage.setDamage(Math.floor((damage.getDamage() * melee.protectedMaxHit) / melee.maxHit));
-      hit.setTotalDamage(hit.getHits().reduce((sum, damage) => sum + damage.getDamage(), 0));
-    }
+    // Protect from Melee doesn't block it: it lowers the max hit from 31 to 5 (Wiki). The engine reads the prayer
+    // after this tick's clicks (CombatFactory.applyProtectionPrayer) and marks the hit in the same step.
+    hit.setProtectionShare(melee.protectedMaxHit / melee.maxHit);
+    const mark = hit.markImpactProtectionApplied.bind(hit);
+    hit.markImpactProtectionApplied = () => {
+      if (!PrayerHandler.isProtecting(target, hit.getProtectionType())) Achievements.markAvoidable(hit);
+      mark();
+    };
     return [hit];
   }
 
@@ -370,6 +385,7 @@ class Fight {
       cleaves: this.enraged ? sweep.enragedCleaves : sweep.cleaves,
       interval: this.enraged ? sweep.enragedCleaveTicks : sweep.cleaveTicks,
     };
+    this.challenges.specialStarts("sweep", this.enraged);
     this.at(this.special.interval, () => this.cleave());
   }
 
@@ -408,8 +424,11 @@ class Fight {
     const [px, py] = this.session.worldTile(at);
     if (at.getZ() === 0 && tiles.some(([x, y]) => x === px && y === py)) {
       this.blow("sweep");
+      this.challenges.unrewarded("accurate");
     } else if (this.besideNotBehind(special.front, special.side, at)) {
-      this.player.setAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE, "accurate");
+      this.reward("accurate");
+    } else {
+      this.challenges.unrewarded("accurate");
     }
 
     // It turns to the player with each cleave but the last, as captured.
@@ -441,6 +460,7 @@ class Fight {
     this.npc.performAnimation(new Animation(blast.anim));
     this.npc.performGraphicInSlot(SLOT_SPECIAL, new Graphic(blast.spotanim));
     this.special = { kind: "blast", blocksAttacks: false, throws: 0 };
+    this.challenges.specialStarts("blast", this.enraged);
     const target = this.throwBall();
     // As captured, the first throw turns it to the ball's tile until its next turn.
     this.npc.setFlag(KEEP_FACING_FLAG, true);
@@ -489,6 +509,7 @@ class Fight {
     const blast = this.data.blast;
     const sender = this.player.getPacketSender();
     if (this.player.getLocation().equals(target)) {
+      this.challenges.bounced(blast.throws);
       // Back up to the angel, whose graphic plays as it arrives.
       const slot = BOUNCE_SLOTS[this.bounces++ % BOUNCE_SLOTS.length];
       this.npc.performGraphicInSlot(slot, new Graphic(blast.bounceSpotanim, 30));
@@ -506,6 +527,7 @@ class Fight {
       return;
     }
     // Missed: the ball blows up over the whole floor, outwards from where it fell.
+    this.challenges.ballMissed();
     const [tx, ty] = this.session.worldTile(target);
     for (const [y, minX, maxX] of this.data.arena.rows) {
       for (let x = minX; x <= maxX; x++) {
@@ -528,6 +550,7 @@ class Fight {
     this.npc.performGraphicInSlot(SLOT_SPECIAL, new Graphic(this.enraged ? smite.enragedSpotanim : smite.spotanim));
     const strikes = this.enraged ? smite.enragedStrikeTicks : smite.strikeTicks;
     this.special = { kind: "smite", blocksAttacks: true, left: strikes.length };
+    this.challenges.specialStarts("smite", this.enraged);
     for (const ticks of strikes) {
       this.at(ticks, () => this.player.performGraphic(new Graphic(smite.impact)));
       this.at(ticks + 1, () => this.strike());
@@ -610,30 +633,59 @@ function combatClass() {
   };
 }
 
-/** Its swings roll past Protect from Melee (the fight scales them down instead). */
-function angelHitRoll(roll) {
-  if (roll.attacker?.__madAngel && roll.combatType === Common.core.CombatType.MELEE) roll.bypassProtectionPrayer = true;
-  const buff = roll.attacker?.isPlayer?.() && roll.target?.__madAngel ? roll.attacker.getAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE) : null;
-  if (!buff) return;
-  roll.forceAccurate = true;
-  if (buff === "max") roll.forceMaxHit = true;
+/** The fight a player is attacking the angel in, when it's their own. */
+function fightOf(attacker, target) {
+  const fight = target?.__madAngel?.fight;
+  return fight && attacker === fight.player ? fight : null;
 }
 
-/** A dodge's reward: the next hit lands for at least half the player's max hit; then it's spent. */
-function angelHitModify({ npc, hit }) {
-  if (!npc?.__madAngel) return;
-  const attacker = hit?.getAttacker?.();
-  const buff = attacker?.isPlayer?.() ? attacker.getAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE) : null;
-  if (!buff) return;
+/**
+ * The player's swing takes the reward with it: the attack made next after the dodge is the enhanced one, not
+ * whichever hit happens to land next (a swing made just before a cleave lands after it).
+ */
+function swingStarts({ attacker, target }) {
+  const fight = fightOf(attacker, target);
+  if (!fight) return;
+  fight.swing = { buff: attacker.getAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE) ?? null, used: false };
+  fight.challenges.attacked();
+}
+
+/** The swing's hits are rolled; one that rolled none (a utility special) leaves the reward for the next. */
+function swingEnds({ attacker, target }) {
+  const fight = fightOf(attacker, target);
+  const swing = fight?.swing;
+  if (!swing) return;
+  fight.swing = null;
+  if (!swing.used) return;
   attacker.setAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE, null);
-  if (buff !== "accurate") return;
-  const { DamageFormulas } = Common.core;
-  const max = DamageFormulas.sourceMaxHit(attacker, hit.getCombatType());
-  const floor = Math.floor(max / 2);
-  for (const damage of hit.getHits()) {
-    if (damage.getDamage() < floor) damage.setDamage(floor);
-  }
-  hit.setTotalDamage(hit.getHits().reduce((sum, damage) => sum + damage.getDamage(), 0));
+  fight.challenges.enhanced(swing.buff);
+}
+
+/**
+ * The reward's accuracy: every roll of the attack after a cleave; after a smite only the first, which is a max hit
+ * too (Wiki: "max hits are guaranteed on the first hitsplat").
+ */
+function rewardedRoll(roll) {
+  const swing = fightOf(roll.attacker, roll.target)?.swing;
+  if (!swing?.buff || (swing.buff === "max" && swing.used)) return;
+  swing.used = true;
+  roll.forceAccurate = true;
+  if (swing.buff === "max") roll.forceMaxHit = true;
+}
+
+/** Dragon claws and the like roll until one lands: with a reward the first does. */
+function rewardedClaws({ attacker, target, accuracyRolls }) {
+  const swing = fightOf(attacker, target)?.swing;
+  if (!swing?.buff) return;
+  swing.used = true;
+  accuracyRolls[0].forceAccurate = true;
+}
+
+/** After a cleave "damage rolls below 50% of their maximum hit will be raised to 50%" (Wiki): each hitsplat's own. */
+function rewardedDamage({ attacker, target, damage }) {
+  if (fightOf(attacker, target)?.swing?.buff !== "accurate") return;
+  const least = Math.floor(damage.getRolledMaximum() / 2);
+  if (damage.getDamage() < least) damage.setDamage(least);
 }
 
 /** One of its scripted blows lands on the player, after their clicks this tick. */
@@ -649,8 +701,11 @@ function attachFight(api) {
   for (const id of new Set([Common.data.npcs.fighting, Common.data.questNpcs?.fighting].filter(Number.isInteger))) {
     api.registerNpcCombatMethodProvider(id, combatClass());
   }
-  api.onCombatHitRoll(angelHitRoll);
-  api.onNpcHitModify(angelHitModify);
+  api.onCombatHitRoll(rewardedRoll);
+  api.onCombatHitDamage(rewardedDamage);
+  api.onCustomEvent("combat:first-successful-accuracy", rewardedClaws);
+  api.onCustomEvent("combat:attack-started", swingStarts);
+  api.onCustomEvent("combat:attack-finished", swingEnds);
   api.onPlayerHitModify(angelBlowLands);
 }
 

@@ -266,7 +266,7 @@ test('Common.give drops a reward under the player when the pack is full and stil
   const p = fakePlayer();
   p.inventory.getAddableAmount = () => 0;
   let dropped = null;
-  t.mock.method(core.ItemOnGroundManager, 'registers', (_player, item) => { dropped = item; });
+  t.mock.method(core.ItemOnGroundManager, 'registerLocation', (_player, item) => { dropped = item; });
   assert.equal(Common.give(p, 28663, 1), 1);
   assert.equal(dropped?.getId(), 28663);
   assert.ok(forestryEvents.some(([name, e]) => name === 'collection-log:obtain' && e.itemId === 28663), 'collection log either way');

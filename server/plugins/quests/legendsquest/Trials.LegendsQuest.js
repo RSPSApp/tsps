@@ -302,7 +302,7 @@ function register(api, common, kit) {
     if (common.isBusy(player)) return;
     if (!across(player, GATES.lock, object).north) return pullLever(player, object);
     common.anim(player, SEQ.PUSH);
-    common.later(player, 1, () => common.mesbox(player, TEXT.LOCK_OPEN));
+    common.after(player, 1, () => common.mesbox(player, TEXT.LOCK_OPEN));
   }
 
   function searchLockGate({ player, object }) {
@@ -458,7 +458,7 @@ function register(api, common, kit) {
     common.run(player, [
       { msg: TEXT.JUMP[0] },
       { msg: TEXT.JUMP[1] },
-      { move: to, from, speed: [37, 50], dir: north ? 0 : 1024, anim: SEQ.JUMP, delay: 30, ticks: 0 },
+      { move: to, from, speed: [37, 50], dir: north ? 2 : 1024, anim: SEQ.JUMP, delay: 30, ticks: 0 },
       { tele: [...to, PLANE], preserveForceMovement: true },
       { wait: 2 },
       { msg: TEXT.JUMP_LANDED },

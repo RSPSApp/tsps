@@ -108,7 +108,7 @@ test('Learning the Ropes keeps zero/one/two-slot and equipment conditions in its
 });
 
 test('Recipe for Disaster does not interpret the public Lumbridge Guide completion-routing prose', () => {
-  const request = event(player(), core.NpcIdentifiers.LUMBRIDGE_GUIDE, 'Lumbridge Guide', 'jY0t0N');
+  const request = event(player(), core.NpcIdentifiers.LUMBRIDGE_GUIDE, 'Lumbridge Guide', 'F-1PFC');
   assert.equal(hooks.find(hook => hook.quest === 'RecipeForDisaster').fn(request), null);
 });
 

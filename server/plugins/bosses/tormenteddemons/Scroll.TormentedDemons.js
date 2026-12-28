@@ -2,7 +2,7 @@
 
 /**
  * The Guthixian temple teleport (Wiki): a scroll the demons drop that teleports to the temple
- * entrance at the bottom of the Chasm of Tears, once While Guthix Sleeps is complete. The chasm
+ * entrance at the bottom of the Chasm of Tears, once While Guthix Sleeps is complete (or in Raging Echoes). The chasm
  * itself belongs to the quest (plugins/quests/wgs/Chasm.WhileGuthixSleeps.js), which takes the
  * player in on arrival ("wgs:enter-chasm").
  *
@@ -38,6 +38,13 @@ function questComplete(player) {
   return request.complete === true;
 }
 
+/** Raging Echoes reaches the temple without the quest (Wiki), the scroll included (its bug fix there). */
+function leagueFive(player) {
+  const request = { player, league: null };
+  Shared.api().emitCustomEvent("league:profile", request);
+  return request.league === 5;
+}
+
 /** The clicked slot, else wherever the scroll is now, as a "teleport-scroll:read" source. */
 function inventoryScroll(player, slot) {
   return {
@@ -55,7 +62,7 @@ function inventoryScroll(player, slot) {
 
 function readScroll({ player, slot, source = inventoryScroll(player, slot) }) {
   const { Location, TeleportHandler, Graphic } = Shared.core();
-  if (!questComplete(player)) {
+  if (!questComplete(player) && !leagueFive(player)) {
     player.sendMessage(LOCKED_MESSAGE);
     return;
   }

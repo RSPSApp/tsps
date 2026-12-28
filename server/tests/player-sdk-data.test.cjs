@@ -11,14 +11,19 @@ const { test } = require("node:test");
 const SERVER = path.join(__dirname, "..");
 const SDK = path.join(SERVER, "plugins", "player-sdk");
 const strip = (file) => fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-const contentRequires = (file) => (strip(file).match(/require\(\s*["'`]\.\.\/(?!\.\.\/src)[^"'`]+["'`]\s*\)/g) ?? []).length;
+// A content require: a relative require from the file that reaches another plugin under plugins/ (not the SDK's own files, not the game's src/).
+const contentRequires = (file) => [...strip(file).matchAll(/require\(\s*["'`](\.[^"'`]+)["'`]\s*\)/g)]
+  .filter(([, spec]) => {
+    const target = path.relative(path.join(SERVER, "plugins"), path.resolve(path.dirname(file), spec));
+    return !target.startsWith("..") && !target.startsWith(`player-sdk${path.sep}`) && target !== "player-sdk";
+  }).length;
 
 // Files that are sdk.data's runtime: the number of content requires each may hold. These only go down (goal: none).
 const CEILING = { "DataServer.PlayerSdk.js": 0, "DataBuckets.PlayerSdk.js": 0, "Data.PlayerSdk.js": 3 };
 
 test("sdk.data's runtime files load no content plugin (a ratchet: only down)", () => {
   for (const [name, ceiling] of Object.entries(CEILING)) {
-    const count = contentRequires(path.join(SDK, name));
+    const count = contentRequires(require("./helpers/sdk-files.cjs").find(name));
     assert.ok(count <= ceiling, `${name} has ${count} content requires, the ceiling is ${ceiling}: export the fact with scripts/player-sdk-data.cjs instead`);
   }
 });
@@ -29,10 +34,10 @@ test("the exporter's files are fresh: node scripts/player-sdk-data.cjs", { timeo
 });
 
 test("READ_SOURCES.static and .server stay empty; every data entry is in exactly one bucket and has a reason", () => {
-  const { READ_SOURCES, DATA_METHODS } = require("../plugins/player-sdk/Reads.PlayerSdk");
-  assert.deepEqual(READ_SOURCES.static, []);
+  const { READ_SOURCES, DATA_METHODS } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
+  assert.equal(READ_SOURCES.static, undefined, "the static source category is gone");
   assert.deepEqual(READ_SOURCES.server, []);
-  const { entriesOf } = require("../plugins/player-sdk/DataBuckets.PlayerSdk");
+  const { entriesOf } = require("../plugins/player-sdk/data/DataBuckets.PlayerSdk");
   const { REASONS } = require("../scripts/player-sdk-api.cjs");
   const seen = new Map();
   for (const [bucket, names] of Object.entries(entriesOf())) {
@@ -46,13 +51,13 @@ test("READ_SOURCES.static and .server stay empty; every data entry is in exactly
 });
 
 test("the server bucket's ceiling only goes down", () => {
-  const { entriesOf } = require("../plugins/player-sdk/DataBuckets.PlayerSdk");
+  const { entriesOf } = require("../plugins/player-sdk/data/DataBuckets.PlayerSdk");
   const CEILING_SERVER = 31;
   assert.ok(entriesOf().server.length <= CEILING_SERVER, `sdk.data.server has ${entriesOf().server.length} entries (ceiling ${CEILING_SERVER}): move it to cache or db, do not add`);
 });
 
 test("the exported facts answer from JSON, with no content plugin loaded", () => {
-  const { DataServer } = require("../plugins/player-sdk/DataServer.PlayerSdk");
+  const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
   assert.ok(DataServer.wildernessHotspots().length > 0);
   assert.ok(DataServer.salvageSites().length > 0);
   assert.ok(DataServer.catalogObjectIds({ catalog: "tree", tier: "oak" }).length > 0);

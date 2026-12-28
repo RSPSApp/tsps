@@ -41,6 +41,37 @@ test('sendInterfaceRemoval keeps its `this` contract when nothing is open', () =
   assert.equal(PacketSender.prototype.sendInterfaceRemoval.call(tracked), tracked);
 });
 
+test('a method that returns the sender returns it with the connection gone too, so a chained call still runs', () => {
+  // Pouring water on Demon Slayer's drain used to stop at its second sound, with the bucket emptied and the key not washed down.
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { Location } = require('../dist/game/model/Location');
+  const { Skill } = require('../dist/game/model/Skill');
+  let sent = 0;
+  const session = new PlayerSession({ kind: 'test', isOpen: () => false, send: () => { sent++; return true; }, close() {} });
+  const player = new Player(session);
+  session.setPlayer(player);
+  assert.equal(session.sendClientPacket(Buffer.from([0])), false, 'no connection');
+  const at = new Location(3222, 3218, 0);
+  const item = { getId: () => 1, getPosition: () => at, getItem: () => ({ getId: () => 995, getAmount: () => 5 }), getOwner: () => null };
+  const out = player.getPacketSender();
+  for (const [method, ...args] of [
+    ['sendSoundEffect', 2582, 1, 0, 1],
+    ['sendSound', 2582, 1, 0],
+    ['sendSpecialMessage', 'name', 16, 'text'],
+    ['sendRunEnergy'],
+    ['sendRunStatus'],
+    ['sendInteractionOption', 'Attack', 2, true],
+    ['sendInteractionOption', null, 2, true],
+    ['sendProjectile', at, new Location(3225, 3218, 0), 0, 60, 100, 40, 30, null, 20],
+    ['createGroundItem', item],
+    ['alterGroundItem', item],
+    ['deleteGroundItem', item],
+    ['sendSkill', Skill.ATTACK],
+  ]) assert.equal(out[method](...args), out, method);
+  assert.equal(sent, 0);
+});
+
 test('sendSystemUpdate emits the SYSTEM_UPDATE packet (opcode 220, big-endian seconds)', () => {
   // The legacy implementation wrote opcode 114 (WIDGET_SET_ANIMATION) with a
   // little-endian short, which the web client misparsed and stalled the batch.
@@ -131,6 +162,7 @@ test("a dialogue box opened again resends its texts: the client turns 'Click her
     chatboxGroupId: -1,
     chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
+    closedSubInterfaceTargets: new Set(),
     rememberSubInterface: PacketSender.prototype.rememberSubInterface,
     emitInterfaceClosed() {},
     setChatboxUnclamped() {},
@@ -159,6 +191,7 @@ test('chatbox replacement, explicit close and interface removal notify their pre
     chatboxGroupId: -1,
     chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
+    closedSubInterfaceTargets: new Set(),
     inventoryOwners: new Map(),
     player: {
       getSession: () => ({ sendClientPacket: () => true }),
@@ -488,4 +521,19 @@ test('NPC.teleportInView keeps a real NPC in view without the jump flag, for the
   assert.equal(npc.isTeleportingWithoutJump(), false);
   npc.telejump(new Location(3748, 5669, 0));
   assert.equal(npc.isTeleportingWithoutJump(), false, 'a telejump keeps the jump flag');
+});
+
+test('sendPrivateMessage puts the sender chat icons before the display name', () => {
+  const { Misc } = require('../dist/util/Misc');
+  const frames = [];
+  const sender = Object.assign(Object.create(PacketSender.prototype), {
+    player: { getSession: () => ({ sendClientPacket: frame => frames.push(frame) }) },
+  });
+  const packed = Misc.textPack('hello');
+  sender.sendPrivateMessage({
+    getDisplayName: () => 'Alice',
+    getChatIcons: () => [2],
+    getIndex: () => 4,
+  }, packed, packed.length);
+  assert.match(frames[0].toString('latin1'), /\x03<img=2>Alice\0/, 'incoming line names the sender with their chat icons');
 });

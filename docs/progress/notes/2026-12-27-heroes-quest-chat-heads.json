@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Heroes' Quest",
+  "note": "2026-12-27, branch fix/heroes-quest-rsprox-parity: 43 lines carry the recorded chat animation, on the quest's page alone, by whom the player is talking to and who speaks, until the quest is done (https://rsprox.com/recordings/2f8369d7d3394c2cbb5e382fb2dc115c/?from=152&to=182, https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=223&to=760, https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=567&to=1923). The other lines keep the default. Verified by server/tests/heroes-quest-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ChatHeads.HeroesQuest.js"
+  ]
+}

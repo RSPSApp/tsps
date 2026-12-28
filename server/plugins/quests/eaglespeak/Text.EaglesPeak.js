@@ -62,8 +62,8 @@ module.exports = Object.freeze({
   DOOR_LOCKED: "The door seems to be locked in place. There is an engraving of an eagle on the door. Three of the feathers illustrated in the engraving seem to be cut deeper than the others. It looks like they may once have contained some sort of decoration.",
   DOOR_METAL_FEATHER: "Unfortunately this metal feather doesn't seem to match any of the indentations in the engraving.",
   DOOR_EAGLE_FEATHER: "There doesn't seem to be any way of attaching this feather to the engraving. The indentations look like they probably contained some sort of decoration rather than real feathers, although there is no sign of their whereabouts now.",
-  /** Live: "...indentations in the engraving." (t1194, t1936); the Wiki's "engravings" is kept. */
-  DOOR_FEATHER: "You insert the metallic feather into one of the feather-shaped indentations in the engravings.",
+  /** As recorded (rsprox.com d9ad5cd6 t7467); the Wiki has "engravings". */
+  DOOR_FEATHER: "You insert the metallic feather into one of the feather-shaped indentations in the engraving.",
   DOOR_LAST_FEATHER: "As you insert the metallic feather into the final indentation you hear a low grinding as if stone blocks were moving against one another.",
   DOOR_COMPLETE: "The engraving is already complete. There is nowhere left to put this feather.",
 

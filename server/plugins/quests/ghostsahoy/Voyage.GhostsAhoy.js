@@ -15,6 +15,8 @@
  * Talk-to's "Okay, here's 25 ectotokens. Let's go." sails the same way.
  */
 
+const { onTheWay } = require("../../world/Landing");
+
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
 const FADE_CAPTION = (174 << 16) | 4;
@@ -38,7 +40,7 @@ let core;
 let api;
 let ids;
 
-/** Players on a voyage, and where the boat lands them. */
+/** Players on a voyage -> what lands them at its other end. */
 const sailing = new Map();
 
 function atDragontooth(player) {
@@ -73,7 +75,13 @@ function sail(player) {
     player.getInventory().deleteNumber(ids.ECTO_TOKEN, cost);
   }
   const landing = home ? PORT_PHASMATYS_LANDING : DRAGONTOOTH_LANDING;
-  sailing.set(player, landing);
+  const aboard = onTheWay(player);
+  const land = () => {
+    if (!aboard()) return;
+    player.moveTo(new core.Location(...landing));
+    if (!home) api.emitCustomEvent("diary:task", { player, diary: "morytania", task: "travel-to-dragontooth-isle" });
+  };
+  sailing.set(player, land);
   const movement = player.getMovementQueue();
   movement.reset().setBlockMovement(true);
   fade(player, FADE_OUT, home ? RETURN : OUTBOUND);
@@ -85,10 +93,7 @@ function sail(player) {
       task.stop();
       return;
     }
-    if (ticks === MOVE_TICKS) {
-      player.moveTo(new core.Location(...landing));
-      if (!home) api.emitCustomEvent("diary:task", { player, diary: "morytania", task: "travel-to-dragontooth-isle" });
-    }
+    if (ticks === MOVE_TICKS && sailing.has(player)) land();
     if (ticks === FADE_IN_TICKS) {
       movement.setBlockMovement(false);
       fade(player, FADE_IN, "");
@@ -108,20 +113,25 @@ function sail(player) {
   return true;
 }
 
-/** A logout mid-voyage lands the player where the boat was going. */
+/** A logout mid-voyage lands the player where the boat was going; a player the boat no longer carries stays put. */
 function leave({ player }) {
-  const landing = sailing.get(player);
-  if (!landing) return;
+  const arrive = sailing.get(player);
+  if (!arrive) return;
   sailing.delete(player);
   player.getMovementQueue().setBlockMovement(false);
-  const at = player.getLocation();
-  if (at.getX() !== landing[0] || at.getY() !== landing[1]) player.setLocation(new core.Location(...landing));
+  arrive();
+}
+
+/** A server stop saves everyone without a logout. */
+function landEveryone() {
+  for (const player of [...sailing.keys()]) leave({ player });
 }
 
 function attach(registry, shared) {
   api = registry;
   core = registry.core;
   ({ ids } = shared);
+  registry.onServerShutdown(landEveryone);
 }
 
 module.exports = { attach, sail, canAfford, fare, CHAROS_FARE, atDragontooth, leave, OUTBOUND, RETURN, FARE, DRAGONTOOTH_LANDING, PORT_PHASMATYS_LANDING };

@@ -240,6 +240,47 @@ test("Ava's device offers only the unlocked devices, then asks how many", () => 
   assert.equal(lastList(log).picked, 46);
 });
 
+test("each Ava's assembler takes one Vorkath's head with the coins, and nothing without the coins or the room", () => {
+  const PRICE = core.CacheDefinitions.getEnumValues(768).get(46);
+  const setup = (coins, heads) => {
+    prompts = [];
+    const { p, log } = createPlayer(coins);
+    state.quests.add("Dragon Slayer II");
+    for (let i = 0; i < heads; i++) p.getInventory().add(new core.Item(I.VORKATHS_HEAD, 1));
+    return { p, log, held: () => [I.COINS, I.VORKATHS_HEAD, I.AVAS_ASSEMBLER].map((id) => p.getInventory().getAmount(id)) };
+  };
+  // Opens the device menu and takes the assembler; an owned one is asked about first.
+  const buy = ({ p, log }, count = 1) => {
+    prompts = [];
+    log.menus.length = 0;
+    trade(p);
+    click(p, 46);
+    assert.deepEqual(prompts[0]?.labels, ["Ava's Assembler", "Cancel"]);
+    prompts[0].callbacks[0]();
+    if (prompts[1]) prompts[1].callbacks[0]();
+    assert.equal(log.menus.at(-1)?.getTitle(), "How many would you like?", "rsprox 227/910530 t34184");
+    log.menus.at(-1).execute(I.AVAS_ASSEMBLER, count);
+  };
+
+  const two = setup(PRICE * 3, 2);
+  buy(two);
+  assert.deepEqual(two.held(), [PRICE * 2, 1, 1]);
+  buy(two, 5);
+  assert.deepEqual(two.held(), [PRICE, 0, 2], "asking for more buys one for each head");
+  trade(two.p);
+  assert.ok(!lastList(two.log).entries.includes(46), "no head left: the entry is gone");
+
+  const poor = setup(PRICE - 1, 1);
+  buy(poor);
+  assert.deepEqual(poor.held(), [PRICE - 1, 1, 0]);
+
+  const full = setup(PRICE, 1);
+  while (full.p.getInventory().getFreeSlots() > 0) full.p.getInventory().add(new core.Item(I.BONES, 1));
+  buy(full);
+  assert.deepEqual(full.held(), [PRICE, 1, 0]);
+  assert.equal(full.log.messages.at(-1), "You don't have space to take that.");
+});
+
 test("Cancel on the choice menu reopens the list with the entry picked", () => {
   const { p, log } = createPlayer();
   state.capes = true;
@@ -333,4 +374,26 @@ test("every row sits on an enum 767 entry, every entry has a row, and no shop is
   const shops = Array.isArray(shopsJson) ? shopsJson : shopsJson.shops;
   assert.ok(!shops.some((shop) => shop.name === "Lost Property shop"));
   assert.ok(!shops.some((shop) => (shop.npcInteractions ?? []).some((b) => b.npcIds.includes(core.NpcIdentifiers.PERDU))));
+});
+
+test("a bank placeholder is not the item: it is sold back then, not while carried or banked", () => {
+  state.logged.add(I.THREAD_OF_ELIDINIS);
+  state.quests.add("Ghosts Ahoy");
+  for (const [index, item] of [[50, I.THREAD_OF_ELIDINIS], [0, I.ECTOPHIAL]]) {
+    const listed = (keep) => {
+      const { p, log } = createPlayer();
+      keep(p);
+      trade(p);
+      return lastList(log).entries.includes(index);
+    };
+    assert.equal(listed((p) => p.getInventory().add(new core.Item(item, 1))), false, "carried");
+    assert.equal(listed((p) => p.getBank(3).setItem(0, new core.Item(item, 1))), false, "banked");
+    assert.equal(listed((p) => p.getBank(3).setItem(0, new core.Item(item, 0))), true, "placeholder");
+    assert.equal(listed(() => {}), true, "nowhere");
+  }
+  const { p } = createPlayer();
+  p.getBank(3).setItem(0, new core.Item(I.THREAD_OF_ELIDINIS, 0));
+  trade(p);
+  click(p, 50);
+  assert.equal(p.getInventory().getAmount(I.THREAD_OF_ELIDINIS), 1, "and can be bought");
 });

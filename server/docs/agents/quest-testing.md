@@ -222,7 +222,7 @@ and say so in the run's declaration. `command { player, text: "item 2351 1", tic
 (it grants developer rights for that call and restores them); never public chat.
 
 `dialogue_continue` and `dialogue_choose` already sleep one tick. Do not add generic extra
-sleeps. `interact`/`walk_to` settle on arrival, a dialogue/interface, or two idle ticks; still
+sleeps. `interact`/`walk_to` settle on arrival, a dialogue, an input box or an interface, or two idle ticks; still
 assert the resulting position/state before the next action. Climbing or scene task completion
 is not "three ticks later": wait bounded and verify the new plane/area/object.
 
@@ -253,7 +253,7 @@ arguments; do not search for a developer command when the documented tool exists
 For travel between quest steps, use `travel_to`. It plans across floors and the live game's
 transports (doors, stairs, ladders, shortcuts, boats; from the Shortest Path plugin's tables,
 `plugins/agent/data/transports.json`) and plays each hop as a normal click. A call returns on
-arrival, on a dialogue to answer (a boat's fare, then call it again), on a failed hop, or when
+arrival, on a dialogue or input box to answer (a boat's fare, then call it again), on a failed hop, or when
 `budgetTicks` runs out (call again). Read `legs` for what it clicked: a `blocked` leg names the
 loc or NPC, option and game messages, and a `note` marks where this server differs from the
 live data (an id, a menu entry, a landing tile). A blocked hop is routed around on the next
@@ -740,6 +740,27 @@ Dialogue condition handlers also compete: the first boolean wins. Test foreign c
 through the real plugin dispatch order, including an earlier quest with similar prose.
 An unscoped Sins of the Father requirements check answered Mori's Ascent conditions before
 Ascent's correct handler could run. Testing the owning handler alone missed that failure.
+
+`tests/dialogue-conditions-answered.test.cjs` asks the loaded plugins every condition on the pages NPCs
+play, for a new player, one with every quest done and three part-way. A condition nothing answers counts
+as true when no condition beside it does, and an option it guards is always shown. The test names it: answer
+it from the plugin that owns the content, list its step in `plugins/npcs/data/dialogue-common-conditions.json` when its
+wording alone settles it (a completed quest or diary tier, a number of coins) and a talk in game takes and gives what
+the branch says, or add it to `tests/data/dialogue-conditions-unanswered.json` under a
+reason, with how many steps of the page ask it. Take an entry off the list once it is answered or its page
+no longer has it; the test fails until you do. It checks that there is an answer, not that the answer is
+right, and it leaves out event and activity pages (`"activation": "explicit"`).
+
+The reasons are `refused` (the talk always takes the other branch), `own` (Talk-to is a plugin's own conversation),
+`scene` (a part of the page a plugin starts), and for what the condition is about `quest` (quest, diary or activity
+progress), `items`, `skill`, `chat` (what was said before), `account` (world or account) and `state` (anything else in
+the world). After a dialogue re-fetch, `UPDATE_DIALOGUE_CONDITIONS=1 node --test tests/dialogue-conditions-answered.test.cjs`
+rewrites the list: entries keep their reason and answered ones go. It prints what it added and removed, per page with
+the first conditions named. Every added condition is filed under `unsorted`, whatever its page or wording, and the ordinary
+run fails while anything is `unsorted`. A condition that used to be answered and now is not is what a broken handler
+looks like (with the Dialogue Handouts plugin's answer switched off the update added 80 conditions on a long run of
+pages, and with one wording renamed in the dialogue data it added 2), so check whether a handler broke before you file
+them, and file each under its reason only when it is really new.
 
 ## Report template
 

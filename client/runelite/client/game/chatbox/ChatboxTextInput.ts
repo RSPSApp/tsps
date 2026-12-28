@@ -28,9 +28,9 @@ type Point = { x: number; y: number };
 
 const defaultCharValidator = (c: number) => c >= 32 && c < 127;
 
-/** Text.escapeJagex: < and > as the <lt> and <gt> tags. */
+/** Text.escapeJagex: <, > and @ as the <lt>, <gt> and <at> tags. */
 function escapeJagex(text: string): string {
-    return text.replace(/[<>]/g, (c) => (c === "<" ? "<lt>" : "<gt>"));
+    return text.replace(/[<>@]/g, (c) => (c === "<" ? "<lt>" : c === ">" ? "<gt>" : "<at>"));
 }
 
 function clamp(v: number, min: number, max: number): number {

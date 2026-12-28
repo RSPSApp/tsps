@@ -897,7 +897,19 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     scope.after(()=>{PM.emitPlayerLogout({player:p,username:p.getUsername()});core.World.getPlayers().remove(p);core.TaskManager.cancelTasks(p);core.TaskManager.cancelTasks(p.getIndex());});
     return {p,c};
   }
-  async function login(f,isNewAccount){PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount});await flush();}
+  async function packets(f,...sent){await f.c.dispatch(sent);f.c.processTurnPackets();await flush();}
+  const nameScreenClient=require('./helpers/name-screen.cjs');
+  async function ticks(count){for(let i=0;i<count;i++){core.TaskManager.process();await flush();}}
+  /** Keeps the login name on the Set display name screen, which a new account gets before the designer. */
+  async function nameScreen(f){
+    assert.equal(f.p.getInterfaceId(),558,'the display name comes first');assert.equal(f.p.getAttribute(pending),true);
+    await packets(f,...nameScreenClient.lookUp(f.p.getUsername()));await ticks(2);
+    await packets(f,nameScreenClient.button('set_name'));await ticks(3);
+  }
+  async function login(f,isNewAccount,{name=true}={}){
+    PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount,isNewLoginAccount:isNewAccount});await flush();
+    if(isNewAccount&&name)await nameScreen(f);
+  }
   async function appearance(f){
     assert.equal(f.p.getInterfaceId(),679,'initial character designer comes first');
     const look=f.p.getAppearance().getLook();
@@ -905,7 +917,7 @@ test('new mainland characters choose an account type on a world with Tutorial Is
   }
   async function button(f,child){await f.c.dispatch([{type:'widget_action',widgetId:(890<<16)|child,groupId:890,childId:child,buttonNum:1,slot:-1,itemId:-1}]);f.c.processTurnPackets();await flush();}
   async function answer(f,amount){await f.c.dispatch([{type:'dialogue_amount',amount}]);f.c.processTurnPackets();await flush();}
-  async function pin(f,pin=1234){
+  async function pin(f,pin=1357){
     assert.equal(f.p.getInterfaceId(),213,'the PIN keypad opens');
     await answer(f,pin);core.TaskManager.process();await flush();
     assert.equal(f.p.getInterfaceId(),213,'the keypad asks for the PIN again');
@@ -923,6 +935,23 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     const pinState=require('../plugins/interface/bankpin/Common.BankPin');
     assert.equal(pinState.hasPin(f.p),true,'the new PIN is active at once');
   });
+  await t.test('closing the name screen at any point still leaves the account type to choose',async t=>{
+    const close={type:'interface_close'};
+    const f=actor(t);await login(f,true,{name:false});
+    await packets(f,close);assert.notEqual(f.p.getInterfaceId(),890,'no account type before the name');
+    await ticks(2);assert.equal(f.p.getInterfaceId(),558,'the name screen is back');assert.equal(f.p.getAttribute(pending),true);
+    await nameScreen(f);await appearance(f);assert.equal(f.p.getInterfaceId(),890);assert.equal(f.p.getAttribute(pending),true);
+
+    // Closed 0, 1 and 2 ticks after Set name: the design follows, then the account type.
+    for(const wait of [0,1,2]){
+      const g=actor(t);await login(g,true,{name:false});
+      await packets(g,...nameScreenClient.lookUp(g.p.getUsername()));await ticks(2);
+      await packets(g,nameScreenClient.button('set_name'));await ticks(wait);await packets(g,close);
+      assert.notEqual(g.p.getInterfaceId(),890,`closed after ${wait}: no account type yet`);
+      await ticks(3-wait);await appearance(g);
+      assert.equal(g.p.getInterfaceId(),890,`closed after ${wait}`);assert.equal(g.p.getAttribute(pending),true);
+    }
+  });
   await t.test('continuing the new-PIN message shows the setup again to a requester not waiting on it (rsprox 241/900087)',async t=>{
     const f=actor(t);await login(f,false);assert.notEqual(f.p.getInterfaceId(),890);
     PM.emitCustomEvent('ironman:open-setup',{player:f.p,upgrades:true,handled:false});assert.equal(f.p.getInterfaceId(),890);
@@ -939,8 +968,8 @@ test('new mainland characters choose an account type on a world with Tutorial Is
   await t.test('a mismatched PIN leaves the choice unset and returns to the setup',async t=>{
     const f=actor(t);await login(f,true);await appearance(f);
     await button(f,22);await answer(f,1);
-    await answer(f,1234);core.TaskManager.process();await flush();
-    await answer(f,5678);
+    await answer(f,1357);core.TaskManager.process();await flush();
+    await answer(f,2468);
     assert.equal(f.p.getAttribute('ironman:mode')??'none','none');
     assert.equal(f.p.getAttribute(pending),true);
     assert.equal(f.p.getInterfaceId(),890,'setup is shown again');

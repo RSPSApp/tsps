@@ -24,6 +24,7 @@
 const Shared = require("./Shared.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 
 /** Desiccated pages (both tables roll this id). */
 const PAGES_ITEM_ID = 30640;
@@ -59,9 +60,8 @@ const corpseKills = new WeakMap();
 
 const { alive, later, sessionOfNpc } = Shared;
 
-/** Whole-percent share of one player's combined titan damage (Wiki). */
-function shareOf(session, player) {
-  if (!session || !player) return 0;
+/** One player's titan damage, and everyone's. */
+function damageOf(session, player) {
   let mine = 0;
   let total = 0;
   for (const titan of [session.branda, session.eldric]) {
@@ -72,8 +72,25 @@ function shareOf(session, player) {
       if (key === keyOf(player)) mine += amount;
     }
   }
-  if (total <= 0 || mine <= 0) return 0;
-  return Math.floor((mine * 100) / total) / 100;
+  return { mine, total };
+}
+
+/** Whole-percent share of one player's combined titan damage (Wiki). */
+function shareOf(session, player) {
+  if (!session || !player) return 0;
+  const { mine, total } = damageOf(session, player);
+  return mine > 0 ? Math.floor((mine * 100) / total) / 100 : 0;
+}
+
+/**
+ * The part of a unique's rate a claimant has: their whole-percent share, as for the amounts (Wiki: 50% of the damage
+ * is 1/150 for the staff crown, 100% is 1/75). Below 1% the Wiki gives no unique rate: ours is the plain share.
+ */
+function uniqueShareOf(session, player) {
+  const share = shareOf(session, player);
+  if (share > 0) return share;
+  const { mine, total } = damageOf(session, player);
+  return mine > 0 ? mine / total : 0;
 }
 
 function keyOf(player) {
@@ -115,7 +132,7 @@ function titanDied(event) {
   if (npc === session.branda) session.brandaDown = true;
   else session.eldricDown = true;
   if (!session.brandaDown || !session.eldricDown) {
-    // The partner fights on alone from its static tile (captured: it teleports at once).
+    // The partner fights on alone from its static tile (captured: it teleports on its next turn).
     const survivor = npc === session.branda ? session.eldric : session.branda;
     if (survivor) require("./Specials.RoyalTitans").teleportTitans(survivor);
     return;
@@ -130,6 +147,11 @@ function killPair(session) {
   session.killId = (session.killId ?? 0) + 1;
   session.claims = null;
   session.claimedBy = null;
+  // One whose death ends on this very tick is up again and not out yet, but had no part in the kill any more.
+  const party = session.players.filter((player) => !session.left?.has(player.getUsername().toLowerCase()));
+  session.left = new Set(); // the fight is over: whoever left it may come in for the next
+  // Whoever comes in from here on had no part in the kill; someone logged out inside comes back to theirs.
+  session.eligible = new Set(party.filter((player) => alive(player) || !player.isRegistered()).map(keyOf));
   session.corpses = [session.branda, session.eldric].filter(Boolean);
   for (const npc of session.corpses) corpseKills.set(npc, session.killId);
   const now = core.World.getProcessCycle();
@@ -138,7 +160,7 @@ function killPair(session) {
   require("./Hud.RoyalTitans").killed(session);
   // Base respawn even if nobody claims (the claim chain brings it forward).
   session.respawnAt = now + UNCLAIMED_DELAY_TICKS + Shared.CLAIM_SPAWN_TICKS;
-  for (const player of [...session.players]) {
+  for (const player of party) {
     if (!alive(player)) continue;
     recordKill(player, session, ticks);
   }
@@ -165,6 +187,9 @@ function recordKill(player, session, ticks) {
   if (total == null) player.getPacketSender().sendConfig(Shared.TOTAL_KILLS_VARP, own);
   // The log's category isn't either titan's name, so their rolls never count it: one kill of the pair is one here.
   api.emitCustomEvent("collection-log:count", { player, category: BOSS_NAME });
+  // The kill's tasks, then this line (rsprox 231/911269 tick 7267).
+  api.emitCustomEvent("combat-achievements:tell", { player });
+  player.sendMessage(Shared.ELIGIBLE_MESSAGE);
 }
 
 function announceKill(player, kills, ticks) {
@@ -177,7 +202,6 @@ function announceKill(player, kills, ticks) {
   } else {
     player.sendMessage(`Fight duration: <col=ff0000>${Shared.formatTicks(ticks)}</col>. Personal best: ${Shared.formatTicks(best)}`);
   }
-  player.sendMessage(Shared.ELIGIBLE_MESSAGE);
 }
 
 /**
@@ -207,12 +231,24 @@ function claimPet(drops, rate) {
   if (Math.random() < 1 / rate) drops.push({ itemId: BRAN_ITEM_ID, amount: 1 });
 }
 
+/** Wiki (Branda, Eldric): a prayer scroll is "No longer dropped after reading the scroll". An unread one drops again. */
+function hasRead(player, itemId) {
+  const { ItemIdentifiers, PrayerHandler } = core;
+  const attribute = itemId === ItemIdentifiers.DEADEYE_PRAYER_SCROLL ? PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE
+    : itemId === ItemIdentifiers.MYSTIC_VIGOUR_PRAYER_SCROLL ? PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE : null;
+  return attribute !== null && player.getAttribute(attribute) === true;
+}
+
 /**
- * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet.
+ * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet. The
+ * scroll they have read is not rolled at all, so it takes no main roll with it. A unique's chance follows the share of
+ * the damage: its row is in the roll that often.
  * `entries` narrows it to some of the table (a Sacrifice or Take pages keeps only its clue scrolls).
  */
 function ownRoll(player, npc, id, entries = () => true) {
-  const request = { player, npc, npcId: id, drops: [], entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && entries(entry) };
+  const request = { player, npc, npcId: id, drops: [],
+    entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && !hasRead(player, entry.item_id) && entries(entry)
+      && (!entry.pre_roll || Math.random() < uniqueShareOf(sessionOfNpc(npc), player)) };
   api.emitCustomEvent("npc-drops:roll-table", request);
   return request.drops;
 }
@@ -229,13 +265,17 @@ function claimClues(player, session, npc, id) {
   return contributed(session, player) ? ownRoll(player, npc, id, clueEntry) : [];
 }
 
-/** The engine's death roll gives nothing: each claim rolls its claimant's own (ownRoll). */
+/**
+ * The engine's death roll gives nothing but a Slayer key, which lies by the corpse: each claim rolls its claimant's own
+ * (ownRoll).
+ */
 function stashGenerated(event) {
   const session = sessionOfNpc(event.npc);
   if (!session || !Array.isArray(event.drops)) return;
   const id = event.npcId ?? event.npc.getId();
   if (id !== Shared.BRANDA_ID && id !== Shared.ELDRIC_ID) return;
   event.handled = true;
+  leaveOnFloor(api, event, session.area);
   // Emptying the roll keeps the collection log (which reads it a microtask later) for the claim's own npc-drops:roll.
   event.drops.length = 0;
 }
@@ -277,7 +317,7 @@ function scaleDrops(drops, share, keepAlways, contributed = share > 0) {
   return out;
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   api.emitCustomEvent("npc-drops:ground-options", request);
@@ -306,7 +346,11 @@ function spawnDrops(player, session, corpse, drops) {
       inventory.adds(itemId, drop.amount);
       continue;
     }
-    if (stackable) {
+    // Leaving the world, or held in the arena as it closes: what doesn't fit waits for the next login, not on a floor that goes.
+    if (player.keepsOverflow?.()) {
+      player.keepForNextLogin([new Item(itemId, stackable ? drop.amount : 1)]);
+      if (!stackable) for (let index = 1; index < drop.amount; index++) player.keepForNextLogin([new Item(itemId, 1)]);
+    } else if (stackable) {
       manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
     } else {
       for (let index = 0; index < drop.amount; index++) {
@@ -323,7 +367,8 @@ function claim({ player, npc }, option) {
   if (session && session.over !== true) return true;
   if (!validCorpse(npc, session)) return false;
   session.claims = session.claims ?? new Map();
-  if (session.claims.has(keyOf(player))) {
+  // Out of the fight before it ended, then in beside the corpses: refused too (rsprox 235/03402 t1194-1197).
+  if (session.claims.has(keyOf(player)) || !session.eligible.has(keyOf(player))) {
     unworthy(player, npc, option);
     return true;
   }
@@ -339,21 +384,12 @@ function claim({ player, npc }, option) {
   return true;
 }
 
-/** The Wiki gives each titan two primary rolls on its table (rolls=2 on its repeated rows). */
-const PRIMARY_ROLLS = 2;
-
-/** Loot: two primary rolls (death roll + one extra), scaled; no pages; tertiary as rolled. */
+/** Loot: the table's own rolls (two, as the Wiki gives each titan), scaled; no pages; tertiary as rolled. */
 function loot(player, session, npc, share) {
   const id = npc.getId() === Shared.BRANDA_CORPSE_ID ? Shared.BRANDA_ID : Shared.ELDRIC_ID;
   // The death roll was the top damager's: every claimant rolls their own in its place, so nothing is copied between
-  // them. The table repeats itself `rolls` times when the export carries it (the Wiki's rolls=2), so only the primary
-  // rolls it does not already make are added: one extra with no exported count, none with rolls=2.
-  const own = { player, npc, npcId: id, rolls: 1 };
-  api.emitCustomEvent("npc-drops:table-rolls", own);
-  const missing = Math.max(0, PRIMARY_ROLLS - (Number.isInteger(own.rolls) ? Math.max(1, own.rolls) : 1));
-  const extra = { player, npc, npcId: id, rolls: missing, drops: [] };
-  if (missing > 0) api.emitCustomEvent("npc-drops:extra-rolls", extra);
-  const drops = scaleDrops([...ownRoll(player, npc, id), ...extra.drops], share, false, contributed(session, player));
+  // them. The table carries its own count of primary rolls (rolls=2), which the roll makes.
+  const drops = scaleDrops(ownRoll(player, npc, id), share, false, contributed(session, player));
   claimPet(drops, CLAIM_PET_RATE);
   player.performAnimation(new core.Animation(CLAIM_ANIMATION));
   later(Shared.CLAIM_LOOT_TICKS, () => {
@@ -362,7 +398,7 @@ function loot(player, session, npc, share) {
     api.emitCustomEvent("npc-drops:finalize", { player, drops });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 /** Sacrifice: forfeit drops (clues kept), Bran at 1/1500. */
@@ -378,7 +414,7 @@ function sacrifice(player, session, npc) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 /** Take pages: 10-19 desiccated pages (estimated scaling) plus tertiary as rolled. */
@@ -401,7 +437,7 @@ function pages(player, session, npc, share) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 function combinedDamage(session, player) {
@@ -486,5 +522,5 @@ module.exports = {
   attach,
   slayerXp,
   TITAN_SLAYER_XP,
-  _test: { shareOf, scaleDrops, spawnDrops },
+  _test: { shareOf, uniqueShareOf, ownRoll, scaleDrops, spawnDrops },
 };

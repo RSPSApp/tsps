@@ -42,6 +42,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     emitCustomEvent(name, event) {
       for (const handler of custom.get(name) ?? []) handler(event);
     },
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
   custom.set('quest:is-complete', [(request) => {
     if (request?.name === "Alfred Grimhand's Barcrawl") request.complete = barcrawl;
@@ -72,6 +73,13 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
       if (left) items.set(id, left); else items.delete(id);
       return true;
     },
+    // Counts only: a cage replaces the cage it was used from.
+    setItem: (cageId, item) => {
+      inventory.deleteNumber(cageId, 1);
+      inventory.adds(item.getId(), item.getAmount());
+      return inventory;
+    },
+    refreshItems: () => inventory,
     forceAdd: (_player, item) => inventory.adds(item.getId(), item.getAmount()),
     isFull: () => false,
     getFreeSlots: () => 28 - items.size,
@@ -80,6 +88,8 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
+    getEquipment: () => null,
+    getBanks: () => [],
     getPacketSender: () => sender,
     getSkillManager: () => ({
       getCurrentLevel: (skill) => (skill === core.Skill.PRAYER ? prayerCurrent : 1),
@@ -90,14 +100,16 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     getLocation: () => location,
     setLocation: (x, y, z = 0) => { location = new core.Location(x, y, z); },
     moveTo: (next) => { moves.push([next.getX(), next.getY(), next.getZ()]); location = next; },
-    getDialogueManager: () => ({ isActive: () => false, reset() {}, startDialogues() {} }),
+    getDialogueManager: () => ({ isActive: () => false, getOwner: () => undefined, reset() {}, startDialogues() {} }),
     isRegistered: () => true,
     sendMessage: (text) => messages.push(text),
     getUsername: () => 'qh728-q101',
   };
 
+  const playing = Object.freeze({ page: 'Scorpion Catcher' }), startedOn = location;
   const emit = (name, payload = {}) => {
-    const event = { player, handled: false, ...payload };
+    // As NpcDialogues.plugin.js sends them: the talk's transcript and the tile it started on.
+    const event = { player, handled: false, ...(name.startsWith('npc-dialogue:') && { playing, startedOn }), ...payload };
     for (const handler of custom.get(name) ?? []) handler(event);
     return event;
   };
@@ -105,7 +117,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
   const stage = () => quest.getStage(player);
   const wire = () => configs.get(VARP);
   const cage = (npcId, itemId) => {
-    const event = { player, npcId, itemId, handled: false };
+    const event = { player, npcId, itemId, slot: itemId, handled: false };
     for (const handler of hooks.itemOnNpc) handler(event);
     return event;
   };
@@ -127,6 +139,11 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     // Runs the plugin's CountdownTasks one game tick.
     tick: () => core.TaskManager.process(),
     start: () => emit('npc-dialogue:hook', { npcId: N.THORMAC, hook: 'quest:scorpion-catcher:start' }),
+    // The Seer names the crack in the wall: the line varp 76 goes to 2 on.
+    hint: () => {
+      const text = "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room.";
+      emit('npc-dialogue:line', { npcId: N.SEER, text, step: { npc: text } }).before?.();
+    },
     choose: (npcId, option) => emit('npc-dialogue:choice', { npcId, option }),
     action: (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId }),
     enchantAction: (npcId = N.THORMAC) => emit('npc-dialogue:action', {
@@ -184,11 +201,13 @@ test('the start is gated on Barcrawl, not Prayer: 31 Prayer is needed only to en
   assert.equal(h.items.get(I.SCORPION_CAGE), 1, 'the start hook does not grant a second cage');
 });
 
-test('the first Seer answer publishes the first hint and enables all three catches in any order', () => {
+test('the Seer\'s line about the crack in the wall publishes the first hint and enables all three catches in any order', () => {
   const h = harness();
   h.start();
   assert.equal(h.variant(N.SEER), 'first-scorpion-help-from-a-seer');
   h.choose(N.SEER, 'I need to locate some scorpions.');
+  assert.equal(h.stage(), 1, 'choosing the question alone is not the hint');
+  h.hint();
   assert.equal(h.stage(), 2, 'the first hint advances durable stage');
   assert.equal(h.wire(), 2);
 
@@ -209,7 +228,7 @@ test('the first Seer answer publishes the first hint and enables all three catch
 test('a different catch order yields the same cache cage item', () => {
   const h = harness();
   h.start();
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE, 1);
   h.cage(N.KHARID_SCORPION_2, I.SCORPION_CAGE); // B first
   assert.equal(h.items.get(I.SCORPION_CAGE_5), 1);
@@ -230,6 +249,7 @@ test('catches before the first hint are refused and an already caught scorpion i
   const pick = h.npcTalk(N.KHARID_SCORPION, ['Pick-up']);
   assert.equal(pick.handled, true);
   assert.ok(h.messages.includes('The scorpion stings you!'), 'pick-up uses the transcript sting line');
+  h.tick();
   assert.equal(h.hits.length, 1, 'the sting deals damage');
   assert.equal(h.hits[0].getDamage(), 3, 'OSRS: picking a scorpion up stings for 3 hitpoints');
 
@@ -237,7 +257,7 @@ test('catches before the first hint are refused and an already caught scorpion i
   assert.equal(notPickUp.handled, false, 'only a pick-up attempt stings');
   assert.equal(h.hits.length, 1);
 
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE_2, 1); // already holds A
   h.cage(N.KHARID_SCORPION, I.SCORPION_CAGE_2);
   assert.equal(h.items.get(I.SCORPION_CAGE_2), 1);
@@ -247,7 +267,7 @@ test('catches before the first hint are refused and an already caught scorpion i
 test('the second Seer answer records the optional second/third detail without blocking the catches', () => {
   const h = harness();
   h.start();
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE_2, 1); // A already caught
   assert.equal(h.variant(N.SEER), 'second-and-third-scorpions-more-help-from-a-seer');
   h.choose(N.SEER, "I've retrieved the scorpion from near the spiders.");
@@ -259,7 +279,7 @@ test('the second Seer answer records the optional second/third detail without bl
 test('Thormac hands in the full cage, completes once, and does not re-grant the cage', () => {
   const h = harness();
   h.start();
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE_8, 1);
   assert.equal(h.variant(N.THORMAC), 'finishing-up');
 
@@ -321,7 +341,7 @@ test('Peksa keeps his shop on Trade and replays the scorpion variant only on Tal
   try {
     const h = harness();
     h.start();
-    h.choose(N.SEER, 'I need to locate some scorpions.');
+    h.hint();
 
     const trade = h.npcTalk(N.PEKSA, ['Talk-to', null, 'Trade'], 3);
     assert.equal(trade.handled, false, 'Peksa still opens his helmet shop');
@@ -460,26 +480,13 @@ test("only closing Thormac's screen ends the enchanting service", () => {
   assert.deepEqual(early.interfaces, [], 'a cancelled service does not open the screen');
 });
 
-test('the secret wall crosses the side the player stands on and is closed before the first hint', () => {
+test('the secret wall is closed before the first hint (crossing it: scorpion-catcher-capture.test.cjs)', () => {
   const h = harness();
   h.start();
   h.player.setLocation(2875, 9800, 0);
   h.object(O.OLD_WALL);
   assert.equal(h.moves.length, 0, 'the wall does nothing before the Seer hint');
   assert.ok(h.messages.includes('It looks like an ordinary wall.'));
-
-  h.quest.setStage(h.player, 2);
-  h.object(O.OLD_WALL);
-  assert.deepEqual(h.moves.at(-1), [2875, 9798, 0], 'the south approach enters the room to the north');
-
-  h.player.setLocation(2875, 9798, 0);
-  h.object(O.OLD_WALL);
-  assert.deepEqual(h.moves.at(-1), [2875, 9800, 0], 'searching from inside exits to the south');
-
-  h.player.setLocation(2874, 9799, 0);
-  h.object(O.OLD_WALL);
-  assert.deepEqual(h.moves.at(-1), [2876, 9799, 0], 'a side approach crosses in X');
-  assert.ok(h.messages.includes("You've found a secret door."));
 });
 
 // Registered NPC/transcript/interface route with canonical seeded diary progress, not an enchant helper.
@@ -565,6 +572,7 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
     const send = async packet => { await connection.dispatch([packet]); turn(); };
     const talk = npc.getCurrentDefinition(player).getActions().indexOf("Talk-to") + 1;
     assert.ok(talk > 0);
+    const lines = [];
     await send({ type: "npc_option", index: npc.getIndex(), clickType: talk });
     for (let attempt = 0; attempt < 10 && player.getInterfaceId() !== 332; attempt++) {
       const prompt = core.MultiChatboxPrompt.getPending(player), manager = player.getDialogueManager();
@@ -575,14 +583,16 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
         await send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: choice });
       } else if (manager.getCurrent()) {
         const sender = player.getPacketSender(), group = sender.getChatboxGroupId();
-        assert.equal(manager.getOwner(), undefined, "ordinary Talk-to has no explicit playback owner");
-        assert.equal(sender.getChatboxOwner(), undefined); assert.ok(group >= 0);
+        assert.ok(manager.getOwner(), "Thormac's talk has an owner of its own");
+        assert.equal(sender.getChatboxOwner(), manager.getOwner()); assert.ok(group >= 0);
         const mount = sender.subInterfaceTargets.get(group);
         assert.ok(mount); assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
         assert.match(manager.getCurrent().getText?.() ?? "", /scorpions|battlestaff|materials needed/);
+        lines.push(manager.getCurrent().getText());
         await send({ type: "dialogue_continue", widgetId: (player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
       } else turn();
     }
+    assert.equal(lines.at(-1), `Yes, it'll cost you ${row.fee.toLocaleString("en-US")} coins for the materials needed though. Which sort of staff did you want enchanting?`);
     assert.equal(player.getInterfaceId(), 332, "native post-quest dialogue must admit the real enchant screen");
     assert.equal(player.getPacketSender().isSubInterfaceOpen(332), true);
     assert.equal(owned(I.COINS), row.held); assert.equal(owned(I.AIR_BATTLESTAFF), 1);

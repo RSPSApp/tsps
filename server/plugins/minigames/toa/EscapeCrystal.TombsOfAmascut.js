@@ -23,6 +23,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
+const { buffDamage } = require("../RaidDifficulty");
 
 const DEFAULT_DELAY = 30;
 const SECONDS_PER_TICK = 0.6;
@@ -94,6 +95,7 @@ function shielded(player, hit) {
     return false;
   }
   hit?.setDamage?.(0);
+  hit?.markEscaped?.();
   return true;
 }
 
@@ -160,15 +162,21 @@ function ringFires(player, damage, settings = settingsOf(player)) {
 function damageApplied({ target, hit }) {
   if (!target?.isPlayer?.()) return;
   const player = target.getAsPlayer?.() ?? target;
-  if (shielded(player, hit) || player.__toaEscapedCycle === Shared.cycle()) return;
+  if (shielded(player, hit)) return;
   const raid = raidIn(player);
+  // The raid's extra damage lands first, so the crystal sees it.
+  if (raid?.players.includes(player)) buffDamage(hit, raid.difficulty);
+  if (player.__toaEscapedCycle === Shared.cycle()) return;
   if (!raid || raid.member(player).ghost || !raid.players.includes(player)) return;
   const damage = Math.max(0, hit?.getDamage?.() ?? 0);
   // A killing hit is a raid death, safe as any other: firing first would take the player out of
   // the raid's protection before this hit lands (the crystal used, the items lost).
   if (damage >= player.getHitpoints()) return;
   const settings = settingsOf(player);
-  if ((afkFires(player, settings) || ringFires(player, damage, settings)) && escape(player, raid)) player.__toaEscapedCycle = Shared.cycle();
+  if ((afkFires(player, settings) || ringFires(player, damage, settings)) && escape(player, raid)) {
+    player.__toaEscapedCycle = Shared.cycle();
+    hit?.markEscaped?.();
+  }
 }
 
 module.exports = function registerTombsEscapeCrystal(api) {

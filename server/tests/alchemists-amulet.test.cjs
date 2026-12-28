@@ -134,7 +134,7 @@ test('eligible variable doses and dressing; unfinished, four-dose and Guthix res
   assert.equal(extra(obj('ranarrvial')),null);
   assert.equal(extra(core.ItemIdentifiers.GUTHIX_REST_3_),null);
 });
-test('real death route: lost worn PvP amulet is uncharged in its owners grave; other cases retain charges', t=>{
+test('real death route: lost worn PvP amulet is uncharged in its owners grave; a carried one keeps them there', t=>{
   const {PlayerDeathTask}=require('../dist/game/task/impl/PlayerDeath');
   for(const mode of ['worn-pvp','carried-pvp','protected-pvp','worn-pvm']){
     const f=actor(t),killer=actor(t).p;
@@ -149,7 +149,7 @@ test('real death route: lost worn PvP amulet is uncharged in its owners grave; o
       assert.ok(state.grave.items.some(i=>i?.id===empty()));
       assert.ok(!kept.some(i=>i.getId()===empty()||i.getId()===charged()));
       assert.equal(amulet.getMetaValue(KEY),undefined);
-    }else if(mode==='worn-pvm'){
+    }else if(mode==='worn-pvm'||mode==='carried-pvp'){
       assert.ok(state.grave.items.some(i=>i?.id===charged()&&i?.meta?.[KEY]===37));
     }else{
       assert.equal(state.grave,null,mode);
@@ -262,6 +262,7 @@ test('real grave retrieval auto-equips transformed PvP amulet and preserves norm
     const expected=pvp?empty():charged();
     assert.deepEqual(state.grave.items.filter(Boolean).map(i=>i.id),[expected]);
     Grave.takeFree(f.p);
+    ticks(1); // worn a tick later, as live
     assert.equal(f.eq.get(core.Equipment.AMULET_SLOT).getId(),expected,kind);
     assert.equal(f.inv.getAmount(expected),0,kind);
     if(!pvp)assert.equal(f.eq.get(core.Equipment.AMULET_SLOT).getMetaValue(KEY),17);
@@ -269,7 +270,7 @@ test('real grave retrieval auto-equips transformed PvP amulet and preserves norm
   }
 });
 
-test('native death preview matches the worn PvP grave exception without spending charges',async t=>{
+test('native death preview matches the PvP grave without spending charges',async t=>{
   const {PlayerDeathTask}=require('../dist/game/task/impl/PlayerDeath');
   for(const mode of ['worn-pvp','empty-pvp','carried-pvp','protected-pvp','worn-pvm','disabled-pvp','ultimate-pvp']){
     const f=actor(t),killer=actor(t).p;
@@ -292,7 +293,7 @@ test('native death preview matches the worn PvP grave exception without spending
       assert.ok(preview,mode);
       assert.equal(preview[1][3],pvp?1:0,'actual native PvP toggle');
       const itemSlot=preview[4][584].slots.findIndex(item=>item.itemId===originalId);
-      const makesGrave=['worn-pvp','empty-pvp','worn-pvm'].includes(mode);
+      const makesGrave=['worn-pvp','empty-pvp','carried-pvp','worn-pvm'].includes(mode);
       if(protectedItem){
         assert.equal(itemSlot,-1,'protected amulet belongs to the kept list');
         assert.ok(preview[1].slice(6).includes(originalId));
@@ -309,9 +310,10 @@ test('native death preview matches the worn PvP grave exception without spending
       const kept=PlayerDeathTask.dropItems(f.p,pvp?killer:null,f.p.getLocation());
       const state={player:f.p};PM.emitCustomEvent('gravestones:state',state);
       if(makesGrave){
-        const graveItem=state.grave.items.find(item=>item.id===(pvp?empty():charged()));
+        const uncharged=mode==='worn-pvp'||mode==='empty-pvp';
+        const graveItem=state.grave.items.find(item=>item.id===(uncharged?empty():charged()));
         assert.ok(graveItem,mode);
-        assert.equal(graveItem.meta?.[KEY],pvp?undefined:37,mode);
+        assert.equal(graveItem.meta?.[KEY],uncharged?undefined:37,mode);
       }else{
         assert.equal(state.grave,null,mode);
         // Wiki, Ultimate ironman: "Cannot keep any items on death", untradeables included (2d8651372).

@@ -50,8 +50,9 @@ function start(cannon) {
         this.stop();
         return;
       }
-      Decay.tick(cannon);
-      if (!cannon.gone && !cannon.broken) tick(cannon);
+      // On the break tick live turns one final step before breaking on the same tick (rsprox.com 84ffdbe8 t3031).
+      if (!cannon.broken && cannon.age + 1 < Data.LOSE_TICKS) tick(cannon);
+      if (!cannon.gone) Decay.tick(cannon);
     }
   })());
 }
@@ -70,14 +71,15 @@ function tick(cannon) {
     return;
   }
   const kind = Cannon.KINDS[cannon.kind];
-  const target = targetFor(cannon, owner);
+  const aimed = targetFor(cannon, owner);
+  const target = aimed && mayFire(owner, aimed) ? aimed : null;
   if (target) {
     Cannon.animate(cannon, kind.fire + cannon.direction);
-    Cannon.areaSound(cannon.centre, Data.SOUND.FIRE);
+    Cannon.areaSound(cannon.sw, Data.SOUND.FIRE);
     shoot(cannon, owner, target);
   }
   cannon.direction = (cannon.direction + 1) % Data.DIRECTIONS.length;
-  Cannon.areaSound(cannon.centre, Data.SOUND.TURN);
+  Cannon.areaSound(cannon.sw, Data.SOUND.TURN);
   Cannon.animate(cannon, kind.turn + cannon.direction);
   if (target) ammoNotification(owner, Cannon.balls(cannon));
   if (target && Cannon.balls(cannon) === 0) {
@@ -99,6 +101,13 @@ function ammoNotification(owner, balls) {
     text = "Your cannon is low on ammo.";
   }
   if (text) Cannon.api?.emitCustomEvent("notification:show", { player: owner, title: NOTIFICATION_TITLE, text });
+}
+
+/** Whether anything its owner wears or does holds this shot back ("dwarf-cannon:before-shot"). */
+function mayFire(owner, target) {
+  const event = { player: owner, target, allow: true };
+  Cannon.api?.emitCustomEvent("dwarf-cannon:before-shot", event);
+  return event.allow;
 }
 
 /** Whether the cannon may shoot `npc` for `owner` (Wiki: singles only at what attacks you). */
@@ -164,7 +173,9 @@ function shoot(cannon, owner, npc) {
   Cannon.sendVars(cannon);
   Cannon.save(cannon);
 
-  const cycles = cannon.direction % 2 === 0 ? Data.PROJECTILE.straightCycles : Data.PROJECTILE.diagonalCycles;
+  const at = npc.getLocation();
+  const distance = Math.max(Math.abs(at.getX() - cannon.centre.getX()), Math.abs(at.getY() - cannon.centre.getY()));
+  const cycles = Data.PROJECTILE.baseCycles + distance * Data.PROJECTILE.cyclesPerTile;
   new Projectile(cannon.centre, Projectile.centreOf(npc), npc, granite ? Data.PROJECTILE.granite : Data.PROJECTILE.steel,
     0, cycles, Data.PROJECTILE.startHeight, Data.PROJECTILE.endHeight, null)
     .withAngle(Data.PROJECTILE.angle).withProgress(Data.PROJECTILE.progress).sendProjectile();
@@ -173,7 +184,7 @@ function shoot(cannon, owner, npc) {
   const accurate = AccuracyFormulasDpsCalc.rollAccuracy(owner, npc, style, CombatType.RANGED, "heavy");
   const max = granite ? Data.MAX_HIT.granite : Data.MAX_HIT.steel;
   const damage = accurate ? Math.floor(Math.random() * (max + 1)) : 0;
-  const hit = new PendingHit(owner, npc, method(), { damage, delay: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  const hit = new PendingHit(owner, npc, method(), { damage, delay: 0, rollAccuracy: false, experience: false, noWeapon: true, handleAfterHitEffects: false });
   CombatFactory.addPendingHit(hit);
 }
 

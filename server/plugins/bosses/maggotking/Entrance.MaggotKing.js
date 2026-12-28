@@ -49,7 +49,7 @@ function recoverOnLogin({ player }) {
 
 function attach(api) {
   Common.init(api);
-  api.persistAttribute(Instance.INSTANCE_ATTRIBUTE, false);
+  api.persistAttribute(Instance.INSTANCE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(Instance.ENTERED_ATTRIBUTE, false);
   api.onObjectInteraction("Darkwood trees", { Enter: enterLair, Exit: exitLair, "Quick-exit": exitLair });
   api.onObjectRoute(approachExit);
@@ -60,6 +60,7 @@ function attach(api) {
   api.onPlayerDisconnect(Instance.closeOnLeave);
   api.onNpcDeath(Instance.onBossDeath);
   api.onCustomEvent("npc-drops:claim", Instance.claimBossDrops);
+  api.onCustomEvent("npc-drops:location", Instance.keyInArena);
 }
 
 module.exports = { attach, enterLair, exitLair, approachExit, EXIT_APPROACH_TILES, recoverOnLogin, NO_ACCESS, EXIT_ID };

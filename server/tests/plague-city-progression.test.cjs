@@ -24,7 +24,8 @@ before(async () => {
   }, {get: (target, key) => key in target ? target[key] : () => {}}));
   quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'plague_city');
   action = event => dispatch('npc-dialogue:action', event);
-  line = event => dispatch('npc-dialogue:line', event);
+  // A line as it is shown: announced with the transcript it is from, then what it does before it shows.
+  line = event => { dispatch('npc-dialogue:line', Object.assign(event, {playing: {page: 'Plague City'}})); event.before?.(); };
 });
 function fixture(stage) {
   const player = new Player(null), vars = new Map(), messages = [];
@@ -43,17 +44,18 @@ test('Alrena handover is atomic, repeat safe, and a cancelled talk spends nothin
   variant({player, npcId});
   assert.equal(inv.getAmount(I.DWELLBERRIES), 1);
   assert.equal(quest.getStage(player), 1);
-  act(player, npcId, 'Br9tOd');
+  const done = () => line({player, npcId, text: 'There we go, all done. While in West Ardougne you must wear this at all times, or you could catch the plague.'});
+  done();
   assert.equal(inv.getAmount(I.DWELLBERRIES), 0);
   assert.equal(inv.getAmount(I.GAS_MASK), 1);
   assert.equal(quest.getStage(player), 2);
-  act(player, npcId, 'Br9tOd');
+  done();
   assert.equal(inv.getAmount(I.GAS_MASK), 1);
 });
 test('Edmond instruction unlocks exactly four conserved bucket exchanges', () => {
   const {player, inv} = fixture(2), I = core.ItemIdentifiers;
   give(inv, I.BUCKET_OF_WATER, 5);
-  const water = () => itemOnObject({player, itemId: I.BUCKET_OF_WATER, objectId: core.ObjectIdentifiers.MUD_PATCH_2, location: {x:2566,y:3331,z:0}});
+  const water = () => itemOnObject({player, itemId: I.BUCKET_OF_WATER, itemSlot: inv.getSlotForItemId(I.BUCKET_OF_WATER), objectId: core.ObjectIdentifiers.MUD_PATCH_2, location: {x:2566,y:3331,z:0}});
   water(); assert.equal(inv.getAmount(I.BUCKET_OF_WATER), 5);
   line({player, npcId:core.NpcIdentifiers.EDMOND_2, text:"I've already tried digging down to them but the soil is rock hard. You'll need to pour on several buckets of water to soften it up. I reckon four buckets should do it."});
   assert.equal(quest.getStage(player), 3);
@@ -125,7 +127,7 @@ test('barrel is location scoped, and Elena requires the cell unlock with its key
 test('water and barrel handlers leave unrelated objects and missing supplies alone', () => {
  const {player,inv}=fixture(3),I=core.ItemIdentifiers,O=core.ObjectIdentifiers;
  give(inv,I.BUCKET_OF_WATER);
- const e={player,itemId:I.BUCKET_OF_WATER,objectId:O.MUD_PATCH_2,location:{x:3000,y:3331,z:0}};
+ const e={player,itemId:I.BUCKET_OF_WATER,itemSlot:inv.getSlotForItemId(I.BUCKET_OF_WATER),objectId:O.MUD_PATCH_2,location:{x:3000,y:3331,z:0}};
  itemOnObject(e);assert.equal(e.handled,undefined);assert.equal(inv.getAmount(I.BUCKET_OF_WATER),1);
  itemOnObject({...e,location:{x:2566,y:3331,z:0}});
  assert.equal(quest.getStage(player),4);
@@ -134,12 +136,15 @@ test('water and barrel handlers leave unrelated objects and missing supplies alo
 test('grill requires attempted opening before accepting one rope and publishes native rope/removed morphs', () => {
  const {player,inv,vars}=fixture(8),I=core.ItemIdentifiers,O=core.ObjectIdentifiers,location={x:2514,y:9739,z:0};
  give(inv,I.ROPE);
+ player.setRegistered(true);player.setLocation(new core.Location(2514,9740,0));
+ const ticks=n=>{while(n--)core.TaskManager.process();};
  // The pre-attempt branch starts the existing transcript; isolate the actual opening and accepted handover here.
  named.get('Grill').Open({player,objectId:11422,location});
- assert.equal(vars.get(1786),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});
+ ticks(1);assert.equal(vars.get(1786),1);
+ itemOnObject({player,itemId:I.ROPE,itemSlot:0,objectId:11422,location});assert.equal(quest.getStage(player),8);
+ ticks(3);
  assert.equal(quest.getStage(player),9);assert.equal(inv.getAmount(I.ROPE),0);assert.equal(vars.get(1787),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),9);
+ itemOnObject({player,itemId:I.ROPE,itemSlot:0,objectId:11422,location});assert.equal(quest.getStage(player),9);
  // The pull is Edmond's scene now (capture ticks 268-301); the stage moves at its end.
  const pull={player,npcId:core.NpcIdentifiers.EDMOND_2,stepId:'oCU2uO',handled:false};
  action(pull);assert.equal(pull.handled,true);assert.equal(pull.end,true);assert.equal(quest.getStage(player),9);
@@ -156,7 +161,7 @@ test('mask replacement has capacity and repeat guards, including an equipped mas
 test('full inventory can exchange its dwellberry for a mask without dropping either item', () => {
  const {player,inv}=fixture(1),I=core.ItemIdentifiers;
  give(inv,I.DWELLBERRIES);for(let n=0;n<27;n++)give(inv,I.BUCKET);
- act(player,core.NpcIdentifiers.ALRENA,'Br9tOd');
+ line({player,npcId:core.NpcIdentifiers.ALRENA,text:'There we go, all done.'});
  assert.equal(inv.getAmount(I.DWELLBERRIES),0);assert.equal(inv.getAmount(I.GAS_MASK),1);assert.equal(inv.getFreeSlots(),0);
 });
 test('clerk permission waits for the actual permission line', () => {

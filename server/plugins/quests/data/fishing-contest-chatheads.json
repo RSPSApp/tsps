@@ -1,0 +1,61 @@
+{
+  "Vestri": {
+    "Hmmph. What do you want?": 614,
+    "You can't go down there!": 614,
+    "This is the home of the Mountain Dwarves. How would you like it if I wanted to take a shortcut through your home?": 590,
+    "Yes, but I don't even know you.": 588,
+    "I don't make friends easily. People need to earn my trust first.": 589,
+    "My, we are the persistent one aren't we?": 588,
+    "Well, there's a certain gold artefact we're after. We dwarves are big fans of gold! This artefact is the first prize at the Hemenster fishing competition.": 590,
+    "Fortunately we have acquired a pass to enter that competition...": 568,
+    "Unfortunately Dwarves don't make good fishermen.": 610,
+    "Okay. I entrust you with our competition pass. Don't forget to take some gold with you for the entrance fee.": 568,
+    "Go to Hemenster and do us proud!": 567,
+    "Have you won yet?": 575,
+    "Well done! That's brilliant! Do you have the trophy with you?": 568,
+    "Oh! It's even more shiny and gold than I thought possible...": 568,
+    "You've done us proud. Thank you. I think we can now trust you enough to let you in...": 568,
+    "Why the tunnel of course! You may now come and go freely, avoiding the wolves and dangers of the cold, high mountain. You could even stop in for a beer or two!": 569,
+    "Welcome, oh great Fishing Champion! Feel free to pop by and use our tunnel any time.": 568
+  },
+  "player": {
+    "I was just wondering what was down those stairs?": 588,
+    "Why not?": 588,
+    "If you were my friend I wouldn't mind.": 567,
+    "Well, let's be friends!": 567,
+    "And how am I meant to do that?": 575,
+    "Fortunately I'm alright at fishing!": 567,
+    "Yes I have!": 567,
+    "Yep, I have it right here!": 567,
+    "I'll enter the competition please.": 588,
+    "I have this big fish.": 567,
+    "Is it enough to win?": 575,
+    "In where?": 554,
+    "Excellent. That will come in most handy.": 567,
+    "I need to catch a Hemenster Whitefish.": 588,
+    "What are you sitting around here for?": 575,
+    "Thank you, I think I'll stop by for a beer one day.": 567
+  },
+  "Morris": {
+    "Competition pass please.": 588,
+    "Move on through. Talk to Bonzo to enter the competition.": 568,
+    "Whitefish, eh? Okay, since you've won the competition before, I'll let you in.": 589,
+    "I'm making sure only those with a competition pass enter the fishing contest.": 589
+  },
+  "Bonzo": {
+    "Ok, we've got all the fishermen! It's time to roll!": 567,
+    "Ok, nearly everyone is in their place already. You fish in the spot by the willow tree, and the Sinister Stranger, you fish by the pipes.": 590,
+    "Hmm. You'd better go and take the area by the pipes then.": 576,
+    "Okay folks, time's up! Let's see who caught the biggest fish!": 568,
+    "We have a new winner! The heroic-looking person who was fishing by the pipes has caught the biggest carp I've seen since Grandpa Jack used to compete!": 569,
+    "Roll up, roll up!": 567,
+    "Enter the great Hemenster fishing competition!": 567,
+    "Only 5gp entrance fee!": 567,
+    "Marvelous!": 567,
+    "So how are you doing so far?": 567,
+    "Well, we'll just wait till time is up.": 588
+  },
+  "Sinister Stranger": {
+    "Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead...": 615
+  }
+}

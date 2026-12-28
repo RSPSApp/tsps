@@ -1,6 +1,9 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
-const NPC_TRANSCRIPTS = require("../../../data/definitions/npc-dialogues.json");
+const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 const Saws = require("../../items/Saws");
+const ClimbLinks = require("../../objects/ClimbLinks");
+const StoryVarbits = require("../dragonslayerii/StoryVarbits.DragonSlayerII");
 const ONEIROMANCER_IDS = new Set([3835, 8049]);
 // Static NPC spawns in the Ancient Cavern orb room; their cache variants use varbits 6109–6111.
 const FORGE_HEADS = new Map([[7506, { bit: 1, varbit: 6109 }], [7507, { bit: 2, varbit: 6110 }], [7508, { bit: 4, varbit: 6111 }]]);
@@ -18,9 +21,8 @@ function oneiromancerDialogueVariant({ npcId, stage, dreamProgress, hasDreamPoti
   return null;
 }
 
-function restoreSphinxGeneralTopic(steps) {
-  const general = NPC_TRANSCRIPTS.Sphinx?.variants?.["standard-dialogue-with-a-cat-follower-or-in-the-inventory"];
-  if (!general) return steps;
+/** "Talk about something else." is the Sphinx's own talk, `general` ("Non-quest dialogue" on the Wiki). */
+function restoreSphinxGeneralTopic(steps, general) {
   const replace = (entries) => (entries ?? []).map((step) => ({
     ...step,
     options: step.options?.map((option) => ({
@@ -35,14 +37,26 @@ function restoreSphinxGeneralTopic(steps) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { tileOf } = require("../../world/LastClick");
+  const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
   // ObjectIdentifiers member; 17025 is the base id at (2072, 3911).
   const LUNAR_MOONCLAN_BRAZIER = 17025;
   const LUNAR_BOB_TILE = new Location(2074, 3912, 0);
-  const S = { START: 1, KARAMJA: 2, TUNNEL: 3, MURAL: 4, MAP: 5, TO_LITHKREN: 6, DREAM: 7, KEYS: 8, FORGE: 9, LITHKREN: 10, LEADERS: 11, FLEET: 12, GALVEK: 13, COMPLETE: 14 };
+  // Bob's dream in the cache (QuestHelper's dream zone): Bob and Not Bob's hall, the Energy Barrier's row (its three
+  // locs) and Robert's arena behind it.
+  const DREAM_BOUNDS = new Boundary(1812, 1836, 5196, 5232, 2);
+  const DREAM_ENTRY = new Location(1824, 5204, 2);
+  const DREAM_BARRIER = { y: 5213, minX: 1820, maxX: 1828 };
+  const DREAM_BOB = { id: N.BOB_9, x: 1824, y: 5209 };
+  const DREAM_NOT_BOB = { id: N.NOT_BOB, x: 1826, y: 5209 }; // tile not recorded: beside Bob
+  const DREAM_ROBERT = new Location(1824, 5224, 2);
+  // The steps of Bob's chapter kept in ATTR_DREAM_PROGRESS, with the main varbit's value (6104) for those inside the dream.
+  const DREAM = { BOB: 0, SPHINX: 1, ONEIROMANCER: 2, INSIDE: 3, GUARDIAN: 4, MEMORIES: 5 };
+  const DREAM_NATIVE_STAGE = { [DREAM.INSIDE]: 110, [DREAM.GUARDIAN]: 111, [DREAM.MEMORIES]: 120 };
   // DS2's native main-progress varbit uses the milestones consumed by cache NPC/loc
   // transforms and the client journal. Keep the plugin's compact stage enum private.
   const NATIVE_STAGE = { 0: 0, 1: 5, 2: 10, 3: 15, 4: 30, 5: 40, 6: 55, 7: 90,
@@ -55,6 +69,10 @@ module.exports = function registerDragonSlayerII(api) {
   const UNGAEL_NOTES = [I.OLD_NOTES, I.OLD_NOTES_2, I.OLD_NOTES_3, I.OLD_NOTES_4, I.OLD_NOTES_5, I.OLD_NOTES_6];
   const UNGAEL_LAB_SOURCE_X = 2248;
   const UNGAEL_LAB_SOURCE_Y = 10448;
+  // Both landings are the agent's transports.json (Shortest Path): no click on either cave (31999, 32047) on rsprox.net or rsprox.com.
+  const UNGAEL_LAB_LANDING = { x: 2259, y: 10482 };
+  const UNGAEL_CAVE_MOUTH = { x: 2247, y: 4078 };
+  const UNGAEL_LEVER = { x: 2260, y: 10464 };
   const UNGAEL_NOTE_OBJECTS = new Map([
     [O.ANCIENT_MACHINERY_2, { x: 2254, y: 10465, item: UNGAEL_NOTES[0] }],
     [O.ANCIENT_MACHINERY_3, { x: 2288, y: 10456, item: UNGAEL_NOTES[1] }],
@@ -75,7 +93,7 @@ module.exports = function registerDragonSlayerII(api) {
     { id: N.STEEL_DRAGON_5, x: 1668, y: 5698, z: 1 },
     { id: N.BRUTAL_RED_DRAGON_2, x: 1679, y: 5708, z: 2 },
     { id: N.MITHRIL_DRAGON_3, x: 1698, y: 5710, z: 1 },
-    { id: N.ADAMANT_DRAGON, x: 1705, y: 5722, z: 0 },
+    { id: N.ADAMANT_DRAGON_2, x: 1705, y: 5722, z: 0 },
     { id: N.RUNE_DRAGON_3, x: 1666, y: 5734, z: 0 },
   ];
   const FLEET_BOUNDARIES = [0, 1, 2, 3].map((plane) => new Boundary(1600, 1726, 5520, 5758, plane));
@@ -199,6 +217,29 @@ module.exports = function registerDragonSlayerII(api) {
   const GALVEK_TSUNAMI = Object.freeze({ minX: 1626, maxX: 1636, northY: 5741, southY: 5703, minDamage: 70, maxDamage: 120,
     spawnSeq: 7878, despawnSeq: 7879 });
   const ATTR_LEADERS = "dragon-slayer-ii:leaders";
+  // The bits of ATTR_LEADERS. After the vault: Bob and Jardric send the player to Roald, he to the other three, and
+  // the meeting follows. The main varbit (6104) has a value for each step.
+  const LEADER = { AMIK: 1, LATHAS: 2, BRUNDT: 4, ROALD: 8, SENT_TO_ROALD: 16, MEETING: 32 };
+  const LEADERS_RECRUITED = LEADER.AMIK | LEADER.LATHAS | LEADER.BRUNDT | LEADER.ROALD;
+  const LEADER_TALKS = {
+    "Sir Amik Varze": { bit: LEADER.AMIK, first: "a-world-united-talking-to-sir-amik-varze",
+      again: "a-world-united-talking-to-sir-amik-varze-talking-to-sir-amik-varze-again" },
+    // The Wiki has no words for King Lathas talked to again.
+    "King Lathas": { bit: LEADER.LATHAS, first: "a-world-united-talking-to-king-lathas-thoros-king-lathas" },
+    "King Thoros": { bit: LEADER.LATHAS, first: "a-world-united-talking-to-king-lathas-thoros-king-thoros",
+      again: "a-world-united-talking-to-king-lathas-thoros-talking-to-king-thoros-again" },
+    "Brundt the Chieftain": { bit: LEADER.BRUNDT, first: "a-world-united-brundt-the-chieftain",
+      again: "a-world-united-talking-to-brundt-the-chieftain-again" },
+    "King Roald": { bit: LEADER.ROALD, first: "a-world-united-talking-to-king-roald",
+      again: "a-world-united-talking-to-king-roald-talking-to-king-roald-again" },
+  };
+  const DRAGON_THREAT = /^(?:Talk|Ask) about the dragon threat\.$/;
+  const VAULT_SCENE = "the-ultimate-weapon-talking-to-either-in-the-vault";
+  const VAULT_ESCAPE_STEP = "MCUN0r"; // Galvek bursts out; Bob and Jardric's talk outside the doors follows it
+  const LEADERS_MEETING = "a-world-united-meeting-between-leaders";
+  const MEETING_EXIT_STEP = "SCePVi"; // the player leaves the dining room; Bob's talk outside follows it
+  const DINING_ROOM_DOOR = { id: O.DOOR_565, x: 3222, y: 3479, z: 0 };
+  const DINING_ROOM_OUTSIDE = new Location(3222, 3478, 0);
   const ATTR_PARTS = "dragon-slayer-ii:key-parts";
   const ATTR_AREA = "dragon-slayer-ii:instance-area";
   const ATTR_KARAMJA_INSTANCE_ACTIVE = "dragon-slayer-ii:karamja-instance-active";
@@ -215,6 +256,8 @@ module.exports = function registerDragonSlayerII(api) {
   const QUEST_POINTS_ATTRIBUTE = "quest.points";
   const ATTR_MORYTANIA = "dragon-slayer-ii:morytania-step";
   const ATTR_ORB_TARGET = "dragon-slayer-ii:locator-target";
+  const ORB_DAMAGE = 10;
+  const ORB_SOUND = 1202; // history_key_warm
   const ATTR_VEOS_TRAVEL_DESTINATION = "dragon-slayer-ii:veos-travel-destination";
   const VEOS_NPC_IDS = new Set([
     N.VEOS, N.VEOS_2, N.VEOS_3, N.VEOS_4, N.VEOS_5, N.VEOS_6, N.VEOS_7, N.VEOS_8,
@@ -231,11 +274,15 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_FORGE_HEADS = "dragon-slayer-ii:forge-heads";
   const ATTR_UNGAEL_TRIP = "dragon-slayer-ii:ungael-trip";
   const ATTR_VORKATH_DEFEATED = "dragon-slayer-ii:vorkath-defeated";
-  const VARBIT_UNGAEL_EXIT = 6108;
+  const ATTR_UNGAEL_VISITED = "dragon-slayer-ii:ungael-visited";
+  const ATTR_MITHRIL_DOOR = "dragon-slayer-ii:mithril-door-opened";
+  // Reldo and the census records: 1 handed over, 2 what they say heard.
+  const ATTR_CENSUS = "dragon-slayer-ii:census-handed-over";
   // Cache loc 29873 changes to Investigate (32165), Mine (32167), then
   // Enter (32169) as native DS2 main progress varbit 6104 advances 15→20→25.
   const CRANDOR_BLOCKAGE_RIGHT = O.DRAGON_SLAYER_MINE_TUNNEL_RIGHT ?? 29873;
   const CRANDOR_BLOCKAGE_LEFT = O.DRAGON_SLAYER_MINE_TUNNEL_LEFT ?? 29896;
+  const MURAL_ROOM_EXIT = 32198; // Cave Entrance, Enter
   const CRANDOR_BLOCKAGE_ACTIONS = new Set([
     CRANDOR_BLOCKAGE_RIGHT, CRANDOR_BLOCKAGE_LEFT,
     32165, 32166, 32167, 32168, 32169, 32170,
@@ -252,11 +299,9 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_KARAMJA_JOURNAL = "dragon-slayer-ii:malumac-journal";
   const ATTR_ROWBOAT_BUILT = "dragon-slayer-ii:lithkren-rowboat-built";
   const ATTR_JARDRIC_TALKED = "dragon-slayer-ii:jardric-talked-about-lithkren";
-  const ATTR_LITHKREN_ARRIVED = "dragon-slayer-ii:lithkren-arrived";
   const ATTR_LITHKREN_NATIVE_STAGE = "dragon-slayer-ii:lithkren-native-stage";
   const ATTR_LITHKREN_DALLAS_TALKED = "dragon-slayer-ii:lithkren-dallas-talked";
   const ATTR_VAULT_SCENE_ACTIVE = "dragon-slayer-ii:vault-scene-active";
-  const ATTR_VAULT_SCENE_COMPLETE = "dragon-slayer-ii:vault-scene-complete";
   const ATTR_AIVAS_DIARY = "dragon-slayer-ii:aivas-diary";
   const ATTR_AIVAS_DIARY_FOUND = "dragon-slayer-ii:aivas-diary-found";
   const ATTR_DREAM_PROGRESS = "dragon-slayer-ii:dream-progress";
@@ -265,6 +310,7 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_MAP_SOLVED = "dragon-slayer-ii:fossil-map-solved";
   const ATTR_MAP_INTRODUCED = "dragon-slayer-ii:fossil-map-introduced";
   const ATTR_ANCIENT_DIARY_READ = "dragon-slayer-ii:ancient-diary-read";
+  const ACTION_QUEST_COMPLETE = "b5j1wa";
   const ACTION_LITHKREN_DIARY_COMPLETE = "dragon-slayer-ii:lithkren-diary-complete";
   const ACTION_LITHKREN_DALLAS_COMPLETE = "dragon-slayer-ii:lithkren-dallas-complete";
   const MAP_PIECES = Array.from({ length: 24 }, (_, index) => (index === 0 ? I.MAP_PIECE : I[`MAP_PIECE_${index + 1}`]));
@@ -279,13 +325,19 @@ module.exports = function registerDragonSlayerII(api) {
   // are its map-piece transforms, which are not placed as separate locs.
   const MAP_OBJECT_IDS = new Set([29910, 32441, 32442, 32443, 32444]);
   // Cache CS2 2104/2106 and the DS2 map puzzle's current-position/current-rotation varbits.
-  const MAP_POSITION_VARBITS = [6156, 6168, 6159, 6178, -1, 6203, 6173, 6167, 6158, 6169, 6208, 6199,
+  // The piece and the turn of each of the 36 places, as the map's own script 2110 reads them; -1 for the five that are
+  // fixed. The one before the first, ds2_map_shuffled (6156), is no piece.
+  const MAP_SHUFFLED_VARBIT = 6156;
+  const MAP_POSITION_VARBITS = [6157, 6168, 6159, 6178, -1, 6203, 6173, 6167, 6158, 6169, 6208, 6199,
     6204, 6174, 6183, 6176, 6162, -1, -1, 6179, -1, 6180, 6182, 6175,
     6184, 6170, 6209, 6190, 6191, 6216, -1, 6217, 6198, 6171, 6200, 6211];
   const MAP_ROTATION_VARBITS = [6166, 6172, 6177, 6181, -1, 6197, 6201, 6202, 6160, 6161, 6163, 6164,
     6165, 6205, 6206, 6207, 6185, -1, -1, 6186, -1, 6187, 6188, 6189,
     6210, 6212, 6213, 6214, 6215, 6192, -1, 6193, 6194, 6195, 6196, 6218];
   const MAP_INTERFACE_GROUP = 305;
+  const MAP_GRID = (MAP_INTERFACE_GROUP << 16) | 2; // ds2_fossil_map:grid, its tiles made by script 2104
+  // Rotate-right and Rotate-left, dragged by the tile itself, and dropped on.
+  const MAP_TILE_FLAGS = (1 << 1) | (1 << 2) | (1 << 17) | (1 << 20);
   const ATTR_MAP_POSITIONS = "dragon-slayer-ii:fossil-map-positions";
   const ATTR_MAP_ROTATIONS = "dragon-slayer-ii:fossil-map-rotations";
   const ATTR_MAP_PUZZLE_READY = "dragon-slayer-ii:fossil-map-puzzle-ready";
@@ -296,15 +348,20 @@ module.exports = function registerDragonSlayerII(api) {
   const ACTION_BOB_MEMORIES_COMPLETE = "dragon-slayer-ii:bob-memories-complete";
   const ACTION_BOB_FIRST_TALK_COMPLETE = "dragon-slayer-ii:bob-first-talk-complete";
   const ACTION_SPHINX_DREAM_COMPLETE = "dragon-slayer-ii:sphinx-dream-complete";
+  const ACTION_DREAM_GUARDIAN = "dragon-slayer-ii:dream-guardian-explained";
+  const ACTION_CENSUS_HEARD = "dragon-slayer-ii:census-heard";
+  const ACTION_FLEET_READY = "dragon-slayer-ii:fleet-ready";
   // Cache loc29916 is a 2x3 multiloc at this anchor; QH's clickable waypoint
   // (3659,3849) is inside its footprint. Varbit6104 changes it from Build to Travel.
   const ROWBOAT_OBJECT_TILE = { x: 3658, y: 3848, z: 0 };
   const ROWBOAT_SPACE_TILE = { x: 3659, y: 3849, z: 0 };
-  // After the quest the rowboat stays usable through the Ferries plugin's recorded
+  // The crossing, in the quest and after it, is the Ferries plugin's recorded
   // `lithkren`/`lithkren-back` fade trips (fade, minimap off, move, fade in, close).
   const LITHKREN_ROWBOAT_TILE = { x: 3582, y: 3971, z: 0 };
-  // QuestHelper's surface route continues at the courtyard stairs on Lithkren.
-  const LITHKREN_LANDING = new Location(3559, 4004, 0);
+  /** From the landing until the trip's fade is off the screen (the route lands on tick 3 and closes on 7). */
+  const LITHKREN_FADE_TICKS = 4;
+  /** Player -> what Dallas's talk goes on with once they have landed. */
+  const lithkrenTalks = new WeakMap();
   // The ancient doors lead into the Deep Lithkren vault, on the north edge of the
   // Ancient Cavern map. These are the cache/QH room bounds and entry tile.
   const DEEP_LITHKREN_BOUNDS = new Boundary(1539, 1596, 5059, 5107, 0);
@@ -336,6 +393,10 @@ module.exports = function registerDragonSlayerII(api) {
   function defineArea() {
     DragonForgeHeadArea = class DragonForgeHeadArea extends api.core.Area {
       constructor() { super([new Boundary(1545, 1567, 4873, 4892, 0)]); }
+      postEnter(mobile) {
+        super.postEnter(mobile);
+        if (mobile?.isPlayer?.()) openedMithrilDoor(mobile.getAsPlayer());
+      }
       canCastOnNpc(player, npc, spell) {
         if (!FORGE_HEADS.has(npc?.getId?.())) return null;
         if (stage(player) !== S.FORGE) return false;
@@ -393,6 +454,7 @@ module.exports = function registerDragonSlayerII(api) {
             player.setAttribute(ATTR_AREA, null);
             player.setAttribute(ATTR_REMATCH, false); // left the deck by any way: the rematch is over
           }
+          if (!logout) player.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
           player.setAttribute(ATTR_BOSS, null);
         }
         super.postLeave(mobile, logout);
@@ -418,7 +480,7 @@ module.exports = function registerDragonSlayerII(api) {
         let parts = Number(owner.getAttribute(ATTR_PARTS)) || 0;
         if ((parts & 1) && !has(owner, KEY_PARTS[0])) {
           parts &= ~1;
-          owner.setAttribute(ATTR_PARTS, parts);
+          save(owner, ATTR_PARTS, parts);
         }
         this.installPlinth(parts & 1 ? O.PLINTH_18 : O.PLINTH_17);
       }
@@ -449,16 +511,17 @@ module.exports = function registerDragonSlayerII(api) {
         if (mobile?.isPlayer?.() && mobile.getAsPlayer().getAttribute(ATTR_AREA) === this) {
           mobile.getAsPlayer().setAttribute(ATTR_AREA, null);
           mobile.getAsPlayer().setAttribute(ATTR_BOSS, null);
+          if (!logout) mobile.getAsPlayer().setAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE, false); // the login's mark is for a save in here
         }
         super.postLeave(mobile, logout);
       }
     };
     UngaelLabArea = class DragonSlayerIIUngaelLabArea extends TemplatedInstanceArea {
       constructor(owner) {
-        super(6, 4);
+        super(6, 5); // the fifth row holds the way out (32047 at 2257,10481)
         this.owner = owner;
         for (let chunkX = 0; chunkX < 6; chunkX++) {
-          for (let chunkY = 0; chunkY < 4; chunkY++) {
+          for (let chunkY = 0; chunkY < 5; chunkY++) {
             for (let plane = 0; plane < 4; plane++) {
               this.setChunk(plane, chunkX, chunkY, {
                 sourceChunkX: 281 + chunkX,
@@ -472,6 +535,28 @@ module.exports = function registerDragonSlayerII(api) {
       }
       getName() { return "Ungael laboratory (Dragon Slayer II)"; }
       allowSummonPet() { return false; }
+      /** The pulled lever stands in the cache one's place until the eastern door shuts again. */
+      process(mobile) {
+        super.process(mobile);
+        if (this.leverUntil && World.getProcessCycle() > this.leverUntil) {
+          this.leverUntil = 0;
+          this.showLever(O.LEVER_55);
+        }
+      }
+      pullLever(until) {
+        if (!this.leverUntil) this.showLever(O.LEVER_18);
+        this.leverUntil = until;
+      }
+      showLever(id) {
+        if (this.lever) {
+          ObjectManager.deregister(this.lever, true);
+          this.remove(this.lever);
+        }
+        this.lever = new GameObject(id, this.tile(UNGAEL_LEVER.x - UNGAEL_LAB_SOURCE_X,
+          UNGAEL_LEVER.y - UNGAEL_LAB_SOURCE_Y, 0), 10, 1, this);
+        ObjectManager.register(this.lever, true);
+        this.add(this.lever);
+      }
       destroy() {
         if (this.isDestroyed()) return;
         for (const entity of [...this.entities]) {
@@ -486,6 +571,7 @@ module.exports = function registerDragonSlayerII(api) {
         if (mobile?.isPlayer?.() && mobile.getAsPlayer().getAttribute(ATTR_AREA) === this) {
           mobile.getAsPlayer().setAttribute(ATTR_AREA, null);
           mobile.getAsPlayer().setAttribute(ATTR_BOSS, null);
+          if (!logout) mobile.getAsPlayer().setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false); // the login's mark is for a save in here
         }
         super.postLeave(mobile, logout);
       }
@@ -528,6 +614,7 @@ module.exports = function registerDragonSlayerII(api) {
         if (mobile?.isPlayer?.() && mobile.getAsPlayer().getAttribute(ATTR_AREA) === this) {
           mobile.getAsPlayer().setAttribute(ATTR_AREA, null);
           mobile.getAsPlayer().setAttribute(ATTR_BOSS, null);
+          if (!logout) mobile.getAsPlayer().setAttribute(ATTR_CRYPT_ACTIVE, false); // the login's mark is for a save in here
         }
         super.postLeave(mobile, logout);
       }
@@ -542,6 +629,56 @@ module.exports = function registerDragonSlayerII(api) {
     }
   }
   const advance = (p, value) => { if (stage(p) < value) quest.setStage(p, value); };
+  const flags = (p, key) => Number(p.getAttribute(key)) || 0;
+  /** Saves a piece of the story and sends the varbits it shows in. */
+  function save(p, key, value) {
+    p.setAttribute(key, value);
+    syncStory(p);
+  }
+  /** What the story varbits are worked out from (StoryVarbits.DragonSlayerII.js). */
+  function storyState(p) {
+    const s = stage(p);
+    const keysFound = s >= S.FORGE; // all four pieces earned
+    const parts = keysFound ? 15 : flags(p, ATTR_PARTS);
+    const leaders = s > S.LEADERS ? LEADERS_RECRUITED : flags(p, ATTR_LEADERS);
+    const census = flags(p, ATTR_CENSUS);
+    const step = flags(p, ATTR_MORYTANIA);
+    return {
+      karam: parts & 1 ? 20 : 0,
+      mory: parts & 2 ? 55 : step === 2 ? [15, 20, 25][census] ?? 15 : [0, 10, 15, 35, 40, 50][step] ?? 0,
+      frem: s > S.FORGE || flags(p, ATTR_FORGE_HEADS) === 7 ? 45
+        : p.getAttribute(ATTR_MITHRIL_DOOR) ? 40
+          : parts & 4 ? 35
+            : p.getAttribute(ATTR_VORKATH_DEFEATED) ? 30
+              : p.getAttribute(ATTR_UNGAEL_VISITED) ? 20 : p.getAttribute(ATTR_UNGAEL_TRIP) ? 10 : 0,
+      lathas: leaders & LEADER.LATHAS,
+      brundt: leaders & LEADER.BRUNDT,
+      amik: leaders & LEADER.AMIK,
+      mapPieces: s > S.MAP ? 0xffffff : flags(p, ATTR_MAP_HANDED_IN),
+      orbTarget: step >= 5 && !(parts & 2) ? p.getAttribute(ATTR_ORB_TARGET) : null,
+    };
+  }
+  /** Chapters whose steps are saved apart from the stage; the others send the main varbit themselves. */
+  const STEPPED_STAGES = new Set([S.MAP, S.DREAM, S.LEADERS]);
+  function syncStory(p) {
+    StoryVarbits.send(p, storyState(p));
+    const value = stage(p);
+    if (!STEPPED_STAGES.has(value)) return;
+    const sender = p.getPacketSender?.();
+    const desired = nativeStage(value, p);
+    if (sender?.getVarbit?.(6104) !== desired) sender?.sendVarbit?.(6104, desired);
+  }
+  function onStageChanged({ player, key }) {
+    if (key === QUEST_KEY) syncStory(player);
+  }
+  /** A player in the orb room has been through the mithril door above it. */
+  function openedMithrilDoor(p) {
+    if (stage(p) === S.FORGE && !p.getAttribute(ATTR_MITHRIL_DOOR)) save(p, ATTR_MITHRIL_DOOR, true);
+  }
+  /** The transcript's option `text` with a last step that runs an action of the quest's. */
+  const endingWith = (text, id) => (steps) => steps.map((step) => step.options ? { ...step,
+    options: step.options.map((option) => option.text === text
+      ? { ...option, steps: [...(option.steps ?? []), { type: "action", text: "", id }] } : option) } : step);
   const has = (p, id, amount = 1) => p.getInventory().getAmount(id) >= amount;
   function give(p, id, amount = 1) {
     if (p.getInventory().getFreeSlots() < (amount > 1 ? 1 : 1)) { p.sendMessage("You need an empty inventory space."); return false; }
@@ -605,19 +742,66 @@ module.exports = function registerDragonSlayerII(api) {
     }
     return { met: true };
   }
-  function answerAlecStartRequirements({ player, npcId, stepId }) {
-    if (npcId !== N.ALEC_KINCADE || !["5wzysS", "7iH3Yl"].includes(stepId)) return null;
-    return startRequirements(player).met === (stepId === "7iH3Yl");
+  /**
+   * The conditions in Alec's menus. The Wiki has no answer of its own between Lithkren's locked doors and Aivas'
+   * diary, which sends the player to Bob: he gives the one about the doors.
+   */
+  function answerAlecCondition({ player: p, npcId, text }) {
+    if (npcId !== N.ALEC_KINCADE) return null;
+    const s = stage(p);
+    const started = s > 0 && s < S.COMPLETE;
+    const doorsFound = s > S.TO_LITHKREN || (s === S.TO_LITHKREN && Boolean(p.getAttribute(ATTR_LITHKREN_ARRIVED)));
+    const escaped = s > S.LEADERS || (s === S.LEADERS && Boolean(p.getAttribute(ATTR_VAULT_SCENE_COMPLETE)));
+    switch (text) {
+      case "If the player does not meet all the requirements:":
+      case "If the player does not have the requirements for Dragon Slayer II:": return s === 0 && !startRequirements(p).met;
+      case "If the player meets all the requirements:":
+      case "If the player has the requirements but has not started Dragon Slayer II:": return s === 0 && startRequirements(p).met;
+      case "If the player has not started Dragon Slayer II:": return s === 0;
+      case "If the player has started Dragon Slayer II:": return started;
+      case "If the player has not finished Dragon Slayer II:": return s < S.COMPLETE;
+      case "If the player has finished Dragon Slayer II:":
+      case "If the player has completed Dragon Slayer II:": return s >= S.COMPLETE;
+      case "If the player is in a free-to-play world and has not started Dragon Slayer II:":
+      case "Prior to the release of Dragon Slayer II:": return false;
+      case "Before reaching the Ancient Doors:": return !doorsFound;
+      case "Once the player reaches the point where they must find Bob the Cat:": return doorsFound && s < S.KEYS;
+      case "Once the player recovers Bob's memories as Robert:": return s >= S.KEYS && s < S.LEADERS;
+      case "Once the player opens the Lithkren Vault:": return s === S.LEADERS && !escaped;
+      case "Once Zorgoth and Galvek escape from the vault:": return escaped;
+      default: return null;
+    }
+  }
+  const ALEC_OFFER = "starting-out-talking-to-alec-kincade";
+  /** "Yes." to Alec's challenge starts the quest. The requirements are asked again: they can lapse while he talks. */
+  function acceptQuest(event) {
+    const { player: p, npcId, option, playing } = event;
+    if (npcId !== N.ALEC_KINCADE || option !== "Yes." || playing?.page !== PAGE || playing.variant !== ALEC_OFFER || stage(p) !== 0) return;
+    const check = startRequirements(p);
+    if (check.met) return advance(p, S.START);
+    p.sendMessage(check.message);
+    event.end = true;
+  }
+  /**
+   * The Wiki writes "Quest complete!" once, below Alec's last menu, while the report itself ends the conversation: the
+   * report completes the quest as it ends, and no other option does. After the quest there is nothing left to report.
+   */
+  function reportToAlec(p) {
+    const report = "Let's talk about my quest.";
+    return (steps) => {
+      const completion = steps.find((step) => step.id === ACTION_QUEST_COMPLETE);
+      const complete = (body) => body.flatMap((step) => step.type === "end" ? [completion, step]
+        : step.steps ? [{ ...step, steps: complete(step.steps) }] : [step]);
+      return steps.filter((step) => step !== completion).map((step) => step.options ? { ...step,
+        options: stage(p) >= S.COMPLETE ? step.options.filter(({ text }) => text !== report)
+          : step.options.map((option) => option.text === report ? { ...option, steps: complete(option.steps) } : option) } : step);
+    };
   }
   function talkAlec({ player: p, npcId }) {
-    if (stage(p) === 0) {
-      const check = startRequirements(p);
-      if (!check.met) return p.sendMessage(check.message);
-      talk(p, npcId, "starting-out-talking-to-alec-kincade"); advance(p, S.START);
-    }
-    else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up");
+    if (stage(p) === 0) talk(p, npcId, ALEC_OFFER);
+    else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up", reportToAlec(p));
     else if (stage(p) < S.COMPLETE) talk(p, npcId, "starting-out-talking-to-alec-kincade-talking-to-alec-again");
-    else talk(p, npcId, "finishing-up");
+    else talk(p, npcId, "finishing-up", reportToAlec(p));
   }
   function talkDallas({ player: p, npcId }) {
     if (stage(p) < S.START) return false;
@@ -635,7 +819,7 @@ module.exports = function registerDragonSlayerII(api) {
     }
     else if (stage(p) === S.MAP && !p.getAttribute(ATTR_MAP_SOLVED)) {
       if (!p.getAttribute(ATTR_MAP_INTRODUCED)) {
-        p.setAttribute(ATTR_MAP_INTRODUCED, true);
+        save(p, ATTR_MAP_INTRODUCED, true);
         talk(p, npcId, "the-house-on-the-hill-talking-to-dallas");
       } else {
         handInMapPieces(p);
@@ -680,6 +864,7 @@ module.exports = function registerDragonSlayerII(api) {
         : "to-lithkren-talking-to-dallas-at-the-rowboat-space");
     }
     else if (stage(p) >= S.KEYS && stage(p) < S.FORGE) talk(p, npcId, "the-house-on-the-hill-finishing-the-map-talking-to-dallas-again");
+    else if (stage(p) === S.FORGE) talk(p, npcId, "the-ultimate-weapon-before-forging-the-key");
     else if (stage(p) >= S.LITHKREN) talk(p, npcId, "the-ultimate-weapon-talking-to-dallas");
   }
   function talkJardric({ player: p, npcId, location }) {
@@ -687,6 +872,7 @@ module.exports = function registerDragonSlayerII(api) {
     const here = location ?? p.getLocation();
     const x = here.getX?.() ?? here.x;
     const y = here.getY?.() ?? here.y;
+    if (stage(p) >= S.LEADERS) return talkAfterVault(p, npcId, "a-world-united-talking-to-jardric-before-the-meeting");
     const atBoat = Math.max(Math.abs(x - ROWBOAT_SPACE_TILE.x), Math.abs(y - ROWBOAT_SPACE_TILE.y)) <= 12;
     const variant = atBoat ? "to-lithkren-talking-to-jardric-at-the-rowboat-space"
       : p.getAttribute(ATTR_ROWBOAT_BUILT) ? "to-lithkren-talking-to-jardric-talking-to-jardric-again"
@@ -715,7 +901,7 @@ module.exports = function registerDragonSlayerII(api) {
       remove(p, MAP_PIECES[i]);
       handed |= bit;
     }
-    p.setAttribute(ATTR_MAP_HANDED_IN, handed);
+    save(p, ATTR_MAP_HANDED_IN, handed);
     if (bitCount(handed) > 0) p.sendMessage(`Dallas takes the map pieces. ${24 - bitCount(handed)} pieces remain to be found.`);
     return bitCount(handed);
   }
@@ -726,17 +912,19 @@ module.exports = function registerDragonSlayerII(api) {
     if (!source) return false;
     let found = Number(p.getAttribute(ATTR_MAP_FOUND)) || 0;
     const handed = Number(p.getAttribute(ATTR_MAP_HANDED_IN)) || 0;
-    let amount = 0;
+    let amount = 0, full = false;
     for (let index = source.first; index < source.first + source.count; index++) {
       const bit = 1 << index;
       if (handed & bit) continue;
       if (!(found & bit) || !has(p, MAP_PIECES[index])) {
-        if (!give(p, MAP_PIECES[index])) break;
+        if (!give(p, MAP_PIECES[index])) { full = true; break; }
         found |= bit;
         amount++;
       }
     }
     p.setAttribute(ATTR_MAP_FOUND, found);
+    // A full pack has said so; the pieces left behind are not collected.
+    if (full && !amount) return true;
     p.sendMessage(amount ? `You search the ${source.label} and find ${amount} map piece${amount === 1 ? "" : "s"}.`
       : `You have already collected all the map pieces from the ${source.label}.`);
     return true;
@@ -768,9 +956,16 @@ module.exports = function registerDragonSlayerII(api) {
     return null;
   }
   function answerDreamDialogueCondition({ player: p, stepId }) {
-    const hasDreamVial = [I.DREAM_VIAL_EMPTY_, I.DREAM_VIAL_WATER_, I.DREAM_VIAL_HERB_].some((id) => has(p, id));
-    if (stepId === "5cREAj") return hasDreamVial;
-    if (stepId === "SWgxx_") return p.getInventory().getFreeSlots() === 0;
+    if (stepId === "5cREAj") return holdsDreamVial(p);
+    // Bob by the ceremonial brazier, and Ava's replacement for a lost orb.
+    const brazierLit = (p.getPacketSender?.().getVarbit?.(2430) ?? 0) >= 1;
+    if (stepId === "uL1t-B") return !brazierLit;
+    if (stepId === "xgeY8W") return brazierLit;
+    if (stepId === "7zMBRz") return has(p, I.LOCATOR_ORB);
+    if (stepId === "qIgVuf") return !has(p, I.LOCATOR_ORB);
+    // Room for the vial, asked by the Oneiromancer's own talk and by the one beside Bob.
+    if (["SWgxx_", "BlRSpI", "mCwr9D", "fq6h_-", "QjbNFr"].includes(stepId)) return p.getInventory().getFreeSlots() === 0;
+    if (stepId === "DZxM9C" || stepId === "cPbMVy") return p.getInventory().getFreeSlots() > 0;
     const amuletIds = [I.CATSPEAK_AMULET, I.CATSPEAK_AMULET_E_, I.CATSPEAK_AMULET_2, I.CATSPEAK_AMULET_E__2];
     const wearingAmulet = amuletIds.some((id) => p.getEquipment?.().getAmount?.(id) > 0);
     if (stepId === "i7XI9Q") return !wearingAmulet;
@@ -779,16 +974,34 @@ module.exports = function registerDragonSlayerII(api) {
     if (stepId === "b6EB1q") return false;
     return null;
   }
+  function hasCompleted(p, name) {
+    const request = { player: p, name };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+  /** What the leaders say by the quests done: the king on Ardougne's throne, and Morytania. */
+  function answerLeadersDialogueCondition({ player: p, stepId }) {
+    if (stepId === "MMhh_b") return !hasCompleted(p, "Song of the Elves");
+    if (stepId === "SPYWb5") return hasCompleted(p, "Song of the Elves");
+    if (stepId === "Wyejna") return hasCompleted(p, "Regicide") && !hasCompleted(p, "Song of the Elves");
+    if (stepId === "WAlCRA") return !hasCompleted(p, "Darkness of Hallowvale");
+    if (stepId === "7NbitT") return hasCompleted(p, "Darkness of Hallowvale");
+    return null;
+  }
+  function holdsDreamVial(p) {
+    return [I.DREAM_VIAL_EMPTY_, I.DREAM_VIAL_WATER_, I.DREAM_VIAL_HERB_].some((id) => has(p, id));
+  }
+  /** The Oneiromancer hands the vial over at this line, whether she or Bob beside her was talked to. */
   function handleDreamDialogueLine(event) {
-    if (!ONEIROMANCER_IDS.has(event.npcId)
-      || stage(event.player) !== S.DREAM || Number(event.player.getAttribute(ATTR_DREAM_PROGRESS)) < 2
+    if (stage(event.player) !== S.DREAM || Number(event.player.getAttribute(ATTR_DREAM_PROGRESS)) < 2
       || has(event.player, I.DREAM_POTION)
-      || [I.DREAM_VIAL_EMPTY_, I.DREAM_VIAL_WATER_, I.DREAM_VIAL_HERB_].some((id) => has(event.player, id))) return;
+      || holdsDreamVial(event.player)) return;
     if (event.text !== "Here's a vial for your potion. Good luck.") return;
     event.after = () => give(event.player, I.DREAM_VIAL_EMPTY_);
   }
   function sendMapPuzzleState(p, positions, rotations) {
     const packet = p.getPacketSender();
+    packet.sendVarbit(MAP_SHUFFLED_VARBIT, 1);
     for (let index = 0; index < MAP_POSITION_VARBITS.length; index++) {
       const positionVarbit = MAP_POSITION_VARBITS[index];
       if (positionVarbit < 0) continue;
@@ -819,51 +1032,30 @@ module.exports = function registerDragonSlayerII(api) {
     }
     sendMapPuzzleState(p, positions, rotations);
     p.getPacketSender().sendInterface(MAP_INTERFACE_GROUP);
+    p.getPacketSender().sendInterfaceFlagsRange(MAP_GRID, 0, MAP_POSITION_VARBITS.length - 1, MAP_TILE_FLAGS);
   }
-  function mapScriptArgs(data) {
-    if (!data) return [];
-    const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data);
-    const values = [];
-    for (let offset = 0; offset < bytes.length;) {
-      let raw = 0, shift = 0, byte;
-      do {
-        if (offset >= bytes.length || shift > 28) return [];
-        byte = bytes[offset++];
-        raw |= (byte & 0x7f) << shift;
-        shift += 7;
-      } while (byte & 0x80);
-      values.push((raw >>> 1) ^ -(raw & 1));
-    }
-    return values;
-  }
-  function handleMapPuzzleClick(event) {
-    const { player: p } = event;
-    if (event.groupId !== MAP_INTERFACE_GROUP || stage(p) !== S.MAP
-      || !p.getAttribute(ATTR_MAP_PUZZLE_READY) || p.getAttribute(ATTR_MAP_SOLVED)) return;
+  const isFreeMapTile = (index) => MAP_POSITION_VARBITS[index] > 0;
+  /** The open map's own messages: a tile dragged onto another, or its Rotate-right (option 1) or Rotate-left (2). */
+  function handleMapPuzzleAction(event) {
+    const { player: p, packet } = event;
+    const drag = packet?.type === "widget_drag" && packet.sourceWidgetId === MAP_GRID;
+    if (!drag && !(packet?.type === "widget_action" && packet.widgetId === MAP_GRID)) return;
+    event.handled = true;
+    if (stage(p) !== S.MAP || !p.getAttribute(ATTR_MAP_PUZZLE_READY) || p.getAttribute(ATTR_MAP_SOLVED)
+      || p.getInterfaceId() !== MAP_INTERFACE_GROUP) return;
     const positions = p.getAttribute(ATTR_MAP_POSITIONS);
     const rotations = p.getAttribute(ATTR_MAP_ROTATIONS);
     if (!Array.isArray(positions) || !Array.isArray(rotations)) return;
-    const args = mapScriptArgs(event.argsData);
-    if (args.length < 3) return;
-    let changed = false;
-    if (args.length >= 4) {
-      const from = args[1], to = args[3];
-      if (from >= 0 && from < 36 && to >= 0 && to < 36
-        && MAP_POSITION_VARBITS[from] >= 0 && MAP_POSITION_VARBITS[to] >= 0 && from !== to) {
-        [positions[from], positions[to]] = [positions[to], positions[from]];
-        [rotations[from], rotations[to]] = [rotations[to], rotations[from]];
-        changed = true;
-      }
+    if (drag) {
+      const { sourceSlot: from, targetSlot: to } = packet;
+      if (packet.targetWidgetId !== MAP_GRID || from === to || !isFreeMapTile(from) || !isFreeMapTile(to)) return;
+      [positions[from], positions[to]] = [positions[to], positions[from]];
+      [rotations[from], rotations[to]] = [rotations[to], rotations[from]];
     } else {
-      const index = args.length >= 3 ? args[2] : (Number.isInteger(event.slot) ? event.slot : event.childId);
-      const turn = args.length >= 1 ? args[0] : event.action;
-      if (index >= 0 && index < 36 && MAP_ROTATION_VARBITS[index] >= 0 && (turn === 1 || turn === 2)) {
-        rotations[index] = (rotations[index] + (turn === 1 ? 1 : 3)) % 4;
-        changed = true;
-      }
+      const { slot: index, buttonNum: option } = packet;
+      if (!isFreeMapTile(index) || (option !== 1 && option !== 2)) return;
+      rotations[index] = (rotations[index] + (option === 1 ? 1 : 3)) % 4;
     }
-    if (!changed) return;
-    event.handled = true;
     p.setAttribute(ATTR_MAP_POSITIONS, positions);
     p.setAttribute(ATTR_MAP_ROTATIONS, rotations);
     sendMapPuzzleState(p, positions, rotations);
@@ -900,7 +1092,7 @@ module.exports = function registerDragonSlayerII(api) {
     if (objectId === O.ROWBOAT_13 || visibleObjectId === O.ROWBOAT_13) {
       if (location.x !== LITHKREN_ROWBOAT_TILE.x || location.y !== LITHKREN_ROWBOAT_TILE.y || location.z !== 0) return false;
       if (stage(p) < S.TO_LITHKREN || (!p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) < S.COMPLETE)) return false;
-      api.emitCustomEvent("ferries:travel", { player: p, route: "lithkren-back" });
+      api.emitCustomEvent("ferries:travel", { player: p, from: tileOf(p), route: "lithkren-back" });
       return true;
     }
     if (![29916, O.ROWBOAT_SPACE, O.ROWBOAT_14].includes(objectId)
@@ -910,7 +1102,7 @@ module.exports = function registerDragonSlayerII(api) {
     // After the quest the built rowboat still crosses to Lithkren's shore.
     if (stage(p) >= S.COMPLETE) {
       if (!travelOption) return false;
-      api.emitCustomEvent("ferries:travel", { player: p, route: "lithkren" });
+      api.emitCustomEvent("ferries:travel", { player: p, from: tileOf(p), route: "lithkren" });
       return true;
     }
     if (travelOption) {
@@ -939,21 +1131,46 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You successfully build the boat.");
     return true;
   }
+  /** Whether the player may take the finished rowboat to Lithkren for the quest. */
+  const mayCrossToLithkren = (p) => p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) >= S.TO_LITHKREN && stage(p) < S.COMPLETE;
+  /** Rows the player over, however they asked for it; false when the trip does not go. */
+  function crossToLithkren(p, npc = null, from = tileOf(p)) {
+    lithkrenTalks.delete(p); // a talk left from a crossing that never landed; Dallas's own is set again after this returns
+    const trip = { player: p, npc, from, route: "lithkren", handled: false };
+    api.emitCustomEvent("ferries:travel", trip);
+    return trip.handled === true;
+  }
+  function landOnLithkren({ player: p, route }) {
+    if (route !== "lithkren") return;
+    const goOn = lithkrenTalks.get(p);
+    lithkrenTalks.delete(p);
+    if (!mayCrossToLithkren(p)) return;
+    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
+    if (goOn) TaskManager.submit(new CountdownTask(p, LITHKREN_FADE_TICKS, goOn));
+  }
+  /** Jardric's own Travel, which he has from the finished boat on; once they have landed there the Ferries plugin takes it. */
+  function travelWithJardric({ player: p }) {
+    if (!mayCrossToLithkren(p) || p.getAttribute(ATTR_LITHKREN_ARRIVED) || !nearRowboat(p)) return false;
+    crossToLithkren(p);
+    return true;
+  }
   function travelRowboat({ player: p, objectId, location }) {
     if (![29916, O.ROWBOAT_14, O.ROWBOAT_SPACE].includes(objectId)
       || location.x !== ROWBOAT_OBJECT_TILE.x || location.y !== ROWBOAT_OBJECT_TILE.y || location.z !== 0
-      || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return false;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
+      || !mayCrossToLithkren(p)) return false;
+    crossToLithkren(p);
     return true;
   }
-  function onLithkrenDialogueAction({ player: p, stepId }) {
-    if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);
-    p.getPacketSender?.().sendVarbit?.(6104, 70);
+  function onLithkrenDialogueAction(event) {
+    const { player: p, stepId } = event;
+    if (stepId !== "wKz-eF" || !mayCrossToLithkren(p)) return;
+    event.handled = true;
+    if (!crossToLithkren(p, event.npc, event.startedOn)) {
+      event.end = true;
+      return;
+    }
+    // The rest of the talk is had on Lithkren's shore.
+    event.wait = (resume) => lithkrenTalks.set(p, resume);
   }
   function syncLithkrenNativeStage({ player: p }) {
     if (stage(p) !== S.TO_LITHKREN || !p.getAttribute(ATTR_LITHKREN_ARRIVED)) return;
@@ -966,7 +1183,27 @@ module.exports = function registerDragonSlayerII(api) {
     p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, nativeStage);
     p.getPacketSender?.().sendVarbit?.(6104, nativeStage);
   }
+  function leadersNativeStage(player) {
+    const leaders = flags(player, ATTR_LEADERS);
+    if (leaders & LEADER.MEETING) return 165;
+    if ((leaders & LEADERS_RECRUITED) === LEADERS_RECRUITED) return 161;
+    if (leaders & LEADER.ROALD) return 160;
+    if (leaders & LEADER.SENT_TO_ROALD) return 155;
+    return player.getAttribute(ATTR_VAULT_SCENE_COMPLETE) ? 150 : 140;
+  }
+  /** Bob's cache spawns show by the Sphinx from 95, by the Oneiromancer from 100 and by the brazier from 105. */
+  function dreamNativeStage(player) {
+    const step = flags(player, ATTR_DREAM_PROGRESS);
+    if (step >= DREAM.INSIDE) return DREAM_NATIVE_STAGE[step];
+    if (step < DREAM.ONEIROMANCER) return step === DREAM.SPHINX ? 95 : 90;
+    return has(player, I.DREAM_POTION) || holdsDreamVial(player) ? 105 : 100;
+  }
   function nativeStage(value, player) {
+    if (player?.getAttribute) {
+      if (value === S.MAP) return player.getAttribute(ATTR_MAP_PUZZLE_READY) ? 45 : player.getAttribute(ATTR_MAP_INTRODUCED) ? 40 : 35;
+      if (value === S.DREAM) return dreamNativeStage(player);
+      if (value === S.LEADERS) return leadersNativeStage(player);
+    }
     if (value === S.FLEET) {
       if (player?.getAttribute?.(ATTR_ASSAULT_DEFENSE_ACTIVE)) return 175;
       if (player?.getAttribute?.(ATTR_ASSAULT_DEFENDED)) {
@@ -980,7 +1217,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function syncFleetNativeStage({ player: p }) {
     const value = stage(p);
-    if (value !== S.FLEET && value !== S.GALVEK) return;
+    if (value !== S.DREAM && value !== S.FLEET && value !== S.GALVEK) return;
     const sender = p.getPacketSender?.();
     const desired = nativeStage(value, p);
     if (sender?.getVarbit?.(6104) !== desired) sender?.sendVarbit?.(6104, desired);
@@ -1052,24 +1289,57 @@ module.exports = function registerDragonSlayerII(api) {
       p.sendMessage("The vault is silent now.");
       return true;
     }
-    if (!resume && p.getAttribute(ATTR_VAULT_SCENE_ACTIVE)) return true;
+    // The doors start the scene again for a player who walked out of its words.
+    if (!resume && p.getAttribute(ATTR_VAULT_SCENE_ACTIVE) && p.getDialogueManager?.()?.getCurrent?.()) return true;
     spawnDeepLithkrenScene(p);
     p.setAttribute(ATTR_VAULT_SCENE_ACTIVE, true);
     p.moveTo(DEEP_LITHKREN_ENTRY);
     // The vault NPCs are cache scene actors without Talk-to actions. OSRS starts
     // this multi-speaker transcript automatically after the player enters.
-    startTranscript(api, p, N.DALLAS_JONES_6, PAGE, "the-ultimate-weapon-talking-to-either-in-the-vault");
+    startTranscript(api, p, N.DALLAS_JONES_6, PAGE, VAULT_SCENE);
     return true;
+  }
+  /** The part of a scene's transcript after `stepId`: what Bob says outside, asked again when it was cut short. */
+  const stepsAfter = (stepId) => (steps) => steps.slice(steps.findIndex((step) => step.id === stepId) + 1);
+  /** The Wiki's "King [Lathas/Thoros]" as the king this player's Ardougne has. */
+  function withArdougneKing(p, steps) {
+    const king = hasCompleted(p, "Song of the Elves") ? "King Thoros" : "King Lathas";
+    const named = (value) => typeof value === "string" ? value.replace(/King \[?Lathas\/Thoros\]?/g, king)
+      : Array.isArray(value) ? value.map(named)
+        : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, named(entry)])) : value;
+    return named(steps);
+  }
+  const withFleetReady = (steps) => [...steps, { type: "action", text: "", id: ACTION_FLEET_READY }];
+  /** Bob and Jardric from Galvek's escape to the fleet: outside the vault, then outside Varrock's dining room. */
+  function talkAfterVault(p, npcId, beforeMeeting) {
+    if (stage(p) !== S.LEADERS || !p.getAttribute(ATTR_VAULT_SCENE_COMPLETE)) return false;
+    const leaders = flags(p, ATTR_LEADERS);
+    if (leaders & LEADER.MEETING) return talk(p, npcId, LEADERS_MEETING, (steps) => withFleetReady(stepsAfter(MEETING_EXIT_STEP)(steps)));
+    if ((leaders & LEADERS_RECRUITED) === LEADERS_RECRUITED) return talk(p, npcId, beforeMeeting);
+    if (leaders & (LEADER.SENT_TO_ROALD | LEADER.ROALD)) return false;
+    return talk(p, npcId, VAULT_SCENE, stepsAfter(VAULT_ESCAPE_STEP));
+  }
+  /**
+   * Varrock's dining room once every leader has come. Live stages the meeting with its speakers around the table; ours
+   * plays its words at the door.
+   */
+  function enterLeadersMeeting(event) {
+    const { player: p, objectId, location } = event;
+    if (event.handled || objectId !== DINING_ROOM_DOOR.id || location?.x !== DINING_ROOM_DOOR.x
+      || location.y !== DINING_ROOM_DOOR.y || location.z !== DINING_ROOM_DOOR.z || stage(p) !== S.LEADERS
+      || (flags(p, ATTR_LEADERS) & (LEADERS_RECRUITED | LEADER.MEETING)) !== LEADERS_RECRUITED) return;
+    event.handled = true;
+    talk(p, N.KING_ROALD_5, LEADERS_MEETING, (steps) => withFleetReady(withArdougneKing(p, steps)));
   }
   function finishDeepLithkrenCutscene(p, complete) {
     p.setAttribute(ATTR_VAULT_SCENE_ACTIVE, false);
-    if (complete) p.setAttribute(ATTR_VAULT_SCENE_COMPLETE, true);
+    if (complete) save(p, ATTR_VAULT_SCENE_COMPLETE, true);
     leaveArea(p);
     p.moveTo(DEEP_LITHKREN_EXIT);
   }
   function onQuestDialogueAction(event) {
     const { player: p, stepId } = event;
-    if (stage(p) === S.LEADERS && stepId === "MCUN0r"
+    if (stage(p) === S.LEADERS && stepId === VAULT_ESCAPE_STEP
       && p.getAttribute(ATTR_VAULT_SCENE_ACTIVE)) {
       // This transcript action is the cache cutscene transition back outside
       // the unlocked Lithkren doors as Galvek escapes.
@@ -1079,6 +1349,28 @@ module.exports = function registerDragonSlayerII(api) {
     if (stage(p) === S.LEADERS && stepId === "Zq2IQ9") {
       p.setAttribute(ATTR_VAULT_SCENE_ACTIVE, false);
       p.setAttribute(ATTR_VAULT_SCENE_COMPLETE, true);
+      save(p, ATTR_LEADERS, flags(p, ATTR_LEADERS) | LEADER.SENT_TO_ROALD);
+      return;
+    }
+    if (stepId === MEETING_EXIT_STEP && stage(p) === S.LEADERS) {
+      event.handled = true;
+      p.moveTo(DINING_ROOM_OUTSIDE);
+      save(p, ATTR_LEADERS, flags(p, ATTR_LEADERS) | LEADER.MEETING);
+      return;
+    }
+    if (stepId === ACTION_FLEET_READY && stage(p) === S.LEADERS && flags(p, ATTR_LEADERS) & LEADER.MEETING) {
+      event.handled = true;
+      advance(p, S.FLEET);
+      return;
+    }
+    if (stepId === ACTION_DREAM_GUARDIAN && stage(p) === S.DREAM) {
+      event.handled = true;
+      reachDream(p, DREAM.GUARDIAN);
+      return;
+    }
+    if (stepId === ACTION_CENSUS_HEARD) {
+      event.handled = true;
+      if (flags(p, ATTR_CENSUS)) save(p, ATTR_CENSUS, 2);
       return;
     }
     // The transcript's Yes choice is the actual point at which Bob and the
@@ -1087,17 +1379,17 @@ module.exports = function registerDragonSlayerII(api) {
       && Number(p.getAttribute(ATTR_DREAM_PROGRESS)) >= 2) {
       event.handled = true;
       event.end = true;
-      enterArea(p, N.ROBERT_THE_STRONG_2, 1761, 3850, 18);
+      enterDream(p);
       return;
     }
     if (stepId === ACTION_BOB_FIRST_TALK_COMPLETE && stage(p) === S.DREAM) {
-      p.setAttribute(ATTR_DREAM_PROGRESS, 1);
+      save(p, ATTR_DREAM_PROGRESS, DREAM.SPHINX);
       event.handled = true;
       event.end = true;
       return;
     }
     if (stepId === ACTION_SPHINX_DREAM_COMPLETE && stage(p) === S.DREAM) {
-      p.setAttribute(ATTR_DREAM_PROGRESS, 2);
+      save(p, ATTR_DREAM_PROGRESS, DREAM.ONEIROMANCER);
       p.getPacketSender?.().sendVarbit?.(6144, 1);
       p.getPacketSender?.().sendVarbit?.(6145, 0);
       event.handled = true;
@@ -1115,8 +1407,7 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (stepId === ACTION_MAP_COMPLETE && stage(p) === S.MAP
       && bitCount(Number(p.getAttribute(ATTR_MAP_HANDED_IN)) || 0) === MAP_PIECES.length) {
-      p.setAttribute(ATTR_MAP_PUZZLE_READY, true);
-      p.getPacketSender?.().sendVarbit?.(6104, 45);
+      save(p, ATTR_MAP_PUZZLE_READY, true);
       event.handled = true;
       event.end = true;
       return;
@@ -1132,12 +1423,9 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (stepId === ACTION_BOB_MEMORIES_COMPLETE && stage(p) === S.DREAM) {
       advance(p, S.KEYS);
-      // Dream maps use a private cave at 1760,3850; the live world destination
-      // after the scene is Bob's Lunar Isle tile beside the brazier.
-      p.moveTo(LUNAR_BOB_TILE);
       return;
     }
-    if (stepId === "b5j1wa" && stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) {
+    if (stepId === ACTION_QUEST_COMPLETE && stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) {
       if (!has(p, I.LOCATOR_ORB) && p.getInventory().getFreeSlots() < 1) {
         p.sendMessage("You need one free inventory space to receive the locator orb.");
         return;
@@ -1198,7 +1486,12 @@ module.exports = function registerDragonSlayerII(api) {
     p.getPacketSender?.().sendVarbit?.(6104, 85);
     return true;
   }
+  // Others of the same name, who answer for themselves: the axe seller of Lumbridge, Bob Sinclair and the Mahogany Homes client; the farming
+  // shopkeeper, the dock's passenger and the Mahogany Homes client.
+  const OTHER_BOBS = new Set([N.BOB_15, N.BOB_5, N.BOB_14]);
+  const OTHER_SARAHS = new Set([N.SARAH, N.SARAH_2, N.SARAH_4]);
   function talkBob({ player: p, npcId }) {
+    if (OTHER_BOBS.has(npcId)) return false;
     if (stage(p) === S.DREAM) {
       const progress = Number(p.getAttribute(ATTR_DREAM_PROGRESS)) || 0;
       if (progress === 0) {
@@ -1208,37 +1501,104 @@ module.exports = function registerDragonSlayerII(api) {
         ]);
       } else if (progress === 1) {
         talk(p, npcId, "bob-the-cat-talking-to-bob-talking-to-bob-again");
+      } else if (progress >= DREAM.MEMORIES) {
+        playMemories(p, npcId); // cut short when Robert fell
+      } else if (progress >= DREAM.INSIDE) {
+        if (p.getAttribute(ATTR_AREA) instanceof QuestArea) return talkInDream(p, npcId, "talking-to-bob-again");
+        // "Shall we go back into the dream again?" needs no new potion.
+        talk(p, npcId, "robert-the-strong-using-the-potion-on-the-brazier-re-entering-the-dream", (steps) => steps.map((step) =>
+          step.options ? { ...step, options: step.options.map((option) => ({ ...option,
+            steps: option.text === "Yes." ? [{ type: "action", text: "", id: "z9kHar" }] : [] })) } : step));
+      } else if (has(p, I.DREAM_POTION)) {
+        talk(p, npcId, isBrazierBob(p) ? "robert-the-strong-talking-to-bob-by-the-ceremonial-brazier"
+          : "robert-the-strong-talking-to-bob-on-lunar-isle-talking-to-bob-after-making-the-dream-potion");
       } else {
-        talk(p, npcId, has(p, I.DREAM_POTION)
-          ? "robert-the-strong-talking-to-bob-on-lunar-isle-talking-to-bob-after-making-the-dream-potion"
+        talk(p, npcId, holdsDreamVial(p)
+          ? "robert-the-strong-talking-to-bob-on-lunar-isle-talking-to-bob-again-before-making-the-dream-potion"
           : "robert-the-strong-talking-to-bob-on-lunar-isle");
       }
     }
-    else if (stage(p) >= S.KEYS && stage(p) < S.LITHKREN) talk(p, npcId, "bob-the-cat-talking-to-bob");
-    else if (stage(p) >= S.LITHKREN && stage(p) < S.LEADERS) talk(p, npcId, "the-ultimate-weapon-talking-to-bob");
+    else if (stage(p) === S.KEYS) talk(p, npcId, "robert-the-strong-robert-s-memories-talking-to-bob-again");
+    else if (stage(p) === S.FORGE) talk(p, npcId, "the-ultimate-weapon-before-forging-the-key");
+    else if (stage(p) === S.LITHKREN || (stage(p) === S.LEADERS && !p.getAttribute(ATTR_VAULT_SCENE_COMPLETE))) {
+      talk(p, npcId, "the-ultimate-weapon-talking-to-bob");
+    }
+    else if (stage(p) === S.LEADERS) return talkAfterVault(p, npcId, "a-world-united-talking-to-bob-before-the-meeting");
     else if (stage(p) >= S.FLEET) talk(p, npcId, "the-assault-talking-to-bob-on-varrock-s-grand-ship");
     else return false;
   }
-  function talkSphinx({ player: p, npcId }) {
-    if (stage(p) !== S.DREAM || Number(p.getAttribute(ATTR_DREAM_PROGRESS)) < 1) return false;
-    return talk(p, npcId, "bob-the-cat-talking-to-the-sphinx", (rawSteps) => restoreSphinxGeneralTopic(rawSteps).map((step) => {
+  function reachDream(p, progress) {
+    if (stage(p) === S.DREAM && flags(p, ATTR_DREAM_PROGRESS) < progress) save(p, ATTR_DREAM_PROGRESS, progress);
+  }
+  /** The Bob beside the ceremonial brazier, not the one with the Oneiromancer. */
+  function isBrazierBob(p) {
+    const at = p.getLocation?.();
+    return Boolean(at) && Math.max(Math.abs(at.getX() - LUNAR_BOB_TILE.getX()), Math.abs(at.getY() - LUNAR_BOB_TILE.getY())) <= 15;
+  }
+  function playMemories(p, npcId) {
+    talk(p, npcId, "robert-the-strong-robert-s-memories", (steps) => [
+      ...steps,
+      { type: "action", text: "Bob's recovered memories are complete.", id: ACTION_BOB_MEMORIES_COMPLETE },
+    ]);
+  }
+  function enterDream(p) {
+    leaveArea(p);
+    const area = new QuestArea(p.getUsername?.(), DREAM_BOUNDS);
+    p.setAttribute(ATTR_AREA, area);
+    area.enter(p);
+    p.moveTo(DREAM_ENTRY);
+    for (const { id, x, y } of [DREAM_BOB, DREAM_NOT_BOB]) {
+      const npc = api.spawnNpc({ id, x, y, z: DREAM_ENTRY.getZ(), owner: p, ownerOnly: true, wanderRadius: 0 });
+      if (!npc) continue;
+      area.add(npc);
+      World.getAddNPCQueue().push(npc);
+    }
+    const robert = NPC.create(N.ROBERT_THE_STRONG_2, DREAM_ROBERT.clone());
+    robert.setOwner?.(p); robert.setOwnerOnly?.(true); robert.__skipDefaultRespawn = true;
+    area.add(robert); World.getAddNPCQueue().push(robert);
+    p.setAttribute(ATTR_BOSS, robert);
+    reachDream(p, DREAM.INSIDE);
+  }
+  /** Bob and Not Bob work out the barrier together the first time; afterwards each has a line. */
+  function talkInDream(p, npcId, again) {
+    if (flags(p, ATTR_DREAM_PROGRESS) >= DREAM.GUARDIAN) return talk(p, npcId, `robert-the-strong-inside-bob-s-dream-${again}`);
+    return talk(p, npcId, "robert-the-strong-inside-bob-s-dream", (steps) => [...steps, { type: "action", text: "", id: ACTION_DREAM_GUARDIAN }]);
+  }
+  function talkNotBob({ player: p, npcId }) {
+    if (stage(p) !== S.DREAM || !(p.getAttribute(ATTR_AREA) instanceof QuestArea)) return false;
+    return talkInDream(p, npcId, "talking-to-not-bob-again");
+  }
+  /** Pass-through on the Energy Barrier between Bob's hall and the guardian, once the player knows what it is. */
+  function crossDreamBarrier({ player: p, objectId }) {
+    if (objectId !== O.ENERGY_BARRIER_5 || stage(p) !== S.DREAM || !(p.getAttribute(ATTR_AREA) instanceof QuestArea)) return false;
+    if (flags(p, ATTR_DREAM_PROGRESS) < DREAM.GUARDIAN) return talkInDream(p, N.NOT_BOB, "talking-to-not-bob-again");
+    const at = p.getLocation();
+    const x = Math.min(DREAM_BARRIER.maxX, Math.max(DREAM_BARRIER.minX, at.getX()));
+    p.getMovementQueue?.().reset();
+    p.moveTo(new Location(x, DREAM_BARRIER.y + (at.getY() < DREAM_BARRIER.y ? 1 : -1), DREAM_ENTRY.getZ()));
+    return true;
+  }
+  function talkSphinx(request) {
+    const p = request.player;
+    if (stage(p) !== S.DREAM || !(Number(p.getAttribute(ATTR_DREAM_PROGRESS)) >= 1)) return;
+    request.talk = { page: PAGE, variant: "bob-the-cat-talking-to-the-sphinx", select: (rawSteps) => restoreSphinxGeneralTopic(rawSteps, request.standard).map((step) => {
       if (step.type !== "choice" || !Array.isArray(step.options)) return step;
       return { ...step, options: step.options.map((option) => option.text === "Ask the Sphinx for help with Bob's memories."
         ? { ...option, steps: [...option.steps, { type: "action", text: "The Sphinx enchants you and sends Bob to Lunar Isle.", id: ACTION_SPHINX_DREAM_COMPLETE }] }
         : option) };
-    }));
+    }) };
   }
   function talkBrundtForKey({ player: p, npcId }) {
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE) return false;
     talk(p, npcId, p.getAttribute(ATTR_UNGAEL_TRIP)
       ? "robert-s-ungael-key-piece-talking-to-brundt-the-chieftain-talking-to-brundt-again"
       : "robert-s-ungael-key-piece-talking-to-brundt-the-chieftain");
-    p.setAttribute(ATTR_UNGAEL_TRIP, true);
+    save(p, ATTR_UNGAEL_TRIP, true);
     return true;
   }
   function talkTorfinnForKey({ player: p, npcId }) {
     if (stage(p) === S.FLEET) {
-      talk(p, npcId, "the-assault-talking-to-torfinn");
+      talk(p, npcId, "the-assault-talking-to-torfinn", retrieval.answerItems);
       return;
     }
     if (stage(p) === S.GALVEK) {
@@ -1249,9 +1609,21 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE || !p.getAttribute(ATTR_UNGAEL_TRIP)) return false;
     talk(p, npcId, "robert-s-ungael-key-piece-talking-to-torfinn");
-    p.setAttribute(ATTR_UNGAEL_TRIP, true);
+    sailToUngael({ player: p });
+  }
+  /** Torfinn's Ungael option, which he shows from the first crossing on. */
+  function sailToUngael({ player: p }) {
+    if (stage(p) < S.KEYS || stage(p) >= S.FORGE || !p.getAttribute(ATTR_UNGAEL_TRIP)) return false;
+    save(p, ATTR_UNGAEL_VISITED, true);
     p.sendMessage("Torfinn takes you to Ungael. Vorkath is ahead; prepare for the fight.");
     p.moveTo(new Location(2272, 4053, 0));
+    return true;
+  }
+  /** The same option on Ungael's own Torfinn takes them back. */
+  function sailToRellekka({ player: p }) {
+    if (stage(p) < S.KEYS || stage(p) >= S.COMPLETE) return false;
+    p.moveTo(TORFINN_FLEET);
+    return true;
   }
   function talkHerbertForKey({ player: p, npcId }) {
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE) return false;
@@ -1262,7 +1634,8 @@ module.exports = function registerDragonSlayerII(api) {
     talk(p, npcId, p.getAttribute(ATTR_CRYPT_READY)
       ? "camorra-s-key-piece-talking-to-amelia-talking-to-amelia-again"
       : "camorra-s-key-piece-talking-to-amelia");
-    p.setAttribute(ATTR_CRYPT_READY, true);
+    save(p, ATTR_CRYPT_READY, true);
+    setCryptPuzzleVarbits(p, p.getAttribute(ATTR_CRYPT_PLACED) || {});
   }
   function talkKourendHistorian({ player: p, npcId, definition }) {
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE) return false;
@@ -1285,19 +1658,21 @@ module.exports = function registerDragonSlayerII(api) {
     const step = Number(p.getAttribute(ATTR_MORYTANIA)) || 0;
     const variant = step === 0 ? "tristan-s-key-piece-talking-to-reldo"
       : step === 1 ? "tristan-s-key-piece-talking-to-reldo-talking-to-him-before-finding-the-book"
-        : "tristan-s-key-piece-talking-to-reldo-with-the-book";
-    talk(p, npcId, variant);
-    if (step === 0) p.setAttribute(ATTR_MORYTANIA, 1);
+        : step > 2 || flags(p, ATTR_CENSUS) ? "tristan-s-key-piece-talking-to-reldo-with-the-book-talking-to-reldo-again"
+          : has(p, I.VARROCK_CENSUS_RECORDS) ? "tristan-s-key-piece-talking-to-reldo-with-the-book"
+            : "tristan-s-key-piece-talking-to-reldo-talking-to-him-before-finding-the-book";
+    talk(p, npcId, variant, endingWith("Ask about Tristan.", ACTION_CENSUS_HEARD));
+    if (step === 0) save(p, ATTR_MORYTANIA, 1);
   }
   function searchReldoBook(event) {
     const { player: p, objectId, location } = event;
     const progress = Number(p.getAttribute(ATTR_MORYTANIA)) || 0;
-    const needsRecovery = progress === 2 && !has(p, I.VARROCK_CENSUS_RECORDS);
+    const needsRecovery = progress === 2 && !flags(p, ATTR_CENSUS) && !has(p, I.VARROCK_CENSUS_RECORDS);
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE || (progress !== 1 && !needsRecovery)) return false;
     if (objectId !== RELDO_BOOKCASE_ID || location.x !== 3211 || location.y !== 3495) return false;
     event.handled = true;
     talk(p, N.RELDO, "tristan-s-key-piece-finding-the-book");
-    if (progress === 1) p.setAttribute(ATTR_MORYTANIA, 2);
+    if (progress === 1) save(p, ATTR_MORYTANIA, 2);
     return true;
   }
   function handleReldoBookMessage(event) {
@@ -1316,24 +1691,29 @@ module.exports = function registerDragonSlayerII(api) {
         return;
       }
       remove(p, I.VARROCK_CENSUS_RECORDS);
+      if (!flags(p, ATTR_CENSUS)) save(p, ATTR_CENSUS, 1);
+      return;
     }
+    if (stepId === "ZXIPzy" && flags(p, ATTR_MORYTANIA) >= 5 && !has(p, I.LOCATOR_ORB) && !give(p, I.LOCATOR_ORB)) event.end = true;
   }
   function talkSarah({ player: p, npcId }) {
+    if (OTHER_SARAHS.has(npcId)) return false;
     const step = Number(p.getAttribute(ATTR_MORYTANIA)) || 0;
-    if (stage(p) < S.KEYS || stage(p) >= S.FORGE || step < 2) return false;
+    if (stage(p) < S.KEYS || stage(p) >= S.FORGE || step < 2
+      || (step === 2 && !flags(p, ATTR_CENSUS))) return false;
     talk(p, npcId, step < 3 ? "tristan-s-key-piece-talking-to-sarah-corvo" : "tristan-s-key-piece-talking-to-sarah-corvo-talking-to-her-again");
-    p.setAttribute(ATTR_MORYTANIA, 3);
+    if (step < 3) save(p, ATTR_MORYTANIA, 3);
   }
   function talkAva({ player: p, npcId }) {
     const step = Number(p.getAttribute(ATTR_MORYTANIA)) || 0;
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || step < 3) return false;
     if (step === 3) {
       talk(p, npcId, "tristan-s-key-piece-talking-to-ava");
-      p.setAttribute(ATTR_MORYTANIA, 4);
-    } else if (has(p, I.INERT_LOCATOR_ORB)) {
+      save(p, ATTR_MORYTANIA, 4);
+    } else if (step === 4 && has(p, I.INERT_LOCATOR_ORB)) {
       finishLocatorOrb({ player: p, npcId });
     } else {
-      talk(p, npcId, has(p, I.LOCATOR_ORB)
+      talk(p, npcId, step >= 5
         ? "tristan-s-key-piece-talking-to-ava-after-making-the-orb-talking-to-her-again-after-receiving-the-orb"
         : "tristan-s-key-piece-talking-to-ava-talking-to-her-again-before-making-the-orb");
     }
@@ -1343,21 +1723,44 @@ module.exports = function registerDragonSlayerII(api) {
     if (name === "Brundt the Chieftain" && stage(p) >= S.KEYS && stage(p) < S.FORGE) {
       return talkBrundtForKey({ player: p, npcId });
     }
-    if (stage(p) < S.LEADERS || stage(p) >= S.COMPLETE) return false;
-    const variants = {
-      "Sir Amik Varze": "a-world-united-talking-to-sir-amik-varze",
-      "King Lathas": "a-world-united-talking-to-king-lathas-thoros-king-lathas",
-      "Brundt the Chieftain": "a-world-united-brundt-the-chieftain",
-      "King Roald": "a-world-united-talking-to-king-roald",
-    };
-    const idx = ["Sir Amik Varze", "King Lathas", "Brundt the Chieftain", "King Roald"].indexOf(name);
-    if (idx < 0) return false;
-    talk(p, npcId, variants[name]);
-    const bits = Number(p.getAttribute(ATTR_LEADERS)) || 0;
-    const next = bits | (1 << idx);
-    p.setAttribute(ATTR_LEADERS, next);
-    if (next === 15) advance(p, S.FLEET);
-    return true;
+    const leader = LEADER_TALKS[name];
+    if (!leader || stage(p) < S.LEADERS || stage(p) >= S.COMPLETE) return false;
+    const leaders = flags(p, ATTR_LEADERS);
+    const roald = leader.bit === LEADER.ROALD;
+    if (stage(p) > S.LEADERS || leaders & LEADER.MEETING) return roald ? talk(p, npcId, `${LEADERS_MEETING}-king-roald`) : false;
+    // Roald first, who asks for the other three.
+    if (!(leaders & (roald ? LEADER.SENT_TO_ROALD | LEADER.ROALD : LEADER.ROALD))) return false;
+    if (roald && (leaders & LEADERS_RECRUITED) === LEADERS_RECRUITED) {
+      return talk(p, npcId, "a-world-united-talking-to-king-roald-after-gathering-the-leaders");
+    }
+    const thoros = name === "King Thoros";
+    const select = roald ? (steps) => withArdougneKing(p, steps) : undefined;
+    if (leaders & leader.bit) return leader.again ? talk(p, npcId, leader.again, thoros ? endingAtFarewell : select) : false;
+    return talk(p, npcId, leader.first, thoros ? thorosAnswers : select);
+  }
+  /** King Thoros's second talk is over at "I'll see you there"; the export's jump after it plays his first one again. */
+  function endingAtFarewell(steps) {
+    return steps.map((step) => step.options ? { ...step, options: step.options.map((option) => (
+      { ...option, steps: option.steps.filter((entry) => entry.type !== "jump") })) } : step);
+  }
+  /** The Wiki sends King Thoros's answer to the lines King Lathas has after the same question ("jump above"). */
+  function thorosAnswers(steps) {
+    const lathas = require("../../../data/definitions/npc-dialogues.json")[PAGE].variants[LEADER_TALKS["King Lathas"].first]
+      .find((step) => step.options).options.find(({ text }) => DRAGON_THREAT.test(text)).steps;
+    return steps.map((step) => step.options ? { ...step, options: step.options.map((option) => {
+      if (!DRAGON_THREAT.test(option.text)) return option;
+      const own = option.steps.filter((entry) => entry.type !== "jump");
+      const question = own.at(-1);
+      const rest = lathas.slice(lathas.findIndex((entry) => entry.text === question.text) + 1);
+      return { ...option, steps: [...own, ...rest.map((entry) => entry.speaker
+        ? { ...entry, speaker: question.speaker, speaker_ids: question.speaker_ids } : entry)] };
+    }) } : step);
+  }
+  /** A leader is won over by the talk about the dragons, not by any other question in the menu. */
+  function recruitLeader({ player: p, option, playing }) {
+    if (playing?.page !== PAGE || !DRAGON_THREAT.test(option ?? "") || stage(p) !== S.LEADERS) return;
+    const leader = Object.values(LEADER_TALKS).find(({ first }) => first === playing.variant);
+    if (leader) save(p, ATTR_LEADERS, flags(p, ATTR_LEADERS) | leader.bit);
   }
   function enterArea(p, bossId, x, y, radius) {
     leaveArea(p);
@@ -1771,13 +2174,13 @@ module.exports = function registerDragonSlayerII(api) {
       const dy = Math.abs(here.getY() - pending.y);
       if (pending.kind === "fireball") {
         const damage = galvekFireballDamage(player.getHitpoints(), Math.max(dx, dy));
-        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
       } else if (pending.kind === "hurricane") {
         if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
         if (Math.max(dx, dy) <= 1) {
           player.sendMessage("Galvek's earth attack entombs you in stone.");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED)]);
+          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED).markAttack()]);
         } else player.sendMessage("The earth projectile smashes into the deck beside you.");
       }
     }
@@ -1897,7 +2300,7 @@ module.exports = function registerDragonSlayerII(api) {
     wave.hit = true;
     const t = GALVEK_TSUNAMI;
     const damage = t.minDamage + Math.floor(Math.random() * (t.maxDamage - t.minDamage + 1));
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
   }
   function clearGalvekTsunami(area) {
     const wave = area.galvekWave;
@@ -1963,23 +2366,27 @@ module.exports = function registerDragonSlayerII(api) {
     east: { id: 29908, x: 1506, y: 9938, width: 1, height: 2, click: [1506, 9939], varbit: 6154 },
     west: { id: 29909, x: 1501, y: 9938, width: 1, height: 2, click: [1501, 9939], varbit: 6155 },
   };
+  // `object`: what the cache bust (`templateObject`) shows, with Take, while 6105 is 25; `emptyObject`: what it shows before.
   const CRYPT_BUSTS = [
-    { item: I.AIVAS_BUST, templateObject: 29905, object: O.BUST_8, emptyObject: O.BUST_7, nativeValue: 3, location: [1500, 9941], face: 3, label: "Aivas", home: "Zartharim", weapon: "crossbow" },
+    { item: I.AIVAS_BUST, templateObject: 29905, object: O.BUST_14, emptyObject: O.BUST_13, nativeValue: 3, location: [1500, 9941], face: 3, label: "Aivas", home: "Zartharim", weapon: "crossbow" },
     { item: I.CAMORRA_BUST, templateObject: 29903, object: O.BUST_10, emptyObject: O.BUST_9, nativeValue: 2, location: [1507, 9936], face: 1, label: "Camorra", home: "Saranthium", weapon: "axe" },
-    { item: I.ROBERT_BUST, templateObject: 29902, object: O.BUST_12, emptyObject: O.BUST_11, nativeValue: 4, location: [1500, 9936], face: 2, label: "Robert", home: "Arkney", weapon: "bow" },
-    { item: I.TRISTAN_BUST, templateObject: 29904, object: O.BUST_14, emptyObject: O.BUST_13, nativeValue: 1, location: [1507, 9941], face: 0, label: "Tristan", home: "Karville", weapon: "sword" },
+    { item: I.ROBERT_BUST, templateObject: 29902, object: O.BUST_8, emptyObject: O.BUST_7, nativeValue: 4, location: [1500, 9936], face: 2, label: "Robert", home: "Arkney", weapon: "bow" },
+    { item: I.TRISTAN_BUST, templateObject: 29904, object: O.BUST_12, emptyObject: O.BUST_11, nativeValue: 1, location: [1507, 9941], face: 0, label: "Tristan", home: "Karville", weapon: "sword" },
   ];
   const CRYPT_PUZZLE_PLANE = 1;
   const CRYPT_ENTRANCE = { x: 1483, y: 3548, z: 0 };
+  // The ladder out, in the quest's copy; on the real map it is a row of loc-teleports.json with the same landing.
+  const CRYPT_EXIT = { id: O.LADDER_376, x: 1483, y: 9950, z: 3, to: [1483, 3549, 0] };
+  // The ladders and staircases between the floors, in the quest's copy; each lands where the real crypt's does (climbInCopy).
   const CRYPT_STAIRS = new Map([
-    [O.LADDER_370, [{ x: 1479, y: 9950, z: 2, to: [1479, 9950, 1] }, { x: 1528, y: 9950, z: 2, to: [1528, 9950, 1] }]],
-    [O.LADDER_371, [{ x: 1479, y: 9950, z: 1, to: [1479, 9950, 2] }, { x: 1528, y: 9950, z: 1, to: [1528, 9950, 2] }]],
-    [O.LADDER_372, [{ x: 1524, y: 9967, z: 3, to: [1524, 9967, 2] }]],
-    [O.LADDER_373, [{ x: 1524, y: 9967, z: 2, to: [1524, 9967, 3] }]],
-    [O.LADDER_374, [{ x: 1483, y: 9933, z: 3, to: [1483, 9933, 2] }]],
-    [O.LADDER_375, [{ x: 1483, y: 9933, z: 2, to: [1483, 9933, 3] }]],
-    [O.STAIRCASE_171, [{ x: 1503, y: 9927, z: 3, to: [1503, 9925, 2] }, { x: 1496, y: 9978, z: 2, to: [1494, 9978, 1] }, { x: 1510, y: 9978, z: 2, to: [1510, 9978, 1] }]],
-    [O.STAIRCASE_170, [{ x: 1503, y: 9925, z: 2, to: [1503, 9927, 3] }, { x: 1494, y: 9978, z: 1, to: [1496, 9978, 2] }, { x: 1510, y: 9978, z: 1, to: [1510, 9978, 2] }]],
+    [O.LADDER_370, [{ x: 1479, y: 9950, z: 2 }, { x: 1528, y: 9950, z: 2 }]],
+    [O.LADDER_371, [{ x: 1479, y: 9950, z: 1 }, { x: 1528, y: 9950, z: 1 }]],
+    [O.LADDER_372, [{ x: 1524, y: 9967, z: 3 }]],
+    [O.LADDER_373, [{ x: 1524, y: 9967, z: 2 }]],
+    [O.LADDER_374, [{ x: 1483, y: 9933, z: 3 }]],
+    [O.LADDER_375, [{ x: 1483, y: 9933, z: 2 }]],
+    [O.STAIRCASE_171, [{ x: 1503, y: 9927, z: 3 }, { x: 1496, y: 9978, z: 2 }, { x: 1510, y: 9978, z: 2 }]],
+    [O.STAIRCASE_170, [{ x: 1503, y: 9925, z: 2 }, { x: 1494, y: 9978, z: 1 }, { x: 1510, y: 9978, z: 1 }]],
   ]);
   function cryptObjects(area) {
     area.puzzleObjects ??= [];
@@ -2011,10 +2418,28 @@ module.exports = function registerDragonSlayerII(api) {
     for (const [direction, plinth] of Object.entries(CRYPT_PLINTHS)) {
       sender?.sendVarbit?.(plinth.varbit, bustFor(direction)?.nativeValue ?? 0);
     }
-    const nativeStage = (p.getAttribute(ATTR_CRYPT_KEY_COLLECTED) || has(p, KEY_PARTS[3])) ? 36
+    // The tomb keeps its Search from 30 to 35, for a piece that was lost; at 36, once the key is forged, it has no option.
+    const nativeStage = (p.getAttribute(ATTR_CRYPT_KEY_COLLECTED) || has(p, KEY_PARTS[3])) ? (stage(p) > S.FORGE ? 36 : 35)
       : Object.keys(placed).length === 4 ? 30
-        : p.getAttribute(ATTR_CRYPT_INSPECTED) || Object.keys(placed).length ? 25 : 4;
+        : p.getAttribute(ATTR_CRYPT_INSPECTED) || Object.keys(placed).length ? 25 : 20; // Amelia has told: Inspect
     sender?.sendVarbit?.(6105, nativeStage);
+  }
+  const STONE_PLAQUE = { group: 748, firstLine: 3, lines: 11 };
+  /**
+   * The tomb's inscription: who sat north, south and west of the table, in the wordings the Quest Helper guide reads
+   * the answer from (the rest of the text is ours; the Wiki has one example and the cache none).
+   */
+  function readCryptInscription(p) {
+    const [north, south, west] = p.getAttribute(ATTR_CRYPT_ORDER).map((item) => CRYPT_BUSTS.find((bust) => bust.item === item));
+    const lines = ["Four heroes gathered to plan their", "next battle.", "",
+      `The one from ${north.home} sat at`, "the north of the table, opposite", `the one with the ${south.weapon}.`,
+      `The one with ${west.weapon === "axe" ? "an" : "a"} ${west.weapon} asked the`, "friend on their right for a map.", "",
+      "But who sat where?"];
+    const sender = p.getPacketSender?.();
+    for (let index = 0; index < STONE_PLAQUE.lines; index++) {
+      sender?.sendString?.(lines[index] ?? "", (STONE_PLAQUE.group << 16) | (STONE_PLAQUE.firstLine + index));
+    }
+    sender?.sendInterface?.(STONE_PLAQUE.group);
   }
   function resetCryptPuzzle(p, area, randomize = true, revealClues = true) {
     if (randomize || !Array.isArray(p.getAttribute(ATTR_CRYPT_ORDER))) {
@@ -2045,10 +2470,9 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function enterKourendCrypt({ player: p, objectId, location }) {
     if (objectId !== O.CRYPT_ENTRANCE || location.x !== CRYPT_ENTRANCE.x || location.y !== CRYPT_ENTRANCE.y) return false;
-    if (stage(p) < S.KEYS || stage(p) > S.FORGE || !p.getAttribute(ATTR_CRYPT_READY)) {
-      p.sendMessage("You should find out what Camorra's clues say before entering the crypt.");
-      return true;
-    }
+    // Outside Camorra's step the click is LocTeleports': the real crypt is open to everyone (Wiki, Shayzien Crypts).
+    // The step ends with his key piece in hand; a lost one is taken from the copy's tomb again.
+    if (stage(p) < S.KEYS || stage(p) > S.FORGE || !p.getAttribute(ATTR_CRYPT_READY) || has(p, KEY_PARTS[3])) return false;
     leaveArea(p);
     const area = new KourendCryptArea(p.getUsername?.());
     area.enter(p);
@@ -2083,6 +2507,20 @@ module.exports = function registerDragonSlayerII(api) {
     return Object.values(CRYPT_PLINTHS).some((plinth) => plinth.id === id)
       || [O.PLINTH_10, O.PLINTH_11, O.PLINTH_12, O.PLINTH_13, O.PLINTH_14, O.PLINTH_15].includes(id);
   }
+  /** Climbs as in the real crypts: the other end is looked up on the map there (Ladders does not look in copies). */
+  function climbInCopy(p, area, objectId, { x, y, z }) {
+    const up = ClimbLinks.climbs(objectId, ClimbLinks.UP);
+    const at = p.getLocation();
+    const from = new Location(CRYPT_SOURCE.x + at.getX() - area.getBaseX(), CRYPT_SOURCE.y + at.getY() - area.getBaseY(), z);
+    api.core.RegionManager.loadMapFiles(x, y);
+    const object = api.core.MapObjects.get(objectId, new Location(x, y, z), null);
+    const landing = ClimbLinks.destination(object, up ? ClimbLinks.UP : ClimbLinks.DOWN, from);
+    if (!landing) return;
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: p, object, objectId,
+      destination: area.tile(landing.getX() - CRYPT_SOURCE.x, landing.getY() - CRYPT_SOURCE.y, landing.getZ()),
+    });
+  }
   function handleCryptObject(event) {
     const { player: p, objectId, location } = event;
     const area = p.getAttribute(ATTR_AREA);
@@ -2090,11 +2528,15 @@ module.exports = function registerDragonSlayerII(api) {
     const visibleObjectId = event.definition?.id ?? objectId;
     const sourceX = CRYPT_SOURCE.x + location.x - area.getBaseX();
     const sourceY = CRYPT_SOURCE.y + location.y - area.getBaseY();
+    if (objectId === CRYPT_EXIT.id && sourceX === CRYPT_EXIT.x && sourceY === CRYPT_EXIT.y && location.z === CRYPT_EXIT.z) {
+      leaveArea(p);
+      p.moveTo(new Location(...CRYPT_EXIT.to));
+      return true;
+    }
     const stair = CRYPT_STAIRS.get(visibleObjectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z)
       ?? CRYPT_STAIRS.get(objectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z);
     if (stair) {
-      p.moveTo(area.tile(stair.to[0] - CRYPT_SOURCE.x, stair.to[1] - CRYPT_SOURCE.y, stair.to[2]));
-      p.sendMessage(stair.to[2] < location.z ? "You climb down." : "You climb up.");
+      climbInCopy(p, area, objectId, stair);
       return true;
     }
     if (isCryptTombObject(visibleObjectId) && inCryptFootprint(sourceX, sourceY, CRYPT_TOMB) && location.z === CRYPT_PUZZLE_PLANE) {
@@ -2115,6 +2557,7 @@ module.exports = function registerDragonSlayerII(api) {
       p.setAttribute(ATTR_CRYPT_INSPECTED, true);
       resetCryptPuzzle(p, area, !Array.isArray(p.getAttribute(ATTR_CRYPT_ORDER)), true);
       p.sendMessage("You inspect Camorra's tomb and study the clues around the table.");
+      readCryptInscription(p);
       return true;
     }
     const bust = CRYPT_BUSTS.find((entry) => (entry.templateObject === visibleObjectId || entry.object === visibleObjectId)
@@ -2167,16 +2610,6 @@ module.exports = function registerDragonSlayerII(api) {
     return true;
   }
   function enterUngaelLaboratory({ player: p, objectId, location }) {
-    const current = p.getAttribute(ATTR_AREA);
-    if (current instanceof UngaelLabArea) {
-      const sourceX = 2256 + location.x - current.getBaseX();
-      const sourceY = 10456 + location.y - current.getBaseY();
-      if (objectId !== O.CAVE_62 || sourceX !== 2248 || sourceY !== 4077) return false;
-      current.leave(p, false); current.postLeave(p, false); current.destroy();
-      p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false);
-      p.moveTo(new Location(2248, 4077, 0));
-      return true;
-    }
     if (objectId !== O.CAVE_62 || location.x !== 2248 || location.y !== 4077) return false;
     if (stage(p) < S.KEYS || !p.getAttribute(ATTR_VORKATH_DEFEATED)) {
       p.sendMessage("Vorkath blocks the way into the Dragonkin laboratory.");
@@ -2187,8 +2620,15 @@ module.exports = function registerDragonSlayerII(api) {
     area.enter(p);
     p.setAttribute(ATTR_AREA, area);
     p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, true);
-    p.moveTo(area.tile(12, 16, 0));
+    p.moveTo(area.tile(UNGAEL_LAB_LANDING.x - UNGAEL_LAB_SOURCE_X, UNGAEL_LAB_LANDING.y - UNGAEL_LAB_SOURCE_Y, 0));
     p.sendMessage("You enter the Ungael laboratory. Search the machinery, then find a way to the locked eastern room.");
+    return true;
+  }
+  /** The laboratory's only way out, back to the cave mouth it was entered by (Wiki: Cave Entrance (Ungael laboratory)). */
+  function leaveUngaelLaboratory({ player: p, objectId }) {
+    if (objectId !== O.CAVE_ENTRANCE_61 || !(p.getAttribute(ATTR_AREA) instanceof UngaelLabArea)) return false;
+    leaveArea(p);
+    p.moveTo(new Location(UNGAEL_CAVE_MOUTH.x, UNGAEL_CAVE_MOUTH.y, 0));
     return true;
   }
   function handleUngaelLab({ player: p, objectId, location }) {
@@ -2202,9 +2642,11 @@ module.exports = function registerDragonSlayerII(api) {
       else if (give(p, note.item)) p.sendMessage("You search the ancient apparatus and find an old Dragonkin note.");
       return true;
     }
-    if (objectId === O.LEVER_55 && sourceX === 2260 && sourceY === 10464) {
+    if (objectId === O.LEVER_55 && sourceX === UNGAEL_LEVER.x && sourceY === UNGAEL_LEVER.y) {
       if ((p.getRunEnergy?.() ?? 100) < 15) { p.sendMessage("You need at least 15% run energy to reach the other side in time."); return true; }
-      p.setAttribute(ATTR_LAB_TIMER, World.getProcessCycle() + 30);
+      const until = World.getProcessCycle() + 30;
+      p.setAttribute(ATTR_LAB_TIMER, until);
+      area.pullLever(until);
       p.sendMessage("You pull the lever. A door opens somewhere to the east!");
       return true;
     }
@@ -2220,7 +2662,7 @@ module.exports = function registerDragonSlayerII(api) {
       if (!has(p, KEY_PARTS[2])) {
         if (!give(p, KEY_PARTS[2])) return true;
         const parts = (Number(p.getAttribute(ATTR_PARTS)) || 0) | (1 << 2);
-        p.setAttribute(ATTR_PARTS, parts);
+        save(p, ATTR_PARTS, parts);
         if (parts === 15) advance(p, S.FORGE);
       }
       if (!has(p, I.ANCIENT_KEY)) give(p, I.ANCIENT_KEY);
@@ -2251,7 +2693,7 @@ module.exports = function registerDragonSlayerII(api) {
       }
       if (!give(p, KEY_PARTS[0])) return true;
       const parts = Number(p.getAttribute(ATTR_PARTS)) || 0;
-      p.setAttribute(ATTR_PARTS, parts | 1);
+      save(p, ATTR_PARTS, parts | 1);
       area.installPlinth(O.PLINTH_18);
       p.sendMessage("You take the dragon key piece from the plinth.");
       if ((parts | 1) === 15) advance(p, S.FORGE);
@@ -2371,8 +2813,7 @@ module.exports = function registerDragonSlayerII(api) {
   function handleNpcDeath({ killer, npc }) {
     if (killer && stage(killer) === S.KEYS && killer.getAttribute(ATTR_UNGAEL_TRIP)
       && [N.VORKATH_4, N.VORKATH_5].includes(npc?.getId?.())) {
-      killer.setAttribute(ATTR_VORKATH_DEFEATED, true);
-      syncUngaelExit(killer);
+      save(killer, ATTR_VORKATH_DEFEATED, true);
       killer.sendMessage("Vorkath falls. The cave to the north-west leads to the Dragonkin laboratory.");
       return;
     }
@@ -2421,10 +2862,11 @@ module.exports = function registerDragonSlayerII(api) {
       killer.sendMessage("The Spawn collapses. You should investigate the mural again.");
     }
     if (s === S.DREAM) {
-      talk(killer, N.BOB, "robert-the-strong-robert-s-memories", (steps) => [
-        ...steps,
-        { type: "action", text: "Bob's recovered memories are complete.", id: ACTION_BOB_MEMORIES_COMPLETE },
-      ]);
+      // Out of the dream at once: memories cut short continue with Bob by the brazier.
+      reachDream(killer, DREAM.MEMORIES);
+      leaveArea(killer);
+      killer.moveTo(LUNAR_BOB_TILE);
+      playMemories(killer, N.BOB_8);
     }
     else if (s === S.GALVEK) {
       killer.setAttribute(ATTR_GALVEK_DEFEATED, true);
@@ -2432,14 +2874,6 @@ module.exports = function registerDragonSlayerII(api) {
       talk(killer, N.BRUNDT_THE_CHIEFTAIN_9, "the-assault-end-of-the-battle");
     }
     leaveArea(killer);
-  }
-  function syncUngaelExit(player) {
-    // Cache loc 25337 at the north crater wall transforms to climbable loc
-    // 31992 at varbit 6108 value 30, and the Rellekka boat (29917) shows Travel from 20.
-    // A completed quest counts too (live OSRS is at 45 by then, rsprox 229/2334; 30 is enough for both).
-    player.getPacketSender?.().sendVarbit?.(VARBIT_UNGAEL_EXIT,
-      // The final transform is the default child after transform value 29.
-      player.getAttribute(ATTR_VORKATH_DEFEATED) || stage(player) >= S.COMPLETE ? 30 : 0);
   }
   function handleObject(event) {
     const handled = handleObjectAction(event);
@@ -2466,11 +2900,23 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (handleUngaelLab({ player: p, objectId, location })) return true;
     if (enterUngaelLaboratory({ player: p, objectId, location })) return true;
+    if (crossDreamBarrier({ player: p, objectId })) return true;
     const visibleObjectId = definition?.id ?? objectId;
     if (s === S.LEADERS && p.getAttribute(ATTR_LITHKREN_ARRIVED)
       && [O.ANCIENT_DOORS, O.ANCIENT_DOORS_2, O.ANCIENT_DOORS_3, O.ANCIENT_DOORS_4].includes(visibleObjectId)
       && definition?.getInteractions?.()?.[clickType - 1] === "Enter") {
       return enterDeepLithkrenVault(p);
+    }
+    // The mural room's own way out, and back in through the tunnel once it is open. UNVERIFIED (no recording): the tiles beside each.
+    if (objectId === MURAL_ROOM_EXIT && location.x === 2866 && location.y === 9672) {
+      leaveArea(p);
+      p.moveTo(new Location(2860, 9647, 0));
+      return true;
+    }
+    if (s >= S.MURAL && CRANDOR_BLOCKAGE_ACTIONS.has(visibleObjectId)
+      && [2859, 2860].includes(location.x) && location.y === 9648 && location.z === 0) {
+      p.moveTo(new Location(2867, 9674, 0));
+      return true;
     }
     if (s === S.TUNNEL && CRANDOR_BLOCKAGE_ACTIONS.has(visibleObjectId)
       && [2859, 2860].includes(location.x) && location.y === 9648 && location.z === 0) {
@@ -2482,7 +2928,7 @@ module.exports = function registerDragonSlayerII(api) {
         return true;
       }
       if (progress === 16 && (option === "Mine" || visibleObjectId === 32167)) {
-        if (!has(p, I.BRONZE_PICKAXE) && !has(p, I.IRON_PICKAXE)) {
+        if (!has(p, I.BRONZE_PICKAXE) && !has(p, I.IRON_PICKAXE) && !findBestPickaxe(p)) {
           p.sendMessage("You need a pickaxe to mine through the blockage.");
           return true;
         }
@@ -2495,7 +2941,7 @@ module.exports = function registerDragonSlayerII(api) {
         p.setAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS, 17);
         advance(p, S.MURAL);
         p.getPacketSender?.().sendVarbit?.(6104, 17);
-        p.moveTo(new Location(2867, 9673, 0));
+        p.moveTo(new Location(2867, 9674, 0));
         p.sendMessage("You enter the passage beyond the blockage.");
         return true;
       }
@@ -2590,7 +3036,7 @@ module.exports = function registerDragonSlayerII(api) {
       return;
     }
     const lit = (Number(p.getAttribute(ATTR_FORGE_HEADS)) || 0) | head.bit;
-    p.setAttribute(ATTR_FORGE_HEADS, lit);
+    save(p, ATTR_FORGE_HEADS, lit);
     syncForgeHeadVarbits(p);
     p.sendMessage(lit === 7 ? "The three dragon heads blaze to life. The dragon forge is ready." : "The dragon head glows with the heat of the spell.");
   }
@@ -2621,10 +3067,11 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function onLogin({ player: p }) {
     clearVeosTravel({ player: p });
-    syncUngaelExit(p);
+    syncStory(p);
     syncForgeHeadVarbits(p);
     if (stage(p) >= S.KEYS && (p.getAttribute(ATTR_CRYPT_ORDER) || p.getAttribute(ATTR_CRYPT_PLACED)
-      || p.getAttribute(ATTR_CRYPT_INSPECTED) || p.getAttribute(ATTR_CRYPT_KEY_COLLECTED))) {
+      || p.getAttribute(ATTR_CRYPT_INSPECTED) || p.getAttribute(ATTR_CRYPT_KEY_COLLECTED)
+      || p.getAttribute(ATTR_CRYPT_READY))) {
       setCryptPuzzleVarbits(p, p.getAttribute(ATTR_CRYPT_PLACED) || {});
     }
     if (stage(p) === S.TUNNEL || stage(p) === S.MURAL) {
@@ -2652,7 +3099,7 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (p.getAttribute(ATTR_UNGAEL_LAB_ACTIVE)) {
       p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false);
-      p.moveTo(new Location(2248, 4077, 0));
+      p.moveTo(new Location(UNGAEL_CAVE_MOUTH.x, UNGAEL_CAVE_MOUTH.y, 0));
     }
     if (p.getAttribute(ATTR_CRYPT_ACTIVE)) {
       p.setAttribute(ATTR_CRYPT_ACTIVE, false);
@@ -2662,12 +3109,12 @@ module.exports = function registerDragonSlayerII(api) {
       p.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
       p.moveTo(TORFINN_FLEET);
     }
-    if (stage(p) === S.FLEET || stage(p) === S.GALVEK) {
-      const savedLocation = p.getLocation();
-      if (!(p.getAttribute(ATTR_AREA) instanceof QuestArea)
-        || !FLEET_BOUNDARIES.some((boundary) => boundary.inside(savedLocation))) {
-        p.moveTo(TORFINN_FLEET);
-      }
+    // Saved inside Bob's dream: awake beside him.
+    if (stage(p) === S.DREAM && DREAM_BOUNDS.inside(p.getLocation())) p.moveTo(LUNAR_BOB_TILE);
+    // Saved aboard the fleet: back to Torfinn, who takes them out again. Anywhere else they stay where they are.
+    if ((stage(p) === S.FLEET || stage(p) === S.GALVEK)
+      && FLEET_BOUNDARIES.some((boundary) => boundary.inside(p.getLocation()))) {
+      p.moveTo(TORFINN_FLEET);
     }
     // Saved mid-rematch (the logout hook never ran): back to the pool.
     if (stage(p) >= S.COMPLETE && !(p.getAttribute(ATTR_AREA) instanceof QuestArea)
@@ -2687,6 +3134,10 @@ module.exports = function registerDragonSlayerII(api) {
   function noRematchBones(event) {
     if (inRematch(event.player)) event.allow = false;
   }
+  /** Wiki, Ring of life (2 March 2022): its effect works in the replay for a Hardcore Group Ironman. */
+  function limitRingOfLife(request) {
+    if (inRematch(request.player)) request.hardcoreGroupOnly = true;
+  }
   function endRematch(p) {
     p.setAttribute(ATTR_REMATCH, false);
     leaveArea(p);
@@ -2700,6 +3151,13 @@ module.exports = function registerDragonSlayerII(api) {
     enterFleetArea(p, REMATCH_START);
     p.setAttribute(ATTR_REMATCH, true);
     spawnGalvek(p);
+  }
+  /** The fight whose deaths an item retrieval service covers (Retrieval.DragonSlayerII.js); the rematch loses nothing. */
+  function retrievedFight(p) {
+    const area = p.getAttribute(ATTR_AREA);
+    if (!(area instanceof QuestArea) || p.getPrivateArea?.() !== area || inRematch(p)) return null;
+    const s = stage(p);
+    return s === S.DREAM ? "robert" : s === S.FLEET || s === S.GALVEK ? "assault" : null;
   }
   function onPlayerDeath(event) {
     const { player: p } = event;
@@ -2722,6 +3180,7 @@ module.exports = function registerDragonSlayerII(api) {
       leaveArea(p);
       p.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
       if (stage(p) === S.FLEET || stage(p) === S.GALVEK) p.moveTo(TORFINN_FLEET);
+      if (stage(p) === S.DREAM) p.moveTo(LUNAR_BOB_TILE);
     }
   }
   function grantDragonSlayerIIRewards(player) {
@@ -2734,41 +3193,76 @@ module.exports = function registerDragonSlayerII(api) {
   function makeInertLocatorOrb({ player: p, usedItemId, usedWithItemId }) {
     const pair = [usedItemId, usedWithItemId];
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 4 || !pair.includes(I.GLASSBLOWING_PIPE) || !pair.includes(I.DRAGONSTONE)) return false;
-    if (!has(p, I.CHISEL)) return p.sendMessage("You need a chisel to cut the dragonstone.");
-    if (!has(p, I.MOLTEN_GLASS, 2)) return p.sendMessage("You need two molten glass to make a locator orb.");
+    if (!has(p, I.CHISEL)) { p.sendMessage("You need a chisel to cut the dragonstone."); return true; }
+    if (!has(p, I.MOLTEN_GLASS, 2)) { p.sendMessage("You need two molten glass to make a locator orb."); return true; }
     remove(p, I.DRAGONSTONE); remove(p, I.MOLTEN_GLASS, 2); give(p, I.INERT_LOCATOR_ORB);
     p.sendMessage("You use the pipe and molten glass to encase the dragonstone in an inert locator orb.");
     return true;
   }
+  function useItemOnItem(event) {
+    const handled = itemOnItem(event) || makeInertLocatorOrb(event);
+    if (handled === true) event.handled = true;
+    return handled;
+  }
   function finishLocatorOrb({ player: p, npcId }) {
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || !has(p, I.INERT_LOCATOR_ORB)) return;
     remove(p, I.INERT_LOCATOR_ORB); give(p, I.LOCATOR_ORB);
-    p.setAttribute(ATTR_MORYTANIA, 5);
-    const targets = [[3460, 3413], [3477, 3392], [3422, 3364], [3443, 3340], [3493, 3376]];
-    p.setAttribute(ATTR_ORB_TARGET, targets[Math.floor(Math.random() * targets.length)]);
+    p.setAttribute(ATTR_ORB_TARGET, randomOrbTarget());
+    save(p, ATTR_MORYTANIA, 5);
     talk(p, npcId, "tristan-s-key-piece-talking-to-ava-after-making-the-orb");
   }
+  const randomOrbTarget = () => [...StoryVarbits.ORB_SPOTS[Math.floor(Math.random() * StoryVarbits.ORB_SPOTS.length)].tile];
+  /** Where the piece is buried. Two of the spots given out before can't be walked to: a player sent there gets another. */
+  function orbTarget(p) {
+    const target = p.getAttribute(ATTR_ORB_TARGET);
+    if (!Array.isArray(target) || ![[3422, 3364], [3443, 3340]].some(([x, y]) => target[0] === x && target[1] === y)) return target;
+    save(p, ATTR_ORB_TARGET, randomOrbTarget());
+    return p.getAttribute(ATTR_ORB_TARGET);
+  }
+  /** The tick each player last felt the orb, and the orb's hits that haven't landed yet. */
+  const orbFeltOn = new WeakMap();
+  const orbHits = new WeakSet();
+  /**
+   * Feel, as the recordings have it (rsprox 243/950006 ticks 90-122, 426 ticks 1074-1108): the sound, the hit and the
+   * filterable message come on the click's own tick, once a tick however often it is clicked (426: 28 clicks, 13 answers).
+   */
   function feelLocatorOrb(event) {
     const { player: p } = event;
     if (!has(p, I.LOCATOR_ORB)) return;
     event.handled = true;
+    const cycle = World.getProcessCycle();
+    if (orbFeltOn.get(p) === cycle) return;
+    orbFeltOn.set(p, cycle);
+    p.getPacketSender().sendSound(ORB_SOUND, 1, 0);
     const queue = p.getCombat().getHitQueue();
-    // Multiple Feels can arrive before the queued self-damage lands.
-    const damage = Math.min(10, Math.max(0, p.getHitpoints() - queue.getQueuedDamage() - 1));
-    if (damage > 0) queue.addPendingDamage([new HitDamage(damage, HitMask.RED)]);
-    const target = p.getAttribute(ATTR_ORB_TARGET);
+    // Queued as what it can take: an escape crystal stands aside for a hit that would kill, and this one never does.
+    const hit = new HitDamage(Math.min(ORB_DAMAGE, Math.max(0, p.getHitpoints() - queue.getQueuedDamage() - 1)), HitMask.RED);
+    hit.selfInflicted = true; // a harder raid leaves a player's own damage alone (RaidDifficulty)
+    hit.onApplied(() => {
+      if (hit.getDamage() > 0) PlayerHitSounds.playOwnHurtSound(p);
+      else if (p.getHitpoints() > 0) PlayerHitSounds.playOwnBlockSound(p); // silent if an earlier hit of the tick killed them
+    });
+    orbHits.add(hit);
+    queue.addPendingDamage([hit]);
+    p.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, orbReading(p));
+  }
+  /** The orb never takes the last Hitpoint: at 1 it hits a 0. Judged again as it lands, after any other hit of that tick. */
+  function spareLastHitpoint({ target, hit }) {
+    if (orbHits.delete(hit)) hit.setDamage(Math.min(hit.getDamage(), Math.max(0, target.getHitpoints() - 1)));
+  }
+  /** What the orb says: where the key piece is during the search for it (no recording has those lines), else the plain line. */
+  function orbReading(p) {
+    const target = orbTarget(p);
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 5 || !Array.isArray(target)) {
-      p.sendMessage("The locator orb is unstable and hurts you as you use it.");
-      return;
+      return "The locator orb is unstable and hurts you as you use it.";
     }
     const loc = p.getLocation();
     const [x, y] = target;
     const dx = x - loc.getX(), dy = y - loc.getY();
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) return "The locator orb pulses strongly. The key piece must be buried very close by.";
     const directions = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
     const direction = directions[((Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) % 8) + 8) % 8];
-    p.sendMessage(Math.max(Math.abs(dx), Math.abs(dy)) <= 1
-      ? "The locator orb pulses strongly. The key piece must be buried very close by."
-      : `The locator orb glows and pulls you ${direction}. It shocks you as you use it.`);
+    return `The locator orb glows and pulls you ${direction}. It shocks you as you use it.`;
   }
   function clearVeosTravel({ player }) {
     if (player.getAttribute(ATTR_VEOS_TRAVEL_DESTINATION) != null) {
@@ -2823,7 +3317,7 @@ module.exports = function registerDragonSlayerII(api) {
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || !has(p, I.LOCATOR_ORB) || !has(p, I.SPADE) || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 5) return false;
     event.handled = true;
     const { x, y } = p.getLocation();
-    const target = p.getAttribute(ATTR_ORB_TARGET);
+    const target = orbTarget(p);
     if (!target || Math.max(Math.abs(x - target[0]), Math.abs(y - target[1])) > 1) {
       p.sendMessage("You dig around, but the ground here does not seem right.");
       return true;
@@ -2831,7 +3325,7 @@ module.exports = function registerDragonSlayerII(api) {
     const parts = Number(p.getAttribute(ATTR_PARTS)) || 0;
     if (has(p, KEY_PARTS[1])) return p.sendMessage("You have already recovered this dragon key piece.");
     if (!give(p, KEY_PARTS[1])) return true;
-    p.setAttribute(ATTR_PARTS, parts | (1 << 1));
+    save(p, ATTR_PARTS, parts | (1 << 1));
     p.sendMessage("You dig up a dragon key piece from the swamp.");
     if ((parts | (1 << 1)) === 15) advance(p, S.FORGE);
     return true;
@@ -2840,13 +3334,12 @@ module.exports = function registerDragonSlayerII(api) {
   defineArea();
   api.registerArea(new DragonForgeHeadArea());
   quest = registerQuest(api, {
-    key: "dragon_slayer_ii", name: "Dragon Slayer II", varpId: 1685, varbitId: 6104,
+    key: QUEST_KEY, name: "Dragon Slayer II", varpId: 1685, varbitId: 6104,
     varbitValue: (value, player) => {
       const crandorProgress = Number(player?.getAttribute?.(ATTR_CRANDOR_BLOCKAGE_PROGRESS));
       if ((value === S.TUNNEL || value === S.MURAL) && [15, 16, 17, 22, 25, 30].includes(crandorProgress)) {
         return crandorProgress;
       }
-      if (value === S.MAP && player?.getAttribute?.(ATTR_MAP_PUZZLE_READY)) return 45;
       if (value === S.TO_LITHKREN && player?.getAttribute?.(ATTR_LITHKREN_ARRIVED)) {
         if (player.getAttribute(ATTR_AIVAS_DIARY)) return 85;
         if (player.getAttribute(ATTR_LITHKREN_DALLAS_TALKED)) return 80;
@@ -2871,23 +3364,25 @@ module.exports = function registerDragonSlayerII(api) {
     buildJournal,
   });
   api.persistAttribute(ATTR_LEADERS); api.persistAttribute(ATTR_PARTS);
+  api.persistAttribute(ATTR_UNGAEL_VISITED, false); api.persistAttribute(ATTR_MITHRIL_DOOR, false);
+  api.persistAttribute(ATTR_CENSUS, 0);
   api.persistAttribute(ATTR_ASSAULT_INDEX); api.persistAttribute(ATTR_ASSAULT_CHECKPOINT);
-  api.persistAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE); api.persistAttribute(ATTR_ASSAULT_DEFENDED);
+  api.persistAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, undefined, { boundToPlace: true }); api.persistAttribute(ATTR_ASSAULT_DEFENDED);
   api.persistAttribute(ATTR_MORYTANIA); api.persistAttribute(ATTR_ORB_TARGET);
   api.persistAttribute(ATTR_MURAL_READ); api.persistAttribute(ATTR_NOTES_READ); api.persistAttribute(ATTR_KARAMJA_JOURNAL);
   api.persistAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS);
   api.persistAttribute(ATTR_MURAL_GUARDIAN_DEFEATED);
-  api.persistAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE);
+  api.persistAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE, undefined, { boundToPlace: true });
   api.persistAttribute(ATTR_FORGE_HEADS);
   api.persistAttribute(ATTR_UNGAEL_TRIP); api.persistAttribute(ATTR_VORKATH_DEFEATED);
-  api.persistAttribute(ATTR_LAB_TIMER); api.persistAttribute(ATTR_UNGAEL_LAB_ACTIVE);
-  api.persistAttribute(ATTR_CRYPT_ACTIVE); api.persistAttribute(ATTR_CRYPT_READY);
+  api.persistAttribute(ATTR_LAB_TIMER); api.persistAttribute(ATTR_UNGAEL_LAB_ACTIVE, undefined, { boundToPlace: true });
+  api.persistAttribute(ATTR_CRYPT_ACTIVE, undefined, { boundToPlace: true }); api.persistAttribute(ATTR_CRYPT_READY);
   api.persistAttribute(ATTR_CRYPT_ORDER); api.persistAttribute(ATTR_CRYPT_PLACED);
   api.persistAttribute(ATTR_CRYPT_INSPECTED); api.persistAttribute(ATTR_CRYPT_KEY_COLLECTED);
   api.persistAttribute(ATTR_ROWBOAT_BUILT); api.persistAttribute(ATTR_LITHKREN_ARRIVED); api.persistAttribute(ATTR_AIVAS_DIARY);
   api.persistAttribute(ATTR_LITHKREN_DALLAS_TALKED);
   api.persistAttribute(ATTR_LITHKREN_NATIVE_STAGE);
-  api.persistAttribute(ATTR_VAULT_SCENE_ACTIVE); api.persistAttribute(ATTR_VAULT_SCENE_COMPLETE);
+  api.persistAttribute(ATTR_VAULT_SCENE_ACTIVE, undefined, { boundToPlace: true }); api.persistAttribute(ATTR_VAULT_SCENE_COMPLETE);
   api.persistAttribute(ATTR_AIVAS_DIARY_FOUND);
   api.persistAttribute(ATTR_DREAM_PROGRESS);
   api.onCustomEvent("catspeak:can-understand", answerCatspeak);
@@ -2903,23 +3398,30 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcInteraction("Dallas Jones", { "Talk-to": talkDallas });
   api.onNpcDialogueCondition(answerMapDialogueCondition);
   api.onNpcDialogueCondition(answerDreamDialogueCondition);
+  api.onNpcDialogueCondition(answerLeadersDialogueCondition);
   api.onCustomEvent("npc-dialogue:line", handleDreamDialogueLine);
-  api.onNpcDialogueCondition(answerAlecStartRequirements);
+  api.onNpcDialogueCondition(answerAlecCondition);
+  api.onCustomEvent("npc-dialogue:choice", acceptQuest);
+  api.onCustomEvent("npc-dialogue:choice", recruitLeader);
+  api.onCustomEvent("door:toggle", enterLeadersMeeting);
+  api.onCustomEvent("quest:stage-changed", onStageChanged);
+  api.onCustomEvent("ferries:arrived", landOnLithkren);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
-  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });
+  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric, Travel: travelWithJardric });
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept
   // for cache revisions that expose the descriptive name instead.
   onNpcInteractions(["Bob", "Bob the Cat"], { "Talk-to": talkBob });
-  api.onNpcInteraction("Sphinx", { "Talk-to": talkSphinx });
+  api.onCustomEvent("sphinx:talk", talkSphinx);
   api.onNpcDialogueVariant(selectOneiromancerDialogue);
   api.onNpcInteraction("Reldo", { "Talk-to": talkReldo });
   api.onNpcInteraction("Sarah", { "Talk-to": talkSarah });
   api.onNpcInteraction("Ava", { "Talk-to": talkAva });
-  api.onNpcInteraction("Torfinn", { "Talk-to": talkTorfinnForKey });
+  api.onNpcInteraction("Torfinn", { "Talk-to": talkTorfinnForKey, Ungael: sailToUngael, Rellekka: sailToRellekka });
+  api.onNpcInteraction("Not Bob", { "Talk-to": talkNotBob });
   api.onNpcInteraction("Cabin Boy Herbert", { "Talk-to": talkHerbertForKey });
   api.onNpcInteraction("Amelia", { "Talk-to": talkAmeliaForKey });
   onNpcInteractions(["Istoria", "Imerominia", "Jonathan"], { "Talk-to": talkKourendHistorian });
-  onNpcInteractions(["Sir Amik Varze", "King Lathas", "Brundt the Chieftain", "King Roald"], { "Talk-to": talkLeader });
+  onNpcInteractions(Object.keys(LEADER_TALKS), { "Talk-to": talkLeader });
   api.onObjectInteraction(handleObject);
   api.onPlayerProcess(syncLithkrenNativeStage);
   api.onPlayerProcess(syncFleetNativeStage);
@@ -2943,7 +3445,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onObjectInteraction("Gap", { Jump: jumpAssaultGap });
   api.onObjectInteraction("Wreckage", { "Jump-to": jumpAssaultWreckage });
   api.onObjectRoute(routeLithkrenNorthStairs);
-  api.onInterfaceActionClick(handleMapPuzzleClick);
+  api.onCustomEvent("player:widget-action", handleMapPuzzleAction);
   api.onObjectFirstClick(MAP_SOURCES.map((source) => source.id), searchFossilMapSource);
   api.onObjectFirstClick([30715, 30716], searchAncientDiary);
   api.onObjectFirstClick([...MAP_OBJECT_IDS], interactWithFossilMap);
@@ -2963,10 +3465,12 @@ module.exports = function registerDragonSlayerII(api) {
       return enterUngaelLaboratory({ ...event, objectId: visibleObjectId });
     },
   });
+  api.onObjectFirstClick(O.CAVE_ENTRANCE_61, leaveUngaelLaboratory);
   api.onObjectFirstClick(O.CRYPT_ENTRANCE, enterKourendCrypt);
   api.onObjectFirstClick([
     CRYPT_TOMB.id, O.TOMB_6, O.TOMB_7,
     ...CRYPT_BUSTS.flatMap((bust) => [bust.templateObject, bust.object]),
+    CRYPT_EXIT.id,
     ...CRYPT_STAIRS.keys(),
   ], handleCryptObject);
   api.onObjectFirstClick([O.PLINTH_16, O.PLINTH_17, O.PLINTH_18], handleKaramjaPlinth);
@@ -2982,18 +3486,20 @@ module.exports = function registerDragonSlayerII(api) {
   api.onItemOnObject(placeCryptBust, { noted: false });
   api.onNpcHitModify(protectForgeHead);
   api.onCustomEvent("magic:hit-effects", kindleDragonForge);
-  api.onItemOnItem(itemOnItem);
-  api.onItemOnItem(makeInertLocatorOrb);
+  api.onItemOnItem(useItemOnItem);
   api.onItemAction("Locator orb", { Feel: feelLocatorOrb });
+  api.onCustomEvent("combat:damage-apply", spareLastHitpoint);
   api.onItemAction("Aivas' diary", { Read: readAivasDiary });
   api.onItemAction("Ancient diary", { Read: readAncientDiary });
   api.onItemAction("Spade", { Dig: digForMorytaniaPiece });
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onPlayerLogout);
+  const retrieval = require("./Retrieval.DragonSlayerII")(api, { fight: retrievedFight });
   api.onPlayerDeath(onPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);
+  api.onCustomEvent("ring-of-life:can-escape", limitRingOfLife);
   api.onObjectInteraction(reminisce);
   module.exports._test.cryptPuzzle = {
     createArea: (owner) => new KourendCryptArea(owner),

@@ -2,7 +2,7 @@ import type { SampledAnimationDataset } from "../../common/gamemode/GamemodeCont
 import { SampledAnimationRegistry } from "../../custom/animations/SampledAnimationRegistry";
 import { CustomAnimationRegistry } from "../../custom/animations/CustomAnimationRegistry";
 import { getCustomDefinitions } from "../../custom/definitions/CustomDefinitionStore";
-import { ModuleThread, Pool, spawn } from "threads";
+import { ModuleThread, Pool } from "threads";
 import { QueuedTask } from "threads/dist/master/pool";
 import { WorkerDescriptor } from "threads/dist/master/pool-types";
 import { ObservablePromise } from "threads/dist/observable-promise";
@@ -16,21 +16,24 @@ import { NpcGeometryData } from "../../render/loader/NpcGeometryData";
 import type { NpcInstance } from "../../render/npc/NpcRenderTemplate";
 import { RenderDataLoader } from "./RenderDataLoader";
 import type { RenderDataWorker } from "./RenderDataWorker";
+import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
 import type { MinimapData } from "./MinimapData";
 import type { WorldMapTileInput, WorldMapTileReply } from "./WorldMapTileJob";
 import type { NpcPoseInput, NpcPoseResult } from "./NpcPoseJob";
+import { WorkerStarter } from "./WorkerStarter";
 
 type RenderDataWorkerThread = ModuleThread<RenderDataWorker>;
+/** Squares whose worker is remembered; workers hold the chunks of far fewer. */
+const SQUARE_OWNERS = 256;
 type PoseReservation = { worker: WorkerDescriptor<RenderDataWorkerThread>; task: Promise<void>; finish: () => void };
 
-function spawnWorker(): Promise<RenderDataWorkerThread> {
+function createWorker(): Worker {
     // Keep this exact `new Worker(new URL(...))` shape so webpack emits a real
     // worker chunk. Do not wrap Safari in an importScripts/blob bootstrap:
     // production skips COEP on Safari, and blob workers break webpack's
     // relative importScripts for lazy chunks ("string did not match pattern").
-    const worker = new Worker(new URL("./RenderDataWorker.ts", import.meta.url));
-    return spawn<RenderDataWorker>(worker);
+    return new Worker(new URL("./RenderDataWorker.ts", import.meta.url));
 }
 
 export class RenderDataWorkerPool {
@@ -43,6 +46,11 @@ export class RenderDataWorkerPool {
     private npcPoseContentReady: Promise<void> = Promise.resolve();
     private sampledRevision = -1;
     private sampledContentReady: Promise<void> = Promise.resolve();
+    private readonly descriptors = new Map<RenderDataWorkerThread, WorkerDescriptor<RenderDataWorkerThread>>();
+    /** The worker that last built each square, and the squares' builds still waiting or running. */
+    private readonly squareOwners = new Map<number, WorkerDescriptor<RenderDataWorkerThread>>();
+    private readonly squareBuilds = new Map<number, Promise<void>>();
+    private readonly squareTasks = new WeakSet<object>();
     private readonly npcPoseRequests = new Set<() => void>();
     private readonly npcPoseWorkers = new Map<WorkerDescriptor<RenderDataWorkerThread>, PoseReservation>();
 
@@ -60,16 +68,22 @@ export class RenderDataWorkerPool {
     static create(size: number): RenderDataWorkerPool {
         // ponytail: serial map builds without sharing; shared buffers avoid ~200 MB per worker.
         size = canUseSharedArrayBuffer() ? size : 1;
-        const pool = Pool(() => spawnWorker(), size);
+        const starter = new WorkerStarter<RenderDataWorker>(createWorker);
+        const pool = Pool(() => starter.start(), size);
         const workers = pool["workers"] as WorkerDescriptor<RenderDataWorkerThread>[];
-        return new RenderDataWorkerPool(pool, workers, size);
+        return new RenderDataWorkerPool(pool, workers, size, starter);
     }
 
     constructor(
         readonly pool: Pool<RenderDataWorkerThread>,
         readonly workers: WorkerDescriptor<RenderDataWorkerThread>[],
         readonly size: number,
-    ) {}
+        private readonly starter?: WorkerStarter<RenderDataWorker>,
+    ) {
+        for (const worker of workers) {
+            void worker.init?.then((thread) => this.descriptors.set(thread, worker), () => {});
+        }
+    }
 
     initCache(cache: LoadedCache, npcInstances: NpcInstance[]): void {
         this.npcPoseGeneration++;
@@ -152,16 +166,52 @@ export class RenderDataWorkerPool {
             try { return await worker.load(loader, input, id) as D; }
             finally { signal?.removeEventListener("abort", cancel); }
         };
-        // Full builds and their first loc update must find the same worker's packed chunks.
-        // Spread squares across workers so initial map streaming remains parallel.
         const sd = input as Partial<SdMapLoaderInput>;
         if (loader.__type === "sdMapDataLoader" && Number.isInteger(sd.mapX) && Number.isInteger(sd.mapY) &&
             !sd.instance && !sd.overrideRenderPos && !sd.doorOnly && !sd.minimapOnly &&
             (!sd.farOnly || sd.locOnly) && this.workers.length > 1) {
-            const worker = this.workers[((sd.mapX! * 31 + sd.mapY!) >>> 0) % this.workers.length];
-            return Object.assign(this.runPinned(run, worker), { cancel() {} }) as unknown as QueuedTask<RenderDataWorkerThread, D>;
+            return Object.assign(this.runSquare(run, getMapSquareId(sd.mapX!, sd.mapY!), sd.locOnly === true),
+                { cancel() {} }) as unknown as QueuedTask<RenderDataWorkerThread, D>;
         }
         return this.pool.queue(run);
+    }
+
+    /**
+     * A square's full build goes to the worker that built it last if that one is free (it may still
+     * hold the packed chunks), else to the next free one: squares differ tenfold in build time, so
+     * any fixed share leaves workers idle while a teleport waits. Builds of one square run in turn:
+     * a loc update or a repeat (a loc changed meanwhile) finds the chunks of the one before it.
+     */
+    private runSquare<T>(task: (worker: RenderDataWorkerThread) => Promise<T>, id: number, locOnly: boolean): Promise<T> {
+        const before = this.squareBuilds.get(id);
+        if (before) return before.then(() => this.runSquare(task, id, locOnly));
+        const owner = this.squareOwners.get(id);
+        const pinned = owner && (locOnly || !owner.runningTasks?.length);
+        const run = pinned ? this.runPinned(task, owner) : this.queueSquare((worker) => {
+            const descriptor = this.descriptors.get(worker);
+            this.squareOwners.delete(id);
+            if (descriptor) this.squareOwners.set(id, descriptor);
+            if (this.squareOwners.size > SQUARE_OWNERS) this.squareOwners.delete(this.squareOwners.keys().next().value!);
+            return task(worker);
+        });
+        const build = run.then(() => {}, () => {}).then(() => {
+            if (this.squareBuilds.get(id) === build) this.squareBuilds.delete(id);
+        });
+        this.squareBuilds.set(id, build);
+        return run;
+    }
+
+    /** Queues a square's build behind other squares only: the player waits for it, not for distant scenery or a minimap. */
+    private queueSquare<T>(run: (worker: RenderDataWorkerThread) => Promise<T>): Promise<T> {
+        const task = this.pool.queue(run);
+        this.squareTasks.add(task);
+        const waiting = (this.pool as any).taskQueue as object[] | undefined;
+        if (waiting?.at(-1) === task) {
+            waiting.pop();
+            const behind = waiting.findIndex((other) => !this.squareTasks.has(other));
+            waiting.splice(behind < 0 ? waiting.length : behind, 0, task);
+        }
+        return Promise.resolve(task as unknown as Promise<T>);
     }
 
     /**
@@ -315,6 +365,9 @@ export class RenderDataWorkerPool {
         for (const cancel of this.npcPoseRequests) cancel();
         this.cancelWorldMapTiles(true);
         for (const reservation of this.npcPoseWorkers.values()) this.releasePoseWorker(reservation, false);
-        return this.pool.terminate();
+        if (!this.starter?.stop()) return this.pool.terminate();
+        // A worker that never ran leaves its promise pending: end the running ones, don't wait for it.
+        void this.pool.terminate(true);
+        return Promise.resolve();
     }
 }

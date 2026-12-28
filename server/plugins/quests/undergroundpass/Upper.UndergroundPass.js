@@ -130,6 +130,12 @@ const SPRING_TRAPS = [
   [[2418, 9685], [2417, 9685]],
 ];
 
+/**
+ * Flat rocks whose corridor runs north-south: the plank lies along it at rotation 0, and at 1 on the other seven, whichever
+ * way it is crossed (87 crossings in eight rev 243 recordings; the user's capture t1902-3737).
+ */
+const NORTH_SOUTH_ROCKS = [[2416, 9689], [2418, 9681], [2418, 9685]];
+
 /** The grid: 5x5 cells of 2x2 tiles; column 0 is the east (entry) side, row 0 the south. */
 const GRID = Object.freeze({ minX: 2467, maxX: 2476, minY: 9673, maxY: 9682, size: 5 });
 const GRID_ATTRIBUTE = "quest.underground_pass.grid";
@@ -884,7 +890,8 @@ function register(api, common) {
         if (!rock) return;
         const [face, tile] = [rock.getFace(), rock.getLocation().clone()];
         ObjectManager.deregister(rock, true);
-        const plank = new GameObject(LOC.PLANK, tile.clone(), 22, 0, null);
+        const northSouth = NORTH_SOUTH_ROCKS.some(([x, y]) => x === tile.getX() && y === tile.getY());
+        const plank = new GameObject(LOC.PLANK, tile.clone(), 22, northSouth ? 0 : 1, null);
         ObjectManager.register(plank, true);
         worldLater(4, () => {
           ObjectManager.deregister(plank, true);

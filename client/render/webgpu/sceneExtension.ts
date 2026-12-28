@@ -18,6 +18,7 @@ import type { WebGPURenderer } from "./WebGPURenderer";
 export const SCENE_EXTENSION_FIRST_BINDING = 6;
 /** First free @location in the world VertexOutput / actor ActorVertexOutput structs. */
 export const WORLD_EXTENSION_FIRST_LOCATION = 8;
+/** Actor extensions take locations 5 to 11: 12 is the water depth, 13 to 15 the core's own. */
 export const ACTOR_EXTENSION_FIRST_LOCATION = 5;
 
 /**

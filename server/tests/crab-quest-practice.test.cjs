@@ -83,8 +83,7 @@ test('issue 6916: every recruited bandmate has its own practice talk', () => {
 test('issue 6916: a crab that joined by waiting answers with the main crab (capture tick 6547)', () => {
   // The capture's band: bandmates 3, 4, 5, 7, 10, 11 recruited, the rest joined at stage 50.
   const recruited = (1 << 5) | (1 << 8) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 4);
-  const { h } = practising(47, recruited);
-  h.emit('npc-dialogue:choice', { npcId: 16471, option: 'Wait for leaders to turn up.' });
+  const { h } = practising(50, recruited); // "Wait for leaders to turn up."
   started.length = 0;
   const event = talkToBandmate(h, 8); // 3054,2637, the crab the capture talks to
   assert.equal(event.handled, true);
@@ -107,6 +106,8 @@ test('issue 6916: the practice talks follow which crabs are at practice', () => 
   talkToBandmate(h, 4); // the plant
   assert.equal(condition(h, 'D5DXe_'), true, 'first talk with the red-shell crab present');
   assert.equal(condition(h, '_ooOVB'), false);
+  h.until(null);
+  assert.equal(h.varValues.get(15866), 1, 'crab_girl_confusion, with "I can\'t tell you apart..."');
   talkToBandmate(h, 4);
   assert.equal(condition(h, 'D5DXe_'), false, 'subsequent times');
   assert.equal(condition(h, '_ooOVB'), true);
@@ -142,7 +143,7 @@ test('issue 6916: crab_bass is crab_main + 64 * crab_bassname, as live sends it'
   h.emit('npc-dialogue:choice', { npcId: 16471, option: 'A disaster.' });
   assert.equal(valueOf(h, 15843), 1, 'crab_bassname: "A disaster." is the first option (tick 6209)');
   assert.equal(valueOf(h, 15887), 109, 'tick 6209: 45 -> 109');
-  h.emit('npc-dialogue:choice', { npcId: 16471, option: 'Let me show you!' });
+  h.emit('npc-dialogue:action', { npcId: 16471, stepId: 'zUZGcG', kind: 'message', text: '' }); // "The crab starts practising."
   assert.equal(quest.getStage(h.player), 47);
   assert.equal(valueOf(h, 15887), 111, '47 + 64');
   for (const [name, value] of [['bass', 2], ['banjo', 3]]) {
@@ -152,7 +153,7 @@ test('issue 6916: crab_bass is crab_main + 64 * crab_bassname, as live sends it'
     assert.equal(valueOf(other.h, 15843), value, `crab_bassname for the ${name}`);
     assert.equal(valueOf(other.h, 15887), 50 + 64 * value);
   }
-  quest.setStage(h.player, 60);
-  h.emit('npc-dialogue:action', { npcId: 16474, stepId: 'Wk9imR' });
+  quest.complete(h.player);
+  for (const fn of h.hooks.login) fn({ player: h.player });
   assert.equal(valueOf(h, 15887), 127, 'complete: 63 + 64');
 });

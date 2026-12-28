@@ -1,7 +1,8 @@
 # Keldagrim
 
 `server/plugins/areas/Keldagrim.plugin.js`: the entrance cave's exits, the city's house stairs,
-the Dwarven Ferrymen across the river and the Keldagrim tasks
+the Dwarven Ferrymen across the river, the boatman who ships gold ore
+(`server/plugins/areas/keldagrim/OreBoatman.Keldagrim.js`) and the Keldagrim tasks
 (`server/plugins/areas/keldagrim/Tasks.Keldagrim.js`, data in
 `server/plugins/areas/data/keldagrim-tasks.json`).
 
@@ -20,9 +21,28 @@ the Dwarven Ferrymen across the river and the Keldagrim tasks
 
   The tile does not follow where the player stood. Ours: one of the two is picked at random.
 
-Not done yet: live sets `dwarfrock_ferryman1_beenbefore` (varbit 310) / `dwarfrock_ferryman2_beenbefore`
-(311) from 0 to 1 on a ferryman's first crossing (rsprox captures: local 1002261 ticks 145, 182);
-nothing in tsps reads or writes them.
+- Each ferryman has a longer talk until the player has crossed with him, by his talk or by Travel. South:
+  "Hello there, want a ride?" to "It's just 2 gold pieces! Want to go?" (rsprox captures: 930021 ticks 99-145,
+  970631 ticks 694-716), which the Wiki files as historical. North: "Hello, want to cross the river?" (970631 tick
+  893). After that both open with "Want to cross the river? It's just 2 gold pieces!" (930021 tick 1479).
+
+Not done yet: live keeps this in `dwarfrock_ferryman1_beenbefore` (varbit 310, south) and
+`dwarfrock_ferryman2_beenbefore` (311, north), set on the first crossing (rsprox captures: local 1002261 ticks
+145, 182). tsps saves it with the player and does not send the varbits.
+
+## The ore boatman
+
+The Dwarven Boatman at 2873,10166, east of Dondakan, who is there once Between a Rock... is done, takes gold ore to
+the bank (Wiki, Dwarven Boatman (ore hauler) and its transcript; no recording was found).
+
+- He keeps 20% of the ore carried, rounded down, plus one. The transcript's [Charm] option, there with a Ring of
+  Charos(a) worn, brings that down to 10%, rounded down, plus one.
+- He turns down a single ore, and asks an Ultimate Ironman, or a player whose bank has no room for what he would ship,
+  whether they have enough space.
+
+Ours: the ore is in the bank as soon as the player agrees, though he speaks of his next shipment, with the sound of a bank deposit; noted ore does not
+count; the [Charm] option also ends in his question about the space when there is no room, which the transcript has for
+the other option only; he ships nothing if, when the player agrees, he is gone, the player is dead or they are more than 11 tiles apart.
 
 ## Tasks
 

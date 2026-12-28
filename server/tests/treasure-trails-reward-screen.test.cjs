@@ -125,6 +125,80 @@ test("a real won-Mimic checkpoint uses the shared screen close and saved obligat
   const restored=reload(t,p);Screen.settle({player:restored});assert.deepEqual(bag(restored),owed);
 });
 
+/** A player with a casket in slot 3 (and a Mimic in slot 0), opened by the client's own click. */
+function heldMimic(t, tierName, { amount = 1, mimic = true } = {}) {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const p = actor(t), inv = p.getInventory(), casket = Runtime.data(byName.get(tierName)).casket;
+  p.needsPlacement = false;
+  const client = new ClientConnection(p.getSession().getChannel?.() ?? { isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  client.player = p;
+  if (mimic) inv.setItem(0, new core.Item(core.ItemIdentifiers.MIMIC));
+  inv.setItem(3, new core.Item(casket, amount));
+  const op = [2, 3, 4, 6, 7].find(candidate => ItemActionPacketListener.resolveInventoryWidgetAction(casket, candidate)?.option === "Open");
+  assert.ok(op, "the cache gives the casket Open");
+  const send = async packet => { await client.dispatch([packet]); client.processTurnPackets(); };
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  return {
+    p, inv, casket, completed: () => p.getAttribute(Runtime.completedAttribute(byName.get(tierName))) ?? 0,
+    click: () => send({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: op, slot: 3, itemId: casket }),
+    box: () => p.getDialogueManager().getCurrent()?.getText?.(),
+    next: () => send({ type: "dialogue_continue", widgetId: (229 << 16) | 2, childIndex: -1 }),
+    menu: () => MultiChatboxPrompt.getPending(p),
+    choose: option => send({ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option }),
+  };
+}
+const MIMIC_WARNING = "You already have a Mimic, and cannot be given another one. Do you wish to open the casket anyway?";
+
+test("an elite or master casket warns a player who carries a Mimic; Yes opens it, No keeps it", async t => {
+  for (const tier of ["elite", "master"]) {
+    const f = heldMimic(t, tier);
+    await f.click();
+    assert.equal(f.box()?.replace(/<br>/g, " "), MIMIC_WARNING, tier);
+    assert.equal(f.completed(), 0, "nothing opens before the answer");
+    await f.next();
+    assert.deepEqual(f.menu(), { title: "Do you wish to open the casket anyway?", options: ["Yes.", "No."] });
+    await f.choose(2);
+    assert.equal(f.menu(), null);
+    assert.equal(f.inv.getAmount(f.casket), 1, "No keeps the casket");
+    assert.equal(f.completed(), 0);
+    await f.click(); await f.next(); await f.choose(1);
+    assert.equal(f.completed(), 1, "Yes opens it");
+    assert.equal(f.inv.getAmount(f.casket), 0);
+    assert.equal(f.p.getInterfaceId(), 73, "on the reward screen");
+    assert.equal(f.inv.getAmount(core.ItemIdentifiers.MIMIC), 1, "and gives no second Mimic");
+    await f.choose(1);
+    assert.equal(f.completed(), 1, "the answer counts once");
+  }
+});
+
+test("no warning for the lower tiers or without a Mimic", async t => {
+  for (const [tier, mimic] of [["easy", true], ["medium", true], ["hard", true], ["elite", false], ["master", false]]) {
+    const f = heldMimic(t, tier, { mimic });
+    await f.click();
+    assert.equal(f.box(), undefined, tier);
+    assert.equal(f.completed(), 1, `${tier} opens at once`);
+  }
+});
+
+test("a casket that left its slot while the question was open is not opened; a stack loses one", async t => {
+  const gone = heldMimic(t, "elite");
+  await gone.click(); await gone.next();
+  gone.inv.setItem(3, new core.Item(-1, 0));
+  await gone.choose(1);
+  assert.equal(gone.completed(), 0, "dropped");
+  const swapped = heldMimic(t, "elite");
+  await swapped.click(); await swapped.next();
+  swapped.inv.setItem(3, new core.Item(swapped.casket, 1));
+  await swapped.choose(1);
+  assert.equal(swapped.completed(), 0, "another casket in the slot was not the one asked about");
+  assert.equal(swapped.inv.getAmount(swapped.casket), 1);
+  const stack = heldMimic(t, "elite", { amount: 5 });
+  await stack.click(); await stack.next(); await stack.choose(1);
+  assert.equal(stack.completed(), 1);
+  assert.equal(stack.inv.getAmount(stack.casket), 4);
+});
+
 const CASKET_TIERS = ['easy', 'medium', 'hard', 'elite', 'master'];
 function completionFixture(t, name, { amount = 1, final = true, full = true, auxiliary = false } = {}) {
   const p = actor(t), tier = byName.get(name), data = Runtime.data(tier), inv = p.getInventory();

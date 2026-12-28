@@ -44,19 +44,20 @@ before(async () => {
   const shared = {
     isDiving: (player) => player.diving,
     breathingGear: (player) => player.gear,
+    wearsMedallion: (player) => player.medallion,
     changeOxygen: (player, change) => { player.oxygen = Math.max(0, Math.min(1000, player.oxygen + change)); },
     later: () => {},
   };
   MerfolkTrident.attach(api, shared, DATA.tears);
 });
 
-function createPlayer({ diving = true, gear = false, charges = 0, items = {} } = {}) {
+function createPlayer({ diving = true, gear = false, medallion = false, charges = 0, items = {} } = {}) {
   const held = new Map(Object.entries(items).map(([id, n]) => [Number(id), n]));
   const attributes = new Map([[MerfolkTrident._test.CHARGES_ATTRIBUTE, charges]]);
   const varbits = new Map();
   const state = { messages: [], anims: [], varbits: [], dialogues: [] };
   const player = {
-    state, diving, gear, oxygen: 1000, held,
+    state, diving, gear, medallion, oxygen: 1000, held,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getHitpoints: () => 99,
@@ -153,11 +154,13 @@ test("Channel at 0 charges says it has run out (t5615-5616) and restores nothing
   assert.deepEqual(player.state.messages, ["Your trident has run out of charges."]);
 });
 
-test("Channel with breathing gear on only says the helmet line, even at 0 charges (t4816)", () => {
-  const player = createPlayer({ gear: true, charges: 5 });
-  assert.equal(hooks.items["Merfolk trident"].Channel({ player }), true);
-  assert.equal(charges(player), 5);
-  assert.deepEqual(player.state.messages, ["You don't need to do that with your helmet on."]);
+test("Channel with breathing gear or the medallion on only says the helmet line, even at 0 charges (t4816)", () => {
+  for (const worn of [{ gear: true }, { medallion: true }]) {
+    const player = createPlayer({ ...worn, charges: 5 });
+    assert.equal(hooks.items["Merfolk trident"].Channel({ player }), true);
+    assert.equal(charges(player), 5);
+    assert.deepEqual(player.state.messages, ["You don't need to do that with your helmet on."]);
+  }
 });
 
 test("Channel on land falls through, like Puff", () => {

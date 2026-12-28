@@ -49,8 +49,10 @@
  *  - The page-3 rock drop and page-1 scorpion drop are guaranteed on the first success (the wiki
  *    says they may take several attempts).
  *  - The Being speaks up on one gold ore in two (the capture's rate varies); the Avatar's form follows
- *    the Wiki's highest-stat rule (the capture's three fights do not), and its health regeneration
- *    without enough gold ore is not simulated.
+ *    the Wiki's highest-stat rule (the capture's three fights do not). Its strength follows the gold
+ *    ore carried at any time (Wiki): blue and level 0 under six, regenerating all its hitpoints at
+ *    once; level 125 from six; level 75 from fifteen. Ours: a change keeps its share of hitpoints, it
+ *    is checked each tick, and meanwhile no hit on the blue form takes its last hitpoint.
  *  - A player who logs out inside the rock logs back in outside it; the post-quest visits have no
  *    time limit.
  *  - The post-quest granite-boot haggling uses an input step the runtime cannot run, so only the
@@ -68,13 +70,14 @@ module.exports = function registerBetweenARockQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
   const DATA = require("../data/between-a-rock.json");
   const Scenes = require("../betweenarock/Scenes.BetweenARock");
   const Schematics = require("../betweenarock/Schematics.BetweenARock");
   const Mine = require("../betweenarock/Mine.BetweenARock");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Between a Rock...";
   const START_HOOK = "quest:between-a-rock:start";
@@ -113,6 +116,9 @@ module.exports = function registerBetweenARockQuest(api) {
     ARZINIAN_AVATAR_OF_MAGIC_2,
     ARZINIAN_AVATAR_OF_MAGIC_3,
   ]);
+  /** Gold ore the Avatar needs: six to be harmed at all (level 125), fifteen to weaken it to 75 (Wiki). */
+  const AVATAR_MIN_GOLD_ORE = 6;
+  const AVATAR_WEAKENED_GOLD_ORE = 15;
 
   const DWARVEN_LORE_ITEM = ItemIdentifiers.DWARVEN_LORE; // 4568
   const BOOK_PAGE_1_ITEM = ItemIdentifiers.BOOK_PAGE_1; // 4569
@@ -202,6 +208,7 @@ module.exports = function registerBetweenARockQuest(api) {
   const DWARVEN_MINE_BOUNDS = new Boundary(2960, 3070, 9690, 9860, 0);
   // Dondakan's mine ends before map square 38: that square holds the Recruitment Drive rooms.
   const ARZINIAN_MINE_BOUNDS = new Boundary(2300, 2431, 4920, 5010, 0);
+  const IN_BETWEEN = 370; // music track
 
   /** The Arzinian Avatar spawned for one player. */
   const activeAvatars = new WeakMap();
@@ -432,6 +439,21 @@ module.exports = function registerBetweenARockQuest(api) {
     return "an-unbreakable-rock-or-stone-engineer-i-need-your-attention";
   }
 
+  /** Inventory or bank. */
+  const owns = (player, itemId) => api.core.Bank.owns(player, itemId);
+
+  /** Wiki, Dwarven lore (oldid=15282362): dropped during the quest, it can be had again from Rolad. */
+  function replaceLostBook(player) {
+    if (owns(player, DWARVEN_LORE_ITEM)) return false;
+    if (!hasSpace(player)) {
+      player.getInventory().full();
+      return false;
+    }
+    addItem(player, DWARVEN_LORE_ITEM);
+    return true;
+  }
+  const LOST_BOOK_VARIANT = "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
+
   function selectRoladVariant(player) {
     // After the quest they say their own things (the Dwarven Engineer, tick 6113).
     if (quest.isComplete(player)) return null;
@@ -440,20 +462,21 @@ module.exports = function registerBetweenARockQuest(api) {
     if (stage === STAGE_PAGES) return "an-unbreakable-rock-or-stone-talking-to-rolad-again";
     if (stage >= STAGE_ASSEMBLE) {
       if (
-        hasItem(player, BASE_SCHEMATICS_ITEM) ||
-        hasItem(player, SCHEMATIC_ASSEMBLED_ITEM) ||
+        owns(player, [BASE_SCHEMATICS_ITEM, SCHEMATIC_ASSEMBLED_ITEM]) ||
         player.getAttribute(SOLVED_ATTRIBUTE) === true
       ) {
         return "finding-the-schematics-talking-to-rolad-after-finding-the-schematic";
       }
-      if (!hasItem(player, DWARVEN_LORE_ITEM)) {
-        addItem(player, DWARVEN_LORE_ITEM);
-        return "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
-      }
+      if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
       return "finding-the-schematics-back-to-rolad";
     }
-    if (stage >= STAGE_DONDAKAN_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book";
-    if (stage >= STAGE_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+    if (stage >= STAGE_BOOK) {
+      // The transcript has his lost-book talk from stage 80 on; the Wiki's "during the quest" covers these stages too.
+      if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
+      return stage >= STAGE_DONDAKAN_BOOK
+        ? "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book"
+        : "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+    }
     return null;
   }
 
@@ -480,6 +503,9 @@ module.exports = function registerBetweenARockQuest(api) {
   function answerCondition(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      // Finishing up: "If your inventory is not full:" (re-fetched Wiki).
+      case "8KnvdE":
+        return player.getInventory().getFreeSlots() > 0;
       // Rolad's page-progress fork.
       case "n9bwRN":
         return pageCount(player) === 0;
@@ -621,7 +647,8 @@ module.exports = function registerBetweenARockQuest(api) {
 
   function missingSkillRequirements(player) {
     const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
+    return REQUIRED_SKILLS.filter(({ skill, level }) => skills.getMaxLevel(skill) < level
+      && !(skill === Skill.DEFENCE && questDefenceWaived(api, player)));
   }
 
   function meetsSkillRequirements(player) {
@@ -664,7 +691,9 @@ module.exports = function registerBetweenARockQuest(api) {
           const slot = player.getInventory().getSlotForItemId(PAGES_ITEM);
           player.getInventory().deleteNumber(PAGES_ITEM, 1);
           for (const itemId of PAGE_ITEM_IDS) player.getInventory().deleteNumber(itemId, 1);
-          if (!hasItem(player, DWARVEN_LORE_ITEM)) putInSlot(player, slot, DWARVEN_LORE_ITEM);
+          if (!owns(player, DWARVEN_LORE_ITEM)) putInSlot(player, slot, DWARVEN_LORE_ITEM);
+          // A direct slot write is not announced as acquired, so tell the house bookcase.
+          api.emitCustomEvent("bookcase:book-found", { player, itemId: DWARVEN_LORE_ITEM, amount: 1 });
           if (stageOf(player) === STAGE_PAGES) quest.setStage(player, STAGE_BOOK);
         }
         return;
@@ -716,8 +745,8 @@ module.exports = function registerBetweenARockQuest(api) {
         event.box = { items: [BASE_SCHEMATICS_ITEM] };
         return;
       // The furnace's messages come one after another as the cannonball is made (ticks 1767-1775).
-      case "i-Dp7-":
-      case "FuWG5m":
+      case "0LSVny":
+      case "lSY_bZ":
       case "4zrI1F":
       case "O6vmyg":
       case "ZQsP2t":
@@ -734,7 +763,7 @@ module.exports = function registerBetweenARockQuest(api) {
         return;
       // Post-quest: the cannon fires the player straight back in.
       case "BETNCt":
-        if (!quest.isComplete(player) || !wearingHelmet(player)) return;
+        if (!quest.isComplete(player) || !wearingHelmet(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         event.end = true;
         Scenes.launch(player, null);
@@ -924,7 +953,8 @@ module.exports = function registerBetweenARockQuest(api) {
     if (itemId === GOLD_BAR_ITEM && name === "Anvil") {
       if (!canAskHelmet(player)) return;
       event.handled = true;
-      askGoldHelmet(player);
+      // Another quest may want the bar on the anvil too (Legends' Quest's golden bowl).
+      askGoldHelmet(player, () => api.emitCustomEvent("smithing:gold-bar-on-anvil", { ...event, handled: false }));
     }
   }
 
@@ -943,7 +973,7 @@ module.exports = function registerBetweenARockQuest(api) {
    * "Yes." is picked with human_furnace, one a tick for the next two, and the cannonball eight ticks
    * on, made from the first gold bar in its slot (37.5 Smithing XP, Wiki Cannon ball (Between a Rock...)).
    */
-  const FURNACE_TICKS = { "i-Dp7-": 0, FuWG5m: 0, "4zrI1F": 1, O6vmyg: 2, ZQsP2t: 8 };
+  const FURNACE_TICKS = { "0LSVny": 0, lSY_bZ: 0, "4zrI1F": 1, O6vmyg: 2, ZQsP2t: 8 };
   const FURNACE_ANIMATION = 899;
   const GOLDEN_CANNONBALL_XP = 37.5;
 
@@ -951,7 +981,7 @@ module.exports = function registerBetweenARockQuest(api) {
     const { player, stepId } = event;
     const text = formatPlayerText(String(event.text ?? ""), player);
     event.handled = true;
-    if (stepId === "i-Dp7-") {
+    if (stepId === "0LSVny") {
       player.getMovementQueue().reset();
       player.performAnimation(new api.core.Animation(FURNACE_ANIMATION));
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
@@ -994,23 +1024,27 @@ module.exports = function registerBetweenARockQuest(api) {
 
   /**
    * Smith on an anvil with gold bars (tick 5114): the golden helmet's question, only while the quest still
-   * needs the helmet. Ours: after the quest a Smith click with gold bars (jewellery, say) goes straight to the
-   * smithing interface; the helmet is still made there by using a gold bar on the anvil (handleItemOnObject),
+   * needs the helmet. Ours: after the quest a Smith click with gold bars (jewellery, say) leaves the
+   * other offers in place. The helmet can still be made by using a gold bar on the anvil (handleItemOnObject),
    * the Wiki's "smith it on any anvil".
    */
   function smithAtAnvil(request) {
     const { player } = request;
-    if (stageOf(player) >= STAGE_COMPLETE) return;
+    if (request.handled || request.helmetDeclined || stageOf(player) >= STAGE_COMPLETE) return;
     if (!hasItem(player, GOLD_BAR_ITEM) || !canAskHelmet(player)) return;
     request.handled = true;
-    askGoldHelmet(player, request.proceed);
+    askGoldHelmet(player, () => {
+      const again = { ...request, handled: false, helmetDeclined: true };
+      api.emitCustomEvent("smithing:anvil-smith", again);
+      if (!again.handled) request.proceed?.();
+    });
   }
 
   /**
    * Ours: the capture never answers "No." (its prompts at ticks 2344 and 2350 were left by walking
    * off and by talking to Wemund), so
-   * "No." on Smith goes on to the anvil's usual Smith click (the smithing interface) instead of
-   * ending it; a gold bar used on the anvil has nothing else to do there, so its "No." just closes.
+   * "No." on Smith tries the other offers before ordinary smithing instead of
+   * ending it; for a gold bar used on the anvil it is offered to Legends' Quest's bowl, or just closes.
    */
   function askGoldHelmet(player, otherwise = () => {}) {
     api.sendMultiChatboxPrompt(player, HELMET_PROMPT, "Yes.", () => smithGoldHelmet(player), "No.", () => otherwise());
@@ -1276,17 +1310,28 @@ module.exports = function registerBetweenARockQuest(api) {
     }
   }
 
+  /**
+   * The Avatar's three forms by the player's best combat skill, each in its three strengths by the gold ore carried:
+   * blue and level 0 under six (it cannot be harmed), level 125 from six, level 75 from fifteen (Wiki).
+   */
+  const AVATAR_FORMS = {
+    melee: [ARZINIAN_AVATAR_OF_MAGIC, ARZINIAN_AVATAR_OF_MAGIC_2, ARZINIAN_AVATAR_OF_MAGIC_3],
+    ranged: [ARZINIAN_AVATAR_OF_STRENGTH, ARZINIAN_AVATAR_OF_STRENGTH_2, ARZINIAN_AVATAR_OF_STRENGTH_3],
+    magic: [ARZINIAN_AVATAR_OF_RANGING, ARZINIAN_AVATAR_OF_RANGING_2, ARZINIAN_AVATAR_OF_RANGING_3],
+  };
+
+  /** 0 (blue), 1 (level 125) or 2 (level 75), by the gold ore the player carries now. */
+  function avatarStrength(player) {
+    const ore = goldOre(player);
+    return ore >= AVATAR_WEAKENED_GOLD_ORE ? 2 : ore >= AVATAR_MIN_GOLD_ORE ? 1 : 0;
+  }
+
   /** The Avatar, by the player's best combat skill and the gold they carry, at 2375,4951 facing them (tick 3574). */
   function spawnAvatar(player) {
     if (stageOf(player) !== STAGE_MINE || avatarKilled(player)) return;
     const existing = activeAvatars.get(player);
     if (existing && existing.isRegistered?.() !== false) return;
-    const form = highestCombatStat(player);
-    const level75 = goldOre(player) >= 15;
-    let id;
-    if (form === "melee") id = level75 ? ARZINIAN_AVATAR_OF_MAGIC_3 : ARZINIAN_AVATAR_OF_MAGIC_2;
-    else if (form === "ranged") id = level75 ? ARZINIAN_AVATAR_OF_STRENGTH_3 : ARZINIAN_AVATAR_OF_STRENGTH_2;
-    else id = level75 ? ARZINIAN_AVATAR_OF_RANGING_3 : ARZINIAN_AVATAR_OF_RANGING_2;
+    const id = AVATAR_FORMS[highestCombatStat(player)][avatarStrength(player)];
     const [x, y] = DATA.avatar.spawn;
     const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true });
     if (!npc) return;
@@ -1303,12 +1348,65 @@ module.exports = function registerBetweenARockQuest(api) {
     api.removeNpc(npc);
   }
 
+  /**
+   * Whether this Avatar cannot be harmed: its player carries under six gold ore, or it is still in its blue form until
+   * the next tick's change (Wiki). So a blue Avatar is never killed.
+   */
+  function avatarUnharmable(npc) {
+    const owner = npc.getOwner?.();
+    if (!owner || activeAvatars.get(owner) !== npc) return false;
+    return goldOre(owner) < AVATAR_MIN_GOLD_ORE || Object.values(AVATAR_FORMS).some(([blue]) => blue === npc.getId());
+  }
+
+  /** onNpcHitModify: a hit on an unharmable Avatar never takes its last hitpoint, the refill follows. */
+  function avatarHit({ npc, hit }) {
+    if (!ARZINIAN_AVATAR_NPC_IDS.has(npc.getId()) || !avatarUnharmable(npc)) return;
+    // Each splat is cut to what is left, so a multi-splat hit can't add up past the Avatar's hitpoints
+    // (setTotalDamage would set every splat to the cap, turning misses into hits).
+    let left = npc.getHitpoints() - 1;
+    for (const splat of hit.getHits()) {
+      splat.setDamage(Math.max(0, Math.min(splat.getDamage(), left)));
+      left -= splat.getDamage();
+    }
+    hit.updateTotalDamage();
+  }
+
+  /**
+   * combat:damage-apply: each splat is capped again as it lands, where the Avatar's real hitpoints are known. Hits
+   * resolved in one tick are all queued before any lands, and direct damage (a thrall, recoil, poison) never passes
+   * avatarHit, so only this cap keeps their sum from killing an unharmable Avatar.
+   */
+  function avatarDamage({ target, hit }) {
+    if (!target?.isNpc?.() || !ARZINIAN_AVATAR_NPC_IDS.has(target.getId()) || !avatarUnharmable(target)) return;
+    hit.capTo(target.getHitpoints() - 1);
+  }
+
+  /**
+   * Each tick of the fight: the Avatar takes the strength the gold carried now gives it ("fewer than six ores at any
+   * time", Wiki), keeping its share of hitpoints (ours), and while blue it has them all back at once.
+   */
+  function updateAvatar(player) {
+    const npc = activeAvatars.get(player);
+    if (!npc || npc.getHitpoints() <= 0) return;
+    const forms = Object.values(AVATAR_FORMS).find((ids) => ids.includes(npc.getId()));
+    const wanted = forms[avatarStrength(player)];
+    if (wanted !== npc.getId()) {
+      const share = npc.getHitpoints() / npc.getMaxHitpoints();
+      npc.setNpcTransformationId(wanted);
+      npc.setHitpoints(Math.max(1, Math.round(share * npc.getMaxHitpoints())));
+    }
+    if (avatarUnharmable(npc) && npc.getHitpoints() < npc.getMaxHitpoints()) npc.setHitpoints(npc.getMaxHitpoints());
+  }
+
   // ==========================================================================
   // Dondakan's mine (the helmet's time; Mine.BetweenARock)
   // ==========================================================================
 
   function createArzinianMineArea() {
     class DondakanMineArea extends Area {
+      /** The helmet's time runs down every tick. */
+      runsEveryTurnForBots() { return true; }
+
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
@@ -1330,7 +1428,15 @@ module.exports = function registerBetweenARockQuest(api) {
           return;
         }
         Mine.tickTimer(player);
+        // Wiki (Arzinian Avatar): its strength follows the gold ore carried, at any time.
+        updateAvatar(player);
       }
+
+      /**
+       * In Between unlocks on a visit after the quest (its cache hint; Wiki). Live's later visits are to a second copy
+       * of the mine, 192 tiles east, which the Wiki maps for the track; ours are to the quest's own.
+       */
+      getMusicTrack(player) { return quest.isComplete(player) ? IN_BETWEEN : null; }
 
       /** However a visit ends (a teleport, a death), its time and Avatar end with it. */
       postLeave(mobile, logout) {
@@ -1478,6 +1584,13 @@ module.exports = function registerBetweenARockQuest(api) {
     varbitValue: nativeProgress,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollTitle: "You have been Between a Rock!",
+    scrollItemId: GOLD_HELMET_ITEM,
+    rewardText: ["2 Quest Points", "5,000 Defence XP", "5,000 Mining XP", "5,000 Smithing XP", "A Rune Pickaxe"],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.DEFENCE.getIndex(), amount: 5000, label: "Defence" },
@@ -1529,6 +1642,8 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("mining:success", handleMiningSuccess);
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcHitModify(avatarHit);
+  api.onCustomEvent("combat:damage-apply", avatarDamage);
   api.onCustomEvent("npc-drops:context", handleDropContext);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

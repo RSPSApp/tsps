@@ -47,11 +47,12 @@ function onHumidified(event) {
   api.emitCustomEvent("diary:task", { player, diary: "desert", task: HUMIDIFY_TASK });
 }
 
-function onCombatHitResolved(event) {
-  const { attacker, target, hit } = event;
-  if (!attacker?.isPlayer?.() || !target) return;
-  if (hit?.getSpell?.()?.spellId?.() !== core.CombatSpells.ICE_BARRAGE.spellId()) return;
-  if (hit.isAccurate?.() !== true) return;
+/** As the spell is cast, its accuracy just rolled, not when it lands (rsprox 227/1857 tick 31700). A splash doesn't count (Wiki). */
+function onCombatHitDamage(event) {
+  const { attacker, target, combatType } = event;
+  if (!attacker?.isPlayer?.() || !target || combatType !== core.CombatType.MAGIC || event.accurate !== true) return;
+  // The hit gets its spell only after it is rolled (MagicCombatMethod.hits), so ask the caster's combat, as that does.
+  if (attacker.getCombat().getSelectedSpell()?.spellId?.() !== core.CombatSpells.ICE_BARRAGE.spellId()) return;
   const at = attacker.getLocation();
   const foe = target.getLocation();
   if (!inDesert(at) || !inDesert(foe)) return;
@@ -64,7 +65,7 @@ module.exports = {
     core = pluginApi.core;
     api.onCustomEvent("magic:water-containers", onWaterContainers);
     api.onCustomEvent("magic:humidified", onHumidified);
-    api.onCombatHitResolved(onCombatHitResolved);
+    api.onCombatHitDamage(onCombatHitDamage);
   },
-  _test: { inDesert, onWaterContainers, onHumidified, onCombatHitResolved, HUMIDIFY_TASK, ICE_BARRAGE_TASK },
+  _test: { inDesert, onWaterContainers, onHumidified, onCombatHitDamage, HUMIDIFY_TASK, ICE_BARRAGE_TASK },
 };

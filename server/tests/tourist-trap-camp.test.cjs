@@ -8,6 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 let I;
 let E;
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // keeps the shared save file out of it
   await h.setup([[3274, 3028], [3290, 3034], [3265, 3039], [3279, 9427], [3290, 9435]]);
   h.key = "the_tourist_trap";
   I = h.core.ItemIdentifiers;
@@ -38,22 +39,24 @@ async function click(f, id, [x, y], clickType = 1, ticks = 6) {
 /** Math.random answers `value` for the rest of the test. */
 const roll = (t, value) => t.mock.method(Math, "random", () => value);
 
+/** From the last line a guard says to the cell: the search, the roughing up, his lesson (rsprox.com c4d5249a, ticks 14984-14992). */
+const ARREST = 8;
 const CELL = [3285, 3034, 0];
 const PRISON = [3290, 9435, 0];
 
 for (const [id, y] of [[2674, 3028], [2673, 3029]]) {
   test(`gate ${id}: shut without the metal key, and one step through with it`, async (t) => {
-    const f = actor(t, { at: [3272, y, 0], stage: 2 });
+    const f = actor(t, { at: [3272, y, 0], stage: 4 });
     await click(f, id, [3273, y]);
     assert.deepEqual(where(f), [3273, y, 0]);
     assert.ok(heard(f).includes("This gate needs a key in order to be opened."));
-    assert.equal(h.stage(f), 2);
+    assert.equal(h.stage(f), 4);
 
     f.player.getInventory().adds(I.METAL_KEY, 1);
     await click(f, id, [3273, y]);
     assert.deepEqual(where(f), [3274, y, 0]);
     assert.ok(heard(f).includes("The guards search you thoroughly as you go through the gates."));
-    assert.equal(h.stage(f), 4);
+    assert.equal(h.stage(f), 5);
 
     await click(f, id, [3273, y]);
     assert.deepEqual(where(f), [3273, y, 0], "leaving needs no key");
@@ -87,7 +90,7 @@ test("a weapon in the camp: three lines, then the cell", async (t) => {
   wear(f, E.WEAPON_SLOT, I.BRONZE_DAGGER);
   h.ticks(f, 3);
   assert.equal(heard(f).at(-1), "Guard: Hey - you with the weapon!");
-  h.ticks(f, 12);
+  h.ticks(f, 12 + ARREST);
   const lines = heard(f);
   assert.ok(lines.includes("Guard: You're not allowed in here!"));
   assert.ok(lines.some((line) => /^Guard: Quick men, get (him|her|them)!!$/.test(line)));
@@ -104,7 +107,7 @@ test("the search can turn up both keys", async (t) => {
   const f = actor(t, { at: [3276, 3022, 0], stage: 4, items: [1839, 1840] });
   h.spawn(f, 4667, [3277, 3022, 0]).getMovementCoordinator().setRadius(0);
   wear(f, E.HEAD_SLOT, I.BRONZE_FULL_HELM);
-  h.ticks(f, 16);
+  h.ticks(f, 16 + ARREST);
   const lines = heard(f);
   assert.ok(lines.includes("Guard: Hey - you with the armour!"));
   assert.ok(lines.includes("The guards find the main gate key and remove it!"));
@@ -161,7 +164,7 @@ test("slave clothes: needed in the mine and at its doors, and caught being taken
   h.ticks(f, 15);
   assert.deepEqual(heard(f), [], "dressed as a slave");
   f.player.getEquipment().setItem(E.BODY_SLOT, new h.core.Item(-1, 0));
-  h.ticks(f, 14);
+  h.ticks(f, 14 + ARREST);
   for (const line of ["Hey, they're interesting clothes!", "You're no slave.", "What are you doing in here?"]) {
     assert.ok(heard(f).includes(`Guard: ${line}`), line);
   }
@@ -172,7 +175,7 @@ test("leaving the camp dressed as a slave: stopped, unless the player clicks aga
   roll(t, 0.9);
   const caught = actor(t, { at: [3274, 3028, 0], stage: 9 });
   robes(caught);
-  await click(caught, 2674, [3273, 3028], 1, 8);
+  await click(caught, 2674, [3273, 3028], 1, 8 + ARREST);
   assert.deepEqual(where(caught), CELL);
 
   const away = actor(t, { at: [3274, 3029, 0], stage: 9 });
@@ -320,9 +323,11 @@ test("the winch guard's insult ends in the cell", (t) => {
   const event = { player: f.player, npcId: 4667, kind: undefined, pages: [{ page: "The Tourist Trap" }], text: "(Continues with getting jailed dialogue.)", handled: false };
   h.PM.emitCustomEvent("npc-dialogue:action", event);
   assert.equal(event.end, true);
+  h.ticks(f, ARREST);
   assert.deepEqual(where(f), CELL);
 
   const done = actor(t, { at: [3276, 3022, 0], stage: COMPLETE });
   h.PM.emitCustomEvent("npc-dialogue:action", { ...event, player: done.player, handled: false, end: false });
+  h.ticks(done, ARREST);
   assert.deepEqual(where(done), [3276, 3022, 0], "not after the quest");
 });

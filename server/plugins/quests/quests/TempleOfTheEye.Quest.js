@@ -101,6 +101,7 @@
  *   completion, and on the next login of a completed save; the tutorial's buckets,
  *   tea and cells are consumed by their steps.
  */
+const { died, onTheWay } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerTempleOfTheEyeQuest(api) {
@@ -119,7 +120,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     TemplatedInstanceArea,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { createQuestScenes, standsIn, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, {});
   const CAPTURE_TEMPLATES = require("../data/temple-of-the-eye-templates.json").scenes;
   const ARRIVAL_VARIANT = "enter-the-gate-temple-of-the-eye-cutscene";
@@ -592,6 +594,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const SOUND_CELL_STRENGTHEN = 5441;
   const SOUND_SCRAPE = 942;
   const SOUND_CARVE = 2586;
+  const SOUND_INVENTORY_FULL = 2277;
+  const MAX_STACK = 2147483647;
   const SOUND_GUARDIAN_LIVES = 956;
   const SOUND_FRAGMENT = 3600;
   const SOUND_CRAFT = 2710;
@@ -768,11 +772,15 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       if (actor === this.owner && arrival?.area === this) validArrival(actor, arrival);
     }
     postLeave(actor, logout) {
-      if (actor === this.owner && arrivals.get(actor)?.area === this) {
+      const arriving = actor === this.owner && arrivals.get(actor)?.area === this;
+      if (arriving) {
         finishArrival(actor);
         for (const member of ARRIVAL_CAST) setSpawn(actor, member.key, null, false);
       }
       super.postLeave(actor, logout);
+      // The quest's own moves take the scene's kind off first.
+      const kind = actor === this.owner && !logout ? currentSceneKind(actor) : null;
+      if ((arriving || kind === "incantation") && kind && sceneAreas.get(actor)?.[kind] === this) movedOut(actor);
     }
     getName() { return this.sceneName; }
     getMusicTrack() { return this.musicTrack ?? null; }
@@ -841,13 +849,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   }
 
   /**
-   * A cutscene ends from its own last lines: Escape or a world click that dropped the chat would
-   * leave the player in it, locked, tinted and with the side tabs closed.
+   * A cutscene ends from its own last lines: a click that dropped the chat would leave the player in it, locked,
+   * tinted and with the side tabs closed. Only while its chat is up: with none, there is nothing for a click to end.
    */
-  function protectScene(event) {
-    // Only while the scene's chat is up: with none, there is nothing for a close to end.
-    if (cinematicTabs.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
-  }
+  const inSceneTalk = (player) => cinematicTabs.has(player) && player.getDialogueManager().isActive();
 
   /** Live's cut: fade to black, the change two ticks later, then the fade back in. */
   function transition(player, change, then) {
@@ -869,8 +874,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     clearTutorialLocs(player);
     const oldKind = currentSceneKind(player);
     const old = sceneAreas.get(player)?.[oldKind];
-    if (old && !old.isDestroyed() && player.getPrivateArea?.() === old) old.leave(player, false);
     sceneKinds.delete(player);
+    if (old && !old.isDestroyed() && player.getPrivateArea?.() === old) old.leave(player, false);
     const area = ensureSceneArea(player, kind);
     area.musicTrack = SCENE_MUSIC[kind];
     area.enter(player);
@@ -884,8 +889,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     clearSpawns(player);
     clearTutorialLocs(player);
     const area = sceneAreas.get(player)?.[kind];
-    if (area && !area.isDestroyed() && player.getPrivateArea?.() === area) area.leave(player, false);
     sceneKinds.delete(player);
+    if (area && !area.isDestroyed() && player.getPrivateArea?.() === area) area.leave(player, false);
   }
 
   function destroyScenes(player) {
@@ -2167,7 +2172,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
           player.getDialogueManager().reset?.();
           player.getPacketSender().sendInterfaceRemoval();
         });
-        teleportToTower(player);
+        if (maySetOff(player, placeOf(event))) teleportToTower(player);
       }
       return;
     }
@@ -2188,6 +2193,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function castTeleport(player, caster, line, area, bit, varbit) {
     if (teleporting.has(player) || (teleports(player) & bit) !== 0) return;
     teleporting.add(player);
+    const onWay = onTheWay(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     const sound = (id) => player.getPacketSender().sendSound(id, 1, 0);
     Scenes.later(player, 1, () => {
@@ -2204,6 +2210,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     Scenes.later(player, 6, () => {
       teleporting.delete(player);
       player.getMovementQueue().setBlockMovement(false);
+      if (!onWay()) return;
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       player.setAttribute(TELEPORT_ATTRIBUTE, teleports(player) | bit);
       player.getPacketSender().sendVarbit(varbit, 1);
@@ -2307,6 +2314,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "YdNgEz": // the Mage of Zamorak's one-time teleport
         if (!stageBetween(player, STAGE_TEA_DRUNK, STAGE_DARK_MAGE)) return;
         if (!has(player, EYE_AMULET_ITEM_ID) || !has(player, BUCKET_OF_WATER_ITEM_ID)) return;
+        if (!talkMaySetOff(event)) return;
         offerAbyssTeleport(player);
         teleportToAbyssCentre(player);
         event.handled = true;
@@ -2315,6 +2323,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "5mu1Ni":
       case "ZOWKkY": // Persten teleports the player to the Wizards' Tower entrance
         if (stageOf(player) !== STAGE_TOWER || !has(player, ABYSSAL_INCANTATION_ITEM_ID)) return;
+        if (!talkMaySetOff(event)) return;
         teleportToTower(player);
         event.handled = true;
         event.end = true;
@@ -2533,6 +2542,37 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function leaveIncantation(player) {
     leaveScene(player);
     player.moveTo(new Location(INCANTATION_PLAYER_TILE.x, INCANTATION_PLAYER_TILE.y, INCANTATION_PLAYER_TILE.z));
+  }
+
+  /**
+   * A death in a cutscene drops the chat, and its last lines, which let the player go, never come: it lets go now. The
+   * incantation goes with its copy and its timers, to be watched again. Ours: no recording shows it.
+   */
+  function diedInScene({ player }) {
+    if (!player || !cinematicTabs.has(player)) return;
+    if (incantationPlaying.delete(player) || currentSceneKind(player) === "incantation") {
+      Scenes.cancel(player);
+      // A first death has them in Death's Office by now.
+      if (currentSceneKind(player) === "incantation" && standsIn(sceneAreasFor(player).incantation, player)) leaveIncantation(player);
+      else if (currentSceneKind(player) === "incantation") leaveScene(player);
+      syncSpawns(player);
+      Scenes.closeFade?.(player);
+    }
+    endScene(player);
+  }
+
+  /** Moved out of the incantation's copy or the arrival's: as above, a tick later, when a scene the player went to holds them itself. */
+  function movedOut(player) {
+    sceneKinds.delete(player);
+    incantationPlaying.delete(player);
+    Scenes.cancel(player);
+    clearSpawns(player);
+    Scenes.later(player, 1, () => {
+      syncSpawns(player);
+      Scenes.closeFade?.(player);
+      if (player.getPrivateArea()) cinematicTabs.delete(player);
+      else endScene(player);
+    });
   }
 
   /** "The five of you enter the portal.": fade out, and the temple arrival two ticks later. */
@@ -3510,7 +3550,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     let ticks = 0;
     const tick = () => {
       if (action.stopped || !player.isRegistered()) return;
-      if (!player.getLocation().equals(origin) || step(++ticks) === false) {
+      if (died(player) || !player.getLocation().equals(origin) || step(++ticks) === false) {
         stopTutorialAction(player);
         return;
       }
@@ -3702,6 +3742,19 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return miningOpen(player, progress) || (progress === TUTORIAL_ESSENCE && has(player, GUARDIAN_FRAGMENTS_ITEM_ID));
   }
 
+  /**
+   * The minigame's workbench stops so on a full inventory (rsprox 566 and 1840, rev 227, Leagues V). The last fragment leaves
+   * its own slot to the essence (566 t1259-1261).
+   */
+  function tooFullForEssence(player) {
+    if (freeSlots(player) > 0 || player.getInventory().getAmount(GUARDIAN_FRAGMENTS_ITEM_ID) === 1) return false;
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, "Your inventory is too full to hold any more essence.")));
+    player.getPacketSender().sendSound(SOUND_INVENTORY_FULL, 1, 0);
+    return true;
+  }
+
   /** Capture 1693: a fragment a tick, with the chisel animation, sound and Crafting XP. */
   function workAtBench(event) {
     const { player } = event;
@@ -3711,6 +3764,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       player.sendMessage("You'll need at least one guardian fragment to craft guardian essence.");
       return true;
     }
+    if (tooFullForEssence(player)) return true;
     startTutorialAction(player, () => {
       if (!has(player, GUARDIAN_FRAGMENTS_ITEM_ID)) {
         player.sendMessage("You have no more guardian fragments to combine.");
@@ -3718,6 +3772,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         else tutorialHint(player);
         return false;
       }
+      if (tooFullForEssence(player)) return false;
       take(player, GUARDIAN_FRAGMENTS_ITEM_ID);
       give(player, GUARDIAN_ESSENCE_ITEM_ID);
       player.performAnimation(new Animation(SEQ_CHISEL_ESSENCE));
@@ -3799,6 +3854,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     sender.sendSound(SOUND_PORTAL, 1, 0);
     Scenes.later(player, 2, () => {
       if (!player.isRegistered()) return;
+      if (died(player)) return sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
       spam(player, message);
       // The altars are real map; the tutorial's copy is re-entered on the way back.
       const source = TUTORIAL_SCENE_SOURCE;
@@ -3903,7 +3959,11 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return true;
   }
 
-  /** Every guardian essence becomes runes and a guardian stone at once; one cell charges. */
+  /**
+   * Every guardian essence becomes runes and a guardian stone at once; one cell charges. With Rune-picking on, the runes go
+   * into a pouch that holds them and has room (Wiki: Rune pouch). Ours: without room for all of it nothing is made or
+   * spent. The minigame's altars refuse so too, though only for the runes and the stones.
+   */
   function craftGuardianEssence(event) {
     const { player, objectId } = event;
     const kind = objectId === ALTAR_MIND_OBJECT_ID ? "mind" : objectId === ALTAR_WATER_OBJECT_ID ? "water" : null;
@@ -3915,17 +3975,35 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (!allowed) return false;
     const inventory = player.getInventory();
     const essence = inventory.getAmount(GUARDIAN_ESSENCE_ITEM_ID);
+    const uncharged = inventory.getAmount(UNCHARGED_CELL_ITEM_ID);
+    const rune = kind === "mind" ? MIND_RUNE_ITEM_ID : WATER_RUNE_ITEM_ID;
+    const stone = kind === "mind" ? CATALYTIC_GUARDIAN_STONE_ITEM_ID : ELEMENTAL_GUARDIAN_STONE_ITEM_ID;
+    const cell = kind === "mind" ? WEAK_CELL_ITEM_ID : MEDIUM_CELL_ITEM_ID;
+    const findsTalisman = kind === "water" && progress === TUTORIAL_POWERED_ONE;
     const request = { player, objectId, rune: null };
     api.emitCustomEvent("runecrafting:altar-rune", request);
+    const runes = essence * (request.rune?.amount ?? 1);
+    // Each essence leaves a slot. A charged cell doesn't stack: it takes the last uncharged cell's slot, or one more.
+    const slots = freeSlots(player) + essence - (uncharged > 1 ? 1 : 0);
+    const roomFor = (stacks) => stacks.every(([itemId, amount]) => inventory.getAmount(itemId) <= MAX_STACK - amount)
+      && stacks.filter(([itemId]) => !has(player, itemId)).length <= slots;
+    const others = [[stone, essence], ...(findsTalisman ? [[PORTAL_TALISMAN_WATER_ITEM_ID, 1]] : [])];
+    const pouch = { player, itemId: rune, amount: runes, stored: 0, runePicking: true };
+    if (roomFor(others)) api.emitCustomEvent("rune-pouch:gather", pouch);
+    if (!pouch.stored && !roomFor([[rune, runes], ...others])) {
+      inventory.full();
+      event.handled = true;
+      return true;
+    }
     takeAll(player, GUARDIAN_ESSENCE_ITEM_ID);
-    give(player, kind === "mind" ? MIND_RUNE_ITEM_ID : WATER_RUNE_ITEM_ID, essence * (request.rune?.amount ?? 1));
-    give(player, kind === "mind" ? CATALYTIC_GUARDIAN_STONE_ITEM_ID : ELEMENTAL_GUARDIAN_STONE_ITEM_ID, essence);
-    if (has(player, UNCHARGED_CELL_ITEM_ID)) {
-      take(player, UNCHARGED_CELL_ITEM_ID);
-      give(player, kind === "mind" ? WEAK_CELL_ITEM_ID : MEDIUM_CELL_ITEM_ID);
+    if (uncharged > 0) take(player, UNCHARGED_CELL_ITEM_ID);
+    if (!pouch.stored) give(player, rune, runes);
+    give(player, stone, essence);
+    if (uncharged > 0) {
+      give(player, cell);
       player.sendMessage(`Your cell absorbs a ${kind === "mind" ? "small" : "moderate"} amount of excess energy.`);
     }
-    if (kind === "water" && progress === TUTORIAL_POWERED_ONE) {
+    if (findsTalisman) {
       give(player, PORTAL_TALISMAN_WATER_ITEM_ID);
       player.sendMessage("You discover a strange talisman during the runecrafting process!");
     }
@@ -4346,7 +4424,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     cinematicTabs.delete(player);
     incantationPlaying.delete(player);
     // The incantation's copy has a real tile to come back to.
-    if (currentSceneKind(player) === "incantation") leaveIncantation(player);
+    if (currentSceneKind(player) === "incantation" && standsIn(sceneAreasFor(player).incantation, player)) leaveIncantation(player);
     Scenes.cancel(player);
     assemblingGuardian.delete(player);
     stopTutorialAction(player);
@@ -4547,6 +4625,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     varbitId: VARBIT_TOTE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.RUNECRAFTING.getIndex(), amount: 5000, label: "Runecraft" }],
     // The scroll, its model and jingle as captured.
@@ -4574,8 +4654,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", titleStartMenu);
-  api.onCustomEvent("interface:close", protectScene);
-  api.onCustomEvent("player:world-input", protectScene);
+  holdSceneClicks(api, inSceneTalk);
+  api.onCustomEvent("player:died", diedInScene);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

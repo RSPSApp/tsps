@@ -60,6 +60,9 @@ function createArea() {
   const { Area, Boundary } = Shared.core();
   const lab = Shared.LAB;
   class MixologyLab extends Area {
+    /** A station works on the potion every tick. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       if (mobile.isPlayer()) processPlayer(mobile.getAsPlayer());
     }

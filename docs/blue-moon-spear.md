@@ -9,6 +9,12 @@ No live capture of the special attack is indexed, so the numbers below are Wiki 
 - Each tick of binding removed adds 1.5% accuracy and 1.5% damage. The damage bonus stops at 112.5%
   (75 ticks); the accuracy bonus has no cap.
 - An unbound target gets neither bonus, and a swing that finds nothing to remove clears nothing.
+- Yama counts as bound for good in his final phase: the special is a certain hit with the whole 112.5%. His
+  fight answers `combat:bound-for-good` (`Fight.Yama.js`). The special also frees him from the centre, hit or miss, and he
+  chases the player (Wiki: Yama/Strategies; `docs/yama.md`, Phase 3); he still counts as bound for the next one. Verzik
+  needs nothing: since 3 December 2025 the special only frees NPCs that are really frozen or bound, which her hold in
+  phase 2 is not. Test: `server/tests/blue-moon-spear-yama.test.cjs`.
+- Without the armour the special says so and switches off, at no cost. The line is ours.
 
 Implementation: `server/plugins/combat/specials/BlueMoonSpear.SpecialAttack.js` reads the target's
 freeze timer when the swing starts, clears it, and feeds the ticks it held into the special's
@@ -33,6 +39,3 @@ to queue one instant ordinary melee hit, whether or not the spell bound. Details
   player's current melee fighting style), not verified in play; no attack animation or graphic is sent; whether a zero-delay hit lands on the cast's
   tick is not verified. Not captured in game; Wiki-only.
 Test: `server/tests/frostweaver-set-effect.test.cjs`.
-
-Not implemented: the Yama / Verzik "indefinitely bound" handling, and a message for using the special
-without the armour.

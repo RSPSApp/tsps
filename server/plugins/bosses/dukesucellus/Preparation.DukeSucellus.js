@@ -365,9 +365,12 @@ function feed(event) {
     return false;
   if (event.itemId != null && ![Common.data.items.poison, Common.data.items.arderPowder, Common.data.items.muscaPowder].includes(event.itemId))
     return false;
+  const awake = session.fight.active || session.fight.over;
+  if (awake && event.itemId != null)
+    return false;
   event.handled = true;
   Common.core.TaskManager.cancelTasks(event.player.getIndex());
-  if (session.fight.active || session.fight.over)
+  if (awake)
     return true;
   const inventory = event.player.getInventory(), { items } = Common.data;
   const powder = inventory.getItems().find(held => held && held.getAmount() > 0 && [items.arderPowder, items.muscaPowder].includes(held.getId()))?.getId();
@@ -384,7 +387,7 @@ function feed(event) {
     return true;
   inventory.deleteNumber(item, 1);
   animate(event.player, 'human_pickuptable_walkmerge');
-  sound(event.player, 7249, 30);
+  Common.fed(event.player, session.boss);
   const damage = result.meter - session.meter;
   session.meter = result.meter;
   const splat = new Common.core.HitDamage(damage, Common.core.HitMask.GREEN).setSplatTypes(Common.data.meters.poisonSplat, Common.data.meters.poisonSplat);

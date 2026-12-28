@@ -1,6 +1,6 @@
 // TODO: ported from xrsps-typescript; untested.
 module.exports = function registerMorrigansJavelinSpecialAttack(api) {
-  const { Animation, CombatSpecial, Equipment, Flag, HitDamage, HitMask, Item, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, Task, TaskManager, WeaponInterfaceManager } = api.core;
+  const { Animation, CombatSpecial, HitDamage, HitMask, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, Task, TaskManager } = api.core;
 
   const DRAIN = 50;
   const ACCURACY_MULTIPLIER = 1.5;
@@ -9,6 +9,9 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
   const BLEED_INTERVAL_TICKS = 1;
   const ANIMATION = new Animation(11467); // WEAPON_MORRIGANS_JAVELIN_SPECIAL01
   const BLEED_TASK_KEY_ATTRIBUTE = "combat:bleed:task-key";
+  // Wiki (Morrigan's javelin): the target's chatbox, with the first damage and with each later one.
+  const BLEED_STARTS = "You start to bleed as a result of the javelin strike.";
+  const BLEED_CONTINUES = "You continue to bleed as a result of the javelin strike.";
   const JAVELIN_ITEM_IDS = [
     ItemIdentifiers.MORRIGANS_JAVELIN,
     ItemIdentifiers.MORRIGANS_JAVELIN_2,
@@ -37,6 +40,7 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
     player.setAttribute?.(BLEED_TASK_KEY_ATTRIBUTE, bleedTaskKey);
 
     const clear = () => player.setAttribute?.(BLEED_TASK_KEY_ATTRIBUTE, null);
+    let line = BLEED_STARTS;
 
     TaskManager.submit(new (class extends Task {
       constructor() {
@@ -51,7 +55,9 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
         }
         const damageToDeal = Math.min(BLEED_CHUNK, remainingDamage);
         remainingDamage -= damageToDeal;
-        target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damageToDeal, HitMask.RED).setSource(attacker)]);
+        target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damageToDeal, HitMask.RED).markStatusDamage().setSource(attacker)]);
+        player.sendMessage(line);
+        line = BLEED_CONTINUES;
         if (remainingDamage <= 0) {
           clear();
           this.stop();
@@ -78,7 +84,7 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
       // Phantom Strike throws Morrigan's own javelin (SpotanimID.MORRIGANS_JAVELIN_TRAVEL 1620);
       // 1622 is Araxxor's magic projectile.
       Projectile.createProjectile(character, target, 1620, 30, 60, 40, 36).sendProjectile();
-      MorrigansJavelinCombatMethod.decrementThrownWeapon(player, 1);
+      this.payWhenRolled(character, target, 1, RangedCombatMethod.landingDelays(character, target)[0]);
     }
 
     handleAfterHitEffects(hit) {
@@ -86,20 +92,6 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
         return;
       }
       applyBleed(hit.getAttacker(), hit.getTarget(), hit.getTotalDamage());
-    }
-
-    static decrementThrownWeapon(player, amount) {
-      const item = player.getEquipment().get(Equipment.WEAPON_SLOT);
-      item.decrementAmountBy(amount);
-
-      if (item.getAmount() <= 0) {
-        player.sendMessage("You have run out of ammunition!");
-        player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(-1));
-        WeaponInterfaceManager.assign(player);
-        player.getUpdateFlag().flag(Flag.APPEARANCE);
-      }
-
-      player.getEquipment().refreshItems();
     }
   }
 

@@ -92,6 +92,8 @@ The other answers, also captured, are game messages two ticks after the player a
 - Empty, or a pot on the bin: "The grinder is already empty." / "You need to wind the handle to
   grind the big bones." / a full bin fills the pot and carries on.
 - Winding an empty grinder only turns the handle.
+- Marinated jogre bones on the loader: "These bones could break the bone grinder. Perhaps I should find some different
+  bones." (Wiki, Marinated j' bones), and they stay in the pack. Two ticks after arrival like the other answers: ours.
 
 What's in the grinder is saved (`ectofuntus:grinder-status`, `ectofuntus:grinder-bone`) and sent in
 `ahoy_grinder_status` (varbit 210) on login. Not captured: bones on the loader while the hopper is

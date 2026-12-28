@@ -26,6 +26,7 @@ module.exports = function createCommon(api, state) {
   /** What each spawned multinpc shows: its `_vis`/`_normal` variants (the transcript's speaker ids). */
   const VULCANA_IDS = new Set([NPC.VULCANA, npc("vulcana_lovakengj_vis")]); // 11145, 11035
   const UNKAR_IDS = new Set([NPC.UNKAR, npc("councillor_unkar_vis")]); // 11146, 11036
+  const JORRA_IDS = new Set([NPC.JORRA, npc("lovakengj_assistant_vis")]); // 11147, 11037
   /** Undor: 8626 shows wint_master_smith_normal (8544) until the quest is done, then _dinh (8545). */
   const UNDOR_IDS = new Set([NPC.UNDOR, npc("wint_master_smith_normal"), npc("wint_master_smith_dinh")]);
   /** The head live sends for each speaker on the quest's pages. */
@@ -185,6 +186,15 @@ module.exports = function createCommon(api, state) {
     return false;
   }
 
+  const MAINMODAL_OPEN_SCRIPT = 2524; // toplevel_mainmodal_open
+  /** Opens a main interface as live does here: the chatbox closed, toplevel_mainmodal_open, then the interface. */
+  function openModal(player, group) {
+    const sender = player.getPacketSender();
+    sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [-1, -1]);
+    sender.sendInterface(group);
+  }
+
   function questComplete(player, key) {
     const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
@@ -199,8 +209,8 @@ module.exports = function createCommon(api, state) {
   const gallons = (n) => `${n} gallon${n === 1 ? "" : "s"}`;
 
   return {
-    PAGE, NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, LOC, SEQ, SOUND,
-    loc, held, owns, freeSlots, sound, animate, hurt, poison, later, box, heldBox, menu, confirm, room, questComplete, variant, gallons,
+    PAGE, NPC, VULCANA_IDS, UNKAR_IDS, JORRA_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, LOC, SEQ, SOUND,
+    loc, held, owns, freeSlots, sound, animate, hurt, poison, later, box, heldBox, menu, confirm, room, openModal, questComplete, variant, gallons,
   };
 };
 

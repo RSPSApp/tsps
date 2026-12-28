@@ -5,9 +5,11 @@
  *   it 4, on the tick the door opens (rsprox local 1002135 t27386).
  * - The display case (34588) shows by the stage: Inspect (33487) to 7, Search (33488) at 8, Search
  *   again (33489) at 9, nothing (33490) from 10. Inspect sets `lovaquest_foundhammer` and shows the
- *   sealed case beside the hammer (t27393); Search at 8 takes it (t29449, sound pick) and the
- *   stage is 9. The search at 9 is for a hammer that was lost (the Wiki, Dinh's hammer: "You can
- *   reobtain it from the display case"); ours plays the same line.
+ *   sealed case beside the hammer (t27393). Its continue opens the panel beneath the case, interface
+ *   623 (rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 t682), whose own script (2736) shows a lock per
+ *   machine by the four machines' varbits. Search at 8 takes it (t29449, sound pick) and the stage is
+ *   9. The search at 9 is for a hammer that was lost (the Wiki, Dinh's hammer: "You can reobtain it
+ *   from the display case"); ours plays the same line.
  * - The south-west crate (33565) holds the optional Ancient letter (22775), and Read shows it on the
  *   handwritten scroll (222; ReadingBooks' reading-scrolls.json entry). The Wiki gives the crate (The Forsaken Tower, Ancient letter) and the
  *   text (Transcript:Ancient letter); its picture of the read letter is this scroll. No recording
@@ -20,6 +22,7 @@ module.exports = function attachForsakenTowerGround(api, ft) {
   const { LOC, ITEM, SOUND } = common;
 
   const ENTRANCE = Object.freeze({ x: 1382, y: 3817, z: 0 });
+  const LOCKS_INTERFACE = 623; // lovaquest_locks
   const SEALED = "The display case is sealed. It contains an old ornate hammer made of some strange metal. There's a strange panel beneath the display case with some symbols on it.";
   const TAKE_HAMMER = "The display case contains an old ornate hammer made of some strange metal. You take it.";
 
@@ -47,7 +50,7 @@ module.exports = function attachForsakenTowerGround(api, ft) {
     const { player } = event;
     if (stage(player) < STAGE.IN_TOWER) return false;
     state.set(player, VARBIT.FOUND_HAMMER, 1);
-    common.box(player, SEALED, { item: ITEM.HAMMER });
+    common.box(player, SEALED, { item: ITEM.HAMMER, then: () => common.openModal(player, LOCKS_INTERFACE) });
     return true;
   }
 

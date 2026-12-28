@@ -58,11 +58,14 @@ function setWarmth({ player, parts }) {
 
 /** ::wtinfo - your warm items, warmth and what each attack would take from you now. */
 function info({ player }) {
-  const standard = Warmth.damageFor(player, "standard");
-  const brazier = Warmth.damageFor(player, "brazier");
-  const area = Warmth.damageFor(player, "area");
+  const standardLoss = Warmth.warmthDamageFor(player, "standard");
+  const brazierLoss = Warmth.warmthDamageFor(player, "brazier");
+  const areaLoss = Warmth.warmthDamageFor(player, "area");
+  const standard = Warmth.hitsplatFor(standardLoss);
+  const brazier = Warmth.hitsplatFor(brazierLoss);
+  const area = Warmth.hitsplatFor(areaLoss);
   player.sendMessage(`Warm items: ${Warmth.warmItems(player)}/4, warmth ${Warmth.warmthOf(player) / 10}%, braziers lit ${Corners.litCount()}.`);
-  player.sendMessage(`Damage: cold ${standard} (-${standard}%), shrapnel ${brazier} (-${brazier}%), area ${area} (-${area}%).`);
+  player.sendMessage(`Damage: cold ${standard} (-${standardLoss / 10}%), shrapnel ${brazier} (-${brazierLoss / 10}%), area ${area} (-${areaLoss / 10}%).`);
   player.sendMessage(`Cold hit chance per 5 ticks now: ${Math.round(Attacks.standardChance(Round.energy()) * 100)}%.`);
   return true;
 }

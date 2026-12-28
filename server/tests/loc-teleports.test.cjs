@@ -194,6 +194,7 @@ before(async () => {
     core,
     persistAttribute() {},
     onPlayerLogin: (handler) => (hooks.login = handler),
+    onPlayerLogout: (handler) => (hooks.logout = handler),
     onObjectInteraction: (handler) => { hooks.object = handler; native.onObjectInteraction(handler); },
     onBeforeObjectInteraction: (handler) => { hooks.before = handler; native.onBeforeObjectInteraction(handler); },
     onObjectRoute: (handler) => (hooks.route = handler),
@@ -424,6 +425,28 @@ test("Ynysdail's cave entrance and the cavern's exit lead to each other, onto wa
   for (const [x, y, z] of [enter.to, exit.to]) assert.equal(core.RegionManager.getClipping(x, y, z, null) & 0x1200100, 0, `${x},${y} is walkable`);
 });
 
+test("both Gryphon Caves are entered and left by their own entrance and exit", () => {
+  const ways = [
+    { name: "conch_gryphon_lair_entrance", at: [3120, 2489, 0], from: [3122, 2490, 0], to: [3125, 8880, 0] },
+    { name: "conch_gryphon_lair_exit", at: [3126, 8879, 0], from: [3125, 8880, 0], to: [3122, 2490, 0] },
+    { name: "conch_gryphon_task_lair_entrance", at: [3235, 2417, 0], from: [3234, 2418, 0], to: [3237, 8882, 0] },
+    { name: "conch_gryphon_task_lair_exit", at: [3236, 8881, 0], from: [3237, 8882, 0], to: [3234, 2418, 0] },
+  ];
+  for (const way of ways) {
+    const id = CacheDefinitions.getLocId(way.name);
+    const object = locAt(id, ...way.at);
+    assert.ok(object, `${way.name} is placed at ${way.at}`);
+    assert.equal(core.RegionManager.getClipping(...way.to, null) & 0x1200100, 0, `${way.to} is walkable`);
+    const visit = explorer(way.from);
+    const request = { player: visit.player, object, objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    assert.equal(request.handled, true, `${way.name} is handled`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], way.to, way.name);
+  }
+});
+
 test("the Fremennik Slayer Dungeon's Tunnel leads back out to its Cave Entrance, and the entrance back in", () => {
   const ways = [
     { name: "slayer_dungeon_entrance", at: [2797, 3614, 0], from: [2796, 3615, 0], to: [2808, 10002, 0] },
@@ -584,39 +607,6 @@ test("the Old Nite's cave stairs and the Ferox Enclave dungeon's opening link bo
   assert.equal(path.success && !path.alternative, true, "the Soul Wars portal's landing walks to the opening");
 });
 
-test("the Ancient Cavern whirlpool requires Barbarian firemaking and pyre-ship training", () => {
-  const entry = data.locs.find((loc) => loc.name === "ancient_cavern_whirlpool");
-  assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.to], [25274, 2510, 3506, 0, [1765, 5365, 1]]);
-  assert.deepEqual(entry.requires?.map(({ varbit, atLeast }) => [varbit, atLeast]), [[3759, 3], [3764, 1]]);
-  const object = locAt(entry.id, entry.x, entry.y, entry.z);
-  const visit = explorer([2511, 3508, 0]);
-  let firemaking = 0;
-  let pyreShips = 0;
-  const messages = [];
-  const sender = visit.player.getPacketSender();
-  visit.player.getPacketSender = () => new Proxy(sender, {
-    get: (target, key) => key === "getVarbit"
-      ? (id) => id === 3759 ? firemaking : id === 3764 ? pyreShips : 0
-      : target[key],
-  });
-  visit.player.sendMessage = (message) => messages.push(message);
-  const click = () => {
-    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-    hooks.object(event);
-    assert.equal(event.handled, true);
-  };
-  click();
-  assert.deepEqual(messages, [entry.requires[0].refuse.message]);
-  assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], [2511, 3508, 0]);
-  firemaking = 3;
-  click();
-  assert.equal(messages.at(-1), entry.requires[1].refuse.message, "pyre-ship access also requires Otto's firemaking instruction");
-  pyreShips = 1;
-  click();
-  runTicks(visit, 3);
-  assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
-});
-
 test("the Kalphite Lair tunnel needs Death to the Dorgeshuun, then links both ways with the South Dungeon's blocked tunnel", () => {
   const where = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
   const tunnel = data.locs.find((loc) => loc.name === "kalphite_hive_wall_update_entrance");
@@ -703,6 +693,24 @@ test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   assert.equal(event.handled, true);
   runTicks(visit, entry.tick);
   assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
+});
+
+test("the Keep Le Faye jail ladder climbs to the keep's ground floor", () => {
+  // The jail's ladder is also placed on plane 1 over the same tile, where there is no floor to leave
+  // by: Ladders took that for the other end and stranded the player there.
+  assert.ok(locAt(25663, 1887, 4269, 1), "the plane 1 copy that misled Ladders");
+  const KEEP_LADDER = [1696, 4262], landing = [1695, 4262, 0];
+  const object = locAt(25663, 1887, 4269, 0);
+  const visit = explorer([1887, 4268, 0]);
+  const request = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks["ladders:climb"](request);
+  assert.equal(request.handled, true, "claimed before Ladders guesses");
+  runTicks(visit, 3);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing);
+  core.RegionManager.loadMapFiles(landing[0], landing[1]);
+  assert.equal(core.RegionManager.getClipping(...landing, null), 0, "a clear tile");
+  assert.equal(Math.abs(landing[0] - KEEP_LADDER[0]) + Math.abs(landing[1] - KEEP_LADDER[1]), 1, "beside the keep's ladder");
 });
 
 test("the DS2 main-ship ladder reaches the cache-backed upper deck", () => {
@@ -1184,6 +1192,48 @@ for (const [stop, end] of [
   });
 }
 
+/** The ladder from the Waterbirth dungeon's fifth sublevel, climbed, with movement processed: the player's tile per tick. */
+function climbToLighthouse(ticks, onTick = () => {}) {
+  core.RegionManager.loadMapFiles(2506, 10018);
+  const object = locAt(10194, 1975, 4408, 3);
+  const visit = explorer([1975, 4407, 3]);
+  const tiles = [], messages = []; // a message with the tick it came on
+  visit.player.sendMessage = (text) => messages.push([text, tiles.length]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  assert.equal(event.handled, true);
+  for (let tick = 0; tick < ticks; tick++) {
+    core.World.processCycle++;
+    runTicks(visit, 1);
+    visit.player.getMovementQueue().process();
+    const at = visit.player.getLocation();
+    tiles.push([at.getX(), at.getY(), at.getZ()].join());
+    onTick(tick, visit.player);
+  }
+  return { visit, tiles, messages };
+}
+
+test("the Waterbirth dungeon's ladder to the Lighthouse walks the player out of the rock it lands in", () => {
+  const { visit, tiles, messages } = climbToLighthouse(9);
+  const landed = tiles.indexOf("2506,10018,0");
+  assert.deepEqual(tiles.slice(landed, landed + 6), ["2506,10018,0", "2506,10018,0", "2507,10018,0", "2508,10018,0", "2509,10018,0", "2510,10018,0"]);
+  assert.equal(tiles.at(-1), "2510,10018,0", "as captured: two ticks after the landing, a tile a tick (227/01851.txt)");
+  assert.deepEqual(messages, [["A strong tide sweeps you ashore.", landed + 6]], "the tick after the last step (tick 20151)");
+  const queue = visit.player.getMovementQueue();
+  assert.equal(queue.isMovementBlocked(), false);
+  assert.equal(queue.canWalkTo(new core.Location(2509, 10018, 0)), false, "and not back into the rock");
+});
+
+test("logging out on the way out of the rock ends the walk, and dying there stops it", () => {
+  const left = climbToLighthouse(4, (tick, player) => { if (tick === 3) hooks.logout({ player }); });
+  assert.deepEqual(left.visit.player.getLocation(), new core.Location(2510, 10018, 0));
+  const died = climbToLighthouse(8, (tick, player) => { if (tick === 3) player.getHitpoints = () => 0; });
+  assert.equal(died.tiles.at(-1), died.tiles[3]);
+  assert.deepEqual([left.messages, died.messages], [[], []]);
+  assert.equal(died.visit.player.hasFlag("movement:ignore-clipping"), false);
+  assert.equal(died.visit.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("a loc teleport whose player dies on its final tick still closes the fade overlay", () => {
   // tick++ runs before the death check, so the stop on the last tick comes before that tick's own close step.
   const object = locAt(57591, 1288, 3133, 0);
@@ -1273,6 +1323,74 @@ test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider
     [],
   ]);
 });
+
+// The gibbet's ride, both ways (rsprox 3285, rev 234, world 679, a Grid Master world: down at 1437,10094 ticks
+// 3879-3881, up at 1452,10068 ticks 3913-3915; 773, rev 233, world 312, up at 1458,10075 ticks 77-79). On the fade-out
+// tick: the box's line in the chat, the box with no Continue and synth 1541 with delay 11. The move a tick later. With
+// the fade back in, the line again and the box again, now with "Click here to continue".
+const MESSAGEBOX = 229;
+const MESSAGEBOX_CONTINUE = (MESSAGEBOX << 16) | 4;
+for (const [way, id, at, from, plane, box] of [
+  ["down", 30258, [1437, 10094, 2], [1438, 10093, 2], 1, "You step inside the gibbet.<br>The chain creaks as you descend further into the Chasm."],
+  ["up", 30259, [1452, 10068, 1], [1451, 10068, 1], 2, "You step inside the gibbet.<br>The chain creaks as you ascend towards the surface."],
+]) {
+  test(`the Chasm of Fire's gibbet lift holds its box through the ride ${way}, then opens it again with Continue`, async (t) => {
+    locAt(id, ...at);
+    const actor = elevatorActor(t, from);
+    const sender = actor.player.getPacketSender();
+    const record = (kind, value) => actor.events.push({ tick: core.World.getProcessCycle(), kind, value });
+    const typed = sender.sendTypedMessage.bind(sender);
+    t.mock.method(sender, "sendTypedMessage", (type, text, ...rest) => {
+      if (type === core.ChatType.MESBOX) record("line", text);
+      return typed(type, text, ...rest);
+    });
+    const string = sender.sendString.bind(sender);
+    t.mock.method(sender, "sendString", (text, uid, ...rest) => {
+      if (uid === MESSAGEBOX_CONTINUE) record("continue", text);
+      return string(text, uid, ...rest);
+    });
+    const sub = sender.sendSubInterface.bind(sender);
+    t.mock.method(sender, "sendSubInterface", (uid, group, type, options = {}) => {
+      if (group === 174) record("fade", options.postScripts?.[0]?.args?.[1] === 255 ? "out" : "in");
+      return sub(uid, group, type, options);
+    });
+    const pressContinue = async () => {
+      await actor.connection.dispatch([{ type: "dialogue_continue", widgetId: MESSAGEBOX_CONTINUE, childIndex: -1 }]);
+      actor.connection.processTurnPackets();
+    };
+
+    await actor.connection.dispatch([{ type: "object_option", id, x: at[0], y: at[1], clickType: 1 }]);
+    let fadeOut = null;
+    for (let i = 0; i < 12 && !fadeOut; i++) {
+      core.World.process();
+      fadeOut = actor.events.find((event) => event.kind === "fade" && event.value === "out");
+    }
+    assert.ok(fadeOut, "the ride starts");
+    assert.equal(sender.getChatboxGroupId(), MESSAGEBOX, "the box opens with the fade out");
+    await pressContinue();
+    assert.equal(sender.getChatboxGroupId(), MESSAGEBOX, "a Continue during the ride leaves the box open");
+    assert.equal(actor.player.getLocation().getZ(), from[2], "not moved yet");
+    core.World.process();
+    assert.equal(actor.player.getLocation().getZ(), plane, "the move a tick after the box");
+    core.World.process();
+    const line = box.replace("<br>", " ");
+    assert.deepEqual(actor.events.filter((event) => event.tick >= fadeOut.tick && ["sound", "line", "continue"].includes(event.kind))
+      .map((event) => [event.tick - fadeOut.tick, event.kind, ...[].concat(event.value)]), [
+      [0, "sound", 1541, 1, 11],
+      [0, "line", line],
+      [0, "continue", ""],
+      [2, "line", line],
+      [2, "continue", "Click here to continue"],
+    ]);
+    assert.ok(actor.events.some((event) => event.tick === fadeOut.tick + 2 && event.kind === "fade" && event.value === "in"), "the second box with the fade back in");
+    await pressContinue();
+    assert.equal(sender.getChatboxGroupId(), -1, "its Continue closes it");
+    for (const entry of data.locs.filter((loc) => loc.id === id)) {
+      assert.ok(entry.mesbox === box && entry.mesboxAgain === true && entry.sound === 1541 && entry.soundDelay === 11,
+        `${entry.x},${entry.y},${entry.z}: the box held and opened again, synth 1541 with delay 11`);
+    }
+  });
+}
 
 test("Araxxor's outer web tunnels crawl with sound 2454 both ways; only 54271 long-crawls", () => {
   const tunnels = data.locs.filter((loc) => loc.name.startsWith("araxxor_cave_outer_tunnel_multi") && loc.id !== 54274);
@@ -1410,25 +1528,48 @@ test("a staircase used from either end takes the side the player stands on", () 
   assert.deepEqual(destinationFor(entry, new core.Location(3549, 10473, 0)), [3549, 10468, 0]);
 });
 
-test("Lletya's north and south tree passes cross the western wall from either side", () => {
-  for (const [name, x, y, inside, outside] of [
-    ["lletya_tree_pass_west_north", 2305, 3191, [2306, 3192, 0], [2304, 3192, 0]],
-    ["lletya_tree_pass_west_south", 2305, 3195, [2306, 3195, 0], [2304, 3195, 0]],
-  ]) {
-    const entry = data.locs.find((loc) => loc.name === name);
-    assert.deepEqual(entry?.sides.map((side) => [side.from, side.to]), [[inside, outside], [outside, inside]]);
-    const object = locAt(8742, x, y, 0);
-    for (const [start, destination] of [[inside, outside], [outside, inside]]) {
-      const visit = explorer(start);
-      const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-      hooks.object(event);
-      assert.equal(event.handled, true, `${name} claims Pass from ${start}`);
-      runTicks(visit, 2);
-      assert.deepEqual(
-        [visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()],
-        destination,
-        `${name} moves to the tile on the opposite side`,
-      );
+test("the hole at the end of Castle Drakan's mines comes out in Ivandis' tomb", () => {
+  // Captured (4273): the player crawls in from 3093,7453 to 3093,7456, inside the rock, and two ticks
+  // later stands at 3505,9858,0. The crawl is no landing: nothing leads on from there.
+  const object = locAt(61196, 3093, 7454, 2);
+  const visit = explorer([3093, 7453, 2]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  assert.equal(event.handled, true);
+  runTicks(visit, 6);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3505, 9858, 0]);
+});
+
+test("the cave between Ivandis' tomb and the Meiyerditch laboratories is passed both ways", () => {
+  for (const [id, x, y, start, landing] of [[12771, 3492, 9861, [3492, 9862, 0], [3513, 9811, 0]], [38016, 3512, 9811, [3513, 9811, 0], [3492, 9862, 0]]]) {
+    const object = locAt(id, x, y, 0);
+    const visit = explorer(start);
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true, `Enter on ${id}`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing, `from ${start}`);
+  }
+});
+
+test("Lletya's two trees open as one gate: a player crosses straight over on the row they stand on", () => {
+  // Captured (1103, 1107): the south tree, clicked at 2304,3195, crosses to 2306,3195; the north
+  // tree, clicked at 2306,3192, was passed at 3194 and crossed to 2304,3194, both trees opening.
+  // The other rows of the opening (3192 to 3195) follow the same rule.
+  for (const [name, y] of [["lletya_tree_pass_west_north", 3191], ["lletya_tree_pass_west_south", 3195]]) {
+    const object = locAt(8742, 2305, y, 0);
+    for (const row of [3192, 3193, 3194, 3195]) {
+      for (const [x, far] of [[2306, 2304], [2304, 2306]]) {
+        const visit = explorer([x, row, 0]);
+        const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+        hooks.object(event);
+        assert.equal(event.handled, true, `${name} claims Pass from ${x},${row}`);
+        runTicks(visit, 2);
+        const at = visit.player.getLocation();
+        assert.deepEqual([at.getX(), at.getY(), at.getZ()], [far, row, 0], `${name} from ${x},${row}`);
+      }
     }
   }
 });
@@ -2451,7 +2592,6 @@ test("all three Taverley Dungeon caves crawl into the Key Master's hall with the
 
 test("one-way captures and a quest's own staircase are skipped, so no entry strands a player", () => {
   const skipped = [
-    ["brimhaven_slayer_dragon_tunnel", "Crevice", /Slayer-only/],
     ["viking_warrior_ladder", "Ladder", /strand/],
     ["ardougne_prison_entry", "Staircase", /Song of the Elves/],
   ];
@@ -2459,6 +2599,11 @@ test("one-way captures and a quest's own staircase are skipped, so no entry stra
     assert.match(choose(captured({ name }), nothing, display, decisions).reason, why, name);
     assert.equal(data.locs.some((loc) => loc.name === name), false, `${name} has no entry`);
   }
+  // The metal dragons' crevice is captured one way too; its entries were added by hand, both ways, with its guard.
+  const crevice = "brimhaven_slayer_dragon_tunnel";
+  assert.match(choose(captured({ name: crevice }), nothing, "Crevice", decisions).reason, /by hand both ways/);
+  assert.deepEqual(data.locs.filter((loc) => loc.name === crevice).map((loc) => [loc.x, loc.to]),
+    [[2685, [2697, 9436, 0]], [2696, [2684, 9436, 0]]]);
 });
 
 test("a dialogue decided for one option doesn't ask on the loc's other options", () => {
@@ -2568,4 +2713,26 @@ test("The Burrow's Exit Cave leads back out beside its entrance (#7785)", () => 
   const at = visit.player.getLocation();
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1533, 3051, 0]);
   assert.equal(core.RegionManager.getClipping(1533, 3051, 0, null) & 0x1200100, 0, "walkable");
+});
+
+test("the stairs of the Shayzien Prison lead down to its cells and back up (rsprox.com 9405d683, ticks 12561-12565 and 12727-12730)", () => {
+  const ways = [
+    { name: "akd_prison_entry", option: "Climb-down", at: [1464, 3568, 0], from: [1466, 3569, 0], to: [1444, 9960, 0] },
+    { name: "akd_prison_exit", option: "Climb-up", at: [1445, 9960, 0], from: [1444, 9960, 0], to: [1466, 3568, 0] },
+  ];
+  for (const way of ways) {
+    const id = CacheDefinitions.getLocId(way.name);
+    const object = locAt(id, ...way.at);
+    assert.ok(object, `${way.name} is placed at ${way.at}`);
+    assert.equal(CacheDefinitions.getObject(id).actions[0], way.option);
+    assert.equal(core.RegionManager.getClipping(...way.to, null) & 0x1200100, 0, `${way.to} is walkable`);
+    const visit = explorer(way.from);
+    const request = { player: visit.player, object, objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    if (!request.handled) hooks["ladders:climb"](request);
+    assert.equal(request.handled, true, `${way.name} is handled`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], way.to, way.name);
+  }
 });

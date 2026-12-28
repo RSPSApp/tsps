@@ -11,14 +11,14 @@ const INCINERATE_SOUND = 159;
 const DEFAULT_QUESTION = "Are you sure you want to destroy this item?";
 // Ours: the note for an item with no recorded one.
 const DEFAULT_WARNING = "This item will be destroyed permanently.";
-// Each item's own note (and question, where it differs), by obj gameval.
+// Each item's own note (and question, where it differs), by obj gameval; `confirm: false` goes without asking.
 const NOTES = require("./data/destroy-notes.json").items;
 /** Bank.INCINERATE_EVENT: a bank stack confirmed on the incinerator's own button (bankmain:incinerator_confirm). */
 const BANK_INCINERATE_EVENT = "bank:incinerate";
 
 const pendingDestroys = new WeakMap();
 let pluginApi = null;
-/** obj id -> { question?, note } from NOTES, resolved on first use. */
+/** obj id -> { question?, note, confirm? } from NOTES, resolved on first use. */
 let notesById = null;
 
 function noteFor(itemId) {
@@ -119,8 +119,8 @@ function pendingDestroy(player) {
 }
 
 function dropItem(event) {
-  // Preset items are disposable by design; real untradeables still ask first.
-  if (event.item.isPresetItem?.()) {
+  // Preset items are disposable by design; real untradeables still ask first, but for the few live destroys at once.
+  if (event.item.isPresetItem?.() || noteFor(event.itemId)?.confirm === false) {
     event.player.getInventory().deleteAtSlot(event.slot, event.item.getAmount());
     event.handled = true;
     return;

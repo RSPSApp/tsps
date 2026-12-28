@@ -13,7 +13,10 @@
  *   Hitpoints throughout the entire fight.";
  * - Working Overtime: "Kill the Alchemical Hydra 15 times without leaving the room."
  * The Hydra is one of data/monsters.json's ownRules, as its special damage would pass the derived
- * "without taking any damage" rule, so its two speed tasks are ruled here too.
+ * "without taking any damage" rule, so its two speed tasks are ruled here too. Those two finish as it
+ * is taken away, with its kill count (rsprox 227/910504 tick 11067); the rest with the killing hit, 10
+ * ticks before (910504 ticks 10027, 10230, 10463, 11057 and 15512, 910530 tick 14870: all but No
+ * Pressure, which no recording has).
  */
 const { lifeOf, peakHitpointsSince } = require("../../../bosses/alchemicalhydra/Fight.AlchemicalHydra");
 
@@ -34,6 +37,8 @@ module.exports = function attachAlchemicalHydraTasks(api, Fights) {
   Fights.onKill("Alchemical Hydra", {
     "Alchemical Speed-Chaser": (fight) => fight.within(SPEED_CHASER_SECONDS),
     "Alchemical Speed-Runner": (fight) => fight.within(SPEED_RUNNER_SECONDS),
+  });
+  Fights.onFelled("Alchemical Hydra", {
     "Unrequired Antipoisons": notHitBy("acid"),
     "Lightning Lure": notHitBy("lightning"),
     "Don't Flame Me": notHitBy("fire"),

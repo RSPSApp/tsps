@@ -12,8 +12,10 @@
  *   (Challenge Mode, plane 1), 4 the Olm reached. Each announces "<Floor> level complete!
  *   Duration: mm:ss" and moves the respawn to that floor's start.
  * - The overlay (513) shows total and personal points; the party tab (500) the raiders.
- * - The raid ends when no one left inside can lead it: the leader, or a raider who can kick
- *   from the chat-channel.
+ * - The raid ends when its last raider goes, or when its leader leaves for good and no one left
+ *   inside can lead it: a raider who can kick from the chat-channel. A leader who only logs out
+ *   ends nothing (Wiki: a logout takes you out once the raid party has all left): with no one to
+ *   pass the lead to, they are still the leader when they come back.
  * Wiki:
  * - Deaths are safe. A death costs 40% of the player's points, or 5% of the team's total if
  *   the player had under 5% of it; raid-only items drop where the player died.
@@ -27,11 +29,20 @@ const Monsters = require("./Monsters.ChambersOfXeric");
 const Layout = require("./Layout.ChambersOfXeric");
 const CoxMap = require("./Map.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
+const { difficultyOf } = require("../RaidDifficulty");
+const { onTheWay, taken } = require("../../world/Landing");
 
 const ATTR_RAID = "cox:raid";
 const raids = new Set();
 /** Raiders who logged out mid-raid: username -> raid, to put them back when they log in. */
 const rejoining = new Map();
+/**
+ * Deaths that are the raid's (safe) though the player is no longer a raider: under way, or begun, between
+ * the raid letting them go and the move out. Raid.ChambersOfXeric keeps their items and respawns them outside.
+ */
+const raidDeaths = new WeakSet();
+/** Let go by the raid and not yet moved out (the fade's tick). */
+const leaving = new WeakMap();
 /** Room key -> Room subclass; the room units fill this in. */
 const roomTypes = new Map();
 
@@ -43,6 +54,8 @@ const POINTS_PER_DAMAGE = 5;
 const ENTER_SOUND = 1952;
 const LEAVE_SOUND = 1956;
 const BUILD_DELAY = 3;
+/** The most ticks a way out waits for a death to finish: twice the 5 a death takes, so only a stuck one runs out. */
+const DEATH_WAIT_TICKS = 10;
 /** rsprox CM runs: raids_timer is sent at least every 7 ticks. */
 const TIMER_REFRESH = 7;
 
@@ -69,6 +82,13 @@ const completeHooks = [];
 
 function onComplete(hook) {
   completeHooks.push(hook);
+}
+
+/** Units' work for a raider back in a raid that was completed while they were logged out: `hook(raid, player)`. */
+const returnHooks = [];
+
+function onReturn(hook) {
+  returnHooks.push(hook);
 }
 
 function raidOf(player) {
@@ -129,6 +149,19 @@ class Room {
   /** One of the room's NPCs died; `killer` is a player or null. */
   onNpcDeath() {}
 
+  /**
+   * The server reports no death that is nobody's kill (NPCDeathTask): felled by what a ring of recoil or Vengeance
+   * returned, with no raider's own hit in the last 60 seconds. The room hears of it the tick after the body is gone, or
+   * its way on would stay shut.
+   */
+  hearUncreditedDeaths() {
+    for (const npc of this.npcs) {
+      if (!npc.__coxDying || npc.isRegistered()) continue;
+      this.npcs.delete(npc);
+      this.onNpcDeath(npc, null);
+    }
+  }
+
   /** One of the room's NPCs is about to die; true keeps it alive. */
   beforeNpcDeath() {
     return false;
@@ -141,11 +174,27 @@ class Room {
    * A resistance (a fraction of the damage, or a weakness above 1) one of the room's NPCs has to a
    * hit, applied to each rolled hitsplat before it is capped at the NPC's hitpoints, as OSRS does.
    * Applied at the impact instead, a third of a hit capped at 2 hitpoints is 0 and the NPC can't
-   * die. Return 1 where nothing applies; immunities (0) stay with modifyHit, decided as the hit lands.
+   * die. Return 1 where nothing applies; an immunity is `immune`'s.
    * A hit it changed has `rolledResistance` set, so modifyHit leaves its damage alone.
    */
   resistance() {
     return 1;
+  }
+
+  /**
+   * Whether a hit now being rolled at one of the room's bosses does nothing (onNpcImmune): it pays no
+   * damage XP and no points, and modifyHit finds what it would have done in `hit.getBlockedDamage()`.
+   */
+  immune() {
+    return false;
+  }
+
+  /**
+   * Whether what a raider's ring of recoil, Vengeance or another reflection returns to one of the room's NPCs does
+   * nothing just now: it still goes off, and lands as a 0.
+   */
+  blocksRebounds() {
+    return false;
   }
 
   /** The room's raiders: players standing in it. */
@@ -245,12 +294,36 @@ class EntranceRoom extends Room {
 
 registerRoom("RAID_START", EntranceRoom);
 
+/**
+ * Wiki (6 January 2017): "It is no longer possible to logout within the Olm room in order to drop supplies without
+ * losing points." They stay with the raider, and login takes them if the raid is over by then.
+ */
+function keepsItemsAtLogout(raid, player) {
+  return raid.map?.inOlmChamber(player.getLocation()) === true;
+}
+
+function runHooks(hooks, what, ...args) {
+  for (const hook of hooks) {
+    try {
+      hook(...args);
+    } catch (error) {
+      console.warn(`[cox] ${what} hook failed`, error);
+    }
+  }
+}
+
 class Raid {
   constructor(party, { random = Math.random } = {}) {
     this.party = party;
     this.random = random;
     this.players = new Set();
     this.original = new Set();
+    /** Raiders who are logged out and may come back while the raid lasts: username -> the player as they left. */
+    this.absent = new Map();
+    /** Of those, who has the completion's messages and counts waiting for them. */
+    this.owed = new Set();
+    /** The raid goes on without its leader: they only logged out and nobody inside could take the lead, or they never came in (neverCameIn). */
+    this.leaderAway = false;
     this.points = new Map();
     this.totalPoints = 0;
     this.stage = STAGE.WAITING;
@@ -262,7 +335,8 @@ class Raid {
     this.timer = null;
     this.ticks = 0;
     this.destroyed = false;
-    this.building = false;
+    /** Whoever the raid is being built for, until they are let in or go. */
+    this.firstIn = null;
     this.deaths = [];
     /** Each raider's timings within this raid (by `ticks`), gone when they leave it. */
     this.raiderState = new Map();
@@ -314,23 +388,31 @@ class Raid {
     this.timer = Shared.repeat(this, 1, () => this.tick());
   }
 
-  /** A raider enters: the raid is built the first time (it takes a moment), then they land. */
+  /** A raider enters, until the raid has begun: it is built the first time (it takes a moment), then they land. */
   enter(player) {
-    if (this.destroyed) return;
-    if (this.players.size >= Shared.MAX_RAIDERS) {
+    // Clicked again on the way in: the first click takes them there.
+    if (this.destroyed || this.firstIn === player || this.players.has(player)) return;
+    if (this.stage !== STAGE.WAITING) {
+      player.sendMessage("The raid has already been started.");
+      return;
+    }
+    if (this.players.size + this.placesKeptFrom(player) >= Shared.MAX_RAIDERS) {
       player.sendMessage("The raid is full!");
       return;
     }
+    // Another raid may still have to put them outside: that move doesn't take them anywhere else.
+    const onWay = leaving.has(player) ? () => true : onTheWay(player);
+    // Held still, something else has them: the Ectophial's pour, before its teleport.
+    const coming = () => onWay() && !taken(player) && player.getForceMovement?.() == null && player.getMovementQueue?.().isMovementBlocked?.() !== true;
     if (!this.map) {
       this.build();
-      this.building = true;
+      this.firstIn = player;
       player.sendMessage("Please wait a few moments as your raid is being constructed...");
       Shared.later(this, BUILD_DELAY, () => {
-        this.building = false;
-        this.admit(player);
+        if (this.firstIn === player) this.admit(player, coming);
       });
     } else {
-      this.admit(player);
+      this.admit(player, coming);
     }
     for (const member of this.party.members()) {
       if (!Shared.onMount(member)) continue;
@@ -338,19 +420,85 @@ class Raid {
     }
   }
 
-  admit(player) {
+  /**
+   * The places this player can't take: whoever the raid is being built for is on their way in, and a leader who only logged
+   * out is put back in at login, as nobody else can begin the raid. By name, so that one person counts once.
+   */
+  placesKeptFrom(player) {
+    const kept = new Set();
+    if (this.firstIn) kept.add(this.firstIn.getUsername());
+    if (this.leaderAway) kept.add(this.party.leader);
+    kept.delete(player.getUsername());
+    return kept.size;
+  }
+
+  /**
+   * In through the fade. `coming` says whether a player from the mountain still is: a death or a teleport on the way keeps
+   * them out (Landing). A raider login puts back is this raid's already, and always goes in.
+   */
+  admit(player, coming = () => true) {
+    if (this.firstIn === player) this.firstIn = null;
     if (this.destroyed || !player.isRegistered?.()) return;
+    if (!coming()) {
+      this.neverCameIn(player);
+      return;
+    }
+    this.absent.delete(player.getUsername());
+    if (this.party.isLeader(player)) this.leaderAway = false;
     this.players.add(player);
     player.setAttribute(ATTR_RAID, this);
     player.setAttribute(Shared.ATTR.INSIDE, true);
     Shared.sound(player, ENTER_SOUND);
     player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, 0);
+    // Supplies a logout kept beside a full inventory would come back where they logged in, before the fade is over.
+    this.takeFromWindows(player, this.respawn);
     Shared.fadeMove(player, () => {
+      if (!coming()) {
+        this.neverCameIn(player);
+        return;
+      }
       this.map.enter(player);
       player.moveTo(this.respawn);
       this.showRaidHud(player);
+      if (this.owed.delete(player.getUsername())) runHooks(returnHooks, "return", this, player);
     });
     this.refreshTabs();
+  }
+
+  /**
+   * Dead or teleported away on their way in: they aren't in the raid. Their party is still theirs, so a leader keeps it, and
+   * their place inside, while anyone else is in or on their way.
+   */
+  neverCameIn(player) {
+    if (this.players.delete(player)) {
+      this.roomOfPlayer.delete(player);
+      this.raiderState.delete(player);
+      player.setAttribute(ATTR_RAID, null);
+      player.setAttribute(Shared.ATTR.INSIDE, null);
+      this.hideRaidHud(player);
+    }
+    this.refreshTabs();
+    if (this.players.size === 0 && !this.firstIn) this.destroy("empty");
+    else if (this.party.isLeader(player)) this.leaderAway = true;
+  }
+
+  /** Someone still on their way in, or null: whoever the raid is being built for, or a raider in the fade, not on its map yet. */
+  get arriving() {
+    return this.firstIn ?? [...this.players].find((player) => !this.map.contains(player.getLocation())) ?? null;
+  }
+
+  /** Whoever the raid is being built for logged out or left the channel: their place is free, and with nobody else in, it closes. */
+  firstInGone(player) {
+    if (this.firstIn !== player) return;
+    this.firstIn = null;
+    if (this.players.size === 0) this.destroy("empty");
+  }
+
+  /** A raider who was logged out is not coming back to this raid: they left it, and what waited for them goes. */
+  forget(username) {
+    this.absent.delete(username);
+    this.owed.delete(username);
+    this.rewards?.delete(username);
   }
 
   /** The party tab replaces the chat-channel tab, and the points overlay goes up. */
@@ -364,8 +512,12 @@ class Raid {
         this.refreshTab(player);
       },
     });
-    sender.sendSubInterface(Shared.OVERLAY_UID, Shared.INTERFACE.OVERLAY, 1);
     sender.sendVarbit(Shared.VARBIT.TAB_ICON, 1).sendVarbit(Shared.VARBIT.TAB_ICON_2, 2);
+    this.showPoints(player);
+  }
+
+  showPoints(player) {
+    player.getPacketSender().sendSubInterface(Shared.OVERLAY_UID, Shared.INTERFACE.OVERLAY, 1);
     this.refreshPoints(player);
   }
 
@@ -416,7 +568,12 @@ class Raid {
       maxHitpoints: best((player) => player.getSkillManager().getMaxLevel(Skill.HITPOINTS)),
       averageMining: raiders.length ? mining / raiders.length : 1,
       challenge: this.challenge,
+      buffs: this.difficulty,
     };
+  }
+
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "cox", hardMode: this.challenge });
   }
 
   /** The Great Olm is slain: the raid is over, its time fixed; rewards and records follow. */
@@ -429,13 +586,8 @@ class Raid {
     for (const player of this.players) {
       player.getPacketSender().sendVarbit(Shared.VARBIT.TIMER, this.duration).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
     }
-    for (const hook of completeHooks) {
-      try {
-        hook(this);
-      } catch (error) {
-        console.warn("[cox] completion hook failed", error);
-      }
-    }
+    for (const name of this.absent.keys()) this.owed.add(name);
+    runHooks(completeHooks, "completion", this);
   }
 
   ticksSinceStart() {
@@ -448,7 +600,10 @@ class Raid {
     if (this.destroyed) return false;
     this.ticks++;
     for (const player of [...this.players]) this.trackRoom(player);
-    for (const room of this.rooms) room.tick();
+    for (const room of this.rooms) {
+      room.hearUncreditedDeaths();
+      room.tick();
+    }
     for (const hook of tickHooks) hook(this);
     if (this.ticks % TIMER_REFRESH === 0) {
       for (const player of this.players) player.getPacketSender().sendVarbit(Shared.VARBIT.TIMER, this.ticksSinceStart());
@@ -564,10 +719,12 @@ class Raid {
    */
   reload(player) {
     if (this.destroyed || this.stage !== STAGE.WAITING) return;
+    // Not while someone inside is dying: their death finishes in this raid first.
+    if ([...this.players].some((raider) => raider.isFinishingDeath?.() === true)) return;
     const { party } = this;
     this.destroy("reload");
     Shared.later(player, BUILD_DELAY, () => {
-      if (!player.isRegistered?.() || Parties.partyOf(player) !== party) return;
+      if (!player.isRegistered?.() || taken(player) || !Shared.onMount(player) || Parties.partyOf(player) !== party) return;
       party.raid ??= new Raid(party);
       party.raid.enter(player);
     });
@@ -593,51 +750,139 @@ class Raid {
     }
     const room = this.roomAt(deathSpot);
     this.deaths.push(`${player.getUsername()}: death at ${room?.key ?? (this.map.inOlmChamber(deathSpot) ? "Great Olm" : "the chambers")}`);
-    this.dropRaidItems(player, deathSpot);
+    this.dropRaidItems(player, deathSpot, this.respawn.clone?.() ?? this.respawn);
     player.moveTo(this.respawn);
     for (const raider of this.players) this.refreshPoints(raider);
   }
 
-  dropRaidItems(player, spot) {
-    const { ItemOnGroundManager, Item } = Shared.core();
+  /** `comeBackAt`: where the player's own things go if the inventory cannot take them back from Guide prices. */
+  dropRaidItems(player, spot, comeBackAt = player.getLocation().clone()) {
+    this.takeBack(player, spot);
+    // The window or trade closes into the room that made.
+    Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: comeBackAt, everyone: this.destroyed });
+  }
+
+  /**
+   * The raid's items drop at `spot`: carried, in Guide prices or on offer in a trade. A raider who has just logged in is
+   * not on the raid's map until the fade is over: theirs drop where they would have come in.
+   */
+  takeBack(player, spot) {
+    const at = this.map?.contains?.(spot) === false && this.respawn ? this.respawn : spot;
+    this.takeFromWindows(player, at);
+    const { Item } = Shared.core();
     const inventory = player.getInventory();
     const items = inventory.getItems?.() ?? [];
     let dropped = false;
     items.forEach((item, slot) => {
       if (!item || item.getId() < 0 || !Shared.isRaidItem(item.getId())) return;
-      ItemOnGroundManager.registerLocation(player, new Item(item.getId(), item.getAmount(), item.getMeta()), spot);
+      this.dropItem(player, item, at);
       inventory.setItem(slot, new Item(-1, 0));
       dropped = true;
     });
     if (dropped) inventory.refreshItems();
   }
 
+  /** The raid's items in Guide prices, on offer in a trade, or kept from those beside a full inventory (OpenWindowItems). */
+  takeFromWindows(player, spot) {
+    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
+      player, keepOpen: true,
+      discard: (id, item) => {
+        if (!Shared.isRaidItem(id)) return false;
+        this.dropItem(player, item, spot);
+        return true;
+      },
+    });
+  }
+
+  /** On the raid's floor, and gone with it, wherever the player is. */
+  dropItem(player, item, spot) {
+    const { ItemOnGroundManager, Item } = Shared.core();
+    ItemOnGroundManager.registerLocation(player, new Item(item.getId(), item.getAmount(), item.getMeta()), spot, this.map ?? player.getPrivateArea());
+  }
+
   // ---------------------------------------------------------------- leaving
 
-  /** Out through the steps, or kicked: back to Mount Quidamortem. */
-  leave(player, { logout = false } = {}) {
+  /** Only cancel a task that started on this raid's map. */
+  stopMovement(player) {
+    const start = player.getForceMovement?.()?.getStart();
+    if (start && this.map?.contains?.(start)) player.setForceMovement(null);
+  }
+
+  /** Recover items picked up after removal before releasing the place-bound login marker. */
+  keepRaidItems(player) {
+    if (raidOf(player)) return;
+    this.takeBack(player, player.getLocation().clone());
+    player.setAttribute(Shared.ATTR.INSIDE, null);
+  }
+
+  /** Let go on the raid's map: until they are off it, a save still has the login put them out without its supplies. */
+  markUntilOut(player) {
+    if (this.map?.contains?.(player.getLocation())) player.setAttribute(Shared.ATTR.INSIDE, true);
+  }
+
+  /** The fade's move out to Mount Quidamortem, unless something else has moved them off the map; whether it did. */
+  putOut(player) {
+    this.keepRaidItems(player);
+    movedOut(player);
+    this.stopMovement(player);
+    this.hideRaidHud(player);
+    if (!this.map?.contains?.(player.getLocation())) return false;
+    this.map.leave(player, false);
+    player.moveTo(Shared.loc(Shared.OUTSIDE));
+    return true;
+  }
+
+  /**
+   * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
+   * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
+   */
+  leave(player, { logout = false, afterDeath = false } = {}) {
     if (!this.players.has(player)) return;
+    if (!logout && !afterDeath && this.waitForDeath(player, () => this.leave(player, { afterDeath: true }))) return;
     this.removePlayer(player, logout);
     if (logout) {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
     } else {
+      this.markUntilOut(player);
       Shared.fadeMove(player, () => {
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
-        Shared.sound(player, LEAVE_SOUND);
-        this.hideRaidHud(player);
+        if (this.putOut(player)) Shared.sound(player, LEAVE_SOUND);
       });
     }
-    this.afterSomeoneLeft(player);
+    this.afterSomeoneLeft(player, logout);
+  }
+
+  /**
+   * Runs `then` once the player's death has finished, if one is under way, and says whether it waits.
+   * A death that never ends holds them for DEATH_WAIT_TICKS at most.
+   */
+  waitForDeath(player, then, waited = 0) {
+    if (player.isFinishingDeath?.() !== true || waited >= DEATH_WAIT_TICKS) return false;
+    Shared.later(this, 1, () => {
+      if (!this.waitForDeath(player, then, waited + 1)) then();
+    });
+    return true;
   }
 
   /** The area noticed a raider leaving (a logout, or a move it didn't make itself). */
   playerLeftArea(player, logout) {
-    if (!this.players.has(player)) return;
-    if (logout && this.stage !== STAGE.WAITING) rejoining.set(player.getUsername(), this);
+    this.stopMovement(player);
+    if (!this.players.has(player)) {
+      // Let go by the raid but not yet moved out (the fade): a logout saves them outside, not on the map.
+      if (!leaving.delete(player)) return;
+      if (!logout) this.keepRaidItems(player);
+      else if (this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
+      return;
+    }
+    // Before the raid begins anyone can walk in again, but only its leader can begin it: they are put back as well.
+    if (logout && (this.stage !== STAGE.WAITING || this.party.isLeader(player))) {
+      rejoining.set(player.getUsername(), this);
+      if (this.original.has(player.getUsername())) this.absent.set(player.getUsername(), player);
+    }
     this.removePlayer(player, logout);
+    // Already off the map: there is no move out to wait for.
+    leaving.delete(player);
     if (!logout) this.hideRaidHud(player);
-    this.afterSomeoneLeft(player);
+    this.afterSomeoneLeft(player, logout);
   }
 
   removePlayer(player, logout) {
@@ -647,22 +892,38 @@ class Raid {
     player.setAttribute(ATTR_RAID, null);
     // Kept through a logout: the player is saved inside, and login puts them back out.
     if (!logout) player.setAttribute(Shared.ATTR.INSIDE, null);
+    // Until the move out, a death is still the raid's.
+    if (!logout) {
+      leaving.set(player, this);
+      if (player.isFinishingDeath?.() === true) raidDeaths.add(player);
+    }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
     if (!logout) Shared.restoreStats(player);
-    this.dropRaidItems(player, player.getLocation().clone());
+    if (!logout || !keepsItemsAtLogout(this, player)) this.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
     if (logout) this.hideRaidHud(player);
     for (const hook of leaveHooks) hook(this, player, logout);
   }
 
-  afterSomeoneLeft(player) {
-    if (this.party.isLeader(player)) Parties.appointLeader(this.party, player);
+  afterSomeoneLeft(player, logout) {
+    if (this.party.isLeader(player)) this.leaderGone(player, logout);
     this.refreshTabs();
     if (this.players.size === 0) this.destroy("empty");
     else if (!this.hasLeader()) this.destroy("no-leader");
   }
 
-  /** Someone inside can run the raid: the leader, or a raider who can kick from the channel. */
+  /**
+   * The party's leader has gone. The lead passes to a raider inside who can kick from the channel; if there is none, a
+   * leader who only logged out keeps it while anyone is inside. False if the party is left without a leader.
+   */
+  leaderGone(player, logout) {
+    const passed = Parties.appointLeader(this.party, player);
+    this.leaderAway = !passed && logout && this.players.size > 0;
+    return passed || this.leaderAway;
+  }
+
+  /** Someone can run the raid: the leader (inside, or only logged out), or a raider inside who can kick from the channel. */
   hasLeader() {
+    if (this.leaderAway) return true;
     for (const player of this.players) {
       if (this.party.isLeader(player)) return true;
       const channel = this.party.channel(player);
@@ -671,23 +932,34 @@ class Raid {
     return false;
   }
 
-  destroy(reason) {
-    if (this.destroyed) return;
+  destroy(reason, waited = 0) {
+    if (this.destroyed || (this.destroyWaiting && waited === 0)) return;
+    // Whoever is still dying finishes as the raid's safe death before anyone is put out.
+    if (waited < DEATH_WAIT_TICKS && [...this.players].some((player) => player.isFinishingDeath?.() === true)) {
+      this.destroyWaiting = true;
+      Shared.later(this, 1, () => this.destroy(reason, waited + 1));
+      return;
+    }
+    this.destroyWaiting = false;
     this.destroyed = true;
     // Nobody can rejoin a raid that's gone: drop its entries, or a raider who never came back kept this raid (its map,
     // rooms and party) in memory until a restart.
     for (const [username, raid] of rejoining) if (raid === this) rejoining.delete(username);
+    this.absent.clear();
+    this.owed.clear();
     this.timer?.stop?.();
     raids.delete(this);
     if (this.party.raid === this) this.party.raid = null;
+    // A leader who logged out and is not back in the channel can't disband the party any more, and it would keep the channel
+    // from making another.
+    if (!Parties.leaderInChannel(this.party)) Parties.disband(this.party);
+    // Everyone's first: the first trade to close gives a raider's offer back too, into the room this makes.
+    for (const player of this.players) this.takeBack(player, player.getLocation().clone());
     for (const player of [...this.players]) {
       if (reason === "no-leader") player.sendMessage("As there is no one else eligible to kick players from this channel, the raid has been destroyed.");
       this.removePlayer(player, false);
-      Shared.fadeMove(player, () => {
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
-        this.hideRaidHud(player);
-      });
+      this.markUntilOut(player);
+      Shared.fadeMove(player, () => this.putOut(player));
     }
     for (const room of this.rooms) room.cleanup();
     Shared.later(this, BUILD_DELAY, () => {
@@ -696,15 +968,21 @@ class Raid {
   }
 }
 
+/** The fade's move out: a death already under way stays the raid's wherever it finishes. */
+function movedOut(player) {
+  leaving.delete(player);
+  if (player.isFinishingDeath?.() === true) raidDeaths.add(player);
+}
+
 function all() {
   return [...raids];
 }
 
-/** The raid a player logged out of, if it is still going and they were in it from the start. */
+/** The raid a player logged out of, if it is still going and they were in it from the start, or still lead it before that. */
 function takeRejoin(username) {
   const raid = rejoining.get(username);
   rejoining.delete(username);
-  return raid && !raid.destroyed && raid.original.has(username) ? raid : null;
+  return raid && !raid.destroyed && (raid.original.has(username) || raid.party.leader === username) ? raid : null;
 }
 
-module.exports = { ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, roomTypes, _test: { rejoining } };
+module.exports = { raidDeaths, leaving, ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onReturn, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, keepsItemsAtLogout, roomTypes, _test: { rejoining } };

@@ -22,10 +22,11 @@ function npc(levels = [100, 100, 100, 100, 100], demon = false) {
   value.getCombat = () => ({ getSelectedSpell: () => null, getTarget: () => null });
   return value;
 }
-function method(name) {
-  let registered;
-  require(`../plugins/combat/specials/${name}.SpecialAttack`)({ core: PluginManager.getCoreApi(), registerCombatSpecial: (value) => { registered = value; }, emitCustomEvent: () => {} });
-  return registered.combatMethod;
+function method(name, id) {
+  const registered = [];
+  require(`../plugins/combat/specials/${name}.SpecialAttack`)({ core: PluginManager.getCoreApi(), registerCombatSpecial: (value) => { registered.push(value); }, emitCustomEvent: () => {} });
+  const special = id ? registered.find((value) => value.id === id) : registered[0];
+  return special.combatMethod;
 }
 function hit(target, damage, accurate = true) {
   return { getTarget: () => target, getTotalDamage: () => damage, isAccurate: () => accurate, getHits: () => [{ getDamage: () => damage }] };
@@ -91,12 +92,17 @@ test('Warstrike carries NPC drains through Defence, Strength, Attack, Magic and 
   method('BandosGodsword').handleAfterHitEffects(hit(value, 70));
   assert.deepEqual([Skill.DEFENCE, Skill.STRENGTH, Skill.ATTACK, Skill.MAGIC, Skill.RANGED].map((s) => value.getCurrentLevel(s)), [0, 0, 0, 0, 35]);
 });
-test('Sunder carries NPC drains past depleted Defence', () => {
-  cycle = 0;
-  const value = npc([2, 30, 0, 4, 5]);
-  method('BarrelchestAnchor').handleAfterHitEffects(hit(value, 80));
-  assert.deepEqual([Skill.ATTACK, Skill.RANGED, Skill.MAGIC].map((s) => value.getCurrentLevel(s)), [0, 0, 3]);
-});
+for (const id of ['barrelchest_anchor', 'barrelchest_anchor_bh']) {
+  test(`Sunder carries NPC drains past depleted Defence (${id})`, () => {
+    cycle = 0;
+    const value = npc([2, 30, 0, 4, 5]);
+    // The imbued anchor also brings its wielder's next attack sooner.
+    const combat = { delay: 6, getAttackDelay() { return this.delay; }, setAttackDelay(delay) { this.delay = delay; } };
+    method('BarrelchestAnchor', id).handleAfterHitEffects({ ...hit(value, 80), getAttacker: () => ({ getCombat: () => combat }) });
+    assert.deepEqual([Skill.ATTACK, Skill.RANGED, Skill.MAGIC].map((s) => value.getCurrentLevel(s)), [0, 0, 3]);
+    assert.equal(combat.delay, id === 'barrelchest_anchor_bh' ? 4 : 6);
+  });
+}
 test('Weaken applies base-level demon drains and ignores misses', () => {
   for (const [name, amount] of [['Arclight', 11], ['Darklight', 11], ['Emberlight', 16]]) {
     const value = npc(undefined, true);

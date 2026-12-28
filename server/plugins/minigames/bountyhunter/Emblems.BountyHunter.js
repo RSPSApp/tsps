@@ -34,8 +34,7 @@ function carriedEmblem(player) {
 }
 
 function ownsEmblem(player) {
-  return EMBLEM_IDS.some((id) => player.getInventory().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id)));
+  return core.Bank.owns(player, EMBLEM_IDS);
 }
 
 function setTier(player, slot, tier) {
@@ -57,8 +56,8 @@ function upgradedTier(tier, killerSkulled) {
 }
 
 // Best-guess messages: no capture of them exists.
-function targetKilled({ killer, killerSkulled, penalised }) {
-  if (penalised) return;
+function targetKilled({ killer, victim, killerSkulled, penalised }) {
+  if (penalised || core.PlayerDeathTask.costsNothing(victim)) return;
   const emblem = carriedEmblem(killer);
   if (emblem) {
     const tier = upgradedTier(emblem.tier, killerSkulled);
@@ -66,12 +65,13 @@ function targetKilled({ killer, killerSkulled, penalised }) {
     setTier(killer, emblem.slot, tier);
     killer.sendMessage(`Your esoteric emblem has been upgraded to tier ${tier}.`);
   } else if (!ownsEmblem(killer) && !isIronman(killer)) {
-    killer.getInventory().forceAdd(killer, new core.Item(EMBLEM_IDS[0], 1));
+    core.PlayerDeathTask.giveKiller(killer, new core.Item(EMBLEM_IDS[0], 1));
     killer.sendMessage("You receive an esoteric emblem.");
   }
 }
 
 function died({ player }) {
+  if (core.PlayerDeathTask.costsNothing(player)) return;
   const emblem = carriedEmblem(player);
   if (!emblem) return;
   setTier(player, emblem.slot, emblem.tier - 1);

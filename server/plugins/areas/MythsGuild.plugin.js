@@ -28,6 +28,8 @@
  *   that the message box opens. Her two greetings and the option that goes away are the Wiki transcript's (14862232).
  */
 
+const { died } = require("../world/Landing");
+
 const BASEMENT = { x: 1937, y: 9008, z: 1 };
 const DOG_LINE = "Who's a good doggy!";
 const DOG_ANSWER = "She gives you a look of appreciation.";
@@ -114,6 +116,7 @@ function clipTopFloorVoid() {
 function enterPortal(player, destination) {
   player.getMovementQueue().reset();
   core.TaskManager.submit(new core.CountdownTask(player, PORTAL_DELAY_TICKS, () => {
+    if (died(player)) return;
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, PORTAL_MESSAGE);
     player.moveTo(new core.Location(destination.x, destination.y, destination.z));
     player.getPacketSender().sendSound(PORTAL_SOUND, 1, 0);

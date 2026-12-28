@@ -7,9 +7,9 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const Groups = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 
 const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 const ANCHOR = "the-namespaces-what-is-and-is-not-allowed";
@@ -29,14 +29,14 @@ test("AGENTS.md, API.md and bot-scripts.md link to the rules", () => {
 
 test("the bot-building flow's worked script only calls methods that exist in the group it names", () => {
   const doc = read("docs/agents/bot-scripts.md");
-  const example = doc.slice(doc.indexOf("// plugins/bots/bot-scripts/ChopAndDropScript.plugin.js"), doc.indexOf("Never put an axe"));
+  const example = doc.slice(doc.indexOf("// plugins/bots/bot-scripts/ChopAndDrop.script.js"), doc.indexOf("Never put an axe"));
   const layout = Groups.layout(PlayerSDK, PlayerActions);
   const missing = [...example.matchAll(/sdk\.client\.(read|queries|write|actions)\.(\w+)/g)].filter(([, group, name]) => !layout[group].has(name)).map(([all]) => all);
   assert.deepEqual(missing, []);
 });
 
 test("a script gets neither sdk.plan nor sdk.admin", () => {
-  const { scriptView } = require("../plugins/player-sdk/Script.PlayerSdk");
+  const { scriptView } = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
   const view = scriptView({ allowAnyPlayer: true, read: {}, write: {}, queries: {}, actions: {}, get plan() { throw new Error("plan"); }, get admin() { throw new Error("admin"); } });
   assert.throws(() => view.plan);
   assert.throws(() => view.admin);
@@ -80,7 +80,7 @@ const fences = (text) => [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)].map((
 function checkExamples(text, { layout = Groups.layout(PlayerSDK, PlayerActions), moved = Groups.flatNames(PlayerSDK, PlayerActions), schemas = toolSchemas() } = {}) {
   const problems = [];
   for (const [call, group, name] of text.matchAll(/\bsdk\.client\.(read|queries|write|actions)\.(\w+)/g)) if (!layout[group].has(name)) problems.push(`${call}: no such method in sdk.client.${group}`);
-  const buckets = require("../plugins/player-sdk/DataBuckets.PlayerSdk").entriesOf();
+  const buckets = require("../plugins/player-sdk/data/DataBuckets.PlayerSdk").entriesOf();
   for (const [call, bucket, name] of text.matchAll(/\bsdk\.data\.(cache|db|server)\.(\w+)/g)) if (!buckets[bucket].includes(name)) problems.push(`${call}: no such entry in sdk.data.${bucket}`);
   for (const [call, name] of text.matchAll(/\bsdk\.(\w+)\s*\(/g)) if (moved.has(name)) problems.push(`${call}): a flat call, now sdk.client.${moved.get(name)}`);
   for (const { lang, body } of fences(text)) {

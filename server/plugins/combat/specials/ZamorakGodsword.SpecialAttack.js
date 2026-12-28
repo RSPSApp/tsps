@@ -1,17 +1,18 @@
+const godswordAnimation = require("./GodswordAnimation.SpecialAttack");
 module.exports = function registerZamorakGodswordSpecialAttack(api) {
-  const { Animation, CombatFactory, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, PendingHit, Priority, Sound, Sounds } = api.core;
+  const { CombatFactory, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, PendingHit, Priority, Sound, Sounds } = api.core;
 
   const DRAIN = 50;
   const FREEZE_SECONDS = 19.2; // 32 ticks, as Ice Barrage
   const SLASH_DEFENCE_BONUS_INDEX = 1;
-  const ANIMATION = new Animation(7638);
+  const animationOf = godswordAnimation(api.core, 7638, ItemIdentifiers.ZAMORAK_GODSWORD_OR_, 7639);
   const GRAPHIC = new Graphic(1210, Priority.HIGH);
   const ICE_GRAPHIC = new Graphic(369, Priority.HIGH); // Ice Barrage impact
 
   class ZamorakGodswordCombatMethod extends MeleeCombatMethod {
     start(character, target) {
       CombatSpecial.drain(character, DRAIN);
-      character.performAnimation(ANIMATION);
+      character.performAnimation(animationOf(character));
       character.performGraphic(GRAPHIC);
       Sounds.playAreaSoundAt(character, Sound.GODSWORD_SPECIAL);
     }

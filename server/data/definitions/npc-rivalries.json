@@ -32,6 +32,22 @@
           "npcs": [662, 663, 664, 665, 666, 667, 668]
         }
       ]
+    },
+    {
+      "name": "Neitiznot's militia and the frenzied ice trolls",
+      "source": "RSProx 3026 (ticks 2925-3120): with no player attacking, the northern cave's guards and trolls hit each other and pick a new target when one dies. Wiki Ice Troll Caves: 'Six Honour guards can be found fighting ice trolls in the northern most cave'.",
+      "sides": [
+        {
+          "name": "Honour guards",
+          "$comment": "frisb_n_brg_grd_troll_cave (1892), the cave's own guards; Bork does not fight.",
+          "npcs": [1892]
+        },
+        {
+          "name": "Frenzied ice trolls",
+          "$comment": "Runt 5823, male 5824, female 5825 and grunt 5826, the kinds the recorded guards hit.",
+          "npcs": [5823, 5824, 5825, 5826]
+        }
+      ]
     }
   ]
 }

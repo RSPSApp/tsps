@@ -450,17 +450,53 @@ test("the Port Sarim notice board charts its task when inspected (rsprox 3467)",
   assert.equal(spotBit(player, spot), 1);
 });
 
-test("the crab statue hands over a Medallion fragment (rsprox 944)", () => {
+test("the crab statue hands over a Medallion fragment ashore (rsprox 944)", () => {
+  const player = captain();
+  chart(player, "generic_crab_statue");
+  assert.equal(player.getInventory().getAmount(32395), 1);
+  assert.match(player.chain ? JSON.stringify([...player.chain.getDialogues().values()].map((d) => d.text ?? d.lines ?? d)) : "", /mysterious piece of a medallion/);
+});
+
+test("charted from the boat the crab statue gives no fragment, and a full pack is no matter (Wiki: Wintumber Island)", () => {
+  const { Item } = require("../dist/game/model/Item");
   const player = captain();
   const boat = atTheHelm(player);
   boat.helmPlayerId = undefined;
   player.varbits.set(19105, 0);
   try {
+    for (let i = 0; i < 28; i++) player.getInventory().add(new Item(1511, 1), false);
     chart(player, "generic_crab_statue");
-    assert.equal(player.getInventory().getAmount(32395), 1);
-    assert.match(player.chain ? JSON.stringify([...player.chain.getDialogues().values()].map((d) => d.text ?? d.lines ?? d)) : "", /mysterious piece of a medallion/);
+    assert.equal(spotBit(player, common.spotByKey("generic_crab_statue")), 1, "charted");
+    assert.equal(player.getInventory().getAmount(32395), 0);
+    assert.equal(player.chain, undefined, "no box");
   } finally {
     leave(player);
+  }
+});
+
+test("a guest on another captain's boat gets no fragment from its deck either, and gets it ashore after", (t) => {
+  const owner = captain();
+  const guest = captain();
+  const spot = common.spotByKey("generic_crab_statue");
+  const emit = common.api().emitCustomEvent;
+  // MedallionOfTheDeep.plugin answers this one.
+  t.mock.method(common.api(), "emitCustomEvent", (name, event) => {
+    if (name === "medallion-of-the-deep:fragment-due") event.due = event.player.getInventory().getAmount(event.itemId) === 0;
+    return emit(name, event);
+  });
+  Sailing.giveBoat(owner, "skiff", "the_pandemonium");
+  assert.equal(Sailing.board(owner, "the_pandemonium"), null);
+  try {
+    assert.equal(Sailing.boardAsGuest(guest, owner, "the_pandemonium", 5), null);
+    chart(guest, spot.key);
+    assert.equal(spotBit(guest, spot), 1, "charted");
+    chart(guest, spot.key);
+    assert.equal(guest.getInventory().getAmount(32395), 0);
+    Sailing.ejectGuest(guest, new Location(2065, 2607, 0));
+    chart(guest, spot.key);
+    assert.equal(guest.getInventory().getAmount(32395), 1);
+  } finally {
+    leave(owner);
   }
 });
 
@@ -1166,9 +1202,17 @@ test("a mermaid's dive: the gear, the riddle, a wrong then right answer, the cha
     mermaid.dive({ player, npc });
     assert.match(dialogueTexts(player).join(), /You need to be wearing diving equipment to dive with me!/);
 
-    worn = [7534, 7535];
-    mermaid.dive({ player, npc });
-    assert.match(dialogueTexts(player).join(), /I want something in return.*apple pie.*three answers/);
+    for (const gear of [[7534], [7535]]) {
+      worn = gear;
+      mermaid.dive({ player, npc });
+      assert.match(dialogueTexts(player).join(), /You need to be wearing diving equipment to dive with me!/, `only ${gear}`);
+    }
+    // Wiki (Sea charting): the Medallion of the Deep does in place of the helmet and the apparatus.
+    for (const gear of [[32386], [7534, 7535]]) {
+      worn = gear;
+      mermaid.dive({ player, npc });
+      assert.match(dialogueTexts(player).join(), /I want something in return.*apple pie.*three answers/, `with ${gear}`);
+    }
     const askedTitles = () => player.sent.filter(([key, id]) => key === "sendInterfaceScript" && id === 750).map(([, , args]) => args[0]);
     // The chain's last step asks; run it as continuing would.
     [...player.chain.getDialogues().values()].at(-1).execute?.() ?? [...player.chain.getDialogues().values()].at(-1).action?.execute?.();
@@ -1368,28 +1412,21 @@ test("Chartin' Charles pays no bonus without the captain's log in the inventory 
 test("a full inventory leaves the crab statue uncharted until its fragment fits (review #1472)", () => {
   const { Item } = require("../dist/game/model/Item");
   const player = captain();
-  const boat = atTheHelm(player);
-  boat.helmPlayerId = undefined;
-  player.varbits.set(19105, 0);
   const spot = common.spotByKey("generic_crab_statue");
-  try {
-    for (let i = 0; i < 28; i++) player.getInventory().add(new Item(1511, 1), false);
-    assert.equal(player.getInventory().getFreeSlots(), 0);
-    chart(player, "generic_crab_statue");
-    tick();
-    assert.equal(spotBit(player, spot), 0, "not charted");
-    assert.equal(player.getInventory().getAmount(32395), 0);
-    assert.equal(player.messages().at(-1), "You don't have enough inventory space.");
-    assert.deepEqual(player.xp, []);
+  for (let i = 0; i < 28; i++) player.getInventory().add(new Item(1511, 1), false);
+  assert.equal(player.getInventory().getFreeSlots(), 0);
+  chart(player, "generic_crab_statue");
+  tick();
+  assert.equal(spotBit(player, spot), 0, "not charted");
+  assert.equal(player.getInventory().getAmount(32395), 0);
+  assert.equal(player.messages().at(-1), "You don't have enough inventory space.");
+  assert.deepEqual(player.xp, []);
 
-    player.getInventory().delete(1511, 1);
-    chart(player, "generic_crab_statue");
-    tick();
-    assert.equal(spotBit(player, spot), 1);
-    assert.equal(player.getInventory().getAmount(32395), 1, "the fragment, once there's room");
-  } finally {
-    leave(player);
-  }
+  player.getInventory().delete(1511, 1);
+  chart(player, "generic_crab_statue");
+  tick();
+  assert.equal(spotBit(player, spot), 1);
+  assert.equal(player.getInventory().getAmount(32395), 1, "the fragment, once there's room");
 });
 
 test("All Settings' Charting popups off (settings_sailing_charting_popup): the charting is told in chat only", () => {

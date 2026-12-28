@@ -1,4 +1,4 @@
-// A click the game answers with "I can't reach that!" ends the SDK's wait that tick (plugins/player-sdk/Sdk.PlayerSdk.js waitForSettle,
+// A click the game answers with "I can't reach that!" ends the SDK's wait that tick (plugins/player-sdk/runtime/Sdk.PlayerSdk.js waitForSettle,
 // PlayerActions' clicks), instead of waiting out the server's walk-to-interact (about 30 ticks, live: 15-18 s stands at a fence).
 // Run after `yarn build`: node --test tests/player-sdk-cant-reach.test.cjs
 
@@ -43,7 +43,7 @@ test("a message from before the click does not end it", async (t) => {
 
 // PlayerActions' clicks through a client view whose chat gets the line two ticks after the click.
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 function fakeSdk() {
   let tick = 0, clickedAt = null;
   const chat = [{ serial: 1, type: "game", text: "I can't reach that!" }]; // an old one: before the click
@@ -78,5 +78,22 @@ test("openShop, talkTo, interactLoc and gather fail with cant_reach two ticks af
     const result = await call(new PlayerActions(s));
     assert.deepEqual([name, result.success, result.reason], [name, false, "cant_reach"]);
     assert.ok(s.ticks() <= 3, `${name} returned after ${s.ticks()} ticks`);
+  }
+});
+
+test("openShop takes Buy from a keeper without Trade, and Trade from one with both", async () => {
+  for (const [options, expected] of [[["Talk-to", "Buy"], "Buy"], [["Talk-to", "Buy", "Trade"], "Trade"]]) {
+    const s = fakeSdk();
+    const keeper = { ...s.client.read.findNearbyNpc(), options };
+    s.client.read.findNearbyNpc = (_target, { option } = {}) => (!option || options.includes(option) ? keeper : null);
+    const clicked = [];
+    s.client.write.interactNpc = (_index, option) => { clicked.push(option); s.client.read.getShop = () => ({ name: "Shop of Distaste", items: [] }); };
+    for (const target of [/shop keeper/i, keeper]) {
+      s.client.read.getShop = () => null;
+      s.client.read.getNearbyNpc = () => keeper;
+      const result = await new PlayerActions(s).openShop(target);
+      assert.equal(result.success, true, result.message);
+    }
+    assert.deepEqual(clicked, [expected, expected]);
   }
 });

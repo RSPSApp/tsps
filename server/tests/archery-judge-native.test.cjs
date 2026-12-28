@@ -66,7 +66,13 @@ function harness(t) {
     assert.ok(at >= 0, `${option} in ${JSON.stringify(options)}`);
     await send({ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: at + 1 });
   }
-  return { player, send, choose, text };
+  /** Continues lines until the dialogue ends. */
+  async function finish() {
+    for (let i = 0; i < 20 && player.getDialogueManager().isActive(); i++) {
+      await send({ type: 'dialogue_continue', widgetId: (group() << 16) | (group() === 229 ? 4 : 5), childIndex: -1 });
+    }
+  }
+  return { player, send, choose, text, finish };
 }
 
 async function talk(f) {
@@ -78,11 +84,18 @@ async function talk(f) {
 
 test('"Sure, I\'ll give it a go." accepts: 200 coins for 10 bronze arrows', async (t) => {
   const f = harness(t);
+  const spam = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, 'sendTypedMessage', (type, text) => { if (type === core.ChatType.SPAM) spam.push(text); return sender; });
   await talk(f);
   await f.choose("Sure, I'll give it a go.");
   assert.equal(f.text(), "Sure, I'll give it a go.");
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000, 'nothing paid before the judge names the fee');
+  await f.finish();
+  // 1003245 tick 130: on "Great! That will be 200 coins then please." continuing, the fee, the arrows and the spam line.
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 800);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BRONZE_ARROW), 10);
+  assert.deepEqual(spam, ['You pay the judge and he gives you 10 bronze arrows.']);
 });
 
 test('"What are the rules?" and "No thanks." answer as chosen', async (t) => {
@@ -116,6 +129,7 @@ test('a full pack with a plain bronze arrow stack still starts a round', async (
   while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(core.ItemIdentifiers.LOGS, 1), false);
   await talk(f);
   await f.choose("Sure, I'll give it a go.");
+  await f.finish();
   assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 800);
   assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 15);
 });

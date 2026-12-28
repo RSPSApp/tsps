@@ -7,8 +7,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario } = require("./helpers/scenario.cjs");
-const { npcClustersFor, nearestClusters } = require("../plugins/player-sdk/NpcClusters.PlayerSdk");
-const { NPC_CLUSTER_KINDS, clusterForms } = require("../plugins/player-sdk/Queries.PlayerSdk");
+const { npcClustersFor, nearestClusters } = require("../plugins/player-sdk/data/NpcClusters.PlayerSdk");
+const { NPC_CLUSTER_KINDS, clusterForms } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
 
 // A world whose spawn file holds the given rows, with the real cache behind it.
 const worldWith = (core, rows) => ({
@@ -41,6 +41,23 @@ test("a multi-NPC's spawn is found by every named form a player could see, not u
   const byId = worldWith(s.core, [[534, 3204, 3417]]);
   const parent = nearestClusters(npcClustersFor(byId, "parent-id", (d) => (d?.getId?.() === 534 ? "parent" : null)), ["parent"], at);
   assert.equal(parent.length, 1);
+});
+
+test("a spawn that several of the asked ids name is one NPC", async (t) => {
+  const s = await scenario(t, { at: [3204, 3415, 0] });
+  const world = worldWith(s.core, [[534, 3204, 3417], [2880, 3206, 3420]]);
+  const at = { x: 3204, y: 3417, z: 0 };
+  const ids = (keys) => nearestClusters(npcClustersFor(world, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), keys, at).map((c) => [c.x, c.y, c.count]);
+  assert.deepEqual(ids([10477]), [[3204, 3417, 1]]);
+  assert.deepEqual(ids([10477, 10478]), [[3204, 3417, 1]]);
+  assert.deepEqual(ids([534, 10477, 10478]), [[3204, 3417, 1]]);
+  assert.deepEqual(ids([534, 10477, 10478, 2880]), [[3205, 3419, 2]], "each spawn weighs the same");
+  // The order of the ids moves nothing, also where their groups overlap and round differently.
+  const crowd = worldWith(s.core, [[534, 3200, 3417], [10477, 3201, 3417], [10478, 3200, 3417]]);
+  const inOrder = (keys) => nearestClusters(npcClustersFor(crowd, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), keys, { x: 3200, y: 3417, z: 0 }).map((c) => [c.x, c.y, c.count, c.distance]);
+  assert.deepEqual(inOrder([10477, 10478]), [[3200, 3417, 3, 0]]);
+  assert.deepEqual(inOrder([10478, 10477]), [[3200, 3417, 3, 0]]);
+  assert.deepEqual(Object.keys(nearestClusters(npcClustersFor(world, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), [534], at)[0]).sort(), ["count", "distance", "key", "x", "y", "z"]);
 });
 
 test("the fighting kinds count a multi-NPC by the form a fresh account sees, not a quest boss (review of #8290: Elvarg)", async (t) => {

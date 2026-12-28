@@ -62,9 +62,10 @@
  *   projectiles 1348 thrown at once (60-90), then nameless blocking locs 26209 and the leap at 2
  *   ticks, the Fire NPCs at 4, all gone at 10. Dousing is the Fire NPC's own option (7558, op1
  *   "Douse", in the cache and all 8 captured douses): the player's spell plays from where they stand
- *   (ice rush, ice burst, water bolt and Humidify's 6294 + projectile 1669 are all seen), sound 1876
- *   60 cycles in, "You douse the flame." The loc goes a tick later, the NPC 2. No XP or inventory
- *   change in any of them.
+ *   (ice rush, ice blitz, water strike and Humidify's 6294 + projectile 1669 are all seen), sound 1876
+ *   60 cycles in beside the spell's impact sound (its cast sound at once, to the raider only; Water
+ *   Surge has Water Wave's two), "You douse the flame." The loc goes a tick later, the NPC 2. No XP
+ *   or inventory change in any.
  * - Falling crystals: every 2 ticks gfx 246 on the target and projectile 1352 from a tile beside,
  *   from height 1000; 2 ticks on gfx 1353, sound 3821. Bombs: projectile 1357, sound 3120 on landing,
  *   11 ticks to gfx 40, sound 1021; as many as raiders, sometimes one more (1 or 2 solo, 4 or 5 with
@@ -164,10 +165,12 @@ const EMPTY_GOURD = 20800;
 /** Wiki: the spells that douse, by their names in CombatSpells; autocast first when it is one. */
 const DOUSING_SPELLS = ["Water Surge", "Water Wave", "Water Blast", "Water Bolt", "Water Strike", "Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"];
 /** Humidify's level and runes (astral, 3 water, fire; its cache spell obj), which LunarSpells keeps to itself. */
-const HUMIDIFY = { LEVEL: 68, RUNES: [[9075, 1], [555, 3], [554, 1]], ANIMATION: 6294, PROJECTILE: 1669 };
+const HUMIDIFY = { LEVEL: 68, RUNES: [[9075, 1], [555, 3], [554, 1]], ANIMATION: 6294, PROJECTILE: 1669, SOUND: 3614 };
 const DOUSE_REACH = 10;
 /** The Fire's Douse is its op1 (cache). */
 const DOUSE_OP = 1;
+/** The tick each player was last told they have nothing to douse a flame with. */
+const refusedAt = new WeakMap();
 
 /** Cache tiles. */
 const T = {
@@ -321,7 +324,8 @@ class OlmRoom extends Raid.Room {
       return;
     }
     const pass = () => {
-      if (!this.raid.completed) player.sendMessage("As you pass through the barrier, a sense of dread washes over you.");
+      if (Raid.raidOf(player) !== this.raid) return;
+      if (!this.raid.completed) Shared.spam(player, "As you pass through the barrier, a sense of dread washes over you.");
       const { Location } = Shared.core();
       const at = player.getLocation();
       Shared.balanceWalk(player, new Location(at.getX(), at.getY() + (inside ? -2 : 2), at.getZ()), -1, null);
@@ -446,6 +450,7 @@ class OlmRoom extends Raid.Room {
     if (!left?.isRegistered()) return;
     if (left.__coxClench > 0 && --left.__coxClench === 0) {
       left.__coxClenched = false;
+      left.setTakesNoDamage(false);
       this.animate(this.objects.leftClaw, this.isLastPhase() ? ANIM.LEFT_CLAW_DEFAULT : ANIM.LEFT_CLAW_UNCLENCH);
       if (!this.isLastPhase()) Shared.later(this.raid, TIMING.UNCLENCHED, () => this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT));
     }
@@ -655,7 +660,7 @@ class OlmRoom extends Raid.Room {
         player.performGraphic(Shared.gfx([1346, 1344, 1342][type], { height: 64 }));
         if (Shared.isProtected(player, styles[type])) return;
         this.perfect = false;
-        Shared.damage(player, Math.min(99, Math.floor(player.getHitpoints() / 2)));
+        Shared.bossHit(player, Math.min(99, Math.floor(player.getHitpoints() / 2)));
       });
     });
   }
@@ -686,10 +691,8 @@ class OlmRoom extends Raid.Room {
       let total = 0;
       for (const player of this.raiders()) {
         if (player.getLocation().equals(first) || player.getLocation().equals(second)) continue;
-        const damage = Shared.random(15, 25);
-        total += damage;
+        total += Shared.bossHit(player, Shared.random(15, 25));
         this.perfect = false;
-        Shared.damage(player, damage);
         player.sendMessage("Your health is sapped!");
         player.performGraphic(Shared.gfx(147, { height: 124 }));
         Shared.animate(player, 424);
@@ -789,7 +792,7 @@ class OlmRoom extends Raid.Room {
       Shared.sound(player, 740);
       const manager = player.getSkillManager();
       for (const skill of skills) manager.setCurrentLevel(skill, Math.max(1, manager.getCurrentLevel(skill) - 2), true);
-      Shared.later(this.raid, 1, () => Shared.damage(player, 5));
+      Shared.later(this.raid, 1, () => Shared.bossHit(player, 5));
     };
     const pulse = () => {
       if (this.raid.destroyed || this.dead) {
@@ -865,7 +868,7 @@ class OlmRoom extends Raid.Room {
           for (const player of this.raiders()) {
             if (!player.getLocation().equals(tile)) continue;
             this.perfect = false;
-            Shared.damage(player, Shared.random(8, 10));
+            Shared.bossHit(player, Shared.random(8, 10));
             player.sendMessage("You leap away from the flame, getting slightly scorched in the process.");
             Shared.animate(player, 1114);
             player.moveTo(new Location(tile.getX(), tile.getY() + dy, 0));
@@ -891,7 +894,7 @@ class OlmRoom extends Raid.Room {
     });
     Shared.later(this.raid, 10, () => {
       for (const fire of fires) {
-        fire.__coxFireWall = false;
+        fire.__coxFireOut = true;
         this.removeNpc(fire);
       }
       for (const loc of locs.values()) ObjectManager.deregister(loc, true);
@@ -899,7 +902,7 @@ class OlmRoom extends Raid.Room {
       for (const player of this.raiders()) {
         if (player.getLocation().getY() !== y) continue;
         this.perfect = false;
-        Shared.damage(player, Shared.random(50, 65));
+        Shared.bossHit(player, Shared.random(50, 65));
       }
       this.busy.delete("fireWall");
     });
@@ -943,35 +946,49 @@ class OlmRoom extends Raid.Room {
    * captures: no XP or inventory change), or failing that a vessel of water (Wiki) is used.
    */
   douse(player, fire, vessel = null) {
-    const { Animation, Projectile } = Shared.core();
+    const { Animation, CombatSpells, MagicCombatMethod, Projectile } = Shared.core();
     const tile = fire.getLocation();
     const spell = vessel ? null : this.dousingSpell(player);
     const humidify = !vessel && !spell && this.canHumidify(player);
     const item = vessel ?? (spell || humidify ? null : [WATER_GOURD, ...WATERING_CANS].find((id) => Shared.has(player, id)));
     if (!spell && !humidify && !item) {
-      player.sendMessage("Only water, ice spells or humidify can douse this flame!");
+      // rsprox 227/910501 tick 4552 and 227/910547, 910565, 910599, 236/911325: this game message,
+      // once a tick however many clicks (three there, on two flames at 4634).
+      const tick = Shared.cycle();
+      if (refusedAt.get(player) === tick) return;
+      refusedAt.set(player, tick);
+      player.sendMessage("The magical fire doesn't seem likely to be affected by anything you're carrying.");
       return;
     }
     player.setPositionToFace(tile);
+    Shared.areaSound(this.viewers(), 1876, tile, { delay: 60 });
     if (spell) {
       spell.startCast(player, fire);
+      // rsprox 3389 tick 5024, 3282 tick 7286, 3285 tick 16864: the cast to its caster, the impact at the flame.
+      // Water Surge is heard here as Water Wave (213, 214), under its own graphics; its 4030 and 4029 are for combat
+      // (rsprox 239/930012 tick 3131, a normal world).
+      const sounds = spell === CombatSpells.WATER_SURGE ? CombatSpells.WATER_WAVE : spell;
+      const castSound = MagicCombatMethod.castSoundFor(sounds);
+      if (castSound) Shared.sound(player, castSound.getId());
+      const impactSound = MagicCombatMethod.impactSoundFor(sounds);
+      if (impactSound) Shared.areaSound(this.viewers(), impactSound.getId(), tile, { delay: 60 });
       const impact = spell.endGraphic?.()?.getId?.();
       if (impact) Shared.graphicAt(this.viewers(), impact, tile, { delay: 60 });
     } else if (humidify) {
       player.performAnimation(new Animation(HUMIDIFY.ANIMATION));
       new Projectile(player.getLocation(), tile, null, HUMIDIFY.PROJECTILE, 0, 60, 2.5, 0, this.map).withAngle(0).withProgress(32).sendProjectile();
+      Shared.sound(player, HUMIDIFY.SOUND); // 820 ticks 6345, 6426, 8794 and 9093
     } else {
       this.useVessel(player, item);
     }
-    Shared.areaSound(this.viewers(), 1876, tile, { delay: 60 });
     this.extinguish(player, fire);
   }
 
   /** rsprox captures: the message at once, the fire's loc a tick later, the NPC a tick after that. */
   extinguish(player, fire) {
-    if (!fire.__coxFireWall) return;
-    fire.__coxFireWall = false;
-    player.sendMessage("You douse the flame.");
+    if (fire.__coxFireOut) return;
+    fire.__coxFireOut = true;
+    Shared.spam(player, "You douse the flame.");
     Shared.later(this.raid, 1, () => fire.__coxFireLoc?.());
     Shared.later(this.raid, 2, () => this.removeNpc(fire));
   }
@@ -1004,7 +1021,7 @@ class OlmRoom extends Raid.Room {
         Shared.areaSound(this.viewers(), 3821, tile, { range: 3 });
         for (const player of this.raiders()) {
           if (!player.getLocation().equals(tile)) continue;
-          Shared.damage(player, Shared.random(15, 20));
+          Shared.bossHit(player, Shared.random(15, 20));
           player.sendMessage("The falling crystal shatters into you.");
         }
       });
@@ -1056,7 +1073,7 @@ class OlmRoom extends Raid.Room {
           const distance = player.getLocation().getDistance(tile);
           if (distance > 4) continue;
           this.perfect = false;
-          Shared.damage(player, Math.min(60, 15 * (5 - distance)));
+          Shared.bossHit(player, Math.min(60, 15 * (5 - distance)));
         }
       }
       this.busy.delete("crystalBombs");
@@ -1105,7 +1122,7 @@ class OlmRoom extends Raid.Room {
             }
           }
           this.perfect = false;
-          Shared.damage(player, Shared.random(17, 34));
+          Shared.bossHit(player, Shared.random(17, 34));
           player.sendMessage("The crystal beneath your feet grows rapidly and shunts you to the side.");
           Shared.animate(player, 1114);
           if (around.length) player.moveTo(Shared.randomOf(around));
@@ -1146,7 +1163,7 @@ class OlmRoom extends Raid.Room {
         Shared.areaSound(this.viewers(), 3887, bolt.tile, { range: 3 });
         for (const player of this.raiders()) {
           if (!player.getLocation().equals(bolt.tile)) continue;
-          Shared.damage(player, Shared.random(5, 13));
+          Shared.bossHit(player, Shared.random(5, 13));
           player.sendMessage("<col=ff0000>You've been electrocuted to the spot!</col>");
           player.sendMessage("<col=ff3045>You've been injured and can't use protection prayers!</col>");
           for (const prayer of [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.PROTECT_FROM_MISSILES]) {
@@ -1218,13 +1235,13 @@ class OlmRoom extends Raid.Room {
         this.perfect = false;
         Shared.areaSound(this.viewers(), 200, from, { range: 3 });
         primary.moveTo(destination);
-        Shared.later(this.raid, 1, () => Shared.damage(primary, damage));
+        Shared.later(this.raid, 1, () => Shared.bossHit(primary, damage));
         if (secondary) {
           Shared.areaSound(this.viewers(), 200, destination, { range: 3 });
           secondary.moveTo(from);
           primary.performGraphic(Shared.gfx(1039));
           secondary.performGraphic(Shared.gfx(1039));
-          Shared.later(this.raid, 1, () => Shared.damage(secondary, damage));
+          Shared.later(this.raid, 1, () => Shared.bossHit(secondary, damage));
           primary.sendMessage(`Yourself and ${Shared.displayName(secondary)} have swapped places!`);
           secondary.sendMessage(`Yourself and ${Shared.displayName(primary)} have swapped places!`);
         } else {
@@ -1245,6 +1262,19 @@ class OlmRoom extends Raid.Room {
 
   // ---------------------------------------------------------------- damage and the claws
 
+  /** A fallen claw, and the left one clenched or under its infinity sign. */
+  immune(npc) {
+    return npc.__coxOlm === true && (npc.__coxDown === true || (npc === this.leftClaw && npc.__coxClenched === true));
+  }
+
+  /**
+   * The head until the final stand, though attacks hurt it: six Vengeances against it land as 0s (234/00820 t7751, t7759,
+   * t7815 and t7966, 239/930011 t3305, 239/930012 t2597). A claw as for hits.
+   */
+  blocksRebounds(npc) {
+    return npc === this.head ? !this.finalStand() : this.immune(npc);
+  }
+
   modifyHit(npc, hit) {
     if (!npc.__coxOlm) return;
     if (npc.__coxDown) {
@@ -1254,24 +1284,15 @@ class OlmRoom extends Raid.Room {
     }
     const attacker = hit.getAttacker?.()?.isPlayer?.() ? hit.getAttacker().getAsPlayer() : null;
     // A third against some styles: already taken off the rolled hitsplats (Room.resistance).
-    let factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
-    if (npc === this.leftClaw) {
-      if (npc.__coxClenched) {
-        if (this.isLastPhase()) {
-          // The infinity sign: the damage heals it.
-          const healed = hit.getTotalDamage();
-          for (const part of hit.getHits()) part.setDamage(0);
-          hit.updateTotalDamage();
-          npc.heal(healed);
-          return;
-        }
-        factor = 0;
-        attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
-      }
+    const factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
+    if (npc === this.leftClaw && hit.getBlockedDamage() !== undefined) {
+      // The infinity sign: the damage heals it.
+      if (this.isLastPhase()) npc.heal(hit.getBlockedDamage());
+      else attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
+      return;
     }
     if (factor !== 1) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(factor);
     }
     if (hit.getTotalDamage() > 0) {
       if (npc === this.leftClaw) this.clawHitAt.left = this.raid.ticks;
@@ -1298,6 +1319,7 @@ class OlmRoom extends Raid.Room {
     if (damage < threshold) return;
     claw.__coxClenched = true;
     claw.__coxClench = TIMING.CLENCH;
+    claw.setTakesNoDamage(true);
     for (const player of this.raiders()) player.sendMessage("The Great Olm's left claw clenches to protect itself temporarily.");
     this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_CLENCH);
     Shared.later(this.raid, TIMING.TWITCH, () => {
@@ -1441,6 +1463,8 @@ class OlmRoom extends Raid.Room {
 
   /** The last claw down: the head falls 4 ticks later, goes at 6, crystals from 10, and it rises across the chamber at 38. */
   switchSides() {
+    // Each of two claws felled together finds the other gone; the fight still moves on by one phase.
+    if (this.transitioning) return;
     this.transitioning = true;
     Shared.later(this.raid, TIMING.HEAD_FALL, () => {
       this.animate(this.objects.head, ANIM.HEAD_FALL);
@@ -1483,8 +1507,8 @@ class OlmRoom extends Raid.Room {
         Shared.areaSound(this.viewers(), 1021, tile, { range: 4 });
         for (const player of this.raiders()) {
           const distance = player.getLocation().getDistance(tile);
-          if (distance === 0) Shared.damage(player, Shared.random(16, 25));
-          else if (distance === 1) Shared.damage(player, Shared.random(10, 16));
+          if (distance === 0) Shared.bossHit(player, Shared.random(16, 25));
+          else if (distance === 1) Shared.bossHit(player, Shared.random(10, 16));
         }
       });
     };
@@ -1622,10 +1646,15 @@ function useBarrier(event) {
   return true;
 }
 
-/** The Olm's room when this NPC is a burning fire wall; false when the player is out of the chamber. */
+/**
+ * The Olm's room when this NPC is a burning flame, null when it is no flame. False when there is
+ * nothing to do: the player is out of the chamber, or the flame is out and its NPC still there
+ * (rsprox 227/910534 ticks 5777-5778: eight clicks, one message and no step).
+ */
 function fireRoomOf(npc, player) {
   const room = npc?.__coxRoom;
   if (!(room instanceof OlmRoom) || !npc.__coxFireWall) return null;
+  if (npc.__coxFireOut) return false;
   if (room.inChamber(player.getLocation())) return room;
   player.sendMessage("You can't reach that.");
   return false;

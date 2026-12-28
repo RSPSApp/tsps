@@ -452,3 +452,16 @@ after(() => {
     for (const gift of core.World.getItems().filter(item => item.getOwner() === player.getUsername())) core.ItemOnGroundManager.deregister(gift);
   }
 });
+
+test("the gift's Jeweller's chisel fills its collection log slot; a gem does not", t => {
+  const Progress = require("../plugins/achievements/collectionlog/Progress.CollectionLog");
+  const chisel = id("JEWELLERS_CHISEL"), random = Math.random;
+  for (const [roll, logged] of [[0.5, 0], [0, 1]]) {
+    const f = actor(t); shaped(f); position(f.player, front());
+    Math.random = () => roll;
+    try { click(f.player); tick(3); } finally { Math.random = random; }
+    assert.ok(f.messages.some(text => text.startsWith("You have crafted 1 sunstone golem")), "finished");
+    assert.equal(Progress.obtained(f.player, chisel), logged);
+    assert.equal(f.messages.some(text => /collection log.*Jeweller's chisel/.test(text)), logged === 1);
+  }
+});

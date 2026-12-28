@@ -10,6 +10,8 @@
  * the tree!" and the seed lands straight in the inventory. They are used on the Vale Totems ents
  * (minigames/valetotems/Trails.ValeTotems.js).
  */
+const { inVarlamore } = require("../Varlamore");
+
 const ENT_SEED_CHANCE = 400;
 const ENT_SEED = 31018;
 const LIFETIME_VARP = "varlamore_ent_seed_lifetime";
@@ -17,18 +19,8 @@ const LIFETIME_ATTRIBUTE = "woodcutting:ent-seeds";
 const MESSAGE = "An ent seed falls out of the tree!";
 // TREES rows by name. Regular, dead, achey and the rest give none (Wiki).
 const SEED_TREES = new Set(["oak", "willow", "maple", "teak", "mahogany", "yew", "magic", "camphor", "ironwood", "rosewood"]);
-// Varlamore as the league areas map it (modes/data/league-areas.json "varlamore": map squares x 17-29,
-// y 44-52): Auburnvale, the Tlati Rainforest, Aldarin, the Avium Savannah and the Custodia Mountains all
-// lie in it, and so do the Locus Oasis and Nemus Retreat patches.
-const VARLAMORE = { minX: 17 << 6, maxX: (30 << 6) - 1, minY: 44 << 6, maxY: (53 << 6) - 1 };
 
 let pluginApi = null;
-
-function inVarlamore(location) {
-  if (!location) return false;
-  const x = location.getX(), y = location.getY();
-  return x >= VARLAMORE.minX && x <= VARLAMORE.maxX && y >= VARLAMORE.minY && y <= VARLAMORE.maxY;
-}
 
 function canDrop(tree, location) {
   return SEED_TREES.has(tree?.name) && inVarlamore(location);

@@ -1,6 +1,7 @@
 import { CacheIndex } from "../../../rs/cache/CacheIndex";
 import { CacheSystem } from "../../../rs/cache/CacheSystem";
 import { BitmapFont } from "../../../rs/font/BitmapFont";
+import type { FrameInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import type { WidgetNode } from "../../../widgets/WidgetNode";
 import { ClipRect } from "../scissor";
@@ -84,6 +85,7 @@ export type GLRenderOpts = {
             widget?: any;
             sequenceId?: number;
             sequenceFrame?: number;
+            interpolation?: FrameInterpolation;
             depthTest?: boolean;
             // Lighting parameters
             ambient?: number;

@@ -47,6 +47,8 @@ const EXITS = [
 const GIANTS_DEN = { varbit: "cata_hole_giants_den", vine: { x: 1639, y: 10047 }, entrance: { x: 1462, y: 9878 }, bottom: [1639, 10046, 0] };
 /** The exits a player has opened, by varbit name. */
 const EXITS_ATTRIBUTE = "catacombs-of-kourend:exits";
+/** The league task for having every one of the five ways back in (Shattered Relics). */
+const ALL_EXITS_TASK = "unlock-all-catacombs-entrances";
 
 const PICKUP_FLOOR = 827; // human_pickupfloor
 const READ_SCROLL = 2171; // human_use_wom_telecope
@@ -190,6 +192,7 @@ function openedExits(player) {
 function openExit(player, exit) {
   const exits = openedExits(player);
   if (!exits.includes(exit.varbit)) player.setAttribute(EXITS_ATTRIBUTE, [...exits, exit.varbit]);
+  if (openedExits(player).length === EXITS.length + 1) core.PluginManager.emitCustomEvent("league:complete-task", { player, id: ALL_EXITS_TASK });
   player.getPacketSender().sendVarbit(varbitId(exit.varbit), 1);
 }
 

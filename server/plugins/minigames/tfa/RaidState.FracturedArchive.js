@@ -24,6 +24,8 @@
 const Shared = require("./Shared.FracturedArchive");
 const Parties = require("./Parties.FracturedArchive");
 
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+
 const { SCRIPT, SLOT, TILE, MUSIC } = Shared;
 
 const ATTR_RAID = "fractured-archive:raid";
@@ -39,6 +41,8 @@ const ENTER_HUD_DELAY = 7;
 const WIPE_DELAY = 2;
 const WIPE_MOVE_DELAY = 3;
 const LEAVE_MOVE_DELAY = 3;
+/** The most a wipe waits for a death that never ends (ours). */
+const DEATH_WAIT_TICKS = 10;
 
 /** Between rooms (captured): the move four ticks after the fade, the HUD two ticks later. */
 const ROOM_MOVE_DELAY = 4;
@@ -84,6 +88,9 @@ function areaClass() {
   const { PrivateArea, Boundary } = Shared.core();
   const { ARCHIVE_BOXES, ARCHIVE_PLANES } = Shared;
   AreaClass = class FracturedArchiveArea extends PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): Deadman knows a raid by it. */
+    pluginName = "FracturedArchive";
+
     constructor(raid) {
       super(ARCHIVE_BOXES.flatMap((box) => ARCHIVE_PLANES.map((z) => new Boundary(box.minX, box.maxX, box.minY, box.maxY, z))));
       this.raid = raid;
@@ -149,6 +156,8 @@ class Member {
     this.moving = false;
     /** The key of the room they are on their way to. */
     this.goingTo = null;
+    /** Said "Yes, abandon the raid.", and is on their way out. */
+    this.gaveUp = false;
   }
 }
 
@@ -428,8 +437,7 @@ class Room {
     const hit = new PendingHit(npc, target, styleMethod(style), { delay, rollAccuracy: !accurate });
     CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
     if (prayable && target.isPlayer?.() && Shared.isProtected(target, style)) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * prayerMultiplier));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(prayerMultiplier);
     }
     return hit;
   }
@@ -465,6 +473,9 @@ class Raid {
     this.id = nextRaidId++;
     this.party = party;
     party.raid = this;
+    // Ours: the party is settled as its leader goes in. The board takes no applications for it from here on
+    // (Parties' rightsOf), so the ones still waiting end too.
+    party.applicants = [];
     /** The client's tfa_mycontroller while inside (an opaque number on live). */
     this.controller = 0x3000000 + this.id;
     this.players = [];
@@ -510,6 +521,11 @@ class Raid {
 
   hasMember(player) {
     return this.players.includes(player);
+  }
+
+  /** Inside, or logged out in there: `rejoin` puts them back while the raid lasts. */
+  keepsPlaceOf(player) {
+    return this.hasMember(player) || this.away.has(player.getUsername());
   }
 
   /** A member's or an outside spectator's HUD state. */
@@ -982,13 +998,23 @@ class Raid {
     }
     if (!room?.isStarted() || !member.fighting) {
       player.moveTo(room ? room.worldLoc(room.arrivalTile()) : Shared.loc(TILE.RAID_ARRIVAL));
+      this.checkWipe();
       return;
     }
     member.dead = true;
+    this.loseRetrievals(player);
     this.deathCount = (this.deathCount ?? 0) + 1;
     if (room.fighters().length > 0) player.sendMessage("You will respawn when your party completes or fails the challenge.");
     this.spectate(player, room);
     this.checkWipe();
+  }
+
+  /**
+   * Wiki (The Fractured Archive, Death mechanics): "Dying in the Fractured Archive causes the contents of an Item
+   * Retrieval Service to be lost", whether or not the party goes on.
+   */
+  loseRetrievals(player) {
+    Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
   /** At the room's corner, out of the fight, with the inventory and combat tabs closed. */
@@ -1004,8 +1030,7 @@ class Raid {
     const sender = player.getPacketSender();
     sender.sendVarbit(Shared.id("varbit", "SPECTATE_MODE"), 1);
     sender.sendVarbit(Shared.id("varbit", "SPECTATE_SLOT"), 0);
-    sender.closeSubInterface(Shared.id("component", "SIDE_INVENTORY"));
-    sender.closeSubInterface(Shared.id("component", "SIDE_COMBAT"));
+    closeTabs(player);
     Shared.api().emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
   }
 
@@ -1057,14 +1082,24 @@ class Raid {
     player.moveTo(room.worldLoc(room.arrivalTile()));
   }
 
-  /** The raid fails once nobody in the challenge is standing. */
-  checkWipe() {
+  /**
+   * The raid fails once nobody in the challenge is standing. Someone still falling is waited for. Every death that ends asks
+   * for itself, so an older question no longer counts; one that never ends holds the wipe for DEATH_WAIT_TICKS at most.
+   */
+  checkWipe(waited = false) {
     const room = this.room;
     if (this.over || !room?.isStarted()) return;
     if (room.fighters().length > 0) return;
+    const deaths = this.deathCount;
     Shared.later(this, WIPE_DELAY, () => {
-      if (!this.over && this.room === room && room.isStarted() && room.fighters().length === 0) this.fail();
+      if (this.over || this.room !== room || !room.isStarted() || room.fighters().length > 0 || this.deathCount !== deaths) return;
+      if (waited || !this.someoneFalling()) this.fail();
+      else Shared.later(this, DEATH_WAIT_TICKS, () => this.deathCount === deaths && this.checkWipe(true));
     });
+  }
+
+  someoneFalling() {
+    return this.players.some((player) => !this.member(player).dead && player.isFinishingDeath?.() === true);
   }
 
   /** Everyone back in the lobby, their items lost as a death would take them (captured). */
@@ -1080,15 +1115,20 @@ class Raid {
       player.getPacketSender().sendSong(MUSIC.IN_RAID).sendJingle(MUSIC.FAILED_JINGLE, 0);
     }
     Shared.later(this, WIPE_MOVE_DELAY, () => {
+      // What each has in an open window joins their own items first, so no offer falls as its trade closes.
+      for (const player of players) {
+        if (this.players.includes(player)) Shared.api().emitCustomEvent("window-items:hold", { player });
+      }
       for (const player of players) {
         if (!this.players.includes(player)) continue;
         const fought = this.member(player).fighting;
         record(player, "overall", "wipes");
         record(player, "overall", "failures");
         this.leaveArea(player);
-        this.remove(player);
+        this.remove(player, !this.member(player).gaveUp);
         player.moveTo(Shared.loc(TILE.WIPE_RETURN));
         if (fought) Shared.core().PlayerDeathTask.loseItemsAsDeath(player, Shared.loc(TILE.WIPE_RETURN));
+        else Shared.api().emitCustomEvent("window-items:return", { player });
         Shared.fade(player, false);
       }
       this.dispose();
@@ -1097,9 +1137,18 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
-  /** "Yes, abandon the raid.": out to the lobby; there's no coming back to this run. */
+  /**
+   * "Yes, abandon the raid.": out to the lobby; there's no coming back to this run. Not for a member
+   * who has fallen in the fight, or is falling: they stay for its end, which settles their items (the
+   * line is the Tombs of Amascut's for its dead; no recording has the Archive's).
+   */
   abandon(player) {
     if (!this.players.includes(player)) return;
+    if (this.member(player)?.dead || player.isFinishingDeath?.() === true) {
+      Shared.mesbox(player, "A mysterious force prevents you from doing that.");
+      return;
+    }
+    this.member(player).gaveUp = true;
     player.sendMessage("You abandon the raid and leave the Fractured Archive.");
     record(player, "overall", "failures");
     Shared.fade(player, true);
@@ -1131,8 +1180,8 @@ class Raid {
     });
   }
 
-  /** Takes a player out of the raid and their party. */
-  remove(player) {
+  /** Takes a player out of the raid, and out of their party unless they were wiped with it. */
+  remove(player, wiped = false) {
     // The room settles what the player is owed (the vault's loot), wherever in the raid they are.
     this.room?.onPlayerGone?.(player);
     const member = this.members.get(player);
@@ -1151,12 +1200,13 @@ class Raid {
     Shared.api().emitCustomEvent("fractured-archive:left", { player, raid: this });
     player.getPacketSender().sendConfig(Shared.id("varp", "CONTROLLER"), -1);
     Shared.api().emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
-    this.party.remove(player);
+    if (!wiped) this.party.remove(player);
     // Nobody left inside: the raid ends; anyone logged out finds no party when they return.
     if (this.players.length === 0) {
       this.dispose();
       return;
     }
+    if (!wiped) Shared.api().emitCustomEvent("fractured-archive:party-changed", { party: this.party });
     this.pruneRooms();
     this.checkWipe();
   }
@@ -1179,6 +1229,8 @@ class Raid {
     this.room?.onPlayerGone?.(player);
     const member = this.member(player);
     const fight = !!this.room?.isStarted() && member.fighting && !member.dead;
+    // Here, not on return: a fight the others win meanwhile no longer counts as a fall then (forgiveAwayFalls).
+    if (fight) this.loseRetrievals(player);
     this.away.set(player.getUsername(), { fight: fight || member.dead, room: member.roomKey });
     player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: fight || member.dead });
     this.players = this.players.filter((other) => other !== player);
@@ -1212,10 +1264,20 @@ class Raid {
       member.dead = true;
       this.spectate(player, room);
     }
-    this.openHud(player);
+    // The others' panels have them back; their own comes with their game window (`showAfterLogin`).
+    this.refreshStatuses();
     // As for any arrival: the vault rolls the loot of a member who was away and shows them their chest.
     room.onArrive?.(player);
     return true;
+  }
+
+  /**
+   * What a member back from a logout sees of the raid. A login's game window is sent after `rejoin`, and again as they
+   * press Play on the welcome screen: it closes the panel and has every side tab, also those a spectator doesn't have.
+   */
+  showAfterLogin(player) {
+    this.openHud(player);
+    if (this.member(player).dead) closeTabs(player);
   }
 
   /** The raid's end, however it came: nothing that it built stays. */
@@ -1229,8 +1291,20 @@ class Raid {
     this.room = null;
     if (!this.area.isDestroyed()) this.area.destroy();
     raids.delete(this.id);
-    this.party.raid = null;
-    this.party.dispose();
+    this.endForParty();
+  }
+
+  /**
+   * The party outlives its raid: after a wipe (the 28 October 2026 update), and for the members who were still in the lobby
+   * when the last raider left or logged out (ours). It's on the board again and can go in again. Members who are logged out
+   * leave it (ours), as they do in the lobby; the next one leads.
+   */
+  endForParty() {
+    const { party } = this;
+    party.raid = null;
+    for (const member of [...party.members]) if (this.away.has(member.getUsername())) party.remove(member);
+    if (party.members.length === 0) party.dispose();
+    Shared.api().emitCustomEvent("fractured-archive:party-changed", { party });
   }
 }
 
@@ -1244,6 +1318,13 @@ const INVENTORY_INV = 93;
 const OTHER_INVENTORY = 32768;
 /** interface_invother_init. */
 const INVOTHER_INIT_SCRIPT = 158;
+
+/** A spectator has no inventory or combat tab. */
+function closeTabs(player) {
+  const sender = player.getPacketSender();
+  sender.closeSubInterface(Shared.id("component", "SIDE_INVENTORY"));
+  sender.closeSubInterface(Shared.id("component", "SIDE_COMBAT"));
+}
 
 /** The inventory and combat tabs back after spectating. */
 function restoreTabs(player) {

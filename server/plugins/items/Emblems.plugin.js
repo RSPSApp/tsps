@@ -36,13 +36,24 @@ function toLocation(rawLocation, fallbackLocation) {
   return fallbackLocation ?? null;
 }
 
-let ItemOnGroundManager;
+/**
+ * `items:never-kept-on-death` { item, playerKill, neverKept }, for the Items Kept on Death screen: a PvM death destroys
+ * every emblem, and a player's kill the first tier, which has none below it to drop.
+ */
+function answerNeverKept(query) {
+  const itemId = query.item.getId();
+  if (isEmblemItemId(itemId) && (!query.playerKill || resolveDowngradedEmblemId(itemId) === null)) query.neverKept = true;
+}
+
+/** `items:lost-to-pvp-killer` { item, lost }, for that screen: a player's kill takes the next tier down. */
+function answerLostToPvpKiller(query) {
+  if (resolveDowngradedEmblemId(query.item.getId()) !== null) query.lost = true;
+}
 
 module.exports = {
   name: "Emblems",
   description: "Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept.",
   register(api) {
-    ItemOnGroundManager = api.getItemOnGroundManager();
     api.onShouldKeepItemOnDeath((event) => {
       const itemId = event.item?.getId?.();
       if (!isEmblemItemId(itemId)) {
@@ -77,11 +88,7 @@ module.exports = {
         return;
       }
 
-      ItemOnGroundManager.registerNonGlobals(
-        PlayerDeathTask.lootOwner(event.player, event.killer),
-        new Item(downgradedEmblemId),
-        dropLocation
-      );
+      PlayerDeathTask.dropLoot({ ...event, location: dropLocation }, new Item(downgradedEmblemId), { goesGlobal: false });
 
       const droppedName =
         ItemDefinition.forId(downgradedEmblemId)?.getName?.() ?? "Mysterious emblem";
@@ -91,6 +98,9 @@ module.exports = {
           `@red@${event.player?.getDisplayName?.() ?? "A player"} dropped a ${droppedName}!`
         );
     });
+
+    api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
 
     api.log("registered", { emblemCount: EMBLEM_IDS.size });
   },

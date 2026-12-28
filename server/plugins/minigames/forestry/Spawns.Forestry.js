@@ -116,7 +116,11 @@ function recentChoppersNear(location) {
 /** A log: the tree may now bring an event, if its choppers have chopped long enough. */
 function logChopped({ player }) {
   const record = choppers.get(player);
-  if (record && record.chopped >= record.needed) trySpawn(player, record);
+  if (!record) return;
+  // Content may make an event likelier ("forestry:event-odds", a league's "3x more likely"): the chopping counts for more.
+  const odds = { player, multiplier: 1 };
+  Common.api.emitCustomEvent("forestry:event-odds", odds);
+  if (record.chopped * odds.multiplier >= record.needed) trySpawn(player, record);
 }
 
 /**

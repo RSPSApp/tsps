@@ -100,9 +100,7 @@ function creditsOf(player) {
 
 /** One token at a time, whether it is carried or banked (Wiki: "only one reward token at a time"). */
 function ownsToken(player) {
-  if (player.getInventory().contains(TOKEN_ID)) return true;
-  const banks = player.getBanks?.() ?? (player.getBank ? [player.getBank()] : []);
-  return banks.some((bank) => bank?.contains?.(TOKEN_ID));
+  return core.Bank.owns(player, TOKEN_ID);
 }
 
 /** How many food items the token holds: one per 12 credits, at most ten. */
@@ -309,7 +307,9 @@ function declineOrder(player, tier) {
 function checkBox({ player }) {
   const session = sessions.get(player);
   if (!session) {
-    player.sendMessage("You have no delivery to check.");
+    // Wiki (Aluft Aloft box, Trivia): a box with no delivery to its name disappears when checked.
+    player.getInventory().deleteNumber(BOX_ID, player.getInventory().getAmount(BOX_ID));
+    player.sendMessage("You are not currently playing the game, so you don't need this box!");
     return;
   }
   player.sendMessage(`Your delivery box says: ${session.npcName} wants a ${session.itemName}.`);
@@ -440,7 +440,10 @@ function refundToken(player, order) {
   player.getInventory().adds(TOKEN_ID, 1);
 }
 
-/** Logout, disconnect or death before the gnome arrives returns the token; the credits never left. */
+/**
+ * Logout, disconnect, death or a minigame putting the player's things aside before the gnome arrives returns the token;
+ * the credits never left. Without room for it, Gianne gives a new one.
+ */
 function cancelPendingDelivery({ player }) {
   const order = pendingDeliveries.get(player);
   if (!order) return;
@@ -551,10 +554,17 @@ function awardCredits(player, amount) {
 
 function abandon({ player }) {
   const session = sessions.get(player);
-  if (!session) return;
+  if (!session || core.PlayerDeathTask.costsNothing(player)) return;
   sessions.delete(player);
   const inventory = player.getInventory();
   if (inventory.contains(BOX_ID)) inventory.deleteNumber(BOX_ID, 1);
+}
+
+/** A death ends the order, unless it takes nothing carried (`player:death-keeps-carried`). */
+function abandonOnDeath(event) {
+  const query = { player: event.player, keeps: false };
+  api.emitCustomEvent("player:death-keeps-carried", query);
+  if (!query.keeps) abandon(event);
 }
 
 function attach(pluginApi) {
@@ -572,8 +582,9 @@ function attach(pluginApi) {
   api.onPlayerLogout(cancelPendingDelivery);
   api.onPlayerDisconnect(abandon);
   api.onPlayerDisconnect(cancelPendingDelivery);
-  api.onPlayerDeath(abandon);
+  api.onPlayerDeath(abandonOnDeath);
   api.onPlayerDeath(cancelPendingDelivery);
+  api.onCustomEvent("belongings:put-aside", cancelPendingDelivery);
   api.onServerStartup(startTimer);
   api.onCustomEvent("agent:advance-time", advanceTime);
 }

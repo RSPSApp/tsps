@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-27, branch fix/pandemonium-journal: the journal was our own text, one invented page per stage. It now sends the pages rsprox 235 sends (3651 and 3448: stages 10, 20, 22, 24, 30, 36 and 40; plugins/quests/pandemonium/Journal.Pandemonium.js, journalAsSent). A recorded page also stands for the stages sharing its step (8, 26, 32, 34, 38, 42). Ours: stages 2-6, 12-18, 28 and 44 on were never recorded and show the struck parts live shows later, then our earlier wording for the step; from 46 on the cargo part is left out and the completed page strikes the recorded parts. Task statuses unchanged. Sources: docs/quests/pandemonium/README.md.",
+  "implementedIn": [
+    "server/plugins/quests/pandemonium/Journal.Pandemonium.js",
+    "server/tests/pandemonium-journal.test.cjs"
+  ]
+}

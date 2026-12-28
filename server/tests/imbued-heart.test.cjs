@@ -41,9 +41,12 @@ before(async () => {
       else if (name === "Saturated heart") invigorateSaturated = actions.Invigorate;
       else assert.fail(`unexpected item hook ${name}`);
     },
-    onPlayerDeath: (handler) => { resetOnDeath = handler; },
     onPlayerProcess: (handler) => { processPlayer = handler; },
-    onCustomEvent: (name, handler) => { if (name === "stats:boost-held") holdBoost = handler; feroxResets[name] = handler; },
+    onCustomEvent: (name, handler) => {
+      if (name === "stats:boost-held") holdBoost = handler;
+      if (name === "player:died") resetOnDeath = handler;
+      feroxResets[name] = handler;
+    },
     onItemOnItem: (first, second, handler) => {
       assert.deepEqual([first, second], ["Ancient essence", "Imbued heart"]);
       useEssence = handler;

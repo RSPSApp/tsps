@@ -5,6 +5,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario } = require("./helpers/scenario.cjs");
 
+test("sdk.data.item: a weapon's ticks between attacks, as combat finds them for its wielder; null for what is no weapon", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], equipment: ["Rune 2h sword"] });
+  const { item, items } = bot.sdk.data;
+  // Wiki: scimitar 4, longsword 5, battleaxe 6, two-handed sword 7, shortbow 4 (Rapid 3).
+  assert.deepEqual([items.RUNE_SCIMITAR, items.RUNE_LONGSWORD, items.RUNE_BATTLEAXE, items.RUNE_2H_SWORD, items.SHORTBOW].map((id) => item(id).attackSpeed), [4, 5, 6, 7, 4]);
+  assert.equal(item(items.RUNE_KITESHIELD).attackSpeed, null);
+  assert.equal(item(items.LOBSTER).attackSpeed, null);
+  const { WeaponProfiles } = require("../dist/game/content/combat/WeaponProfile");
+  assert.equal(item(items.RUNE_2H_SWORD).attackSpeed, WeaponProfiles.attackSpeed(bot.player, -1), "what its wielder attacks at");
+});
+
 test("sdk.data.item: a bow names the arrows it fires and its range; a thrown weapon is its own ammunition; a scimitar is no ranged weapon", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { item, items } = bot.sdk.data;
@@ -33,4 +44,21 @@ test("sdk.data.item: a bow names the arrows it fires and its range; a thrown wea
   const { RangedWeapon } = require("../dist/game/content/combat/ranged/RangedData");
   assert.equal(RangedWeapon.forItem(items.SHORTBOW), RangedWeapon.SHORTBOW);
   assert.equal(RangedWeapon.forItem(items.BRONZE_SCIMITAR), undefined);
+});
+
+test("sdk.data.canWearWithStats: the levels alone, and with questDone the quest the game asks for before the item is worn", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { items, canWearWithStats, server } = bot.sdk.data, maxed = Array(7).fill(99);
+  assert.equal(canWearWithStats(maxed, items.DRAGON_HALBERD), true, "as before: the quest is not asked about");
+  const asked = [];
+  const none = (quest) => { asked.push(quest); return false; };
+  // Wiki: Dragon halberd after Regicide, dragon battleaxe after Heroes' Quest, rune platebody after Dragon Slayer I; a rune scimitar after none.
+  assert.deepEqual([items.DRAGON_HALBERD, items.DRAGON_BATTLEAXE, items.RUNE_PLATEBODY, items.RUNE_SCIMITAR].map((id) => canWearWithStats(maxed, id, none)), [false, false, false, true]);
+  assert.deepEqual(asked, ["Regicide", "Heroes' Quest", "Dragon Slayer I"]);
+  assert.equal(server.canWearWithStats(maxed, items.DRAGON_HALBERD, (quest) => quest === "Regicide"), true);
+  assert.equal(canWearWithStats(Array(7).fill(1), items.DRAGON_HALBERD, () => true), false, "the levels still count");
+  // The exported table is the one the game refuses by.
+  const { quests } = require("../plugins/quests/data/quest-equipment.json");
+  const { wearQuest } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
+  for (const { quest, items: names } of quests) for (const name of names) assert.equal(wearQuest(items[name]), quest, name);
 });

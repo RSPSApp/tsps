@@ -81,3 +81,16 @@ test('route planning and authoritative steps agree about a floor-decoration dest
   assert.equal(RegionManager.canMovestart(tile.transform(0,1),tile,1,1,area),route.success);
   area.destroy();
 });
+
+// RegionManager.init() drops every loaded region; the map objects those loads placed went with them only on
+// reloadRegion, so indexing again and loading the region a second time listed each object twice (982 test
+// files call init(), many of them once per test: npc-dialogue-event-entrypoints ran out of a 4 GB heap).
+test('indexing the regions again does not list a loaded region\'s map objects twice', () => {
+  RegionManager.loadMapFiles(tile.getX(), tile.getY());
+  const hash = MapObjects.getHash(tile.getX(), tile.getY(), tile.getZ());
+  const before = MapObjects.mapObjects.get(hash).length;
+  RegionManager.init();
+  RegionManager.loadMapFiles(tile.getX(), tile.getY());
+  assert.equal(MapObjects.mapObjects.get(hash).length, before);
+  assert.equal(MapObjects.get(VENT, tile, null).getType(), 22);
+});

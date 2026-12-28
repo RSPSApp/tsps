@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
 const { REASONS, classified, planMethods, llmMethods } = require("../scripts/player-sdk-api.cjs");
-const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const flatOf = (item) => item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
@@ -24,7 +24,7 @@ const PLACEHOLDER = /^(todo|tbd|fixme|n\/a|none|-|\.\.\.|reason|why|needed|becau
 
 test("every method of all eight namespaces has a recorded reason", () => {
   const missing = keys.filter((key) => !REASONS[key]);
-  assert.deepEqual(missing, [], "add each to plugins/player-sdk/Reasons.PlayerSdk.js (docs/player-sdk.md: How to extend each namespace)");
+  assert.deepEqual(missing, [], "add each to plugins/player-sdk/runtime/Reasons.PlayerSdk.js (docs/player-sdk.md: How to extend each namespace)");
   for (const namespace of ["read", "queries", "write", "actions", "admin", "plan", "llm", "data"]) assert.ok(keys.some((key) => key.startsWith(`${namespace}.`)), namespace);
 });
 
@@ -47,8 +47,9 @@ test("no reason is stale: every entry names a method that exists", () => {
 test("each kind of reason says what its namespace requires, and it is true", () => {
   const sourceOf = (name) => Object.entries(READ_SOURCES).find(([, names]) => names.includes(name))?.[0] ?? null;
   const itemsByKey = new Map(items.map((item) => [`${item.group}.${item.as}`, item]));
-  const bodies = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, file), "utf8")).join("\n");
-  const messages = fs.readFileSync(path.join(SDK, "Messages.PlayerSdk.js"), "utf8") + bodies;
+  const Files = require("./helpers/sdk-files.cjs");
+  const bodies = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"].map((file) => Files.textOf(file)).join("\n");
+  const messages = Files.textOf("Messages.PlayerSdk.js") + bodies;
   for (const [key, reason] of Object.entries(REASONS)) {
     const [namespace, name] = [key.slice(0, key.indexOf(".")), key.slice(key.indexOf(".") + 1)];
     const item = itemsByKey.get(key);

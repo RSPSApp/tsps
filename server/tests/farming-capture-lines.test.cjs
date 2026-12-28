@@ -23,9 +23,10 @@ before(async () => {
 const ticks = (n) => { for (let i = 0; i < n; i++) Patches.tick(); };
 /** A player at a patch of `type`; `said` records [channel, text] with 'game' or 'spam', `sounds` the synth ids. */
 function fixture(t, type, items = []) {
-    const player = new Player(null), said = [], sounds = [], anims = [];
+    const player = new Player(null), said = [], sounds = [], anims = [], varbits = [];
     const sender = new Proxy({}, { get: (_, name) => name === 'sendTypedMessage' ? (_type, text) => { said.push(['spam', text]); return sender; }
-        : name === 'sendSound' ? id => { sounds.push(id); return sender; } : () => sender });
+        : name === 'sendSound' ? id => { sounds.push(id); return sender; }
+        : name === 'sendVarbit' ? (id, value) => { varbits.push([id, value]); return sender; } : () => sender });
     player.getPacketSender = () => sender; player.sendMessage = text => said.push(['game', text]);
     player.performAnimation = animation => anims.push(animation.getId());
     player.busy = () => false; player.getClickDelay().elapsedTime = () => true;
@@ -37,12 +38,15 @@ function fixture(t, type, items = []) {
     const state = Patches.stateFor(player, patch);
     state.weeds = 0;
     const event = extra => ({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z }, clickType: 1, ...extra });
-    const use = name => hooks.onItemOnObject(event({ itemId: Data.itemId(name), itemSlot: player.getInventory().getSlotForItemId(Data.itemId(name)) }));
+    const use = item => {
+        const id = typeof item === 'number' ? item : Data.itemId(item);
+        hooks.onItemOnObject(event({ itemId: id, itemSlot: player.getInventory().getSlotForItemId(id) }));
+    };
     const click = option => {
         t.mock.method(core.ObjectDefinition, 'forPlayer', () => ({ getInteractions: () => [option] }));
         hooks.onObjectInteraction(event());
     };
-    return { player, patch, state, said, sounds, anims, use, click };
+    return { player, patch, state, said, sounds, anims, varbits, use, click };
 }
 
 test('a seed is dibbed with its sound and named with the patch three ticks later', t => {
@@ -288,6 +292,43 @@ test('raking with a full inventory clears the patch for XP, silently losing the 
     }
 });
 
+// Rev 243, worlds 464 (16953–16972) and 422 (14252–14259).
+for (const [cropKey, picks, full] of [['TORSTOL', 7, false], ['SNAPDRAGON', 3, true]]) {
+    test(`herb harvest plays one sound per delivered ${cropKey} until ${full ? 'full' : 'empty'}`, t => {
+        const patch = Data.CACHE.patches.find(p => p.id === (full ? 8152 : 8150));
+        const f = fixture(t, patch, Array(full ? 25 : 1).fill('Spade'));
+        const crop = Data.CROPS.get(cropKey);
+        Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown',
+            lives: picks + Number(full), nextAt: Number.MAX_SAFE_INTEGER });
+        t.mock.method(Math, 'random', () => 0.999999);
+        f.click('Harvest');
+        for (let i = 0; i < picks; i++) {
+            if (i) ticks(2);
+            assert.deepEqual(f.anims, Array(i + 1).fill(2282));
+            assert.equal(f.sounds.length, i);
+            ticks(1);
+            assert.equal(f.player.getInventory().getAmount(crop.produce), i + 1);
+            assert.deepEqual(f.sounds, Array(i + 1).fill(2581));
+        }
+        ticks(4);
+        assert.equal(f.sounds.length, picks);
+        assert.deepEqual(f.said.at(-1), full ? ['spam', 'You have run out of inventory space.']
+            : ['game', 'The herb patch is now empty.']);
+    });
+}
+
+test('no herb sound if the last slot fills between the swing and the pick', t => {
+    const f = fixture(t, Data.CACHE.patches.find(p => p.id === 8150), Array(27).fill('Spade'));
+    const crop = Data.CROPS.get('TORSTOL');
+    Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', lives: 1, nextAt: Number.MAX_SAFE_INTEGER });
+    f.click('Harvest');
+    assert.deepEqual(f.anims, [2282]);
+    f.player.getInventory().add(new core.Item(Data.itemId('Spade')), false);
+    ticks(4);
+    assert.equal(f.player.getInventory().getAmount(crop.produce), 0);
+    assert.deepEqual(f.sounds, []);
+});
+
 test('an allotment harvest says it begins, digs every three ticks and says when it is empty', t => {
     const f = fixture(t, 'ALLOTMENT', ['Spade']);
     Object.assign(f.state, { crop: 'POTATO', stage: 4, status: 'grown', lives: 1, nextAt: Number.MAX_SAFE_INTEGER });
@@ -473,4 +514,170 @@ test('a can dropped on a well is refused with its message box and stays empty', 
     f.use(0);
     assert.equal(f.boxes.length, 1, 'the refusal is a message box');
     assert.deepEqual([f.names(), f.anims, f.sounds, f.said], [['Watering can'], [], [], []]);
+});
+
+test("Otto's Farming tasks as recorded: the varbits and the line as the seed takes root or the pot is smashed (243/970002)", t => {
+    const LEARNED = ['game', 'You feel you have learned more of barbarian ways. Otto might wish to talk to you more.'];
+    const train = (f, barbarian) => { Patches.farmFor(f.player).barbarian = barbarian; return barbarian; };
+    const sections = f => f.varbits.filter(([id]) => [9609, 9610, 9614].includes(id));
+    const pots = f => f.player.getInventory().getAmount(Data.itemId('Empty plant pot'));
+    t.mock.method(Math, 'random', () => 0.99); // no crushed seeds
+
+    const bare = fixture(t, 'FLOWER', ['Marigold seed']);
+    train(bare, { planting: 1, smashing: 0, autoSmash: false });
+    bare.use('Marigold seed');
+    ticks(2);
+    assert.deepEqual(sections(bare), [], 'not while the seed is dibbed (tick 2455)');
+    ticks(1);
+    assert.deepEqual(sections(bare), [[9609, 2]], 'three ticks later (tick 2458)');
+    assert.deepEqual(bare.said, [LEARNED, ['spam', 'You plant a marigold seed in the flower patch.']]);
+
+    // autoSmash true: a save from when Otto's task itself turned the smashing on.
+    for (const autoSmash of [false, true]) {
+        const oak = fixture(t, 'TREE', ['Spade', 'Oak sapling']);
+        const training = train(oak, { planting: 3, smashing: 1, autoSmash });
+        oak.use('Oak sapling');
+        assert.deepEqual(sections(oak), [], 'not while it is dug in (tick 3285)');
+        ticks(1);
+        assert.deepEqual(sections(oak), [[9610, 2], [9614, 1]], 'the next tick (tick 3286)');
+        assert.deepEqual(training, { planting: 3, smashing: 2, autoSmash: true });
+        assert.deepEqual(oak.said, [LEARNED, ['spam', 'You plant the oak sapling in the tree patch.']]);
+        assert.equal(pots(oak), 0);
+    }
+
+    // A done task sends and says nothing again; a spirit tree does not count, so its pot stays; the switch keeps its say.
+    for (const [type, item, tool, barbarian, left] of [['FLOWER', 'Marigold seed', null, { planting: 2, smashing: 0, autoSmash: false }, 0],
+        ['TREE', 'Oak sapling', 'Spade', { planting: 3, smashing: 2, autoSmash: true }, 0],
+        ['TREE', 'Oak sapling', 'Spade', { planting: 3, smashing: 3, autoSmash: false }, 1],
+        ['SPIRIT_TREE', 'Spirit sapling', 'Spade', { planting: 3, smashing: 1, autoSmash: false }, 1]]) {
+        const f = fixture(t, type, [tool, item].filter(Boolean));
+        const training = train(f, { ...barbarian });
+        f.use(item);
+        ticks(3);
+        assert.ok(f.state.crop, `${item} is planted`);
+        assert.deepEqual([sections(f), training, pots(f)], [[], barbarian, left], item);
+        assert.ok(!f.said.some(([, text]) => text === LEARNED[1]), item);
+    }
+});
+
+// The Hosidius Vinery: rsprox 4223 (rev 238, world 367).
+const fertiliser = () => core.ItemIdentifiers.SULPHUROUS_FERTILISER_3;
+const VINE_PROTECTED = '<br>These patches are automatically protected.';
+test('Dig on an empty vine shows the saltpetre box without a trowel, and with one digs two ticks after the click, the patch treated seven after (t2113, t2462-2469)', t => {
+    const f = fixture(t, 'GRAPES', ['Saltpetre']);
+    f.click('Dig');
+    const box = f.player.getDialogueManager().getCurrent();
+    assert.ok(box instanceof core.DoubleItemStatementDialogue);
+    assert.deepEqual([box.getItemIds(), box.getText()], [[Data.itemId('Gardening trowel'), Data.itemId('Saltpetre')],
+        'You can treat the patch by digging saltpetre into it with<br>a trowel.']);
+    assert.deepEqual([f.anims, f.state.compost], [[], 0]);
+    f.player.getInventory().add(new core.Item(Data.itemId('Gardening trowel')), false);
+    f.click('Dig');
+    const saltpetre = () => f.player.getInventory().getAmount(Data.itemId('Saltpetre'));
+    assert.deepEqual([f.anims, f.sounds], [[], []], 'nothing on the click (t2462)');
+    ticks(1);
+    assert.deepEqual([f.anims, f.sounds], [[], []]);
+    ticks(1);
+    assert.deepEqual([f.anims, f.sounds], [[2272], [2433]], 'the trowel two ticks after the click (t2464)');
+    ticks(4);
+    assert.deepEqual([f.state.compost, saltpetre()], [0, 1]);
+    ticks(1);
+    assert.deepEqual([f.state.compost, saltpetre()], [1, 0], 'treated seven ticks after the click (t2469)');
+    f.click('Inspect');
+    assert.deepEqual(f.said.filter(([channel]) => channel === 'game'),
+        [['game', `This is a grapevine patch. The patch has been treated with saltpetre.${VINE_PROTECTED}`]]);
+});
+
+test('saltpetre used on an empty vine digs on the same ticks as Dig (by analogy with t2462-2469)', t => {
+    const f = fixture(t, 'GRAPES', ['Saltpetre', 'Gardening trowel']);
+    f.use('Saltpetre');
+    assert.deepEqual(f.anims, []);
+    ticks(2);
+    assert.deepEqual([f.anims, f.sounds], [[2272], [2433]]);
+    ticks(4);
+    assert.equal(f.state.compost, 0);
+    ticks(1);
+    assert.deepEqual([f.state.compost, f.player.getInventory().getAmount(Data.itemId('Saltpetre'))], [1, 0]);
+});
+
+test('a grape seed on another patch is for "a vine patch", as the Wiki quotes live (Grape seed, Changes, 31 October 2019)', t => {
+    const f = fixture(t, 'HERB', ['Seed dibber', 'Grape seed']);
+    f.use('Grape seed');
+    assert.deepEqual(f.said, [['game', 'You can only plant grape seeds in a vine patch.']]);
+    assert.equal(f.player.getInventory().getAmount(Data.itemId('Grape seed')), 1);
+});
+
+test('a grape seed is planted in "the grapevine patch" (t2212-2215)', t => {
+    const f = fixture(t, 'GRAPES', ['Seed dibber', 'Grape seed']);
+    f.state.compost = 1;
+    f.use('Grape seed');
+    ticks(3);
+    assert.equal(f.state.crop, 'GRAPE');
+    assert.deepEqual(f.said, [['spam', 'You plant a grape seed in the grapevine patch.']]);
+});
+
+test('sulphurous fertiliser is poured like compost, named with 22 Farming XP two ticks later and refused a second time (t2225-2230, t2355)', t => {
+    const f = fixture(t, 'GRAPES');
+    const xp = [];
+    t.mock.method(f.player.getSkillManager(), 'addExperiences', (skill, amount) => xp.push([skill, amount]));
+    for (let i = 0; i < 2; i++) f.player.getInventory().add(new core.Item(fertiliser()), false);
+    Object.assign(f.state, { compost: 1, crop: 'GRAPE', stage: 1, status: 'growing' });
+    f.use(fertiliser());
+    assert.deepEqual([f.anims, f.sounds], [[2283], [2427]]);
+    ticks(1);
+    assert.deepEqual([f.state.sulphurous, xp], [undefined, []]);
+    ticks(1);
+    const held = id => f.player.getInventory().getAmount(id);
+    assert.deepEqual([f.state.sulphurous, held(fertiliser()), held(Data.itemId('Bucket'))], [true, 1, 1]);
+    assert.deepEqual(xp, [[core.Skill.FARMING, 22]], 'update_stat_v2 farming +22 with the line (t2227)');
+    f.use(fertiliser());
+    ticks(2);
+    f.click('Inspect');
+    assert.deepEqual(f.said, [['game', 'You treat the grapevine patch with sulphurous fertiliser.'],
+        ['game', 'This grapevine patch has already been treated with sulphurous fertiliser.'],
+        ['game', `This is a grapevine patch. The patch has something growing in it. The soil has been treated with sulphurous fertiliser.${VINE_PROTECTED}`]]);
+    assert.deepEqual([f.anims, held(fertiliser()), xp.length], [[2283], 1, 1]);
+});
+
+test('an untreated empty vine takes the fertiliser too, with its 22 XP, and says so with the patch empty (t2478-2487)', t => {
+    const f = fixture(t, 'GRAPES');
+    const xp = [];
+    t.mock.method(f.player.getSkillManager(), 'addExperiences', (skill, amount) => xp.push(amount));
+    f.player.getInventory().add(new core.Item(fertiliser()), false);
+    f.use(fertiliser());
+    ticks(2);
+    f.click('Inspect');
+    assert.deepEqual([f.state.compost, xp, f.said.at(-1)], [0, [22],
+        ['game', `This is a grapevine patch. The patch is empty. The soil has been treated with sulphurous fertiliser.${VINE_PROTECTED}`]]);
+});
+
+test('sulphurous fertiliser multiplies only a vine\'s upper chance-to-save value by 1.2, floored after the boosts (Wiki: Grape seed charts)', () => {
+    const grape = Data.CROPS.get('GRAPE');
+    const fertilised = (level, secateurs = false, attas = false) => Model.saveLifeChance(grape, level, secateurs, false, 0, attas, true);
+    // Our upper value 180 becomes 216; with secateurs and Attas, floor(floor(198 * 1.05) * 1.2) = 248.
+    assert.deepEqual([Model.saveLifeChance(grape, 99), fertilised(99)], [181 / 256, 217 / 256]);
+    assert.equal(fertilised(99, true, true), 249 / 256);
+    // The lower value -50 is unchanged: level 36 interpolates (-50 * 63 + 216 * 35) / 98 = 45.
+    assert.deepEqual([Model.saveLifeChance(grape, 36), fertilised(36)], [33 / 256, 46 / 256]);
+    assert.equal(Model.saveLifeChance(Data.CROPS.get('RANARR'), 99, false, false, 0, false, true), 81 / 256, 'only a vine');
+});
+
+test('a fertilised vine keeps a pick\'s life on a roll that ends an untreated vine', t => {
+    const crop = Data.CROPS.get('GRAPE');
+    // Between the untreated 181/256 and the fertilised 217/256 at level 99.
+    const roll = 200 / 256;
+    for (const sulphurous of [false, true]) {
+        const f = fixture(t, 'GRAPES');
+        Object.assign(f.state, { compost: 1, crop: crop.key, stage: crop.stages, status: 'grown', checked: true, lives: 1,
+            nextAt: Number.MAX_SAFE_INTEGER, sulphurous });
+        t.mock.method(Math, 'random', () => roll);
+        f.click('Pick');
+        ticks(1);
+        assert.deepEqual([f.player.getInventory().getAmount(crop.produce), f.state.lives, f.state.status],
+            sulphurous ? [1, 1, 'grown'] : [1, 0, 'dead'], `sulphurous ${sulphurous}`);
+        Math.random.mock.restore();
+        // Walking off ends the picking, so no later test's ticks pick from this vine.
+        f.player.moveTo(new core.Location(f.patch.x + 20, f.patch.y, f.patch.z));
+        ticks(1);
+    }
 });

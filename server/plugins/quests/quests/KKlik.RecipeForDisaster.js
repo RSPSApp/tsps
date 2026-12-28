@@ -285,7 +285,7 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
     request.tile = { x, y, z };
   }
 
-  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null, { boundToPlace: true });
 
   return { summon, handleLine: handleKKlikLine, handleAction: handleKKlikAction, playing, logout, recover, graveAtRubTile };
 };

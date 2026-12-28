@@ -11,6 +11,7 @@
  * The kill-count tasks (Amoxliatl Champion, Amoxliatl Adept) finish from the count.
  */
 const Common = require("./Common.Amoxliatl");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const MONSTER = "Amoxliatl";
 const SPEED_TASKS = [["Amoxliatl Speed-Trialist", 100], ["Amoxliatl Speed-Chaser", 50]];
@@ -45,14 +46,13 @@ function judge(fight, ticks) {
   if (!stats.prayerLost) complete("Without Ralos' Light");
 }
 
-/** The weapon behind each of the player's hits in the chamber, for Temotli Triumph. */
+/** The weapon each of the player's hits in the chamber was made with, for Temotli Triumph. */
 function weaponUsed({ npc, hit }) {
   const fight = npc?.__amoxliatlFight ?? npc?.__amoxliatlIce;
   const attacker = hit?.getAttacker?.();
-  if (!fight || fight.stopped || attacker !== fight.player) return;
-  const { Equipment, ItemIdentifiers } = Common.core;
-  const weapon = attacker.getEquipment().getItems()[Equipment.WEAPON_SLOT];
-  if (weapon?.getId?.() === ItemIdentifiers.GLACIAL_TEMOTLI) fight.stats.usedTemotli = true;
+  if (!fight || fight.stopped || attacker !== fight.player || hit.isStatusDamage?.()) return;
+  const { ItemIdentifiers } = Common.core;
+  if (attackWeaponId(hit) === ItemIdentifiers.GLACIAL_TEMOTLI) fight.stats.usedTemotli = true;
   else fight.stats.otherWeapon = true;
 }
 

@@ -16,6 +16,7 @@ class Fight {
     this.player = session.player;
     this.boss = boss;
     this.active = false;
+    this.wokeAt = Infinity;
     this.over = false;
     this.stopped = false;
     this.perfect = true;
@@ -48,11 +49,11 @@ class Fight {
     if (this.active || !this.valid())
       return;
     this.active = true;
+    this.wokeAt = this.session.tick;
     this.started = Common.core.World.getProcessCycle();
     this.events = [];
     Hazards.clear(this);
-    for (const eye of Common.data.extremities)
-      this.animateEye(eye, Common.data.animations.eyeWake);
+    Common.animateEyes(this.session, Common.data.animations.eyeWake);
     // 1751/3285: the wake animation plays on the sleeping locs, which become
     // their awake variants (id + 3) on the next tick.
     this.at(1, () => this.placeEyes(Common.data.objects.eyeAwakeOffset));
@@ -102,6 +103,8 @@ class Fight {
       return;
     }
     this.observeSlayerTask();
+    if (this.session.tick > this.wokeAt)
+      this.idleEyes();
     Common.api.emitCustomEvent('boss-hud:update', { player: this.player, current: this.boss.getHitpoints() });
     if (this.stats.awakened)
       Hazards.awakened(this);
@@ -195,7 +198,7 @@ class Fight {
         // Normal kills in 1751 (ticks 9807/9808, 11055/11056): the failure line and spotanim 369,
         // then the freeze line and the damage a tick later.
         spam(this.player, messages.gazeFailed);
-        this.player.performGraphicInSlot(Common.data.preparation.iceFreezeSlot, new Common.core.Graphic(Common.data.graphics.gazeFail));
+        this.player.performGraphicInSlot(Common.data.preparation.eyeFreezeSlot, new Common.core.Graphic(Common.data.graphics.gazeFail));
         this.at(1, () => {
           this.player.getTimers().registers(Common.core.TimerKey.FREEZE, timing.gazeFreeze);
           this.player.sendMessage(messages.gazeFrozen);
@@ -233,31 +236,34 @@ class Fight {
     for (let i = 1; i < amount; i++)
       this.at(i * Common.data.timing.gasSpitInterval, spit);
   }
-  animateEye(eye, animation) {
-    const object = new Common.core.GameObject(eye.id, this.session.tile(eye.tile), 10, eye.face, this.session.area);
-    this.player.getPacketSender().sendObjectAnimation(object, new Common.core.Animation(animation));
+  /** 555/1703/1751/3285: the awake idle loop goes to all six extremities on every tick from the one after waking until the death. */
+  idleEyes() {
+    Common.animateEyes(this.session, Common.data.animations.eyeAwake);
   }
   sleepEyes() {
-    for (const eye of Common.data.extremities)
-      this.animateEye(eye, Common.data.animations.eyeSleep);
+    Common.animateEyes(this.session, Common.data.animations.eyeSleep);
   }
   /** Swap every extremity to its sleeping (offset 0), awake (3) or dead (6) loc. */
   placeEyes(offset) {
-    for (const eye of Common.data.extremities)
-      this.session.place(eye.id + offset, eye.tile, eye.face);
+    Common.placeEyes(this.session, offset);
   }
-  freeze(ticks, ice = false) {
-    const { graphics, preparation } = Common.data;
+  /**
+   * A preparation freeze, `by` 'eye' or 'ice'. Both stun (1575 in slot 4); an extremity's beam adds the ice barrage
+   * impact (369 in slot 2) and its two sounds (7200 red beam detection, 171), the icefall only the stun sound 2727
+   * (1703, 1751, 1827, 555, 3285: 5 of 5 eye catches and 8 of 8 icefall hits).
+   */
+  freeze(ticks, by) {
+    const { graphics, preparation, sounds } = Common.data;
     this.player.getTimers().registers(Common.core.TimerKey.FREEZE, ticks);
     this.player.sendMessage(Common.data.messages.frozen);
     this.player.performGraphicInSlot(preparation.freezeSlot, new Common.core.Graphic(graphics.freeze, 0, preparation.freezeHeight));
-    if (ice) {
-      this.player.performGraphicInSlot(preparation.iceFreezeSlot, new Common.core.Graphic(graphics.iceFreeze));
-      for (const id of Common.data.sounds.iceFreeze)
+    if (by === 'eye') {
+      this.player.performGraphicInSlot(preparation.eyeFreezeSlot, new Common.core.Graphic(graphics.eyeFreeze));
+      for (const id of sounds.eyeFreeze)
         Common.sound(this.player, id);
     }
     else
-      Common.sound(this.player, Common.data.sounds.eyeFreeze);
+      Common.sound(this.player, sounds.iceFreeze);
   }
   preparationHazards() {
     Hazards.preparation(this);
@@ -270,8 +276,9 @@ class Fight {
     if (task.onTask)
       this.completedOnSlayerTask = true;
   }
+  /** His last hitpoint. A player who died just before him, and is still in the asylum, has the kill too (docs/npc-drops.md, "A kill as its player dies"). */
   fell() {
-    if (this.over || this.stopped || !this.active)
+    if (this.over || this.session.ended || !this.active)
       return;
     Hazards.clearAwakened(this);
     // Slayer's death handler may complete the assignment before won() runs.
@@ -283,15 +290,17 @@ class Fight {
     Hazards.clear(this);
     this.coldFeetEligible = this.perfect && !this.session.ranSinceKill;
     this.session.ranSinceKill = false;
-    this.respawnAt = this.session.tick + Common.data.timing.respawn;
-    // 1751/3285: the extremities close (10190, sent on two ticks), then become their dead locs.
-    for (const eye of Common.data.extremities)
-      this.animateEye(eye, Common.data.animations.eyeDeath);
-    this.at(1, () => {
-      for (const eye of Common.data.extremities)
-        this.animateEye(eye, Common.data.animations.eyeDeath);
-    });
-    this.at(Common.data.timing.eyeDeadSwap, () => this.placeEyes(Common.data.objects.eyeDeadOffset));
+    // He falls asleep again (10182) 23 ticks after his death animation, which plays the tick after this hook (67 of 67
+    // respawns in 91, 1751 and 1827).
+    this.respawnAt = this.session.tick + Common.data.timing.deathAnimation + Common.data.timing.respawn;
+    // 91/555/1751/1827/3285: the extremities close (10190) on the tick of his death animation and the next, and become
+    // their dead locs two ticks after it (72 of 72 kills). The killing hit's tick still has the idle loop. His death
+    // animation plays on the tick after this hook, when the engine's death task starts.
+    const { deathAnimation, eyeDeadSwap } = Common.data.timing;
+    const close = () => Common.animateEyes(this.session, Common.data.animations.eyeDeath);
+    this.at(deathAnimation, close);
+    this.at(deathAnimation + 1, close);
+    this.at(deathAnimation + eyeDeadSwap, () => this.placeEyes(Common.data.objects.eyeDeadOffset));
     this.session.setExit(false);
     Common.api.emitCustomEvent('boss-hud:update', { player: this.player, current: 0 });
   }
@@ -308,7 +317,7 @@ class Fight {
     // Counted by event, not by the NPC's death: an awakened kill is not one of these.
     const own = Math.max(this.baselineKills, Common.kills(this.player)) + 1;
     let announced = false;
-    const announce = kills => { announced = true; sendBossKillCount(this.player, `Your Duke Sucellus kill count is: ${kills}.`); };
+    const announce = kills => { announced = true; sendBossKillCount(this.player, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`); };
     const request = { player: this.player, monster: "Duke Sucellus", count: own, announce };
     Common.api.emitCustomEvent('combat-achievements:kill', request);
     const count = Number.isInteger(request.total) ? request.total : own;
@@ -317,10 +326,7 @@ class Fight {
     this.player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
     this.duration(Common.BEST, ticks);
     Records.kill(ticks);
-    // Spotanim 85 on the loot tile and Prison Break with the kill count (91, 1751, 1827, 3285).
-    const loot = Common.data.graphics.loot;
-    Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
-    this.player.getPacketSender().sendSong(Common.data.music.kill);
+    this.showLoot();
     if (this.perfect)
       this.session.perfectKills++;
     if (this.coldFeetEligible)
@@ -334,7 +340,6 @@ class Fight {
         if (ticks * .6 < seconds)
           Common.api.emitCustomEvent('combat-achievements:complete', { player: this.player, task: `Duke Sucellus Speed-${rank}` });
       }
-    this.boss.setNpcTransformationId(Common.data.npcs.dead);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
   duration(key, ticks) {
@@ -353,11 +358,16 @@ class Fight {
     this.player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, count);
     this.duration(Common.AWAKENED_BEST, this.finishedTicks);
     Common.api.emitCustomEvent('combat-achievements:complete', { player: this.player, task: 'Duke Sucellus Sleeper' });
+    this.showLoot();
+    Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
+  }
+  /** Spotanim 85 on the loot tile and Prison Break with the kill count (91, 1751, 1827, 3285), for a player still there. */
+  showLoot() {
+    if (this.session.ended)
+      return;
     const loot = Common.data.graphics.loot;
     Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
     this.player.getPacketSender().sendSong(Common.data.music.kill);
-    this.boss.setNpcTransformationId(Common.data.npcs.dead);
-    Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
   stop() {
     Hazards.clearAwakened(this);
@@ -380,6 +390,12 @@ function death(event) {
   if (f?.wonAlready && f.player === event.killer && !f.stopped && !f.session.ended)
     event.remains = { ticks: Math.max(1, f.respawnAt - f.session.tick), respawnTicks: 0 };
 }
+/** The player's hits on him play his positioned hit sound, once a tick (Common.hitSound). */
+function hitSound({ attacker, target, hit }) {
+  const f = fightOf(target);
+  if (f && f.boss === target && attacker === f.player && !f.stopped && !f.session.ended && f.session.fight === f)
+    Common.hitSound(f.session, hit);
+}
 function playerAttack({ attacker, target }) {
   const f = fightOf(target);
   if (f && f.boss === target && attacker === f.player && f.active && !f.over && !f.stopped && !f.session.ended && f.session.fight === f && f.lastAttackCycle !== Common.core.World.getProcessCycle())
@@ -387,13 +403,41 @@ function playerAttack({ attacker, target }) {
 }
 function context({ player, npc, context }) {
   const f = fightOf(npc);
-  if (f?.over && f.boss === npc && !f.stopped && f.player === player && f.session.fight === f && !f.session.ended && npc.getHitpoints() <= 0)
+  if (f?.over && f.boss === npc && f.player === player && f.session.fight === f && npc.getHitpoints() <= 0)
     context.perfectKill = f.perfect;
 }
+/**
+ * He turns into his dead form (12192) on the tick of his death animation, not with the kill count (91, 555, 1703, 1751,
+ * 1827, 3285: 73 of 73 kills, e.g. 1751 tick 4175). The death task then reads its delay from that form (deathTicks 4).
+ */
+function deathAnimation({ npc }) {
+  const f = fightOf(npc);
+  if (f && f.boss === npc && f.over && !f.stopped && !f.session.ended && f.session.fight === f)
+    npc.setNpcTransformationId(Common.data.npcs.dead);
+}
+/**
+ * "slayer:task-kill": his Slayer experience is his own (Wiki: 305 post-quest). Slayer would pay the hitpoints of the
+ * form he died as, and he is his dead form (12192) by the kill. Awakened kills never reach here (slayerEligible).
+ */
+function slayerXp(kill) {
+  const f = fightOf(kill?.npc);
+  if (f && f.boss === kill.npc)
+    kill.xp = f.stats.slayerXp;
+}
+/** His loot tile; the asylum is gone once its player has left, so the loot then lies outside the gate. */
 function lootLocation(event) {
   const f = fightOf(event.npc);
-  if (f && f.boss === event.npc && !f.stopped && !f.session.ended && f.session.fight === f && event.player === f.player)
+  if (!f || f.boss !== event.npc || f.session.fight !== f || event.player !== f.player)
+    return;
+  const outside = new Common.core.Location(...Common.data.site.outside);
+  if (f.session.ended) {
+    event.location = outside;
+    event.area = null;
+  }
+  else {
     event.location = f.session.tile(Common.data.site.loot);
+    event.exit = outside;
+  }
 }
 function noDefaultCombat() {
   const { CombatMethod, CombatType } = Common.core;
@@ -427,8 +471,11 @@ function attach(api) {
   api.registerNpcCombatMethodProvider(Common.data.npcs.awake, noDefaultCombat());
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(death);
+  api.onNpcDeathAnimation(deathAnimation);
   api.onCombatHitRoll(playerAttack);
+  api.onCombatHitResolved(hitSound);
   api.onCustomEvent('npc-drops:context', context);
   api.onCustomEvent('npc-drops:location', lootLocation);
+  api.onCustomEvent('slayer:task-kill', slayerXp);
 }
 module.exports = { Fight, attach, context, beforeDeath, death };

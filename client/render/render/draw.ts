@@ -1,5 +1,6 @@
 import Denque from "denque";
 import { npcFootprint, packFadeAndFootprint } from "../../game/scene/ActorFootprint";
+import { npcWaterFadeBit } from "../../game/scene/ActorWaterFade";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -289,6 +290,7 @@ export function addNpcRenderData(host: WebGLOsrsRendererHost, map: WebGLMapSquar
                     host.actorRenderData[offset + 4] = 0;
                     host.actorRenderData[offset + 5] = 0;
                 }
+                host.actorRenderData[offset + 5] |= npcWaterFadeBit(ecs, id);
                 // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
                 host.actorRenderData[offset + 6] = packFadeAndFootprint(
                     ecs.getTransparency?.(id, clientCycle) ?? 0, npcFootprint(ecs, host.osrsClient.npcTypeLoader, id));
@@ -381,6 +383,7 @@ export function addUnbatchedNpcRenderData(host: WebGLOsrsRendererHost): void {
                 host.actorRenderData[offset + 4] = 0;
                 host.actorRenderData[offset + 5] = 0;
             }
+            host.actorRenderData[offset + 5] |= npcWaterFadeBit(ecs, ecsId);
             host.actorRenderData[offset + 6] = packFadeAndFootprint(
                 ecs.getTransparency?.(ecsId, clientCycle) ?? 0, npcFootprint(ecs, host.osrsClient.npcTypeLoader, ecsId));
             host.actorRenderData[offset + 7] = 0;

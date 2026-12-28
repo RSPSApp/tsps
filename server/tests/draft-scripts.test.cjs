@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 require("./helpers/sdk-core.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 const SdkPlugin = require("../plugins/player-sdk/PlayerSdk.plugin");
 const Control = require("../plugins/bots/Control.Bots");
 const Host = require("../plugins/bots/Host.Bots");

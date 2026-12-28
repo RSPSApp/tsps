@@ -65,8 +65,8 @@ function consumeCharge(request) {
 }
 
 /** Whether the caster's Magic attack bonus is the Wiki's +60 (+20 in Void mage, normal or elite) for a sure bind. */
-function bindBonus(player) {
-  const bonus = player.getBonusManager?.()?.getAttackBonus?.()?.[3] ?? 0;
+function bindBonus(player, target, spell) {
+  const bonus = core.BonusManager.against(player, target, spell).getAttackBonus()[core.BonusManager.ATTACK_MAGIC] ?? 0;
   if (bonus >= cast.bindAttackBonus) return true;
   const set = require("../../items/VoidEquipment.plugin")._test.voidSetForStyle({ core }, player, "magic");
   return Boolean(set) && bonus >= cast.bindVoidBonus;
@@ -75,20 +75,23 @@ function bindBonus(player) {
 /** Binding and ice spells land on a creature at the Wiki's attack bonus, unless it is frozen or still immune. */
 function bindsLand(roll) {
   if (roll.combatType !== core.CombatType.MAGIC || !Common.effectActive(roll.attacker, cast)) return;
-  if (!roll.target?.isNpc?.() || !bindBonus(roll.attacker)) return;
+  if (!roll.target?.isNpc?.()) return;
   if (!bindSpells) bindSpells = new Set(cast.bindSpells.map((name) => core.CombatSpells[name]).filter(Boolean));
   const spell = roll.attacker.getCombat().getSelectedSpell();
-  if (!spell || !bindSpells.has(spell)) return;
+  if (!spell || !bindSpells.has(spell) || !bindBonus(roll.attacker, roll.target, spell)) return;
   const timers = roll.target.getTimers();
   if (timers.has(core.TimerKey.FREEZE) || timers.has(core.TimerKey.FREEZE_IMMUNITY)) return;
   roll.forceAccurate = true;
 }
 
-/** Fluid Strikes: 15% less damage (rounded to nearest) on a hit that is not fatal against `hitpoints`. */
+/**
+ * Fluid Strikes: 15% less damage (rounded to nearest) on a hit that is not fatal against `hitpoints`. It comes
+ * off the roll, which is then capped to the health left again (HitDamage.capTo).
+ */
 function cutUnlessFatal(entity, hit, hitpoints) {
   if (!entity?.isPlayer?.() || !(hit?.getDamage?.() > 0) || !Common.effectActive(entity, fluid)) return;
   if (hit.getDamage() >= hitpoints) return;
-  hit.setDamage(Math.round(hit.getDamage() * fluid.damageTakenMultiplier));
+  hit.changeRoll((rolled) => Math.round(rolled * fluid.damageTakenMultiplier));
 }
 
 /**
@@ -99,12 +102,15 @@ function cutUnlessFatal(entity, hit, hitpoints) {
  */
 const judged = new WeakSet();
 
-/** Fluid Strikes on a combat hit (Wiki, 4 November 2020: not a fatal one). */
-function combatDamageTaken(entity, hit) {
+/**
+ * Fluid Strikes on a combat hit (Wiki, 4 November 2020: not a fatal one). A later hitsplat of the same hit is
+ * judged against the hitpoints the earlier ones leave, as a hit of its own would be.
+ */
+function combatDamageTaken(entity, hit, context = {}) {
   if (!hit || judged.has(hit)) return;
   if (!entity?.isPlayer?.() || !Common.effectActive(entity, fluid)) return;
   judged.add(hit);
-  cutUnlessFatal(entity, hit, entity.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS));
+  cutUnlessFatal(entity, hit, context.hitpointsLeft ?? entity.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS));
 }
 
 /**
@@ -133,7 +139,7 @@ function regen(event) {
 module.exports = function attach(api) {
   core = api.core;
   emitEvent = (name, payload) => api.emitCustomEvent(name, payload);
-  api.registerIncomingDamageModifier(combatDamageTaken);
+  api.registerIncomingDamageModifier(combatDamageTaken, { reducesRoll: true });
   api.onCustomEvent("combat:damage-apply", damageTaken);
   api.onCustomEvent("stats:hitpoints-regen", regen);
   ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);

@@ -1,13 +1,13 @@
 "use strict";
 
-const { PlayerSDK } = require("./Sdk.PlayerSdk");
-const { PlayerActions } = require("./PlayerActions.PlayerSdk");
-const ClientView = require("./ClientView.PlayerSdk");
-const Runner = require("./Runner.PlayerSdk");
-const Scripts = require("./Script.PlayerSdk");
-const { startScript, scriptAction } = require("./ScriptRuntime.PlayerSdk");
-const ServerFacts = require("./Queries.PlayerSdk");
-const { bindCoreApi } = require("./Core.PlayerSdk");
+const { PlayerSDK } = require("./runtime/Sdk.PlayerSdk");
+const { PlayerActions } = require("./runtime/PlayerActions.PlayerSdk");
+const ClientView = require("./client/mirror/ClientView.PlayerSdk");
+const Runner = require("./runtime/Runner.PlayerSdk");
+const Scripts = require("./runtime/Script.PlayerSdk");
+const { startScript, scriptAction } = require("./runtime/ScriptRuntime.PlayerSdk");
+const ServerFacts = require("./runtime/Queries.PlayerSdk");
+const { bindCoreApi } = require("./core/Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and
 // sends the clicks a client sends; `actions` (PlayerActions) builds whole actions from them. The agent
@@ -114,6 +114,15 @@ function answerRemoveDraft(event) {
   }
 }
 
+/** `{ remove: [ids], scripts: [definitions] }`: the script files read again (plugins/bots); `error` and no change when one is not valid. */
+function answerReplaceScripts(event) {
+  try {
+    Scripts.replaceScripts(event.remove ?? [], event.scripts ?? [], scripts);
+  } catch (error) {
+    event.error = error.message;
+  }
+}
+
 function answerRunScript(event) {
   const script = scripts().get(event.id);
   if (!script) {
@@ -159,6 +168,7 @@ module.exports = {
     api.onCustomEvent("sdk:run-script", answerRunScript);
     api.onCustomEvent("sdk:define-draft", answerDefineDraft);
     api.onCustomEvent("sdk:remove-draft", answerRemoveDraft);
+    api.onCustomEvent("sdk:replace-scripts", answerReplaceScripts);
     api.onCustomEvent("sdk:script-action", answerScriptAction);
     api.onPlayerLogout(forgetPlayer);
   },

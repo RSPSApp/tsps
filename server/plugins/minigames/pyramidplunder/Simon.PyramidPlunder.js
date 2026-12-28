@@ -196,7 +196,10 @@ function sellTops(request) {
     request.end = true;
     return;
   }
-  const coins = tops * PYRAMID_TOP_COINS;
+  // `pyramid-plunder:top-price` { player, coins }: a game mode's price a top (Deadman).
+  const price = { player, coins: PYRAMID_TOP_COINS };
+  Common.getApi().emitCustomEvent("pyramid-plunder:top-price", price);
+  const coins = tops * price.coins;
   if (!paymentFits(player.getInventory(), tops, coins)) {
     request.end = true;
     player.sendMessage("You do not have enough room to carry all of those coins.");

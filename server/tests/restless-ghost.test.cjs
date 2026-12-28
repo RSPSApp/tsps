@@ -38,6 +38,7 @@ function registerRestlessGhost() {
     onNpcDialogueVariant: noop,
     onNpcDialogueCondition: noop,
     onCustomEvent: (name, handler) => { (customEvents[name] ??= []).push(handler); },
+    emitCustomEvent: noop,
     onObjectFirstClick: (ids, handler) => { for (const id of [].concat(ids)) objectClicks.set(id, handler); },
     onObjectSecondClick: (ids, handler) => { for (const id of [].concat(ids)) objectSecondClicks.set(id, handler); },
     onItemOnObject: (handler) => { itemOnObject = handler; },
@@ -75,7 +76,8 @@ function player() {
       deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       isFull: () => false,
     }),
-    getEquipment: () => ({ get: () => undefined }),
+    getEquipment: () => ({ get: () => undefined, getAmount: () => 0 }),
+    getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => ({ startDialogues: builder => boxes.push(builder) }),
     getSkillManager: () => ({ addExperiences: noop }),
@@ -113,6 +115,26 @@ test('opening or searching the coffin raises one owner-only ghost', () => {
   quest.setStage(done, 5);
   objectClicks.get(COFFIN_OPEN)({ player: done, object: coffinObject(COFFIN_OPEN) });
   assert.equal(spawned.length, 2, 'completed players get no ghost');
+});
+
+test('Urhney moves the quest on when the player already owns an amulet (held or banked), so his intro does not loop', () => {
+  const { quest, customEvents } = registerRestlessGhost();
+  const handler = customEvents['npc-dialogue:action'][0];
+  const fresh = player(); quest.setStage(fresh, 1);
+  const given = { npcId: FATHER_URHNEY, player: fresh, stepId: '-lD7kh' };
+  handler(given);
+  assert.equal(quest.getStage(fresh), 2); assert.equal(fresh.inventory.get(552), 1); assert.deepEqual(given.box, { items: [552] });
+  const held = player(); quest.setStage(held, 1); held.inventory.set(552, 1);
+  const heldEvent = { npcId: FATHER_URHNEY, player: held, stepId: '-lD7kh' };
+  handler(heldEvent);
+  assert.equal(quest.getStage(held), 2, 'an amulet already carried still counts as given'); assert.equal(held.inventory.get(552), 1, 'no second amulet');
+  assert.equal(heldEvent.box, undefined);
+  const banked = player(); quest.setStage(banked, 1); banked.getBanks = () => [{ getAmount: id => (id === 552 ? 1 : 0) }];
+  handler({ npcId: FATHER_URHNEY, player: banked, stepId: '-lD7kh' });
+  assert.equal(quest.getStage(banked), 2, 'a banked amulet still counts as given'); assert.equal(banked.inventory.get(552) ?? 0, 0);
+  const full = player(); quest.setStage(full, 1); full.getInventory = () => ({ getAmount: () => 0, adds: noop, isFull: () => true });
+  handler({ npcId: FATHER_URHNEY, player: full, stepId: '-lD7kh' });
+  assert.equal(quest.getStage(full), 1, 'a full inventory gets no amulet and stays at the start');
 });
 
 test('the skull explanation advances only after the final ghost response is continued', () => {

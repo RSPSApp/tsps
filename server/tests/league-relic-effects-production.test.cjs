@@ -148,7 +148,9 @@ test("Production Prodigy: +12 in its five skills, its activities all at once, a 
   assert.equal(actions(who.relic, Skill.COOKING, "cook"), 28);
   assert.equal(actions(who.relic, Skill.COOKING, "wine"), 28, "jugs of wine too");
   assert.equal(actions(who.relic, Skill.COOKING, "pie"), 1, "pies are Production Master's, not the Prodigy's");
-  assert.equal(actions(who.relic, Skill.FLETCHING, "arrows"), 1, "arrows are Production Master's, not the Prodigy's");
+  for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) {
+    assert.equal(actions(who.relic, Skill.FLETCHING, kind), 1, `${kind} are Production Master's or Grid Master's, not the Prodigy's`);
+  }
   assert.equal(actions(who.relic, Skill.CRAFTING, "weaving"), 1, "weaving is not on the Wiki's list");
   const plain = { ingredients: [{ id: obj("guamvial"), count: 1 }, { id: obj("eye_of_newt"), count: 1 }] };
   const stackable = { ingredients: [{ id: obj("antidote++4"), count: 1 }, { id: obj("snakeboss_scale"), count: 20 }] };
@@ -177,6 +179,15 @@ test("Production Prodigy: +12 in its five skills, its activities all at once, a 
     emit("skills:produced", { player, skill: Skill.SMITHING, itemId: I.IRON_BAR, amount: 1, xp: 12.5 });
     assert.equal(banked(player, I.IRON_BAR), 0, `${player.getUsername()} gets none`);
   }
+});
+
+test("Production Prodigy: no extra product and no XP for one the bank's stack can't hold", () => {
+  const { relic } = cases(PRODIGY);
+  Math.random = () => 0.1;
+  relic.getBank(0).add(new core.Item(I.ARROW_SHAFT, 2147483647 - 14), false);
+  const before = xp(relic, Skill.FLETCHING);
+  emit("skills:produced", { player: relic, skill: Skill.FLETCHING, itemId: I.ARROW_SHAFT, amount: 15, xp: 5 });
+  assert.deepEqual([banked(relic, I.ARROW_SHAFT), xp(relic, Skill.FLETCHING)], [2147483647 - 14, before]);
 });
 
 test("Production Master: its activities all at once, ammunition ten at a time; no boost and no extra product", () => {

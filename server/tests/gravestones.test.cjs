@@ -46,6 +46,8 @@ before(async () => {
     onInterfaceActionButton() {},
   }, { get: (target, key) => (key in target ? target[key] : on(String(key))) });
   require("../plugins/world/Gravestones.plugin").register(api);
+  require("../plugins/items/brokenitems/Common.BrokenItems").init(api);
+  custom["broken-items:repair-cost"] = require("../plugins/items/brokenitems/Death.BrokenItems").answerRepairCost;
   Fees = require("../plugins/world/gravestones/Fees.Gravestones");
   Common = require("../plugins/world/gravestones/Common.Gravestones");
 });
@@ -87,20 +89,18 @@ const graveOf = (player) => player.getAttribute("gravestones:grave");
 
 test("a charged Webweaver lost in PvM keeps its ether metadata through the normal grave and Office", (t) => {
   const Bow = require("../plugins/items/WebweaverBow.plugin");
-  Bow.register({
-    core, emitCustomEvent() {}, onItemOnItem() {}, onItemAction() {},
-    registerRangedAmmoHandler() {}, registerRangedCombatModifier() {}, onPlayerDeathItemDrop() {}, onCustomEvent() {},
-  });
+  Bow.register(PluginManager.createApi("WebweaverBow"));
   const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
-  t.mock.method(PluginManager, "emitPlayerDeathItemDrop", (event) => { Bow._test.deathItemDrop(event); return false; });
   t.mock.method(PluginManager, "emitPlayerDeathDrops", (event) => hooks.onPlayerDeathDrops(event));
-  t.mock.method(core.ItemOnGroundManager, "registerLocation", () => assert.fail("ether must not also drop on the floor"));
+  const floor = t.mock.method(core.ItemOnGroundManager, "registerLocation", () => {});
   const player = account("webweaver-grave");
   player.setLocation(new core.Location(3090, 3600, 0));
   player.setSkullTimer(100);
   const bow = new core.Item(core.ItemIdentifiers.WEBWEAVER_BOW, 1, { [Bow._test.CHARGES_META]: 50 });
   player.getInventory().addItem(bow);
   assert.deepEqual(PlayerDeathTask.dropItems(player, null, player.getLocation()), []);
+  // Asked here: what fails inside a plugin's own hook is only logged.
+  assert.equal(floor.mock.callCount(), 0, "ether must not also drop on the floor");
   const held = graveOf(player);
   assert.equal(held.items.length, 1);
   assert.equal(held.items[0].id, bow.getId());
@@ -303,7 +303,7 @@ test("grave and Office fees use loaded GE quotes while preserving grave contents
   const saved = graveOf(player);
   assert.deepEqual(saved.items.map(item => item.id).sort((a, b) => a - b), [RUNE_SCIMITAR, RANGER_BOOTS, ABYSSAL_WHIP], "the grave retains all three items");
   assert.equal(Grave.fee(player), 101000, "grave charges the loaded quote bands");
-  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 68007, "unquoted items retain cache value");
+  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 240000, "an unquoted breakable is worth its repair cost");
   assert.equal(Fees.feeValue(core.ItemIdentifiers.PHARAOHS_SCEPTRE_3_), 100, "quoted untradeable items retain cache value");
   assert.equal(Fees.graveFee([{ id: core.ItemIdentifiers.PHARAOHS_SCEPTRE_3_, amount: 1 }], false), 0);
   assert.equal(Fees.officeFee(ABYSSAL_WHIP, false), 37564);
@@ -363,7 +363,7 @@ test("a full grave retains the highest fee-valued items when another death adds 
   assert.equal(sceptre.getGrandExchangeValue(), 4999999);
   assert.equal(Fees.feeValue(core.ItemIdentifiers.PHARAOHS_SCEPTRE_3_), 100, "quoted untradeable keeps cache value");
   assert.equal(defender.hasGrandExchangeValue(), false);
-  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 68007, "unquoted item keeps cache value");
+  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 240000, "an unquoted breakable is worth its repair cost");
 
   // Select real, distinct equipment which can occupy inventory slots across ordinary deaths.
   const resourceNames = new Set(require("../plugins/world/data/gravestone-resources.json").names.map(name => name.toLowerCase()));
@@ -456,7 +456,7 @@ test("logging in with items in Death's Office warns by default, unless the login
   const player = account("office-login-warning");
   Storage.setOffice(player, [{ id: RUNE_SCIMITAR, amount: 1 }]);
   assert.equal(login(player), true, "a fresh account sees the warning");
-  // Row 192's gravestone payment confirmation (on by default) does not turn it off.
+  // Row 192's gravestone payment confirmation does not turn it off, asked or not.
   player.varbits.set(CacheDefinitions.getVarbitId("gravestone_disable_warning"), 1);
   assert.equal(login(player), true);
   // Row 278 sets option_item_retrieval_warning_disabled.

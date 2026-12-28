@@ -129,7 +129,7 @@ for (const route of ["kourend-landsend", "kourend-piscarilius"]) {
   test(`a ship landing in Kourend (${route}) records the visit, whoever sails it`, (t) => {
     const f = actor(t);
     f.p.setLocation(new core.Location(3054, 3245, 0)); // Port Sarim's pier
-    const request = { player: f.p, route, handled: false };
+    const request = { player: f.p, from: f.p.getLocation().clone(), route, handled: false };
     PM.emitCustomEvent("ferries:travel", request);
     assert.equal(request.handled, true, "the voyage starts");
     ticks(f, 40, () => f.p.getAttribute(VISITED_ATTRIBUTE) === true);

@@ -73,6 +73,30 @@ function click(p, id, [x, y, z], clickType = 1) {
   return { event, definition };
 }
 
+const BANISH_TALK = ['Amoxliatl banishes you from Tapoyauik.', "I'd better get to Fortis and let them know what happened!"];
+
+/** The same account at its next login: its save read into a new player, then the login's last event. */
+function relog(t, p) {
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const next = reader(t);
+  next.setUsername('banished');
+  PlayerSave.fromPlayer(p).applyToPlayer(next);
+  PluginManager.emitCustomEvent('player:bootstrap-complete', { player: next });
+  return next;
+}
+
+/** Clicks through the talk that is up; its lines as the chatbox got them. */
+function talk(p) {
+  const lines = [];
+  for (let i = 0; i < 6 && p.getDialogueManager().isActive(); i++) {
+    const shown = [...p.sent.texts.values()].map((text) => String(text).replace(/<br>/g, ' '));
+    lines.push(...BANISH_TALK.filter((line) => shown.includes(line) && !lines.includes(line)));
+    p.getDialogueManager().advance();
+  }
+  assert.equal(p.getDialogueManager().isActive(), false, 'the talk ends');
+  return lines;
+}
+
 const BOARD = () => core.CacheDefinitions.getLocId('amoxliatl_scoreboard');
 const INTERFACE = () => core.CacheDefinitions.getInterfaceId('amoxliatl_scoreboard');
 const text = (p, component) => p.sent.texts.get((INTERFACE() << 16) | component);
@@ -128,6 +152,51 @@ test("a logout between the quest guardian's 0 HP and the teleport keeps the won 
   assert.equal(p.getMovementQueue().isMovementBlocked(), false, 'the hold is given back');
   tick(6);
   assert.equal(quest.getStage(p), S.BANISHED, 'nothing runs after the logout');
+
+  // The save, and the login's own "player:bootstrap-complete": the talk the logout cut off, once.
+  const back = relog(t, p);
+  assert.deepEqual(talk(back), BANISH_TALK, 'the banishment and the player\'s own line');
+  assert.deepEqual(talk(relog(t, back)), [], 'not again');
+});
+
+test('the banishment talk seen at the teleport is not played again at login', (t) => {
+  const p = reader(t);
+  quest.setStage(p, 72);
+  PluginManager.emitCustomEvent('amoxliatl:quest-fight', { player: p, handled: false });
+  tick(8);
+  const session = Chamber.sessionOf(p);
+  session.boss.setHitpoints(0);
+  session.boss.appendDeath();
+  tick(7);
+  assert.deepEqual(talk(p), BANISH_TALK);
+  assert.deepEqual(talk(relog(t, p)), []);
+});
+
+test('a player already past the banishment, saved before it was remembered, is not shown it at login', (t) => {
+  const p = reader(t);
+  quest.setStage(p, 74);
+  assert.deepEqual(talk(relog(t, p)), []);
+});
+
+test('a player who dies after the quest guardian reaches 0 HP is not banished then, and gets the talk at the next login', (t) => {
+  const p = reader(t);
+  quest.setStage(p, 72);
+  PluginManager.emitCustomEvent('amoxliatl:quest-fight', { player: p, handled: false });
+  tick(8);
+  const session = Chamber.sessionOf(p);
+  session.boss.setHitpoints(0);
+  session.boss.appendDeath();
+  tick(2);
+  p.setHitpoints(0);
+  p.appendDeath();
+  tick(14);
+  const at = [p.getLocation().getX(), p.getLocation().getY()];
+  assert.equal(quest.getStage(p), 74, 'the won fight counts');
+  assert.equal(Chamber.sessionOf(p), null, 'the chamber is cleaned up');
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, 'the hold is given back');
+  assert.notDeepEqual(at, [1615, 3211], 'not moved to where she banishes you');
+  assert.equal(p.getDialogueManager().isActive(), false, 'no talk after the respawn');
+  assert.deepEqual(talk(relog(t, p)), BANISH_TALK, 'the talk comes at the next login');
 });
 
 test("a death in the quest's own fight in her chamber is not counted", (t) => {

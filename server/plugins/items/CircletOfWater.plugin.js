@@ -8,6 +8,7 @@
  * like to add? (0 - N)", then show an objectbox with the charged circlet. Uncharge asks to
  * confirm first. Worn, its charges show in varbit buff_water_circlet_charges.
  */
+const BankCharges = require("./BankCharges");
 const { restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
 
 const MAX_CHARGES = 500000;
@@ -163,6 +164,11 @@ function protect(request) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, PROTECT_MESSAGE);
 }
 
+const BANK_CHARGES = {
+  group: 4343, attribute: "bank-charges:circlet-of-water", max: MAX_CHARGES, materials: [["WATER_RUNE", RUNES_PER_CHARGE]],
+  read: charges, write: setCharges,
+};
+
 module.exports = {
   name: "CircletOfWater",
   description: "Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat.",
@@ -178,6 +184,7 @@ module.exports = {
     api.onItemOnItem("Water rune", "Circlet of water", chargeWithRunes, { noted: false });
     api.onItemOnItem("Water rune", "Circlet of water (uncharged)", chargeWithRunes, { noted: false });
     api.onCustomEvent("desert-heat:protect", protect);
+    BankCharges.register(api, BANK_CHARGES);
     api.onCustomEvent("equipment:changed", showWornCharges);
     api.onPlayerLogin(showWornCharges);
   },

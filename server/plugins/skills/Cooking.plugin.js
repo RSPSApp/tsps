@@ -9,7 +9,10 @@ const Wine = require("./cooking/Wine.Cooking");
 
 module.exports = {
   name: "Cooking",
-  description: "Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred eels, leaping fish, gnome cooking and dairy churns.",
+  config: {
+    "Cooking:tickRateMultiplier": require("./SkillActions").tickRateConfig("cooking and repeated food preparation after the initial recipe wait"),
+  },
+  description: "Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred and infernal eels, leaping fish, fish offcuts, gnome cooking and dairy churns.",
   register(api) {
     require("./cooking/Cookers.Cooking")(api);
     require("./cooking/Recipes.Cooking")(api);
@@ -17,6 +20,8 @@ module.exports = {
     require("./cooking/NettleTea.Cooking")(api);
     require("./cooking/SacredEel.Cooking")(api);
     require("./cooking/LeapingFish.Cooking")(api);
+    require("./cooking/RawFish.Cooking")(api);
+    require("./cooking/InfernalEel.Cooking")(api);
     require("./cooking/Gnome.Cooking")(api);
     require("./cooking/Churn.Cooking")(api);
   },
@@ -27,6 +32,8 @@ module.exports = {
   isFire: Cookers.isFire,
   /** Whether the player may cook this food at all (world, level, quest and rumour gates), without messages. */
   canCookFood: Cookers.canCookFood,
+  /** Whether an item is raw food: it cooks into something to eat, on a spit first for the meats that need one. */
+  isRawFood: Cookers.isRawFood,
   /** Every food a fire or range cooks, by its raw item id (after register). */
   get COOKABLE_BY_RAW() { return Common.cookables(); },
   COOKABLE_OBJECT_NAMES: Cookers.COOKABLE_OBJECT_NAMES,

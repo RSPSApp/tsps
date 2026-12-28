@@ -130,3 +130,4 @@ module.exports = function attach(api) {
 };
 
 module.exports.slotToRelic = slotToRelic;
+module.exports.open = open;

@@ -34,6 +34,12 @@ export interface FiredRangedShot {
     readonly projectile: Item | null;
 }
 
+/** What a player's attack was made with (PendingHit.getAttackWeapon). */
+interface AttackGear {
+    readonly weapon: Item | null;
+    readonly fightType: any;
+}
+
 type PendingHitConfig = {
     delay?: number;
     handleAfterHitEffects?: boolean;
@@ -42,6 +48,13 @@ type PendingHitConfig = {
     hitDelays?: readonly number[];
     /** Split the final maximum into this many integer shares; a single hit takes the first share. */
     hitMaximumSplitCount?: number;
+    /**
+     * The hit this one follows from (a second bolt, a bounce, an echo): it was made with that hit's weapon, whatever is
+     * worn when it is built.
+     */
+    derivedFrom?: PendingHit;
+    /** Not made with what is worn (a cannonball, a shield's blast): it names no weapon. Status damage never does. */
+    noWeapon?: boolean;
     /** Later splats cannot roll accuracy when the first splat missed. */
     requireFirstAccurate?: boolean;
     rollAccuracy?: boolean;
@@ -96,6 +109,10 @@ export class PendingHit {
     private failedAccuracyChecks = 0;
     private handleAfterHitEffects: boolean;
     private experience = true;
+    /** PendingHitConfig.statusDamage. */
+    private statusDamage = false;
+    /** getBlockedDamage. */
+    private blockedDamage: number | undefined;
     /** Whether the hit sets off the target's Vengeance (an attack the Wiki says doesn't: the Echo Thermonuclear smoke devil's shots). */
     private vengeance = true;
     /** The skills the usual combat XP is split across, when not the attacker's fight style. */
@@ -105,6 +122,8 @@ export class PendingHit {
     private damageMultiplier = 1;
     /** No special attack's traits apply (PendingHitConfig.ordinary). */
     private ordinary = false;
+    /** isSpecialAttack. */
+    private readonly specialAttack: boolean;
     /** PendingHitConfig.splitDamage. */
     private splitDamage?: (splats: HitDamage[], accurate: readonly boolean[]) => void;
     /** Optional per-hitsplat extra reveal delays (from `hitDelayTicks`). */
@@ -118,6 +137,8 @@ export class PendingHit {
      * MagicCombatMethod sets it: every other hit, a chinchompa's blast victims included, keeps true.
      */
     private primaryTarget = true;
+    /** False when content ruled out the spell's effect on this target ("magic:hit-effects"): no Blood spell line. */
+    private spellEffect = true;
     /**
      * What of this hit's landing was already sent at the cast, delayed to the impact: an Ancient spell sends
      * every victim's impact (or splash) graphic, block animation and sound on the cast tick.
@@ -137,6 +158,9 @@ export class PendingHit {
     /** Index of the `firstSuccessfulAccuracyDamageRanges` branch that landed; -1 when every roll missed. */
     private firstSuccessfulRangeIndex: number | undefined;
     private firedRangedShot: FiredRangedShot | null = null;
+    /** See getAttackWeapon; undefined when what was worn could not be read. */
+    private attackGear: AttackGear | undefined;
+    private unrolled = false;
 
     constructor(attacker: Mobile, target: Mobile, method: CombatMethod, delayOrConfig?: number | PendingHitConfig, handleAfterHitEffects?: boolean,
         private readonly spellContext: SpellCastContext | null = null) {
@@ -146,15 +170,24 @@ export class PendingHit {
         this.method = method;
         this.combatType = method.type();
         this.protectionType = this.combatType;
-        if (this.combatType === CombatType.RANGED && attacker?.isPlayer?.()) {
+        if (attacker?.isPlayer?.()) {
             const player = attacker.getAsPlayer();
             const equipment = player.getEquipment?.();
             const copy = (slot: number): Item | null => {
                 const item = equipment?.get?.(slot);
                 return typeof item?.clone === "function" && item.getId() > 0 && item.getAmount?.() > 0 ? item.clone() : null;
             };
+            const config = typeof delayOrConfig === "object" ? delayOrConfig : null;
+            const worn = equipment?.get?.(Equipment.WEAPON_SLOT);
+            if (config?.derivedFrom) this.attackGear = config.derivedFrom.attackGear;
+            else if (config?.noWeapon === true || config?.statusDamage === true) this.attackGear = { weapon: null, fightType: null };
+            else if (typeof equipment?.getItems === "function" && (!worn || typeof worn.clone === "function")) {
+                this.attackGear = { weapon: copy(Equipment.WEAPON_SLOT), fightType: player.getFightType?.() ?? null };
+            }
             // Only a real Equipment is read (stand-in players keep the worn-slot fallback).
-            if (typeof equipment?.getItems === "function") {
+            const parentShot = config?.derivedFrom?.firedRangedShot;
+            if (this.combatType === CombatType.RANGED && parentShot) this.firedRangedShot = parentShot;
+            else if (this.combatType === CombatType.RANGED && typeof equipment?.getItems === "function") {
                 const weapon = copy(Equipment.WEAPON_SLOT);
                 const ammo = copy(Equipment.AMMUNITION_SLOT);
                 this.firedRangedShot = {
@@ -212,17 +245,27 @@ export class PendingHit {
         // An ordinary hit is rolled as if no special were armed: every formula reads the armed
         // special through isSpecialActivated (CombatSpecial.activeTraitsFor, the accuracy and damage
         // formulas), so the flag is lowered for the rolls and put back after.
-        const armed = this.ordinary && attacker?.isSpecialActivated?.() === true;
+        const specialArmed = attacker?.isSpecialActivated?.() === true;
+        // The special's own method may roll ordinary (the purging staff casts a spell): its hits are the special's.
+        this.specialAttack = specialArmed && !(typeof delayOrConfig === "object" && delayOrConfig?.derivedFrom)
+            && (!this.ordinary || method === attacker.getAsPlayer?.()?.getCombatSpecial?.()?.getCombatMethod?.());
+        const armed = this.ordinary && specialArmed;
         if (armed) attacker.setSpecialActivated(false);
         try {
             if (armed) CombatFactory.clearHitRollCache(attacker);
             // Defensive reactions are resolved when the hit lands, not when it is rolled:
             // a PendingHit only records the raw damage (already capped to the target's HP).
             if (typeof delayOrConfig === "object" && delayOrConfig?.statusDamage === true) {
-                const amount = Math.max(0, Math.min(target.getHitpoints(), Math.floor(delayOrConfig.damage ?? 0)));
-                this.hits = [new HitDamage(amount, HitMask.RED)];
+                this.statusDamage = true;
+                const dealt = Math.max(0, Math.floor(delayOrConfig.damage ?? 0));
+                const unhurt = this.targetTakesNothing();
+                if (unhurt) this.blockedDamage = dealt;
+                const damage = new HitDamage(dealt, HitMask.RED);
+                if (unhurt) damage.block();
+                else damage.markCounted().capTo(target.getHitpoints());
+                this.hits = [damage];
                 this.accurate = true;
-                this.totalDamage = amount;
+                this.totalDamage = damage.getDamage();
                 this.experience = false;
                 this.protectionBypassed = true;
             } else {
@@ -246,6 +289,25 @@ export class PendingHit {
         return this.firedRangedShot;
     }
 
+    /**
+     * The weapon a player's attack was made with, as it was then: what decides an effect of the weapon when the hit
+     * lands. Null for bare hands and for damage that is no weapon's attack; undefined when it isn't known (an NPC's
+     * hit, a stand-in player).
+     */
+    public getAttackWeapon(): Item | null | undefined {
+        return this.attackGear?.weapon;
+    }
+
+    /** The fight type a player's attack was made with; null for damage that is no weapon's attack, undefined when it isn't known. */
+    public getAttackFightType(): any {
+        return this.attackGear?.fightType;
+    }
+
+    /** Fixed damage no roll was made for, so "combat hit roll" hooks never saw it (a cannonball, a dynamite blast). Status damage is not included: see isStatusDamage. */
+    public isUnrolled(): boolean {
+        return this.unrolled;
+    }
+
     public getAttacker(): Mobile {
         return this.attacker;
     }
@@ -262,6 +324,14 @@ export class PendingHit {
         return this.spell;
     }
     public getSpellContext(): SpellCastContext | null { return this.spellContext; }
+
+    public setSpellEffectApplied(applied: boolean): void {
+        this.spellEffect = applied;
+    }
+
+    public spellEffectApplied(): boolean {
+        return this.spellEffect;
+    }
 
     public setSpell(spell: CombatSpell | null): PendingHit {
         this.spell = spell;
@@ -293,6 +363,11 @@ export class PendingHit {
 
     public getTotalDamage(): number {
         return this.totalDamage;
+    }
+
+    /** getTotalDamage before the splats were cut to the health the target had left (HitDamage.capTo). */
+    public getUncappedDamage(): number {
+        return this.hits.reduce((sum, damage) => sum + damage.getUncappedDamage(), 0);
     }
 
     public capDamageToBudget(): void {
@@ -331,6 +406,14 @@ export class PendingHit {
     /** How many hitsplats of this attack failed their own accuracy roll (Specialist refunds each). */
     public getFailedAccuracyChecks(): number {
         return this.failedAccuracyChecks;
+    }
+
+    /**
+     * Whether this hit was made by a special attack, as it was when the hit was built: not a spell cast, an echo or an
+     * extra projectile made while a special is merely armed for the next attack.
+     */
+    public isSpecialAttack(): boolean {
+        return this.specialAttack;
     }
 
     /** Whether a roll hook let this hit through protection prayers (not a special's own trait). */
@@ -399,6 +482,29 @@ export class PendingHit {
     }
 
     /**
+     * Changes what each splat rolled (a boss that takes half, a prayer that lets a share through) and
+     * cuts it to the target's health again, as OSRS does: the roll is reduced first. Reducing the
+     * damage already cut to the health left would turn the 1 that finishes the target into a 0.
+     * The splats of a cut hit share that health, so a later one can use what an earlier, now
+     * smaller, one leaves.
+     */
+    public changeRolls(change: (rolled: number) => number): void {
+        let left = this.hits.some((hit) => hit.isCapped())
+            ? this.hits.reduce((sum, hit) => sum + hit.getDamage(), 0)
+            : undefined;
+        for (const hit of this.hits) {
+            hit.changeRoll(change, left);
+            if (left !== undefined) left -= hit.getDamage();
+        }
+        this.updateTotalDamage();
+    }
+
+    /** changeRolls by a factor: 0.5 lets half of each roll through. */
+    public multiplyRolls(factor: number): void {
+        this.changeRolls((rolled) => rolled * factor);
+    }
+
+    /**
      * Lands with no hitsplat: the hit still resolves on its tick (after-hit effects, retaliation),
      * but no damage, not even a 0, is shown. For casts that splash or only drain, which live
      * shows without a splat.
@@ -421,6 +527,28 @@ export class PendingHit {
     /** Per-hitsplat extra reveal delays, or undefined when all land together. */
     public getHitDelays(): readonly number[] | undefined {
         return this.hitDelays;
+    }
+
+    /** An NPC nothing hurts just now (NPC.setTakesNoDamage): every hit on it rolls a 0. */
+    private static takesNoDamage(target: Mobile): boolean {
+        return target?.isNpc?.() === true && target.getAsNpc?.()?.isTakingNoDamage?.() === true;
+    }
+
+    /** Whether the target is immune to this hit as it is rolled: its content says so (onNpcImmune), or nothing hurts it. */
+    private targetTakesNothing(): boolean {
+        return (this.target?.isNpc?.() === true
+            && PluginManager.isNpcImmune(this.target.getAsNpc?.(), this, this.combatType, this.attacker))
+            || PendingHit.takesNoDamage(this.target);
+    }
+
+    /** A burn or another fixed hit that isn't an attack of its own (PendingHitConfig.statusDamage). */
+    public isStatusDamage(): boolean {
+        return this.statusDamage;
+    }
+
+    /** What the target's immunity kept off it, before the hitpoints cap; undefined when it was not immune as this was rolled. */
+    public getBlockedDamage(): number | undefined {
+        return this.blockedDamage;
     }
 
     private prepareHits(hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false): HitDamage[] {
@@ -480,12 +608,21 @@ export class PendingHit {
         // reactions are deliberately not applied here: they are read later, and scale
         // the roll this cap cut rather than the capped amount (HitDamage.capTo).
         let remaining = Math.max(0, this.target.getHitpoints());
+        const unhurt = this.targetTakesNothing();
+        if (unhurt) this.blockedDamage = 0;
         const capToRemaining = (damage: HitDamage): HitDamage => {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
                 attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
+            if (unhurt) {
+                this.blockedDamage = (this.blockedDamage ?? 0) + damage.getDamage();
+                // The roll itself is kept: a Blood spell still heals from it (CombatSpell.wouldHaveDealt).
+                damage.block();
+            } else {
+                damage.markCounted();
+            }
             damage.capTo(remaining);
             remaining -= damage.getDamage();
             return damage;
@@ -494,6 +631,7 @@ export class PendingHit {
         // Scripted follow-up/cannon rolls are authoritative, not another roll of the worn weapon.
         // Player attackers only: an NPC's fixed roll (Duke Sucellus) still meets Ward of Arceuus in rollHitDamage.
         if (hitAmount === 1 && fixedDamage !== undefined && !rollAccuracy && !this.handleAfterHitEffects && this.attacker.isPlayer()) {
+            this.unrolled = true;
             const value = Math.floor(Math.max(0, Math.floor(fixedDamage)) * this.damageMultiplier);
             const damage = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
             this.accurate = damage.getDamage() > 0;

@@ -124,6 +124,18 @@ function routeToTap(event) {
   if (tile) event.destination = { x: tile.getX(), y: tile.getY(), z: tile.getZ() };
 }
 
+/** Shops stay shut in a game. */
+function shopsInGame(event) {
+  if (!game.isPlaying(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
+}
+
+/** A shop left open in the waiting room closes as the game starts. */
+function closeShop({ player }) {
+  if (player.getStatus?.() === core.PlayerStatus.SHOPPING) player.getPacketSender().sendInterfaceRemoval();
+}
+
 module.exports = function attachCastleWarsSupplies(pluginApi, castleWars) {
   api = pluginApi;
   game = castleWars;
@@ -145,4 +157,7 @@ module.exports = function attachCastleWarsSupplies(pluginApi, castleWars) {
   api.onServerStartup(registerSupplyPotions);
   api.onCustomEvent("castlewars:started-player", giveStartingPouch);
   api.onCustomEvent("potions:area", allowSupplyPotions);
+  api.onCustomEvent("castlewars:started-player", closeShop);
+  api.onCanShop(shopsInGame);
+  api.onCustomEvent("custom-shops:can-open", shopsInGame);
 };

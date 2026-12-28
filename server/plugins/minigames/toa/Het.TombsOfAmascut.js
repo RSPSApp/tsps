@@ -258,7 +258,15 @@ const SEAL_DAMAGE_SPREAD = 2;
 const hetSwings = new Map();
 const wallSwings = new Map();
 
+const PATH_TRACK = 732;
+const AMBIENCE_TRACK = 730;
+
 class HetPuzzleRoom extends Raid.Room {
+  /** `toa_path_het` while the challenge is on; the ambience before it and once it is beaten, as live. */
+  getMusicTrack() {
+    return this.isStarted() ? PATH_TRACK : AMBIENCE_TRACK;
+  }
+
   build() {
     const { NpcIdentifiers } = Shared.core();
     this.layout = new Map();
@@ -279,6 +287,8 @@ class HetPuzzleRoom extends Raid.Room {
     if (this.seal) {
       this.seal.__toaScripted = true;
       this.seal.__toaSeal = true;
+      // The miner's splat is their own, which a thrall would follow: its hits would drain the bar, not the seal.
+      this.seal.setFlag("combat:thralls-ignore");
       this.seal.getMovementQueue().setBlockMovement(true);
       // Live sends bar 10 over the seal on every update: full while it is protected, then a block
       // per pickaxe hit, filled as a percentage of the seal's own hitpoints.
@@ -326,6 +336,34 @@ class HetPuzzleRoom extends Raid.Room {
     for (const orb of this.orbs) this.despawn(orb);
     this.despawn(this.seal);
     this.build();
+  }
+
+  onPlayerLeave(player) {
+    this.returnMirrors(player);
+  }
+
+  onPlayerOut(player) {
+    this.returnMirrors(player);
+  }
+
+  /**
+   * The mirrors of someone who has died or gone stand where the room keeps them again. The layout has only three, and
+   * it doesn't change until the beam has hit the statue, which can't be done without them: the party was stuck.
+   */
+  returnMirrors(player) {
+    const inventory = player.getInventory();
+    const carried = inventory.getAmount(MIRROR_ITEM);
+    if (carried < 1) return;
+    inventory.delete(MIRROR_ITEM, carried);
+    // Between a strike and the next layout there is nothing to put back: the walls rise with all three.
+    if (!this.isStarted() || this.weakenedTicks > 0) return;
+    const free = LOOSE_MIRRORS.filter(([x, y]) => !this.layout.has(key(x, y)));
+    for (const [x, y, rotation] of free.slice(0, carried)) {
+      this.placeLayout({ x, y, z: 0 }, MIRROR, MIRROR_SHAPE, rotation);
+      for (const other of this.challengePlayers()) {
+        if (other !== player && other.getLocation().getX() === x && other.getLocation().getY() === y) this.slideOff(other);
+      }
+    }
   }
 
   /** The room's shaking breaks whatever mirrors anyone is carrying. */
@@ -487,7 +525,7 @@ class HetPuzzleRoom extends Raid.Room {
     this.shakeCameras(SHAKE.STRIKE);
     for (const player of this.roomPlayers()) {
       player.sendMessage("<col=185820>The statue has been struck! The seal weakens!</col>");
-      player.sendMessage("The room begins to shake violently!");
+      filteredLine(player, "The room begins to shake violently!");
       Shared.sound(player, SOUND.STATUE);
     }
     this.graphic(GRAPHIC.SHIELD_HIT, SHIELD_HIT_TILE, { height: 254 });
@@ -754,7 +792,7 @@ class HetPuzzleRoom extends Raid.Room {
     }
     const location = object.getLocation();
     player.performAnimation(wallSwing(pickaxe));
-    player.sendMessage("You swing your pick at the barrier.");
+    filteredLine(player, "You swing your pick at the barrier.");
     this.later(wallBreakTicks(pickaxe), () => {
       const entry = this.layout.get(key(location.getX(), location.getY()));
       if (!entry || (entry.id !== BREAKABLE_RISING - 1 && entry.id !== BREAKABLE_END_RISING - 1)) return;
@@ -788,7 +826,7 @@ class HetPuzzleRoom extends Raid.Room {
     // Click -> the message and the opening swing animation a tick later -> the first full swing at +3 and its
     // hit a tick after it.
     this.later(SEAL_MESSAGE_DELAY, () => {
-      player.sendMessage("You swing your pick at the seal.");
+      filteredLine(player, "You swing your pick at the seal.");
       player.performAnimation(sealSwing(pickaxe));
     });
     if (this.miners.has(player)) return;
@@ -825,7 +863,7 @@ class HetPuzzleRoom extends Raid.Room {
     if (!this.isStarted() || this.sealHealth <= 0) return;
     const dealt = Math.min(sealDamage(player, pickaxe), this.sealHealth);
     this.sealHealth -= dealt;
-    Shared.damage(this.seal, dealt);
+    hitOwnSeal(this.seal, player, dealt, pickaxe);
     // The mining damage is the room's own: it is not a splat, so nothing's `onApplied` sees it and the
     // raid's damage counters miss it. Add it to both - the raid's total and this challenge's - and send
     // both varbits, as `Raid.creditDamage` does for a landed hit.
@@ -864,10 +902,30 @@ function stepRotation(step) {
 
 /** Wiki (Mod Ash): 8 / 15 / 17 by visible Mining, +2 or -3 by pickaxe, then +0-2. */
 function sealDamage(player, pickaxe) {
+  return sealBaseDamage(player, pickaxe) + Shared.random(0, SEAL_DAMAGE_SPREAD);
+}
+
+/** What the Mining level and pickaxe give before the roll. */
+function sealBaseDamage(player, pickaxe) {
   const { Skill } = Shared.core();
   const level = player.getSkillManager().getCurrentLevel(Skill.MINING);
   const [, base] = SEAL_MINING_LEVELS.find(([needed]) => level >= needed);
-  return base + (SEAL_TIER_BONUS[pickaxe.key] ?? SEAL_TIER_BONUS_LOW) + Shared.random(0, SEAL_DAMAGE_SPREAD);
+  return base + (SEAL_TIER_BONUS[pickaxe.key] ?? SEAL_TIER_BONUS_LOW);
+}
+
+/** The pick's hit on the seal, the miner's own splat (16, and 43 for the most their pickaxe can do). */
+function hitOwnSeal(seal, player, damage, pickaxe) {
+  const { HitDamage, HitMask } = Shared.core();
+  if (!seal || damage <= 0 || seal.getHitpoints() <= 0) return;
+  const hit = new HitDamage(damage, HitMask.RED).setSource(player)
+    .setRolledMaximum(sealBaseDamage(player, pickaxe) + SEAL_DAMAGE_SPREAD);
+  hit.__toaRoom = true;
+  seal.getCombat().getHitQueue().addPendingDamage([hit]);
+}
+
+/** Live sends these on the filtered channel, not as ordinary game messages (three runs). */
+function filteredLine(player, text) {
+  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, text);
 }
 
 /** human_mining_het_<pickaxe>_pickaxe: the seal has swings of its own (223/00014 tick 1745). */

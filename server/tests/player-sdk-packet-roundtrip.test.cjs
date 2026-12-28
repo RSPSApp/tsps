@@ -17,7 +17,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { FrameUpdater } = require("../dist/util/FrameUpdater");
-const View = require("../plugins/player-sdk/ClientView.PlayerSdk.js");
+const View = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk.js");
 require("./helpers/sdk-core.cjs");
 
 const { UID, CASES, NOT_RUN, NO_FRAME, NO_MIRROR_CHANGE, FIELD_ASSERTED } = require("./helpers/packet-roundtrip-cases.cjs");
@@ -77,7 +77,7 @@ test("each state method writes a client packet and changes the mirror", () => {
 });
 
 test("the decoder rebuilds the mirror from the frames the encoders wrote", () => {
-  const Widgets = require("../plugins/player-sdk/ClientWidgets.PlayerSdk.js");
+  const Widgets = require("../plugins/player-sdk/client/mirror/ClientWidgets.PlayerSdk.js");
   const frames = [];
   const player = makePlayer(frames);
   const sender = new PacketSender(player);

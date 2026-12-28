@@ -36,6 +36,8 @@ const wildernessRules = {
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const core = PluginManager.getCoreApi();
+  core.ItemOnGroundManager.registerLocation = (owner, item, at) => // PlayerDeathTask.dropLoot's
+    groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at: [at.getX(), at.getY()] });
   T.attach({
     getPluginConfig: (key, fallback) => (key in pluginConfig ? pluginConfig[key] : fallback),
     core: {
@@ -45,9 +47,6 @@ before(async () => {
         checkReqs: () => true,
         confirm: (player, destination, go, level, { item } = {}) => go(item),
         teleport: (player, to, type) => teleports.push({ to: [to.getX(), to.getY()], delay: type.getStartTick?.() }),
-      },
-      ItemOnGroundManager: {
-        registerLocation: (owner, item, at) => groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at: [at.getX(), at.getY()] }),
       },
       TaskManager: core.TaskManager,
       Task: core.Task,

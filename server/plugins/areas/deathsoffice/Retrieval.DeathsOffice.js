@@ -11,8 +11,8 @@
  * - Take-All with nothing stored: "There's nothing here to take."; with only free items it takes
  *   what fits; with paid items it closes the office and asks "Death will charge N coins." (the
  *   fee for every paid item stored) with "Pay Death's fee." / "Cancel". Paying takes what fits,
- *   charges for the paid items taken ("Payment has been taken from your bank: N coins", Death's
- *   payment sound 10 cycles on) and reopens the office.
+ *   charges for the paid items taken (docs/gravestones.md, "Paying"; Death's payment sound 10 cycles
+ *   on) and reopens the office. Coins come out last (227/910295 t17109, 234/03276 t6354, 243/923325 t93).
  * UNVERIFIED (no capture): 1, 5, X and All on a selected item take that many and charge for them
  * at once, and the messages when nothing fits or nothing covers the fee.
  */
@@ -82,7 +82,7 @@ function charge(player, fee) {
     player.sendMessage(MESSAGE.cannotPay);
     return false;
   }
-  player.sendMessage(paid.message);
+  for (const line of paid.lines) player.sendMessage(line);
   return true;
 }
 
@@ -176,7 +176,10 @@ function plan(player, office) {
   planned.setItems(inventory.getCopiedItems());
   const { Item } = Common.core();
   const moves = [];
-  office.forEach((entry, slot) => {
+  const isCoins = (slot) => office[slot]?.id === Common.core().ItemIdentifiers.COINS;
+  const slots = [...office.keys()].sort((a, b) => Number(isCoins(a)) - Number(isCoins(b)));
+  slots.forEach((slot) => {
+    const entry = office[slot];
     if (!entry) return;
     const item = new Item(entry.id, entry.amount, entry.meta);
     const count = planned.getAddableAmount(item);

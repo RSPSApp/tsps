@@ -224,6 +224,18 @@ test('spell-on-NPC validates target and spell, consumes once, and preserves comb
     attackable = true;
     assert.equal(NPCOptionPacketListener.castSpell(player, 0, 12345), true);
     assert.equal(combatCasts, 1, 'ordinary attackable NPC spell casts retain the combat path');
+
+    const claim = request => { request.scripted = request.npc === npc && request.spellId === 12345; };
+    const claims = PluginManager.customEventHooks.get('magic:npc-spell-route') ?? [];
+    PluginManager.customEventHooks.set('magic:npc-spell-route', [...claims, { pluginName: 'spell-on-npc-test', handler: claim }]);
+    try {
+      levelAndRunes = cooldownAndConsume = true;
+      const hooks = hookCalls;
+      assert.equal(NPCOptionPacketListener.castSpell(player, 0, 12345), true, 'a claimed spell is scripted on an attackable NPC');
+      assert.deepEqual([combatCasts, hookCalls], [1, hooks + 1]);
+    } finally {
+      PluginManager.customEventHooks.set('magic:npc-spell-route', claims);
+    }
   } finally {
     World.getNpcs = previous.npcs;
     CombatSpells.getCombatSpell = previous.getSpell;
@@ -241,7 +253,8 @@ test('native Standard Monster Inspect pays once, displays its stats and closes t
   process.env.PLAYER_SAVE_DATABASE_PATH = path.join(temporary, 'players.sqlite');
   t.after(() => {
     PluginManager.emitServerShutdown({});
-    fs.rmSync(temporary, { recursive: true, force: true });
+    // The save backend keeps its database open until exit, and Windows won't delete it before then (as gem-pouch does).
+    process.once('exit', () => { try { fs.rmSync(temporary, { recursive: true, force: true }); } catch { /* left in the temp directory */ } });
     if (previousBots === undefined) delete process.env.DISABLE_PLAYER_BOTS; else process.env.DISABLE_PLAYER_BOTS = previousBots;
     if (previousDatabase === undefined) delete process.env.PLAYER_SAVE_DATABASE_PATH; else process.env.PLAYER_SAVE_DATABASE_PATH = previousDatabase;
   });

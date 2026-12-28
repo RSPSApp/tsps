@@ -17,11 +17,9 @@
  * core "not enough space" line, and
  * using notes on each other without all seven falls through to the core default (no response).
  */
+const { oldNotes, FIND_SOUND, COMBINED } = require("./OldNotes");
 const NOTE_TEXTS = require("./data/lithkren-vault-notes.json").notes;
 
-const NOTE_INTERFACE = 291;
-const NOTE_FIRST_LINE = 5;
-const FIND_SOUND = 2582;
 const COMBINED_VARBIT = "ds2_lithkren_notes";
 const COMBINED_ATTRIBUTE = "lithkren-vault-notes:combined";
 const BOOK = "ds2_lithkren_notes_complete";
@@ -41,27 +39,16 @@ const found = (place) => place === "crate" ? "You find some notes in the crate."
 const nothing = (place) => place === "crate"
   ? "You search the crate, but find nothing of interest."
   : `You inspect the ${place}, but find nothing of interest.`;
-const COMBINED = "You combine the notes into a makeshift book.";
 
 let api;
 let core;
+let notes;
 
 const obj = (gameval) => core.CacheDefinitions.getObjId(gameval);
 const loc = (gameval) => core.CacheDefinitions.getLocId(gameval);
-const noteIds = () => SOURCES.map((source) => obj(source.note));
 
 function owns(player, id) {
-  return player.getInventory().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
-}
-
-function itemBox(player, text, itemId) {
-  const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = core;
-  // The item box also writes the line to chat as a mesbox, which is all live sends (rec 722).
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new ItemStatementDialogue(0, itemId, text),
-    new EndDialogue(1),
-  ));
+  return core.Bank.owns(player, id);
 }
 
 /** Inspect (or the crate's Search): the loc's note, once per player while they keep it. */
@@ -73,36 +60,16 @@ function searchForNote({ player, objectId }) {
     player.sendMessage(nothing(source.place));
     return true;
   }
-  if (player.getInventory().getFreeSlots() < 1) {
-    player.getInventory().full();
-    return true;
-  }
-  player.getInventory().add(new core.Item(note, 1), true);
-  player.getPacketSender().sendSound(FIND_SOUND, 255, 0);
-  itemBox(player, found(source.place), note);
-  return true;
-}
-
-function readNote({ player, itemId }) {
-  const source = SOURCES.find((entry) => obj(entry.note) === itemId);
-  if (!source) return false;
-  const sender = player.getPacketSender();
-  NOTE_TEXTS[source.note].forEach((line, index) => sender.sendString(line, (NOTE_INTERFACE << 16) | (NOTE_FIRST_LINE + index)));
-  sender.sendInterface(NOTE_INTERFACE);
+  if (notes.find(player, source.note)) notes.itemBox(player, found(source.place), note);
   return true;
 }
 
 /** One note on another: with all seven carried they become the book. */
 function combineNotes({ player, usedItemId, usedWithItemId }) {
-  const ids = noteIds();
-  if (!ids.includes(usedItemId) || !ids.includes(usedWithItemId)) return false;
-  const inventory = player.getInventory();
-  if (!ids.every((id) => inventory.contains(id))) return false;
-  for (const id of ids) inventory.deleteAtSlot(inventory.getItems().findIndex((item) => item?.getId() === id), 1);
-  inventory.add(new core.Item(obj(BOOK), 1), true);
+  if (!notes.includes(usedItemId) || !notes.includes(usedWithItemId) || !notes.combine(player)) return false;
   player.setAttribute(COMBINED_ATTRIBUTE, 1);
   sendCombined(player);
-  itemBox(player, COMBINED, obj(BOOK));
+  notes.sayCombined(player);
   return true;
 }
 
@@ -119,16 +86,17 @@ module.exports = {
   name: "LithkrenVaultNotes",
   description: "Lithkren Vault notes: Inspect the vault's machinery, incubators and stone crate for the seven old notes, Read them, and combine all seven into the Lithkren vault notes book.",
   members: true,
-  _test: { SOURCES, COMBINED, FIND_SOUND, COMBINED_ATTRIBUTE, found, nothing, searchForNote, readNote, combineNotes, login },
+  _test: { SOURCES, COMBINED, FIND_SOUND, COMBINED_ATTRIBUTE, found, nothing, searchForNote, readNote: (event) => notes.read(event), combineNotes, login },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
+    notes = oldNotes(core, { notes: SOURCES.map((source) => source.note), book: BOOK, texts: NOTE_TEXTS });
     api.persistAttribute(COMBINED_ATTRIBUTE, 0);
     api.onObjectInteraction("Machinery", { Inspect: searchForNote });
     api.onObjectInteraction("Ancient Machinery", { Inspect: searchForNote });
     api.onObjectInteraction("Incubator", { Inspect: searchForNote });
     api.onObjectInteraction("Stone crate", { Search: searchForNote });
-    api.onItemAction("Old notes", { Read: readNote });
+    api.onItemAction("Old notes", { Read: notes.read });
     api.onItemOnItem("Old notes", "Old notes", combineNotes, { noted: false });
     api.onPlayerLogin(login);
   },

@@ -66,13 +66,14 @@ module.exports = function registerShoveSpecialAttack(api) {
       if (direction != null) {
         const destination = target.getLocation().transform(direction.getX(), direction.getY());
         if (RegionManager.canMovestart(target.getLocation(), destination, 1, 1, target.getPrivateArea())) {
+          const sameFight = target.getCombat().sameFight();
           TaskManager.submit(new (class extends Task {
             constructor() {
               super(1);
             }
 
             execute() {
-              if (!target.isRegistered()) {
+              if (!sameFight()) {
                 this.stop();
                 return;
               }

@@ -42,6 +42,14 @@ export abstract class CombatMethod {
         return true;
     }
 
+    /**
+     * The style whose experience the damage pays, or null for the hit's own. The Voidwaker's special is a melee blow
+     * in everything else, but pays Magic (Wiki).
+     */
+    public experienceType(): CombatType | null {
+        return null;
+    }
+
     public canAttack(character: Mobile, target: Mobile): boolean {
         return true;
     }
@@ -100,6 +108,14 @@ export abstract class CombatMethod {
 
     public attackDistance(character: Mobile): number {
         return 1;
+    }
+
+    /**
+     * The reach an NPC's aggression range is measured with (its max range plus this, from its spawn): the attack's
+     * own, unless the NPC also has attacks that reach further and this one makes it walk in.
+     */
+    public aggressionReach(character: Mobile): number {
+        return this.attackDistance(character);
     }
 
     /**

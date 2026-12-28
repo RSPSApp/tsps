@@ -1,5 +1,6 @@
 "use strict";
 
+const { landing } = require("../../world/Landing");
 const { createQuestScenes } = require("../QuestScenes");
 
 /**
@@ -428,8 +429,8 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     animate(player, SWING_ANIMATION, 5);
     player.getPacketSender().sendObjectAnimation(object, new Animation(BRANCH_SWING_ANIMATION));
     sound(player, SWING_SOUND, 15);
-    TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(
-      from.clone(), new Location(0, to.getY() - from.getY()), 30, 55, northward ? FORCE_NORTH : 2, -1)));
+    TaskManager.submit(landing(new ForceMovementTask(player, 2, new ForceMovement(
+      from.clone(), new Location(0, to.getY() - from.getY()), 30, 55, northward ? FORCE_NORTH : 2, -1)), player));
     work(scene, 4, () => {
       if (!northward || scene.event.crossed) return;
       scene.event.crossed = true;
@@ -520,9 +521,9 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     const from = player.getLocation().clone();
     const to = Scenes.tileFor(scene, [eastward ? 2091 : 2089, 5039, 0]);
     player.sendMessage("You walk across the fixed bridge.");
-    TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(
+    TaskManager.submit(landing(new ForceMovementTask(player, 2, new ForceMovement(
       from, new Location(to.getX() - from.getX(), to.getY() - from.getY()), 0, 60,
-      eastward ? FORCE_EAST : FORCE_WEST, api.core.CacheDefinitions.getSeqId("human_walk_f"))));
+      eastward ? FORCE_EAST : FORCE_WEST, api.core.CacheDefinitions.getSeqId("human_walk_f"))), player));
   }
 
   // ---------------------------------------------------------------------------

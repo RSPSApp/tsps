@@ -24,6 +24,12 @@ const AMASCUT_PARTISANS = new Set([
   ItemIdentifiers.KERIS_PARTISAN_OF_AMASCUT,
   ItemIdentifiers.KERIS_PARTISAN_OF_AMASCUT_2,
 ]);
+/**
+ * What the partisan of Amascut has more of inside the Tombs of Amascut
+ * (https://oldschool.runescape.wiki/w/Keris_partisan_of_amascut): "+108 and +67 ... up from +58 and +45". The cache
+ * holds the outside pair.
+ */
+const AMASCUT_IN_TOMBS = { stab: 50, strength: 22 };
 const SUN_PARTISANS = new Set([
   ItemIdentifiers.KERIS_PARTISAN_OF_THE_SUN,
   ItemIdentifiers.KERIS_PARTISAN_OF_THE_SUN_2,
@@ -36,6 +42,8 @@ const SUN_PARTISANS = new Set([
  */
 const SUN_HEAL = 12;
 const SUN_HEAL_PRAYER_COST = 5;
+/** Where an item's strength, ranged strength, magic damage and prayer start in its row of bonuses. */
+const OTHER_BONUSES = 10;
 const BREACHING_PARTISANS = new Set([
   ItemIdentifiers.KERIS_PARTISAN_OF_BREACHING,
   ItemIdentifiers.KERIS_PARTISAN_OF_BREACHING_2,
@@ -68,6 +76,18 @@ let pluginApi;
 function init(api) {
   core = api.core;
   pluginApi = api;
+}
+
+function amascutBonuses({ player, bonuses }) {
+  if (!AMASCUT_PARTISANS.has(weaponId(player)) || !inTombs(player)) return;
+  const { BonusManager } = core;
+  bonuses[BonusManager.ATTACK_STAB] += AMASCUT_IN_TOMBS.stab;
+  bonuses[OTHER_BONUSES + BonusManager.STRENGTH] += AMASCUT_IN_TOMBS.strength;
+}
+
+/** The tombs are whole map squares, so going in or out of them always changes the map square. */
+function refreshAmascutBonuses({ player }) {
+  if (AMASCUT_PARTISANS.has(weaponId(player))) pluginApi.getBonusManager().update(player);
 }
 
 function applyKerisDamage(attacker, maxHit) {
@@ -136,7 +156,7 @@ function sunKillHeal(event) {
 
 module.exports = {
   name: "Keris",
-  description: "Gives the keris family extra damage against Kalphites and Scabarites, with a rare triple-damage hit, and Amascut's partisan its own boost, and the sun partisan's Tombs of Amascut accuracy and kill heal.",
+  description: "Gives the keris family extra damage against Kalphites and Scabarites, with a rare triple-damage hit, and Amascut's partisan its own boost and its higher stats in the Tombs of Amascut, and the sun partisan's Tombs of Amascut accuracy and kill heal.",
   members: true,
   register(api) {
     init(api);
@@ -144,5 +164,7 @@ module.exports = {
     api.registerMeleeAttackAccuracyModifier(applyBreachingAccuracy);
     api.registerMeleeAttackAccuracyModifier(applySunAccuracy);
     api.onNpcDeath(sunKillHeal);
+    api.registerBonusProvider({ apply: amascutBonuses });
+    api.onPlayerMapSquareChange(refreshAmascutBonuses);
   },
 };

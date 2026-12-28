@@ -4,17 +4,19 @@
 // A-H, solved when every light is on. The client draws interface light_puzzle from varp
 // trail_lights, one bit per light, a set bit drawn unlit, so 0 is solved (cs2 1339).
 // Which lights a switch toggles is in neither the cache nor the Wiki. Live captures (rsprox.net,
-// rev 227, nine boxes) show every box with its own masks, a switch toggling about 35% of the
-// lights, so each box gets 8 random masks, and starts a few presses from solved, which keeps it
-// solvable. The box keeps its masks and lights, so it resumes where it was left.
+// rev 227, 16 boxes in six recordings) show every box with its own 8 masks, a switch toggling about
+// 33% of the lights. The first opening starts all lit and presses 100 random switches (227/00091
+// tick 23398), so an even number of presses always solves it. The box keeps its masks and lights,
+// so it resumes where it was left (227/910573 tick 2140).
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const { SOLVED, ALREADY_SOLVED } = require("./Puzzle.TreasureTrails");
 const LIGHTS = 25;
 const SWITCHES = 8;
 const ALL = (1 << LIGHTS) - 1;
-// Each light is on a switch's mask with this chance (captured switches average 8.7 of 25 lights).
-const MASK_DENSITY = 0.35;
+// Each light is on a switch's mask with this chance (captured switches average 8.2 of 25 lights).
+const MASK_DENSITY = 0.33;
+const DEAL_PRESSES = 100;
 let api;
 let core;
 
@@ -24,7 +26,11 @@ function randomMask(random) {
   return mask || 1 << Math.floor(random() * LIGHTS);
 }
 
-/** A fresh box: 8 distinct masks, and the lights a few presses from all lit (never already solved). */
+/**
+ * A fresh box: 8 distinct masks, and the lights 100 random presses from all lit. Live sends the lights after each
+ * of them in the opening tick, before the interface; only the last ones are ever seen, so only those are sent.
+ * Ours: a deal that ends all lit is pressed 100 times more, as no recording shows one.
+ */
 function newBox(random = Math.random) {
   const masks = [];
   while (masks.length < SWITCHES) {
@@ -32,7 +38,9 @@ function newBox(random = Math.random) {
     if (!masks.includes(mask)) masks.push(mask);
   }
   let unlit = 0;
-  while (unlit === 0) for (const mask of masks) if (random() < 0.5) unlit ^= mask;
+  while (unlit === 0) {
+    for (let i = 0; i < DEAL_PRESSES; i++) unlit ^= masks[Math.floor(random() * SWITCHES)];
+  }
   return { masks, unlit };
 }
 
@@ -95,4 +103,4 @@ module.exports = function attachLights(pluginApi) {
   api.onInterfaceActionButton(buttonIds(), click);
 };
 
-Object.assign(module.exports, { LIGHTS, SWITCHES, ALL, newBox, press, open, click });
+Object.assign(module.exports, { LIGHTS, SWITCHES, DEAL_PRESSES, ALL, newBox, press, open, click });

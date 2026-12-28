@@ -117,7 +117,7 @@ before(async () => {
     core,
     onCustomEvent: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
     emitCustomEvent: (name, payload) => (handlers.get(name) ?? []).forEach((handler) => handler(payload)),
-    persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {},
+    persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {}, onZoneEnter() {}, onZoneExit() {},
     onNpcsInteraction() {}, onNpcInteraction() {}, onObjectInteraction() {}, onBeforeObjectInteraction() {}, onItemAction() {},
     onItemOnObject() {}, onItemOnNpc() {}, onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, log: () => {},
   };

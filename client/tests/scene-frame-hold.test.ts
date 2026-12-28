@@ -59,16 +59,18 @@ function mountedFade(steps: number) {
     const hold = new SceneFrameHold();
     let group = 174, left = steps, closed = 0;
     const node = { uid: (174 << 16) | 2, onTimer: [7058] };
+    // The overlay's HUD layout timer, which runs for as long as it is open.
+    const layout = { uid: (174 << 16) | 3, onTimer: [4730] };
     const processor = new WidgetTransmitProcessor({
         getWidgetManager: () => ({
             rootInterface: 161,
-            getActiveTimerWidgets: () => (group === 174 && left > 0 ? [node] : []),
+            getActiveTimerWidgets: () => (group !== 174 ? [] : left > 0 ? [node, layout] : [layout]),
             getInterfaceParentContainerUid: (id: number) => (id === group ? HOST : undefined),
             getSubInterface: (uid: number) => (uid === HOST && group >= 0 ? { group, type: 1 } : undefined),
         }) as any,
         getTransmitCycles: () => ({}) as any,
         getCs2Vm: () => undefined,
-        queueScriptEvent: () => { left--; },
+        queueScriptEvent: (event) => { if (event.args[0] === 7058) left--; },
         executeScriptListener() {},
         isSceneHeld: () => hold.isHolding,
     });
@@ -111,6 +113,19 @@ test("a close that comes after the map is ready still lets a delayed fade finish
     assert.equal(fade.closed, 0);
     for (let i = 0; i < 3; i++) fade.tick();
     assert.equal(fade.closed, 1);
+});
+
+test("a finished fade out closes on the new scene, with no fade in after it", () => {
+    const black = mountedFade(2);
+    for (let i = 0; i < 3; i++) black.tick();
+    black.hold.update(true, false, 0);
+    black.tick();
+    black.serverClose();
+    black.tick();
+    assert.equal(black.closed, 0, "the new place isn't up yet");
+    black.hold.update(true, true, 500);
+    black.tick();
+    assert.equal(black.closed, 1, "the overlay's layout timer is not a fade to wait for");
 });
 
 test("a fade that was never held, and any other interface, closes at once", () => {

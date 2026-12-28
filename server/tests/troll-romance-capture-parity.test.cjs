@@ -16,6 +16,7 @@ const { NpcDialogue } = require("../dist/game/model/dialogues/entries/impl/NpcDi
 const { PlayerDialogue } = require("../dist/game/model/dialogues/entries/impl/PlayerDialogue");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
 const runtime = require("../plugins/quests/QuestRuntime");
 
 const FLOWER_GIVEN_LINE = "I suppose I am a bit of a legend. Ok I'll do it!";
@@ -28,6 +29,9 @@ before(async () => {
   require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PluginManager.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  PluginManager.emitServerStartup({});
 });
 
 const quest = (key) => runtime.getRegisteredQuests().findLast((entry) => entry.key === key);
@@ -149,12 +153,40 @@ test("wax takes the bucket, tar and tin, and waxing the sled gives the tin back"
   use(I.BUCKET_OF_WAX, I.SWAMP_TAR);
   assert.equal(count(player, I.WAX), 1);
   for (const id of [I.BUCKET_OF_WAX, I.SWAMP_TAR, I.CAKE_TIN]) assert.equal(count(player, id), 0);
-  use(I.WAX, I.SLED);
+  use(I.SLED, I.WAX);
+  assert.equal(player.getInventory().get(0).getId(), I.SLED_2);
+  assert.equal(player.getInventory().get(1).getId(), I.CAKE_TIN);
   assert.equal(count(player, I.SLED_2), 1);
   assert.equal(count(player, I.CAKE_TIN), 1);
   assert.equal(count(player, I.SLED) + count(player, I.WAX), 0);
   assert.equal(romance().getStage(player), 25);
 });
+
+// Normal world 8fa6a718, t1565 and t1570. The wax is earlier than the sled.
+test("waxing puts the finished sled in slot 0 and the cake tin in slot 9", () => {
+  const I = core.ItemIdentifiers;
+  const player = actor(22, [I.BUCKET_OF_WAX, ...Array(8).fill(I.LOGS), I.SLED, I.CAKE_TIN,
+    ...Array(5).fill(I.LOGS), I.SWAMP_TAR]);
+  const inv = player.getInventory();
+  UseItemPacketListener.itemOnItem(player, 16, 0, I.SWAMP_TAR, I.BUCKET_OF_WAX);
+  assert.equal(inv.get(0).getId(), I.WAX);
+  UseItemPacketListener.itemOnItem(player, 0, 9, I.WAX, I.SLED);
+  assert.deepEqual([0, 9].map(slot => inv.get(slot).getId()), [I.SLED_2, I.CAKE_TIN]);
+  assert.equal(romance().getStage(player), 25);
+});
+
+for (const [from, to] of [[3, 4], [4, 3]]) {
+  test(`mixing sled wax with slots ${from} on ${to} keeps the spare bucket and uses one tar`, () => {
+    const I = core.ItemIdentifiers;
+    const player = actor(22, [I.BUCKET_OF_WAX, I.SLED, I.CAKE_TIN, I.BUCKET_OF_WAX, I.SWAMP_TAR, I.SWAMP_TAR]);
+    const inv = player.getInventory();
+    UseItemPacketListener.itemOnItem(player, from, to);
+    assert.deepEqual([0, 1, 2, 3, 4].map(slot => inv.get(slot).getId()),
+      [I.BUCKET_OF_WAX, I.SLED, I.WAX, -1, I.SWAMP_TAR]);
+    assert.equal(count(player, I.SWAMP_TAR), 1);
+    assert.equal(romance().getStage(player), 22);
+  });
+}
 
 test("Ug takes the Trollweiss only after the last line", () => {
   const I = core.ItemIdentifiers;
@@ -187,13 +219,15 @@ test("the waxed sled is ridden two-handed, slides the captured route for 25 XP a
   assert.equal(PluginManager.emitObjectInteraction({
     player, object, objectId: 5015, clickType: 1, location: { x: 2772, y: 3835, z: 0 }, handled: false,
   }), true);
-  const seen = [];
+  const tile = () => `${player.getLocation().getX()},${player.getLocation().getY()}`;
+  // The click's own tick is the ride's first.
+  const seen = [tile()];
   for (let tick = 0; tick < 22; tick++) {
     TaskManager.process();
-    const at = player.getLocation();
-    seen.push(`${at.getX()},${at.getY()}`);
+    seen.push(tile());
   }
-  for (const tile of ["2772,3834", "2769,3818", "2779,3808", "2786,3800"]) assert.ok(seen.includes(tile), tile);
+  assert.equal(seen[0], "2772,3834");
+  for (const passed of ["2769,3818", "2779,3808", "2786,3800"]) assert.ok(seen.includes(passed), passed);
   assert.equal(seen.at(-1), "2790,3794");
   assert.equal(player.getSkillManager().getExperience(core.Skill.AGILITY) - before, 25);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);

@@ -59,7 +59,7 @@ function actionsFor(tier) {
 }
 
 module.exports = function attachFaladorShield(api) {
-  for (const { name, tier } of Rewards.tierNames(shield().objs)) api.onItemAction(name, actionsFor(tier));
+  for (const { name, tier } of Rewards.tierNames(shield())) api.onItemAction(name, actionsFor(tier));
   api.onPlayerLogin(syncOnLogin);
 };
 

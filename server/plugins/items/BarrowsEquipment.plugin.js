@@ -1,5 +1,6 @@
 const { PrayerHandler } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Barrows } = require("../../src/main/typescript/elvarg/game/content/combat/Barrows");
+const { attackWeaponName } = require("../combat/effects/AttackWeapon");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
@@ -283,11 +284,11 @@ function defilerDamage({ attacker, target, damage }) {
 }
 
 /**
- * "items:lost-to-pvp-killer": the Wilderness preview shows a degraded piece (untradeable) lost, as a player kill there
- * gives it to the killer broken (the death hook below).
+ * "items:lost-to-pvp-killer": a PvP preview shows a degraded piece (untradeable) lost, as a player's kill gives it to
+ * the killer: broken in the Wilderness (the death hook below), as it is elsewhere.
  */
 function lostToPvpKiller(query) {
-  if (Number(query?.wildernessLevel) > 0 && Barrows.isBarrowsItem(query.item?.getId?.())) query.lost = true;
+  if (Barrows.isBarrowsItem(query?.item?.getId?.())) query.lost = true;
 }
 
 /**
@@ -439,6 +440,7 @@ module.exports = {
           delay: hit.getDelay() + 1,
           damage: Math.floor(hit.getTotalDamage() / 2),
           experience: false,
+          derivedFrom: hit,
           handleAfterHitEffects: false,
           rollAccuracy: false,
         });
@@ -455,19 +457,21 @@ module.exports = {
       }
       if (!chance((attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25) * Barrows.damnedMultiplier(attacker))) return;
       const player = attacker.isPlayer() ? attacker.getAsPlayer() : null;
-      if (CombatFactory.fullGuthans(attacker) && damage > 0) {
+      // The set's weapon is part of it: the hit has to be made with it.
+      const setWeapon = (set) => !player || attackWeaponName(hit, player).startsWith(set);
+      if (CombatFactory.fullGuthans(attacker) && setWeapon("guthan") && damage > 0) {
         target.performGraphic(new Graphic(398));
         const maximum = player
           ? player.getSkillManager().getMaxLevel(Skill.HITPOINTS) + (Barrows.hasDamnedSet(player, "guthans") ? 10 : 0)
           : attacker.getAsNpc().getDefinition().getHitpoints();
         attacker.setHitpoints(Math.min(maximum, attacker.getHitpoints() + damage));
-      } else if (target.isPlayer?.() && hit.getCombatType() === CombatType.MAGIC && CombatFactory.fullAhrims(attacker)) {
+      } else if (target.isPlayer?.() && hit.getCombatType() === CombatType.MAGIC && CombatFactory.fullAhrims(attacker) && setWeapon("ahrim")) {
         const skills = target.getAsPlayer().getSkillManager();
         skills.setCurrentLevels(Skill.STRENGTH, Math.max(0, skills.getCurrentLevel(Skill.STRENGTH) - 5));
-      } else if (target.isPlayer?.() && hit.getCombatType() === CombatType.RANGED && CombatFactory.fullKarils(attacker)) {
+      } else if (target.isPlayer?.() && hit.getCombatType() === CombatType.RANGED && CombatFactory.fullKarils(attacker) && setWeapon("karil")) {
         const skills = target.getAsPlayer().getSkillManager();
         skills.setCurrentLevels(Skill.AGILITY, Math.floor(skills.getCurrentLevel(Skill.AGILITY) * 0.8));
-      } else if (target.isPlayer?.() && hit.getCombatType() === CombatType.MELEE && CombatFactory.fullTorags(attacker)) {
+      } else if (target.isPlayer?.() && hit.getCombatType() === CombatType.MELEE && CombatFactory.fullTorags(attacker) && setWeapon("torag")) {
         const playerTarget = target.getAsPlayer();
         playerTarget.setRunEnergy(Math.floor(playerTarget.getRunEnergy() * 0.8));
       }
@@ -488,14 +492,10 @@ module.exports = {
     api.onPlayerDeathItemDrop((event) => {
       // Wiki (Items Kept on Death): an unprotected piece goes to the grave unbroken after a PvM death, and to the
       // PKer as its broken version; a protected piece is kept as it is. A PvP death is the one Death.BrokenItems
-      // breaks items on: a player killer, in the Wilderness or PvP-world ground (Wilderness.isIn). A death that keeps
-      // everything (an owner's or a developer's) breaks no piece.
-      const pvp = event.killer?.isPlayer?.() === true && event.killer !== event.player && api.core.Wilderness.isIn(event.player);
+      // breaks items on (PlayerDeathTask.isPvpDeath). A death that keeps everything (an owner's or a developer's)
+      // breaks no piece. A used amulet of the damned goes with the other items never kept (NeverKeptOnDeath.plugin.js).
+      const pvp = api.core.PlayerDeathTask.isPvpDeath(event.player, event.killer);
       if (Barrows.isBarrowsItem(event.item?.getId?.()) && !event.kept && event.shouldDropItems !== false && pvp) setDurability(event.item, 0);
-      if (event.item?.getId?.() === Barrows.AMULET_OF_THE_DAMNED) {
-        event.item.setId(-1);
-        event.handled = true;
-      }
     });
     api.onCustomEvent("item:drop-warning", dropWarning);
     api.onCustomEvent("item:dropping", breakOnDrop);

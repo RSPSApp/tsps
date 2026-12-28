@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-27, branch fix/priest-in-peril-selected-buckets. The well and coffin use the selected bucket. Losing the selected water during arrival no longer spends a spare or seals the coffin. Normal rev 242 https://rsprox.com/recordings/fa1a85db5eac42f38cefcc2750ca4b91/?from=20807&to=20811#t20810 shows bucket 16 cleared and murky water in 12. Ticks 21225–21228 show blessed water 10 becoming an empty bucket. Spare copies and interrupted pours are local regression cases in server/tests/priest-in-peril-boxes.test.cjs. Live clients unchecked. All four task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/PriestInPeril.Quest.js", "server/tests/priest-in-peril-boxes.test.cjs"]
+}

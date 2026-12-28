@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Mage Arena",
+  "note": "2026-12-26, branch fix/mage-arena-spell-counters: the client is sent the three god spell counters (Saradomin Strike 268, Claws of Guthix 269, Flames of Zamorak 270). Each cast on a battle mage that counts sends the new count, the 100th sends 100 and then 1000, and a login sends 1000 for an unlocked spell. Before, they always read 0, so a client-side check for an unlocked god spell, such as Quest Helper's for Mage Arena II, never passed. Evidence: rsprox captures 3344 and 1098 for the casts, and 3199, 3457 and 3467 for a login with all three unlocked. That a login partway sends the casts so far is inferred. Checked by server/tests/mage-arena.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/magearena/Spells.MageArena.js",
+    "server/tests/mage-arena.test.cjs"
+  ]
+}

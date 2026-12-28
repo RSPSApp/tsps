@@ -196,6 +196,7 @@ function threadRunePouch({ player }) {
       // A pouch's runes are kept on the player (RunePouch), so the upgraded pouch has them too.
       inventory.addItem(new Item(I.DIVINE_RUNE_POUCH, 1));
       player.sendMessage("You skillfully weave the Thread of Elidinis into the rune pouch and watch as it transforms into something more.");
+      Shared.api().emitCustomEvent("items:made", { player, itemId: I.DIVINE_RUNE_POUCH, amount: 1 });
     });
   });
   return true;
@@ -285,6 +286,30 @@ function dismantleWard({ player, slot }) {
   return true;
 }
 
+// ------------------------------------------------------------------ the cache of runes
+
+/**
+ * Cache of runes (Wiki, as of 25 June 2025): one of death, blood or soul runes, each as likely;
+ * 500-1,000 of them 6 times in 10, 1,000-1,500 3 times, and 3,000 once. No recording opens one, so
+ * it says and animates nothing.
+ */
+function openCacheOfRunes({ player, slot }) {
+  const { Item } = Shared.core();
+  const I = ids();
+  const rune = Shared.randomOf([I.DEATH_RUNE, I.BLOOD_RUNE, I.SOUL_RUNE]);
+  const roll = Shared.random(0, 9);
+  const amount = roll < 6 ? Shared.random(500, 1000) : roll < 9 ? Shared.random(1000, 1500) : 3000;
+  const inventory = player.getInventory();
+  if (inventory.getAmount(rune) > 2147483647 - amount) {
+    player.sendMessage("You don't have enough inventory space.");
+    return true;
+  }
+  inventory.deleteAtSlot(slot, 1, false);
+  inventory.addItem(new Item(rune, amount));
+  inventory.refreshItems();
+  return true;
+}
+
 // ------------------------------------------------------------------ the pet's remnants
 
 /** TOA_UNLOCKED_PET_MORPH_*: the ancient remnant unlocks both damaged guardians. */
@@ -360,6 +385,7 @@ module.exports = function registerTombsItems(api) {
     api.onItemAction(name, { Dismantle: dismantlePartisan });
   }
   api.onItemAction("Elidinis' ward (f)", { Dismantle: dismantleWard });
+  api.onItemAction("Cache of runes", { Open: openCacheOfRunes });
   api.onItemOnNpc(remnantOnPet);
   api.onPlayerLogin(sendUnlocks);
   api.persistAttribute(ATTR_UNLOCKED);

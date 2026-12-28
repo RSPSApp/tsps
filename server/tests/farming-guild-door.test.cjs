@@ -89,6 +89,9 @@ const isShut = () => !isOpen() && locAt(INVISWALL, 1248, DOOR_Y) == null && locA
 const at = (player) => [player.getLocation().getX(), player.getLocation().getY()];
 const click = (player, id, x) => new ObjectActionPacketListener().executeAction(player, id, x, DOOR_Y, 1);
 const settle = () => tick(12);
+// Walking in through this door is the Kourend & Kebos medium task "Enter the Farming Guild" (Wiki: "You have to walk
+// through the guild's main entrance"), so a first entry also prints its completion line.
+const GUILD_TASK_LINE = "<col=dc143c>Well done! You have completed a medium task in the Kourend & Kebos area. Your Achievement Diary has been updated.</col>";
 
 for (const [label, id, x] of [["right", RIGHT, 1249], ["left", LEFT, 1248]]) {
   test(`45 Farming opens the ${label} leaf, steps into the guild, and the door shuts two ticks later`, (t) => {
@@ -101,7 +104,7 @@ for (const [label, id, x] of [["right", RIGHT, 1249], ["left", LEFT, 1248]]) {
     assert.deepEqual(at(player), [x, DOOR_Y]);
     assert.ok(until(isShut, 4), "the door is back");
     assert.ok(locAt(LEFT, 1248, DOOR_Y) && locAt(RIGHT, 1249, DOOR_Y), "both closed leaves restored");
-    assert.deepEqual(messages, []);
+    assert.deepEqual(messages, [GUILD_TASK_LINE]);
   });
 }
 
@@ -128,7 +131,7 @@ test("a boost to 45 Farming is enough to enter", (t) => {
   const { player, messages } = actor(t, 42, 1248, OUTSIDE_Y, 3);
   click(player, LEFT, 1248);
   assert.ok(until(() => at(player)[1] === DOOR_Y, 6), `the boosted player steps in: ${at(player)}`);
-  assert.deepEqual(messages, []);
+  assert.deepEqual(messages, [GUILD_TASK_LINE]);
   settle();
 });
 

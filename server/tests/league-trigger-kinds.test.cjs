@@ -293,7 +293,6 @@ function die(f, npc) {
   task.execute();
   task.execute();
 }
-/** A killing blow as the combat hook sees it: a spell, a style, a total damage. */
 /** A resolved hit with the surface every combat-hit listener reads (the real PendingHit's accessors), not just the ones the league task reads. */
 function hitOf(attacker, target, { spell = null, type = null, damage = 1 } = {}) {
   return {
@@ -302,6 +301,7 @@ function hitOf(attacker, target, { spell = null, type = null, damage = 1 } = {})
     getAttacker: () => attacker, getTarget: () => target,
   };
 }
+/** A killing blow as the combat hook sees it: a spell, a style, a total damage. */
 function blow(f, npc, { spell = null, style = null, damage = 1 } = {}) {
   const type = style === null ? null : core.CombatType[style.toUpperCase()];
   PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: hitOf(f.player, npc, { spell, type, damage }) });

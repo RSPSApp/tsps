@@ -50,9 +50,25 @@
   "projectiles": {
     "prime": 162,
     "primeImpact": 477,
-    "supreme": 475,
-    "spinolypRanged": 476,
-    "spinolypMagic": 124
+    "supreme": 475
+  },
+  "spinolyp": {
+    "$comment": "Spinolyp attacks (Fight.Spinolyp.DagannothKings.js; docs/dagannoth-kings.md, Spinolyps). Names are cache gamevals; delays and ends are the recordings' (client cycles, 30 a tick); heights are a quarter of the packet's, which `sendProjectile` multiplies by 4. `styles` is per form.",
+    "styles": { "5947": ["ranged"], "5961": ["magic"], "5963": ["ranged", "magic"] },
+    "endBase": 46,
+    "endPerTile": 5,
+    "soundRange": 10,
+    "ranged": {
+      "projectile": "horror_spines_travel",
+      "arc": { "delay": 10, "angle": 25, "progress": 50, "startHeight": 27.5, "endHeight": 27.5 },
+      "launchSound": 1623
+    },
+    "magic": {
+      "projectile": "waterstrike_travel",
+      "arc": { "delay": 51, "angle": 16, "progress": 64, "startHeight": 43, "endHeight": 31 },
+      "hit": { "spotanim": "waterstrike_impact", "height": 124, "sound": 212 },
+      "miss": { "spotanim": "failedspell_impact", "height": 124, "sound": 227 }
+    }
   },
   "sounds": {
     "primeCast": 213,
@@ -119,7 +135,7 @@
       "floor": { "minX": 2899, "maxX": 2928, "minY": 4435, "maxY": 4463 }
     },
     "poison": { "loc": "echo_boss_dagboss_poison", "shape": 10, "splash": "echo_dagboss_poison_splash", "damage": [6, 7], "poisonSeverity": 10 },
-    "death": { "othersAfterTicks": 1, "completeAfterTicks": 3 },
+    "death": { "completeAfterTicks": 3 },
     "respawn": { "afterKillTicks": 50 }
   }
 }

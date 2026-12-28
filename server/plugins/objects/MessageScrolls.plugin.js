@@ -23,6 +23,7 @@ const path = require("node:path");
 const SCROLLS = JSON.parse(fs.readFileSync(path.join(__dirname, "data", "message-scrolls.json"), "utf8")).scrolls;
 const INTERFACE_NAME = "messagescroll";
 const LINE_COMPONENT = "messcroll";
+const LINES = 15;
 /** Client script toplevel_mainmodal_open, sent before the modal as recorded. */
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const BUSY_VARBIT = 12393;
@@ -66,16 +67,20 @@ function readFromAfar(event) {
 function read(event) {
   const scroll = scrollFor(event.objectId);
   if (!scroll) return false;
-  const { player } = event;
+  open(core, event.player, scroll.lines);
+  return true;
+}
+
+/** The scroll with these lines, blanks for the rest of its 15; also for an item that reads as one. */
+function open({ CacheDefinitions }, player, lines) {
   const sender = player.getPacketSender();
-  scroll.lines.forEach((line, index) => {
-    sender.sendString(line, cache.getComponentId(`${INTERFACE_NAME}:${LINE_COMPONENT}${index + 1}`));
-  });
+  for (let index = 0; index < LINES; index++) {
+    sender.sendString(lines[index] ?? "", CacheDefinitions.getComponentId(`${INTERFACE_NAME}:${LINE_COMPONENT}${index + 1}`));
+  }
   sender.sendClientScript(SCRIPT_MAINMODAL_OPEN, -1, -1);
-  sender.sendInterface(cache.getInterfaceId(INTERFACE_NAME));
+  sender.sendInterface(CacheDefinitions.getInterfaceId(INTERFACE_NAME));
   sender.sendVarbit(BUSY_VARBIT, 1);
   reading.add(player);
-  return true;
 }
 
 function scrollClosed({ player, interfaceId }) {
@@ -98,5 +103,5 @@ module.exports = {
     api.onObjectInteraction("Combat Scroll", { Read: read });
     api.onCustomEvent("interface:closed", scrollClosed);
   },
-  SCROLLS, read, readFromAfar, scrollClosed,
+  SCROLLS, open, read, readFromAfar, scrollClosed,
 };

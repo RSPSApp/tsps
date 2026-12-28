@@ -4,6 +4,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { died } = require("../../world/Landing");
 
 const BUSY_VARBIT = 12393;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -55,7 +56,7 @@ function travel(player, to, face) {
   fade(player, true);
   later(FADE_MOVE_TICKS, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(toLocation(to));
+    if (!died(player)) player.moveTo(toLocation(to));
     if (face) player.setPositionToFace(new core.Location(face[0], face[1], to[2] ?? 0));
     later(1, () => {
       if (!player.isRegistered()) return;

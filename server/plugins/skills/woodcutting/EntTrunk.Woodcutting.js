@@ -155,6 +155,16 @@ function forget({ player }) {
   endSession(player);
 }
 
+/** The player's teleport ends the chopping as it starts, not at the landing. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") endSession(player);
+}
+
+/** Nor can the long home teleport be cast mid-chop, as at a tree. */
+function refuseHomeTeleport(cast) {
+  if (sessions.has(cast.player)) cast.refused = true;
+}
+
 function attach(pluginApi, woodcutting) {
   api = pluginApi;
   core = pluginApi.core;
@@ -171,6 +181,8 @@ function attach(pluginApi, woodcutting) {
   pluginApi.onNpcDeath(entDied);
   pluginApi.onNpcClick(core.NpcIdentifiers.COL_00FFFF_ENT_TRUNK_COL, 1, chopTrunk);
   pluginApi.onPlayerDisconnect(forget);
+  pluginApi.onCustomEvent("player:interaction-cleared", interactionCleared);
+  pluginApi.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
 }
 
 module.exports = { attach, entDied, chopTrunk, rollLog, tick, trunks, sessions };

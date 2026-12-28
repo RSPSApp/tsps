@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/bank-settings-menu.test.cjs
 // The bank settings menu (the wrench): its toggles and tab display are kept by the server and restored on login,
 // Release all placeholders asks first and then releases them in every tab, and Bank Fillers fill the main tab and
-// clear only through the filler's own "clear them all" popup. Real engine: every plugin loaded, a real Player with
+// clear one at a time or, through the filler's own popup, all at once. Real engine: every plugin loaded, a real Player with
 // the bank open, clicks through the same routes the network uses.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -132,6 +132,46 @@ test("a filler can't be withdrawn; its clear op asks, then clears every filler",
   assert.match(f.popups.at(-1), /^Clear all fillers\?/);
   answer(f.p, 1);
   assert.equal(fillers(f.p).length, 0);
+});
+
+test("a filler's Clear removes that one, in any tab, and leaves the others and their slots", (t) => {
+  const { LOBSTER, SHARK, COINS, BANK_FILLER } = core.ItemIdentifiers;
+  const f = banker(t, (p) => {
+    p.getBank(0).add(new core.Item(LOBSTER, 5), false);
+    p.getBank(1).add(new core.Item(SHARK, 5), false);
+    p.getBank(1).setItem(1, new core.Item(BANK_FILLER, 1));
+    p.getBank(1).setItem(2, new core.Item(COINS, 5));
+  });
+  click(f.p, "bank_filler_10");
+  click(f.p, "bank_filler_confirm");
+  const ids = (tab, count) => f.p.getBank(tab).getItems().slice(0, count).map((item) => item.getId());
+  const used = Bank.usedSlots(f.p);
+  const clear = (slot, itemId = BANK_FILLER) => Bank.handleWidgetAction(f.p,
+    { groupId: Bank.MAIN_INTERFACE_ID, childId: Bank.ITEMS_CHILD, buttonNum: 7, slot, itemId });
+  const slotOf = (tab, slot) => {
+    for (let shown = 0; shown < 50; shown++) {
+      const entry = Bank.resolveDisplaySlot(f.p, shown);
+      if (entry?.tab === tab && entry.slot === slot) return shown;
+    }
+    return assert.fail(`tab ${tab} slot ${slot} isn't shown`);
+  };
+  f.messages.length = 0;
+  f.popups.length = 0;
+  const third = slotOf(0, 3);
+  clear(third);
+  assert.equal(fillers(f.p).length, 9, "one filler less");
+  assert.deepEqual(ids(0, 5), [LOBSTER, BANK_FILLER, BANK_FILLER, -1, BANK_FILLER], "its own slot is empty, the rest stay put");
+  clear(third);
+  assert.equal(fillers(f.p).length, 9, "a second click on the empty slot takes nothing");
+  clear(slotOf(1, 1));
+  assert.deepEqual(ids(1, 3), [SHARK, -1, COINS], "in another tab too");
+  assert.deepEqual([f.popups, f.messages], [[], []], "it asks and says nothing");
+  assert.equal(f.p.getInventory().getAmount(BANK_FILLER), 0, "nothing is withdrawn");
+  // The next opening closes the gaps, and the space is free again.
+  f.p.getPacketSender().sendInterfaceRemoval();
+  f.p.getBank(0).open();
+  assert.equal(Bank.usedSlots(f.p), used - 2);
+  assert.deepEqual(ids(1, 2), [SHARK, COINS]);
 });
 
 test("the X amount asks for a number when filling, without changing the bank's withdraw-X amount", (t) => {

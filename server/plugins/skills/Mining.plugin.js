@@ -22,7 +22,7 @@ const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
 const InfernalShaleDeposit = require("./mining/InfernalShaleDeposit.Mining");
 const RubiumDeposit = require("./mining/RubiumDeposit.Mining");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, scaledTicks, actionInterval, actionExperience, giveBonusItem, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // rsprox recordings: a mined-out rock becomes "rocks1"/"rocks2" (the digit of the rock's own gameval,
@@ -215,12 +215,12 @@ const ROCKS = [
   // The Arzinian mine's gold veins (Between a Rock...): the user's rsprox capture BetweenARock (rev 242.1) mines
   // them with the wall swing, 65 XP and a gold ore each, going to dwarf_gold_depleted for 9 ticks (3389-3398,
   // 3415-3424, 3786-3795). Ours: gold rocks' chance chart and gem roll.
-  { objectName: "Gold vein", level: 40, xp: 65, oreId: ItemIds.GOLD_ORE, petBase: 296640, chance: [7, 75], gems: true, respawnTicks: 9, swing: "wall", depletedRock: "dwarf_gold_depleted" },
+  { objectName: "Gold vein", members: true, level: 40, xp: 65, oreId: ItemIds.GOLD_ORE, petBase: 296640, chance: [7, 75], gems: true, respawnTicks: 9, swing: "wall", depletedRock: "dwarf_gold_depleted" },
   { objectName: "Mithril rocks", objectIds: [7492, 7459], level: 55, xp: 80, oreId: ItemIds.MITHRIL_ORE, petBase: 148320, chance: [4, 50], gems: true, respawnTicks: 200 },
   { objectName: "Adamantite rocks", objectIds: [7460], level: 70, xp: 95, oreId: ItemIds.ADAMANTITE_ORE, petBase: 59328, chance: [2, 25], gems: true, respawnTicks: 400 },
   { objectName: "Runite rocks", objectIds: [14859, 4860, 2106, 2107, 7461], level: 85, xp: 125, oreId: ItemIds.RUNITE_ORE, petBase: 42377, chance: [1, 18], gems: true, respawnTicks: 1200 },
   // Wiki Soft clay rocks: success is certain long before 70, so clay's chart; 1.2 s respawn.
-  { objectName: "Soft clay rocks", level: 70, xp: 5, oreId: ItemIdentifiers.SOFT_CLAY, petBase: 741600, chance: [128, 400], gems: true, respawnTicks: 2, oreMessage: "You manage to mine some soft clay." },
+  { objectName: "Soft clay rocks", members: true, level: 70, xp: 5, oreId: ItemIdentifiers.SOFT_CLAY, petBase: 741600, chance: [128, 400], gems: true, respawnTicks: 2, oreMessage: "You manage to mine some soft clay." },
   // Wiki Lead rocks (Mod Ash's chart); 6 s respawn. Mined out as leadrock1_empty.
   { objectName: "Lead rocks", level: 25, xp: 40.5, oreId: ItemIdentifiers.LEAD_ORE, petBase: 741600, chance: [112, 278], gems: true, respawnTicks: 10 },
   // Wiki Lovakite rocks: 35 s respawn. No published chart: coal's is an estimate.
@@ -608,7 +608,7 @@ function rollGemTable(player) {
   return { itemId: row.name ? pluginApi.core.ItemIdentifiers[row.name] : null };
 }
 
-/** "You just found a Sapphire!" / "an Emerald!" (rsprox recordings 403 and 90; Emerald, Ruby, Diamond on Leagues worlds). */
+/** "You just found a Sapphire!" / "an Emerald!" (all four gems use spam on normal worlds, see docs/mining.md). */
 function gemMessage(itemId) {
   const gem = pluginApi.core.CacheDefinitions.getItem(itemId).name.replace(/^Uncut /, "");
   const name = gem.charAt(0).toUpperCase() + gem.slice(1);
@@ -948,8 +948,8 @@ function firstRollTick(player, pickaxe, rock) {
   const ready = SkillingTimer.readyAt(player, miningTick) ?? 0;
   // Weiss salt (rsprox recording 1634): with the timer clear the first roll is a full `rollTicks` after arrival
   // (3 after the swing); a running timer is waited out as elsewhere (a roll 2 ticks after the next click).
-  if (rock.rollTicks && ready <= miningTick) return miningTick + rock.rollTicks;
-  return Math.max(miningTick + FIRST_ROLL_DELAY_TICKS, ready);
+  if (rock.rollTicks && ready <= miningTick) return miningTick + scaledTicks(pluginApi, "Mining", rock.rollTicks);
+  return Math.max(miningTick + scaledTicks(pluginApi, "Mining", FIRST_ROLL_DELAY_TICKS), ready);
 }
 
 /** Mining's chat lines are spam (rsprox captures), except where a rock was recorded otherwise. */
@@ -1040,9 +1040,10 @@ function giveGem(player, { itemId }) {
   if (itemId == null) return;
   // "mining:gem" { player, itemId }: the gem pre-roll's find, for a league's "Obtain a Gem While Mining".
   pluginApi.emitCustomEvent("mining:gem", { player, itemId });
-  player.sendMessage(gemMessage(itemId));
+  spam(player, gemMessage(itemId));
   // The find line is the only message. With no room in the inventory or an open gem bag, the gem is dropped.
-  deliverOre(player, prepareOre(player, itemId, 1, 0));
+  const { pendingOre } = prepareOre(player, itemId, 1, 0);
+  deliverOre(player, pendingOre);
   pluginApi.emitCustomEvent("mining:gem-delivered", { player, itemId });
 }
 
@@ -1219,6 +1220,7 @@ class MiningTask extends Task {
       const regularOre = !state.npcRock && !state.rock.outcomes && !state.rock.infinite
         && !handOver.taker && CacheDefinitions.getItem(oreId)?.isTradable;
       let pendingOre = null;
+      let bonusAmount = 0;
       let kept = false;
       const after = [];
       if (!handOver.taker) {
@@ -1226,7 +1228,7 @@ class MiningTask extends Task {
           player.performGraphic(new pluginApi.core.Graphic(SMOKEPUFF_GRAPHIC, 0, SMOKEPUFF_HEIGHT));
           player.getPacketSender().sendSoundEffect(SMELT_SOUND, 1, 0, 1);
         } else {
-          pendingOre = prepareOre(player, outputId, amount, outcome?.xp ?? state.rock.xp, after);
+          ({ pendingOre, bonusAmount } = prepareOre(player, outputId, amount, outcome?.xp ?? state.rock.xp, after));
           countOre(player, state.rock.countEach ? amount : 1);
           kept = true;
           oreYield.spend?.();
@@ -1252,7 +1254,7 @@ class MiningTask extends Task {
       // A rock with `outcomes` takes no enhancers unless it says so (rubium deposits' geodes).
       if (kept && (!state.rock.outcomes || state.rock.enhancers)) mineExtraOre(player, state.rock, outcome, extraOreId === ore ? currentOutput : extraOreId, after);
       const minedNpcRock = state.npcRock;
-      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, ...(kept && outputId !== oreId ? { outputItemId: outputId } : {}), petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
+      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, ...(kept && outputId !== oreId ? { outputItemId: outputId } : {}), petRolled: petRoll.handled, amount: kept ? amount + bonusAmount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
       // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
       Storage.sendAfter(after);
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
@@ -1262,8 +1264,10 @@ class MiningTask extends Task {
         if (outputId === oreId) giveRecipeBonus(pluginApi, player, state.itemKey, oreId, amount);
       }
       if (minedNpcRock) {
-        stopMining(this.activeSessions, player);
-        pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc: minedNpcRock.npc });
+        const { npc } = minedNpcRock;
+        const held = gloveHolds(player, npc, state.rock);
+        if (!held) stopMining(this.activeSessions, player);
+        pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc, held });
         continue;
       }
       if (state.rock.depletesOnOre && timerRanOut) {
@@ -1339,7 +1343,10 @@ function giveOre(player, oreId, amount, xp = 0, after = undefined) {
 function prepareOre(player, oreId, amount, xp, after = undefined) {
   const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player), after };
   pluginApi.emitCustomEvent("storage:gather", request);
-  return amount > request.stored ? new pluginApi.core.Item(oreId, amount - request.stored) : null;
+  return {
+    pendingOre: amount > request.stored ? new pluginApi.core.Item(oreId, amount - request.stored) : null,
+    bonusAmount: request.bonusAmount ?? 0,
+  };
 }
 
 function deliverOre(player, ore) {
@@ -1440,7 +1447,8 @@ function handleMine(event) {
 
 /**
  * "mining:mine-npc-rock": a rock that is an NPC (a killed Runite Golem's head), mined with the named rock's
- * rules. `stands` says whether it can still be mined; "mining:npc-rock-mined" follows the ore.
+ * rules. `stands` says whether it can still be mined; "mining:npc-rock-mined" { player, npc, held } follows the ore, and
+ * with `held` the miner's gloves keep the rock for one more.
  */
 function mineNpcRock({ player, npc, rockName, stands }) {
   const rock = ROCK_BY_NAME.get(rockName);
@@ -1473,6 +1481,11 @@ function npcRockTarget({ npc, stands }) {
 /** A cleared interaction ends the private mining action, without resetting the shared roll timer. */
 function interruptMining({ player }) {
   stopMining(activeSessions, player);
+}
+
+/** The long home teleport can't be cast while mining, and the mining goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (activeSessions.has(cast.player)) cast.refused = true;
 }
 
 /** An accepted emote replaces mining while keeping the emote's animation. */
@@ -1509,6 +1522,9 @@ function pauseMining(event) {
 
 module.exports = {
   name: "Mining",
+  config: {
+    "Mining:tickRateMultiplier": require("./SkillActions").tickRateConfig("mining attempts, including shooting stars, except dense runestone and saltpetre"),
+  },
   description: "Mining: rocks and ores with pickaxes, respawn timers and depleted rocks, plus events other content uses for pickaxe and ore checks.",
   PICKAXES,
   PICKAXES_DESC,
@@ -1534,6 +1550,7 @@ module.exports = {
 
     api.onPlayerDisconnect(endMiningSession);
     api.onCustomEvent("player:interaction-cleared", interruptMining);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.onCustomEvent("player:emote", interruptMiningForEmote);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseMining);

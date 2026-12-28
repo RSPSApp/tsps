@@ -35,6 +35,7 @@ const fs = require("fs");
 const Shared = require("./Shared.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 const Records = require("./Records.FracturedArchive");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const { named, anim } = Shared;
 
@@ -176,6 +177,7 @@ class VaultRoom extends Raid.Room {
       player.sendMessage(`There is nothing to ${destination === "bank" ? "bank" : "put in your inventory"}.`);
       return;
     }
+    if (destination === "bank" && !Shared.core().Bank.takesDeliveries(player)) return;
     loot.entries = loot.entries.filter((entry) => (entry.amount -= move(player, entry, entry.amount, destination)) > 0);
     this.sendChest(player, loot);
   }
@@ -262,7 +264,10 @@ function rollTertiaries(player) {
   const { ItemIdentifiers } = Shared.core();
   const items = [];
   const [clue, clueChance] = LOOT.clue;
-  if (oneIn(clueChance)) items.push([clue, 1]);
+  if (oneIn(clueChance)) {
+    const won = awardClue(Shared.api(), player, "elite", itemId(clue));
+    if (won !== null) items.push([won, 1]);
+  }
   const [folio, folioChance] = LOOT.folio;
   if (oneIn(folioChance) && ![ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_, ItemIdentifiers.ARCHIVISTS_FOLIO].some((id) => owns(player, id))) {
     items.push([folio, 1]);
@@ -293,8 +298,9 @@ function rollLoot(player, getsUnique = false) {
   return { unique, items, pet: oneIn(petChance) ? pet : null };
 }
 
-/** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue). */
+/** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue); an id is itself. */
 function itemId(name) {
+  if (Number.isInteger(name)) return name;
   const { ItemIdentifiers } = Shared.core();
   if (ItemIdentifiers[name] !== undefined) return ItemIdentifiers[name];
   return named("obj", name);
@@ -361,16 +367,19 @@ function logLoot(player, loot) {
 const HELD_ATTRIBUTE = "tfa:unclaimed-held";
 /** Not captured (inferred). */
 const MESSAGE_HELD = "Your bank couldn't hold all of your unclaimed rewards from the Archive; the rest will be given to you when you have space.";
+/** Ours: an Ultimate Ironman, who has no bank. */
+const MESSAGE_HELD_NO_BANK = "You couldn't carry all of your unclaimed rewards from the Archive; the rest will be given to you when you have space.";
 
 /**
- * Banks what it can of `entries`, puts what's left in the inventory, and keeps the rest in HELD_ATTRIBUTE
- * (saved with the player). Returns what is kept.
+ * Banks what it can of `entries` (nothing for an Ultimate Ironman), puts what's left in the inventory, and
+ * keeps the rest in HELD_ATTRIBUTE (saved with the player). Returns what is kept.
  */
 function deliver(player, entries) {
+  const banks = Shared.core().Bank.takesDeliveries(player);
   const kept = [];
   let carried = false;
   for (const entry of entries) {
-    let left = entry.amount - move(player, entry, entry.amount, "bank", true);
+    let left = entry.amount - (banks ? move(player, entry, entry.amount, "bank", true) : 0);
     if (left > 0) {
       const moved = move(player, { ...entry, amount: left }, left, "inventory", true);
       carried ||= moved > 0;
@@ -380,12 +389,13 @@ function deliver(player, entries) {
   }
   player.setAttribute(HELD_ATTRIBUTE, kept.length > 0 ? kept : null);
   sendClaimable(player);
-  return { kept, carried };
+  return { kept, carried, banks };
 }
 
 /** What became of the rewards (the inventory and held lines are not captured). */
-function deliveredMessage({ kept, carried }) {
-  if (kept.length > 0) return MESSAGE_HELD;
+function deliveredMessage({ kept, carried, banks }) {
+  if (kept.length > 0) return banks ? MESSAGE_HELD : MESSAGE_HELD_NO_BANK;
+  if (!banks) return "Your unclaimed rewards from the Archive are in your inventory.";
   return carried
     ? "Your bank couldn't hold all of your unclaimed rewards from the Archive; the rest are in your inventory."
     : "Your unclaimed rewards from the Archive have been sent to your bank.";
@@ -435,7 +445,7 @@ function deliverHeld({ player }) {
   if (held(player).length === 0) return;
   const result = deliver(player, held(player));
   player.sendMessage(result.kept.length > 0
-    ? "You still have unclaimed rewards from the Archive waiting for bank or inventory space."
+    ? `You still have unclaimed rewards from the Archive waiting for ${result.banks ? "bank or inventory" : "inventory"} space.`
     : deliveredMessage(result));
 }
 
@@ -544,6 +554,9 @@ module.exports = function registerVault(api) {
   api.persistAttribute(HELD_ATTRIBUTE, null);
   api.persistAttribute(OWED_ATTRIBUTE, null);
   api.onPlayerLogin(deliverHeld);
+  // The vault's chest, and what neither the bank nor the inventory could take, count towards the clue cap.
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
+    items.push(...(vaultOf(player)?.loot.get(player.getUsername())?.entries ?? []), ...held(player)));
 };
 
 Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });

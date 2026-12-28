@@ -181,15 +181,15 @@ function createLumbridgeGuide(api, rfd) {
 
   // ---------------------------------------------------------------- Traiborn
 
-  /** Talk-to Traiborn while the guide's rescue needs him (guide stage 1-4). */
-  function talk(player, npcId) {
+  /** Talk-to Traiborn (`traiborn`, the NPC clicked) while the guide's rescue needs him (guide stage 1-4). */
+  function talk(player, npcId, traiborn) {
     const progress = guideQuestStage(player);
     const greeting = npc("Ello young thingummywut.", 575);
     const ask = (steps) => menu("Select an option",
       ["Ask about helping the Lumbridge Guide.", () => play(player, npcId, steps)],
       ["Talk about other issues.", () => otherIssues(player, npcId)]);
     play(player, npcId, [greeting, ask(progress <= 1 ? firstTalk(player)
-      : progress === 2 ? ingredientsTalk(player, npcId) : progress === 3 ? bakeTalk(player) : bakedTalk(player))]);
+      : progress === 2 ? ingredientsTalk(player, npcId, traiborn) : progress === 3 ? bakeTalk(player) : bakedTalk(player))]);
   }
 
   /** Ticks 553-578: the first ask; the second stage comes with the ingredient list (tick 575). */
@@ -219,26 +219,26 @@ function createLumbridgeGuide(api, rfd) {
   }
 
   /** "Brought any ingredients?": the egg first, then milk, then flour (ticks 674-681, 1520-1528, 1640-1648). */
-  function ingredientsTalk(player, npcId) {
+  function ingredientsTalk(player, npcId, traiborn) {
     const state = guideState(player);
     const opening = [me("Hi!", 588), npc("Brought any ingredients?", 554)];
     if (!(state & EGG) && has(player, ItemIdentifiers.EGG)) {
       return [...opening, me("Yes, an egg!", 567), npc("Egg-cellent...", 605),
         me("I can't believe you said that, so I will just pretend you didn't.", 589),
         npc("Boo. Hiss. You're no fun. I will need your help for the enchantment - you must imbue it with knowledge itself. You must complete a quiz to enact the enchantment.", 590),
-        menu("Select an option", ["Okay. Let's start!", () => startQuiz(player, npcId, "egg")],
+        menu("Select an option", ["Okay. Let's start!", () => startQuiz(player, npcId, "egg", traiborn)],
           ["Maybe later.", () => play(player, npcId, maybeLater(player))])];
     }
     if (!(state & MILK) && has(player, ItemIdentifiers.BUCKET_OF_MILK)) {
       return [...opening, me("I've got some milk! Can we enchant it?", 567),
         npc("Mmmm milk. By all means, you're going to have to complete a quiz first to bring forth guidance and enact the enchantment.", 590),
-        menu("Select an option", ["Okay. I'm ready!", () => startQuiz(player, npcId, "milk")],
+        menu("Select an option", ["Okay. I'm ready!", () => startQuiz(player, npcId, "milk", traiborn)],
           ["Maybe later.", () => play(player, npcId, maybeLater(player))])];
     }
     if (!(state & FLOUR) && has(player, ItemIdentifiers.POT_OF_FLOUR)) {
       return [...opening, me("I have obtained a pot of flour!", 567),
         npc("So you want to enchant it now? You'll have to take active part by completing a little quiz to imbue the flour with knowledge and enact the enchantment.", 590),
-        menu("Select an option", ["Quiz me!", () => startQuiz(player, npcId, "flour")],
+        menu("Select an option", ["Quiz me!", () => startQuiz(player, npcId, "flour", traiborn)],
           ["Maybe later.", () => play(player, npcId, maybeLater(player))])];
     }
     // Not recorded: the transcript's lines; Traiborn lists only what is still to be enchanted.
@@ -321,8 +321,8 @@ function createLumbridgeGuide(api, rfd) {
    * The player's "Okay. Let's start!" and Traiborn's rules, with the quiz track (ticks 625-626). A retry
    * plays them again too (milk ticks 1537-1539, 1578-1580; flour 1708-1710).
    */
-  function startQuiz(player, npcId, kind) {
-    active.set(player, { kind, npcId, overlay: null, phase: "talk" });
+  function startQuiz(player, npcId, kind, traiborn) {
+    active.set(player, { kind, npcId, traiborn, overlay: null, phase: "talk" });
     // The count belongs to one quiz: another quiz starts from nothing.
     if (quiz(player).last !== LAST_GAME[kind]) resetQuiz(player);
     setQuiz(player, { last: LAST_GAME[kind] });
@@ -331,8 +331,8 @@ function createLumbridgeGuide(api, rfd) {
   }
 
   /** "Try again?" after a wrong answer (ticks 666, 1536). */
-  function tryAgain(player, npcId, kind) {
-    return menu("Try again?", [READY[kind], () => startQuiz(player, npcId, kind)],
+  function tryAgain(player, npcId, kind, traiborn) {
+    return menu("Try again?", [READY[kind], () => startQuiz(player, npcId, kind, traiborn)],
       ["No thanks.", () => {
         active.delete(player);
         player.getPacketSender().sendInterfaceRemoval();
@@ -367,7 +367,11 @@ function createLumbridgeGuide(api, rfd) {
       const scene = Scenes.open(player, "lumbridge-guide-vision", VISION.bounds, {},
         { instance: { sourceChunk: VISION.sourceChunk, size: VISION.size }, at: VISION.at, exit });
       Scenes.controls(player, true);
-      Scenes.later(scene, 1, () => Scenes.camera(player, ...VISION.camera, VISION_CAMERA_RATES));
+      // Ticks 636, 792, 822, 855: a tick after arriving the player turns to where the person will stand.
+      Scenes.later(scene, 1, () => {
+        Scenes.face(player, VISION.npc);
+        Scenes.camera(player, ...VISION.camera, VISION_CAMERA_RATES);
+      });
       Scenes.later(scene, 4, () => Scenes.fade(player, false));
       Scenes.later(scene, 5, () => showPerson(player, scene, person));
       Scenes.later(scene, 16, () => {
@@ -384,10 +388,20 @@ function createLumbridgeGuide(api, rfd) {
         if (active.get(player) !== state) return;
         Scenes.fade(player, false);
         eggOverlay(player);
+        faceTraiborn(player, state.traiborn);
         play(player, state.npcId, [npc("Name that person!", 588), run(() => eggAnswers(player, person))]);
       });
     });
     return false;
+  }
+
+  /** Ticks 657-658: the player turns to Traiborn with the question, and he to the player on the next tick. */
+  function faceTraiborn(player, traiborn) {
+    if (!traiborn) return;
+    Scenes.face(player, traiborn.getLocation());
+    Scenes.later(player, 1, () => {
+      if (traiborn.isRegistered() && active.get(player)?.traiborn === traiborn) traiborn.setMobileInteraction(player);
+    });
   }
 
   function showPerson(player, scene, person) {
@@ -597,7 +611,7 @@ function createLumbridgeGuide(api, rfd) {
     // Ticks 669, 1535, 1705: back to the area's track.
     areaSong(player, SONG_FADES);
     closeOverlay(player);
-    play(player, state.npcId, [npc(text, 588), tryAgain(player, state.npcId, kind)]);
+    play(player, state.npcId, [npc(text, 588), tryAgain(player, state.npcId, kind, state.traiborn)]);
   }
 
   /**
@@ -659,7 +673,7 @@ function createLumbridgeGuide(api, rfd) {
     if (Scenes.get(player)) return true;
     closeOverlay(player);
     active.delete(player);
-    talk(player, npcId);
+    talk(player, npcId, event.npc);
     return true;
   }
 

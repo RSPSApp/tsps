@@ -146,7 +146,7 @@ test('fixed transcript nodes are exact messages/actions at the old paths', () =>
     id: 'KNloP7', type: 'action', text: 'You find a pile of coins!',
   });
 
-  assert.deepEqual(pick(at('Ned', ['variants', 'standard-dialogue-after-completion-of-dragon-slayer-i', 1, 'options', 1, 'steps', 6, 'options', 0, 'steps', 1, 'steps', 2])), {
+  assert.deepEqual(pick(at('Ned', ['variants', 'standard-dialogue-after-completion-of-dragon-slayer-i', 1, 'options', 2, 'steps', 6, 'options', 0, 'steps', 1, 'steps', 2])), {
     id: 'iAbPH4', type: 'message', text: 'You hand Ned 15 coins. Ned gives you a coil of rope.',
   });
   assert.deepEqual(pick(at('Prince Ali Rescue', ['variants', 'preparations-for-rescue-talking-to-ned', 1, 'options', 1, 'steps', 6, 'options', 0, 'steps', 1, 'steps', 2])), {

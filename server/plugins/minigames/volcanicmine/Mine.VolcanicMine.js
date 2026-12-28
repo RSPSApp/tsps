@@ -4,9 +4,10 @@
  *
  * Handlers see the instance tile; `templateOf` gives the source tile the data is keyed on.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
-const Capacity = require("./Capacity.VolcanicMine");
+const Boulder = require("./Boulder.VolcanicMine");
 
 /**
  * Clearing a blockage (recorded, rsprox 1858): the swing line and animation the tick after the
@@ -43,7 +44,7 @@ function stairs(event) {
   }
   Common.animate(player, "ladder");
   Common.later(1, () => {
-    if (Game.gameOf(player) === game) player.moveTo(game.area.at(to));
+    if (Game.gameOf(player) === game && !died(player)) player.moveTo(game.area.at(to));
   });
   return true;
 }
@@ -208,7 +209,7 @@ function feel(event) {
     Common.sound(player, "jump");
   });
   Common.later(4, () => {
-    if (still()) player.moveTo(game.area.at(to));
+    if (still() && !died(player)) player.moveTo(game.area.at(to));
   });
   Common.later(6, () => {
     if (!still()) return;
@@ -231,9 +232,29 @@ function lavaAt(game, tile) {
   return game.area.getTemplateObjects(game.area.at(tile)).some((o) => o.getId() === Common.data.locs.lava);
 }
 
-function onChannel([x, y, z]) {
-  const [x0, y0, x1, y1, cz] = Common.data.boulder.channel;
-  return z === cz && x >= x0 && x <= x1 && y >= y0 && y <= y1;
+/** Before the start the central boulder is still to be let go: all of its way is ahead. */
+const TO_COME = Object.freeze([{ channel: "central", stage: 0, done: false }]);
+
+/** Whether the tiny boulder floats over a tile: on from the small one's stop, as wide as that one (refused in rsprox 227/1858, tick 708). */
+function onTinyWay([x, y, z]) {
+  const { stages, tiny, widths } = Common.data.boulder;
+  const [west, south, plane] = stages.at(-1).tile;
+  return z === plane && x >= west && x < west + widths.at(-1) && y >= south && y <= tiny.to[1];
+}
+
+/** Whether a tile is in the way a boulder still has to go: each stretch is as wide as the boulder that floats it, and what it has passed is free. */
+function onChannel(game, tile) {
+  const [x, y, z] = tile;
+  const { widths } = Common.data.boulder;
+  const boulders = game.boulders?.length ? game.boulders : TO_COME;
+  return onTinyWay(tile) || boulders.some((boulder) => {
+    const stops = Boulder.stageTiles(boulder.channel);
+    return !boulder.done && stops.some(([west, south, plane], stage) => {
+      if (stage < boulder.stage || plane !== z || x < west || x >= west + widths[stage]) return false;
+      const from = stage === boulder.stage ? south : stops[stage - 1][1];
+      return y >= from && y < south + widths[stage];
+    });
+  });
 }
 
 /** The lava tile the player throws at: the one in front, else the nearest next to them. */
@@ -277,12 +298,14 @@ function throwWater(event) {
   const { data } = Common;
   const throws = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
   if (throws <= 0) {
+    // A vessel with nothing left (the last throw has already taken it away): the same line and the vessel gone.
     player.sendMessage(Common.message("vesselEmpty"));
+    if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
     return true;
   }
   const tile = target(game, player);
   if (!tile) return true;
-  if (onChannel(tile)) {
+  if (onChannel(game, tile)) {
     player.sendMessage(Common.message("channel"));
     return true;
   }
@@ -290,8 +313,16 @@ function throwWater(event) {
   harden(game, tile);
   const left = throws - 1;
   player.setAttribute("volcanic-mine:throws", left);
-  // Recorded: the count on throws 1, 6, 11, 16... (35, 30, 25, 20 left).
-  if ((Number(player.getAttribute(Capacity.INITIAL_THROWS_ATTRIBUTE) ?? data.water.throws) - left) % 5 === 1) player.sendMessage(Common.message("throwsLeft", { n: left }));
+  // Recording 227/910574 ticks 6158 and 6230: every throw plays synth 2412.
+  Common.sound(player, "jump");
+  // Recorded: the count whenever a multiple of five is left, whatever the vessel started with (227/1858, 910571, 910574, 910587).
+  // Recording 227/910574 (tick 6158): "...enough water for one more throw."
+  if (left === 0) {
+    // Tick 6230, that game's last throw: the lava hardens and the vessel goes in that same tick.
+    player.sendMessage(Common.message("vesselEmpty"));
+    if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
+  } else if (left === 1) player.sendMessage(Common.message("throwOneLeft"));
+  else if (left % 5 === 0) player.sendMessage(Common.message("throwsLeft", { n: left }));
   game.addPoints(player, data.points.throw);
   return true;
 }
@@ -300,7 +331,7 @@ function checkLevel(event) {
   const { player } = event;
   if (!Game.gameOf(player)) return false;
   const left = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
-  player.sendMessage(Common.message("throwsLeft", { n: left }));
+  player.sendMessage(Common.message(left === 1 ? "throwOneLeft" : "throwsLeft", { n: left }));
   return true;
 }
 

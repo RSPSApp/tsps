@@ -39,9 +39,25 @@ module.exports = function attachFremennikTrialsJournal(api, ctx) {
 
   const header = (who, stop = "") => `${BLUE}The ${RED}${who}${BLUE} will vote for me if I can pass his trial${stop}`;
 
-  /** The Merchant's current request, by the link that asked last (only the armourer's is captured, t2582). */
+  const looksFor = (who, what) => `${BLUE}The ${RED}${who}${BLUE} is looking for a ${RED}${what}${BLUE}...`;
+
+  /**
+   * The Merchant's current request, by the link that asked last. Recorded from the chieftain's to Askeladden's (rev 241), which
+   * stays while the items are carried back. Not recorded: the shopkeeper's and the reveller's, Quest Helper's texts. It has no
+   * text for the Sailor and Olaf, and no recording opens the page there, so theirs is empty.
+   */
   const CHAIN_LINES = new Map([
-    ["skulgrimen", `${BLUE}The ${RED}armourer${BLUE} is looking for a ${RED}rare inedible fish${BLUE}...`],
+    ["yrsa", looksFor("shopkeeper", "tax reduction")],
+    ["brundt", `${BLUE}The ${RED}chieftain${BLUE} wants a ${RED}map of new hunting grounds${BLUE}...`],
+    ["sigli", looksFor("hunter", "custom bow string")],
+    ["skulgrimen", looksFor("armourer", "rare inedible fish")],
+    ["fisherman", looksFor("fisherman", "map of fishing spots")],
+    ["swensen", looksFor("navigator", "weather forecast")],
+    ["peer", looksFor("seer", "warrior to be his bodyguard")],
+    ["thorvald", looksFor("warrior", "champions token")],
+    ["manni", looksFor("reveller", "legendary cocktail")],
+    ["thora", `${BLUE}All ${RED}Askeladden${BLUE} wants is ${RED}some money${BLUE}!`],
+    ["askeladden", `${BLUE}All ${RED}Askeladden${BLUE} wants is ${RED}some money${BLUE}!`],
   ]);
 
   /** The Bard's progress line, by the lyre the player has got to (t323, t452, t611). */
@@ -66,7 +82,7 @@ module.exports = function attachFremennikTrialsJournal(api, ctx) {
   }
 
   /**
-   * Each trial's section: [not started, started, passed]. Ours: the Navigator's and the Warrior's running
+   * Each trial's section: [not started, started, passed]. Ours: the Navigator's running
    * lines (no recording reads them) follow the captured headers, with the task in our words.
    */
   const SECTIONS = [
@@ -77,7 +93,7 @@ module.exports = function attachFremennikTrialsJournal(api, ctx) {
       () => ["<str>I now have the Hunter's vote at the council."]],
     [T.SEER, () => [""], () => [header("Seer"), `${BLUE}I have to get from ${RED}one side${BLUE} of his house to ${RED}the other`],
       () => ["<str>I now have the Seer's vote at the council"]],
-    [T.WARRIOR, () => [""], () => [header("Warrior"), `${BLUE}I have to defeat a ${RED}warrior${BLUE} without any weapons or armour`],
+    [T.WARRIOR, () => [""], () => [header("Warrior"), `${BLUE}I need to fight ${RED}Koschei${BLUE} to the ${RED}death${BLUE} in ${RED}unarmed combat`],
       () => ["<str>I now have the Warrior's vote at the council"]],
     [T.REVELLER, () => [""], () => [header("Reveller"), `${BLUE}I have to defeat him in a ${RED}drinking contest${BLUE} somehow!`],
       () => ["<str>I now have the Reveller's vote at the council"]],

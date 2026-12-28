@@ -1,6 +1,5 @@
 {
   "attuneSlots": 3,
-  "cashOutCoins": 125000,
   "sources": "Wiki: Sigil of <name> (Deadman: Armageddon), ids and options from the cache; kinds and prices from docs/deadman-sigils.md; only the three speed sigils are exclusive (the Wiki says only those 'cannot be used in conjunction')",
   "sigils": [
     {

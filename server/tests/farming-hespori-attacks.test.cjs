@@ -138,6 +138,23 @@ function worldInput(f, packet) {
   return event.handled;
 }
 
+test('A Thorn in My Side plays from the harvest until the fight is over, on the patch and in the quest', t => {
+  const f = fixture(t);
+  const questMusic = () => {
+    const request = { player: f.player, trackId: null };
+    PM.emitCustomEvent('hespori:quest-music', request);
+    return request.trackId;
+  };
+  assert.equal(questMusic(), null, 'no fight, no track of its own');
+  farmingFight(f);
+  const area = f.player.getArea();
+  assert.equal(area.getMusicTrack(f.player), 601);
+  assert.equal(questMusic(), 601, "the quest's island asks the same way");
+  Hespori.hesporiLogout({ player: f.player });
+  assert.equal(area.getMusicTrack(f.player), null);
+  assert.equal(questMusic(), null);
+});
+
 test('farm rhythm starts at rise +3 and continues six ticks apart', t => {
   const f = fixture(t);
   farmingFight(f);

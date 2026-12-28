@@ -15,6 +15,8 @@ const { WeaponInterfaces } = require("../dist/game/content/combat/WeaponInterfac
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
 const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { Location } = require("../dist/game/model/Location");
+const { Projectile } = require("../dist/game/model/Projectile");
+const { World } = require("../dist/game/World");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 const { CombatPoisonData } = require("../dist/game/task/impl/CombatPoisonEffect");
 
@@ -132,6 +134,20 @@ test("a bogus end is never sent as a one-cycle flash", () => {
   assert.equal(endCycleOffset, 70 + 5 + 9 * 5);
 });
 
+test("a shot at a tile inside an instance is sent (Zulrah's clouds, the Alchemical Hydra's lightning)", (t) => {
+  const area = {};
+  const calls = [];
+  const viewer = (privateArea) => ({
+    getPrivateArea: () => privateArea,
+    getLocation: () => new Location(3202, 3202, 0),
+    getNpcViewDistance: () => 15,
+    getPacketSender: () => ({ sendProjectile: (...args) => calls.push([privateArea === area, args[4], args[7]]) }),
+  });
+  t.mock.method(World, "forEachNetworkPlayer", (visit) => [viewer(area), viewer(null)].forEach(visit));
+  new Projectile(new Location(3200, 3200, 0), new Location(3205, 3200, 0), null, 1045, 40, 80, 43, 0, area).sendProjectile();
+  assert.deepEqual(calls, [[true, 1045, 0]], "to the player in the instance only, locked onto nobody");
+});
+
 test("the ballista trajectory is the captured one and every shot gets a lifetime", () => {
   const player = playerWith(19481, WeaponInterfaces.BALLISTA, Ammunition.RUNE_JAVELIN);
   const profile = WeaponProfiles.ranged(player);
@@ -207,9 +223,10 @@ test("Armadyl Eye keeps the captured flat 41 -> 75", () => {
     isPlayer: () => true,
     getAsPlayer: () => player,
     performAnimation: () => {},
-    getLocation: () => ({ getDistance: () => 8 }),
+    isSpecialActivated: () => true,
+    getLocation: () => ({ getDistance: () => 8, getZ: () => 0 }),
   };
-  const target = { getLocation: () => ({ getX: () => 0 }) };
+  const target = { isNpc: () => true, getLocation: () => new Location(0, 0, 0) };
   registered.combatMethod.start(character, target);
   assert.deepEqual(launched[0].slice(2), [301, 41, 75, 38.75, 36.5], "RSProx 3277 at 7 and 8 tiles");
 });
@@ -255,10 +272,12 @@ test("Concentrated Shot fires the equipped javelin, and its burst lands with it"
     isPlayer: () => true,
     getAsPlayer: () => player,
     performAnimation: () => {},
-    getLocation: () => ({ getX: () => 0, getY: () => 0, getDistance: () => distance }),
+    isSpecialActivated: () => true,
+    getLocation: () => new Location(0, 0, 0),
   };
   const target = {
-    getLocation: () => ({ getX: () => distance, getY: () => 0 }),
+    isNpc: () => true,
+    getLocation: () => new Location(distance, 0, 0),
     performGraphic: (graphic) => graphics.push(graphic),
   };
 

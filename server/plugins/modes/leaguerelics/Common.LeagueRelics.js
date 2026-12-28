@@ -224,15 +224,14 @@ function maxHitFor(attacker, target, combatType) {
   return combatType === CombatType.RANGED ? PluginManager.modifyRangedMaxHit(attacker, target, max) : max;
 }
 
-/** Whether the bank would take this item (a free slot, or a stack of it already). */
-function bankHasRoom(player, itemId) {
-  const container = player.getBank(core.Bank.getTabForItem(player, itemId));
-  return container.getFreeSlots() > 0 || container.contains(itemId);
+/** Whether the bank would take all `amount` of this item: a free slot or its placeholder, or a stack of it that stays within the item limit. */
+function bankHasRoom(player, itemId, amount = 1) {
+  return player.getBank(core.Bank.getTabForItem(player, itemId)).getAddableAmount(new core.Item(itemId, amount)) >= amount;
 }
 
-/** Puts a gathered item straight in the bank when it has room; false leaves it with the player. */
+/** Puts a gathered item straight in the bank when it has room for all of it; false banks none and leaves it with the player. */
 function bank(player, itemId, amount) {
-  if (amount <= 0 || !bankHasRoom(player, itemId)) return false;
+  if (amount <= 0 || !bankHasRoom(player, itemId, amount)) return false;
   player.getBank(core.Bank.getTabForItem(player, itemId)).add(new core.Item(itemId, amount), true);
   return true;
 }
@@ -335,8 +334,19 @@ function message(key, values = {}, type = null) {
   return (own ?? data.messages[key].text).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
+/**
+ * "gauntlet:starting-kit": the Wiki lets some relic items into the Gauntlet. The first carried item
+ * `isTool` picks joins the kit; the originals come back on the way out as ever.
+ */
+function keepInGauntlet(player, carried, isTool) {
+  const item = carried.find(isTool);
+  if (!item) return;
+  player.getInventory().adds(item.id, 1);
+  player.getInventory().refreshItems();
+}
+
 module.exports = {
-  init, leagueOf, effectLeague, destroyedOnDeath, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
+  keepInGauntlet, init, leagueOf, effectLeague, destroyedOnDeath, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,

@@ -6,7 +6,9 @@ Server.installProductionPathResolver();
 
 const { World } = require('../dist/game/World');
 const { Combat } = require('../dist/game/content/combat/Combat');
-const { TimerRepository } = require('../dist/util/timers/TimerRepository');
+const { Player } = require('../dist/game/entity/impl/player/Player');
+const { PlayerSession } = require('../dist/net/PlayerSession');
+const { Item } = require('../dist/game/model/Item');
 const { ItemIds } = require('../dist/util/IdEnums');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -35,35 +37,16 @@ function registerFood() {
     return (event) => handler({ ...event, clickType: 1 });
 }
 
+/** A real player, so the test follows whatever eating reads from one. */
 function buildPlayer() {
-    const combat = new Combat({ isPlayer: () => true, isNpc: () => false });
-    const timers = new TimerRepository();
-    const items = [];
-    const inventory = {
-        capacity: () => 28,
-        getItems: () => items,
-        deleteAtSlot: (slot) => { items[slot] = null; },
-        setItem: () => {},
-        refreshItems: () => {},
-    };
-    const player = {
-        getCombat: () => combat,
-        getTimers: () => timers,
-        getInventory: () => inventory,
-        getPacketSender: () => ({ sendInterfaceRemoval: () => {}, sendSoundEffect: () => {}, sendConfig: () => {}, sendTypedMessage: () => {} }),
-        getAttribute: () => undefined,
-        setAttribute: () => {},
-        getHitpoints: () => 50,
-        getSkillManager: () => ({ stopSkillable: () => {}, getCurrentLevel: () => 50, getMaxLevel: () => 99 }),
-        isPlayerBot: () => false,
-        performAnimation: () => {},
-        setHitpoints: () => {},
-        sendMessage: () => {},
-    };
-    const give = (slot, id) => { items[slot] = { getId: () => id, getMeta: () => null }; };
-    return { player, combat, timers, give };
+    const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel));
+    const give = (slot, id) => player.getInventory().setItem(slot, new Item(id, 1));
+    return { player, combat: player.getCombat(), give };
 }
 
+// Recorded too: with a bow that shoots every 3 ticks, a bass between two shots makes it 6 (243/921360 ticks 348-354)
+// and a karambwan 5 (ticks 33377-33382).
 test('eating adds 3 ticks to the attack timer, a karambwan 2 (Wiki: Food)', () => {
     const eat = registerFood();
     const { player, combat, give } = buildPlayer();

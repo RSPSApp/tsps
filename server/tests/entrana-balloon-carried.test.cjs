@@ -76,7 +76,7 @@ function actor(t, { carried = false, worn = false, ask = false } = {}) {
 }
 async function input(f, packet) { await f.connection.dispatch([packet]); f.connection.processTurnPackets(); }
 async function begin(f) {
-  const action = { player: f.p, action: 'open_interface', target: 'Balloon transport system', handled: false, end: false };
+  const action = { player: f.p, startedOn: f.p.getLocation().clone(), action: 'open_interface', target: 'Balloon transport system', handled: false, end: false };
   PM.emitCustomEvent('npc-dialogue:action', action); assert.equal(action.handled, true);
   core.TaskManager.process();
   assert.equal(f.p.getInterfaceId(), Common.ids.map);

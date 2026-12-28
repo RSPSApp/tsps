@@ -23,6 +23,17 @@ function title(name) {
   return name.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+/** A spell's other landings the Wiki's table lists (Globetrotter): [spell, label, x, y]. */
+const ALTERNATES = [
+  ["camelot teleport", "Seers' Village", 2725, 3485],
+  ["varrock teleport", "Grand Exchange", 3165, 3479],
+  ["watchtower teleport", "Yanille", 2584, 3097],
+  // The table's stony and icy basalt rows. It pins the Troll Stronghold at the basalt's entrance landing on its map
+  // and at the roof one (73 Agility and the hard Fremennik Diary for the basalt) in its rows: the entrance is taken.
+  ["trollheim teleport", "Troll Stronghold", 2845, 3694],
+  ["trollheim teleport", "Weiss", 2846, 3938],
+];
+
 /** The teleport spells by book: [book, [{ label, location }]]. */
 function spellBooks(player) {
   const books = new Map();
@@ -33,13 +44,21 @@ function spellBooks(player) {
       const label = fallback ?? (spell.spellbook === Common.core.MagicSpellbook?.ANCIENT ? "Ancient" : "Standard");
       if (!books.has(label)) books.set(label, []);
       books.get(label).push({ label: title(spell.name), location: spell.destination });
+      for (const [name, other, x, y] of ALTERNATES) {
+        if (spell.name === name) books.get(label).push({ label: other, location: new Common.core.Location(x, y, 0) });
+      }
     }
   }
   const owns = { player, owns: false };
   Common.api.emitCustomEvent("construction:owns-house", owns);
   const house = { player, option: "inside", destination: null, onArrival: null };
   if (owns.owns === true) Common.api.emitCustomEvent("construction:house-tablet", house);
-  if (house.destination) books.get("Standard")?.unshift({ label: "Teleport To House", location: house.destination, onArrival: house.onArrival, remember: false });
+  if (house.destination) {
+    books.get("Standard")?.unshift(
+      { label: "Teleport To House", location: house.destination, onArrival: house.onArrival, remember: false },
+      { label: "Teleport To House (outside)", location: house.destination },
+    );
+  }
   return books;
 }
 
@@ -73,3 +92,5 @@ module.exports = function attach(api) {
     "Last-destination": only((player) => Teleports.goLast(player, KEY)),
   });
 };
+
+module.exports.spellBooks = spellBooks;

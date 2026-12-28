@@ -51,7 +51,7 @@ function strike(npc, player, maxHit) {
 /** A missed hit: the block hitsplat, nothing rolled. */
 function miss(player) {
   const { HitDamage, HitMask } = Common.core;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(0, HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(0, HitMask.BLUE).markAttack()]);
 }
 
 /** The attack's sounds, a tick before it (capture). */

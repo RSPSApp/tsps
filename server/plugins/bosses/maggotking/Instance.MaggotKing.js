@@ -2,6 +2,7 @@
 
 const Common = require("./Common.MaggotKing");
 const Achievements = require("./CombatAchievements.MaggotKing");
+const { died } = require("../../world/Landing");
 
 const INSTANCE_ATTRIBUTE = "maggot-king:instance";
 /** Set by the first entry in the lair: from then on the entrance board's "Read" op is unlocked. */
@@ -25,6 +26,11 @@ const FACE = { north: 0, east: 1, south: 2, west: 3 };
 // is added again CORPSE_RESPAWN_TICKS after that (live: 7 of 7).
 const CORPSE_RESPAWN_TICKS = 6;
 const RELOAD_DELAY_TICKS = 4;
+/**
+ * Live times the fight from the boss's add to the kill message, both as a recording shows them: the
+ * add shows two ticks after the spawn task runs, the message one tick after it, so one tick is lost.
+ */
+const SPAWN_SYNC_TICKS = 1;
 /** Respawn attempts after a failed spawn before giving up on the session (see scheduleRespawn). */
 const RESPAWN_ATTEMPTS = 5;
 const sessions = new Map();
@@ -118,7 +124,12 @@ class Session {
     this.boss = null;
     this.fight = null;
     this.ended = false;
+    /** This visit, for the Combat Achievements: the owner's kills, their fight durations added up, and his poison. */
     this.campingKills = 0;
+    this.combatTicks = 0;
+    this.poisoned = false;
+    /** The last fight's record: the fight is gone by the time its kill counts. */
+    this.challenges = null;
     this.corpse = null;
     this.corpseClaimed = false;
     /** The harvest rolled on the click and not yet delivered (Rewards.claim); a logout or shutdown delivers it. */
@@ -139,6 +150,12 @@ class Session {
   worldTile(location) {
     return [location.getX() - this.area.getBaseX() + Common.data.sourceMin[0],
       location.getY() - this.area.getBaseY() + Common.data.sourceMin[1]];
+  }
+
+  /** The arena tile nearest this one: north of the floor the bone wall keeps the player out. */
+  floorTile([x, y]) {
+    const { FLOOR } = require("./Fight.MaggotKing");
+    return this.tile([Math.min(Math.max(x, FLOOR.minX), FLOOR.maxX), Math.min(Math.max(y, FLOOR.minY), FLOOR.maxY), 0]);
   }
 
   /**
@@ -162,7 +179,9 @@ class Session {
       if (alive()) sender.sendVarbit(Common.MINIMAP_STATE_VARBIT, 2);
     });
     Common.later(3, () => {
-      if (alive()) this.place();
+      if (!alive()) return;
+      if (died(player)) this.area.destroy();
+      else this.place();
     });
     Common.later(4, () => {
       // The lair's song follows the area change a tick after the rebuild (the held area music, released here, goes
@@ -215,7 +234,7 @@ class Session {
       sender.sendVarbit(Common.BUSY_VARBIT, 1);
     });
     Common.later(2, () => {
-      if (!player.isRegistered() || this.ended) return;
+      if (!player.isRegistered() || this.ended || died(player)) return;
       // Live sends the surface song a tick after the rebuild, not on it: hold the area music one tick.
       player.setAttribute(musicHold(), true);
       player.moveTo(Common.loc(Common.data.outside));
@@ -313,8 +332,14 @@ class Session {
     this.spawned = true;
     const { Fight } = require("./Fight.MaggotKing");
     this.fight = new Fight(this, boss);
+    this.challenges = this.fight.ca;
     this.fight.start();
     return boss;
+  }
+
+  /** How long the fight has run, as the kill's message tells it. */
+  fightTicks() {
+    return Common.core().World.getProcessCycle() - this.spawnCycle - SPAWN_SYNC_TICKS;
   }
 
   scheduleRespawn(ticks) {
@@ -442,20 +467,38 @@ function onBossDeath(event) {
   Common.later(HUD_HIDE_TICKS, () => {
     if (!session.ended) Common.api().emitCustomEvent("boss-hud:hide", { player: session.player });
   });
-  if (!session.spawnCorpse(npc.getLocation(), CORPSE_RESPAWN_TICKS)) {
+  // On the melee row, wherever he died: from his far row the bone wall keeps it out of the player's reach.
+  const { ROWS } = require("./Fight.MaggotKing");
+  const [x] = session.worldTile(npc.getLocation());
+  if (!session.spawnCorpse(session.tile([x, ROWS.melee]), CORPSE_RESPAWN_TICKS)) {
     session.scheduleRespawn(CORPSE_RESPAWN_TICKS);
   }
   // Achievement notification must not interrupt authoritative retirement/respawn,
   // including accepted boss deaths with a missing or different killer.
-  if (ownerKill) Achievements.ownerKilled(session);
+  if (ownerKill) Achievements.ownerKilled(session, session.challenges, session.fightTicks());
 }
 
 function claimBossDrops(claim) {
   if (encounterBosses.has(claim.npc)) claim.handled = true;
 }
+/**
+ * "npc-drops:location": a Slayer key falls in the player's arena (Wiki, update of 15 July 2026), not on the row he dies
+ * on. On which of its tiles isn't known; the nearest one is ours. For a player who has left the lair before he falls it
+ * lies by the way in, as every such boss's loot (docs/npc-drops.md, "Leaving a private room"; ours).
+ */
+function keyInArena(where) {
+  if (!encounterBosses.has(where.npc)) return;
+  const session = sessionOf(where.player);
+  if (session?.area === where.npc.getPrivateArea()) {
+    where.location = session.floorTile(session.worldTile(where.location));
+    return;
+  }
+  where.location = Common.loc(Common.data.outside);
+  where.area = null;
+}
 
 module.exports = {
-  enter, sessionOf, sessions, areaClass, onBossDeath, onBossDeathAnimation, claimBossDrops, closeOnLeave,
+  enter, sessionOf, sessions, areaClass, onBossDeath, onBossDeathAnimation, claimBossDrops, keyInArena, closeOnLeave,
   unlockScoreboard, restoreScoreboard,
   INSTANCE_ATTRIBUTE, ENTERED_ATTRIBUTE, CORPSE_RESPAWN_TICKS, RELOAD_DELAY_TICKS, MUSIC_TRACK, RESPAWN_ATTEMPTS,
 };

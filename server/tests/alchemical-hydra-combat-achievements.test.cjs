@@ -32,7 +32,7 @@ before(async () => {
   Data(new Proxy({ core }, { get: (t, p) => (p in t ? t[p] : () => {}) }));
   const captured = {};
   require('../plugins/achievements/combatachievements/tasks/AlchemicalHydra.CombatAchievements')(
-    { core: testCore }, { onKill: (name, tests) => { captured[name] = tests; } },
+    { core: testCore }, { onKill: (name, tests) => { captured[name] = { ...captured[name], ...tests }; }, onFelled: (name, tests) => { captured[name] = { ...captured[name], ...tests }; } },
   );
   rules = captured['Alchemical Hydra'];
   for (const name of Object.keys(rules)) assert.ok(Data.taskNamed(name), `the cache has a task called ${name}`);

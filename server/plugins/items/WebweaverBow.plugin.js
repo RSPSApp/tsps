@@ -5,6 +5,7 @@ const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/
 // usable charges; one ether per shot, including the whole Swarm special (30 August 2023).
 // Uncharge asks on the destroy prompt first; Dismantle on the (u) asks, then splits it into
 // Craw's bow (u) and the Fangs of Venenatis (Wiki: Fangs of Venenatis).
+const BankCharges = require("./BankCharges");
 const { restricted, plainAmount, takePlain, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst } = require("./PoweredStaff");
 
 const CHARGES_META = "webweaver-bow:charges";
@@ -190,16 +191,27 @@ function addToSlayerBonus(payload) {
 
 function deathItemDrop(event) {
   const { player, killer, item, location } = event;
-  if (!event.shouldDropItems || !killer || killer === player || !activated(item) || restricted(item)
-      || !core.Wilderness.isInLocation(location)) return;
+  if (!event.shouldDropItems || !activated(item) || restricted(item)
+      || !PlayerDeathTask.isPvpDeath(player, killer, location)) return;
   const lost = depositOf(item) + chargesOf(item);
   // Wiki: in Wilderness PvP all ether is lost, even when the bow is protected.
-  if (lost > 0) core.ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, killer), new core.Item(core.ItemIdentifiers.REVENANT_ETHER, lost), location);
+  if (lost > 0) PlayerDeathTask.dropLoot(event, new core.Item(core.ItemIdentifiers.REVENANT_ETHER, lost));
   emptyBow(item);
   paidOn.delete(item);
   // Core already returns kept items; report the ether drop without dropping the bow as well.
   if (event.kept) event.handled = true;
 }
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a charged bow falls uncharged, as any tradeable item. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  if (activated(item) && !restricted(item) && new core.Item(core.ItemIdentifiers.WEBWEAVER_BOW_U_, 1).isPlayerTradeable()) query.lost = true;
+}
+
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.WILDERNESS_WEAPONS, max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  items: ["WEBWEAVER_BOW"], read: chargesOf, write: setCharges,
+};
 
 module.exports = {
   name: "WebweaverBow",
@@ -210,11 +222,13 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onItemAction("Webweaver bow", { Check: check, Uncharge: uncharge });
     pluginApi.onItemAction("Webweaver bow (u)", { Dismantle: dismantle });
     pluginApi.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });
     pluginApi.onCustomEvent("slayer:imbued-ranged-bonus", addToSlayerBonus);
     pluginApi.registerRangedCombatModifier({ modifyMaxHit: damageBoost, modifyAttackRoll: boost });
     pluginApi.onPlayerDeathItemDrop(deathItemDrop);
+    pluginApi.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

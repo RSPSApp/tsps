@@ -26,7 +26,7 @@ Salika" transcript pages, corrected from the same capture in osrsreboxed-db's `c
 | 1 | the continue of Trufitus's "adventuring." line, which also takes the Wampum belt (t1926) |
 | 2 | Trufitus's answer to "Erm, I don't know where to look?" (t1935); the mound's Look-at sets nothing |
 | 3 | Search on the mound of earth (t2459) |
-| 4 | the spade's Dig beside the mound (t2464) |
+| 4 | the spade's Dig beside the mound at stage 3 (t2464), or the spade used on it from stage 1 on (see **The dig**) |
 | 5 | the continue of the light's object box at the fissure (t2511) |
 | 6 | the rope on the fissure (t2547) |
 | 7 | down into Ah Za Rhoon (t2566) |
@@ -67,7 +67,18 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   2866,2952 two ticks later, and the box again with the fade in (t5392-5397, t5430-5433).
 - **The dig** is the spade's Dig option: sequence 831 and sound 1470, the five lines two ticks apart, the fissure
   (2218) on the fifth (t2464-2472). The dug fissure is the mound again 49 ticks later (t2521); a re-dig plays 830
-  then 846 with its box (t2539-2543).
+  then 846 with its box (t2539-2543). Before the search, Dig is still the spade's own answer: no public recording.
+- **The spade used on the mound** digs it without a search, varp 116 from 1 to 4, in all four normal-world first digs
+  on rsprox.com: [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t946,
+  [c01f812a](https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/) t4146,
+  [0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/) t27005 (all revision 243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t2832 (242). The same sequence 831, lines
+  and fissure, with no sound. A player who walks up digs two ticks after arriving (0854cee5 t27003, 491323d8 t2830),
+  with BUSY (12393) set on the dig's tick; one already there digs at once (be4024c7, c01f812a), with BUSY a tick
+  later. The sequence ends 10 ticks after the dig's tick and BUSY is cleared at 11.
+- **Nazastarool's curse** is two chat lines, split after "furnace!" (be4024c7 t2412, 491323d8 t4851,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5577 and
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t938, both revision 243).
 - **Ah Za Rhoon.** Items come on the Yes branch at the object box; repeat searches have their own lines; the
   gallows' "You search the gallows..." comes three ticks before its box. The tattered scroll opens interface 220
   and the crumpled scroll 222 (messagescroll_handwriting) with the captured lines from line 3 (t2652, t2711).
@@ -76,41 +87,98 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   Dropping the corpse is the same as burying it in the wrong place (t2763).
 - **Cairn Isle's bridge.** The roll comes a tick after crossing x 2779 (all four captured rolls). A fall is "You
   fall!", sound 2493, a walk through the river to 2782,2971 with a splash (68) and sound 1658, then twelve ticks
-  later two lines and three hits (t3394-3410).
+  later two lines and three hits (t3394-3410), each a tenth of the player's current hitpoints, rounded down: 54 HP
+  5,5,5 (t3410), 39 HP 3,3,3 (t3457), 74 HP 7,7,7 (be4024c7 t1478, t2656; f4b5faa8 t2208), and one player at 64 HP
+  6,6,6 and at 59 HP 5,5,5 (c01f812a t4769, t5000). The Wiki says floor(HP / 11).
 - **Bervirius' tomb.** The crawl's teleport comes on the third box, with 827 on the second (t3513-3519, t5224-5227);
   the dolmen gives each item as its object box shows (t3600-3604); Bervirius' notes open interface 222
   (t3679); the locating crystal asks first and drains a prayer point (t3660-3666).
+- **The tomb exit's key.** The tick after the player arrives, the first line and sound 2410; BUSY (12393) a tick later;
+  the other lines two and four ticks after the first; outside, BUSY cleared, six ticks after it. The same in all four
+  normal-world recordings on rsprox.com, from the arrival:
+  [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t2497-2504,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5729-5736,
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t1025-1032 (all revision 243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4971-4978 (242).
 - **Rashiliyia's tomb.** The bone key: line one, then a tick later the stage, varbit 8180 and sound 2410. The
   ancient gate opens for two ticks with sound 69. The rocks are two moves each way with their lines (down
   t4086-4093, up t4891-4897). Each bone is sequence 832 with an object box and a per-player door leaf (2248-2250);
   after the third the doors open by themselves (2251/2252, sound 46) and walk the player in (t4591-4599). The
   tomb exit's Open is always locked; the bone key lets the player out (t4902-4911).
-- **Nazastarool.** The dolmen's box with a camera shake and sound 1678; the zombie at 2890,9486 six ticks after
-  its continue, "Who dares disturb Rashiliyia's rest?" then "I am Nazastarool! Prepare to die!" (t4605-4616). Each
-  death box comes seven ticks after the death animation, and the next form a tick after its continue (skeleton
-  2895,9485, ghost 2893,9484). No form drops the remains: after the ghost, the chat lines, then the two boxes,
+- **Nazastarool.** The dolmen's box with a camera shake and sound 1678; the zombie six ticks after its continue, "Who
+  dares disturb Rashiliyia's rest?" then "I am Nazastarool! Prepare to die!" (t4605-4616). Each death box comes seven
+  ticks after the death animation, and the next form rises on the tick that box closes (be4024c7 t2265, t2326; 59a6ff70
+  t5465, t5512; 961aabd8 t756, t823; 491323d8 t4789). They rise on varying tiles round the dolmen: thirteen different
+  tiles in this capture's three rises and twelve on rsprox.com, normal worlds
+  ([be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t2135, t2265, t2326,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5415, t5465, t5512,
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t648, t756, t823, all revision 243, and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4556, t4726, t4789, 242). Ours picks one
+  of the thirteen for every form. The six ticks after the dolmen's own box differ from the recordings: see Not covered.
+  Between a form's fall and its box, a click on the dolmen opens the dolmen's box again; live does so on four of seven
+  recorded clicks (see Not covered). The shake ends eleven ticks after the dolmen's box (be4024c7 t2330, t2421; 961aabd8
+  t649, t757, t825), or as he rises if that is later (four of the five rises under Not covered). The dead form lies
+  there until its box (be4024c7 t2258). No form drops the remains: after the ghost, the chat lines, then the two boxes,
   and an owned ground item 609 on 2893,9487 for 200 ticks (t4837-4842). Taking it sets 14 (t4850).
 - **The ending.** The remains on Bervirius' dolmen: the object box, the mist at 2767,9367, Rashiliyia (5352) for
   her two lines, then "Without warning the spirit of Rashiliyia disappears.", the mist again and the completion
   (t5245-5257). The scroll lists "2 Quest Points", "Access to Shilo Village", "3,875 Crafting XP".
 - **Yanni Salika.** He pays on the continue of his line with "You sell the <name> for <N> gold." (t5598-5646).
+- **The strange looking stone.** The chisel on it plays 827, and a tick later the plaque comes with its object box
+  and 5 Crafting XP (be4024c7 t1029-1030). The Wiki's 9 Crafting is needed; after the quest it is only "You notice
+  nothing significant about this."
+- **XP.** The drops are whole points, so a fraction shows as the number above or below it. The bone beads drop 4 or 3
+  and the Beads of the Dead 3 or 4 (be4024c7 t1610, t1617; c01f812a t5573, t5581): 3.5 Crafting XP each, the half
+  inferred. The bone key drops 4 (be4024c7 t1987, 59a6ff70 t5265, 491323d8 t4407, 961aabd8 t525), which rules 3 out, and
+  the Wiki's rounded 3 rules 4 out: 3.5 again, inferred from the other two. The climb down the fissure is 3 Agility XP
+  (all five: be4024c7 t1008, 59a6ff70 t4075, c01f812a t4210, 0854cee5 t27076, 491323d8 t2922; Wiki), a fall from the
+  bridge 1 (all five: be4024c7 t1478, t2656; f4b5faa8 t2208; c01f812a t4769, t5000). A logout part-way through the climb
+  or the fall lands the player at its end without the stage or the hits, and without that XP. The narrow
+  gap is 1 Agility XP, the loose rocks 1.5 (2 at be4024c7 t1086, 1 at c01f812a t4358 and 491323d8 t3110) and the rocks
+  in Rashiliyia's tomb 0.5 each way (0 then 1 at be4024c7 t2036, t2485; 1 then 0 at 491323d8 t4453, t4957). The
+  recordings, by their first eight letters, all of normal worlds on rsprox.com:
+  [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) (revision 243),
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) (243),
+  [c01f812a](https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/) (243),
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) (243),
+  [f4b5faa8](https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/) (243),
+  [0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/) (243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) (242).
 
 ## Recorded differences (Wiki values kept)
 
-- Cairn Isle's bridge fall: the Wiki's three hits of floor(HP / 11); the capture shows floor(HP / 10) (54 HP: 5,5,5
-  at t3410; 39 HP: 3,3,3 at t3457).
 - Crafting the beads, the necklace and the bone key: the Wiki's 20 Crafting.
 
 ## Not covered
 
+- The tomb exit's "You get a sense that something seems incomplete.": the Wiki lists it under "Unknown condition". The four
+  recordings above leave at stage 14 with Rashiliyia's remains taken, without it, and the server never sends it.
 - Ours: the courtyard mist's and the zombie gas's chances (the capture shows one of each; the Wiki says "a
   chance"); the number of Mosol's undead (1-3: the capture shows three and one); his undead going after 500 ticks;
   "Don't warn me again" being remembered; the crystal's brighter tiers and their distances.
-- Not captured: the strange looking stone, the smashed table and raft, the waterfall rocks, the stone-plaque,
-  dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
+- One of each find: the plaque only "if unowned" (Wiki, Strange looking stone), the sacks' scroll once (Wiki, Old
+  sacks), the pommel again "if lost" (Wiki, Sword pommel). An item counts while it is carried, worn, in any bank tab, on
+  a steel key ring (the bone key) or on the floor, and so does what is made from it (beads, shard, key); a bank
+  placeholder doesn't. Ours: a copy in the player's grave or Death's Office doesn't count either, as the way to a grave
+  in Rashiliyia's tomb needs the beads; it is gone once the find is given again (`gravestones:discard`).
+- Ours, with no public recording: refusing the plaque and the two scrolls to a full inventory before anything is
+  taken, the words for too low a Crafting level at the stone, the sacks' "You notice nothing significant about this."
+  and the dolmen leaving out the box of a find the player still has.
+- Not captured: the smashed table and raft, the waterfall rocks, reading or dropping the stone-plaque, dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
 - Yanni's fifth quote-menu option ("Is there anything else interesting to do around here?") lives on One Small
   Favour's page; the stage-9 Trufitus lines that differ from stage 8 are not split out.
-- Live keeps a dead Nazastarool form standing until its box; ours removes it at the death.
+- When a form rises after the dolmen's own box: ours takes six ticks from the tick the box closes, and none of the five
+  rises on rsprox.com does. Four take five (59a6ff70 t5410 to t5415, 961aabd8 t643 to t648, 491323d8 t4551 to t4556 and
+  t4721 to t4726) and one takes seven (be4024c7 t2128 to t2135). No recording shows why they differ. This capture has six
+  from the continue (t4606 to t4612). In 59a6ff70, 491323d8 (both) and be4024c7 the shake ends on that rise, so ours ends
+  it a tick off as well.
+- The dolmen clicked between a form's death and its box: live opens the dolmen's box on four recorded clicks (54, 58, 84
+  and 98 ticks after the form rose: be4024c7 t2319, 961aabd8 t814, be4024c7 t2410, 961aabd8 t746) and says "The dolmen
+  remains silent." on three (114, 119 and 122: 961aabd8 t937, be4024c7 t2254, t2257). No recording shows why: the ticks
+  since the form rose, the ticks since the player's first cast at it and the number of casts each separate the two
+  groups. Ours always opens the box.
+- Ours, with no public recording: "The dolmen remains silent." while a form rises or fights, and a rise, a death box or
+  the curse still to come being off once the player has left the tomb or died (the dolmen goes on from the forms beaten).
 
 ## Runs
 

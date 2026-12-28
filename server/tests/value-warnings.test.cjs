@@ -273,7 +273,7 @@ function alchItem(id, amount = 1, tradeable = true) {
   const item = new Item(id, amount);
   const definition = item.getDefinition();
   item.getDefinition = () => Object.assign(Object.create(definition), {
-    getHighAlchValue: () => 1000, getLowAlchValue: () => 600, isTradeable: () => tradeable });
+    getHighAlchValue: () => 1000, getLowAlchValue: () => 600, isAlchable: () => true, isTradeable: () => tradeable });
   return item;
 }
 

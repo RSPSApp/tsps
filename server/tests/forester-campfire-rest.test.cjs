@@ -15,16 +15,16 @@ function harness({ pvp = false } = {}) {
   const tasks = [];
   const custom = {};
   const objectHooks = {};
-  let disconnect;
+  const disconnects = [];
   const api = {
     core,
     getTaskManager: () => ({ submit: (task) => tasks.push(task) }),
     getObjectManager: () => ({ register() {}, deregister() {} }),
     getItemOnGroundManager: () => ({ registerLocation() {}, getGroundItem() {}, deregister() {} }),
     getWorld: () => ({ getObjects: () => [] }),
-    onCanUseItem() {}, onItemOnItem() {}, onItemOnGroundItem() {}, onGroundItemClick() {}, onItemOnObject() {},
+    onCanUseItem() {}, onItemOnItem() {}, onItemOnGroundItem() {}, onItemOnNpc() {}, onGroundItemClick() {}, onItemOnObject() {},
     onCustomEvent: (name, handler) => (custom[name] ??= []).push(handler),
-    onPlayerDisconnect: (handler) => { disconnect = handler; },
+    onPlayerDisconnect: (handler) => { disconnects.push(handler); },
     onObjectInteraction: (name, actions) => { objectHooks[name] = { ...objectHooks[name], ...actions }; },
     log() {},
   };
@@ -53,7 +53,7 @@ function harness({ pvp = false } = {}) {
     return event;
   };
   return {
-    player, messages, animations, tick, emit, rest, disconnect: () => disconnect({ player }),
+    player, messages, animations, tick, emit, rest, disconnect: () => disconnects.forEach((handler) => handler({ player })),
     restore: () => { core.Wilderness.isPvpArea = oldPvp; },
   };
 }

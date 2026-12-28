@@ -130,3 +130,20 @@ test('Sanfew serum: poison and disease immunity lines before the drink line', t 
   assert.deepEqual(drinkItem(t, I.SANFEW_SERUM_4_), expected('You have 3 doses of potion left.'));
   assert.deepEqual(drinkItem(t, I.SANFEW_SERUM_1__2), expected('You have finished your potion.'));
 });
+
+// Wiki, The Gauntlet (changes, 2 July 2020): the last Egniol dose leaves a vial, which automatic smashing breaks.
+test('the last Egniol dose leaves the Gauntlet vial, or smashes it', t => {
+  const { Item } = require('../dist/game/model/Item');
+  const left = (smash) => {
+    const f = drinker(t);
+    t.mock.method(f.p, 'performAnimation', () => {});
+    if (smash) t.mock.method(f.p.getPacketSender(), 'getVarbit', (varbit) => (varbit === 5668 ? 1 : 0));
+    f.p.getInventory().setItem(0, new Item(I.EGNIOL_POTION_1_, 1));
+    const item = f.p.getInventory().getItems()[0];
+    PluginManager.emitItemAction({ player: f.p, item, itemId: item.getId(), slot: 0, clickType: 1, handled: false });
+    t.mock.restoreAll();
+    return f.p.getInventory().getItems()[0].getId();
+  };
+  assert.equal(left(false), 23879);
+  assert.equal(left(true), -1);
+});

@@ -1,9 +1,12 @@
 const { mechanicSchema, mechanicSettings } = require("./Mechanics.SpecialAttack");
 // TODO: ported from xrsps-typescript; untested.
-function buildSpecial(core) {
+// The imbued one (https://oldschool.runescape.wiki/w/Barrelchest_anchor_(bh)): 25% more damage instead of 10%, and a
+// successful hit brings the next attack 2 ticks sooner.
+function buildSpecial(core, imbued = false) {
   const { Animation, CombatSpecial, Graphic, GraphicHeight, ItemIdentifiers, MeleeCombatMethod, Skill, Sound, Sounds } = core;
 
   const DRAIN = 50;
+  const DAMAGE_MULTIPLIER = imbued ? 1.25 : 1.1;
   const DRAIN_FRACTION = 0.1;
   const ANIMATION = new Animation(5870);
   const GRAPHIC = new Graphic(1027, GraphicHeight.MIDDLE);
@@ -40,6 +43,10 @@ function buildSpecial(core) {
     }
 
     handleAfterHitEffects(hit) {
+      if (imbued && hit.isAccurate() && Math.floor(hit.getTotalDamage()) > 0) {
+        const combat = hit.getAttacker().getCombat();
+        combat.setAttackDelay(combat.getAttackDelay() - 2);
+      }
       const config = mechanicSettings(this, "ordered-drain", { percent: DRAIN_FRACTION * 100, order: ["defence", "attack", "ranged", "magic"], playerFloor: 1 });
       if (!config.enabled) return;
       sunder(hit.getTarget(), hit.getTotalDamage(), config);
@@ -47,15 +54,15 @@ function buildSpecial(core) {
   }
 
   return {
-    id: "barrelchest_anchor",
-    itemIds: [ItemIdentifiers.BARRELCHEST_ANCHOR],
+    id: imbued ? "barrelchest_anchor_bh" : "barrelchest_anchor",
+    itemIds: [imbued ? ItemIdentifiers.BARRELCHEST_ANCHOR_BH_ : ItemIdentifiers.BARRELCHEST_ANCHOR],
     drainAmount: DRAIN,
-    strengthMultiplier: 1.1,
+    strengthMultiplier: DAMAGE_MULTIPLIER,
     accuracyMultiplier: 2,
     traits: {
       hitCount: 1,
       accuracyMultiplier: 2,
-      damageMultiplier: 1.1,
+      damageMultiplier: DAMAGE_MULTIPLIER,
     },
     metadata: { editorMechanics: mechanicSchema("ordered-drain", { percent: DRAIN_FRACTION * 100, order: ["defence", "attack", "ranged", "magic"], playerFloor: 1 }) },
     combatMethod: new BarrelchestAnchorCombatMethod(),
@@ -64,4 +71,5 @@ function buildSpecial(core) {
 
 module.exports = function registerBarrelchestAnchorSpecialAttack(api) {
   api.registerCombatSpecial(buildSpecial(api.core));
+  api.registerCombatSpecial(buildSpecial(api.core, true));
 };

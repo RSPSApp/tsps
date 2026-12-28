@@ -1069,8 +1069,7 @@ test('Ramarno builds the mace from all three pieces and 1,500 shards, then smelt
 test('a pickaxe barrel hands out a bronze pickaxe only to a player carrying none', async t => {
   const f = actor(t), bronze = core.ItemIdentifiers.BRONZE_PICKAXE;
   const row = locate(/^camdozaal_pickaxe_barrel$/);
-  const messages = [], send = f.player.sendMessage;
-  f.player.sendMessage = function(text) { messages.push(text); return send.call(this, text); };
+  const box = () => f.player.getDialogueManager().getCurrent()?.getText?.();
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 1);
   assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), 'You take a pickaxe from the barrel.');
@@ -1079,9 +1078,53 @@ test('a pickaxe barrel hands out a bronze pickaxe only to a player carrying none
   f.player.getInventory().adds(core.ItemIdentifiers.RUNE_PICKAXE, 1);
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 0, 'any carried pickaxe refuses');
-  assert.equal(messages.at(-1), 'You already have a pickaxe. Best leave these ones here in case someone else needs one.');
-  f.player.getInventory().deleteNumber(core.ItemIdentifiers.RUNE_PICKAXE, 1);
+  assert.equal(box(), 'You already have a pickaxe. Best leave these ones here in case someone else needs one.');
+  f.player.getDialogueManager().reset();
+  f.player.getInventory().adds(obj('camdozaal_barronite_deposit'), f.player.getInventory().getFreeSlots());
+  await clickObject(f, row, 'Take-pickaxe');
+  assert.equal(box(), 'You need one free inventory space to take a pickaxe.', 'a full inventory comes first (the Wiki\'s transcript)');
+  f.player.getDialogueManager().reset();
+  f.player.getInventory().resetItems();
   f.player.getInventory().adds(obj('camdozaal_barronite_deposit'), f.player.getInventory().getFreeSlots());
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 0, 'a full inventory takes nothing');
+  assert.equal(box(), 'You need one free inventory space to take a pickaxe.');
+});
+
+test('Camdozaal rewards fill their collection log slots: crushed deposits, the mace and the repaired hammer', async t => {
+  const Progress = require('../plugins/achievements/collectionlog/Progress.CollectionLog');
+  const f = actor(t), deposit = obj('camdozaal_barronite_deposit'), logged = name => Progress.obtained(f.player, obj(name));
+  skill(f.player, 'SMITHING', 99);
+  f.player.getInventory().adds(core.ItemIdentifiers.HAMMER, 1);
+  const emit = PM.emitCustomEvent;
+  let reward = null;
+  PM.emitCustomEvent = function(name, event) {
+    // The roll is chosen; the crusher, the inventory and the log are the real ones.
+    if (name === 'camdozaal:deposit-reward' && event.player === f.player) event.reward = { itemId: reward, amount: 1 };
+    return emit.call(this, name, event);
+  };
+  try {
+    for (const name of ['camdozaal_relic_1', 'camdozaal_relic_1', 'barronite_mace_1', 'imcando_hammer_broken']) {
+      reward = obj(name);
+      f.player.getInventory().adds(deposit, 1);
+      await useItem(f, deposit, locate(/camdozaal_anvil/));
+      ticks(4);
+      assert.equal(f.player.getInventory().getAmount(deposit), 0, `${name}: crushed`);
+    }
+  } finally { PM.emitCustomEvent = emit; }
+  assert.equal(logged('camdozaal_relic_1'), 2);
+  assert.equal(logged('barronite_mace_1'), 1);
+  assert.equal(logged('imcando_hammer'), 0, 'the broken hammer is not the slot');
+
+  const npc = await ramarnoActor(f, t);
+  f.player.setAttribute('camdozaal:stored-shards', 3000);
+  f.player.getInventory().adds(obj('barronite_mace_2'), 1);
+  f.player.getInventory().adds(obj('barronite_mace_3'), 1);
+  await useOnRamarno(f, npc, obj('barronite_mace_2'));
+  await converse(f, ['Construct the weapon.']);
+  assert.equal(logged('barronite_mace'), 1);
+  await useOnRamarno(f, npc, obj('imcando_hammer_broken'));
+  await converse(f, ['Repair the Imcando hammer.']);
+  assert.equal(f.player.getInventory().getAmount(obj('imcando_hammer')), 1);
+  assert.equal(logged('imcando_hammer'), 1);
 });

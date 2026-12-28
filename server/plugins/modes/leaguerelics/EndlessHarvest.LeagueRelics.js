@@ -59,6 +59,7 @@ function gather(request) {
     placed = Math.max(0, Math.min(extra, player.getInventory().getAddableAmount(new core.Item(itemId, left + extra)) - left));
     if (placed > 0) player.getInventory().adds(itemId, placed);
   }
+  request.bonusAmount = (request.bonusAmount ?? 0) + placed;
   if (placed > 0 && xp > 0) player.getSkillManager().addExperiences(skill, (xp * placed) / amount);
   // What Infernal Gathering made of it (the bar, the cooked fish) pays its own XP for the extra too.
   if (placed > 0 && request.product?.xp > 0) player.getSkillManager().addExperiences(request.product.skill, request.product.xp * placed);
@@ -80,7 +81,7 @@ function bankedLine(request, itemId) {
 
 /** `storage:room`: the bank's room counts for the relic's own skills, so a full inventory keeps gathering. */
 function room(request) {
-  if (!request.room && harvested(request.skill) && active(request.player) && banks(request.player) && Common.bankHasRoom(request.player, request.itemId)) request.room = true;
+  if (!request.room && harvested(request.skill) && active(request.player) && banks(request.player) && Common.bankHasRoom(request.player, request.itemId, effect.multiplier)) request.room = true;
 }
 
 /** A rock or tree stands while a character of an endless league (Demonic Pacts) gathers from it. */

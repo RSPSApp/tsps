@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/tears-of-guthix.test.cjs
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -168,7 +169,6 @@ test("the journal shows both outstanding requirements and eligible reminders hap
   const h = captureApi();
   Juna(h.api);
   const player = fakePlayer({ attributes: {
-    "tears-of-guthix:reminders": true,
     [Cave.LAST_VISIT_ATTRIBUTE]: { day: Cave.today() - 6, questPoints: 0, totalXp: 0 },
   } });
   const journal = { player, lines: [] };
@@ -182,14 +182,27 @@ test("the journal shows both outstanding requirements and eligible reminders hap
   player.setAttribute("total-xp", 100000);
   login({ player });
   login({ player });
-  assert.deepEqual(player.messages, ["You are eligible to drink from the Tears of Guthix."]);
+  assert.deepEqual(player.messages, ["<col=ef1020>You are eligible to drink from the Tears of Guthix.</col>"]);
   player.setAttribute("tears-of-guthix:last-reminder", Cave.today() - 1);
   login({ player });
   assert.equal(player.messages.length, 2);
+
+  // On from the start: a player fresh from the quest is reminded, and offered to turn it off
+  // (609f0313 t0 then 133b499a t18; d6035f9f t0 then 303ae327 t21).
+  const fresh = fakePlayer();
+  const ask = (text) => Juna._test.answerCondition({ npcId: core.NpcIdentifiers.JUNA, player: fresh, stepId: "", text });
+  assert.equal(ask("If the player has turned on the weekly reminders:"), true);
+  login({ player: fresh });
+  assert.equal(fresh.messages.length, 1);
+  h.event("npc-dialogue:choice")({ npcId: core.NpcIdentifiers.JUNA, player: fresh, option: "I don't want any messages reminding me to return here." });
+  assert.equal(ask("If the player has turned off the weekly reminders:"), true);
+  fresh.setAttribute("tears-of-guthix:last-reminder", Cave.today() - 1);
+  login({ player: fresh });
+  assert.equal(fresh.messages.length, 1, "turned off");
 });
 
 // rsprox local 1001964/1002071: nine tog_light_creature (401) drift over the chasm a tile a tick,
-// inside x 3211-3237, y 9505-9529; a creature the crossing has taken over is left alone.
+// inside x 3211-3239, y 9503-9531; a creature the crossing has taken over is left alone.
 test("the chasm's light creatures are nine multinpc spawns that drift a tile a tick inside the chasm", () => {
   const Chasm = require("../plugins/minigames/tearsofguthix/Chasm.TearsOfGuthix");
   const spawns = require("../data/definitions/npc-spawns.json")
@@ -210,11 +223,13 @@ test("the chasm's light creatures are nine multinpc spawns that drift a tile a t
   };
   Chasm._test.setApi({ core });
   Chasm._test.setRandom(seeded(11));
-  const drifting = npc(3237, 9529);
+  const drifting = npc(3239, 9531);
   const state = { heading: 1 }; // north-east, straight out of the corner
-  for (let tick = 0; tick < 400; tick++) Chasm._test.drift(drifting, state);
-  assert.ok(moves.length > 300, "it moves on most ticks");
-  let last = [3237, 9529];
+  for (let tick = 0; tick < 4000; tick++) Chasm._test.drift(drifting, state);
+  assert.ok(moves.length > 3000, "it moves on most ticks");
+  const reach = (axis) => [Math.min(...moves.map((move) => move[axis])), Math.max(...moves.map((move) => move[axis]))];
+  assert.deepEqual([reach(0), reach(1)], [[3211, 3239], [9503, 9531]], "to the edges the recordings show");
+  let last = [3239, 9531];
   for (const [x, y] of moves) {
     assert.ok(Math.abs(x - last[0]) <= 1 && Math.abs(y - last[1]) <= 1 && (x !== last[0] || y !== last[1]), "a tile a tick");
     assert.ok(x >= Chasm.BOUNDS.x0 && x <= Chasm.BOUNDS.x1 && y >= Chasm.BOUNDS.y0 && y <= Chasm.BOUNDS.y1, `inside the chasm: ${x},${y}`);
@@ -226,37 +241,47 @@ test("the chasm's light creatures are nine multinpc spawns that drift a tile a t
   Chasm._test.setRandom(Math.random);
 });
 
-test("WGS leaves the crossing creatures to Tears and still handles its northern descent", () => {
-  const h = captureApi(), plays = [];
+test("While Guthix Sleeps answers where the chasm's creatures go and only takes the one at the bottom itself", () => {
+  const h = captureApi();
+  let stage = 0, open = false;
   require("../plugins/quests/wgs/Chasm.WhileGuthixSleeps")({
-    api: h.api, ATTRIBUTES: [], stage: () => 720, held: () => true, play: (...args) => plays.push(args),
+    api: h.api, ATTRIBUTES: [], stage: () => stage, open: () => open, held: () => true, play: () => {},
   });
   const attract = h.hooks.onNpcInteraction.find(([name]) => name === "Light creature")[1].Attract;
   const player = { getLocation: () => new core.Location(3235, 9526, 2) };
   const npc = (y) => ({ getId: () => 5435, getLocation: () => new core.Location(3226, y, 2) });
-  assert.equal(attract({ player, npcId: 5435, npc: npc(9518) }), false);
-  const crossing = { player, itemId: 4702, target: npc(9518) };
-  h.hooks.onItemOnNpc[0][0](crossing);
-  assert.equal(crossing.handled, undefined);
-  assert.equal(attract({ player, npcId: 5435, npc: npc(9525) }), true);
-  assert.equal(plays[0][2], "into-the-chasm-attracting-a-light-creature");
+  for (const y of [9518, 9525]) {
+    assert.equal(attract({ player, npcId: 5435, npc: npc(y) }), false);
+    const lantern = { player, itemId: 4702, target: npc(y) };
+    h.hooks.onItemOnNpc[0][0](lantern);
+    assert.equal(lantern.handled, undefined);
+  }
+  const ask = h.hooks.onCustomEvent.find(([name]) => name === "tears-of-guthix:journey")[1];
+  const answer = (at, done = false) => {
+    stage = at; open = done;
+    const request = { player, menu: false, into: false, refusal: null };
+    ask(request);
+    return [request.menu, request.into, Boolean(request.refusal)];
+  };
+  assert.deepEqual(answer(690), [false, false, false], "before the ledge scene the crossing is Tears of Guthix's alone");
+  assert.deepEqual(answer(700), [false, false, true], "Movario first");
+  assert.deepEqual(answer(710), [false, true, false], "the first time straight down (226/1698, wgs 710)");
+  assert.deepEqual(answer(720), [true, false, false]);
+  assert.deepEqual(answer(0, true), [true, false, false], "the chasm open without the quest (227/910655)");
 });
 
-test("simultaneous visits are private, share the world's stream colours and clean up on logout or reward", () => {
+test("simultaneous visits share the cave and its streams and each cleans up on logout or reward", () => {
   const tasks = [];
+  const drawn = [];
   const h = captureApi({ core: {
     ...core,
     TaskManager: { submit: (task) => tasks.push(task) },
     MapObjects: { get: () => null },
-    ObjectManager: { register(object) {
-      const area = object.getPrivateArea();
-      for (const old of area?.getObjects() ?? []) {
-        if (old !== object && old.getType() === object.getType() && old.getLocation().equals(object.getLocation())) area.detach(old);
-      }
-    } },
+    ObjectManager: { register: (object) => drawn.push(object) },
   } });
   Cave(h.api);
   h.hooks.onServerStartup[0][0]();
+  const area = h.hooks.registerArea[0][0];
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const makePlayer = (index) => {
     const player = new Player(null, new core.Location(3251, 9516, 2));
@@ -270,29 +295,24 @@ test("simultaneous visits are private, share the world's stream colours and clea
   const first = makePlayer(1), second = makePlayer(2);
   Cave.enter(first);
   Cave.enter(second);
-  const firstArea = first.getPrivateArea(), secondArea = second.getPrivateArea();
-  assert.ok(firstArea instanceof core.PrivateArea);
-  assert.notEqual(firstArea, secondArea);
-  assert.deepEqual(firstArea.getPlayers(), [first]);
-  assert.deepEqual(secondArea.getPlayers(), [second]);
-  const colours = (area) => area.getObjects().map((obj) => [obj.getLocation().x, obj.getLocation().y, obj.getId()]).sort();
-  for (let i = 0; i < 32; i++) tasks[0].execute();
-  assert.equal(firstArea.getObjects().length, 9);
-  assert.deepEqual(colours(firstArea), colours(secondArea));
+  assert.equal(first.getPrivateArea(), null);
+  assert.equal(second.getPrivateArea(), null);
+  for (let i = 0; i < 16; i++) tasks[0].execute();
+  assert.equal(drawn.length, 12, "each of the six moves is drawn once: a wall left and a wall reached");
+  assert.ok(drawn.every((object) => object.getPrivateArea() === null));
 
   h.hooks.onPlayerLogout[0][0]({ player: first });
-  assert.equal(firstArea.isDestroyed(), true);
   assert.equal(Cave.isPlaying(first), false);
   assert.equal(first.getAttribute(Cave.LAST_VISIT_ATTRIBUTE), undefined, "abandoning does not use the week");
   assert.equal(first.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), -1);
-  assert.equal(secondArea.isDestroyed(), false);
+  assert.equal(Cave.isPlaying(second), true);
 
   h.api.emitCustomEvent = (name, request) => { if (name === "diary:is-complete") request.complete = true; };
   Cave._test.games.get(second).tears = 10;
   Cave.finish(second);
-  secondArea.process(second); // outside Juna: drink and release the instance
-  assert.equal(secondArea.isDestroyed(), true);
-  tasks.at(-1).execute();
+  area.process(second); // outside Juna: schedules 3-tick delay before drinking
+  tasks.at(-1).execute(); // 3 ticks after landing: startDrink (reopens tabs, schedules 2-tick reward)
+  tasks.at(-1).execute(); // 2 ticks later: awards XP and cleans up
   assert.equal(Cave.isPlaying(second), false);
   assert.equal(second.getAttribute(Cave.LAST_VISIT_ATTRIBUTE).day, Cave.today());
   assert.equal(second.getAttribute("tears-of-guthix:personal-best"), 10);
@@ -303,29 +323,31 @@ test("simultaneous visits are private, share the world's stream colours and clea
   const third = makePlayer(3);
   third.setAttribute("quest.points", 2);
   Cave.enter(third);
-  const thirdArea = third.getPrivateArea();
+  while (Cave._test.games.get(third).scriptedWalk.length) Cave._test.games.get(third).scriptedWalk.shift();
   third.setLocation(new core.Location(3257, 9517, 2));
-  thirdArea.process(third);
+  area.process(third); // arrival tick unlocks with full QP remaining
+  assert.equal(Cave._test.games.get(third).started, true);
   assert.equal(Cave._test.games.get(third).leaving, false);
-  thirdArea.process(third);
-  assert.equal(Cave._test.games.get(third).leaving, true, "one tick per quest point");
+  area.process(third); // free control tick (no decrement, live t63)
+  assert.equal(Cave._test.games.get(third).leaving, false);
+  area.process(third); // tick 1 of 2
+  assert.equal(Cave._test.games.get(third).leaving, false);
+  area.process(third); // tick 2 of 2
+  assert.equal(Cave._test.games.get(third).leaving, true, "one tick per quest point after grace tick");
   h.hooks.onPlayerBeforeDeath[0][0]({ player: third });
-  assert.equal(thirdArea.isDestroyed(), true);
+  assert.equal(Cave.isPlaying(third), false);
   assert.equal(third.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), -1, "the bowl is removed before death item handling");
   assert.equal(third.getAttribute(Cave.LAST_VISIT_ATTRIBUTE), undefined, "death before drinking allows a retry");
 
   const fourth = makePlayer(4);
   Cave.enter(fourth);
-  const fourthArea = fourth.getPrivateArea();
   h.hooks.onServerShutdown[0][0]();
-  assert.equal(fourthArea.isDestroyed(), true);
   assert.equal(Cave._test.games.size, 0);
 
   const fifth = makePlayer(5);
   Cave.enter(fifth);
-  const fifthArea = fifth.getPrivateArea();
   h.hooks.onPlayerDisconnect[0][0]({ player: fifth });
-  assert.equal(fifthArea.isDestroyed(), true);
+  assert.equal(Cave.isPlaying(fifth), false);
   assert.equal(fifth.getAttribute(Cave.LAST_VISIT_ATTRIBUTE), undefined);
 });
 
@@ -344,7 +366,7 @@ test("Juna's introduction keeps tog_juna_stories at 1 or more across a relog", (
   assert.equal(varbit(), 1, "login replays it");
   player.setAttribute("tears-of-guthix:stories", 2);
   login({ player });
-  assert.equal(varbit(), 2, "her own stories still count above it");
+  assert.equal(varbit(), 3, "one more than the last of her stories heard (effb0007 t20358)");
 });
 
 test("the walk in and out goes past Juna's tail (3253,9516), never through her body (#8247)", (t) => {
@@ -359,18 +381,24 @@ test("the walk in and out goes past Juna's tail (3253,9516), never through her b
   player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
   player.getInventory().refreshItems = () => {};
   player.getEquipment().refreshItems = () => {};
-  const steps = [];
   const movement = player.getMovementQueue();
-  const add = movement.addSteps.bind(movement);
-  t.mock.method(movement, "addSteps", (to) => { steps.push([to.getX(), to.getY()]); return add(to); });
-  Cave.enter(player);
-  const sourced = (list) => list.map(([x, y]) => {
-    const at = player.getPrivateArea()?.toSource?.(new core.Location(x, y, 2));
-    return at ? [at.getX(), at.getY()] : [x, y];
+  const walked = [];
+  const stepHeld = movement.stepWhileHeld.bind(movement);
+  t.mock.method(movement, "stepWhileHeld", (dx, dy) => {
+    const next = player.getLocation().transform(dx, dy);
+    walked.push([next.getX(), next.getY()]);
+    player.setLocation(next);
+    return stepHeld(dx, dy);
   });
-  assert.deepEqual(sourced(steps), [[3251, 9516], [3253, 9516], [3253, 9517], [3257, 9517]], "in: past her tail, as 1002637 ticks 1251-1258");
-  steps.length = 0;
+  Cave.enter(player);
+  const area = h.hooks.registerArea[0][0];
+  for (let i = 0; i < 12 && !Cave._test.games.get(player).started; i++) area.process(player);
+  assert.deepEqual(walked, [[3252, 9516], [3253, 9516], [3253, 9517], [3254, 9517], [3255, 9517], [3256, 9517], [3257, 9517]],
+    "in: past her tail, as 1002637 ticks 1251-1258");
+  walked.length = 0;
   Cave.finish(player);
-  assert.deepEqual(sourced(steps), [[3253, 9517], [3253, 9516], [3251, 9516]], "out the same way, as ticks 1264-1266");
+  for (let i = 0; i < 12 && !player.getLocation().equals(new core.Location(3251, 9516, 2)); i++) area.process(player);
+  assert.deepEqual(walked, [[3256, 9517], [3255, 9517], [3254, 9517], [3253, 9517], [3253, 9516], [3252, 9516], [3251, 9516]],
+    "out the same way, as ticks 1264-1266");
   h.hooks.onPlayerLogout[0][0]({ player });
 });

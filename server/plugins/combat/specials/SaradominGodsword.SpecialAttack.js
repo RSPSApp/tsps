@@ -1,6 +1,7 @@
 // TODO: ported from xrsps-typescript; untested.
+const godswordAnimation = require("./GodswordAnimation.SpecialAttack");
 module.exports = function registerSaradominGodswordSpecialAttack(api) {
-  const { Animation, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Skill, Sound, Sounds } = api.core;
+  const { CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod, Priority, Skill, Sound, Sounds } = api.core;
 
   const DRAIN = 50;
   const SLASH_DEFENCE_BONUS_INDEX = 1;
@@ -10,7 +11,7 @@ module.exports = function registerSaradominGodswordSpecialAttack(api) {
   const HEALING_BLADE_PRAYER_FRACTION = 0.25;
   const HEALING_BLADE_MINIMUM_HITPOINTS_HEAL = 10;
   const HEALING_BLADE_MINIMUM_PRAYER_RESTORE = 5;
-  const ANIMATION = new Animation(7640);
+  const animationOf = godswordAnimation(api.core, 7640, ItemIdentifiers.SARADOMIN_GODSWORD_OR_, 7641);
   const GRAPHIC = new Graphic(1209, Priority.HIGH);
   // Wiki (Saradomin godsword): the heal is "calculated from the potential damage of a swing", not what the target's
   // Hitpoints let land - the roll as made, before PendingHit caps it to them (as the toxic blowpipe keeps it).
@@ -19,7 +20,7 @@ module.exports = function registerSaradominGodswordSpecialAttack(api) {
   class SaradominGodswordCombatMethod extends MeleeCombatMethod {
     start(character, target) {
       CombatSpecial.drain(character, DRAIN);
-      character.performAnimation(ANIMATION);
+      character.performAnimation(animationOf(character));
       character.performGraphic(GRAPHIC);
       Sounds.playAreaSoundAt(character, Sound.GODSWORD_SPECIAL);
     }

@@ -98,11 +98,12 @@ function makeFlatpack(player, bench, buildable) {
   // Seated at the bench, the nails go in with the hammer's sound only.
   const animation = seats.has(player) ? -1 : BUILD_ANIMATION;
   House.hammer(player, animation);
-  House.hammerNails(player, { ...buildable, buildAnimationId: animation }, {
+  House.hammerNails(player, buildable, {
     building: () => House.houseFor(player) === bench.house,
     rest: (withoutNails) => House.getBuildMaterials(player, bench.house, null, withoutNails),
     complete: (rest) => finishFlatpack(player, bench, buildable, rest, Math.max(FLATPACK_TICKS - nails, FLATPACK_AFTER_LAST_NAIL)),
     lastNail: false,
+    nailAnimation: animation,
   });
 }
 
@@ -135,6 +136,11 @@ function deliverOnLogout({ player }) {
   deliverFlatpacks(player);
 }
 
+/** "persistence:window-items": a flatpack still on its way is in every save, a server stop's too (no logout runs then). */
+function savedFlatpacks({ player, items }) {
+  for (const flatpack of pending.get(player) ?? []) items.push(new Item(flatpack, 1));
+}
+
 const nextTo = (a, b) => a.getZ() === b.getZ() && Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) <= 1;
 
 /** The bench's drawn stool: the stool loc of the same piece on a tile next to it. */
@@ -158,7 +164,7 @@ function workAtStool(player, bench) {
   const stool = stoolOf(bench);
   // Ours: a player who walked off while the nails went in, or whose stool someone else sits on, doesn't sit down.
   if (!stool || player.getMovementQueue().hasPendingWork() || !nextTo(player.getLocation(), stool.getLocation())
-    || [...seats.values()].some(other => other.stool === stool)) return;
+    || [...seats.values()].some(other => other.house === bench.house && other.stool.getLocation().equals(stool.getLocation()))) return;
   const poses = STOOLS.get(stool.getId());
   const target = { house: bench.house, stool, from: player.getLocation().clone(), poses, previousAnimation: player.getSkillAnimation() ?? 0 };
   seats.set(player, target);
@@ -172,6 +178,7 @@ function workAtStool(player, bench) {
     if (seats.get(player) !== target) return;
     player.performAnimation(new Animation(poses.work));
     target.empty = new GameObject(poses.empty, stool.getLocation().clone(), stool.getType(), stool.getFace(), null);
+    target.house.standIns.add(target.empty); // for whoever comes in, or a redraw, while they sit
     for (const occupant of target.house.getPlayers()) occupant.getPacketSender().sendObject(target.empty);
   }));
 }
@@ -191,10 +198,16 @@ function processSeat(player, house) {
     || player.getMovementQueue().hasPendingWork() || !isSeatedPose(seat, player.getAnimation()?.getId())) standUp(player);
 }
 
+function isSeated(player) {
+  const seat = seats.get(player);
+  return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.stool.getLocation());
+}
+
 function standUp(player) {
   const seat = seats.get(player);
   if (!seat) return;
   seats.delete(player);
+  seat.house.standIns.delete(seat.empty);
   if (player.getSkillAnimation() === seat.poses.ready) {
     player.setSkillAnimation(seat.previousAnimation);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -272,6 +285,7 @@ function attachWorkbench(api) {
   api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   api.onItemOnObject(installFlatpack, { noted: false });
   api.onPlayerLogout(deliverOnLogout);
+  api.onCustomEvent("persistence:window-items", savedFlatpacks);
 }
 
-Object.assign(module.exports, { attachWorkbench, processSeat, standUp, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });
+Object.assign(module.exports, { attachWorkbench, processSeat, standUp, isSeated, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });

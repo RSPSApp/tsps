@@ -8,7 +8,8 @@
  * with it. Each catch has a 1 in 12 chance of a piece of the current incomplete angler set,
  * up to two sets (content may make the pieces commoner: "minigame:chance" kind "angler-outfit"). A
  * successful trip also rolls the heron at 1/5,000, 1/2,500 with a full meter. Inspecting the net
- * sends the catch to the bank with its Fishing experience (the fish's own trawler XP).
+ * sends the catch to the bank with its Fishing experience (the fish's own trawler XP). An Ultimate Ironman, who has no
+ * bank, takes what fits into the inventory (Wiki, Fishing Trawler: the catch can be picked up too); the rest stays in the net.
  * The catch survives logging out; the next trip throws it back (Lobby.FishingTrawler.js).
  */
 
@@ -90,6 +91,8 @@ function award(player, voyage, random = Math.random) {
     player.sendMessage(Shared.message("tooLittle"));
     return null;
   }
+  // `fishing-trawler:rewarded` { player }: this trip pays the player a share of the catch.
+  Shared.api().emitCustomEvent("fishing-trawler:rewarded", { player });
   // Content may make the angler pieces commoner ("minigame:chance"): `multiplier` times.
   const angler = { player, minigame: "fishing-trawler", kind: "angler-outfit", multiplier: 1 };
   Shared.api().emitCustomEvent("minigame:chance", angler);
@@ -113,7 +116,13 @@ function rollHeron(player, points) {
   api.emitCustomEvent("fishing:success", { player, skill: Shared.core().Skill.FISHING, petChance, itemId: null, source: "fishing-trawler" });
 }
 
-/** Inspect the trawler net on the dock: the catch to the bank, its experience to Fishing. */
+function isUltimate(player) {
+  const query = { player, mode: "none" };
+  Shared.api().emitCustomEvent("ironman:mode", query);
+  return query.mode === "ultimate";
+}
+
+/** Inspect the trawler net on the dock: the catch to the bank (an Ultimate Ironman's inventory), its experience to Fishing. */
 function inspectNet({ player }) {
   const reward = player.getAttribute(Shared.REWARD_ATTRIBUTE);
   if (!reward || !Array.isArray(reward.items) || reward.items.length === 0) {
@@ -130,16 +139,17 @@ function inspectNet({ player }) {
   const left = [];
   const xpFor = (id) => Shared.ids().fish.find((fish) => fish.id === id)?.xp
     ?? (Shared.ids().junk.includes(id) ? Shared.DATA.junkXp : 0);
+  const toInventory = isUltimate(player);
   let totalXp = 0;
   let deliveredXp = 0;
   for (const [id, count] of reward.items) {
-    const bank = player.getBank(Bank.getTabForItem(player, id));
-    const amount = bank.getAddableAmount(new Item(id, count));
+    const to = toInventory ? player.getInventory() : player.getBank(Bank.getTabForItem(player, id));
+    const amount = to.getAddableAmount(new Item(id, count));
     totalXp += count * xpFor(id);
     if (amount > 0) {
-      const before = bank.getAmount(id);
-      bank.add(new Item(id, amount), false);
-      const accepted = Math.max(0, bank.getAmount(id) - before);
+      const before = to.getAmount(id);
+      to.add(new Item(id, amount), false);
+      const accepted = Math.max(0, to.getAmount(id) - before);
       deliveredXp += accepted * xpFor(id);
       if (accepted > 0) {
         Shared.api().emitCustomEvent("items:obtained", {
@@ -159,10 +169,12 @@ function inspectNet({ player }) {
       left.push([id, count]);
     }
   }
+  if (toInventory) player.getInventory().refreshItems();
   const xp = totalXp > 0 ? Math.round((reward.xp * deliveredXp / totalXp) * 10) / 10 : 0;
   Shared.addXp(player, "FISHING", left.length === 0 ? reward.xp : xp);
   player.setAttribute(Shared.REWARD_ATTRIBUTE, left.length === 0 ? null : { items: left, xp: Math.max(0, Math.round((reward.xp - xp) * 10) / 10) });
-  player.sendMessage(Shared.message(left.length === 0 ? "collected" : "bankFull"));
+  if (toInventory) player.sendMessage(Shared.message(left.length === 0 ? "collectedInventory" : "inventoryFull"));
+  else player.sendMessage(Shared.message(left.length === 0 ? "collected" : "bankFull"));
   return true;
 }
 

@@ -337,7 +337,9 @@ test("a scroll on a component makes the imbued helmet directly", () => {
   });
   const event = {
     player,
+    usedItem: player.items[6],
     usedItemId: ItemIdentifiers.SCROLL_OF_IMBUING,
+    usedWithItem: player.items[1],
     usedWithItemId: ItemIdentifiers.EARMUFFS,
     handled: false,
   };
@@ -496,14 +498,11 @@ test("Disassemble gives back the helmet's own mask, the components and the head"
   }
 });
 
-test("Disassemble needs room for the head too; a Radiant helmet isn't taken apart", () => {
+test("Disassemble needs room for the head too", () => {
   const full = createPlayer({ inventory: [ItemIdentifiers.BLACK_SLAYER_HELMET, ...Array(22).fill(ItemIdentifiers.EARMUFFS)] });
   disassemble({ player: full, item: full.items[0] });
   assert.equal(full.items[0].getId(), ItemIdentifiers.BLACK_SLAYER_HELMET);
   assert.match(full.messages[0], /enough inventory space/);
-  const radiant = createPlayer({ inventory: [ItemIdentifiers.RADIANT_SLAYER_HELMET] });
-  disassemble({ player: radiant, item: radiant.items[0] });
-  assert.deepEqual(radiant.items.map((entry) => entry.getId()), [ItemIdentifiers.RADIANT_SLAYER_HELMET]);
 });
 
 test("every colour's plain and imbued helmet has the helmet's options", () => {

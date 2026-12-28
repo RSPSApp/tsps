@@ -52,7 +52,7 @@ const STEP = 'uqNLqh';
 test('a paid ferry to a landing the passenger may not go to keeps the fare and does not sail', (t) => {
   const f = passenger(t);
   refused = 'waterbirth';
-  const event = { player: f.p, stepId: STEP, handled: false };
+  const event = { player: f.p, startedOn: f.p.getLocation().clone(), stepId: STEP, handled: false };
   Routes.transcriptStep(event);
   assert.equal(event.handled, true);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 5000, 'no fare taken');
@@ -62,7 +62,7 @@ test('a paid ferry to a landing the passenger may not go to keeps the fare and d
 
 test('control: an open landing takes the fare and sails', (t) => {
   const f = passenger(t);
-  Routes.transcriptStep({ player: f.p, stepId: STEP, handled: false });
+  Routes.transcriptStep({ player: f.p, startedOn: f.p.getLocation().clone(), stepId: STEP, handled: false });
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 4000);
   assert.equal(Common.travelling(f.p), true);
 });
@@ -75,7 +75,7 @@ test('a teleblocked passenger keeps the teleblock through a refused and a succes
     refused = refuse ? 'waterbirth' : null;
     const timer = f.p.getCombat().getTeleblockTimer();
     timer.start(300);
-    Routes.transcriptStep({ player: f.p, stepId: STEP, handled: false });
+    Routes.transcriptStep({ player: f.p, startedOn: f.p.getLocation().clone(), stepId: STEP, handled: false });
     assert.equal(Common.travelling(f.p), !refuse, refuse ? 'refused' : 'sails');
     assert.equal(timer.finished(), false, `the teleblock still runs (${refuse ? 'refused' : 'sailed'})`);
   }

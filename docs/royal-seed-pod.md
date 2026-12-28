@@ -20,6 +20,16 @@ counted from the click:
 The player stays held from the landing until tick 8 (busy is still 1). Synth 469 plays on the click
 and again on the landing in recording 4042 only; the other recordings have no sound for it.
 
-Ours: only movement is held between the landing and tick 8. Clicks, eating and talking still go
+## The grand seed pod's Squash
+
+The Gnome Restaurant's grand seed pod (9469) uses the same teleport for Squash, without the line at the end: the
+Wiki shows one animation on both pages, and the sequences carry the Gnome Restaurant's own name (`aluft`). Squash uses
+up the pod and lowers Farming by five levels, from up to level 30 Wilderness too (Wiki, Grand seed pod); that Farming
+stops at 0 is ours. Its Launch is not built: Captain Lamdoo flies the player to the top of the Grand Tree, outdoors
+only, for 100 Farming experience (Wiki, Grand seed pod).
+
+## Ours
+
+Only movement is held between the landing and tick 8. Clicks, eating and talking still go
 through (no recording tries one during the hold); an animation started then is cut by the tick 8
 reset.

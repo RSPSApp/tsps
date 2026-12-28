@@ -69,6 +69,15 @@ function makePlayer(username = 'sea-slug-test') {
     getFreeSlots: () => (full ? 0 : 28 - [...items.values()].filter(amount => amount > 0).length),
     isFull: () => full || inventory.getFreeSlots() <= 0,
     full: () => messages.push('Not enough space in your inventory.'),
+    // The count-only fixture uses each item id as its slot.
+    getSlotForItemId: id => inventory.contains(id) ? id : -1,
+    get: id => inventory.contains(id) ? new core.Item(id, 1) : null,
+    setItem(id, item) {
+      inventory.deleteNumber(id);
+      inventory.adds(item.getId(), item.getAmount());
+      return inventory;
+    },
+    refreshItems: noop,
     getItems: () => [],
   };
   const sender = new Proxy({}, { get: (_target, prop) => (...args) => { log.push([String(prop), ...args]); return sender; } });
@@ -90,6 +99,7 @@ function makePlayer(username = 'sea-slug-test') {
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: animation => log.push(['performAnimation', animation.getId?.() ?? animation.id]),
     performGraphic: graphic => log.push(['performGraphic', graphic.getId?.() ?? graphic.id]),
@@ -181,6 +191,7 @@ function harness() {
         const to = FERRY_ROUTES[event.route]?.to;
         if (to) event.player.moveTo(new core.Location(...to));
         event.handled = true;
+        (events['ferries:departed'] ??= []).forEach(handler => handler({ player: event.player, route: event.route }));
       }
       (events[key] ??= []).forEach(handler => handler(event));
     },
@@ -226,6 +237,8 @@ const VAR_SEA_SLUG = 159;
 const PLATFORM_HOLGART = core.NpcIdentifiers.HOLGART_3;
 const MAINLAND_HOLGART = core.NpcIdentifiers.HOLGART_7;
 
+const REWARD_LINE = "Here, take these Oyster pearls as a reward. They're worth quite a bit and can be used to make lethal crossbow bolts.";
+
 function variant(h, player, npcId) {
   return h.variants.at(-1)({ player, npcId });
 }
@@ -238,6 +251,13 @@ function action(h, player, npcId, stepId) {
   const event = { player, npcId, stepId, handled: false };
   h.events['npc-dialogue:action'].forEach(handler => handler(event));
   return event;
+}
+
+/** The player continues past one of the player's or the NPC's lines: what its handlers queued for then runs. */
+function continued(h, player, npcId, text) {
+  const event = { player, npcId, step: { player: text }, text, playing: { page: 'Sea Slug' } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(event));
+  event.after?.();
 }
 
 function wireValue(player) {
@@ -332,14 +352,14 @@ function rubDrySticks(h, player) {
 // Natural registered dispatch to stage 6: no fixture stage writes, no free torch.
 function reachTorchStage(h, player) {
   player.items.set(I.SWAMP_PASTE, 1);
-  h.events['npc-dialogue:hook'].forEach(handler =>
-    handler({ player, npcId: N.CAROLINE, hook: 'quest:sea-slug:start' }));
+  continued(h, player, N.CAROLINE, "Ok, I'll go and see if they're ok.");
   assert.equal(variant(h, player, N.HOLGART), 'talking-to-holgart');
   assert.equal(h.quest.getStage(player), 1);
   action(h, player, N.HOLGART, 'rSdV8b');
   assert.equal(h.quest.getStage(player), 3);
   action(h, player, N.HOLGART, '46f1OE');
   assert.equal(variant(h, player, N.KENNITH), 'at-the-fishing-platform-talking-to-kennith');
+  continued(h, player, N.KENNITH, "That's good advice, you stay here and I'll go try and find your father.");
   assert.equal(h.quest.getStage(player), 4);
   assert.equal(variant(h, player, PLATFORM_HOLGART), 'talking-to-holgart-after-talking-to-kennith');
   action(h, player, PLATFORM_HOLGART, 'zUdSJX');
@@ -362,9 +382,8 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.equal(variant(h, p, N.CAROLINE), 'starting-off');
   assert.equal(variant(h, p, N.HOLGART), null, 'Holgart has no Sea Slug line before stage 1');
 
-  h.events['npc-dialogue:hook'].forEach(handler =>
-    handler({ player: p, npcId: N.CAROLINE, hook: 'quest:sea-slug:start' }));
-  assert.equal(h.quest.getStage(p), 1, 'Caroline start hook');
+  continued(h, p, N.CAROLINE, "Ok, I'll go and see if they're ok.");
+  assert.equal(h.quest.getStage(p), 1, 'the start, once the player agrees to go');
   assert.equal(variant(h, p, N.CAROLINE), 'starting-off-talking-to-caroline-again');
 
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart');
@@ -384,6 +403,8 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.deepEqual(h.trips.at(-1), 'sea-slug-platform', 'Holgart rows to the fishing platform');
 
   assert.equal(variant(h, p, N.KENNITH), 'at-the-fishing-platform-talking-to-kennith');
+  assert.equal(h.quest.getStage(p), 3, 'not while they talk');
+  continued(h, p, N.KENNITH, "That's good advice, you stay here and I'll go try and find your father.");
   assert.equal(h.quest.getStage(p), 4, 'first Kennith talk advances to the Kent search');
 
   assert.equal(variant(h, p, PLATFORM_HOLGART), 'talking-to-holgart-after-talking-to-kennith');
@@ -409,7 +430,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
 
   p.items.set(I.BROKEN_GLASS_2, 1);
   p.items.set(I.DAMP_STICKS, 1);
-  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, handled: false };
+  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, usedWithItemSlot: I.DAMP_STICKS, handled: false };
   h.itemOnItem.forEach(handler => handler(glass));
   assert.equal(glass.handled, true);
   assert.equal(p.items.get(I.BROKEN_GLASS_2), 1, 'the broken glass is kept (capture tick 276)');
@@ -436,6 +457,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 3028), 'slug_torch_lit');
 
   assert.equal(variant(h, p, N.KENNITH), 'rescuing-kennith-talking-to-kennith');
+  continued(h, p, N.KENNITH, "Okay, you wait here and I'll go figure another way to get you out.");
   assert.equal(h.quest.getStage(p), 8, 'Kennith asks for an escape route');
 
   assert.equal(condition(h, p, 'If the player kicks the loose panel near Kennith after talking to Bailey:',
@@ -449,6 +471,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
 
   assert.equal(variant(h, p, N.KENNITH),
     'freeing-kennith-talking-to-kennith-after-making-a-hole-in-the-wall');
+  continued(h, p, N.KENNITH, "Ok, when you have I'll come out.");
   assert.equal(h.quest.getStage(p), 10, 'Kennith is ready for the crane');
 
   p.setLocation(2800, 3300, 0);
@@ -480,7 +503,10 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.equal(h.trips.at(-1), 'sea-slug-witchaven', 'return to Witchaven');
 
   assert.equal(variant(h, p, N.CAROLINE), 'freeing-kennith-talking-to-caroline');
-  action(h, p, N.CAROLINE, 'U0muMo');
+  const pearls = { player: p, npcId: N.CAROLINE, step: { type: 'line', speaker: 'Caroline', text: REWARD_LINE }, text: REWARD_LINE, playing: { page: 'Sea Slug' } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(pearls));
+  assert.equal(h.quest.getStage(p), 11, 'not while the line is up');
+  pearls.after();
   assert.equal(h.quest.getStage(p), 12, 'quest complete');
   assert.equal(h.quest.isComplete(p), true);
   assert.equal(wireValue(p), 12, 'completion is sent on varp 159 at the cache threshold');
@@ -488,6 +514,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.deepEqual(p.xp, [[core.Skill.FISHING, 7175]], '7175 Fishing XP');
 
   action(h, p, N.CAROLINE, 'U0muMo');
+  pearls.after();
   assert.equal(p.items.get(I.OYSTER_PEARLS), 1, 'the reward is granted once');
   assert.equal(p.xp.length, 1, 'the XP reward is granted once');
 });
@@ -781,7 +808,7 @@ test('natural torch route uses the damp sticks at the canonical tile and never c
 
   takeDampSticks(h, p);
   p.items.set(I.BROKEN_GLASS_2, 1);
-  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, handled: false };
+  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, usedWithItemSlot: I.DAMP_STICKS, handled: false };
   h.itemOnItem.forEach(handler => handler(glass));
   assert.equal(p.items.get(I.DRY_STICKS), 1, 'glass turns the player-owned sticks into dry sticks');
 
@@ -858,8 +885,7 @@ test('Holgart swamp tar keeps the canonical unavailable marker and cannot repair
   const p = makePlayer('sea-slug-tar');
   p.items.set(I.SWAMP_TAR, 1);
 
-  h.events['npc-dialogue:hook'].forEach(handler =>
-    handler({ player: p, npcId: N.CAROLINE, hook: 'quest:sea-slug:start' }));
+  continued(h, p, N.CAROLINE, "Ok, I'll go and see if they're ok.");
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart');
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart-talking-to-holgart-again');

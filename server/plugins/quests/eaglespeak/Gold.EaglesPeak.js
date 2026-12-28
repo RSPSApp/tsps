@@ -169,7 +169,11 @@ module.exports = function attachEaglesPeakGold(api, ep) {
   function pullLever(event) {
     const lever = LEVERS.get(event.objectId);
     if (!lever || !inRoom(event.player)) return false;
-    const { player } = event;
+    ep.afterArrival(event.player, () => moveLever(event.player, lever));
+    return true;
+  }
+
+  function moveLever(player, lever) {
     const scene = Scenes.get(player);
     state.set(player, VARBIT.GOLD, puzzle(player) ^ lever.bit);
     player.sendMessage(TEXT.LEVER_MOVED);
@@ -177,7 +181,6 @@ module.exports = function attachEaglesPeakGold(api, ep) {
     for (const name of lever.wings) placeWings(player, scene, name);
     ep.sound(player, SOUND.LEVER);
     for (let i = 0; i < lever.wings.length * 2; i++) ep.sound(player, SOUND.EAGLE_DOOR);
-    return true;
   }
 
   function resetLever(event) {
@@ -219,11 +222,17 @@ module.exports = function attachEaglesPeakGold(api, ep) {
       player.sendMessage(TEXT.FEEDER_NO_EFFECT);
       return true;
     }
+    ep.afterArrival(player, () => fill(player, feeder, event.object));
+    return true;
+  }
+
+  function fill(player, feeder, feederObject) {
+    const scene = Scenes.get(player);
+    if (scene.flying || player.getInventory().getAmount(ITEM.BIRD_SEED) < 1) return;
     player.getInventory().deleteNumber(ITEM.BIRD_SEED, 1);
     ep.animate(player, SEQ.PICK_UP_TABLE);
     ep.sound(player, SOUND.FILL_FEEDER);
     scene.flying = true;
-    const feederObject = event.object;
     Scenes.later(scene, 1, () => { if (feederObject) player.getPacketSender().sendObjectAnimation(feederObject, new api.core.Animation(SEQ.FEEDER_FULL)); });
     Scenes.later(scene, 2, () => {
       const camera = CAMERAS[feeder.camera];
@@ -234,7 +243,6 @@ module.exports = function attachEaglesPeakGold(api, ep) {
         scene.flying = false;
       });
     });
-    return true;
   }
 
   /** Calls the feeder's birds in order; returns the ticks until the last lands. */

@@ -224,7 +224,13 @@ function escrow(session) {
   return true;
 }
 
-/** Coins go to the inventory as far as they fit (stack included); overflow is dropped under the player. */
+/** "persistence:window-items": a save made before the match is settled has the player's own bet, as a refund would. */
+function savedBet({ player, items }) {
+  const amount = sessionFor?.(player)?.escrow?.get(player);
+  if (amount > 0) items.push(new core.Item(core.ItemIdentifiers.COINS, amount));
+}
+
+/** Coins go to the inventory as far as they fit (stack included); the rest under the player, or kept for the next login as they leave. */
 function payCoins(player, amount) {
   const total = Math.max(0, Math.trunc(Number(amount) || 0));
   if (!player || total <= 0) return 0;
@@ -241,7 +247,8 @@ function payCoins(player, amount) {
     }
   }
   const rest = total - fits;
-  if (rest > 0) {
+  if (rest > 0 && player.isLeavingWorld?.()) player.keepForNextLogin([new core.Item(coins, rest)]);
+  else if (rest > 0) {
     const at = player.getLocation?.();
     if (at) core.ItemOnGroundManager.registerLocation(player, new core.Item(coins, rest), at.clone());
   }
@@ -256,6 +263,14 @@ function refundStake(session, player) {
   // isRegistered(); the logout save runs after these hooks.
   if (player) payCoins(player, amount);
   return amount;
+}
+
+/** As a trade: when one of the players can't be saved, no bet changes hands and the match is a draw. */
+function canSettle(session) {
+  if (!session.escrowed) return true;
+  const check = { players: session.players, allowed: true };
+  api?.emitCustomEvent?.("persistence:can-save", check);
+  return check.allowed;
 }
 
 /**
@@ -282,7 +297,10 @@ function settle(session, result) {
     for (const player of session.players) payouts.set(player, refundStake(session, player));
   }
   session.settlement = { winner: result?.winner ?? null, draw: result?.draw === true, payouts };
-  for (const player of session.players) persist(player);
+  // Without a winner each has only their own bet back.
+  if (payouts.get(session.players[result?.winner]) > 0 && !result.draw) {
+    api?.emitCustomEvent?.("persistence:save", { players: session.players, reason: "rat-pits-settlement" });
+  } else for (const player of session.players) persist(player);
   return session.settlement;
 }
 
@@ -309,6 +327,7 @@ function attach(pluginApi, hooks = {}) {
   startFight = hooks.startFight;
   api.onInterfaceActionClick(handleClick);
   api.onCustomEvent("interface:closed", interfaceClosed);
+  api.onCustomEvent("persistence:window-items", savedBet);
 }
 
 module.exports = {
@@ -325,6 +344,7 @@ module.exports = {
   interfaceClosed,
   handleClick,
   escrow,
+  canSettle,
   settle,
   refundAll,
   refundStake,

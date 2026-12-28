@@ -148,6 +148,7 @@ function hitChance(attack, defence) {
 /** One attack at the target: the style's animation, projectile and a hit 3 to the max, landing as the projectile does. */
 function attack(player, minion, target) {
   const look = DATA.styles[minion.style];
+  const attackStyle = core.CombatType[minion.style.toUpperCase()];
   const npc = minion.npc;
   npc.performAnimation(new core.Animation(seq(look.attack)));
   if (look.projectile) {
@@ -158,9 +159,11 @@ function attack(player, minion, target) {
   const accurate = Math.random() < hitChance(DATA.attackRoll, defenceRoll(target, minion.style));
   const max = maxHit(player);
   const damage = accurate ? DATA.minHit + Math.floor(Math.random() * (max - DATA.minHit + 1)) : 0;
+  const sameFight = target.getCombat().sameFight();
   const land = () => {
-    if (!target.isRegistered?.() || target.getHitpoints() <= 0) return;
+    if (!sameFight() || target.getHitpoints() <= 0) return;
     const hit = new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).setSource(player)
+      .setAttackStyle(attackStyle)
       .onApplied((dealt) => target.getCombat().addDamage(player, dealt));
     target.getCombat().getHitQueue().addPendingDamage([hit]);
     // A hit is an attack on it: refresh its combat stopwatch as an ordinary hit would.
@@ -307,6 +310,8 @@ function summon(player) {
   const here = player.getLocation();
   const npc = api.spawnNpc({ id: styleNpc("melee"), x: here.getX(), y: here.getY(), z: here.getZ(), owner: player, wanderRadius: 0 });
   if (!npc) return;
+  // Summoned inside an instance (the Gauntlet, Vorkath), it is in the owner's instance.
+  player.getPrivateArea()?.add(npc);
   npc.setPet(true);
   // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
   npc.setFlag?.("movement:walk-through-entities");
@@ -401,7 +406,16 @@ function feed(event) {
   const whistleId = core.ItemIdentifiers.MINION_WHISTLE;
   const other = event.usedItemId === whistleId ? event.usedWithItemId : event.usedWithItemId === whistleId ? event.usedItemId : -1;
   const slot = event.usedItemId === whistleId ? event.usedWithItemSlot : event.usedItemSlot;
-  if (other < 0 || !zamorakIds.has(other) || !active(event.player)) return;
+  if (other < 0 || !active(event.player)) return;
+  if (DATA.echoItems.includes(core.CacheDefinitions.getItem(other)?.name)) {
+    // Wiki (Minion, Notes): offering an echo item makes the minion say so.
+    event.handled = true;
+    const npc = minions.get(event.player)?.npc;
+    if (npc?.forceChat) npc.forceChat(DATA.echoRefusal);
+    else event.player.sendMessage(DATA.echoRefusal);
+    return;
+  }
+  if (!zamorakIds.has(other)) return;
   event.handled = true;
   const player = event.player;
   const items = given(player);
@@ -415,6 +429,11 @@ function login({ player }) {
   if (Common.leagueOf(player) === null) return;
   sendActive(player, false);
   sendRules(player);
+}
+
+/** Wiki: the whistle may be taken into the Gauntlet. */
+function gauntletKit({ player, carried }) {
+  if (active(player)) Common.keepInGauntlet(player, carried, (item) => core.ItemDefinition.forId(item.id)?.getName?.() === DATA.whistle);
 }
 
 function logout({ player }) {
@@ -437,6 +456,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("ground-items:reward", noteTaken);
   api.onCustomEvent("league:login", login);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("gauntlet:starting-kit", gauntletKit);
 };
 
 Object.assign(module.exports, {

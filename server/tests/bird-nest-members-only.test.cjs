@@ -32,7 +32,7 @@ function chopper(t, members) {
   t.mock.method(core.WorldDefinition, 'isMembersWorld', () => members);
   t.mock.method(Math, 'random', () => 0);
   const dropped = [];
-  t.mock.method(core.ItemOnGroundManager, 'registers', (_player, item) => { dropped.push(item.getId()); });
+  t.mock.method(core.ItemOnGroundManager, 'registerLocation', (_player, item) => { dropped.push(item.getId()); });
   return { p, dropped };
 }
 test('a free world never drops a bird nest', (t) => {

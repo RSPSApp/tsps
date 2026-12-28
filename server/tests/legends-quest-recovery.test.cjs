@@ -244,6 +244,7 @@ test("the magic gate: a logout before the spell is cast stays outside and pays n
 });
 
 test("planting cut short: the seed in the hand leaves bare soil, the sown one grows on", async (t) => {
+  random(t, 0); // planted well
   let soil = null;
   for (let x = 2760; x < 2960 && !soil; x++) for (let y = 2880; y < 2945; y++) {
     if (core.MapObjects.getObjectsAt(new core.Location(x, y, 0), null).some((o) => o.getId() === LOC.FERTILE_SOIL)) soil = [x, y];

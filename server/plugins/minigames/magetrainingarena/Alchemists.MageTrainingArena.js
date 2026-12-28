@@ -19,6 +19,7 @@
  *   word and the reward is paid; logging out keeps them all (since 8 May 2024); teleports out are
  *   refused (Wiki).
  */
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
 
 /** The trip's coins paid in, kept over a logout: its reward is counted on them once, paid on leaving. */
@@ -185,12 +186,13 @@ function isUltimateIronman(player) {
  * Pays in every arena coin carried; returns the points earned. The message box (rsprox 1757
  * t17820, t18048) gives the points and XP gained and the reward so far; leaving pays in silently.
  */
-function depositCoins(player, random = Math.random, box = true) {
+function depositCoins(player, random = Math.random, box = true, inWindow = 0) {
   const { alchemists } = Common.data;
   const { items } = Common.ids;
-  const coins = player.getInventory().getAmount(items.arenaCoins);
+  const coins = player.getInventory().getAmount(items.arenaCoins) + inWindow;
   if (coins <= 0) return 0;
-  player.getInventory().deleteNumber(items.arenaCoins, coins);
+  const carried = player.getInventory().getAmount(items.arenaCoins);
+  if (carried > 0) player.getInventory().deleteNumber(items.arenaCoins, carried);
   const whole = Math.floor(coins / alchemists.coinsPerPoint);
   const rest = coins % alchemists.coinsPerPoint;
   const points = whole + (random() < rest / alchemists.coinsPerPoint ? 1 : 0);
@@ -290,6 +292,7 @@ function carriesCoins(player) {
 /** The Alchemists Teleport: Magic 21 (boostable), and no coins, coin pouches or clues (Wiki). */
 function enter({ player, objectId }) {
   if (objectId !== Common.ids.locs.alchemistsPortal) return false;
+  if (Entering.refused(player)) return true;
   const { level, arrive } = Common.data.alchemists;
   if (player.getSkillManager().getCurrentLevel(Common.core.Skill.MAGIC) < level) {
     player.sendMessage(Common.message("level", { level, room: "Alchemists' Playground" }));
@@ -339,8 +342,21 @@ function defineArea() {
       const player = mobile.getAsPlayer();
       Common.closeOverlay(player);
       if (logout) return;
-      depositCoins(player, Math.random, false);
+      // The room's items and coins in Guide prices are counted with the rest: the coins are paid in, the items go.
+      let windowCoins = 0;
+      const ids = [...itemKeys().map((key) => Common.ids.items[key]), Common.ids.items.arenaCoins];
+      Common.api.emitCustomEvent("price-checker:remove-temporary-items", {
+        player, keepOpen: true,
+        discard: (id, item) => {
+          if (!ids.includes(id)) return false;
+          if (id === Common.ids.items.arenaCoins) windowCoins += item.getAmount();
+          return true;
+        },
+      });
+      depositCoins(player, Math.random, false, windowCoins);
       removeRoomItems(player);
+      // Already outside: what does not fit lands where they stand.
+      Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: player.getLocation().clone() });
       payReward(player);
     }
   };

@@ -4,6 +4,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { died } = require("../../world/Landing");
 
 const KILLS_ATTRIBUTE = "mad-angel:kills";
 const BEST_TICKS_ATTRIBUTE = "mad-angel:best-ticks";
@@ -60,19 +61,26 @@ function minimap(player, off) {
 /**
  * The captured fade between the cathedral and its instance: out (the minimap goes a tick later),
  * the move `moveTicks` later, back in `inTicks` after the fade-out, the overlay closed
- * `closeTicks` after it. `move` places the player; `arrive` runs as the fade comes back.
+ * `closeTicks` after it. `move` places the player; `arrive` runs as the fade comes back. One who died on
+ * the way stays where they fell, and `stay` runs instead of both.
  */
-function travel(player, { moveTicks, inTicks, closeTicks }, move, arrive) {
+function travel(player, { moveTicks, inTicks, closeTicks }, move, arrive, stay) {
+  let landed = true;
   const sender = player.getPacketSender();
   sender.sendVarbit(BUSY_VARBIT, 1);
   fade(player, true);
   later(1, () => player.isRegistered() && minimap(player, true));
-  later(moveTicks, () => player.isRegistered() && move());
+  later(moveTicks, () => {
+    if (!player.isRegistered()) return;
+    landed = !died(player);
+    if (landed) move();
+    else stay?.();
+  });
   later(inTicks, () => {
     if (!player.isRegistered()) return;
     minimap(player, false);
     fade(player, false);
-    arrive?.();
+    if (landed) arrive?.();
   });
   later(closeTicks, () => {
     if (!player.isRegistered()) return;

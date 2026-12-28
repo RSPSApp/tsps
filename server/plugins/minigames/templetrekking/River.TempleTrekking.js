@@ -4,6 +4,7 @@
  * vine; thrown over the big tree's branch it swings player and follower across to the success
  * path. A backpack by the river holds a knife for anyone without one. Worth 500 points.
  */
+const { landing } = require("../../world/Landing");
 const Common = require("./Common.TempleTrekking");
 const Trek = require("./Trek.TempleTrekking");
 
@@ -136,8 +137,8 @@ function swing(event) {
   player.getPacketSender().sendSound(SWING_SOUND, 1, 15);
   const branch = event.object;
   if (branch) player.getPacketSender().sendObjectAnimation(branch, new Animation(SWING_LOC_ANIMATION));
-  TaskManager.submit(new ForceMovementTask(player, 2,
-    new ForceMovement(from.clone(), new Location(to.getX() - from.getX(), to.getY() - from.getY()), 30, 55, 0, -1)));
+  TaskManager.submit(landing(new ForceMovementTask(player, 2,
+    new ForceMovement(from.clone(), new Location(to.getX() - from.getX(), to.getY() - from.getY()), 30, 55, 0, -1)), player));
   room.complete = true;
   trek.schedule(2, () => {
     Common.chat(player, [["npc", trek.follower.id, "That's amazing! I'll have to do the same."]]);

@@ -269,6 +269,7 @@
     "stairsBlocked": "The stairs appear to be blocked off.",
     "tokenUsed": "You feel the Hallowed token grant you an extra minute.",
     "stunned": "You are stunned!",
+    "noSpace": "You don't have enough inventory space.",
     "strangerWait": "Wait! You shouldn't go down there before you know what you're getting into. Talk to me first.",
     "strangerTalk": "The treasure of the Hallowed Sepulchre awaits those brave enough to brave its traps. Take these crystal shards; they will bring you back here should you need to leave."
   },

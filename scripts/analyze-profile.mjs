@@ -44,15 +44,31 @@ function interfaceRedraws(frames, reasonNames) {
     if (Object.keys(reasons).length) console.log("Reasons for full redraws (frames)", reasons);
 }
 
+/** The visit before the frames: did maps, textures and memory keep growing while exploring? */
+function sessionGrowth(samples) {
+    if (samples.length < 2) return;
+    const first = samples[0], last = samples.at(-1);
+    console.log(`Session timeline (${samples.length} samples over ${round((last.at - first.at) / 60)} min)`);
+    console.table(["loadedMaps", "textures", "geometryBytes", "heapMB", "npcs", "players"].flatMap(key => {
+        const values = samples.map(s => s[key]).filter(v => v !== undefined);
+        if (!values.length) return [];
+        const start = values[0], end = values.at(-1), peak = Math.max(...values);
+        return [{ key, start: round(start), end: round(end), peak: round(peak), change: round(end - start) }];
+    }));
+}
+
 function analyze(path) {
     const bytes = readFileSync(path);
     const { traceEvents, tsps } = JSON.parse((bytes[0] === 31 && bytes[1] === 139 ? gunzipSync(bytes) : bytes).toString());
     if (tsps?.version !== 1) throw Error("Expected a TSPS frame recording");
     const frames = [];
     const totals = new Map();
+    const session = [];
     for (const event of traceEvents) {
         const ms = event.dur / 1000;
-        if (event.name === "Frame") {
+        if (event.ph === "C") {
+            if (event.name === "Session") session.push({ at: event.ts / 1e6, ...event.args });
+        } else if (event.name === "Frame") {
             frames.push({ ...event.args, at: event.ts / 1e6, js: ms, phases: {} });
         } else {
             frames.at(-1).phases[event.name] = ms;
@@ -77,6 +93,7 @@ function analyze(path) {
     const stages = highest([...totals], 10);
     console.log("Mean stage time per frame (ms)", Object.fromEntries(stages.map(([k,v]) => [k, round(v / frames.length)])));
     interfaceRedraws(frames, tsps.uiFullReasons ?? []);
+    sessionGrowth(session);
     const correlations = [];
     for (const key of ["js", "tickMs", "mapsApplied", "pendingMaps", "visibleMaps", "players", "npcs",
         "uploadBytes", "minimapMs", "uiPixels", ...details, "triangles", "batches", ...totals.keys()]) {

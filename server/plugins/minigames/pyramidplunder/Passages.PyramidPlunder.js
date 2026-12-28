@@ -21,6 +21,7 @@
  * Wiki: https://oldschool.runescape.wiki/w/Speartrap, https://oldschool.runescape.wiki/w/Tomb_Door
  */
 
+const { landing } = require("../../world/Landing");
 const Common = require("./Common.PyramidPlunder");
 
 const TRAP_XP = 10;
@@ -89,7 +90,7 @@ function passTrap(event, random = Math.random) {
   }
   Common.later(DISARM.resultAt, () => {
     if (!still()) return;
-    if (!Common.roll(Common.chanceOf("speartrap", Common.thievingLevel(player), run.room), random)) {
+    if (!Common.thievingRoll(player, Common.chanceOf("speartrap", Common.thievingLevel(player), run.room), random)) {
       Common.spam(player, Common.MESSAGES.trapFail);
       Common.hit(player, Common.rollHit(random));
       return;
@@ -122,8 +123,8 @@ function walkAcross(player, run) {
   const steps = Math.max(Math.abs(dx), Math.abs(dy));
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
   player.getMovementQueue().reset?.();
-  TaskManager.submit(new ForceMovementTask(player, Math.max(1, steps),
-    new ForceMovement(new Location(at.getX(), at.getY(), at.getZ()), new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk)));
+  TaskManager.submit(landing(new ForceMovementTask(player, Math.max(1, steps),
+    new ForceMovement(new Location(at.getX(), at.getY(), at.getZ()), new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk)), player));
 }
 
 // --- Tomb doors
@@ -173,7 +174,7 @@ function pickLock(event, random = Math.random) {
   Common.sound(player, Common.ids().sound.door);
   Common.spam(player, lockpick ? Common.MESSAGES.lockpick : Common.MESSAGES.noLockpick);
   const chance = Common.chanceOf(lockpick ? "doorLockpick" : "door", Common.thievingLevel(player), run.room);
-  if (!Common.roll(chance, random)) {
+  if (!Common.thievingRoll(player, chance, random)) {
     Common.spam(player, Common.MESSAGES.doorFail);
     return true;
   }

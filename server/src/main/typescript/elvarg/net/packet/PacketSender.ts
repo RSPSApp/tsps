@@ -26,6 +26,7 @@ import {
   encodeNpcSpotAnimationSpecific,
   encodeNpcHeadIconSpecific,
   encodeChatMessage,
+  privateMessageFrom,
   type ChatStyle,
   encodeCollectionLogSnapshot,
   encodeContentData,
@@ -65,6 +66,7 @@ import {
   encodeResetInteractionMode,
   encodeHideNpcOps,
   encodeHideObjOps,
+  encodePluginMessage,
   encodeChatFilterSettings,
   encodeRunEnergy,
   encodeSkillsDelta,
@@ -213,10 +215,12 @@ export class PacketSender {
     return this;
   }
   private groundItemSerial = 0;
+  private hintArrowGeneration = 0;
   private readonly varps = new Map<number, number>();
   /** The spell unlock states go out with the session's first spellbook mount only. */
   private spellUnlocksSent = false;
   private subInterfaceTargets = new Map<number, SubInterfaceMount>();
+  private readonly closedSubInterfaceTargets = new Set<number>();
   private interruptibleInterfaceOpens = 0;
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
@@ -263,10 +267,11 @@ export class PacketSender {
     delay: number,
     volume: number
   ): this {
-    if (this.player.getSession().sendClientPacket(encodeSound(soundId, {
+    this.player.getSession().sendClientPacket(encodeSound(soundId, {
       loops: Math.max(1, loopType),
       delay,
-    }))) return this;
+    }));
+    return this;
   }
 
   sendSound(soundId: number, volume: number, delay: number): this {
@@ -275,9 +280,10 @@ export class PacketSender {
     return this.sendSoundEffect(soundId, 1, delay, volume);
   }
 
+  /** A song or silence (147). Without `fades`, the session picks them from the song before it. */
   sendSong(id: number, fades?: SongFades): this {
     const session = this.player.getSession();
-    if (session.sendClientPacket(encodePlaySong(id, fades))) {
+    if (session.sendClientPacket(encodePlaySong(id, fades ?? session.songFades?.(id)))) {
       session.noteSongSent?.(id);
       const { PluginManager } = require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager");
       PluginManager.emitCustomEvent("audio:play-song", { player: this.player, trackId: id });
@@ -286,14 +292,20 @@ export class PacketSender {
   }
 
   /**
-   * A jingle. Live sends the current track with zero fades on the same tick first (every one of the
-   * 1,584 jingles in rsprox revs 236-239), and the client resumes that track when the jingle ends.
+   * A jingle. Live sends silence (147) with zero fades on the same tick first, and the song again later
+   * (rsprox 235/04294 ticks 17595 and 17602). By default ours differs: the session's current track with
+   * zero fades goes first, and the client resumes it when the jingle ends.
+   * `silenceFirst` is live's order for a player on area music: silence, the jingle, and the area's track
+   * again with this tick's flush. In the other music modes nothing would restart the track, so the
+   * default is kept.
    * `delay` is the old 24-bit length field, which the client no longer reads.
    */
-  sendJingle(id: number, delay = 0): this {
+  sendJingle(id: number, delay = 0, { silenceFirst = false }: { silenceFirst?: boolean } = {}): this {
     const session = this.player.getSession();
-    const track = session.getCurrentMusicTrack?.() ?? -1;
-    if (track >= 0) session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES));
+    if (!silenceFirst || !session.silenceForJingle?.()) {
+      const track = session.getCurrentMusicTrack?.() ?? -1;
+      if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
+    }
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;
   }
@@ -320,17 +332,11 @@ export class PacketSender {
     return this;
   }
 
-  sendURL(url: string): this {
-    const out = new PacketBuilder(251, PacketType.VARIABLE);
-    out.putString(url);
-    this.player.getSession().write(out);
-    return this;
-  }
-
   sendSpecialMessage(name: string, type: number, message: string): this {
-    if (this.player.getSession().sendClientPacket(encodeChatMessage(
+    this.player.getSession().sendClientPacket(encodeChatMessage(
       type === 16 ? "clan" : "channel", message, name
-    ))) return this;
+    ));
+    return this;
   }
 
   /** Re-sends the login's setup for one side tab after it is mounted again (encodeGameframeTabSetup). */
@@ -371,6 +377,11 @@ export class PacketSender {
     return this;
   }
 
+  /** The client set this varp itself: remembered like a sent one, but nothing goes back to the client. */
+  noteClientVarp(id: number, value: number): void {
+    this.varps.set(id, value | 0);
+  }
+
   sendToggle(id: number, state: number): this {
     return this.sendConfig(id, state);
   }
@@ -385,7 +396,8 @@ export class PacketSender {
   }
 
   public sendRunEnergy(): this {
-    if (this.sendRunEnergyPacket()) return this;
+    this.sendRunEnergyPacket();
+    return this;
   }
 
   /** The run orb packet: exact units, the carried weight and any stamina effect left. */
@@ -415,7 +427,8 @@ export class PacketSender {
   }
 
   sendRunStatus(): this {
-    if (this.sendRunEnergyPacket()) return this;
+    this.sendRunEnergyPacket();
+    return this;
   }
 
   sendInterface(id: number): this {
@@ -677,10 +690,7 @@ export class PacketSender {
     out.puts(top ? 1 : 0, ValueType.A);
     out.putString(option);
     this.player.getSession().write(out);
-    // const interactingOption: PlayerInteractingOption = PlayerInteractingOption.forName(option);
-    if (option != null)
-      // this.player.setPlayerInteractingOption(interactingOption);
-      return this;
+    return this;
   }
 
   /** Explicit ownership prevents browser cache scripts rewriting the widget; false releases it. */
@@ -712,6 +722,17 @@ export class PacketSender {
     return this;
   }
 
+  /** A delayed reset can tell whether another hint has taken its place. */
+  public getHintArrowGeneration(): number {
+    return this.hintArrowGeneration;
+  }
+
+  private sendHintArrow(packet: Buffer): this {
+    this.hintArrowGeneration++;
+    this.player.getSession().sendClientPacket(packet);
+    return this;
+  }
+
   /**
    * Points the native hint arrow at a tile. The arrow follows the player's
    * plane; `height` lifts it above the tile (in tiles) for targets on tall
@@ -732,13 +753,10 @@ export class PacketSender {
     ) {
       return this;
     }
-    this.player
-      .getSession()
-      .sendClientPacket(encodeHintArrow(
-        2, position.getX(), position.getY(), height,
-        (((tilePosition >= 2 && tilePosition <= 6 ? tilePosition : 2) & 0x07) << 2) | (plane & 0x03),
-      ));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(
+      2, position.getX(), position.getY(), height,
+      (((tilePosition >= 2 && tilePosition <= 6 ? tilePosition : 2) & 0x07) << 2) | (plane & 0x03),
+    ));
   }
 
   /** Points the native hint arrow at an NPC; the marker follows the actor. */
@@ -746,8 +764,7 @@ export class PacketSender {
     if (!mobile || typeof mobile.getIndex !== "function") {
       return this;
     }
-    this.player.getSession().sendClientPacket(encodeHintArrow(1, mobile.getIndex(), 0, 0));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(1, mobile.getIndex(), 0, 0));
   }
 
   /** An overhead arrow over a player (Type 3); the client renders it as a head icon. */
@@ -755,20 +772,17 @@ export class PacketSender {
     if (!player || typeof player.getIndex !== "function") {
       return this;
     }
-    this.player.getSession().sendClientPacket(encodeHintArrow(3, player.getIndex(), 0, 0));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(3, player.getIndex(), 0, 0));
   }
 
   /** An arrow over a world entity (a boat) by its index, `height` as a tile hint's (type 4, ours). */
   public sendWorldEntityHint(entityIndex: number, height = 0): this {
-    this.player.getSession().sendClientPacket(encodeHintArrow(4, entityIndex, 0, height));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(4, entityIndex, 0, height));
   }
 
   /** Clears any active hint arrow. */
   public clearHintArrow(): this {
-    this.player.getSession().sendClientPacket(encodeHintArrow(0, 0, 0, 0));
-    return this;
+    return this.sendHintArrow(encodeHintArrow(0, 0, 0, 0));
   }
 
   public sendEntityHintRemoval(_playerHintRemoval = false): this {
@@ -854,7 +868,7 @@ export class PacketSender {
   sendPrivateMessage(target: any, message: Uint8Array, size: number): this {
     const text = Misc.ucFirst(Misc.textUnpack(Array.from(message), size).toLowerCase());
     this.player.getSession().sendClientPacket(encodeChatMessage(
-      "private_in", text, target?.getDisplayName?.() ?? "", "", target?.getIndex?.() ?? 0
+      "private_in", text, privateMessageFrom(target), "", target?.getIndex?.() ?? 0
     ));
     return this;
   }
@@ -1020,6 +1034,11 @@ export class PacketSender {
   /** This open chatbox component was sent with its continue turned off (a held box, "" for its text). */
   public isChatboxPauseOff(uid: number): boolean {
     return uid >>> 16 === this.chatboxGroupId && this.chatboxPauseOff.has(uid);
+  }
+
+  /** A scene is holding its chatbox open: a component of it was sent with its continue turned off. */
+  public isChatboxHeld(): boolean {
+    return this.chatboxGroupId >= 0 && this.chatboxPauseOff.size > 0;
   }
 
   public hasInterruptibleInterface(): boolean {
@@ -1254,6 +1273,23 @@ export class PacketSender {
     return this;
   }
 
+  /**
+   * Ours: tells the browser client where a teleport that has started will land, so that it can build
+   * the map there while the animation plays. It changes nothing in the game. A plugin message, so
+   * the official client's gateway and older browser clients ignore it. The replaced map regions
+   * there go out first, instead of on arrival: the map is built from them.
+   */
+  sendTeleportDestination(destination: Location): this {
+    const session = this.player.getSession();
+    // Test doubles of the session have only the methods their test looks at.
+    if (!session.hasNetworkClient?.()) return this;
+    session.announceMapRegions(destination.getX(), destination.getY());
+    session.sendClientPacket(encodePluginMessage("teleport:destination", {
+      x: destination.getX(), y: destination.getY(), level: destination.getZ(),
+    }));
+    return this;
+  }
+
   /** Hides every NPC's menu actions (not Examine) across the client until set false again. */
   sendHideNpcOps(hidden: boolean): this {
     this.player.getSession().sendClientPacket(encodeHideNpcOps(hidden));
@@ -1297,12 +1333,12 @@ export class PacketSender {
     return this;
   }
 
-  /** Plays a graphic on a world tile for everyone in this player's instance who can see it. */
-  sendGlobalGraphic(graphic: Graphic, location: Location): this {
+  /** Plays a graphic on a world tile for everyone in this player's instance within `distance` tiles of it. */
+  sendGlobalGraphic(graphic: Graphic, location: Location, distance = 15): this {
     if (!graphic || !location) return this;
     const area = this.player.getPrivateArea();
     World.forEachNetworkPlayer((viewer) => {
-      if (viewer.getPrivateArea() !== area || !location.isViewableFrom(viewer.getLocation())) return;
+      if (viewer.getPrivateArea() !== area || !location.isViewableFromWithin(viewer.getLocation(), distance)) return;
       viewer.getPacketSender().sendGraphic(graphic, location);
     });
     return this;
@@ -1343,7 +1379,7 @@ export class PacketSender {
       const tiles = typeof start.getDistance === "function" ? start.getDistance(end) : 0;
       endCycleOffset = delay + 5 + Math.max(0, tiles | 0) * 5;
     }
-    if (this.player.getSession().sendClientPacket(encodeProjectiles([{
+    this.player.getSession().sendClientPacket(encodeProjectiles([{
       projectileId,
       source: { x: start.getX(), y: start.getY(), level: start.getZ?.() ?? 0 },
       target: { x: end.getX(), y: end.getY(), level: end.getZ?.() ?? start.getZ?.() ?? 0 },
@@ -1355,7 +1391,8 @@ export class PacketSender {
       endCycleOffset,
       targetActor: PacketSender.projectileActor(targetIndex),
       sourceActor: PacketSender.projectileActor(sourceIndex),
-    }]))) return this;
+    }]));
+    return this;
   }
 
   /** A resolved lock-on index (players negative, NPCs positive, 0 none) as the packet's actor. */
@@ -1385,7 +1422,7 @@ export class PacketSender {
     return 0;
   }
 
-  sendObject(object: any): this {
+  sendObject(object: any, ops?: Record<number, string> | null, opFlags?: number): this {
     if (
       !object ||
       typeof object.getLocation !== "function" ||
@@ -1399,7 +1436,7 @@ export class PacketSender {
     const location = object.getLocation();
     this.player.getSession().sendClientPacket(encodeLocAddChange(
       object.getId(), location.getX(), location.getY(), location.getZ(), object.getType(), object.getFace(),
-      object.getOpFlags?.()
+      opFlags ?? object.getOpFlags?.(), ops ?? object.getOps?.()
     ));
     return this;
   }
@@ -1500,27 +1537,30 @@ export class PacketSender {
     if (!item || typeof item.getPosition !== "function" || typeof item.getItem !== "function") {
       return this;
     }
-    if (this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
+    this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
       ++this.groundItemSerial, [this.groundItemView(item)], []
-    ))) return this;
+    ));
+    return this;
   }
 
   deleteGroundItem(item: any): this {
     if (!item || typeof item.getPosition !== "function" || typeof item.getItem !== "function") {
       return this;
     }
-    if (this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
+    this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
       ++this.groundItemSerial, [], [item.getId()]
-    ))) return this;
+    ));
+    return this;
   }
 
   createGroundItem(item: any): this {
     if (!item || typeof item.getPosition !== "function" || typeof item.getItem !== "function") {
       return this;
     }
-    if (this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
+    this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
       ++this.groundItemSerial, [this.groundItemView(item)], []
-    ))) return this;
+    ));
+    return this;
   }
 
   sendGroundItems(items: any[]): this {
@@ -1561,9 +1601,10 @@ export class PacketSender {
       return this;
     }
 
-    if (this.player.getSession().sendClientPacket(encodeSkillsDelta(
+    this.player.getSession().sendClientPacket(encodeSkillsDelta(
       [this.skillView(skill)], skillManager.getTotalLevel(), skillManager.getCombatLevel()
-    ))) return this;
+    ));
+    return this;
   }
 
   sendInventorySlot(slot: number, itemId: number, quantity: number): this {
@@ -1664,7 +1705,21 @@ export class PacketSender {
     }
     const mount: SubInterfaceMount = Object.freeze({ targetUid, groupId, type });
     this.subInterfaceTargets.set(groupId, mount);
+    this.closedSubInterfaceTargets.delete(targetUid);
     return mount;
+  }
+
+  /**
+   * Whether `targetUid` was closed and nothing tracked has been mounted there since. The login gameframe's
+   * mounts are not tracked, so for a side tab this, not getSubInterfaceAt, says it is gone.
+   */
+  isSubInterfaceClosed(targetUid: number): boolean {
+    return this.closedSubInterfaceTargets.has(targetUid);
+  }
+
+  /** The gameframe was sent again, with every side tab mounted: nothing closed before it still is. */
+  forgetClosedSubInterfaces(): void {
+    this.closedSubInterfaceTargets.clear();
   }
 
   getSubInterfaceAt(targetUid: number): SubInterfaceMount | undefined {
@@ -1780,6 +1835,7 @@ export class PacketSender {
 
   closeSubInterface(targetUid: number): this {
     if (targetUid === CHATBOX_MODAL_TARGET_UID) this.setChatboxUnclamped(false);
+    this.closedSubInterfaceTargets.add(targetUid);
     for (const [groupId, entry] of this.subInterfaceTargets) {
       if (entry.targetUid === targetUid) {
         this.subInterfaceTargets.delete(groupId);

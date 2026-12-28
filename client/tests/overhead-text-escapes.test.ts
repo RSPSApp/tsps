@@ -29,6 +29,9 @@ for (const [name, parse] of renderers) {
     // A typed <img=1> is text, not a crown.
     assert.deepEqual(texts(parse(escaped)), ["I ", "<", "3 you ", "<", "img=1", ">", " -", ">", " ok"], name);
 
+    // A typed @ shows as typed too.
+    assert.deepEqual(texts(parse(escapeBracketsOsrs("@red@ hi"))), ["@", "red", "@", " hi"], name);
+
     // Real tags still do what they did: colours are dropped and an image tag is an icon.
     assert.deepEqual(texts(parse("<col=ff0000>a<lt>b</col><img=2>c<gt>")), ["a", "<", "b", "icon 2", "c", ">"], name);
 

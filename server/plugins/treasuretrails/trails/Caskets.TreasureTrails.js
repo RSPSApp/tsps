@@ -1,6 +1,7 @@
 "use strict";
 
 const RewardScreen = require("../CasketRewardScreen.plugin");
+const awardClue = require("../Award.ClueCapacity");
 
 // Opens easy-to-master reward caskets from the exporter's clue-caskets.json tables.
 const Rolls = require("../Rolls.RewardCaskets");
@@ -80,12 +81,8 @@ function clueRewards(player, drops) {
   return drops.flatMap(drop => {
     const tier = /^Clue scroll \((\w+)\)$/.exec(core.ItemDefinition.forId(drop.itemId)?.getName?.() ?? "")?.[1];
     if (!tier) return [drop];
-    const receive = { player, tier, allowed: null };
-    api.emitCustomEvent("treasure-trails:can-receive", receive);
-    if (receive.allowed === false) return [];
-    const clue = { player, itemId: drop.itemId, box: false };
-    api.emitCustomEvent("treasure-trails:clue-item", clue);
-    return [{ ...drop, itemId: clue.itemId }];
+    const itemId = awardClue(api, player, tier, drop.itemId);
+    return itemId === null ? [] : [{ ...drop, itemId }];
   });
 }
 
@@ -227,6 +224,8 @@ function open(event) {
       Runtime.restore({ player });
       player.sendMessage("The chest turned out to be the Mimic!");
       player.sendMessage(completedCount(count, tier));
+      // "treasure-trails:casket-mimic" { player, tier }: this casket became the Mimic, so "treasure-trails:casket-opened" is not sent for it.
+      api.emitCustomEvent("treasure-trails:casket-mimic", { player, tier: tier.name });
       return true;
     }
     inventory.deleteAtSlot(slot, 1);
@@ -251,10 +250,38 @@ function open(event) {
   return true;
 }
 
+/**
+ * Wiki "Mimic", quoting Mod Ash: the game warns a player opening an elite or master casket with a
+ * Mimic in the inventory. No recording shows the prompt; its shape (the message box, then the question
+ * over Yes and No) is the one recorded for the Nightmare's and Zalcano's warnings.
+ */
+const MIMIC_HELD_WARNING = "You already have a Mimic, and cannot be given another one. Do you wish to open the casket anyway?";
+const MIMIC_HELD_QUESTION = "Do you wish to open the casket anyway?";
+
+/** Whether this casket could have been a Mimic, had the player not been carrying one. */
+function blockedByMimic(player, item) {
+  const tier = item && item.getAmount() > 0 ? tierOfCasket(item.getId()) : null;
+  return probability(TABLES[tier?.name]?.mimic_chance) != null
+    && player.getInventory().getAmount(core.ItemIdentifiers.MIMIC) > 0;
+}
+
+/** The casket's Open: warned first while a Mimic is carried. Yes opens the clicked casket only if it is still in its slot. */
+function clicked(event) {
+  const { player, slot } = event;
+  const item = player.getInventory().getItems()[slot];
+  if ((event.item && event.item !== item) || !blockedByMimic(player, item)) return open(event);
+  const openAnyway = () => { open({ player, slot, item }); };
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.StatementDialogue(0, MIMIC_HELD_WARNING),
+    new core.ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, MIMIC_HELD_QUESTION, "Yes.", openAnyway, "No.", () => {}) }),
+  ));
+  return true;
+}
+
 module.exports = function attachCaskets(pluginApi) {
   api = pluginApi;
   core = api.core;
-  for (const tier of TIERS) api.onItemAction(`Reward casket (${tier.name})`, { Open: open });
+  for (const tier of TIERS) api.onItemAction(`Reward casket (${tier.name})`, { Open: clicked });
 };
 
 Object.assign(module.exports, { roll, tertiaries, entranaTable, itemMilestones, clueRewards, prepareDrops, splitPets, give, open, onEntrana, tierOfCasket, worth });

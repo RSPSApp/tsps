@@ -39,7 +39,7 @@ function anyoneHitBy(fight, specials) {
   return false;
 }
 
-/** The fight's own tasks, judged after the kill's messages. */
+/** The fight's own tasks. They are told after the kill's messages (Fight.Nex.js holds them). */
 function judge(fight, players) {
   const tasks = [];
   if (fight.deaths === 0) tasks.push("Nex Survivors");

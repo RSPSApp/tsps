@@ -7,6 +7,8 @@ const SPELLS = new Map([
   ["teleother falador", { teleport: "falador teleport", place: "Falador", xp: 92 }],
   ["teleother camelot", { teleport: "camelot teleport", place: "Camelot", xp: 100 }],
 ]);
+// The Lunar Tele Group spells ask each player beside the caster in a window too (Wiki, Tele Group Moonclan); it is
+// this one, the cache's only such window ("teleport:offer" { caster, target, place, accept }).
 const CAST_TICKS = 10;
 const TARGET_RANGE = 10;
 const COOLDOWN_ATTRIBUTE = "teleother:next-cast-at";
@@ -27,8 +29,12 @@ function component(api, name) {
   return mustId(api.core.CacheDefinitions.getComponentId(name), name);
 }
 
-function acceptsAid(player) {
-  return player.getAttribute("accept-aid") !== false;
+/** A target who can't answer the window ("player:can-answer") is refused as one who isn't accepting aid, and nothing is spent. */
+function acceptsAid(api, player) {
+  if (player.getAttribute("accept-aid") === false) return false;
+  const query = { player, canAnswer: true };
+  api.emitCustomEvent("player:can-answer", query);
+  return query.canAnswer;
 }
 
 function inDuel(player) {
@@ -41,7 +47,10 @@ function sameInstance(player, target) {
 
 /** Wiki 16 March 2017: single-way PvP (and single-way Wilderness) blocks Teleother. */
 function inSingleWayPvp(api, player) {
-  return api.core.Wilderness.isIn(player) && !api.getAreaManager().inMulti(player);
+  // "magic:single-way-restricted": a world rule that treats this spot as single-way PvP (Deadman).
+  const request = { player, restricted: false };
+  api.emitCustomEvent("magic:single-way-restricted", request);
+  return request.restricted || (api.core.Wilderness.isIn(player) && !api.getAreaManager().inMulti(player));
 }
 
 function spellFor(core, name, data) {
@@ -106,14 +115,15 @@ function impactType(core) {
   return impactTeleport;
 }
 
-function showOffer(api, caster, target, data) {
+/** Asks `target`; `accept` runs once, on their Accept. */
+function showOffer(api, { caster, target, place, accept }) {
   const cache = api.core.CacheDefinitions;
   const group = mustId(cache.getInterfaceId("teleport_other"), "teleport_other");
-  pending.set(target, { teleport: data.teleport });
   const sender = target.getPacketSender();
   sender.sendInterface(group);
+  pending.set(target, { accept });
   sender.sendString(caster.getDisplayName(), component(api, "teleport_other:casters_name"), true);
-  sender.sendString(data.place, component(api, "teleport_other:teleport_location"), true);
+  sender.sendString(place, component(api, "teleport_other:teleport_location"), true);
 }
 
 function onCast(api, event) {
@@ -123,7 +133,7 @@ function onCast(api, event) {
   event.handled = true;
   const { player, target } = event;
   if (!target || target === player) return;
-  if (!acceptsAid(target)) {
+  if (!acceptsAid(api, target)) {
     player.sendMessage(NOT_ACCEPTING_AID(target.getDisplayName()));
     return;
   }
@@ -143,7 +153,17 @@ function onCast(api, event) {
   player.performGraphic(new core.Graphic(mustId(cache.getSpotanimId("teleport_other_casting"), "teleport_other_casting")));
   player.getPacketSender().sendSoundEffect(CAST_SOUND, 1, 0, 255);
   player.getSkillManager().addExperiences(core.Skill.MAGIC, spell.baseExperience());
-  showOffer(api, player, target, data);
+  showOffer(api, { caster: player, target, place: data.place, accept: () => teleport(api, target, data.teleport) });
+}
+
+function teleport(api, player, name) {
+  const destination = landing(api, name);
+  if (!destination) return;
+  const core = api.core;
+  if (!core.TeleportHandler.checkReqs(player, destination)) return;
+  core.TeleportHandler.confirm(player, destination, () => {
+    core.TeleportHandler.teleport(player, destination, impactType(core), false);
+  });
 }
 
 function onAccept(api, event) {
@@ -151,13 +171,7 @@ function onAccept(api, event) {
   if (!offer) return false;
   pending.delete(event.player);
   event.player.getPacketSender().sendInterfaceRemoval();
-  const destination = landing(api, offer.teleport);
-  if (!destination) return true;
-  const core = api.core;
-  if (!core.TeleportHandler.checkReqs(event.player, destination)) return true;
-  core.TeleportHandler.confirm(event.player, destination, () => {
-    core.TeleportHandler.teleport(event.player, destination, impactType(core), false);
-  });
+  offer.accept();
   return true;
 }
 
@@ -178,11 +192,13 @@ function onLogout({ player }) {
 }
 
 module.exports = {
+  SPELLS,
   name: "Teleother",
-  description: "The standard-spellbook Teleother Lumbridge, Falador and Camelot spells.",
+  description: "The standard-spellbook Teleother Lumbridge, Falador and Camelot spells, and the window Tele Group spells ask with.",
   members: true,
   register(api) {
     api.onCustomEvent("magic:spell-on-player", onCast.bind(null, api));
+    api.onCustomEvent("teleport:offer", showOffer.bind(null, api));
     api.onInterfaceActionButton(component(api, "teleport_other:teleport_accept"), onAccept.bind(null, api));
     api.onInterfaceActionButton(component(api, "teleport_other:teleport_decline"), onDecline.bind(null, api));
     api.onCustomEvent("interface:closed", onClosed.bind(null, api));

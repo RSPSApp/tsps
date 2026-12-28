@@ -19,6 +19,7 @@
  */
 
 const Shared = require("./Shared.CorporealBeast");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const SPAWN = { chance: 8, minHit: 32, lowHitpoints: 1000, attackDelay: 4 };
 const LEECH = { min: 5, max: 13, every: 2, stunnedEvery: 10 };
@@ -88,12 +89,19 @@ function jump(state, player) {
   }
 }
 
+/** "corporeal-beast:core-fed-or-killed" { npc }: this Beast's core leeched from someone, or was killed. */
+function announceFedOrKilled(corp) {
+  Shared.api().emitCustomEvent("corporeal-beast:core-fed-or-killed", { npc: corp });
+}
+
 function leech(state, players) {
   const { HitDamage, HitMask } = Shared.core();
+  announceFedOrKilled(state.corp);
   for (const player of players) {
-    const amount = Math.min(player.getHitpoints(), Shared.randomInclusive(LEECH.min, LEECH.max));
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED)]);
-    state.corp.heal(amount);
+    const hit = new HitDamage(Shared.randomInclusive(LEECH.min, LEECH.max), HitMask.RED).markAttack();
+    hit.capTo(player.getHitpoints());
+    player.getCombat().getHitQueue().addPendingDamage([blockNow(player, hit)]);
+    state.corp.heal(hit.getDamage());
     player.sendMessage("The dark core creature steals some life from you for its master.");
   }
 }
@@ -105,6 +113,7 @@ function remove(state) {
 
 function tickCore(state) {
   const { npc, corp } = state;
+  if (npc.getHitpoints() <= 0) announceFedOrKilled(corp);
   if (corp.getHitpoints() <= 0 || !corp.isRegistered() || npc.getHitpoints() <= 0 || !npc.isRegistered()) {
     remove(state);
     return;

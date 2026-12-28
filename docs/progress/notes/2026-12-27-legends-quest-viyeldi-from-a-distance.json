@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: Attack on Viyeldi with the dark dagger worn walks to him first and strikes on arrival; before, it did nothing from two tiles or more. The stage, the dagger and the player are checked again as he is reached, and a walk that is cut short does nothing. Ours: the recordings only have the click from the tile beside him (rsprox.com e3c9417b t1170-1174, fa746e61 t6852). Verified by server/tests/legends-quest-exits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/TalkCaves.LegendsQuest.js",
+    "server/tests/legends-quest-exits.test.cjs"
+  ]
+}

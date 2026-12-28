@@ -18,7 +18,7 @@ function pickLock({ player, objectId }) {
     player.sendMessage(Common.MESSAGES.wrongDrawer);
     return;
   }
-  if (Common.thievingLevel(player) < Common.THIEVING_LEVEL) {
+  if (!Common.meetsLevel(player)) {
     player.sendMessage(Common.MESSAGES.level);
     return;
   }

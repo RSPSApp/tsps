@@ -33,7 +33,7 @@
   - each revenant attack keeps 25% of its damage and costs a charge (Wiki: −75%; the rounding down is ours);
   - revenants don't start fights with the wearer (tolerant), but fight back.
 - **Uncharge** returns the ether. **Dismantle** (uncharged) gives 250 ether (Wiki).
-- **Death:** the bracelet is never kept. A charged one drops uncharged with its ether beside it (Wiki), for the killer if there is one.
+- **Death:** the bracelet is never kept. A charged one lost to a player drops uncharged with its ether beside it (Wiki). Any other death loses it whole, still charged, with the rest of the lost items: to the item retrieval service, the grave, or the floor where there is neither (outside an instance). Recording 3276 (rev 234, a Grid Master event world, ticks 6350-6354): after a monster's kill it comes back from Death as 21816, with no loose ether.
 - **Our wording:** "Your bracelet of ethereum has run out of charges.", the uncharge and dismantle messages, the full-bracelet message, and "it will absorb" in the check message.
 
 ## Drops
@@ -42,14 +42,13 @@
   - **below min(A, B):** the main table (198 weights);
   - **otherwise:** coins (1 to `1 + 25⌊√combat⌋`).
 - **Separate rolls:**
-  - **unique table:** `1/(A × 26.667)`; skulled `/0.55`; on a Slayer task `×5` (via `slayer:on-task`). Avarice 2/5, each weapon 1/5.
+  - **unique table:** `1/(A × 26.667)`; skulled `/0.55`; on a Slayer task `×5` (via `slayer:on-task`), except a Ghosts task, which revenants count for without this boost (Wiki, Revenants). Avarice 2/5, each weapon 1/5.
   - **blighted secondary:** `100/(250 − combat)`;
   - **looting bag**, and the imp, goblin and hobgoblin champion scrolls (1/5000).
 - **Ether:** always, 2 to `(⌊√combat⌋ + 1) × 2`, in even amounts.
-- **Placement:** drops land under the revenant for the killer, put down by NpcDrops (`npc-drops:place`) like any other kill's loot, so a worn ring of wealth with Currency collection on takes the coins into the pack (#8338). An amulet of avarice notes everything that can be noted.
-- **Not included:**
-  - the Wilderness Slayer tertiaries (keys, totems);
-  - the Ironman "most damage" rule.
+- **Placement:** drops land under the revenant for the killer, put down by NpcDrops (`npc-drops:place`) like any other kill's loot, so a worn ring of wealth with Currency collection on takes the coins into the pack (#8338). The killer's loot messages name them (rsprox 3395 tick 539: "Valuable drop: Larran's key (138,506 coins)"). An amulet of avarice notes eligible main-table loot, but secondary supply rolls and uniques remain unnoted. The table source is preserved because the same manta ray or restore can also occur on the main table.
+- **Whose loot it is:** whoever dealt the most damage gets all of it, an Ironman too, whether others helped or not ([Wiki, Revenants](https://oldschool.runescape.wiki/w/Revenants), change of 25 March 2026). The caves drop it themselves (`npc-drops:claim`), outside the shared-kill filter of [Ironman mode](ironman.md). `server/tests/iron-shared-wilderness-kills.test.cjs` checks it.
+- **Not included:** the Wilderness Slayer totems (Larran's key and the enchantment are in: [slayer.md](slayer.md)).
 
 ## Revenant maledictus
 
@@ -75,21 +74,25 @@
 - **Rotation:** the capture shows Ice, 3 standard, surge, 2 standard, Ice, 3 standard, surge. Ours: 2–3 standard attacks between specials, never the same special twice running (Wiki: it "cycles through" them).
 
 **Loot** (Wiki; the announcements are captured):
-- **Top damage dealer:** an Ancient emblem or totem (**50/50 is ours**), plus two rolls on the revenant dragon's table (without its ether).
-- **Everyone else who hurt it:** a Blighted super restore(4) and 2 of one blighted food, under them.
-- **Announcements:** every participant sees each drop: "<col=005f00>{name} received a drop: {2 x }{item}</col> <col=106f10>(Revenant maledictus)</col>".
+- **Top damage dealer:** an Ancient emblem or totem (**50/50 is ours**), plus two rolls on the revenant dragon's table (without its ether). They lie on the boss's centre tile, 2 tiles in from its south-west tile (captured in all four rev 235 kills).
+- **Everyone else who hurt it, and a sole damage dealer:** a Blighted super restore(4) and 2 of one blighted food, under them. The Wiki gives it to "all other players"; the four rev 235 kills (rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt) show a damage dealer alone in the recording, and so top, receiving the pack on their own tile. So the top damage dealer gets it only when nobody else dealt damage; with others present it is the Wiki's rule. An Ironman who is not the top damage dealer gets no pack: "The Iron account will still only receive a drop if they are the MvP" (Wiki, Revenants, 25 March 2026). No recording shows a top damage dealer in a group. Whether the others' packs are announced to the top damage dealer is not captured.
+- **Amulet of avarice:** the top damage dealer's own amulet notes the main-table items of its two dragon-table rolls, as for any revenant; the emblem or totem, the secondary supply and unique rolls and the others' supplies stay unnoted (rsprox_transcripts/235/03393.txt tick 172 and 03396.txt tick 635: noted bracelet and runes beside an unnoted emblem or totem, sacks and supplies).
+- **Announcements** (captured, rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt, 241/900071.txt; the Wiki says nothing): "<col=005f00>{name} received a drop: {2 x }{item}</col> <col=106f10>(Revenant maledictus)</col>" goes to the other players for the top damage dealer's emblem or totem, never to the top damage dealer; the dragon-table rolls are announced to no one; each damage dealer's supply pack is announced to its owner (whether also to the others is not captured, so it goes to everyone). Chat order (all four solo kills, the helper's view in 241/900071.txt): the surge line, the "Valuable drop" lines, the collection log line for a new item, the packs' lines, and last the emblem or totem to the others. The top damage dealer sees their own piles as "Valuable drop: ..." when the loot notification setting asks (the same setting as every kill, value from the item's worth, so the coin figure can differ from live's).
 
 **Amulet of avarice and Forinthry surge** (`Avarice.Revenants.js`, Wiki):
 - **Amulet:** +20% accuracy and damage against revenants in the caves. Worn anywhere, it keeps the wearer skulled until 20 minutes after it comes off ([Skulling](skulling.md)).
-- **Forinthry surge:** the top damage dealer, if wearing the amulet, gets 15% more for 30 minutes. Applied one after the other (**ours**; the Wiki doesn't say how they combine).
-- **Our wording:** "You are empowered by the Forinthry surge."
-- **Missing:** the surge's own skull icon.
+- **Forinthry surge:** the top damage dealer, if wearing the amulet, gets 15% more for 30 minutes. Applied one after the other (**ours**; the Wiki doesn't say how they combine). Taking the amulet off ends it (Wiki), and putting it back on doesn't bring it back. So does anything that puts worn gear aside and returns it: Last Man Standing, an unranked duel, a preset swap (**ours**; no source says what live does there).
+- **Wording** (captured, rsprox_transcripts/235/03393.txt, 03396.txt): granted, "<col=006000>You feel the power of Forinthry Surge granting you additional strength against the revenants.</col>"; killing it without the amulet worn, "<col=7f007f>You can't have Forinthry Surge without wearing an Amulet of Avarice</col>" (03387.txt, 03388.txt). No recording shows it granted while a surge is already active, so that case uses the same line.
+- **Check on the worn amulet** (captured, rsprox 3394 tick 236, rev 235, a Grid Master world; Wiki: it "can be checked to show the Surge's time remaining"): "You have less than 26 mins of Forinthry surge left." as a game message, with 25 min 9.5 s left (live sends the end in varp 3347, on a whole minute), so the minutes are rounded up. "1 min" is **ours**, after the running-out line. Without a surge it says "Nothing interesting happens.", like any worn option without an answer: neither the Wiki nor a recording found on rsprox.net or rsprox.com shows what live says then.
+- **The surge's skull:** while it lasts, the skull over the player is the surge's own, `headicons_pk` frame 3 (`SkullType.FORINTHRY_SURGE`), and with one to five loot keys frames 15 to 19 (`LootKeys.plugin.js`). The frames are the cache's, matched to the images on the Wiki's [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status)). rsprox 3395 (rev 235, a Grid Master world) shows 3 over a player with the surge, and 0 from the tick it ends. A red skull stays red (**ours**), and Daimon's Crater's risk skulls and the Fight Pits champion's skull are drawn over it, whatever the surge or the keys do meanwhile.
+- **Running out** (captured, rsprox 3395 ticks 969, 1269, 1368 and 1471): "<col=7f007f>You have 5 mins of Forinthry Surge left.</col>", the same for "2 mins" and "1 min" (all three on the spam channel), then "<col=7f007f>You have lost your Forinthry Surge.</col>" as a game message. Taking the amulet off uses the last line too, at once; a Grid Master recording gives 30 seconds first (Follow-ups). A surge that runs out while logged out ends without a line (**ours**).
 
 ## Spawns
 - **Revenants:** the 30 spawn tiles from each revenant's Wiki location map, replacing the 15 the server had. Per type: 4 imps, demons, pyrefiends and orks; 2 of each other type. The Revenants/Strategies counts per area add up to the same 30. Every revenant seen in the captures was within 8 tiles of one of these tiles.
 - **Ghosts:** five uninteractable ghosts (NPC 10474, no name or options), at the middle of where each was seen wandering in the captures. Their wander radius matches the observed spread (3–12 tiles). The Wiki only says "numerous ghosts", so these positions and the count are approximate.
 
 ## Follow-ups
-- the Forinthry surge skull icon, and passing the surge on by killing a surged player;
+- passing the surge on by killing a surged player, and a world hop taking a minute off it (both Wiki);
+- 30 seconds to put the amulet back on before the surge is lost. rsprox 3396 (rev 235, a Grid Master world) shows it: at ticks 651 and 678 the amulet comes off with "<col=7f007f>Removing the Amulet of Avarice stops Forinthry Surge; re-equip it within 30 seconds or lose Forinthry Surge permanently.</col>"; put back on at tick 662, "<col=006000>You feel the power of Forinthry Surge as the Amulet of Avarice is equipped.</col>", with the end unchanged; left off, the surge is lost at tick 728, 50 ticks later. The Wiki says only that taking it off removes the buff, and no recording of it from a normal world was found, so ours still ends it at once;
 - the revenant weapons' ether charges;
 - the drop delay: OSRS shows the loot 5 ticks after the death animation, and our NPC death task uses 2.

@@ -175,5 +175,17 @@
     6819,
     26906
   ],
-  "forbiddenIdNotes": "Devious Minds orb and illuminated large/colossal pouches: IDs verified against active-cache identifiers and canonical quest owner; ordinary essence pouches share display names and remain allowed."
+  "forbiddenIdNotes": "Devious Minds orb and illuminated large/colossal pouches: IDs verified against active-cache identifiers and canonical quest owner; ordinary essence pouches share display names and remain allowed.",
+  "arrivalAllowedIds": [
+    6821,
+    6819,
+    26906
+  ],
+  "arrivalAllowedNames": [
+    "Black d'hide body",
+    "Black d'hide chaps",
+    "Black d'hide vambraces",
+    "Black d'hide shield"
+  ],
+  "arrivalNotes": "Let by when the monks check an arrival. Devious Minds has the player bring its orb, in a pouch, through the Law Altar (https://oldschool.runescape.wiki/w/Devious_Minds). Black dragonhide armour: https://oldschool.runescape.wiki/w/Monk_(Entrana)."
 }

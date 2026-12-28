@@ -33,10 +33,10 @@ The stations and their requirements come from the [Wiki](https://oldschool.runes
 
 Talk-to's travel options list destinations in a different order (Nardah, Menaphos, Sophanem at Pollnivneach south).
 
-**Fares are from the Wiki, unverified.** Every captured ride was free (hard Desert Diary done). The Wiki gives 200 coins, 100 with a Ring of Charos(a) worn, and free after the hard Desert Diary. No capture or transcript shows the paid flow, so this server's wording is:
+**Fares.** The Wiki gives 200 coins, 100 with a Ring of Charos(a) worn, and free after the hard Desert Diary. The paid flow is recorded with Rogue Trader's discount (1003246, a local revision 243 recording):
 
-- the menu title "Carpet rides cost 200 coins." (or 100)
-- the refusal "You need 200 coins to travel on a magic carpet."
+- the menu title "Carpet rides cost 100 coins." (t3717), or with the ring "Your charm gets you a fee of 75 coins." (t1364); the 200 and 100 of a player without the discount use the same wording
+- the refusal "You need 200 coins to travel on a magic carpet." is this server's wording (not recorded)
 
 Rogue Trader's reward (Wiki) lowers them to 100, or 75 with the ring: the fare follows varbit 914, which Ali's finishing talk (rsprox 549) or "So what's in this for me?" (3169) sets; see `plugins/npcs/RogueTrader.plugin.js`.
 
@@ -99,4 +99,4 @@ The plugin shows 5614 in the weapon slot and an empty shield for the flight (`Pl
 
 Pollnivneach → Menaphos has no capture. Its path is the captured Menaphos flight reversed, with Sophanem's take-off camera and a landing shot like Sophanem's. Only one capture exists of Shantay Pass → Pollnivneach (revision 227), and it uses `cam_target`; its `moveto`/`lookat` shots are kept.
 
-**A logout mid-flight lands the rider** on the destination's walk-off tile, and the diary task still counts. Teleports are refused while flying.
+**A logout or a server stop mid-flight lands the rider** on the destination's walk-off tile, and the diary task still counts. If the stop is called off, they play on from there. Teleports are refused while flying.

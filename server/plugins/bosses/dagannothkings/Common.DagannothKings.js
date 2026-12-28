@@ -56,7 +56,7 @@ const ANIM = Object.freeze({
   spinolypDeath: DATA.anims.spinolypDeath,
   spinolypEmerge: DATA.anims.spinolypEmerge,
 });
-/** Captured projectiles: Prime's water wave, Supreme's spine, spinolyp shots. */
+/** Captured projectiles: Prime's water wave and Supreme's spine. */
 const PROJECTILE = Object.freeze({ ...DATA.projectiles });
 /** Captured synth at Prime's tile on every cast; Supreme's impact sound at the target. */
 const PRIME_CAST_SOUND = DATA.sounds.primeCast;
@@ -78,8 +78,8 @@ const MAX_HIT = Object.freeze({ ...DATA.combat.maxHit });
 /** Wiki: 150-tick (90s) respawn. Deaths take 2 ticks from the animation to the loot (rsprox captures: 633 deaths, rec 89 tick 5348). */
 const RESPAWN_TICKS = DATA.combat.respawnTicks;
 const DEATH_TICKS = DATA.combat.deathTicks;
-/** Spinolyp: 60% ranged (poisonous), 40% magic (prayer drain) - ReasonPS rates. */
-const SPINOLYP_RANGED_CHANCE = 0.6;
+/** Spinolyp attacks as captured: each form's styles, the shots, their sounds and impacts. */
+const SPINOLYP = DATA.spinolyp;
 /** Spinolyp magic drains 1 prayer on a damaging hit (Mod Ash; spectral halves it). */
 const SPINOLYP_PRAYER_DRAIN = 1;
 
@@ -181,7 +181,7 @@ module.exports = {
   AGGRO_TILES, ANIM, PROJECTILE, PRIME_CAST_SOUND, SUPREME_IMPACT_SOUND,
   ATTACK_SPEED, PRIME_DISTANCE, SUPREME_DISTANCE,
   PRIME_SPLASH_RADIUS, SUPREME_SPLASH_RADIUS, HIT_DELAY, MAX_HIT,
-  RESPAWN_TICKS, DEATH_TICKS, SPINOLYP_RANGED_CHANCE, SPINOLYP_PRAYER_DRAIN,
+  RESPAWN_TICKS, DEATH_TICKS, SPINOLYP, SPINOLYP_PRAYER_DRAIN,
   DIVE_PAIRS, EMERGE_PAIRS, ECHO,
   init, isEchoKing, cacheId, engineHeight, location, within, inPublicLair, inTaskLair, inEitherLair,
   isKing, isSpinolyp, isSubmerged, tileDistance, edgeDistance, playersAround,

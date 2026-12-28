@@ -9,6 +9,7 @@
  * player. Ours: how far the second and fourth can see, where the recording and the Wiki only say "in line of sight".
  */
 const { STAGE, BIT } = require("./Script.DeathToTheDorgeshuun");
+const { died } = require("../../world/Landing");
 
 const ROOM = {
   name: "dttd-store-room",
@@ -174,7 +175,12 @@ function createInfiltration(api, ctx) {
     }
     if (zanik.getFollowing()) zanik.setFollowing(null);
     const at = here(zanik);
-    if ((at.x !== tile[0] || at.y !== tile[1]) && !zanik.getMovementQueue().isMovings?.()) Scenes.walk(zanik, tile);
+    if (at.x !== tile[0] || at.y !== tile[1]) {
+      if (!zanik.getMovementQueue().isMovings?.()) Scenes.walk(zanik, tile);
+      return;
+    }
+    // Waiting, she faces nobody once the talk is over: whether she faces the player is how a client tells that she follows them.
+    if (zanik.getInteractingMobile() === player && !player.getDialogueManager().isActive()) zanik.setMobileInteraction(null);
   }
 
   function walkPatrol(state) {
@@ -499,9 +505,13 @@ function createInfiltration(api, ctx) {
       state.told = null;
       state.cast.zanik?.setFollowing(player);
     };
+    // On the pick, before the two lines: she turns from the player as it is clicked (rsprox.com 1b129b1c t4854, a3ea7b13 t1202).
     const wait = () => {
-      const { x, y } = here(state.cast.zanik);
+      const { zanik } = state.cast;
+      const { x, y } = here(zanik);
       state.told = [x, y, 0];
+      zanik.setFollowing(null);
+      zanik.setMobileInteraction(null);
     };
     const waitHere = S.option(SEEN, "Wait here.");
     const followMe = S.option(SEEN, "Follow me!");
@@ -509,7 +519,7 @@ function createInfiltration(api, ctx) {
       S.option(SEEN, "Okay."),
       state.told
         ? { text: followMe.text, steps: [...followMe.steps, S.run(follow)] }
-        : { text: waitHere.text, steps: [...waitHere.steps.slice(0, 2), S.run(wait)] },
+        : { text: waitHere.text, steps: [S.run(wait), ...waitHere.steps.slice(0, 2)] },
       ...questions(),
     );
   }
@@ -569,7 +579,7 @@ function createInfiltration(api, ctx) {
     stagehand.sound(player, SOUND.SQUEEZE);
     const from = player.getLocation().clone();
     Scenes.later(player, 1, () => {
-      if (!player.getLocation().equals(from) || roomOf(player) !== state) return;
+      if (died(player) || !player.getLocation().equals(from) || roomOf(player) !== state) return;
       Scenes.place(player, tile);
       player.performAnimation(new Animation(CacheDefinitions.getSeqId(SEQ.CRACK)));
     });

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-27, branch fix/miscellania-heir-and-anthem: King Vargas's \"As you wish\" changes the heir at every stage and after the quest, not only while courting; an engagement with the first heir ends and the quest stays where it is (ours: no recording shows a change that late). Prince Brand's anthem falls to the ground for a full pack. Source: the Wiki's Transcript:Throne of Miscellania, revision 15263296. Verified by server/tests/throne-of-miscellania-loose-ends.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ThroneOfMiscellania.Quest.js",
+    "server/tests/throne-of-miscellania-loose-ends.test.cjs"
+  ]
+}

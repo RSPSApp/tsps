@@ -60,10 +60,6 @@ function actor(state, gameval, sea = false) {
   if (!sea) deck.enter(npc);
   state.npcs.add(npc);
   revival.configure(state, npc);
-  if (state.key === "drink_crate_fish_stoutier") {
-    // Wiki Dinky says 51+; 51 is an authorized provisional ceiling, not a verified maximum.
-    npc.setCombatOverride({ maxHit: 51 });
-  }
   introduction(npc);
   if (!PASSIVE.has(state.key)) {
     if (sea) common.api().emitCustomEvent("sea-combat:creature-attacked", { player: state.player, npc });

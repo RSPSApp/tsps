@@ -112,4 +112,4 @@ function farmingButton(event) {
     Geomancy.open(event.player);
 }
 
-Object.assign(module.exports, { farmingSpell, farmingButton });
+Object.assign(module.exports, { SPELLS, farmingSpell, farmingButton });

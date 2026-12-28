@@ -15,8 +15,8 @@ import {
     shouldStore,
     trackVarReads,
     varReadsMatch,
-    writeSquare,
 } from "./MapSquareCache";
+import { SquareSaves } from "./SquareSaves";
 import { setSceneChunkCacheLimits } from "../../render/loader/SceneChunkCache";
 import { isDefinitionDataset, loadFromPayload } from "../../common/gamemode/GamemodeContentStore";
 import { getDefinitionArchiveKey, replaceDefinitionArchives } from "../../custom/archives/ArchivedDefinitionStore";
@@ -343,13 +343,16 @@ const earlyDat2Chunks = new Map<number, ArrayBuffer>();
 
 const mapBuilds = new Map<number, AbortController>();
 const inputUpdates = new WorkerInputUpdates();
+const squareSaves = new SquareSaves();
 
 const worker = {
     setPerformancePolicy(policy: {
         mapSquareCacheLimit: number;
         sceneChunkMaxSquares: number;
         sceneChunkMaxBytes: number;
+        deferredSaveBytes?: number;
     }): void {
+        squareSaves.limitBytes = policy.deferredSaveBytes ?? 0;
         setMapSquareCacheLimit(policy.mapSquareCacheLimit);
         setSceneChunkCacheLimits(policy.sceneChunkMaxSquares, policy.sceneChunkMaxBytes);
     },
@@ -425,6 +428,7 @@ const worker = {
         if (requestId !== undefined) mapBuilds.set(requestId, controller);
         const build = new BuildSteps(controller.signal);
         let releaseInputs: (() => void) | undefined;
+        squareSaves.buildStarted();
         try {
             const workerState = await workerStatePromise;
             if (!workerState) {
@@ -450,10 +454,13 @@ const worker = {
                     ? fnv(JSON.stringify([...new Set(squareNpcs.map((npc) => npc.typeId))].sort((a, b) => a - b)))
                     : "";
                 key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey());
+                const readStart = performance.now();
+                await squareSaves.settle(key);
                 const hit = await readSquare(key);
+                const readMs = Math.round(performance.now() - readStart);
                 build.check();
                 const varsMatch = !!hit && varReadsMatch(workerState.varManager, hit.reads);
-                if (sdInput.mapProfileEnabled) console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} stored square: ${!hit ? "none" : varsMatch ? "hit" : "vars differ"} key=${key.split("|")[1]} npcs=${npcsHash || "-"}`);
+                if (sdInput.mapProfileEnabled) console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} stored square: ${!hit ? "none" : varsMatch ? "hit" : "vars differ"} key=${key.split("|")[1]} npcs=${npcsHash || "-"} read=${readMs}ms`);
                 if (hit && varsMatch) {
                     if (hit.chunks) getSceneChunkCache(workerState).store(getMapSquareId(sdInput.mapX, sdInput.mapY), hit.chunks);
                     // Geometry is shared across planes. Return it immediately; missing
@@ -461,6 +468,7 @@ const worker = {
                     build.check();
                     if (sdInput.loadNpcs) refreshNpcs(hit.data, squareNpcs, sdInput.mapX, sdInput.mapY);
                     dropLoadedTextures(hit.data, sdInput.loadedTextureIds);
+                    hit.data.varReads = hit.reads;
                     return Transfer<D>(hit.data as D, []);
                 }
             }
@@ -491,16 +499,22 @@ const worker = {
                 : { result: await run(), reads: [] };
             build.check();
             const { data, transferables } = built;
+            let saveMs = 0;
             if (cacheable && shouldStore(outcome.complete, data)) {
                 const square = data as unknown as SdMapData;
                 const chunks = sdInput.farOnly ? undefined : getSceneChunkCache(workerState).geometryView(
                     getMapSquareId(sdInput.mapX, sdInput.mapY), square.loc.vertices, square.loc.indices);
-                await writeSquare(key, { data: square, reads, chunks });
+                const saveStart = performance.now();
+                await squareSaves.save(key, { data: square, reads, chunks });
+                saveMs = Math.round(performance.now() - saveStart);
             }
             if (cacheable && sdInput.mapProfileEnabled) {
-                console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} store: ${shouldStore(outcome.complete, data) ? "written" : `skipped (complete=${outcome.complete}${BaseTypeLoader.decodeFailures.size > 0 ? `, ${BaseTypeLoader.decodeFailureSummary()}` : ""})`} reads=${reads.length}`);
+                console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} store: ${shouldStore(outcome.complete, data) ? "written" : `skipped (complete=${outcome.complete}${BaseTypeLoader.decodeFailures.size > 0 ? `, ${BaseTypeLoader.decodeFailureSummary()}` : ""})`} reads=${reads.length} copy=${saveMs}ms`);
             }
-            if (cacheable && data) dropLoadedTextures(data as unknown as SdMapData, sdInput.loadedTextureIds);
+            if (cacheable && data) {
+                dropLoadedTextures(data as unknown as SdMapData, sdInput.loadedTextureIds);
+                (data as unknown as SdMapData).varReads = reads;
+            }
 
             if (!data) {
                 return undefined;
@@ -510,6 +524,7 @@ const worker = {
         } finally {
             releaseInputs?.();
             if (requestId !== undefined) mapBuilds.delete(requestId);
+            squareSaves.buildEnded();
         }
     },
     async loadMinimap(input: SdMapLoaderInput, level: number): Promise<MinimapData | undefined> {

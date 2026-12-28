@@ -14,6 +14,7 @@
  */
 const Common = require("./Common.Nightmare");
 const Scoreboard = require("./Scoreboard.Nightmare");
+const { died, onTheWay } = require("../../world/Landing");
 
 /** Every dream there is, and The Nightmare's shared one while it takes players. */
 const dreams = new Set();
@@ -88,6 +89,8 @@ class Dream {
     this.area = new (areaClass())();
     this.area.dream = this;
     this.players = new Set();
+    /** Players on their way in, asleep by her body until they are moved. */
+    this.arriving = new Set();
     this.fight = null;
     this.ended = false;
     this.copyArena();
@@ -124,6 +127,11 @@ class Dream {
   /** Players in the dream who are still alive and in it. */
   present() {
     return [...this.players].filter((player) => player.isRegistered() && player.getArea?.() === this.area);
+  }
+
+  /** Everyone she wakes to: anyone may join until then, so those still on their way in count too. */
+  team() {
+    return [...this.present(), ...[...this.arriving].filter((player) => player.isRegistered())];
   }
 
   /** An NPC of the dream's, gone with it. */
@@ -178,7 +186,8 @@ const dreamOf = (player) => {
 
 /**
  * The captured trip: asleep behind a fade where they stand, moved in on the third tick and
- * woken, the fade lifting a tick later and the message box waiting to be continued.
+ * woken, the fade lifting a tick later and the message box waiting to be continued. One who died
+ * meanwhile, or is somewhere else, stays out.
  */
 function pullIn(player, dream) {
   const { entry, varbits } = Common.data;
@@ -194,8 +203,11 @@ function pullIn(player, dream) {
   Common.fade(player, entry.fadeOut);
   Common.core.StatementDialogue.send(player, message, false);
   Common.later(1, () => player.isRegistered() && sender.sendVarbit(varbits.minimap, 2));
+  dream.arriving.add(player);
+  const asleep = onTheWay(player);
   Common.later(entry.moveTicks, () => {
-    if (!player.isRegistered() || dream.ended) return;
+    dream.arriving.delete(player);
+    if (!player.isRegistered() || dream.ended || !asleep()) return stayOut(player, dream);
     dream.addPlayer(player);
     dream.area.enter(player);
     player.moveTo(dream.tile(Common.data.arena.arrival));
@@ -219,6 +231,19 @@ function pullIn(player, dream) {
       dream.fight?.playerArrived(player);
     });
   });
+}
+
+/** The trip in ended without them: their screen is back, and a dream nobody is in or on their way to ends. */
+function stayOut(player, dream) {
+  if (dream.players.size === 0 && dream.arriving.size === 0) dream.end();
+  if (!player.isRegistered()) return;
+  const { varbits } = Common.data;
+  const sender = player.getPacketSender();
+  if (dream.phosani) sender.sendVarbit(varbits.inPhosani, 0);
+  sender.sendVarbit(varbits.busy, 0);
+  sender.sendVarbit(varbits.minimap, 0);
+  sender.sendInterfaceRemoval();
+  Common.closeFade(player);
 }
 
 /** The pet following the player (the Pets plugin's), if any. */
@@ -275,10 +300,12 @@ function leave(player) {
   Common.core.StatementDialogue.send(player, out.message, false);
   Common.later(out.moveTicks, () => {
     if (!player.isRegistered()) return;
-    const tile = dream.exitTile();
-    player.moveTo(Common.toLocation(tile));
-    dream.removePlayer(player);
-    player.performAnimation(Common.animation(Common.data.entry.wakeAnim));
+    // One who died in the dream first is still in it: the death wakes them (wakeByPool).
+    if (!died(player) && dreamOf(player) === dream) {
+      player.moveTo(Common.toLocation(dream.exitTile()));
+      dream.removePlayer(player);
+      player.performAnimation(Common.animation(Common.data.entry.wakeAnim));
+    }
     sender.sendVarbit(varbits.minimap, 0);
     Common.later(1, () => {
       if (!player.isRegistered()) return;
@@ -386,12 +413,11 @@ function wakeByPool(event) {
   Scoreboard.died(player, dream.phosani);
   player.moveTo(Common.toLocation(Common.data.lobby.respawn));
   dream.removePlayer(player);
-  require("./Retrieval.Nightmare").announce(player);
   event.handled = true;
 }
 
 function attachDream(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.persistAttribute(Common.SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.PHOSANI_SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.SKIP_LEAVE_WARNING_ATTRIBUTE);

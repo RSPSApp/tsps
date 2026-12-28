@@ -74,7 +74,7 @@ test('a positive NPC hit nearby does not give a zero-hit observer a hurt voice',
   c.CombatFactory.executeHit(f.hit());f.tick();
   observer.p.getCombat().getHitQueue().process(c.World.processCycle);
   assert.equal(observer.p.getHitpoints(),50);
-  assert.deepEqual(observer.frames,[legacy(511)],'only their own block plays, not a voice from another target');
+  assert.deepEqual(observer.frames,[hurt(511)],'only their own block plays, not a voice from another target');
   assert.deepEqual(f.frames,[hurt()],'the genuine positive hit still speaks');
 });
 
@@ -101,18 +101,35 @@ test('guaranteed positive ordinary damage on an inaccurate roll still follows ac
   c.CombatFactory.executeHit(hit);f.tick();
   assert.equal(f.p.getHitpoints(),45);assert.deepEqual(f.frames,[hurt()]);assert.deepEqual(f.spectator.frames,[]);
 });
-test('final mitigation to zero produces no hurt sound, while a resolved zero retains block511',t=>{
-  const f=fixture(t);
-  const api=PluginManager.createApi('HurtZeroApply');
-  api.onCustomEvent('combat:damage-apply',e=>{if(e.target===f.p)e.hit.setDamage(0);});
+/** Sets the damage of splats on this player as they land, the way boss and quest plugins do. */
+function setLandingDamage(t,f,change){
+  PluginManager.createApi('LandingDamage').onCustomEvent('combat:damage-apply',e=>{if(e.target===f.p)e.hit.setDamage(change(e.hit.getDamage()));});
   t.after(()=>{
     const hooks=PluginManager.customEventHooks.get('combat:damage-apply')??[];
-    PluginManager.customEventHooks.set('combat:damage-apply',hooks.filter(h=>h.pluginName!=='HurtZeroApply'));
+    PluginManager.customEventHooks.set('combat:damage-apply',hooks.filter(h=>h.pluginName!=='LandingDamage'));
   });
+}
+test('a splat made 0 as it lands plays the block sound, like a resolved zero',t=>{
+  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
+  setLandingDamage(t,f,()=>0);
   c.CombatFactory.executeHit(f.hit());f.tick();
-  assert.equal(f.p.getHitpoints(),50);assert.deepEqual(f.frames,[]);assert.deepEqual(f.spectator.frames,[]);
+  assert.equal(f.p.getHitpoints(),50);assert.deepEqual(f.frames,[hurt(511)]);assert.deepEqual(f.spectator.frames,[]);
   c.CombatFactory.executeHit(f.hit([0]));f.tick();
-  assert.deepEqual(f.frames,[legacy(511)]);assert.deepEqual(f.spectator.frames,[]);
+  assert.deepEqual(f.frames,[hurt(511),hurt(511)]);assert.deepEqual(f.spectator.frames,[]);
+});
+test('only the splat made 0 as it lands blocks, and in PvP the player who dealt it hears it too',t=>{
+  const f=fixture(t,{pvp:true});t.mock.method(c.Misc,'getRandom',()=>0);
+  setLandingDamage(t,f,damage=>damage===5?0:damage);
+  c.CombatFactory.executeHit(f.hit([5,3]));f.tick();
+  assert.equal(f.p.getHitpoints(),47);
+  assert.deepEqual(f.frames,[hurt(511),hurt()]);
+  assert.deepEqual(f.spectator.frames,[legacy(511),hurt()]);
+});
+test('a resolved zero raised as it lands has the hurt voice, not a block sound',t=>{
+  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
+  setLandingDamage(t,f,()=>4);
+  c.CombatFactory.executeHit(f.hit([0]));f.tick();
+  assert.equal(f.p.getHitpoints(),46);assert.deepEqual(f.frames,[hurt()]);
 });
 test('a hit a plugin marks silentImpact (a blow that missed its tile) plays no block sound, an unmarked one still does',t=>{
   const f=fixture(t);
@@ -120,7 +137,7 @@ test('a hit a plugin marks silentImpact (a blow that missed its tile) plays no b
   c.CombatFactory.executeHit(missed);f.tick();
   assert.deepEqual(f.frames,[],'no splat and no sound');
   c.CombatFactory.executeHit(f.hit([0]));f.tick();
-  assert.deepEqual(f.frames,[legacy(511)],'a resolved zero still blocks');
+  assert.deepEqual(f.frames,[hurt(511)],'a resolved zero still blocks');
 });
 test('delayed multipart damage waits through a real hit-queue stall and speaks per positive applied part',t=>{
   const f=fixture(t);t.mock.method(Math,'random',()=>0);

@@ -1,6 +1,7 @@
 import { ActorPresentation } from '../../../model/ActorPresentation';
 import { HitMask } from './HitMask';
 import type { Mobile } from '../../../entity/impl/Mobile';
+import type { CombatType } from '../CombatType';
 
 /** A hit queued past the NPC hit-modify hooks: see `HitDamage.setOrigin`. */
 export type HitDamageOrigin = "thrall" | "recoil" | "vengeance";
@@ -52,12 +53,14 @@ export class HitDamage {
     }
 
     public setDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage = damage;
         this.uncapped = undefined;
         this.update();
     }
 
     public incrementDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage += damage;
         this.uncapped = undefined;
         this.update();
@@ -96,12 +99,52 @@ export class HitDamage {
      * health a multi-splat hit has left for this splat), else to what it was cut to.
      */
     public multiplyDamage(mod: number, limit?: number): void {
-        const scaled = (this.uncapped ?? this.damage) * mod;
+        this.changeRoll((rolled) => rolled * mod, limit);
+    }
+
+    /** multiplyDamage for any change to the roll (flat armour, a boss's own maximum): `change` gets the uncapped roll. */
+    public changeRoll(change: (rolled: number) => number, limit?: number): void {
+        if (this.blocked) return;
+        const changed = change(this.uncapped ?? this.damage);
         const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
         this.uncapped = undefined;
-        this.damage = scaled;
+        this.damage = changed;
         this.update();
         if (cap !== undefined) this.capTo(cap);
+    }
+
+    /** Whether capTo cut this splat, and nothing has set it since. */
+    public isCapped(): boolean {
+        return this.uncapped !== undefined;
+    }
+
+    /** Rolled at a target immune to it: see block. */
+    private blocked = false;
+
+    /**
+     * Makes this splat a 0 for good, for a target immune to the hit as it was rolled: whatever sets, adds to or
+     * scales the damage afterwards (a scythe's later hits, a special's own roll, a life leech) changes nothing.
+     * getUncappedDamage still gives what was rolled.
+     */
+    public block(): HitDamage {
+        this.capTo(0);
+        this.blocked = true;
+        return this;
+    }
+
+    /**
+     * Rolled while its target could be hurt: it lands in full even if the target has stopped taking
+     * damage by then (NPC.setTakesNoDamage). Damage without this is decided as it lands.
+     */
+    private counted = false;
+
+    public markCounted(): HitDamage {
+        this.counted = true;
+        return this;
+    }
+
+    public isCounted(): boolean {
+        return this.counted;
     }
 
     /** Damage is always whole: anything scaled (prayer, the Elysian, bolt effects) rounds down. */
@@ -151,11 +194,12 @@ export class HitDamage {
     }
 
     /**
-     * Whether this reflected damage counts as its source's for the kill. A reflection is not
-     * normally anyone's damage — a monster killed by ring of recoil alone drops nothing (Wiki:
-     * Ring of recoil) — but a League's Thorns damage does count as the wearer's, which is why it
-     * could stop a "specific type of damage only" Combat Achievement and needed a fix (Jagex,
-     * Further Leagues VI Changes).
+     * Whether this damage counts as its source's for the kill, for as many hitpoints as it takes and before
+     * a death it causes reads the killer. For damage queued by itself (an explosion, a lightning bolt), not for an
+     * attack's hit, which CombatFactory.executeHit counts already. A reflection is not normally anyone's damage — a
+     * monster killed by ring of recoil alone drops nothing (Wiki: Ring of recoil) — but a League's Thorns
+     * damage does count as the wearer's, which is why it could stop a "specific type of damage only"
+     * Combat Achievement and needed a fix (Jagex, Further Leagues VI Changes).
      */
     private creditsSource = false;
 
@@ -180,6 +224,111 @@ export class HitDamage {
         return this.reflected;
     }
 
+    private statusDamage = false;
+
+    /**
+     * A tick of something the target already carries (venom, a burn, a bleed, disease), not a hit on it:
+     * PendingHit's isStatusDamage, for damage queued by itself.
+     */
+    public markStatusDamage(): HitDamage {
+        this.statusDamage = true;
+        return this;
+    }
+
+    /** Marked as such, or shown with poison's splat, which a cloud or a pool of poison has too. */
+    public isStatusDamage(): boolean {
+        return this.statusDamage || this.startHitmask === HitMask.GREEN;
+    }
+
+    private escaped = false;
+
+    /** The target has got away from this hit (an escape crystal took them out), so no other escape they wear answers it. */
+    public markEscaped(): void {
+        this.escaped = true;
+    }
+
+    /**
+     * Calls off a hit that is already on its way, because the fight or scene that gave it has ended. It still lands, as
+     * a 0, but the ring of life, the capes with its effect, the phoenix necklace and the escape crystal leave it alone:
+     * a miss is a hit for 0, this is none.
+     */
+    public cancel(): void {
+        this.setDamage(0);
+        this.markEscaped();
+    }
+
+    public isEscaped(): boolean {
+        return this.escaped;
+    }
+
+    /** Every splat of the ordinary attack this one belongs to, itself included; empty for damage queued by itself. */
+    private attackSplats: readonly HitDamage[] = [];
+    private landed = false;
+    private dropped = false;
+
+    public setAttackSplats(splats: readonly HitDamage[]): HitDamage {
+        this.attackSplats = splats;
+        return this;
+    }
+
+    /** HitQueue takes it off its target now. */
+    public markLanded(): void {
+        this.landed = true;
+    }
+
+    /** Whether a splat of this one's attack has landed, so that the others are only the rest of it. */
+    public hasAttackBegun(): boolean {
+        return this.attackSplats.some((splat) => splat.landed);
+    }
+
+    /** The splats of this one's attack that haven't landed yet no longer do (HitQueue skips them). */
+    public dropAttack(): void {
+        for (const splat of this.attackSplats) splat.dropped = true;
+    }
+
+    public isDropped(): boolean {
+        return this.dropped;
+    }
+
+    private attack = false;
+
+    /**
+     * A monster's attack queued as bare damage (a special on a tile, a stomp, a boss's own hazard): the player it
+     * lands on is in combat for the logout timer, as after an ordinary attack. For one that names no source, since
+     * a source also decides credit and what an animation stall holds. Nothing else changes.
+     */
+    public markAttack(): HitDamage {
+        this.attack = true;
+        return this;
+    }
+
+    /**
+     * Whether this hit counts for its target's logout timer by itself: marked, or dealt by an NPC. Live lets a player
+     * log out right after a poison splat, a boss's too (rsprox_transcripts/227/02121.txt ticks 43-61), and a rebound
+     * is the player's own doing.
+     */
+    public countsAsAttack(): boolean {
+        if (this.reflected || this.startHitmask === HitMask.GREEN) return false;
+        return this.attack || this.source?.isNpc() === true;
+    }
+
+    private monsterHit: boolean | null = null;
+
+    /**
+     * For damage that is a monster's hit though it neither names one nor counts for the logout timer (a raid boss's
+     * special, a burn it leaves), so that what reduces monsters' hits reduces it. `false`: a death a script deals, which
+     * nothing may reduce. Nothing else changes.
+     */
+    public markMonsterHit(monsterHit = true): HitDamage {
+        this.monsterHit = monsterHit;
+        return this;
+    }
+
+    /** Whether what reduces monsters' hits reduces this one: as marked, or else when it counts as an attack. */
+    public isMonsterHit(): boolean {
+        return !this.reflected && (this.monsterHit ?? this.countsAsAttack());
+    }
+
     /**
      * Where a hit queued straight to the target came from, past the NPC hit-modify hooks:
      * a thrall's attack, a ring's recoil or vengeance. Content whose rules live in those hooks
@@ -194,6 +343,22 @@ export class HitDamage {
 
     public getOrigin(): HitDamageOrigin | null {
         return this.origin;
+    }
+
+    /**
+     * The style of an attack queued straight to the target by a player's thrall, guardian or minion, for content where
+     * the style matters (the Nightmare's totems take magic twice). Undefined for every other hit: an ordinary attack's
+     * style is its PendingHit's.
+     */
+    private attackStyle: CombatType | undefined;
+
+    public setAttackStyle(style: CombatType | undefined): HitDamage {
+        this.attackStyle = style;
+        return this;
+    }
+
+    public getAttackStyle(): CombatType | undefined {
+        return this.attackStyle;
     }
 
     /**
@@ -218,6 +383,7 @@ export class HitDamage {
     public withoutSource(): HitDamage {
         const copy = Object.assign(Object.create(HitDamage.prototype), this) as HitDamage;
         copy.appliedObservers = [];
+        copy.attackSplats = [];
         copy.source = null;
         return copy;
     }

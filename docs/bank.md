@@ -13,6 +13,25 @@ Our code does not shorten a withdrawal of a stackable item or of a noted one, so
 Not yet implemented, seen live: `Some of your items cannot be stored in the bank.` on Deposit inventory
 (recording 717), and `Upgrade to a Jagex Account to unlock more bank space.` (recording 1636).
 
+## Items used on a bank
+
+`objects/BankBooths` answers for a banker, and for every booth, chest, counter, table or animal that opens the bank:
+one whose options, as the player sees it, have Bank, Use beside Collect, or (named booth or chest) Use or Collect. A shut one has none.
+
+- A bank that turns the player away refuses items too. Its plugin answers `bank:booth-closed` { player, object, objectId, npc, item,
+  closed, message, answered }: `closed`, with its own `message`, or `answered` when it has told the player itself. The Colosseum's
+  chest below 2,000 Glory plays Minimus's line (4108 tick 266); the Crafting Guild's chest, the Cooks' Guild's booths on a
+  free-to-play world and The Node's chest give the line their options give.
+- The two questions below count only while the player still stands where they were asked, and the booth or chest is still there.
+- A note: "Un-note the banknotes?" ("the banknote?" for one, 910944 tick 187) Yes|No, then as many as fit, with
+  "The bank exchanges your banknotes for items." or "...your banknote for an item." (rsprox 1645, at a banker). Booths and chests do the same (Wiki, Bank note), Ultimate Ironmen included
+  (Wiki, Ultimate Ironman Mode). No PIN is asked for.
+- No room: the banker says "You don't have any inventory space." (1645). Ours: a booth or a chest shows it in a plain box.
+- Any other unnoted item: the banker says "Hand me a banknote, and I'll try to convert it to an item."; a booth or a chest
+  shows "Use a banknote on the bank to convert it to an item." (1647 tick 21; 4110 tick 49, a Colosseum bank).
+- Coins and platinum tokens are exchanged for each other. With fewer than 1,000 coins: "You need at least 1,000 coins to exchange them
+  for platinum tokens.", in a box at a booth or a chest (1647 tick 15), said by a banker (1646 tick 24).
+
 ## Bank space
 
 `plugins/interface/BankSpace.plugin.js` with `plugins/interface/data/bank-space.json`. Core
@@ -66,6 +85,45 @@ Not in the captures, so these follow the Wiki transcript or are guesses:
   holds only the other two options.
 - The capture also raises `tracking_coins_lost` (varp 4513) by the price. This server doesn't
   track that, so it isn't sent.
+
+## Deposit boxes with another name
+
+Zul-Andra's chest (`snakeboss_bankchest`, 2196,3051; Wiki, oldid=14703191) and the Trahaearn mine's mine cart
+(`prif_mine_wall_deposit`, 3308,12442; Wiki, oldid=15330048) work as a bank deposit box: Deposit opens it, and an item can be used on
+them (`server/plugins/objects/BankDepositBooth.plugin.js`). I found neither on rsprox.net or rsprox.com (searched for the objects).
+
+Zul-Andra's chest is only for a player who has offered to be Zulrah's sacrifice (Wiki, Zul-Andra, oldid=15402994). Before that, Zul-Urgish
+says "You leave that alone, human. You not one of us." (Wiki, Transcript:Zul-Urgish, oldid=14869029), for Deposit and for an item used on it.
+
+## The Bank PIN's rules
+
+`plugins/interface/bankpin/`, tests in `server/tests/bank-pin.test.cjs`:
+
+- **A new PIN** can't be four of the same digit or four in sequence, up or down ([Wiki](https://oldschool.runescape.wiki/w/Bank_PIN)).
+  The keypad closes with a line saying so (ours: no source has live's words). A PIN set before this rule stays.
+- **A first PIN** takes effect after 7 days, whatever the recovery delay, and the settings show the time left (rsprox
+  240/911359 t34, 241/900121 t2687). Ironman setup's PIN is in effect at once, as live says there.
+- **Deleting** the PIN, with it or through "I don't know it.", takes the recovery delay: 3 days (the recorded default) or 7.
+- **Changing** it takes the recovery delay too, and the current PIN stays until then (Wiki, Transcript:Banker tutor, "How do
+  I remove my PIN?"; no recording shows a change).
+- Either can be cancelled from the settings until its time comes.
+- **Setting a first PIN** asks "Do you really wish to set a PIN on your bank account?" in the settings' place; Yes opens the
+  keypad in the same tick (240/911359 t23-25, 241/900121 t2665-2667). No goes back to the settings (ours: no recording has it).
+- **While a first PIN is coming**, the first try at the bank or the Grand Exchange after a login asks "A PIN will be set in
+  6 days, 20 hours, 46 minutes." Yes says "Your PIN is still pending." and opens it in the same tick (240/911360 t31-34,
+  240/911362 t957-959); it isn't asked again until the next login, nor in the session the PIN was set in (241/900121 t2694).
+  Closing it answers nothing, and the next try asks again (241/900125 t3392-3395). No cancels the PIN and shows the settings
+  (the button's words are live's; what follows is ours). Deposit boxes and the other things the PIN guards don't ask: no
+  recording has them.
+- **Sound 1040** plays as the confirm keypad opens, when its entry matches (240/911359 t34, 241/900121 t2687) and on Yes to
+  the question about a coming PIN (240/911360 t34, 240/911362 t959). Ironman
+  setup's matching entry has none (241/900087 t857); that a changed PIN's plays it is ours.
+- **Odovacar** (Tarn's Lair) takes his 100 coins as the bank or the collection box opens, so a keypad or a question that is
+  closed, or answered No, costs nothing. Ours: no recording or Wiki text shows him with a PIN.
+- **Defaults:** 3 days and "Lock after 5 minutes offline" (240/911359, 241/900121). They were 7 days and "Always lock", and a
+  save left out a value equal to its default. A save from then has no `bank-pin:settings`: at its first login a player with a
+  PIN, or one coming, gets the old value for each setting the save doesn't hold, and the mark is saved. Since then a picked
+  value is always in the save.
 
 ## Bank tutorial (rsprox captures)
 

@@ -113,6 +113,8 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
   if (!player || !npc || !validCorpse(npc, player)) return false;
   const session = sessionOf(npc);
   const drops = roll(player, npcKey, boss);
+  // The kill's Deadman sigil comes with the harvest, whichever it is.
+  api.emitCustomEvent("sigils:kill-drops", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops });
   player.performAnimation(new core.Animation(PICKING_ANIMATION));
   // The harvest is this roll, so pets, clue capacity, ironman rules and the collection log read it
   // here; the kill itself was already counted by Combat Achievements (countKill: false).
@@ -124,6 +126,7 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
     const online = player.isRegistered();
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops, countKill: false });
     api.emitCustomEvent("npc-drops:finalize", { player, drops });
+    api.emitCustomEvent("sigils:dropped", { drops });
     if (online) {
       player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 0);
       player.getPacketSender().sendSound(LOOT_SOUND, 1, 0);

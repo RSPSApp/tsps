@@ -235,7 +235,9 @@ function hasLockpick(player) {
 
 function outcomeFor(player) {
   const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
-  if (random() < successChance(level, hasLockpick(player))) return "unlock";
+  const picked = { player, success: random() < successChance(level, hasLockpick(player)) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (picked.success) return "unlock";
   return random() < TRAP_CHANCE ? "trap" : "fail";
 }
 
@@ -273,6 +275,6 @@ module.exports = function attach(pluginApi) {
   pluginApi.onObjectInteraction("Chest", { Picklock: picklock });
 };
 module.exports._test = {
-  successChance, rollLoot, picklock, opened, LOOT, TRAP_AREA, LEVEL, XP,
+  successChance, outcomeFor, rollLoot, picklock, opened, LOOT, TRAP_AREA, LEVEL, XP,
   setRandom(fn) { random = fn ?? Math.random; },
 };

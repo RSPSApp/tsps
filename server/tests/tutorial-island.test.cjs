@@ -49,13 +49,14 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
   const player = new Player(null);
   player.setUsername("tutorial");
   player.setLocation(new core.Location(x, y, 0));
-  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [] };
+  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [], texts: [] };
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
       if (key === "getVarbit" || key === "getVarp") return 0;
       if (key === "getChatboxGroupId") return -1; // no chatbox tracking here
       if (key === "sendMessage") sent.messages.push(args[0]);
+      else sent.texts.push(...args.filter((arg) => typeof arg === "string"));
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
       if (key === "sendVarbit") sent.varbits.set(args[0], args[1]);
       if (key === "sendClientScript") sent.scripts.push(args);
@@ -105,7 +106,7 @@ function ticks(count) {
 }
 
 /** Click a mode button, Proceed on its popup, and enter the new PIN twice through the keypad. */
-function chooseModeWithPin(player, child, pin = "1234") {
+function chooseModeWithPin(player, child, pin = "1357") {
   click(player, child);
   const popup = player.getEnteredAmountAction();
   assert.ok(popup, "the mode confirmation waits");
@@ -187,6 +188,50 @@ test("the mining instructor's pickaxe comes with the mining step, and is given b
   assert.equal(amount(player, ITEM.PICKAXE), 1);
 });
 
+/** Clicks an object and lets the island's own skilling finish. */
+function useObject(player, objectId, x, y, wait = 8) {
+  const at = new core.Location(x, y, 0);
+  const object = new core.GameObject(objectId, at, 10, 0, null);
+  PluginManager.emitObjectInteraction({ player, object, objectId, clickType: 1, location: at, handled: false });
+  ticks(wait);
+}
+
+test("a net lost with the raw shrimps is given back while cooking them is the step", () => {
+  const { player } = tutorialPlayer(90);
+  player.getInventory().adds(ITEM.AXE, 1);
+  player.getInventory().adds(ITEM.TINDERBOX, 1);
+  player.getInventory().adds(ITEM.TUTORIAL_RAW_SHRIMPS, 1);
+  talk(player, NPC.SURVIVAL_EXPERT);
+  assert.equal(amount(player, ITEM.NET), 0, "no net while the shrimps are there to cook");
+  player.getInventory().deleteNumber(ITEM.TUTORIAL_RAW_SHRIMPS, 1);
+  talk(player, NPC.SURVIVAL_EXPERT);
+  assert.equal(amount(player, ITEM.NET), 1);
+  clickNpc(player, new NPCClass(NPC.FISHING_SPOT, new core.Location(3101, 3092, 0)), 1);
+  ticks(8);
+  assert.equal(amount(player, ITEM.TUTORIAL_RAW_SHRIMPS), 1);
+  assert.equal(progress(player), 90);
+});
+
+test("a pickaxe lost after the ores, the bar or the dagger is given back, so the dagger can be made again", () => {
+  const [TIN, COPPER, BAR, HAMMER] = [438, 436, 2349, 2347];
+  const { TIN_ROCKS, COPPER_ROCKS, FURNACE_7 } = core.ObjectIdentifiers;
+  // Smelting, a bar made, the anvil, the dagger, then on to the combat instructor until it is worn.
+  for (const step of [320, 330, 340, 350, 360, 370, 390, 400, 405]) {
+    const { player } = tutorialPlayer(step, 3081, 9504);
+    talk(player, NPC.MINING_INSTRUCTOR);
+    assert.equal(amount(player, ITEM.PICKAXE), 1, `the pickaxe at step ${step}`);
+    useObject(player, TIN_ROCKS, 3077, 9504);
+    useObject(player, COPPER_ROCKS, 3083, 9501);
+    assert.deepEqual([TIN, COPPER].map((id) => amount(player, id)), [1, 1], `the ores at step ${step}`);
+    useObject(player, FURNACE_7, 3079, 9496);
+    assert.equal(amount(player, BAR), 1, `the bar at step ${step}`);
+    talk(player, NPC.MINING_INSTRUCTOR);
+    assert.equal(amount(player, HAMMER), 1, `the hammer at step ${step}`);
+    assert.equal(amount(player, ITEM.PICKAXE), 1, "one pickaxe is enough");
+    assert.ok(progress(player) >= step, "the step never goes back");
+  }
+});
+
 test("Terrova's runes come with the Wind Strike step, and she tops them up", () => {
   const { player } = tutorialPlayer(640, 3141, 3088);
   talk(player, NPC.MAGIC_INSTRUCTOR);
@@ -215,16 +260,16 @@ test("the Ironman tutor's setup sets the mode after the PIN; off the island Adam
   assert.notEqual(player.getAttribute("ironman:mode"), "hardcore", "Proceed waits for the new PIN");
   const first = player.getEnteredAmountAction();
   assert.ok(first, "the PIN keypad opens");
-  first.execute(1234);
+  first.execute(1357);
   ticks(1);
   const second = player.getEnteredAmountAction();
   assert.ok(second, "the keypad asks for the PIN again");
-  second.execute(1234);
+  second.execute(1357);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore");
   assert.ok(String(player.getDialogueManager().getCurrent()?.getText?.()).includes("your new PIN is now in effect"));
   const pin = require("../plugins/interface/bankpin/Common.BankPin");
   assert.equal(pin.hasPin(player), true, "the new PIN is active at once");
-  assert.equal(pin.hash(player, "1234"), pin.get(player, "hash"));
+  assert.equal(pin.hash(player, "1357"), pin.get(player, "hash"));
   const query = { player, mode: "none" };
   PluginManager.emitCustomEvent("ironman:mode", query);
   assert.equal(query.label, "Hardcore Ironman");
@@ -322,18 +367,27 @@ test("the past-experience answer sets its option defaults, saved like a Settings
   assert.equal(returning.varbits.has(13772) || returning.varbits.has(6091) || returning.varbits.has(4180), false);
 });
 
-test("a new account skips welcome and waits for appearance and account setup before Past Experience", async t => {
+test("a new account skips welcome, sets its name, designs its character and finishes account setup before Past Experience", async t => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const nameScreen = require("./helpers/name-screen.cjs");
+  const { DisplayNames } = require("../dist/game/entity/impl/player/DisplayNames");
+  process.env[DisplayNames.FILE_ENV] = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-names-")), "display-names.json");
+  DisplayNames.reset();
+  // New on every world, whatever saves other tests left behind.
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "exists", () => false);
   const { player, sent } = tutorialPlayer(undefined, 3094, 3104);
   player.setAttribute(PROGRESS, undefined);
   const roots = [];
   const subs = [];
   let interfaceId = -1;
+  const opened = [];
   const base = player.getPacketSender();
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       if (key === "sendRootInterface") roots.push(args[0]);
       if (key === "sendSubInterface") subs.push(args[1]);
-      if (key === "sendInterface") interfaceId = args[0];
+      if (key === "sendInterface") { interfaceId = args[0]; opened.push(args[0]); }
       if (key === "sendInterfaceRemoval") {
         const closed = interfaceId;
         interfaceId = -1;
@@ -344,17 +398,39 @@ test("a new account skips welcome and waits for appearance and account setup bef
     },
   });
   player.getPacketSender = () => sender;
-  player.setInterfaceId = (id) => { interfaceId = id; };
+  player.setInterfaceId = (id) => { interfaceId = id; opened.push(id); };
   player.getInterfaceId = () => interfaceId;
 
-  PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true });
+  PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true, isNewLoginAccount: true });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(roots, [], "no welcome screen (378)");
+  // As captured (rsprox local 1002400 ticks 0-56): the display name screen comes first.
+  assert.equal(interfaceId, 558, "the Set display name screen opens");
+  PluginManager.emitPlayerProcess({ player });
+  assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your name")));
+  assert.notEqual(interfaceId, 929, "the experience screen waits for the name");
+
+  // Closed with no name set, it comes back, without the experience screen in between.
+  opened.length = 0;
+  sender.sendInterfaceRemoval();
+  ticks(1);
+  assert.equal(interfaceId, 558);
+  assert.ok(!opened.includes(929), `no experience screen meanwhile: ${opened}`);
+
+  sent.scripts.length = 0;
+  player.getEnteredSyntaxAction().execute("Tutor Name");
+  click(player, nameScreen.uid("look_up_name"));
+  ticks(2);
+  click(player, nameScreen.uid("set_name"));
+  // Closed during Set name's two ticks: the name is set and the design follows, not a blank name screen.
+  ticks(1);
+  sender.sendInterfaceRemoval();
+  ticks(2);
+  assert.equal(player.getDisplayName(), "Tutor Name");
   assert.ok(subs.includes(679), "the character design opens");
   assert.equal(interfaceId, 679);
   assert.ok(!sent.messages.some((text) => text.includes("::mm")), "no ::mm hint");
-
-  PluginManager.emitPlayerProcess({ player });
+  ticks(1);
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your appearance")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the design");
 
@@ -414,6 +490,26 @@ test("with the chef's flour and water in hand, the step highlights them instead 
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("click on the flour in your inventory")));
 });
 
+test("a player who lost the bread dough gets flour and water from the chef again, and can bake", () => {
+  const [FLOUR, WATER, DOUGH, BREAD] = [2516, 1929, 2307, 2309];
+  const { player } = tutorialPlayer(160, 3075, 3084); // the dough is made, and gone
+  talk(player, 3305);
+  assert.deepEqual([FLOUR, WATER].map((id) => amount(player, id)), [1, 1]);
+  assert.equal(progress(player), 160);
+  const [used, on] = [FLOUR, WATER].map((id) => new core.Item(id, 1));
+  PluginManager.emitItemOnItem({ player, usedItem: used, usedItemId: FLOUR, usedItemSlot: 0, usedWithItem: on, usedWithItemId: WATER, usedWithItemSlot: 1, handled: false });
+  assert.deepEqual([FLOUR, WATER, DOUGH].map((id) => amount(player, id)), [0, 0, 1]);
+  // With the dough in hand he recaps instead, and gives nothing.
+  assert.match(talk(player, 3305, 1)[0], /Do you need something\?/);
+  assert.deepEqual([FLOUR, WATER].map((id) => amount(player, id)), [0, 0]);
+  const at = new core.Location(3075, 3081, 0);
+  const range = new core.GameObject(core.ObjectIdentifiers.RANGE_5, at, 10, 0, null);
+  PluginManager.emitObjectInteraction({ player, object: range, objectId: range.getId(), clickType: 1, location: at, handled: false });
+  ticks(8);
+  assert.deepEqual([DOUGH, BREAD].map((id) => amount(player, id)), [0, 1]);
+  assert.equal(progress(player), 170);
+});
+
 test("the tutorial furnace smelts the bronze bar straight away, without the smelting menu", () => {
   const { player } = tutorialPlayer(320, 3078, 9496);
   player.getInventory().adds(438, 1); // tin ore
@@ -445,6 +541,16 @@ test("a tutorial door walks the player through and closes again; the step moves 
   assert.equal(progress(player), 20);
 });
 
+test("nothing on the island kills, and the Items Kept on Death screen calls it a safe area; off it the screen doesn't", () => {
+  const openDeathScreen = require("./helpers/death-screen.cjs");
+  const { player } = tutorialPlayer(420);
+  assert.match(openDeathScreen(PluginManager, player).message, /^You're in a <col=ff0000>safe area<\/col>\./);
+  player.setHitpoints(0);
+  assert.ok(!player.isDyingReturn(), "no death began");
+  assert.equal(player.getHitpoints(), 1);
+  assert.equal(openDeathScreen(PluginManager, tutorialPlayer(1000, 3222, 3218).player).message, "");
+});
+
 test("the player can't walk away while fishing", () => {
   const { player } = tutorialPlayer(40, 3101, 3093);
   player.getInventory().adds(ITEM.NET, 1);
@@ -468,6 +574,61 @@ test("a door clicked from beside it (not in line with it) still walks out, not i
   }
   assert.equal(player.getLocation().getX(), 3098, "ends outside");
   assert.ok(!visited.slice(visited.indexOf("3098,3107") + 1).some((tile) => tile.startsWith("3097")), "never back inside");
+});
+
+test("only the player who clicked a door or gate passes it: the doorway stays blocked while its leaves are open", () => {
+  const { passages } = require("../plugins/areas/data/tutorial-island.json");
+  const SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // the wall's side of its tile, by rotation
+  const blocked = (a, b) => !core.RegionManager.canMove(a[0], a[1], b[0], b[1], 0, 1, 1, null);
+  for (const passage of passages.doors) {
+    const pairs = passage.closed.map((leaf) => {
+      const [dx, dy] = SIDE[leaf.rotation];
+      return [leaf.tile, [leaf.tile[0] + dx, leaf.tile[1] + dy]];
+    });
+    const shut = () => pairs.every(([own, across]) => blocked(own, across) && blocked(across, own));
+    const [leaf] = passage.closed;
+    const [own, across] = pairs[0];
+    core.RegionManager.loadMapFiles(own[0], own[1]);
+    const name = `${leaf.id} at ${leaf.tile}`;
+    assert.ok(shut(), `${name} starts closed`);
+
+    const { player } = tutorialPlayer(680, own[0], own[1]);
+    PluginManager.emitCustomEvent("door:toggle", { player, objectId: leaf.id, location: new core.Location(own[0], own[1], 0), handled: false });
+    const open = passage.open[0];
+    const leafShown = () => core.MapObjects.get(open.id, new core.Location(open.tile[0], open.tile[1], 0), null) != null;
+    assert.ok(leafShown(), `${name} shows its open leaf`);
+    assert.ok(shut(), `${name} lets nobody else through while it is open`);
+    ticks(1);
+    assert.ok(shut(), `${name} lets nobody else through on the next tick`);
+    ticks(4);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], across, `${name} walks the player through`);
+    assert.ok(!leafShown(), `${name} closes again`);
+    assert.ok(shut(), `${name} ends closed`);
+    assert.ok(core.MapObjects.get(leaf.id, new core.Location(own[0], own[1], 0), null), `${name} is back`);
+  }
+});
+
+test("every door and gate leaves the walls around it as they were, use after use", () => {
+  const { passages } = require("../plugins/areas/data/tutorial-island.json");
+  for (const passage of passages.doors) {
+    const [leaf] = passage.closed;
+    const [x, y] = leaf.tile;
+    core.RegionManager.loadMapFiles(x, y);
+    const clips = () => {
+      const tiles = {};
+      for (let dx = -4; dx <= 4; dx++) {
+        for (let dy = -4; dy <= 4; dy++) tiles[`${x + dx},${y + dy}`] = core.RegionManager.getClipping(x + dx, y + dy, 0, null);
+      }
+      return tiles;
+    };
+    const shut = clips();
+    for (let use = 0; use < 2; use++) {
+      const { player } = tutorialPlayer(680, x, y);
+      PluginManager.emitCustomEvent("door:toggle", { player, objectId: leaf.id, location: new core.Location(x, y, 0), handled: false });
+      ticks(6);
+      assert.deepEqual(clips(), shut, `${leaf.id} at ${leaf.tile}`);
+    }
+  }
 });
 
 test("the Wind Strike highlight is cleared once the spell is cast, as captured", () => {
@@ -567,7 +728,7 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
   assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
   assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
+    [[COINS, 100 + 25], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted, the coins with the tutorial's 25");
   for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
   for (const g of dropped) core.ItemOnGroundManager.deregister(g);
 
@@ -578,8 +739,8 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   console.warn = () => {};
   try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
   const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
-  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
-    "an amount above the stack limit is skipped; the limit itself is allowed");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647], [COINS, 25]],
+    "an amount above the stack limit is skipped; the limit itself is allowed, and the tutorial's coins lie beside it");
   for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
 
   kit = [];
@@ -812,9 +973,9 @@ test("cancelling the keypad, a mismatched PIN or closing it leaves the setup cho
 
   click(player, IRONMAN_SETUP_HARDCORE);
   player.getEnteredAmountAction().execute(1);
-  player.getEnteredAmountAction().execute(1234);
+  player.getEnteredAmountAction().execute(1357);
   ticks(1);
-  player.getEnteredAmountAction().execute(5678);
+  player.getEnteredAmountAction().execute(2468);
   await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
@@ -862,6 +1023,42 @@ test("the tutorial bank booth gives its 25 coins once, however often it is click
   booth();
   booth();
   assert.equal(coinsEverywhere(), 25, "no more coins from clicking again");
+});
+
+// The Wiki has the coins banked for everyone; an Ultimate Ironman could never take them out.
+test("an Ultimate Ironman gets the tutorial's 25 coins in hand on arrival, whenever they chose the mode", () => {
+  const at = new core.Location(3122, 3124, 0);
+  const booth = (player) => {
+    const object = new core.GameObject(core.ObjectIdentifiers.BANK_BOOTH_7, at, 10, 0, null);
+    PluginManager.emitObjectInteraction({ player, object, objectId: core.ObjectIdentifiers.BANK_BOOTH_7, clickType: 1, location: at, handled: false });
+  };
+  const { COINS } = core.ItemIdentifiers;
+  const banked = (player) => player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(COINS) ?? 0), 0);
+  const ultimate = (player) => player.setAttribute("ironman:mode", "ultimate");
+  const ways = {
+    "without the booth": ultimate,
+    "after the booth": (player) => { booth(player); assert.equal(banked(player), 25); ultimate(player); },
+    "after dragging the booth's coins to a tab of their own": (player) => {
+      booth(player);
+      core.Bank.moveToTab(player, 0, COINS, 1);
+      assert.deepEqual([player.getBank(0).getAmount(COINS), player.getBank(1).getAmount(COINS)], [0, 25]);
+      ultimate(player);
+    },
+    "before the booth": (player) => { ultimate(player); booth(player); booth(player); assert.equal(banked(player), 0); },
+  };
+  const arrive = (play) => {
+    const { player, sent } = tutorialPlayer(510, 3122, 3123);
+    play(player);
+    player.setAttribute(PROGRESS, 680);
+    player.setLocation(new core.Location(3222, 3218, 0));
+    PluginManager.emitPlayerProcess({ player });
+    assert.equal(progress(player), 1000);
+    return { inHand: amount(player, COINS), banked: banked(player) };
+  };
+  for (const [when, play] of Object.entries(ways)) {
+    assert.deepEqual(arrive(play), { inHand: 25, banked: 0 }, when);
+  }
+  assert.deepEqual(arrive(booth), { inHand: 0, banked: 25 }, "anyone else");
 });
 
 test("a new league or Grid Master character never starts the tutorial", () => {

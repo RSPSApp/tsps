@@ -137,3 +137,17 @@ test('a logout mid-ride is saved on the other train', () => {
   assert.deepEqual(xyz(player), [2444, 5533, 0]);
   assert.equal(Train._test.riding.has(player), false);
 });
+
+test('a server stop at any tick of a ride saves the player on the other train, free to act if the stop is called off', () => {
+  for (const ticks of [36, 38, 41, 48, 49]) {
+    const player = rider();
+    step(player, 2479, 5538);
+    tick([player], ticks);
+    Train._test.landEveryone();
+    assert.deepEqual(xyz(player), [2444, 5533, 0], `stopped at ${ticks}`);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    tick([player], 16);
+    assert.deepEqual(xyz(player), [2444, 5533, 0]);
+    core.TaskManager.cancelTasks(player);
+  }
+});

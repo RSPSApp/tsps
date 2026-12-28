@@ -75,8 +75,11 @@ test('tracking fire catches on its 60-cycle graphic arrival, not on emission', t
   assert.equal(fight.life.hits.fire.get(player), 1);
   for (let i = 0; i < 4; i++) step();
   assert.equal(player.getHitpoints(), 74, 'no burn before its five-tick interval');
+  const carried = () => player.getCombat().getHitQueue().getLastAppliedHit().isStatusDamage();
+  assert.equal(carried(), false);
   step();
   assert.equal(player.getHitpoints(), 69, 'first burn lands five ticks after the arrival hit');
+  assert.equal(carried(), true, 'a burn, which leaves a ring of life alone');
 });
 
 test('the second tracking step waits for all 75 cycles and rechecks the tile', t => {

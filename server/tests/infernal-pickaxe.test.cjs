@@ -12,11 +12,15 @@ const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 
 const InfernalPickaxe = require("../plugins/skills/mining/InfernalPickaxe.Mining");
 
+/** Every event the pickaxe sends (`smithing:bar-for-ore` unanswered here: no Smithing plugin). */
+const made = [];
+
 InfernalPickaxe.attach({
   core: { Skill, Equipment, ItemIds, ItemIdentifiers },
   onItemOnItem() {},
   onItemAction() {},
   persistAttribute() {},
+  emitCustomEvent: (name, payload) => made.push([name, payload]),
 });
 
 function pickaxe(id = ItemIds.INFERNAL_PICKAXE, meta = {}) {

@@ -229,6 +229,28 @@ test('a new character designs itself in Death\'s Office, and Death greets it onc
   assert.equal(said('deaths-office:talk').length, 1, 'once');
 });
 
+test('Death also waits for the display name screen before the designer, a relog on it included', () => {
+  for (const isNewAccount of [true, false]) {
+    events = [];
+    const p = player();
+    let naming = true;
+    handlers['account:creation-pending'] = [(query) => { if (query.player === p && naming) query.pending = true; }];
+    if (!isNewAccount) p.setAttribute(Common.ARRIVAL_ATTRIBUTE, 1);
+    handlers.login[0]({ player: p, isNewAccount });
+    p.interfaces.push(558);
+    tick(5);
+    const greeting = { player: p, context: { login: true }, handled: false };
+    for (const handler of handlers['deaths-office:greet']) handler(greeting);
+    naming = false;
+    p.interfaces.push(679); // the name is set: the designer follows
+    for (const handler of handlers['account:creation-complete']) handler({ player: p });
+    tick(5);
+    assert.equal(said('deaths-office:talk').length, 0, `new account ${isNewAccount}: still waiting`);
+    for (const handler of handlers['interface:closed']) handler({ player: p, interfaceId: 679 });
+    assert.equal(said('deaths-office:talk').length, 1, `new account ${isNewAccount}`);
+  }
+});
+
 test('without a designer Death greets as the character reaches him', () => {
   const p = player();
   handlers.login[0]({ player: p, isNewAccount: true });
@@ -347,6 +369,42 @@ test('a death that counts is told to everyone, each in their chatbox\'s colours'
   assert.equal(p.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true);
   assert.ok(p.getAttribute(Common.DIED_DATE_ATTRIBUTE) > 8000, 'days since 27 February 2002');
   assert.equal(said('persistence:save').at(-1).reason, 'hardcore-death');
+});
+
+test('a logout that counts as a death is chosen over at the next login, with no broadcast: no blow ended it', () => {
+  const p = player();
+  for (const handler of handlers['player:died-away']) handler({ player: p, dangerous: true, groupDangerous: true });
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true);
+  assert.equal(said('persistence:save').at(-1).reason, 'hardcore-death');
+});
+
+test('the choice for a logout is made once: an older save that tells it again asks nothing, until it is made it asks again', async () => {
+  const away = (p, id) => { for (const handler of handlers['player:died-away']) handler({ player: p, dangerous: true, groupDangerous: true, id }); };
+  for (const [button, confirm] of [[15, DATA.ours.confirmReset], [7, DATA.ours.confirmTransfer]]) {
+    const logout = `logout-${button}`;
+    const saved = () => { saves.set('hardcore:Fast Plank', storedSave({ life: 1, attributes: { [Common.DIED_LOGOUT_ATTRIBUTE]: logout } })); saves.delete('main:Fast Plank'); };
+    saved();
+    away(player(), logout);
+    const p = player();
+    away(p, logout);
+    assert.equal(p.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true, 'not chosen yet');
+    handlers.button[0]({ player: p, buttonId: (982 << 16) | button });
+    prompts.at(-1).pick(confirm);
+    online.delete('Fast Plank');
+    await waitFor(() => { Common.resetStoreCache(); return Common.logoutSettled('Fast Plank', logout); });
+    const restored = player();
+    away(restored, logout);
+    assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), undefined, 'chosen already');
+    away(restored, 'another');
+    assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true, 'another logout');
+  }
+  for (const logout of ['logout-15', 'logout-7']) {
+    const restored = player();
+    away(restored, logout);
+    assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), undefined, `${logout} was chosen over before`);
+  }
+  assert.equal(saves.get('main:Fast Plank').attributes[Common.DIED_LOGOUT_ATTRIBUTE], undefined, 'nothing of it goes with a Transfer');
 });
 
 test('a safe death (a minigame) is neither told nor chosen over', () => {

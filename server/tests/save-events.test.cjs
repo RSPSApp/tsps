@@ -118,7 +118,7 @@ test("shutdown is cancelled if snapshots or asynchronous writes fail", async () 
   PluginManager.emitServerShutdown = () => {};
   try {
     for (const diskFailure of [true, false]) {
-      GameConstants.PLAYER_PERSISTENCE = { flush: async () => {
+      GameConstants.PLAYER_PERSISTENCE = { holdSaves: () => {}, resumeSaves: () => {}, flush: async () => {
         if (diskFailure) throw new Error("test write failure");
       } };
       World.savePlayers = () => ({ saved: 0, failed: diskFailure ? 0 : 1 });

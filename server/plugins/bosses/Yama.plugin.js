@@ -14,6 +14,7 @@ const Flares = require("./yama/Flares.Yama");
 const Hazards = require("./yama/Hazards.Yama");
 const Hits = require("./yama/Hits.Yama");
 const Contracts = require("./yama/Contracts.Yama");
+const CombatAchievements = require("./yama/CombatAchievements.Yama");
 const Judge = require("./yama/Judge.Yama");
 const Lockbox = require("./yama/Lockbox.Yama");
 const Dossier = require("./yama/Dossier.Yama");
@@ -38,6 +39,7 @@ module.exports = {
     Hazards.attachHazards(api);
     Hits.attachHits(api);
     Contracts.attachContracts(api);
+    CombatAchievements.attachCombatAchievements(api);
     Judge.attachJudge(api);
     Lockbox.attachLockbox(api);
     Dossier.attachDossier(api);

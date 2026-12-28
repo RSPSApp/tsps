@@ -2940,7 +2940,7 @@
       "object": 17068,
       "at": [3252,3179,0],
       "level": 8,
-      "note": "Wiki: Broken Raft; rsprox capture 347 (rev 230): the grapple both ways (docs/agility-shortcuts.md)",
+      "note": "Wiki: Broken Raft; rsprox capture 347 (rev 230): the grapple both ways (docs/agility-shortcuts.md), refused at once with \"I can't do that from here, get closer.\" beyond three tiles of a bank's firing tile (ticks 1922-1937 from (3245,3182) and farther; accepted from (3246,3182) tick 1940 and (3259,3177) tick 4052)",
       "requires": [
         {
           "method":"grapple",

@@ -1003,6 +1003,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TwistedBow` | TwistedBow | items | yes | Gives the twisted bow its accuracy and damage scaling from the target's Magic level, with a higher cap inside Chambers of Xeric. (members only) |
 | `TwistedRelicHunterCane` | TwistedRelicHunterCane | items | yes | The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn, and refused in combat. (members only) |
 | `UgthankiDung` | UgthankiDung | items | yes | Ugthanki dung: the kebab seller's red hot sauce, the Pollnivneach trough's dung and the Camulet camels' dung. (members only) |
+| `UnbankableRewards` | UnbankableRewards | items | yes | Experience lamps and books that can't be banked, the random events' lamp and Book of Knowledge among them. |
 | `VenatorBow` | VenatorBow | items | yes | Adds the venator bow and its echo version: charging with ancient essence and shots that ricochet to extra targets in multicombat. (members only) |
 | `VoidEquipment` | VoidEquipment | items | yes | Applies the Void Knight set bonuses for melee, ranged and magic, normal or elite, and redraws the combat tab when the set changes. (members only) |
 | `VolcanicForge` | VolcanicForge | items | yes | Lets players combine the three Odium or Malediction ward shards at the Volcanic Forge in the Wilderness. (members only) |

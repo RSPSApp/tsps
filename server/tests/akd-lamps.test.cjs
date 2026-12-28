@@ -150,6 +150,14 @@ function dragToTab(f, id, tab) {
   closeUi(f);
 }
 
+/** Moves `count` held copies into a bank tab: lamps banked before the bank refused them (unbankable-rewards.test.cjs). */
+function bankedBefore(f, id, count, tab) {
+  for (let i = 0; i < count; i++) {
+    f.inv.deleteNumber(id, 1);
+    f.p.getBank(tab).add(item(id), false);
+  }
+}
+
 function xpSlot(skill) {
   for (let slot = 0; slot < 24; slot++) if (XpReward._test.skillForSlot(slot) === skill) return slot;
   assert.fail("no xpreward slot for the skill");
@@ -192,7 +200,7 @@ test("banked lamps count: Fullore doesn't top up past two", async (t) => {
   const f = actor(t);
   await talk(t, f);
   assert.equal(f.inv.getAmount(lamp()), 2, "control: two lamps");
-  depositAll(f, lamp());
+  bankedBefore(f, lamp(), 2, 0);
   assert.equal(banked(f, lamp()), 2, "both really reached the bank");
   await talk(t, f);
   assert.equal(owned(f, lamp()), 2, "no more lamps");
@@ -201,7 +209,7 @@ test("banked lamps count: Fullore doesn't top up past two", async (t) => {
 test("lamps in any bank tab count", async (t) => {
   const f = actor(t);
   await talk(t, f);
-  dragToTab(f, lamp(), 3);
+  bankedBefore(f, lamp(), 1, 3);
   assert.equal(f.inv.getAmount(lamp()), 1, "control: one lamp left the inventory");
   assert.equal(f.p.getBank(0).getAmount(lamp()), 0, "not in the first tab");
   assert.equal(banked(f, lamp()), 1, "but in the bank");

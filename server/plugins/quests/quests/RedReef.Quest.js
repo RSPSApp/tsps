@@ -1278,7 +1278,7 @@ module.exports = function registerRedReefQuest(api) {
     }
   }
 
-  /** Owner-private pirate ship sunk by the player's cannon (Sailing ShipCombat event). */
+  /** Owner-private pirate ship sunk by the player's cannon, or with its crew dead (Sailing's event). */
   function handleShipSunk(event) {
     const { player, ship } = event;
     if (!player || !ship || quest.getStage(player) !== STAGE_PAXTON_TASKED) return;

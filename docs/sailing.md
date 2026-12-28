@@ -288,7 +288,7 @@ ticks in each without the part for it.
 Boat combat: sea creatures, the boat's cannons (manned by the player or a crewmate), ranged and
 magic from the deck, the boat's HP and repairs, harvesting corpses, and bounty tasks
 ([port-tasks.md](port-tasks.md)). Code: `SeaCombat.Sailing.js` and `seacombat/` (`Cannon`,
-`Effects`, `Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`), `crew/Cannon.Crew.js`,
+`Effects`, `Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`, `EnemyCrew`), `crew/Cannon.Crew.js`,
 `crew/Repair.Crew.js`, `porttasks/Bounty.PortTasks.js`; static ships' cannon fire stays in
 `ShipCombat.Sailing.js`. Data: `data/sea-combat.json`. Tests: `server/tests/sea-combat.test.cjs`.
 
@@ -432,6 +432,11 @@ Bounty tasks, Repair kits).
   takes them no nearer, "I can't reach that!" (captured). The client faces a target in another
   world view from where the player stands in the world, relative to the deck it turns with
   (`PlayerMovementSync.acrossDeckOrientation`).
+- **An enemy ship's crew** (`EnemyCrew.SeaCombat.js`; Wiki: The Red Reef; rsprox 238/4152 ticks 749-903, 241/900144
+  ticks 3854-4037) is fought the same way: bows and spells at the weapon's own range, no melee. In the ship's data
+  (`static-ships.json`) each has a `role`. The captain shoots an iron arrow every five ticks at a player within seven
+  tiles, unprovoked, and Protect from Missiles stops it; the others shoot only as the last one aboard. With both
+  cannoneers dead the ship's cannons stop. Seven ticks after the last of them dies, the ship counts as sunk.
 - **Not from a facility.** At the helm an Attack click on any NPC, at sea or ashore, is answered on its tick with "You
   cannot do that while operating a boat facility." (rsprox, 13 clicks, such as 948 ticks 1800 and 18074 and 1004 tick
   5593). The player looks at the NPC for that tick and turns back on the next, nobody walks and the steering goes on. A

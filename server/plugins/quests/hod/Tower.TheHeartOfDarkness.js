@@ -1,7 +1,7 @@
 /** The four Tower of Ascension trials: RSProx 1695 and the OSRS Wiki walkthrough. */
 module.exports = function tower(shared) {
   const { api, PAGE, S, Scenes, play, after, locate, variantSteps, advance, held, stage, stopFollowing } = shared;
-  const { Animation, CombatMethod, CombatType, Graphic, HitDamage, HitMask, Location, PendingHit, PrayerHandler, Skill } = api.core;
+  const { Animation, CombatMethod, CombatType, Graphic, HitDamage, HitMask, Location, NPC, PendingHit, PrayerHandler, Skill } = api.core;
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const { crossingFor } = require('../../objects/WallDoor.Doors');
   const { holdSceneClicks } = require('../QuestScenes');
@@ -575,6 +575,8 @@ module.exports = function tower(shared) {
     npc.__hodDefeated = true;
     npc.getCombat().reset();
     if (npc.__hodTrial) {
+      // Beaten, he passes the prince and the other brawlers on his way back (RSProx 1695 tick 3633, 1140 tick 6465).
+      npc.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG, true);
       scene.fighters.delete(npc);
       npc.setEnabledOps(0);
       npc.performAnimation(new Animation(HIT));

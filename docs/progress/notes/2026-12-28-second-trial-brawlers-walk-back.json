@@ -1,0 +1,32 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-28, fix/tests-failing-on-main-3: In the Tower of Ascension's second trial a beaten brawler walks back to his post through the prince and the other brawlers. One with the prince in his way stopped there and knelt in the middle of the room. Recorded: rsprox 226/1695 tick 3633 and 237/1140 ticks 6465, 6466 and 6481. Verified by server/tests/heart-of-darkness-second-trial.test.cjs. Limits: he still takes the diagonal steps first, where the recorded ones come last. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "second-trial-beaten-brawlers",
+        "name": "The second trial's beaten brawlers",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1695",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A beaten brawler steps onto the tile the prince stands on and walks on to his post (t3633-t3635)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "He takes the diagonal steps first here; recorded, they come last."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js"
+  ]
+}

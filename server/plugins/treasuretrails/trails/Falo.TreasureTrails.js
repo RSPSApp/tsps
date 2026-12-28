@@ -67,8 +67,7 @@ function talk(event) {
 function isAnswer(song, itemId) {
   const definition = core.ItemDefinition.forId(itemId);
   if (!definition || definition.isNoted()) return false;
-  if (song.answer.anyOf) return song.answer.anyOf.includes(itemId);
-  return core.CacheDefinitions.getItem(itemId)?.params?.get?.(Catalogue.TRAIL_ITEM_GROUP_PARAM) === song.answer.group;
+  return Catalogue.matchesTrailItem(core, itemId, song.answer, (id) => Catalogue.plainFormOf(api, id));
 }
 
 function showItem(event) {

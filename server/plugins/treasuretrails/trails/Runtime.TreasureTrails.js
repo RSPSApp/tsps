@@ -956,8 +956,7 @@ function encounterDied({ npc }) {
 function wearing(player, requirement) {
   if (requirement.emptySlot != null)
     return !player.getEquipment().getItems().some(item => item && item.getId() > 0 && core.ItemDefinition.forId(item.getId()).getEquipmentType().getSlot() === requirement.emptySlot);
-  return player.getEquipment().getItems().some(item => item && (requirement.anyOf ? requirement.anyOf.includes(item.getId()) :
-    core.CacheDefinitions.getItem(item.getId())?.params?.get?.(Catalogue.TRAIL_ITEM_GROUP_PARAM) === requirement.group));
+  return player.getEquipment().getItems().some(item => item && Catalogue.matchesTrailItem(core, item.getId(), requirement, (id) => Catalogue.plainFormOf(api, id)));
 }
 
 function emoteReady(player, step) {

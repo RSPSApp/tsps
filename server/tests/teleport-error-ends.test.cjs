@@ -83,6 +83,18 @@ function failAfter(t, object, method) {
   const real = object[method];
   t.mock.method(object, method, function (...args) { real.apply(this, args); fail(); });
 }
+/** The next call of `object[method]` for which `when` holds does its work and then throws; returns whether it has. */
+function failOnce(t, object, method, when = () => true) {
+  const real = object[method];
+  let failed = false;
+  t.mock.method(object, method, function (...args) {
+    const now = !failed && when(...args);
+    const result = real.apply(this, args);
+    if (now) { failed = true; fail(); }
+    return result;
+  });
+  return () => failed;
+}
 /** The player's animation `id` throws, every time. */
 function failOn(t, player, id) {
   const real = player.performAnimation;
@@ -200,4 +212,15 @@ test("Death's portal lets go of a player its move failed for", async (t) => {
   ticks(6);
   assert.equal(errors.length, 1, "logged once");
   assertFree(player, START, "after the error");
+});
+
+test("an error in letting go of the player after the landing still lets go of them", async (t) => {
+  const { player, errors } = await enter(t);
+  const movement = player.getMovementQueue();
+  core.TeleportHandler.teleport(player, new core.Location(...LAND, 0), core.TeleportType.NORMAL, false);
+  const failed = failOnce(t, movement, "reset", () => !movement.isMovementBlocked() && player.isTeleportingReturn());
+  ticks(8);
+  assert.ok(failed(), "the release failed");
+  assert.equal(errors.length, 1, "logged once");
+  assertFree(player, LAND, "after the error");
 });

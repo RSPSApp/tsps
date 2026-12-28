@@ -125,8 +125,8 @@ class TeleportTask extends Task {
     /** Ends the teleport's hold on the player; also runs if the task is stopped early. */
     private release(): void {
         if (this.released) return;
-        this.released = true;
         release(this.player);
+        this.released = true; // Only now: an error in the release still lets go of them (xecute).
     }
 }
 

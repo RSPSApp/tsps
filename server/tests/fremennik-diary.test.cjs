@@ -186,6 +186,14 @@ test("the Rellekka tiara needs mine, bar and furnace in order, and resets on ano
   assert.equal(fired("craft-a-tiara-from-scratch-in-rellekka"), 1);
 });
 
+test("the Troll Stronghold's zone ends at its own walls: Mad Eadgar's Cave, on the same level beside it, is not the Stronghold", () => {
+  const [zone] = zones.find(([, handler]) => handler === T.onTrollStrongholdEnter);
+  const inside = (x, y, z) => x >= zone.minX && x <= zone.maxX && y >= zone.minY && y <= zone.maxY && zone.levels.includes(z);
+  // The Stronghold's way in and its easternmost floor; the cave's landing and its nearest and furthest floor.
+  for (const at of [[2837, 10090, 2], [2824, 10050, 2], [2866, 10090, 2]]) assert.equal(inside(...at), true, `${at}`);
+  for (const at of [[2893, 10074, 2], [2884, 10080, 2], [2900, 10089, 2]]) assert.equal(inside(...at), false, `${at}`);
+});
+
 test("easy province actions: stronghold, oak, and tiara negatives", () => {
   reset();
   T.onTrollStrongholdEnter({ player: player(2837, 10090, 2) });

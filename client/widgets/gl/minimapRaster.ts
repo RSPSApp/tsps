@@ -1,5 +1,5 @@
 /*
- * BSD 2-Clause License
+ * @license BSD 2-Clause License
  *
  * Copyright (c) 2026, MouldyToast
  * All rights reserved.

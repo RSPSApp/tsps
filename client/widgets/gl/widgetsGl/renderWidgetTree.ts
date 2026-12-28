@@ -2586,9 +2586,6 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         plane: playerLevel,
                         scale: minimapRenderScale,
                         zoom: minimapZoom,
-                        cameraYaw,
-                        middleX: maskX + (minimapMask.width >> 1) * minimapRenderScale,
-                        middleY: maskY + (minimapMask.height >> 1) * minimapRenderScale,
                         worldX, worldY, centerX, centerY,
                         project: (relX, relY) => minimapRenderer.relativeToScreen(relX, relY),
                         contains: (px, py) => minimapMask.contains(

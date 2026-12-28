@@ -14,10 +14,6 @@ export type MinimapProjectionInput = {
     scale: number;
     /** Minimap pixels per tile. */
     zoom: number;
-    cameraYaw: number;
-    /** The minimap's middle pixel, its north-west corner, in device pixels. */
-    middleX: number;
-    middleY: number;
     worldX: number;
     worldY: number;
     centerX: number;
@@ -33,24 +29,19 @@ export function createMinimapGeometry(input: MinimapProjectionInput): MinimapGeo
     const inside = (x: number, y: number, padding: number) =>
         [[0, 0], [-padding, -padding], [-padding, padding], [padding, -padding], [padding, padding]]
             .every(([dx, dy]) => input.contains(x + dx, y + dy));
-    const { cos16, sin16 } = minimapRotation(input.cameraYaw);
     // RuneLite: 20 tiles at 4 pixels a tile, so 80 minimap pixels at every zoom.
     const reach = Math.trunc((20 * 128 * 4) / input.zoom);
     const project = (x: number, y: number) => input.project((x - input.worldX) * 4, (input.worldY - y) * 4);
     return {
         drawnAt: input.now ?? performance.now(), plane: input.plane, scale: input.scale,
         worldToMinimap(x, y) {
-            // RuneLite's Perspective.localToMinimap: whole minimap pixels from the middle one, the
-            // same grid the ground is drawn on.
-            const fineX = Math.round((x - input.worldX) * 128);
-            const fineY = Math.round((y - input.worldY) * 128);
+            const fineX = (x - input.worldX) * 128;
+            const fineY = (y - input.worldY) * 128;
             if (fineX * fineX + fineY * fineY >= reach * reach) return undefined;
-            const dx = Math.trunc((fineX * input.zoom) / 128);
-            const dy = Math.trunc((fineY * input.zoom) / 128);
-            return [
-                input.middleX + ((cos16 * dx + sin16 * dy) >> 16) * input.scale,
-                input.middleY + ((sin16 * dx - cos16 * dy) >> 16) * input.scale,
-            ];
+            // Not cut to whole pixels as in RuneLite: Quest Helper takes its arrow's direction from
+            // two of these points a few pixels apart.
+            const p = project(x, y);
+            return [p.x, p.y];
         },
         projectMarker(x, y, padding = 6 * input.scale) {
             const p = project(x, y);

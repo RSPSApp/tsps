@@ -213,3 +213,18 @@ test("both backends accept another plane's cached square before requesting a mis
         for (const url of urls.values()) URL.revokeObjectURL(url);
     }
 });
+
+test("every change to the floors raises the version, so the minimap redraws", () => {
+    const floors = new MinimapFloorStore(8);
+    const placements = [{ walls: new Uint8Array(), sprites: new Int16Array() }];
+    const changed = (what: string, change: () => void, expected = true) => {
+        const before = floors.version;
+        change();
+        assert.equal(floors.version > before, expected, what);
+    };
+    changed("a floor arrives", () => floors.install({ mapX: 50, mapY: 50, minimapTerrain: [new Uint32Array(1)], minimapPlacements: placements }));
+    changed("a door build", () => floors.install({ mapX: 50, mapY: 50, minimapPlacements: placements }));
+    changed("a build with no floor", () => floors.install({ mapX: 50, mapY: 50 }), false);
+    changed("a square unloads", () => floors.remove(50, 50));
+    changed("the scene is replaced", () => floors.clear());
+});

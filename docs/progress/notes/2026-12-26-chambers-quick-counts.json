@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-26, branch fix/chambers-reload-entry-rsprox-parity: A quick Reload keeps the previous counts through landing if they were due strictly before it (rsprox.net 2528, ticks 527-529 and 565-567). A landing on the due tick skips them (611-619). Task statuses unchanged."
+}

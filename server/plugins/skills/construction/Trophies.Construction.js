@@ -1,9 +1,10 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, Skill, TaskManager } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, StatementDialogue, Skill, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const TrophyTalk = require("./TrophyTalk.Construction");
+const Menu = require("./Menu.Construction");
 
 // Skill hall trophies (rsprox captures, cache scripts 7847-7855): the head and fishing spaces take
 // a blank display in one of three woods, whose Trophies op opens poh_trophy_menu (912) with
@@ -281,6 +282,60 @@ function talkTo(event) {
   return TrophyTalk.talk(event.player, found, trophy);
 }
 
+// Remove on a display (owner, building mode; rsprox 2622 ticks 14-61, 1758-1764, 4548-4550
+// and 2626 tick 593): a mesbox pointing at the Trophies menu (and at the upgrade, for a
+// display that has one — the top tier's locs have no Upgrade op), then a menu:
+// Remove the display starts a second mesbox and a Proceed|Cancel menu, and Proceed takes
+// the display out through the usual furniture path (the mounted trophies stay collected).
+// Outside building mode, or for a guest, the generic furniture path answers as on main.
+const REMOVE_TOP_TIER = "Rather than removing the display, you could view the Trophies menu<br>to browse your mounted trophies, and to mount more items.";
+const REMOVE_UPGRADABLE = "You could upgrade that display rather than removing it.<br>Alternatively, view the Trophies menu to browse your mounted<br>trophies, and to mount more items.";
+const REMOVE_CONFIRM = "Your trophy collection will remain safe when you remove the display,<br>but you won't be able to see it again until you build another display.";
+
+function removeDisplay(event) {
+  if (event.definition?.getInteractions?.()?.[event.clickType - 1]?.toLowerCase() !== "remove") return;
+  const found = displayAt(event);
+  if (!found) return;
+  const { player } = event;
+  if (found.house.owner !== player || !House.isBuildingMode(player)) return;
+  const type = event.object?.getType?.() ?? 10;
+  const problem = found.house.canRemoveFurniture(event.location, event.objectId, type);
+  if (problem) {
+    Menu.refuse(player, problem);
+    event.handled = true;
+    return;
+  }
+  event.handled = true;
+  const upgradable = found.display.tier < 3;
+  const sayThen = (text, next) => player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, text),
+    new ActionDialogue(1, { execute: next }),
+  ));
+  const proceedMenu = () => api.sendMultiChatboxPrompt(player, "Select an option",
+    "Proceed", () => {
+      if (House.houseFor(player) !== found.house || !House.isBuildingMode(player)) return;
+      House.removeFurnitureNow(player, found.house, event.location, event.objectId, type);
+    },
+    "Cancel", () => {});
+  const removalMenu = () => {
+    const options = ["Remove the display"];
+    if (upgradable) options.push("Upgrade the display");
+    options.push("View trophies", "Cancel");
+    const callbacks = {
+      "Remove the display": () => sayThen(REMOVE_CONFIRM, proceedMenu),
+      "Upgrade the display": () => {
+        const saved = found.house.getFurnitureAt(event.location, event.objectId, type);
+        const position = found.house.getRoomPositionAt(event.location);
+        if (saved && position) House.chooseFurniture(player, found.house, { ...saved, position });
+      },
+      "View trophies": () => openMenu(player, found),
+      "Cancel": () => {},
+    };
+    api.sendMultiChatboxPrompt(player, "Select an option", ...options.flatMap((label) => [label, callbacks[label]]));
+  };
+  sayThen(upgradable ? REMOVE_UPGRADABLE : REMOVE_TOP_TIER, removalMenu);
+}
+
 function talkToKqHead(player, house) {
   TrophyTalk.talkToKqHead(player, house);
 }
@@ -291,6 +346,7 @@ function attachTrophies(api) {
   const mountedNames = TROPHIES.flatMap(trophy => Object.values(trophy.locs)).map(id => CacheDefinitions.getObject(id)?.name).filter(Boolean);
   const names = new Set(["Teak display", "Mahogany display", "Gilded display", "Oak display", ...mountedNames]);
   for (const name of names) api.onObjectInteraction(name, { Trophies: trophiesOption, "Talk-to": talkTo });
+  api.onBeforeObjectInteraction(removeDisplay);
   api.onInterfaceActionClick(interfaceClick);
   api.onCustomEvent("interface:close", ({ player }) => openFor.delete(player));
 }

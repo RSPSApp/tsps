@@ -26,7 +26,7 @@ function player(hard) {
   const varbits = new Map();
   const sender = { sendVarbit(id, value) { varbits.set(id, value); return sender; } };
   const attributes = { [Runtime.completedAttribute({ name: "hard" })]: hard };
-  return { varbits, getAttribute: (key) => attributes[key], getPacketSender: () => sender };
+  return { varbits, getAttribute: (key) => attributes[key], getPacketSender: () => sender, getInventory: () => ({ getItems: () => [] }), getBanks: () => [] };
 }
 
 test("the emotes tab locks slot 45 on the Uri transform varbit", () => {

@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/servants-greet-guests: a guest's talk with all five house servants has live's words, menus, bow and fades. One told to greet guests walks up to them on arrival; Rick can lead them to the owner, and every servant shows them out (rsprox 230/911210, 911211, 911214-911218). It replaces a made-up menu and a walk behind the servant. Rick's drink for a guest (911212) and a servant's behaviour while the owner is out are still open.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Servants.Construction.js",
+    "server/tests/poh-servant-load.test.cjs"
+  ]
+}

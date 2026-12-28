@@ -91,6 +91,8 @@
  *    all of it, as main-game 243/975876 (t4317-t4319) does. Before the kill no
  *    recording leaves this way: ours plays the way in's "You squeeze through the
  *    crack in the wall." (91 t21862) in place of the rocks line.
+ *  - The other crevices and the tunnel play their recorded line, animation, squeeze_in (2489) and squeeze_out (2490), as
+ *    243/975876 has them (t3543, t3686-t3687, t3895, t4243-t4244), and the quest plays them after its end too.
  *  - The rope up is a climb in every state from the kill on, finished quest
  *    included: "You climb up the rope." with seq 828, landing on 2620,3864
  *    (91 t21900; 243/975876 t4339-t4340).
@@ -303,7 +305,11 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const CRATE_ROPE_OBJECT_ID = ObjectIdentifiers.CRATE_118; // 15245 Take-Rope
   const LADDER_DOWN_OBJECT_ID = ObjectIdentifiers.LADDER_184; // 15116 Climb-down
 
-  const WAYS_IN = new Set([CRACK_IN_OBJECT_ID, FREMENNIK_CRACK_IN_OBJECT_ID]);
+  /** The ways deeper in once the quest is done; during it each has its own conditions. */
+  const WAYS_IN = new Map([
+    [CRACK_IN_OBJECT_ID, { x: 2505, y: 10283, z: 0 }],
+    [FREMENNIK_CRACK_IN_OBJECT_ID, { x: 2585, y: 10262, z: 0 }],
+  ]);
   const WAYS_OUT = new Map([
     [CRACK_OUT_OBJECT_ID, { x: 2505, y: 10280, z: 0 }],
     [TUNNEL_OUT_OBJECT_ID, { x: 2510, y: 10287, z: 1 }],
@@ -341,12 +347,15 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
   const CAVE_EXIT_TILE = { x: 2620, y: 3864, z: 0 };
   const ROPE_CLIMB_ANIMATION = 828, ROPE_CLIMB_MESSAGE = "You climb up the rope.";
-  // The snake's crack, out: agility_shortcut_crack_enter/_leave and squeeze_in/_out (91 t21893-t21894).
+  // The crevices: agility_shortcut_crack_enter/_leave and squeeze_in/_out (91 t21862-t21863, t21893-t21894); the tunnel's
+  // human_longcrawl at both ends (91 t21451-t21452).
+  const SNAKE_LAIR_ENTRY_TILE = { x: 2616, y: 10274, z: 0 }; // 91 t21863, 243/975876 t4244
   const SNAKE_LAIR_EXIT_TILE = { x: 2617, y: 10271, z: 0 };
-  const CRACK_ENTER_ANIMATION = 2594, CRACK_LEAVE_ANIMATION = 2595;
+  const CRACK_ENTER_ANIMATION = 2594, CRACK_LEAVE_ANIMATION = 2595, CRAWL_ANIMATION = 2796;
   const SQUEEZE_IN_SOUND = 2489, SQUEEZE_OUT_SOUND = 2490;
   const SNAKE_CRACK_OUT_MESSAGE = "As you squeeze through the crack in the wall, rocks tumble behind you.";
   const CRACK_SQUEEZE_MESSAGE = "You squeeze through the crack in the wall.";
+  const TUNNEL_SQUEEZE_MESSAGE = "You squeeze through the small hole in the wall.";
   // Capture 91's meddling-kids scene: camera over the kids, then the player
   // returns to the path at (2580, 10268).
   const KIDS_SCENE_TILE = { x: 2571, y: 10276, z: 0 };
@@ -1310,15 +1319,22 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId, clickType } = event;
     if (!player || clickType !== 1) return;
-    if (quest.isComplete(player) && (WAYS_IN.has(objectId) || WAYS_OUT.has(objectId))) {
-      // LocTeleports plays the crossing from here on; going deeper still takes the level.
-      if (WAYS_IN.has(objectId) && !canEnterDeeper(player)) event.handled = true;
+    if (quest.isComplete(player) && WAYS_IN.has(objectId)) {
+      event.handled = true;
+      if (!canEnterDeeper(player)) return;
+      squeezeCrack(player, WAYS_IN.get(objectId));
+      if (objectId === CRACK_IN_OBJECT_ID) bringLift(player, false);
+      awardPassageExperience(player);
+      return;
+    }
+    if (objectId === TUNNEL_OUT_OBJECT_ID) {
+      event.handled = true;
+      crawlTunnel(player, WAYS_OUT.get(objectId), () => bringLift(player, true));
       return;
     }
     if (WAYS_OUT.has(objectId)) {
       event.handled = true;
-      movePlayer(player, WAYS_OUT.get(objectId));
-      if (objectId === TUNNEL_OUT_OBJECT_ID) bringLift(player, true);
+      squeezeCrack(player, WAYS_OUT.get(objectId));
       return;
     }
     if (objectId === CRACK_IN_OBJECT_ID) {
@@ -1420,16 +1436,45 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (!canEnterDeeper(player)) return;
-    movePlayer(player, { x: 2505, y: 10283, z: 0 });
+    squeezeCrack(player, WAYS_IN.get(CRACK_IN_OBJECT_ID));
     bringLift(player, false);
     awardPassageExperience(player);
   }
 
-  /** LocTeleports played one of the dungeon's crossings. */
-  function handlePassage({ player, objectId }) {
-    if (objectId === CRACK_IN_OBJECT_ID) bringLift(player, false);
-    if (objectId === TUNNEL_OUT_OBJECT_ID) bringLift(player, true);
-    if (WAYS_IN.has(objectId)) awardPassageExperience(player);
+  /**
+   * A crevice crossed in one tick: the line, the move, seq 2595 and both sounds together (91 t21336, 243/975876 t3543,
+   * the first crevice inwards). Ours: the ways out and the second crevice, none recorded but into the scene, play the same.
+   */
+  function squeezeCrack(player, to) {
+    player.sendMessage(CRACK_SQUEEZE_MESSAGE);
+    movePlayer(player, to);
+    player.performAnimation(new api.core.Animation(CRACK_LEAVE_ANIMATION));
+    player.getPacketSender().sendSound(SQUEEZE_IN_SOUND, 1, 0);
+    player.getPacketSender().sendSound(SQUEEZE_OUT_SOUND, 1, 0);
+  }
+
+  /** A crossing of two ticks: the line, `enter` and squeeze_in, then a tick later the move, `leave` and squeeze_out. */
+  function squeezeThrough(player, { message, enter, leave, to, arrived }) {
+    player.sendMessage(message);
+    player.performAnimation(new api.core.Animation(enter));
+    player.getPacketSender().sendSound(SQUEEZE_IN_SOUND, 1, 0);
+    const session = player.getSession();
+    const from = player.getLocation();
+    const [x, y, z] = [from.getX(), from.getY(), from.getZ()];
+    nextTick(() => {
+      // Through only if still here: not logged out, dead, or taken elsewhere meanwhile.
+      if (player.getSession() !== session || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
+      const at = player.getLocation();
+      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) return;
+      movePlayer(player, to);
+      player.performAnimation(new api.core.Animation(leave));
+      player.getPacketSender().sendSound(SQUEEZE_OUT_SOUND, 1, 0);
+      arrived?.();
+    });
+  }
+
+  function crawlTunnel(player, to, arrived) {
+    squeezeThrough(player, { message: TUNNEL_SQUEEZE_MESSAGE, enter: CRAWL_ANIMATION, leave: CRAWL_ANIMATION, to, arrived });
   }
 
   /**
@@ -1452,10 +1497,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
       }
       playMessages(player, V_TUNNEL_BEAMS);
     }
-    player.sendMessage("You squeeze through the small hole in the wall.");
-    // Capture 91 tunnels from (2511,10287,1) to the walkable ledge at (2514,10291,0).
-    movePlayer(player, { x: 2514, y: 10291, z: 0 });
-    awardPassageExperience(player);
+    // Capture 91 tunnels from (2510,10287,1) to the walkable ledge at (2514,10291,0).
+    crawlTunnel(player, { x: 2514, y: 10291, z: 0 }, () => awardPassageExperience(player));
   }
 
   function squeezeFremennikCrack(player) {
@@ -1467,9 +1510,13 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!canEnterDeeper(player)) return;
     if (!hasAttribute(player, CUTSCENE_ATTRIBUTE)) {
       setAttributeFlag(player, CUTSCENE_ATTRIBUTE, true);
-      movePlayer(player, KIDS_SCENE_TILE);
-      awardPassageExperience(player);
       const sender = player.getPacketSender();
+      // Into the scene: the line, the move, seq 2594 and squeeze_in alone (91 t21570, 243/975876 t3895).
+      player.sendMessage(CRACK_SQUEEZE_MESSAGE);
+      movePlayer(player, KIDS_SCENE_TILE);
+      player.performAnimation(new api.core.Animation(CRACK_ENTER_ANIMATION));
+      sender.sendSound(SQUEEZE_IN_SOUND, 1, 0);
+      awardPassageExperience(player);
       // Live starts it as the teenagers appear, six ticks after the move (227/00091 ticks 21570-21576); ours are there at once.
       sender.sendSong(MEDDLING_KIDS);
       sender.sendCameraMoveTo(KIDS_CAMERA_MOVE.x, KIDS_CAMERA_MOVE.y, KIDS_CAMERA_MOVE.height,
@@ -1479,7 +1526,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       playVariant(player, ARMOD_NPC_ID, V_KIDS, sliceCutscene);
       return;
     }
-    movePlayer(player, KIDS_EXIT_TILE);
+    squeezeCrack(player, KIDS_EXIT_TILE);
     awardPassageExperience(player);
   }
 
@@ -1487,26 +1534,17 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!questActive(player)) return;
     if (objectId === SNAKE_CRACK_IN_OBJECT_ID) {
       if (!canEnterDeeper(player)) return;
-      movePlayer(player, { x: 2617, y: 10275, z: 0 });
-      awardPassageExperience(player);
+      squeezeThrough(player, {
+        message: CRACK_SQUEEZE_MESSAGE, enter: CRACK_ENTER_ANIMATION, leave: CRACK_LEAVE_ANIMATION, to: SNAKE_LAIR_ENTRY_TILE,
+        arrived: () => awardPassageExperience(player),
+      });
       return;
     }
     const killed = royalMisc(player) >= MISC_BOSS;
-    player.sendMessage(killed ? SNAKE_CRACK_OUT_MESSAGE : CRACK_SQUEEZE_MESSAGE);
-    player.performAnimation(new api.core.Animation(CRACK_ENTER_ANIMATION));
-    player.getPacketSender().sendSound(SQUEEZE_IN_SOUND, 1, 0);
-    const session = player.getSession();
-    const from = player.getLocation();
-    const [x, y, z] = [from.getX(), from.getY(), from.getZ()];
-    nextTick(() => {
-      // Through only if still here: not logged out, dead, or taken elsewhere meanwhile.
-      if (player.getSession() !== session || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
-      const at = player.getLocation();
-      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) return;
-      movePlayer(player, SNAKE_LAIR_EXIT_TILE);
-      player.performAnimation(new api.core.Animation(CRACK_LEAVE_ANIMATION));
-      player.getPacketSender().sendSound(SQUEEZE_OUT_SOUND, 1, 0);
-      if (killed) startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
+    squeezeThrough(player, {
+      message: killed ? SNAKE_CRACK_OUT_MESSAGE : CRACK_SQUEEZE_MESSAGE,
+      enter: CRACK_ENTER_ANIMATION, leave: CRACK_LEAVE_ANIMATION, to: SNAKE_LAIR_EXIT_TILE,
+      arrived: () => { if (killed) startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR); },
     });
   }
 
@@ -2164,7 +2202,6 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onItemAction(handleItemAction);
   api.onGroundItemClick([LIFT_MANUAL_ITEM_ID], 3, handleGroundItemClick);
   api.onCustomEvent("ladders:climb", handleClimb);
-  api.onCustomEvent("loc-teleports:arrived", handlePassage);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   royalTroubleCombat.init(api);
   royalTroubleCombat.attach(api);

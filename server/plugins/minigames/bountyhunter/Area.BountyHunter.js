@@ -373,6 +373,11 @@ function allowArenaKeys(request) {
   if (bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
 
+/** A key worth a lot is not destroyed in the crater, as in the Wilderness. */
+function craterIsDangerous(request) {
+  if (bh.isArenaTile(request.player.getLocation())) request.dangerous = true;
+}
+
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
 function respawnInLobby(event) {
   const player = event.player;
@@ -402,6 +407,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
   api.onCustomEvent("loot-keys:eligible-kill", allowArenaKeys);
+  api.onCustomEvent("loot-keys:dangerous-ground", craterIsDangerous);
   api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
   api.onCustomEvent("pvp:pj-timer", holdOnlyTheAttacked);
   api.onCustomEvent("player-death:pvp-ground", claimPvpGround);

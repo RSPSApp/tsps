@@ -71,9 +71,9 @@ const TALKS = {
     "the cave, in": { stage: 17, robes: true, ...click([3279, 9414, 0], 2698, [3281, 9414], 1) },
     "the cave, out": { stage: 17, robes: true, ...click([3286, 9415, 0], 2699, [3283, 9414], 1) },
     "the empty barrel": { stage: 17, robes: true, ...click(CART, 2681, [3303, 9418]), picks: ["Yeah, cool!"] },
-    "the mine cart, in": { stage: 17, robes: true, ...click(CART, 2684, [3303, 9417]), picks: ["Yes, of course."] },
+    "the mine cart, in": { rides: 45, stage: 17, robes: true, ...click(CART, 2684, [3303, 9417]), picks: ["Yes, of course."] },
     "the mine cart, a fall": { stage: 17, robes: true, roll: 0, ...click(CART, 2684, [3303, 9417]), picks: ["Yes, of course."] },
-    "the mine cart, back": { stage: 18, robes: true, ...click(EAST, 2684, [3318, 9430]), picks: ["Yes, of course."] },
+    "the mine cart, back": { rides: 45, stage: 18, robes: true, ...click(EAST, 2684, [3318, 9430]), picks: ["Yes, of course."] },
     "Ana into her barrel": { at: BY_ANA, stage: 18, robes: true, items: ["BARREL"], cast: [[6230, [3302, 9466, 0]]], open: (f) => useOnNpc(f, "BARREL", f.npcs[0]) },
     "Ana dropped": { at: [3318, 9431, 0], stage: 19, robes: true, items: ["ANA_IN_A_BARREL"], drops: true, open: async (f) => {
       const id = h.core.ItemIdentifiers.ANA_IN_A_BARREL;
@@ -248,7 +248,7 @@ async function leaveAt(t, talk, exit, n, goal, wrong) {
     return false;
   };
   if (exit.goesOn) await playOut(f, talk, watch);
-  else for (let i = 0; i < 30; i++) { watch(); h.tick(f); }
+  else for (let i = 0; i < (talk.rides ?? 30); i++) { watch(); h.tick(f); }
   if (gone && !(exit.loses ? state(f).stage === gone.stage : same(state(f), gone))) wrong(`gone with ${JSON.stringify(gone)}, now ${JSON.stringify(state(f))}`);
   if (exit.now && where(f).join() !== LUMBRIDGE.join()) wrong(`taken to ${where(f)}`);
   free("after it");

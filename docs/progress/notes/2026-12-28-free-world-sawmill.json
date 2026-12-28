@@ -1,0 +1,8 @@
+{
+  "item": "Account types & game modes/Free-to-play worlds",
+  "note": "2026-12-28, fix/free-world-sawmill: on a free world the sawmill operator pays nobody any attention, except a player in Dragon Slayer I who has bought the Lady Lumbridge: nine regular planks in all, a log and 100 coins each (Wiki transcripts Sawmill operator and Dragon Slayer I). Before, he did nothing there at all. Verified by sawmill-free-world.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/sawmill/FreeWorld.Sawmill.js",
+    "server/plugins/npcs/Sawmill.plugin.js"
+  ]
+}

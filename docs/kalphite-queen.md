@@ -102,7 +102,7 @@ starts over when they leave and come back), and rsprox 227/00095 and 227/01864, 
 - **Normal** is one room all Ironmen share. **Private** is a new room each time (227/00095 ticks 5113, 7897, 8101), with
   every NPC on its spawn and the five potato cacti out. It closes when its Ironman leaves.
 - **Braziers** at (3507, 9491, 2) and (3507, 9505, 2) are lit (43473) while the shared room is open and out (43471)
-  otherwise. Only Ironmen see them; others see stalagmites. In 227/00095 they are out before the recorder's first normal
+  otherwise. Only Ironmen see them, by varbit `ironman` (1777); others see stalagmites. In 227/00095 they are out before the recorder's first normal
   climb down (tick 5098) and lit once they are back up (tick 5110).
 - Look-inside counts the shared room for an Ironman and the public chamber for anyone else.
 - Her kill in either room counts for the Hard Desert Diary, which counts no other kill in a private area.

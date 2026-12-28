@@ -4,8 +4,8 @@
  * ways down: "Climb-down (normal)" to the room all Ironmen share, "Climb-down (private)" to a fresh one of their own.
  *
  * Recorded (rsprox 227/00095, 227/01864, Ironmen of a league, whose rooms are the main game's):
- * - varbit kalphite_chamber_entrance_rope is 1, which gives the tied rope (10230) both options and shows the two braziers;
- *   a diary Ironman's own rope sets kalphite_chamber_entrance to 2, not 1.
+ * - varbit kalphite_chamber_entrance_rope is 1, which gives the tied rope (10230) both options; a diary Ironman's own rope
+ *   sets kalphite_chamber_entrance to 2, not 1. The two braziers show by the account's own varbit, ironman (1777).
  * - Both options build a new scene and land on the usual tile; the private one opens with every NPC on its spawn and the
  *   five potato cacti out.
  * - The braziers' locs are swapped for everyone; other players' varbit shows them stalagmites. They were off before the
@@ -158,7 +158,7 @@ function onDeath({ npc }) {
   later(queen ? QUEEN_RESPAWN : Math.max(1, npc.getDefinition().getRespawn()), room, () => spawnInto(room, spawn));
 }
 
-/** The varbit that gives the tunnel its two ways down and shows the braziers. */
+/** The varbit that gives the tunnel its two ways down. The braziers go by `ironman` (1777), which the Ironman plugin sends. */
 function sendAccess({ player }) {
   player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(ROPE_VARBIT), isIronman(player) ? 1 : 0);
 }

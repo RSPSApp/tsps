@@ -140,14 +140,35 @@ test('shelf takes play the recorded line, toolrack animation and sound (rsprox 2
 });
 
 test('a full pack refuses the take with no line, animation or sound', async (t) => {
-  const f = actor(t);
-  const junk = [...new Set(Object.values(core.ItemIdentifiers).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 28);
-  assert.equal(new Set(junk).size, 28);
-  for (const id of junk) f.p.getInventory().add(new core.Item(id, 1), false);
-  assert.equal(f.p.getInventory().getFreeSlots(), 0);
-  await take(f, 'LARDER', 'Tea');
-  assert.deepEqual(f.messages, ["You don't have enough inventory space."]);
-  assert.deepEqual(f.spam, []);
-  assert.deepEqual(f.animations, []);
-  assert.deepEqual(f.sounds, []);
+  const junk = [...new Set(Object.values(core.ItemIdentifiers).filter((id) => Number.isInteger(id) && id > 0 && id !== 7738 && id !== 7688))];
+  const fill = (f, held) => {
+    for (const id of [held, ...junk.filter((id) => id !== held)].slice(0, 28)) f.p.getInventory().add(new core.Item(id, 1), false);
+    assert.equal(f.p.getInventory().getFreeSlots(), 0);
+  };
+
+  const plain = actor(t);
+  fill(plain, junk[0]);
+  await take(plain, 'LARDER', 'Tea');
+  assert.deepEqual(plain.messages, ["You don't have enough inventory space."]);
+  assert.deepEqual(plain.spam, []);
+  assert.deepEqual(plain.animations, []);
+  assert.deepEqual(plain.sounds, []);
+
+  const withTea = actor(t);
+  fill(withTea, 7738);
+  await take(withTea, 'LARDER', 'Tea');
+  assert.deepEqual(withTea.messages, ["You don't have enough inventory space."]);
+  assert.deepEqual(withTea.spam, []);
+  assert.deepEqual(withTea.animations, []);
+  assert.deepEqual(withTea.sounds, []);
+  assert.equal(withTea.p.getInventory().getAmount(7738), 1);
+
+  const withKettle = actor(t);
+  fill(withKettle, 7688);
+  await take(withKettle, 'SHELVES', 'Kettle');
+  assert.deepEqual(withKettle.messages, ["You don't have enough inventory space."]);
+  assert.deepEqual(withKettle.spam, []);
+  assert.deepEqual(withKettle.animations, []);
+  assert.deepEqual(withKettle.sounds, []);
+  assert.equal(withKettle.p.getInventory().getAmount(7688), 1);
 });

@@ -58,7 +58,8 @@ function offer(player, items, seq) {
 
 function take(player, itemId, seq) {
   if (!House.houseFor(player)) return;
-  if (player.getInventory().getFreeSlots() === 0 && !player.getInventory().contains(itemId)) {
+  // None of the larder or shelf items stacks, so a full pack refuses even when one is held.
+  if (player.getInventory().getFreeSlots() === 0) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }

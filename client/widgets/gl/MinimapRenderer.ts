@@ -7,6 +7,7 @@
  * - Batched sprite rendering for dots
  */
 import { createProgram } from "./gl-utils";
+import { minimapRotation } from "../../game/scene/minimapProjection";
 import { MinimapRaster, type MinimapRasterMap } from "./minimapRaster";
 import type { WebGLOsrsRenderer } from "../../render/WebGLOsrsRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
@@ -392,9 +393,7 @@ export class MinimapRenderer {
         const radians = -cameraYaw / 326.11;
         this.sin = Math.sin(radians);
         this.cos = Math.cos(radians);
-        const yaw = ((Math.round((radians * 8192) / Math.PI) & 16383) * Math.PI) / 8192;
-        this.sin16 = Math.trunc(Math.sin(yaw) * 65536);
-        this.cos16 = Math.trunc(Math.cos(yaw) * 65536);
+        Object.assign(this, minimapRotation(cameraYaw));
 
         this.dotInstances.length = 0;
         this.preparedPrograms.clear();

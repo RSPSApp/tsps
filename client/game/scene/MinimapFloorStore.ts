@@ -16,6 +16,8 @@ type Square = { terrain: (Uint32Array | undefined)[]; placements: (MinimapPlacem
  */
 export class MinimapFloorStore {
     private readonly squares = new Map<number, Square>();
+    /** Goes up whenever a floor changes, so the minimap redraws at once. */
+    version = 0;
 
     constructor(private readonly limit: number) {}
 
@@ -40,6 +42,7 @@ export class MinimapFloorStore {
         keepPlacements = false,
     ): void {
         if (!data.minimapTerrain?.some(Boolean) && !data.minimapPlacements?.some(Boolean)) return;
+        this.version++;
         const id = getMapSquareId(data.mapX, data.mapY);
         const square: Square = this.squares.get(id) ?? { terrain: [], placements: [] };
         data.minimapTerrain?.forEach((terrain, level) => {
@@ -54,10 +57,12 @@ export class MinimapFloorStore {
     }
 
     remove(mapX: number, mapY: number): void {
+        this.version++;
         this.squares.delete(getMapSquareId(mapX, mapY));
     }
 
     clear(): void {
+        this.version++;
         this.squares.clear();
     }
 }

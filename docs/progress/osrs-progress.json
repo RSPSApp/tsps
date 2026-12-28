@@ -91928,7 +91928,7 @@
             "searchHints": [
               "npc:7554"
             ],
-            "verifiedCommit": "0fe0c833ccf2845ec5fff352b88dcc33b445cb89",
+            "verifiedCommit": "0d1aca7267fb9fb3ad63ae87bbaa23fd738d5a3e",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -91973,14 +91973,30 @@
                       "No line about the raid being constructed in 17 builds"
                     ],
                     "excerptRef": "https://rsprox.net/download/2528"
+                  },
+                  {
+                    "id": "820",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-20",
+                    "worldActivity": "Grid Master:Forestry",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "The first entry of a party scaled to 50 (t1330-1340): the same ticks as 2528, with the scale (varbit 9540) at 50 as the overlay opens and the raiders and highest combat level 7 ticks later",
+                      "On Mount Quidamortem as the party's raid is entered (t2324): \"Your party has entered the dungeons! Come and join them now.\" with sound 1952, once, though the party grew before the recording player went in (t2324-2339)",
+                      "Entry to that standing raid (t2336-2339): at the entrance, black (overlay 174, 948 [0, 255, 0, 0, 15]), inside with sound 1952 and no \"Inviting party...\", the points overlay with the full counts"
+                    ],
+                    "excerptRef": "https://rsprox.net/download/820"
                   }
                 ],
                 "uncovered": [
                   "World mode of local recording 1000495 (rev 227) is unrecorded in docs/chambers-of-xeric.md",
                   "Golpar and noxifer cleaning and below-level refusal are inferred from buchu leaf",
                   "Logout and login persistence of completion records lacks automated verification",
-                  "No public normal-world recording of another entrant or a transfer interrupted by death, logout, a move, channel departure or Take. Our choices for the two transfer ticks keep the old map marked for recovery, check raid items before transfer or ejection, reject a pending shove, and block teleport and Drop only for the transferring leader. A death, logout or channel departure during transfer ends outside.",
-                  "The solo recording shows only the entrant’s own notification. Other mountain members are selected on the entrance click, even if entry fails, or three ticks after a successful Reload answer at HUD mount. Entry to a standing raid keeps its one-tick fade. A raid begun before counts are due shows them immediately. None of these choices is recorded.",
+                  "No public recording of an entry or a transfer interrupted by death, logout, a move, channel departure or Take. Our choices for the two transfer ticks keep the old map marked for recovery, check raid items before transfer or ejection, reject a pending shove, and block teleport and Drop only for the transferring leader. A death, logout or channel departure during transfer ends outside.",
+                  "The party's notice, a scaled party's tab and the entry to a standing raid are public only in 820, a Grid Master world. The maintainers' review of #11077 read the notice in 227/910528 t4650 and 227/910565 t3763 and the standing entry in 236/911325 t8213-8216 (world 514, ordinary rules), which are not public. That a later raider's entry tells nobody is read from 820's counts. Our choices: the notice as the leader lands after a Reload, the counts at once for a second raider right behind the first, and a raid begun before then showing them at once.",
+                  "Live's varbit 9540, once counted, is the party's scaling plus its raiders (820: 53 for 3 raiders scaled to 50, t1340, and 54 for 4, t2430); ours is the higher of the two",
+                  "Live clears the fade's caption (174:4) before each fade (820 t1331, t2337); our client unloads that overlay, so nothing is seen of it. 820 also greys party members who are not inside on the tab before the raid begins (t1334), and changes varp 1427 with the party's notice (t2324)",
                   "Recording 2528 also sends varp 1427 (490971522 at the first landing, unchanged 4 ticks later; at a reload -1, then a new value 4 ticks after landing), varp 2926 and varbits 13069, 13071 and 4605 on the way in, and the side tabs again after a reload; the server sends none of these there"
                 ]
               },

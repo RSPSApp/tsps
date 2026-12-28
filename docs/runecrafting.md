@@ -130,6 +130,7 @@ Altar](https://oldschool.runescape.wiki/w/Ourania_Altar)).
   R it is one more `M` with the remainder's chance. The Wiki says only "a chance based on the
   remainder", so the chance is `(R mod 10) / 10`, which makes the average `R * M / 10`. The Wiki's
   example: 28 runes with one piece give 2 or 3 bonus runes, with the full set 12 or 18.
+- Guardian essence crafted during Guardians of the Rift gets the same bonus.
 - The bonus runes give no XP (Wiki). They count toward the diary tasks that craft a number of
   runes at once (the Wiki's diary tables): the event carries them as `bonusRunes`, and `runeAmount`
   is the total.

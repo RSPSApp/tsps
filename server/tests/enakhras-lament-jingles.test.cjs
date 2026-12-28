@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { h } = require('./helpers/enakhras-lament-exits.cjs');
 const { SCENES, setup } = require('./helpers/enakhras-lament-scenes.cjs');
+const { MODES, ownSong } = require('./helpers/own-song.cjs');
 const { encodePlayJingle } = require('../dist/net/protocol/ClientProtocol');
 
 before(setup);
@@ -30,5 +31,16 @@ for (const [name, id, lengthMs] of [
     };
     await scene.start(f);
     assert.deepEqual(packets, [expected]);
+  });
+}
+
+for (const mode of MODES) {
+  test(`a door's scene leaves the player's own song on in ${mode} mode`, async (t) => {
+    const scene = SCENES['the north door'];
+    const f = h.actor(t, { stage: scene.stage, at: scene.at, items: scene.items?.() ?? [], attributes: scene.attributes ?? {} });
+    const check = ownSong(f.player, mode);
+    await scene.start(f);
+    h.ticks(f, 5);
+    check(125);
   });
 }

@@ -4691,9 +4691,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   /** The feast's own music: silence, then its jingle (100th banquest cutscene). */
   function feastMusic(player) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(FEAST_SILENCE);
-    else player.getPacketSender().sendSong(FEAST_SILENCE);
+    Feast.song(player, FEAST_SILENCE);
     player.getPacketSender().sendJingle(FEAST_JINGLE);
   }
 

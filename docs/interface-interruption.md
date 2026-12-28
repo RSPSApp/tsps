@@ -147,8 +147,10 @@ before its first animation (`TeleportHandler.endActions`: every task keyed to th
   So do a spell or an item used on an inventory item, an item dragged in the inventory or taken off, and a window opened or
   closed (Queues lists each). The window is recorded in 240/911370 (a normal world): the animation picker opens at t7348, two
   ticks into the cast, and the steps due from t7353 on never play. Nothing is reset on the open tick, unlike on a click. A
-  floater doesn't end the cast (240/911348 t1756 and t1819-t1837, a quest journal; 241/911458 t4080-t4087, the world map), nor
-  do the side tabs.
+  quest's journal or overview ends it the same way, although it is a floater: in 240/911348 (a normal world) the overview opens
+  at t1756 and the journal at t1820 and t1835, and the steps due at t1759, t1821 and t1836 never play. The world map, a floater
+  too, doesn't end the cast (241/911458 t4080-t4087), nor do the side tabs. No recording found has another floater (a skill
+  guide, the collection log) open during a cast: here the cast goes on beside those.
 - Not done: a spell on oneself and an emote don't end these casts. I found no source for either.
 
 Tests: `server/tests/teleport-ends-actions.test.cjs`.

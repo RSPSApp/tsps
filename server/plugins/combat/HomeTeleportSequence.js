@@ -19,8 +19,10 @@
  * on a tree at t480, which also starts the walk to it, resets the animation and the graphic on its own tick. Queues
  * also lists an item dragged or taken off, and a window opened or closed. The window is recorded: rsprox 240/911370
  * opens the animation picker at t7348, two ticks into a cast, which plays no more of its steps; nothing is reset. A
- * floater goes on beside it (240/911348 t1756 and t1819-t1837, a quest journal; 241/911458 t4080-t4087, the world map).
- * Not done, no source: a spell on oneself and an emote.
+ * quest's journal or overview ends it the same way, although it is a floater: 240/911348 opens the overview at t1756 and
+ * the journal at t1820 and t1835, and the steps due at t1759, t1821 and t1836 never play. The world map, a floater too,
+ * doesn't (241/911458 t4080-t4087). No recording found has another floater (a skill guide, the collection log) open
+ * during a cast, so the cast goes on beside those. Not done, no source: a spell on oneself and an emote.
  *
  * The cast never starts from a moving player in the first place, nor from one at work at a loc or an NPC. The latter
  * is Leagues V only: rsprox.net 1718 t6948 and 75 t3210 (rev 227) refuse the click of a player who is fishing, and in
@@ -41,6 +43,8 @@
 
 const BUSY_VARBIT = 12393;
 const INVENTORY_GROUP = 149;
+/** questjournal and questjournal_overview. */
+const JOURNAL_GROUPS = new Set([119, 782]);
 const SOUND_RANGE = 4;
 const LOCK_TICK = 21;
 const LAND_TICK = 24;
@@ -181,6 +185,14 @@ function endCastOnInput(core, { player, packet }) {
   if (ends) endCast({ player });
 }
 
+/**
+ * "interface:opened": a quest's journal or overview stops a cast that has not locked yet, and resets nothing. By group:
+ * most are mounted here as a window, which `windowChanged` sees, but Recipe for Disaster's portraits are an overlay.
+ */
+function endCastOnJournal({ player, groupId }) {
+  if (JOURNAL_GROUPS.has(groupId)) running.get(player)?.windowOpened();
+}
+
 /** Remove, on a worn item. */
 function takesOff(core, player, { groupId, childId }) {
   const slot = core.EquipPacketListener.resolveEquipmentSlot(groupId, childId);
@@ -283,7 +295,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         return;
       }
       if (!locked && windowChanged()) {
-        this.stop();
+        this.windowOpened();
         return;
       }
       const step = STEPS.get(tick);
@@ -314,6 +326,11 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
         this.stop();
       }
+    }
+
+    /** A window ends the cast with no reset. */
+    windowOpened() {
+      if (!locked) this.stop();
     }
 
     interrupt() {
@@ -357,4 +374,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, endCastOnInput, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, endCastOnInput, endCastOnJournal, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

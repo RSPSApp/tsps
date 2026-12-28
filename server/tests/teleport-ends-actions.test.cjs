@@ -224,18 +224,31 @@ const spellOnItem = (f, name, id) => send(f, { type: "widget_target", sourceWidg
   sourceItemId: -1, targetWidgetId: 149 << 16, targetSlot: slotOf(f, id), targetItemId: id });
 const picker = (f) => button(f, core.CacheDefinitions.getSpellByName("Lumbridge Home Teleport").widgetId, 10);
 const closeWindow = (f) => send(f, { type: "interface_close" });
-/** What osrs-docs, Queues, lists, and whether it resets the animation: a window doesn't (rsprox 240/911370 t7348). */
+/** A started quest's row in the quest list: View info opens the overview, Read journal the journal. */
+const questRow = async (f, op, group, key = "lost_city", stage = 1) => {
+  const { getRegisteredQuests, stageAttribute } = require("../plugins/quests/QuestRuntime");
+  const row = require("../plugins/quests/QuestList.QuestRuntime").questMetadata(getRegisteredQuests().find((quest) => quest.key === key), core.CacheDefinitions);
+  f.p.setAttribute(stageAttribute(key), stage);
+  await button(f, (399 << 16) | 7, op, row.id[0]);
+  assert.equal(f.p.getPacketSender().getSubInterfaceAt((161 << 16) | 18)?.groupId, group, "it opened");
+};
+/**
+ * What osrs-docs, Queues, lists, and whether it resets the animation: a window doesn't (rsprox 240/911370 t7348), nor
+ * does a quest's journal or overview (240/911348 t1756, t1820 and t1835).
+ */
 const ENDS = {
   "a spell on an item": [(f) => spellOnItem(f, "High Level Alchemy", I.BRONZE_BAR), true],
   "an item dragged": [(f) => send(f, { type: "widget_drag", sourceWidgetId: 3214, sourceSlot: 0, sourceItemId: -1, targetWidgetId: 3214, targetSlot: 20, targetItemId: -1 }), true],
   "an item taken off": [(f) => button(f, (387 << 16) | 15), true],
   "a window opened": [picker, false],
+  "a quest journal": [(f) => questRow(f, 2, 119), false],
+  "a quest overview": [(f) => questRow(f, 1, 782), false],
+  "Recipe for Disaster's portraits, an overlay": [(f) => questRow(f, 2, 119, "recipe_for_disaster", 4), false],
   "a window opened and closed on one tick": [async (f) => { await picker(f); await closeWindow(f); }, false],
 };
-/** Floaters, tabs and what has no source. */
+/** The world map (241/911458 t4080-t4087), tabs and what has no source. */
 const GOES_ON = {
   "the world map": (f) => f.p.getPacketSender().toggleWorldMap(),
-  "a quest journal": (f) => { const quests = require("../plugins/quests/QuestRuntime"); quests.openQuestJournal(f.p, quests.getRegisteredQuests()[0].id); },
   "a side tab": (f) => button(f, (161 << 16) | 62),
   "an emote": (f) => button(f, (216 << 16) | 2, 1, 0),
   "an empty worn slot": (f) => button(f, (387 << 16) | 16),

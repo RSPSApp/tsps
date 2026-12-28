@@ -135,4 +135,7 @@ A death deletes the monkey, carried or worn, and the crate then gives another ("
 
 The Pandemonium's crate is the [Medallion of the Deep](medallion-of-the-deep.md)'s.
 
-Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz) and the monkey's own Release, Transform and Lap-count options.
+Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz).
+
+The monkey's own Transform and Lap-count are `plugins/items/MonkeyBackpacks.plugin.js` (Wiki, oldid=15419191 and 15004494); its Release
+asks on the destroy prompt with the Wiki's note.

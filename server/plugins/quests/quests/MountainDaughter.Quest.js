@@ -135,6 +135,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   const ROPE_ITEM_ID = ItemIdentifiers.ROPE; // 954
   const PLANK_ITEM_ID = ItemIdentifiers.PLANK; // 960
   const MUD_ITEM_ID = ItemIdentifiers.MUD; // 4490
+  /** What takes the slip off the tall tree: the pond's mud, or swamp paste (Wiki). */
+  const TREE_GRIP_ITEM_IDS = new Set([MUD_ITEM_ID, ItemIdentifiers.SWAMP_PASTE]);
   const MUDDY_ROCK_ITEM_ID = ItemIdentifiers.MUDDY_ROCK; // 4492
   const HALF_A_ROCK_ITEM_ID = ItemIdentifiers.HALF_A_ROCK; // 4487
   const SAFETY_GUARANTEE_ITEM_ID = ItemIdentifiers.SAFETY_GUARANTEE; // 4484
@@ -1105,10 +1107,10 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function useMudOnTree(event) {
     const { player, objectId, itemId } = event;
-    if (objectId !== TALL_TREE_OBJECT_ID || itemId !== MUD_ITEM_ID) return;
+    if (objectId !== TALL_TREE_OBJECT_ID || !TREE_GRIP_ITEM_IDS.has(itemId)) return;
     event.handled = true;
     if (flag(player, MUD_ATTRIBUTE)) return;
-    player.getInventory().deleteNumber(MUD_ITEM_ID, 1);
+    player.getInventory().deleteNumber(itemId, 1);
     setFlag(player, MUD_ATTRIBUTE, true);
     player.sendMessage("Great, now the tree bark isn't slippery anymore!"); // a35486c4 t527
   }

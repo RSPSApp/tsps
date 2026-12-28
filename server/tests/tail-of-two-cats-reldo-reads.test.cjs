@@ -44,10 +44,12 @@ test("the book is away when the player doubts it, and the talk's end shows 30", 
   assert.deepEqual(shown(f), [30, 0]);
 });
 
-test("a talk broken off while he reads puts the book away and shows his step again", async (t) => {
-  const f = await reading(t, "Fourth Age...");
-  f.player.getDialogueManager().reset();
-  f.player.getPacketSender().sendInterfaceRemoval();
-  h.ticks(f, 3);
-  assert.deepEqual([shown(f), f.animations], [[25, 0], [READ_BOOK, -1]]);
-});
+for (const [when, line] of [["while he reads", "Fourth Age..."], ["after the doubt line", "Hmm... Doesn't sound very believable."]]) {
+  test(`a talk broken off ${when} leaves the book away and shows his step again`, async (t) => {
+    const f = await reading(t, line);
+    f.player.getDialogueManager().reset();
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 3);
+    assert.deepEqual([shown(f), f.animations], [[25, 0], [READ_BOOK, -1]]);
+  });
+}

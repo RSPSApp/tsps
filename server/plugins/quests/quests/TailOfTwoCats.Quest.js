@@ -820,7 +820,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.speakerName = cat.getDefinition().getName();
   }
 
-  /** player -> the Reldo reading to them. */
+  /** player -> { reldo, bookOpen }, from the reading to the talk's end. */
   const readings = new Map();
 
   /**
@@ -833,24 +833,27 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     sender.sendVarbit(VARBIT_RELDO_READS, 1);
     sender.sendVarbit(VARBIT_TWOCATS_QUEST, WIRE_RELDO_READS);
     reldo?.performAnimation(new Animation(SEQ_READ_BOOK));
-    if (readings.has(player)) return;
-    readings.set(player, reldo);
+    const reading = readings.get(player);
+    if (reading) { Object.assign(reading, { reldo, bookOpen: true }); return; }
+    readings.set(player, { reldo, bookOpen: true });
     // Not keyed by the player: a logout must still put the book away.
     const watch = () => TaskManager.submit(new CountdownTask({}, 1, () => {
       if (!readings.has(player)) return;
       if (player.isRegistered() && player.getDialogueManager().isActive()) { watch(); return; }
       putBookAway(player);
+      readings.delete(player);
       if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
     }));
     watch();
   }
 
+  /** The book only: the quest shows 28 until the talk ends, which the watch above waits for. */
   function putBookAway(player) {
-    if (!readings.has(player)) return;
-    const reldo = readings.get(player);
-    readings.delete(player);
+    const reading = readings.get(player);
+    if (!reading?.bookOpen) return;
+    reading.bookOpen = false;
     player.getPacketSender().sendVarbit(VARBIT_RELDO_READS, 0);
-    reldo?.performAnimation(new Animation(-1));
+    reading.reldo?.performAnimation(new Animation(-1));
   }
 
   // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17526, t17661 and t17880.

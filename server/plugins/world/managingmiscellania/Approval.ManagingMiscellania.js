@@ -13,6 +13,11 @@
  * Coal mined there is handed to Miner Magnus, who thanks the player (rsprox capture 1757, rev 227:
  * "You manage to mine some coal, and give it to Miner Magnus.", no coal, and his "Thanks!").
  *
+ * Maples cut on Miscellania go to Lumberjack Leif: "You get some maple logs and give them to Lumberjack Leif.", no log,
+ * and his "Thanks!" on the logs that raise approval, 104 of the 210 in five recordings (rsprox 227/910508 ticks
+ * 2764-7704, 227/910438). Etceteria's evergreens, teaks and mahoganies go to Carpenter Kjallak and "only give
+ * experience, not logs" (Wiki: Etceteria, Carpenter Kjallak). Ours: his line and thanks, as Leif's.
+ *
  * Wiki: https://oldschool.runescape.wiki/w/Managing_Miscellania#Approval
  */
 
@@ -40,14 +45,34 @@ function eligible(player) {
 }
 
 const MINER = "Miner Magnus";
+const LUMBERJACK = "Lumberjack Leif";
+const CARPENTER = "Carpenter Kjallak";
+/** Etceteria is the islands' eastern half. */
+const ETCETERIA_X = 2560;
+
+function thank(player, name) {
+  player.getLocalNpcs?.().find((npc) => npc.getDefinition()?.getName() === name)?.forceChat("Thanks!");
+}
+
+/** Who takes a log cut here, or null where the player keeps it. */
+function logTaker(player, logId) {
+  if (!Common.onIslands(player)) return null;
+  const i = Common.items();
+  if (player.getLocation().getX() < ETCETERIA_X) return logId === i.MAPLE_LOGS ? LUMBERJACK : null;
+  return [i.LOGS, i.TEAK_LOGS, i.MAHOGANY_LOGS].includes(logId) ? CARPENTER : null;
+}
+
+/** "woodcutting:hand-over": anyone's logs, whether or not they rule (Wiki: Lumberjack Leif, "whenever you cut them there"). */
+function handOverLog(request) {
+  request.taker ??= logTaker(request.player, request.logId);
+}
 
 /** "mining:hand-over": a regent's coal goes to Miner Magnus, who says so. */
 function handOverCoal(request) {
   const { player } = request;
   if (request.taker || request.itemId !== Common.items().COAL || !eligible(player)) return;
   request.taker = MINER;
-  const miner = player.getLocalNpcs().find((npc) => npc.getDefinition()?.getName() === MINER);
-  if (miner) miner.forceChat("Thanks!");
+  thank(player, MINER);
 }
 
 function onMined({ player, itemId }) {
@@ -65,11 +90,11 @@ function onGem({ player, itemId }) {
 function onChopped({ player, logId, logAmount }, random = Math.random) {
   if (logAmount === 0 || !eligible(player)) return;
   const i = Common.items();
-  if (logId === i.MAPLE_LOGS) {
-    if (random() < 0.5) raise(player, 1);
-  } else if ((logId === i.TEAK_LOGS || logId === i.MAHOGANY_LOGS) && Common.royalTrouble(player)) {
-    raise(player, 1);
-  }
+  if (logId === i.MAPLE_LOGS ? random() >= 0.5
+    : !(logId === i.TEAK_LOGS || logId === i.MAHOGANY_LOGS) || !Common.royalTrouble(player)) return;
+  raise(player, 1);
+  const taker = logTaker(player, logId);
+  if (taker) thank(player, taker);
 }
 
 function onFished({ player, itemId }, random = Math.random) {
@@ -120,6 +145,7 @@ function onKilled({ killer, npc }) {
 module.exports = function registerApproval(api) {
   Common.bind(api);
   api.onCustomEvent("mining:hand-over", handOverCoal);
+  api.onCustomEvent("woodcutting:hand-over", handOverLog);
   api.onCustomEvent("mining:success", onMined);
   api.onCustomEvent("mining:gem", onGem);
   api.onCustomEvent("woodcutting:success", onChopped);

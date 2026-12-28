@@ -275,13 +275,17 @@ test("a felling axe's chop that gives no log gives no approval", async (t) => {
 });
 
 test("each teak and mahogany log cut on Etceteria raises approval by 1 after Royal Trouble", async (t) => {
+  const cutters = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => { if (name === "woodcutting:success") cutters.push(event.player); return emit(name, event); });
   for (const [id, at, log] of [[9036, [2593, 3893], "TEAK_LOGS"], [9034, [2607, 3895], "MAHOGANY_LOGS"]]) {
     for (const royalTrouble of [true, false]) {
       const f = actor(t, standBeside(id, at), { royalTrouble });
       f.inv.add(new core.Item(I.RUNE_AXE, 1));
       await send(f, { type: "object_option", id, x: at[0], y: at[1], clickType: optionOf(id, "Chop down") });
-      for (let i = 0; i < 200 && f.inv.getAmount(I[log]) < 1; i++) tick(f);
-      const cut = f.inv.getAmount(I[log]);
+      for (let i = 0; i < 200 && !cutters.includes(f.player); i++) tick(f);
+      const cut = cutters.filter((player) => player === f.player).length;
+      assert.equal(f.inv.getAmount(I[log]), 0, `${log} go to Carpenter Kjallak`);
       // Before Royal Trouble the Queen's trees are refused: no log, so no approval.
       if (!royalTrouble) assert.equal(cut, 0, `${log} refused before Royal Trouble`);
       else assert.ok(cut >= 1, `${log} cut`);

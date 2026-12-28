@@ -77,6 +77,27 @@ test("149 ticks after coming out it is bubbles again at its spawn, healed, thoug
   assert.ok(!npc.getCombat().getTarget());
 });
 
+test("a hit that lands as it goes under does not kill the bubbles, and its poison ends", async (t) => {
+  const { v, core, player, npc } = await swamp(t, [3676, 3767]);
+  v.until(() => npc.getId() === MONSTER, 6, "it comes out");
+  v.ticks(147);
+  npc.setPoisonDamage(20);
+  const shoot = () => core.CombatFactory.addPendingHit(new core.PendingHit(player, npc, core.CombatFactory.RANGED_COMBAT,
+    { damage: 15, delay: 3, rollAccuracy: false, experience: false }));
+  shoot();
+  v.stand(new core.Location(3670, 3767, 0));
+  v.until(() => npc.getId() === BUBBLES, 3, "it goes under");
+  v.ticks(8);
+  assert.deepEqual([npc.getId(), npc.isRegistered(), npc.getHitpoints()], [BUBBLES, true, npc.getMaxHitpoints()]);
+  assert.equal(npc.isPoisoned(), false);
+
+  v.stand(new core.Location(npc.getLocation().getX() - 2, npc.getLocation().getY(), 0));
+  v.until(() => npc.getId() === MONSTER, 6, "it comes out again");
+  shoot();
+  v.ticks(5);
+  assert.ok(npc.getHitpoints() <= 185, "and can be hurt");
+});
+
 test("Protect from Missiles does not stop its tar, and killed while out it leaves nothing blocked", async (t) => {
   const { v, core, npc, shots } = await swamp(t, [3676, 3767]);
   v.pray(core.PrayerHandler.PROTECT_FROM_MISSILES, true);

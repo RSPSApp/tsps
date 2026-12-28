@@ -62,13 +62,17 @@ function wakeNear(player) {
 
 function comeOut(npc, state) {
   const hitpoints = core.NpcDefinition.forId(core.NpcIdentifiers.TAR_MONSTER).getHitpoints();
+  npc.setHitpointsLocked(false);
   npc.setNpcTransformationId(core.NpcIdentifiers.TAR_MONSTER);
   npc.setMaxHitpoints(hitpoints);
   npc.setHitpoints(hitpoints);
   if (mayBeHunted(state.target)) npc.getCombat().attack(state.target);
 }
 
-/** It stops being a monster where it is: healed, its fight forgotten, free to move. */
+/**
+ * It stops being a monster where it is: healed, its fight forgotten, free to move. Bubbles can't be fought, so a hit still
+ * on its way to the monster (or its poison) takes nothing from their few hitpoints.
+ */
 function calm(npc) {
   if (!awake.delete(npc)) return;
   npc.getCombat().reset();
@@ -76,6 +80,8 @@ function calm(npc) {
   npc.setMobileInteraction(null);
   npc.setMaxHitpoints(-1);
   npc.setHitpoints(npc.getMaxHitpoints());
+  npc.setPoisonDamage(0);
+  npc.setHitpointsLocked(true);
   npc.getMovementQueue().setBlockMovement(false);
 }
 

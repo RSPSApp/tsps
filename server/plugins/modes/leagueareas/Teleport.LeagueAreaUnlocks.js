@@ -1,6 +1,6 @@
 /**
  * The area interface's teleport: a free home-teleport cast to an unlocked area's hub (the cache
- * table's area_teleport_coord, the captured landings), within the captured spread of two tiles.
+ * table's area_teleport_coord, the captured landings), on a free tile within the captured spread of two tiles.
  * Raging Echoes plays its own captured animation set (data `teleportCast`); a league without one
  * plays the standard home teleport cast. Interrupted like a home teleport; no cooldown (the
  * capture has some ninety casts in one session). Other teleports may play the same cast: they ask
@@ -9,12 +9,19 @@
 const Common = require("./Common.LeagueAreaUnlocks");
 const { startHomeTeleport, castOf } = require("../../combat/HomeTeleportSequence");
 
+/** A free tile within the spread of the hub (a waystone or the map's own walls take some); the hub when none is. */
 function destination(area) {
-  const { Location } = Common.core;
+  const { Location, RegionManager } = Common.core;
   const spread = Common.data.interface.teleportSpread;
-  const offset = () => Math.floor(Math.random() * (2 * spread + 1)) - spread;
   const { x, y, z } = area.teleport;
-  return new Location(x + offset(), y + offset(), z);
+  const tiles = [];
+  for (let dx = -spread; dx <= spread; dx++) {
+    for (let dy = -spread; dy <= spread; dy++) {
+      const at = new Location(x + dx, y + dy, z);
+      if (!RegionManager.blocked(at, null)) tiles.push(at);
+    }
+  }
+  return tiles.length ? tiles[Math.floor(Math.random() * tiles.length)] : new Location(x, y, z);
 }
 
 /**

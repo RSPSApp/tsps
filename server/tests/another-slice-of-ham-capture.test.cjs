@@ -218,7 +218,7 @@ const follower = (f) => [...core.World.getNpcs()].find((npc) => npc?.getId() ===
 function watchActs(f, npc) {
   f.acts ??= [];
   const who = npc ? npc.getId() : "player", mobile = npc ?? f.player;
-  for (const [method, of] of [["performAnimation", (a) => a.getId()], ["performGraphic", (g) => g.getId()], ["forceChat", (text) => text]]) {
+  for (const [method, of] of [["performAnimation", (a) => a.getId()], ["performGraphic", (g) => g?.getId()], ["forceChat", (text) => text]]) {
     const original = mobile[method].bind(mobile);
     mobile[method] = (what, ...rest) => { f.acts.push([f.tick, who, of(what), what?.getDelay?.() ?? 0]); return original(what, ...rest); };
   }
@@ -981,6 +981,43 @@ test("a forced step cannot undo a tunnel exit, relocation or death but can land 
     if (how === "death") assert.ok(f.player.getHitpoints() > 0);
   }
 });
+
+for (const offset of [0, 1, 2]) {
+  test("a copy step respects relocation on tick " + offset, async (t) => {
+    const { AWAY, home } = require("./helpers/in-aid-of-the-myreque-interrupts.cjs");
+    for (const how of [0, 1, 2, "inside", "a real death", "a logout", "a teleport spell", "a teleport tablet"]) {
+      const f = await intoTunnel(t), old = copy(f);
+      const ids = core.ItemIdentifiers;
+      for (const id of [ids.LUMBRIDGE_TELEPORT, ids.LAW_RUNE, ids.AIR_RUNE, ids.EARTH_RUNE]) {
+        f.player.getInventory().adds(id, id === ids.LUMBRIDGE_TELEPORT ? 1 : 10);
+      }
+      // A forced move can block a new cast. Start the real teleport first and
+      // arrange for it to land on each of the three ticks of the pending step.
+      if (AWAY[how]) {
+        await AWAY[how](f);
+        go(f, (how === "a teleport spell" ? 3 : 4) - offset - 1);
+      }
+      forceNorth(f);
+      go(f, offset);
+      assert.ok(f.player.getForceMovement());
+      if (typeof how === "number") teleTo(f, [3222, 3218, how]);
+      else if (how === "inside") put(f, 2398, 5556);
+      else if (EXITS[how]) EXITS[how](f);
+      const destination = place(f);
+      go(f);
+      if (typeof how === "number" || how === "inside") assert.deepEqual(place(f), destination, String(how));
+      if (AWAY[how]) assert.ok(home(f), how + " landed at " + place(f));
+      go(f, 24);
+      assert.equal(f.player.getForceMovement(), null);
+      if (typeof how === "number" || how === "inside" || how === "a logout") assert.deepEqual(place(f), destination, String(how));
+      else {
+        assert.equal(old.contains(f.player.getLocation()), false, how);
+        assert.ok(f.player.getHitpoints() > 0);
+        assert.ok(home(f) && place(f)[2] === 0, how);
+      }
+    }
+  });
+}
 
 for (const [scene, enter] of Object.entries(SCENES)) {
   test(`${scene}: a death, a move elsewhere or a logout lets go of the player`, async (t) => {

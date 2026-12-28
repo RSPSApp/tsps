@@ -83,6 +83,13 @@ module.exports = function createSliceStage(api, talks) {
     if (move && (scene.area ?? scene.leftArea)?.contains(move.getStart())) player.setForceMovement(null);
   }
 
+  // moveTo can run just before the task's last tick, before the area sees the departure.
+  // The task itself calls moveTo only after checking the move and computing its landing.
+  function beforeMove(player) {
+    const state = states.get(player);
+    if (state) cancelCopyMove(player, state.scene);
+  }
+
   /** A second copy inside the same scene, with its own kind; the old copy's actors and locs go. */
   function swap(state, { kind, source, size, at, exit, music }) {
     state.kind = kind;
@@ -425,6 +432,7 @@ module.exports = function createSliceStage(api, talks) {
   }
 
   ObstacleRunner.init(api);
+  api.core.Mobile.onBeforeTeleport(beforeMove);
   holdSceneClicks(api, held);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);

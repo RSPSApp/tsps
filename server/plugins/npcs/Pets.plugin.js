@@ -167,8 +167,9 @@ const PETS = [
   { enumName: "SNAKELING", petId: NpcIdentifiers.SNAKELING_7, morphId: NpcIdentifiers.SNAKELING_8, itemId: ItemIdentifiers.PET_SNAKELING, familyItemId: ItemIdentifiers.PET_SNAKELING, dialogue: 162 },
   { enumName: "MAGMA_SNAKELING", petId: NpcIdentifiers.SNAKELING_8, morphId: NpcIdentifiers.SNAKELING_9, itemId: ItemIdentifiers.PET_SNAKELING_2, familyItemId: ItemIdentifiers.PET_SNAKELING, dialogue: 169 },
   { enumName: "TANZANITE_SNAKELING", petId: NpcIdentifiers.SNAKELING_9, morphId: NpcIdentifiers.SNAKELING_7, itemId: ItemIdentifiers.PET_SNAKELING_3, familyItemId: ItemIdentifiers.PET_SNAKELING, dialogue: 176 },
-  { enumName: "VETION_JR", petId: 5536, morphId: 5537, itemId: 13179, dialogue: 183 },
-  { enumName: "VETION_JR_REBORN", petId: 5537, morphId: 5536, itemId: 13179, dialogue: 189 },
+  // Cache vetionpet and vetionpet_2 follow (Metamorphosis); 5536 and 5537 are the menagerie's poh_ NPCs.
+  { enumName: "VETION_JR", petId: 5559, houseNpcId: 5536, morphId: 5560, itemId: 13179, dialogue: 183 },
+  { enumName: "VETION_JR_REBORN", petId: 5560, houseNpcId: 5537, morphId: 5559, itemId: 13179, dialogue: 189 },
   { enumName: "SCORPIAS_OFFSPRING", petId: 5561, morphId: 0, itemId: 13181, dialogue: 195 },
   {
     enumName: "TZREK_JAD",
@@ -204,8 +205,9 @@ const PETS = [
     morphUnlock: { items: [ItemIdentifiers.MOLE_CLAW, ItemIdentifiers.MOLE_SKIN], consume: true, name: "a mole claw and mole skin" } },
   { enumName: "PRINCE_BLACK_DRAGON", petId: 6636, morphId: 0, itemId: 12653, dialogue: 267 },
   // The cache's Kalphite princess item is 12647; 12654 is the duplicate id drops never use.
-  { enumName: "KALPHITE_PRINCESS", petId: 6637, morphId: 6638, itemId: 12647, dialogue: 271 },
-  { enumName: "MORPHED_KALPHITE_PRINCESS", petId: 6638, morphId: 6637, itemId: 12647, dialogue: 279 },
+  // The item shows the walking form (cache kqpet_walking; Wiki, Kalphite Princess), so that is the one never changed.
+  { enumName: "KALPHITE_PRINCESS", petId: 6638, morphId: 6637, itemId: 12647, dialogue: 279 },
+  { enumName: "MORPHED_KALPHITE_PRINCESS", petId: 6637, morphId: 6638, itemId: 12647, dialogue: 271 },
   { enumName: "SMOKE_DEVIL", petId: NpcIdentifiers.SMOKE_DEVIL_2, morphId: NpcIdentifiers.SMOKE_DEVIL_5, itemId: ItemIdentifiers.PET_SMOKE_DEVIL, familyItemId: ItemIdentifiers.PET_SMOKE_DEVIL, dialogue: 288 },
   { enumName: "SMOKE_DEVIL_NORMAL", petId: NpcIdentifiers.SMOKE_DEVIL_5, morphId: NpcIdentifiers.SMOKE_DEVIL_2, itemId: ItemIdentifiers.PET_SMOKE_DEVIL_2, familyItemId: ItemIdentifiers.PET_SMOKE_DEVIL, dialogue: 288 },
   { enumName: "KRAKEN", petId: 6640, morphId: 0, itemId: 12655, dialogue: 291 },
@@ -857,6 +859,14 @@ function answerOwnsPet(request) {
 function answerPetDefinitions(request) {
   request.pets = PETS;
 }
+/** The menagerie's NPC for a pet whose forms share one item: the chosen one, as a drop would show it. */
+function answerHouseNpc(request) {
+  const pet = PET_BY_ITEM_ID.get(request.itemId);
+  if (!pet || pet.familyItemId) return;
+  const form = PET_BY_ID.get(getStoredVariant(request.player, pet)) ?? pet;
+  request.npcId = form.houseNpcId ?? form.petId;
+}
+
 function answerPetEligibility(request) {
   request.eligible = Acquisition.eligible(request.player, getPetForItemId(request.itemId));
 }
@@ -2583,7 +2593,7 @@ const HOUSE_NPC_ALIASES = {
   venenatispet_legacy: "poh_venenatis_pet_legacy",
   callistopet_legacy: "poh_callisto_pet_legacy",
   core_pet: "poh_corepet",
-  corppet: "poh_corppet",
+  corp_pet: "poh_corppet",
   venenatispet: "poh_venenatis_pet",
   callistopet: "poh_callisto_pet",
   scorpiapet: "poh_scorpia_pet",
@@ -2701,6 +2711,7 @@ module.exports = {
     api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
+    api.onCustomEvent("pets:house-npc", answerHouseNpc);
     api.onCustomEvent("pets:eligible", answerPetEligibility);
     api.onCustomEvent("pets:release", releasePet);
     api.onCustomEvent("pets:award", awardPetRequest);

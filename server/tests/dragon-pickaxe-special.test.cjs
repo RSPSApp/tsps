@@ -28,6 +28,7 @@ const PICKAXES = [
   ["Reloaded infernal", Items.INFERNAL_PICKAXE_OR__3, 11822],
   ["depleted Trailblazer infernal", Items.INFERNAL_PICKAXE_UNCHARGED__2, 11821],
   ["depleted Reloaded infernal", Items.INFERNAL_PICKAXE_UNCHARGED__4, 11822],
+  ["Echo", Items.ECHO_PICKAXE, 8781],
 ];
 const { World } = require("../dist/game/World");
 function activate(p) {
@@ -118,7 +119,7 @@ test("notes, placeholders, broken and Gauntlet pickaxes do not acquire Rock Knoc
     Items.INFERNAL_PICKAXE_OR__2, Items.INFERNAL_PICKAXE_UNCHARGED__3,
     Items.DRAGON_PICKAXE_OR__2, Items.DRAGON_PICKAXE_OR__4,
     Items.RUNE_PICKAXE, Items.CRYSTAL_PICKAXE_3, Items.CORRUPTED_PICKAXE,
-    Items.DRAGON_PICKAXE_BROKEN_]) {
+    Items.DRAGON_PICKAXE_BROKEN_, Items.ECHO_PICKAXE_2]) {
     assert.equal(CombatSpecial.getForWeaponId(id), null, String(id));
   }
 });

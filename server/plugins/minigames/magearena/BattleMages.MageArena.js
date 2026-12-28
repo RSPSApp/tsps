@@ -28,7 +28,7 @@ function inArena(player) {
     && at.getY() >= ARENA.minY && at.getY() <= ARENA.maxY;
 }
 
-/** Zamorak/Saradomin/Guthix capes, worn or imbued; the same sets core's god-spell charge uses. */
+/** Zamorak/Saradomin/Guthix capes, worn or imbued (Deadman forms too); the same sets core's god-spell charge uses. */
 function createGods(apiCore) {
   const Items = apiCore.ItemIdentifiers;
   const Spells = apiCore.CombatSpells;
@@ -40,6 +40,7 @@ function createGods(apiCore) {
         Items.ZAMORAK_CAPE, Items.ZAMORAK_CAPE_2,
         Items.IMBUED_ZAMORAK_CAPE, Items.IMBUED_ZAMORAK_CAPE_2,
         Items.IMBUED_ZAMORAK_CAPE_3, Items.IMBUED_ZAMORAK_CAPE_4,
+        Items.IMBUED_ZAMORAK_CAPE_DEADMAN_,
       ],
       spell: Spells.FLAMES_OF_ZAMORAK,
     },
@@ -49,6 +50,7 @@ function createGods(apiCore) {
         Items.SARADOMIN_CAPE, Items.SARADOMIN_CAPE_2,
         Items.IMBUED_SARADOMIN_CAPE, Items.IMBUED_SARADOMIN_CAPE_2,
         Items.IMBUED_SARADOMIN_CAPE_3, Items.IMBUED_SARADOMIN_CAPE_4,
+        Items.IMBUED_SARADOMIN_CAPE_DEADMAN_,
       ],
       spell: Spells.SARADOMIN_STRIKE,
     },
@@ -58,6 +60,7 @@ function createGods(apiCore) {
         Items.GUTHIX_CAPE, Items.GUTHIX_CAPE_2,
         Items.IMBUED_GUTHIX_CAPE, Items.IMBUED_GUTHIX_CAPE_2,
         Items.IMBUED_GUTHIX_CAPE_3, Items.IMBUED_GUTHIX_CAPE_4,
+        Items.IMBUED_GUTHIX_CAPE_DEADMAN_,
       ],
       spell: Spells.CLAWS_OF_GUTHIX,
     },

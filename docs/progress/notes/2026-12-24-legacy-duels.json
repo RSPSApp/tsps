@@ -1,0 +1,136 @@
+{
+  "item": "Minigames/Emir's Arena (Duel Arena)",
+  "note": "2026-12-24, branch fix/legacy-duels, #3387 items 3 to 5: Legacy Duels follow the sixteen in rsprox 1591-1596, 1599, 1600, 1603 and 1604: the options and confirm screens with their lines, refusals, waits, presets and Show Inventories; cancelling; the fight on a copy of the arena with the players' own items; the record, reminders and way out, with what lay on the ground. Stakes stay this server's own (DuelStaking), and can be put up from the inventory beside the window again. Not recorded, so ours: starting below full Hitpoints, the time running out, a lost connection. See docs/emirs-arena.md. Verified by server/tests/legacy-duel.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/duelarena/LegacyFight.DuelArena.js",
+    "server/plugins/minigames/duelarena/LegacyRules.DuelArena.js",
+    "server/tests/legacy-duel.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "legacy-duels",
+        "name": "Legacy Duels",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "225/1591",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-11",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Options refused as they are pressed (t176, t203); forfeiting refused with No Forfeit (t522); the winner's line and the record a tick later (t610, t611)."
+            ]
+          },
+          {
+            "id": "225/1592",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-11",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Option changes; a disabled equipment slot refused (t543); the winner's line, \"The fight is over.\" and the record (t563, t564)."
+            ]
+          },
+          {
+            "id": "225/1593",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-11",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A cancelled challenge (t69); one duel, its result and record (t689 to t697)."
+            ]
+          },
+          {
+            "id": "225/1594",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-12",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The confirm screen accepted too soon (t92); No Weapon Switching (t122 to t145)."
+            ]
+          },
+          {
+            "id": "225/1595",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-12",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The options screen and the confirm screen accepted too soon (t44, t53); one duel, its result and record (t80 to t133)."
+            ]
+          },
+          {
+            "id": "225/1596",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-11",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Cancelling (t24, t816); No Weapon Switching refused with Fun Weapons (t120)."
+            ]
+          },
+          {
+            "id": "225/1599",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-12",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A challenge cancelled by the other (t200); special attacks turned off (t326)."
+            ]
+          },
+          {
+            "id": "225/1600",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-12",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Potions and food turned off (t281, t295); a death (t424 to t430)."
+            ]
+          },
+          {
+            "id": "225/1603",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-13",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Four duels in a row, each with its record; magic turned off (t189)."
+            ]
+          },
+          {
+            "id": "225/1604",
+            "visibility": "public",
+            "revision": 225,
+            "captureDate": "2024-10-13",
+            "worldActivity": "PvP Arena (Legacy Duels)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Four duels; a second challenge cancels the first (t54); Fun Weapons refusals (t107); mithril flowers (t199) and their refusal (t339); a dwarf cannon refused (t345)."
+            ]
+          }
+        ],
+        "notes": "Sixteen duels on a Legacy Duels world. What they show and what is ours: docs/emirs-arena.md.",
+        "uncovered": [
+          "Starting below full Hitpoints or Prayer, leaving before the count is done, the time running out, a lost connection in the fight and a server stop: no public recording found.",
+          "The lines for Melee and Ranged turned off are worded as the recorded one for Magic.",
+          "A dwarf cannon is refused here; 1604 sets one up."
+        ]
+      }
+    ]
+  }
+}

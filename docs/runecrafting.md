@@ -166,6 +166,23 @@ Altar](https://oldschool.runescape.wiki/w/Ourania_Altar)).
   player, area sounds 127 and 126), and the player lands in the mine four ticks later. Live's
   mine is an instance with several landing tiles; here it is the fixed mine and its middle.
 
+### Hat of the Eye
+
+`HatOfTheEye.Runecrafting.js` (Wiki: [Hat of the Eye](https://oldschool.runescape.wiki/w/Hat_of_the_Eye),
+[Transcript:Hat of the Eye](https://oldschool.runescape.wiki/w/Transcript:Hat_of_the_Eye)):
+
+- Using a runecrafting tiara on any Hat of the Eye, or a hat on a tiara, attunes the player's hats
+  to that tiara without consuming either. An item box shows the hat and the tiara with "You attune
+  your hat to the power of the tiara.". The attunement is saved as `hat-of-the-eye:tiara`
+  (0 for none), shared by all four hat colours, and replaced by a later tiara.
+- **Check** shows the hat and tiara in an item box naming the attunement. The exact Wiki wording is
+  kept, including its recorded slips: "The hat of the eye is currently attuned to an Air Taiara.",
+  "an Earth Tiara.", "a Catlytic Tiara." and "an Elemental Tiara.". Unattuned, or with an unknown
+  saved id, only the hat is shown with "The hat of the eye is not attuned to any runecraft tiaras.".
+- A worn attuned hat works as the tiara for the mysterious ruins: it shows Enter, enters the
+  matching altar, and `runecrafting:hat-attuned` syncs the ruins' varbits while worn. A hat attuned
+  to the Elemental Tiara opens every elemental ruins; the Catalytic Tiara opens the catalytic ones.
+
 ## Swampbark and bloodbark
 
 `server/plugins/skills/runecrafting/BarkArmour.Runecrafting.js` (Wiki: Swampbark armour,

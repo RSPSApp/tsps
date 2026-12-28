@@ -846,6 +846,28 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
     assert.equal(item.name, name);
     assert.ok(item.inventoryActions.includes("Toggle"), `${name} has the Toggle op`);
   }
+  // Their special attacks are the Echo tools' they copy (Wiki: the crystal tools'), animation included.
+  const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+  for (const [tool, file, boosted, animation] of [["axe", "DragonAxe", "WOODCUTTING", 2876], ["pickaxe", "DragonPickaxe", "MINING", 8781], ["harpoon", "DragonHarpoon", "FISHING", 11823]]) {
+    require(`../plugins/combat/specials/${file}.SpecialAttack`)({ core, registerCombatSpecial: CombatSpecial.register });
+    for (const id of [TRAILBLAZER[tool], I[`ECHO_${tool.toUpperCase()}`]]) {
+      const special = CombatSpecial.getForWeaponId(id);
+      assert.ok(special, `${id} has a special attack`);
+      const levels = {}, played = [];
+      const wielder = {
+        isPlayer: () => true, isPlayerBot: () => false, getAsPlayer() { return this; },
+        getEquipment: () => ({ get: () => ({ getId: () => id }) }), getCombatSpecial: () => special,
+        getSpecialPercentage: () => 100, decrementSpecialPercentage() {}, isRecoveringSpecialAttack: () => true,
+        getWeapon: () => ({ getSpecialBar: () => -1, getSpecialMeter: () => -1 }), isSpecialActivated: () => false,
+        getPacketSender: () => new Proxy({}, { get: () => () => {} }), getLocation: () => new core.Location(3200, 3200, 0),
+        getSkillManager: () => ({ getMaxLevel: () => 70, getCurrentLevel: () => 70, setCurrentLevels: (skill, level) => { levels[skill.getName().toUpperCase()] = level; } }),
+        forceChat() {}, performGraphic() {}, performGraphicInSlot() {}, performAnimation: (played_) => played.push(played_?.getId()),
+      };
+      special.getCombatMethod().start(wielder);
+      assert.deepEqual(levels, { [boosted]: 73 });
+      assert.deepEqual(played, [animation]);
+    }
+  }
   const axes = {};
   require("../plugins/skills/Woodcutting.plugin").register(new Proxy({ core, onCustomEvent: (name, handler) => (axes[name] = handler) }, { get: (target, key) => (key in target ? target[key] : () => ({ submit() {} })) }));
   player.getInventory().adds(TRAILBLAZER.axe, 1);

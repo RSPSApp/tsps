@@ -2,6 +2,8 @@ module.exports = function registerVolatileNightmareStaffSpecialAttack(api) {
   const { Animation, CombatMethod, CombatSpecial, CombatType, DamageFormulas, Graphic, ItemIdentifiers, MagicCombatMethod, Misc, PendingHit } = api.core;
 
   const DRAIN = 55;
+  // The Deadman form of the staff (Armageddon weapon scroll) is the same weapon cosmetically.
+  const STAFF_IDS = [ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF, ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF_DEADMAN_];
   // Immolate (cache): nightmare_staff_special, nightmare_staff_volatile_cast_spotanim on the caster and
   // nightmare_staff_volatile_hit_spotanim on the target. It has no projectile (Wiki).
   const CAST_ANIMATION = new Animation(8532);
@@ -24,7 +26,7 @@ module.exports = function registerVolatileNightmareStaffSpecialAttack(api) {
       if (!character.isPlayer()) {
         return false;
       }
-      return character.getAsPlayer().getEquipment().getWeapon().getId() === ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF;
+      return STAFF_IDS.includes(character.getAsPlayer().getEquipment().getWeapon().getId());
     }
 
     type() {
@@ -60,7 +62,7 @@ module.exports = function registerVolatileNightmareStaffSpecialAttack(api) {
 
   api.registerCombatSpecial({
     id: "volatile_nightmare_staff",
-    itemIds: [ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF],
+    itemIds: STAFF_IDS,
     drainAmount: DRAIN,
     strengthMultiplier: 1,
     accuracyMultiplier: 1.5,

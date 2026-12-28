@@ -276,6 +276,37 @@ test("tiaras reveal Enter on login, reset on removal, and are checked by the ent
   assert.equal(handlers["Mysterious ruins:Enter"]({ player, objectId: 34813 }), false, "wrong worn tiara");
 });
 
+test("a worn Hat of the Eye attuned to a Tiara opens that altar, and the attune event syncs its options", () => {
+  const HAT = ItemIdentifiers.HAT_OF_THE_EYE;
+  for (const ruins of ruinsData) {
+    const player = runecrafter(HAT);
+    player.setAttribute("hat-of-the-eye:tiara", ruins.tiaraId);
+    handlers.login({ player });
+    const definition = CacheDefinitions.getObject(ruins.ruinsId);
+    const sender = player.getPacketSender();
+    assert.equal(sender.getVarbit(definition.transformVarbit), 1, ruins.name);
+    assert.equal(ObjectDefinition.forPlayer(ruins.ruinsId, player).getInteractions()[0], "Enter", ruins.name);
+    player.log.length = 0;
+    assert.equal(handlers["Mysterious ruins:Enter"]({ player, objectId: ruins.ruinsId }), true, ruins.name);
+    assert.ok(player.log.includes(`move ${entrances[ruins.name].join(",")}`), ruins.name);
+    player.setAttribute("hat-of-the-eye:tiara", ruins.tiaraId === 5527 ? 5529 : 5527);
+    assert.equal(handlers["Mysterious ruins:Enter"]({ player, objectId: ruins.ruinsId }), false, `${ruins.name} other Tiara`);
+  }
+  const player = runecrafter(HAT);
+  assert.equal(handlers["Mysterious ruins:Enter"]({ player, objectId: ruinsData[0].ruinsId }), false, "unattuned hat");
+  const attuned = runecrafter(HAT);
+  attuned.setAttribute("hat-of-the-eye:tiara", ruinsData[0].tiaraId);
+  PluginManager.emitCustomEvent("runecrafting:hat-attuned", { player: attuned, tiaraId: ruinsData[0].tiaraId });
+  assert.equal(attuned.getPacketSender().getVarbit(CacheDefinitions.getObject(ruinsData[0].ruinsId).transformVarbit), 1,
+    "attuning while worn updates the ruins options");
+  const elemental = runecrafter(HAT);
+  elemental.setAttribute("hat-of-the-eye:tiara", 26804);
+  for (const ruins of ruinsData.filter((entry) => entry.elemental)) {
+    assert.equal(handlers["Mysterious ruins:Enter"]({ player: elemental, objectId: ruins.ruinsId }), true, `${ruins.name} elemental hat`);
+  }
+  assert.equal(handlers["Mysterious ruins:Enter"]({ player: elemental, objectId: ruinsData.find((entry) => !entry.elemental).ruinsId }), false);
+});
+
 test("Death Altar access requires the quest, except at the stage-six crystal step", () => {
   const deathRuins = ruinsData.find(({ name }) => name === "Death");
   const player = runecrafter(deathRuins.tiaraId);

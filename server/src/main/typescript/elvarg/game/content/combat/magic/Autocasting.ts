@@ -39,6 +39,7 @@ export class Autocasting {
     public static readonly ANCIENT_SPELL_AUTOCAST_STAFFS = new Set<number>([
         ItemIdentifiers.KODAI_WAND, ItemIdentifiers.MASTER_WAND, ItemIdentifiers.ANCIENT_STAFF,
         ItemIdentifiers.NIGHTMARE_STAFF, ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF,
+        ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF_DEADMAN_,
         ItemIdentifiers.ELDRITCH_NIGHTMARE_STAFF,
         ItemIdentifiers.ZURIELS_STAFF, ItemIdentifiers.ZURIELS_STAFF_BH_,
         // Wiki (Blue Moon spear, Autocast): it autocasts Ancient Magicks.
@@ -94,7 +95,7 @@ export class Autocasting {
     /** Wiki (Autocast): the weapons that can autocast Arceuus spells, by name (any charge or degrade). */
     private static readonly ARCEUUS_AUTOCAST_WEAPONS = [
         "ahrim's staff", "blue moon spear", "kodai wand", "master wand", "purging staff", "skull sceptre",
-        "slayer's staff", "staff of the dead", "toxic staff of the dead",
+        "slayer's staff", "staff of the dead", "toxic staff of the dead", "toxic staff (uncharged)", "toxic staff (deadman)",
         // Wiki (Shadowflame quadrant): every spellbook's spells.
         "shadowflame quadrant",
     ];
@@ -130,6 +131,8 @@ export class Autocasting {
     private static readonly OWN_SELECTOR_LISTS = new Map<number, number>([
         [ItemIdentifiers.STAFF_OF_THE_DEAD, ItemIdentifiers.STAFF_OF_THE_DEAD],
         [12902, ItemIdentifiers.STAFF_OF_THE_DEAD], [ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD, ItemIdentifiers.STAFF_OF_THE_DEAD],
+        [ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3, ItemIdentifiers.STAFF_OF_THE_DEAD],
+        [ItemIdentifiers.TOXIC_STAFF_DEADMAN_, ItemIdentifiers.STAFF_OF_THE_DEAD],
         [ItemIdentifiers.STAFF_OF_LIGHT, ItemIdentifiers.STAFF_OF_LIGHT],
         [ItemIdentifiers.STAFF_OF_BALANCE, ItemIdentifiers.STAFF_OF_BALANCE],
         // Cache autocast_spellpos (pest_void_knight_mace): Crumble Undead, Claws of Guthix, the waves and surges.
@@ -387,6 +390,7 @@ export class Autocasting {
             || weaponId === ItemIdentifiers.VOID_KNIGHT_MACE || weaponId === ItemIdentifiers.VOID_KNIGHT_MACE_L_) return CombatSpells.CLAWS_OF_GUTHIX;
         if (weaponId === ItemIdentifiers.ZAMORAK_STAFF || weaponId === ItemIdentifiers.STAFF_OF_THE_DEAD
             || weaponId === 12902 || weaponId === ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD
+            || weaponId === ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3 || weaponId === ItemIdentifiers.TOXIC_STAFF_DEADMAN_
             || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_A_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_A_) return CombatSpells.FLAMES_OF_ZAMORAK;
         return null;
     }

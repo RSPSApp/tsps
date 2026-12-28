@@ -334,8 +334,7 @@ function houseNpcForItem(player, itemId) {
   const slot = slotOf(itemId);
   if (slot >= 0) {
     const pet = pets().get(slot);
-    const form = pet?.forms.get(itemId);
-    return form?.npcId ?? pet?.npcId ?? -1;
+    return chosenForm(player, pet?.forms.get(itemId) ?? pet)?.npcId ?? -1;
   }
   return EXTRA_NPC_BY_ITEM.get(itemId) ?? -1;
 }
@@ -368,13 +367,35 @@ function storedPet(player, slot) {
     return itemId === null ? undefined : {itemId, npcId: EXTRA_NPC_BY_ITEM.get(itemId) ?? -1};
   }
   const pet = pets().get(slot);
-  return pet?.forms.get(player.getAttribute(FORMS_ATTRIBUTE)?.[slot]) ?? pet;
+  return chosenForm(player, pet?.forms.get(player.getAttribute(FORMS_ATTRIBUTE)?.[slot]) ?? pet);
+}
+
+/** Forms that Metamorphosis changes share their item: the Pets plugin knows which one the player left it in. */
+function chosenForm(player, pet) {
+  if (!pet) return pet;
+  const request = { player, itemId: pet.itemId, npcId: pet.npcId };
+  api.emitCustomEvent("pets:house-npc", request);
+  return { ...pet, npcId: request.npcId };
 }
 
 /** Sends the extras inventory, owned by interface 211 so closing it stops the transmit. */
 function sendExtras(player) {
   player.getPacketSender().sendInventory(EXTRAS_INVENTORY, EXTRAS.capacity,
     extras(player).map(id => (id === null ? null : {id, amount: 1})), MENAGERIE_INTERFACE);
+}
+
+/**
+ * The list enum's index for a form that keeps the pet's item. The cache names that icon's obj as it names
+ * the form's NPC (molepet_naked, poh_mole_pet_naked); TzRek-Zuk's two share only the display name.
+ */
+function sharedFormIcon(icons, npcId) {
+  const plain = name => name?.replace(/^poh_|menagerie_|_/g, "");
+  const npcName = plain(CacheDefinitions.getNpcNames().get(npcId));
+  const named = icons.find(([, id]) => plain(CacheDefinitions.getObjNames().get(id)) === npcName);
+  if (named) return named[0];
+  const title = CacheDefinitions.getNpc(npcId)?.name;
+  const titled = icons.filter(([, id]) => CacheDefinitions.getItem(id)?.name === title);
+  return titled.length === 1 ? titled[0][0] : undefined;
 }
 
 function sendStored(player) {
@@ -386,10 +407,11 @@ function sendStored(player) {
   }
   player.getPacketSender().sendVarbit(CLOSED_VARBIT, player.getAttribute(CLOSED_ATTRIBUTE) ? 1 : 0);
   for (const [slot, pet] of pets()) {
-    if (!pet.forms.size || !Number.isInteger(pet.enumId) || !Number.isInteger(pet.formVarbit)) continue;
-    const itemId = storedPet(player, slot).itemId;
-    const form = [...CacheDefinitions.getEnumValues(pet.enumId)].find(([, id]) => id === itemId)?.[0] ?? 0;
-    player.getPacketSender().sendVarbit(pet.formVarbit, form);
+    if (!Number.isInteger(pet.enumId) || !Number.isInteger(pet.formVarbit)) continue;
+    const {itemId, npcId} = storedPet(player, slot);
+    const icons = [...CacheDefinitions.getEnumValues(pet.enumId)];
+    const form = pet.forms.size ? icons.find(([, id]) => id === itemId)?.[0] : sharedFormIcon(icons, npcId);
+    player.getPacketSender().sendVarbit(pet.formVarbit, form ?? 0);
   }
   if (player.getInterfaceId() === MENAGERIE_INTERFACE) {
     sendExtras(player);

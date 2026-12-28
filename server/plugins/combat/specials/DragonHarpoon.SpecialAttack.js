@@ -30,6 +30,8 @@ module.exports = function registerDragonHarpoonSpecialAttack(api) {
     [ItemIdentifiers.DRAGON_HARPOON_OR__3, RELOADED_STAB],
     [ItemIdentifiers.INFERNAL_HARPOON_OR__3, RELOADED_STAB],
     [ItemIdentifiers.INFERNAL_HARPOON_UNCHARGED__4, RELOADED_STAB],
+    [ItemIdentifiers.ECHO_HARPOON, TRAILBLAZER_STAB], // rsprox 101 tick 27869, 127 tick 137
+    [50005, TRAILBLAZER_STAB], // Trailblazer Reloaded's harpoon, a custom item over the Echo one
   ]);
 
   // Fishstabber is an instant utility special: +3 Fishing, no attack roll.

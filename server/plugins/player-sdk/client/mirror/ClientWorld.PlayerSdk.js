@@ -13,13 +13,16 @@ const Scene = require("./Scene.PlayerSdk");
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
 /**
- * The locs on the tiles within `radius` of `center` (`{ x, y, z }`), by `x,y,z,layer`: the map's, then the loc frames over them.
+ * The locs on the tiles within `radius` of `center` (`{ x, y, z }`), one a layer: the map's, then the loc frames over them (a Map: read its values).
  * `region` is the palette scene the tiles are in (an instance, a deck), or null for the main world's map.
  */
 function locsAround(core, decoded, center, radius, region) {
   const { MapObjects, RegionManager } = core;
   const found = new Map();
-  const put = (x, y, z, type, id, face) => found.set(`${x},${y},${z},${Scene.layerOf(type)}`, { id, x, y, z, type, face });
+  // A number, not text: hundreds of players read thousands of tiles a tick.
+  const span = 2 * radius + 1;
+  const keyOf = (x, y, type) => ((x - center.x + radius) * span + (y - center.y + radius)) * 4 + Scene.layerOf(type);
+  const put = (x, y, z, type, id, face) => found.set(keyOf(x, y, type), { id, x, y, z, type, face });
   if (!region) {
     for (let x = center.x - radius; x <= center.x + radius; x += 64 - (x & 63)) {
       for (let y = center.y - radius; y <= center.y + radius; y += 64 - (y & 63)) RegionManager?.loadMapFiles?.(x, y, false);
@@ -37,8 +40,9 @@ function locsAround(core, decoded, center, radius, region) {
       }
     }
   }
-  for (const [key, loc] of decoded.locs) {
+  for (const loc of decoded.locs.values()) {
     if (loc.z !== center.z || Math.abs(loc.x - center.x) > radius || Math.abs(loc.y - center.y) > radius) continue;
+    const key = keyOf(loc.x, loc.y, loc.shape);
     if (loc.id < 0) found.delete(key);
     else found.set(key, { id: loc.id, x: loc.x, y: loc.y, z: loc.z, type: loc.shape, face: loc.rotation, sent: true });
   }
@@ -61,19 +65,30 @@ function deckLocsAround(core, decoded, here, radius, boat) {
   return [...found.values()];
 }
 
-/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). */
-function sceneObjects(core, p, radius) {
-  const { ObjectDefinition } = core;
+/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). `at`: only those on this tile, none when it is no pair of whole numbers. */
+function sceneObjects(core, p, radius, at = null) {
+  if (at && !(Number.isInteger(at.x) && Number.isInteger(at.y))) return [];
   const scene = clientScene(core, p);
   const here = scene.self;
   if (!here) return [];
   const decoded = ClientView.track(p, core.World).scene;
   const boat = boatAt(decoded, here.x, here.y);
   const world = decoded.region?.instance ? decoded.region : null;
+  if (at && !boat) {
+    if (Math.max(Math.abs(at.x - here.x), Math.abs(at.y - here.y)) > radius) return [];
+    return named(core, p, locsAround(core, decoded, { x: at.x, y: at.y, z: here.z }, 0, world).values());
+  }
   const locs = boat
     // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
     ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...deckLocsAround(core, decoded, here, radius, boat)]
-    : [...locsAround(core, decoded, here, radius, world).values()];
+    : locsAround(core, decoded, here, radius, world).values();
+  const objects = named(core, p, locs);
+  return at ? objects.filter((loc) => loc.x === at.x && loc.y === at.y) : objects;
+}
+
+/** `locs` as the client names them. */
+function named(core, p, locs) {
+  const { ObjectDefinition } = core;
   const vars = require("../navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
   const objects = [];
   for (const loc of locs) {
@@ -151,7 +166,7 @@ function clientWorld(core, p, radius) {
     index: entry.index, name: entry.name, username: entry.name, combatLevel: entry.combat, x: entry.x, y: entry.y, z: entry.z,
     equipment: entry.worn, skull: entry.skull, overheadPrayer: entry.prayerIcon, animation: entry.anim?.id ?? null,
     interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry), inCombat: !!entry.bar,
-    graphics: entry.spots.map((spot) => ({ ...spot })),
+    graphics: entry.spots.map(({ id, tick }) => ({ id, tick })),
     ...(entry.bar ? { healthPercent: Math.round(100 * healthRatio(entry)) } : {}),
   }));
   const world = { npcs, groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };

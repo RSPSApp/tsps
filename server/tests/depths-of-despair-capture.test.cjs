@@ -371,8 +371,8 @@ function boosted(f) {
 }
 /** Potions' own decay, with its cycle up on this tick. */
 function decay(f) {
-  f.player.setAttribute("potions:boost-cycle", h.core.World.getProcessCycle() * 600);
-  Potions.processBoostDecay(f.player);
+  f.player.setAttribute("potions:drain-timer", 25);
+  Potions.sendBoostDrainTimer({ player: f.player });
   assert.equal(agility(f), 17, "the boost ran out");
 }
 /** Clicks a shortcut and lets the boost run out `waited` ticks into it; then what became of it, and a second try with the boost back. */

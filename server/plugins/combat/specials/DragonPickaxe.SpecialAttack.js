@@ -17,6 +17,7 @@ module.exports = function registerDragonPickaxeSpecialAttack(api) {
   const CRYSTAL_KNOCK = new Animation(8329);
   const TRAILBLAZER_KNOCK = new Animation(11821);
   const RELOADED_KNOCK = new Animation(11822);
+  const LEAGUE_KNOCK = new Animation(8781);
   const PICKAXE_ANIMATIONS = new Map([
     [ItemIdentifiers.DRAGON_PICKAXE, DRAGON_KNOCK], // rockknocker
     [ItemIdentifiers.DRAGON_PICKAXE_3, UPGRADED_KNOCK], // rockknocker_pretty
@@ -32,6 +33,8 @@ module.exports = function registerDragonPickaxeSpecialAttack(api) {
     [ItemIdentifiers.DRAGON_PICKAXE_OR__5, RELOADED_KNOCK], // rockknocker_trailblazer_reloaded
     [ItemIdentifiers.INFERNAL_PICKAXE_OR__3, RELOADED_KNOCK],
     [ItemIdentifiers.INFERNAL_PICKAXE_UNCHARGED__4, RELOADED_KNOCK],
+    [ItemIdentifiers.ECHO_PICKAXE, LEAGUE_KNOCK], // rockknocker_league_trailblazer, rsprox 820 tick 4246
+    [50004, LEAGUE_KNOCK], // Trailblazer Reloaded's pickaxe, a custom item over the Echo one
   ]);
 
   // Rock Knocker is an instant utility special: +3 Mining, no attack roll.

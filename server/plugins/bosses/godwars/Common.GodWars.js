@@ -92,12 +92,18 @@ function resetEssence(player) {
 
 /**
  * Whether an item is one of the god's. A variant named after its base item with a suffix ("Armadyl godsword (or)",
- * "Craw's bow (u)", "Holy Scythe of Vitur (uncharged)") counts as that item, as the Wiki's item pages say.
+ * "Craw's bow (u)", "Holy Scythe of Vitur (uncharged)") counts as that item, as the Wiki's item pages say, and so
+ * does an alias of it (the Deadman forms are ItemAliases of their plain items).
  */
 function isGodItem(faction, id, name) {
   if (faction.protection.ids.has(id)) return true;
-  const lower = name.toLowerCase();
-  return faction.protection.names.has(lower) || faction.protection.names.has(lower.replace(/ \([^()]*\)$/, ""));
+  const matches = (text) => {
+    const lower = text.toLowerCase();
+    return faction.protection.names.has(lower) || faction.protection.names.has(lower.replace(/ \([^()]*\)$/, ""));
+  };
+  if (matches(name)) return true;
+  const baseId = core?.ItemAliases?.baseOf?.(Number(id)) ?? null;
+  return baseId !== null && matches(String(core.ItemDefinition?.forId?.(baseId)?.getName?.() ?? ""));
 }
 
 /** How many of the god's items the player wears. */

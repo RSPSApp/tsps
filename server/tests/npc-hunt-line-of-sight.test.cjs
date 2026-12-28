@@ -113,3 +113,18 @@ test("a Trollheim thrower takes and can reach a player eight tiles down the path
   const method = core.CombatFactory.getMethod(near.npc);
   assert.equal(core.CombatRange.canReach(near.npc, method, near.player), true, "and the rock has a clear line");
 });
+
+test("a hunter holds its player for eight ticks, and one nobody took is not looked for among the NPCs", (t) => {
+  const { player, npc } = scene(t, AT_WALL, [AT_WALL[0], AT_WALL[1] - 2]);
+  player.setIndex(1900);
+  let looked = 0;
+  const near = { [Symbol.iterator]: () => { looked++; return [npc][Symbol.iterator](); } };
+  assert.equal(NpcAggression.heldBySingleHunter(player, near), false);
+  assert.equal(looked, 0);
+  NpcAggression.runAggression(player, [npc]);
+  assert.equal(npc.getCombat().getTarget(), player);
+  t.mock.method(core.World, "getProcessCycle", () => 1007);
+  assert.equal(NpcAggression.heldBySingleHunter(player, near), true, "still held on the seventh tick after");
+  t.mock.method(core.World, "getProcessCycle", () => 1008);
+  assert.equal(NpcAggression.heldBySingleHunter(player, near), false);
+});

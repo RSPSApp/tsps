@@ -140,6 +140,11 @@ export class HeadingIndicator {
         this.flash = { heading: heading & 15, at: now };
     }
 
+    /** The heading set within the last `withinMs`, for the minimap. */
+    sentHeading(now: number, withinMs: number): number | undefined {
+        return this.flash && now - this.flash.at < withinMs ? this.flash.heading : undefined;
+    }
+
     /** This frame's arrows, or undefined when there are none. */
     build(frame: HeadingIndicatorFrame): OverlayTriangleBatch[] | undefined {
         const { boat } = frame;

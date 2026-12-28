@@ -10,6 +10,7 @@ import {
     handleTileClick,
     headingIndexToward,
     isInEntityZones,
+    steerToHeading,
 } from "../game/sailing/HelmSteering";
 import { WorldEntity } from "../game/worldview/WorldEntity";
 
@@ -57,6 +58,13 @@ function setup(atHelm: boolean, deckTile = false, deckMode = TileInteractionMode
     const { deps, sent } = setup(true);
     assert.equal(handleTileClick(deps, 100, 110), true);
     assert.deepEqual(sent, [8]);
+}
+{
+    const { deps, sent } = setup(true);
+    steerToHeading(deps, 5);
+    assert.deepEqual(sent, [5], "a heading picked on the minimap");
+    steerToHeading({ ...deps, getLocalWorldViewId: () => -1 }, 6);
+    assert.deepEqual(sent, [5], "not off a boat");
 }
 {
     const { deps, sent } = setup(true, true);

@@ -111,10 +111,10 @@ test("map icons keep whole interface pixels from the middle of the minimap", () 
     const renderer = new MinimapRenderer(gl, new Float32Array(16));
     const place = (fineX: number, fineY: number, yaw: number, scale = 1) => {
         const mask: any = { tex: {}, x: 10, y: 20, width: 152 * scale, height: 152 * scale,
-            spriteWidth: 152, spriteHeight: 152, scale };
+            spriteWidth: 152, spriteHeight: 152, scale, pixelsPerTile: 2 };
         renderer.begin(10 + 76 * scale, 20 + 76 * scale, 76 * scale, yaw, scale, mask);
         quad = [];
-        renderer.drawIcon({ tex: {} as any, w: 15, h: 15 }, fineX, fineY, 2);
+        renderer.drawIcon({ tex: {} as any, w: 15, h: 15 }, fineX, fineY);
         return quad.length ? [quad[0], quad[1], quad[4] - quad[0]] : undefined;
     };
     // 200/128 of a tile at 2 px is 3.125 px; the icon's own middle is pixel 7.

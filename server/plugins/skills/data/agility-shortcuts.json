@@ -641,9 +641,9 @@
         {"anim":"LEDGE_STEP_OFF"},
         {"render":"LEDGE_WALK_BACK"},
         {"walk":[[2928,3521]]},
-        {"wait":1},
         {"sound":2451,"loops":3},
         {"walk":[[2927,3522],[2926,3522]]},
+        {"wait":1},
         {"render":null},
         {"anim":"LEDGE_FINISH"}
       ],
@@ -668,9 +668,9 @@
         {"anim":"LEDGE_TURN"},
         {"render":"LEDGE_WALK"},
         {"walk":[[2927,3522]]},
-        {"wait":1},
         {"sound":2451,"loops":3},
         {"walk":[[2928,3521],[2928,3520]]},
+        {"wait":1},
         {"render":null},
         {"anim":"LEDGE_TURN_BACK"}
       ],

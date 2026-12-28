@@ -1668,8 +1668,9 @@ for (const [name, ids, idle, source] of [
 }
 
 test("Flask of Fervour: Skotizo, Vyrewatch Sentinels and the Chambers' Guardians take 9, other tier 3 vampyres nothing (Wiki)", (t) => {
-  // Skotizo, two sentinels and both Guardians; then Vyrewatch, Ranis Drakan, a venator and an ancient feral vyre.
-  const reduced = [7286, 9756, 9763, 7569, 7570], none = [3717, 8244, 15765, 16229];
+  // Skotizo, two sentinels and both Guardians; then Vyrewatch, Ranis Drakan, a venator, an ancient feral vyre,
+  // Vanstrom Klause, Lowerniel Drakan, Damien Leucurte and the Wyrd.
+  const reduced = [7286, 9756, 9763, 7569, 7570], none = [3717, 8244, 15765, 16229, 9569, 16204, 9564, 16212];
   const npcs = explodeBeside(t, [...reduced, ...none]);
   assert.deepEqual(npcs.map((npc) => [npc.getId(), npc.taken]),
     [...reduced.map((id) => [id, [9, 9, 9]]), ...none.map((id) => [id, []])]);

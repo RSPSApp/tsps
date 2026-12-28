@@ -88,12 +88,12 @@ function actorOf(core, kind, index) {
   return actor && actor.getIndex?.() === index ? actor : null;
 }
 
-function entryOf(core, record, now) {
+/** `clock` is the client's own, which runs on between two frames (an idle bot is sent one every few ticks). */
+function entryOf(core, record, now, clock) {
   const looks = record.appearance;
   const equipment = looks?.equipment ?? [];
   const bar = record.bar && now - record.bar.tick <= BAR_TICKS ? { hp: record.bar.health, max: record.bar.width || 30, tick: record.bar.tick } : null;
-  const bars = [...(record.bars?.values() ?? [])].filter((meter) => now - meter.tick <= BAR_TICKS)
-    .map(({ id, health, width }) => ({ id, percent: Math.min(100, Math.round((100 * health) / (width || 30))) }));
+  const bars = Scene.barsAt(record, clock * Scene.CYCLES_PER_TICK);
   const prayerIcon = looks?.headIconPrayer ?? -1;
   const entry = {
     kind: record.kind, index: record.index, x: record.x, y: record.y, z: record.z,
@@ -138,11 +138,12 @@ function clientScene(core, observer) {
   // Something that reads during a tick, before this client is sent it, sees the last one: that must not be kept for the rest of the tick.
   if (cached && cached.tick === tick && cached.decoded === decoded && cached.syncs === decoded.syncs) return cached.scene;
   const now = decoded.tick;
+  const clock = Math.max(now, tick);
   const own = decoded.players.get(decoded.localIndex);
-  const self = own ? entryOf(core, own, now) : null;
+  const self = own ? entryOf(core, own, now, clock) : null;
   const players = self ? [self] : [];
-  for (const record of decoded.players.values()) if (record !== own) players.push(entryOf(core, record, now));
-  const npcs = [...decoded.npcs.values()].map((record) => entryOf(core, record, now));
+  for (const record of decoded.players.values()) if (record !== own) players.push(entryOf(core, record, now, clock));
+  const npcs = [...decoded.npcs.values()].map((record) => entryOf(core, record, now, clock));
   // Who an entity faces: the index its last face-entity block named, if the client has that entity.
   const byIndex = { player: new Map(players.map((entry) => [entry.index, entry])), npc: new Map(npcs.map((entry) => [entry.index, entry])) };
   for (const entry of [...players, ...npcs]) {

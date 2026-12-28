@@ -246,7 +246,7 @@ test("an idle bot sees an NPC swap, an NPC's options and its head icon change at
     for (let t = 0; t < 3; t++) {
       npc.showHeadbar(81, { fill: 10 * (t + 1) });
       tick();
-      assert.equal(view.scene.npcs.get(npc.getIndex())?.bars?.get(81)?.health, 10 * (t + 1), `a meter shown over it is seen at once (tick ${t})`);
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.bars?.get(81)?.to, 10 * (t + 1), `a meter shown over it is seen at once (tick ${t})`);
     }
   } finally {
     if (npc?.isRegistered?.()) PM.removeNpc(npc);
@@ -852,6 +852,35 @@ test("another meter over an NPC than its health is read apart from it", () => {
     tick(2);
     assert.equal(seen().hitpoints, health, "a countdown is not its health");
     assert.equal(seen().bars.find(({ id }) => id === 81)?.percent, 100);
+  } finally {
+    PM.removeNpc(npc);
+  }
+});
+
+test("a meter is read as the client draws it: filling evenly, then gone; and it is no hitpoints before the first hit either", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const me = player(0);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 2, y: AT.y + 2, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  try {
+    const { scene } = ClientView.track(me, core.World);
+    scene.healthBarOf.clear(); // nobody has hit one yet
+    const sdk = new PlayerSDK({ core, username: me.getUsername(), owner: me });
+    tick(2);
+    const seen = () => sdk.client.read.getNearbyNpcs({ radius: 10 }).find(({ index }) => index === npc.getIndex());
+    const charge = () => seen().bars.find(({ id }) => id === 81)?.percent;
+    const most = npc.getHitpoints();
+    // The Doom of Mokhaiotl's charge: 0 to 100% in 390 client cycles, 13 ticks.
+    npc.showHeadbar(81, { fill: 0, endFill: 100, duration: 390 });
+    const percents = [];
+    for (let t = 0; t < 20; t++) {
+      tick();
+      percents.push(charge());
+      assert.deepEqual([seen().hitpoints, seen().dying ?? false], [most, false], `unhurt (tick ${t})`);
+    }
+    const first = percents.indexOf(0);
+    assert.ok(first === 0 || first === 1, JSON.stringify(percents));
+    assert.deepEqual(percents.slice(first, first + 14), Array.from({ length: 14 }, (_, t) => Math.round((100 * t) / 13)));
+    assert.equal(percents.at(-1), undefined, "gone soon after it is full");
   } finally {
     PM.removeNpc(npc);
   }

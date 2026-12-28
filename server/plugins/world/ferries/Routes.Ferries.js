@@ -57,6 +57,28 @@ function answerEntrana({ player, definition, text }) {
   return found[key];
 }
 
+const quickTravelAttribute = (varbit) => `ferries:quick-travel:${varbit}`;
+
+/**
+ * A first crossing asked for in the talk puts the route on the ferryman's own menu from then on (a step's `unlocks`, the
+ * varbit his multi-NPC shows by): Jarvald's "Waterbirth Island", on the tick the player says yes (docs/fremennik-trials.md).
+ */
+function unlockQuickTravel(player, varbit) {
+  player.setAttribute(quickTravelAttribute(varbit), true);
+  syncQuickTravel(player, varbit);
+}
+
+function syncQuickTravel(player, varbit) {
+  if (!player.getAttribute(quickTravelAttribute(varbit))) return;
+  const id = Common.core.CacheDefinitions.getVarbitId(varbit);
+  if (id != null) player.getPacketSender().sendVarbit(id, 1);
+}
+
+const quickTravelVarbits = () => Object.values(Common.data.steps).map(({ unlocks }) => unlocks).filter(Boolean);
+const syncAllQuickTravel = ({ player }) => {
+  for (const varbit of quickTravelVarbits()) syncQuickTravel(player, varbit);
+};
+
 function sail(player, routeName) {
   if (routeName === ENTRANA_ROUTE) sailedToEntrana.add(player);
   const started = Voyages.travel(player, routeName);
@@ -216,29 +238,32 @@ function besideFerryman({ player, npc = null, from = null, startedOn = null, sta
 /** A transcript's travel step (or the message that starts the Sailor's and the Gunnars' trips). */
 function transcriptStep(event) {
   if (event.handled || !Object.hasOwn(Common.data.steps, event.stepId ?? "")) return;
-  const { route, fare } = stepRoute(Common.data.steps[event.stepId], event);
+  const { route, fare, unlocks } = stepRoute(Common.data.steps[event.stepId], event);
   if (!route) return;
   const { player } = event;
   event.handled = true;
   event.end = true;
-  besideFerryman(event, () => sailAsAsked(event, route, fare));
+  besideFerryman(event, () => {
+    if (sailAsAsked(event, route, fare) && unlocks) unlockQuickTravel(player, unlocks);
+  });
 }
 
+/** Sails where the talk ended; whether it set off. */
 function sailAsAsked(event, route, fare) {
   const { player } = event;
-  if (Common.travelling(player)) return;
+  if (Common.travelling(player)) return false;
   // A ferryman who doesn't take them yet says so in the option's words.
   const option = Common.data.ops.find((entry) => entry.route === route && entry.npc === definitionName(event));
   if (Common.data.gates[option?.gate]?.refusal && !Common.passes(player, option.gate)) {
     Common.playTranscript(player, Common.speaker(event), { variant: Common.refusal(player, option.gate, option.npc), exact: true });
-    return;
+    return false;
   }
-  if (fare ? !payFare(player, route, fare) : !Voyages.canGo(player, route)) return;
+  if (fare ? !payFare(player, route, fare) : !Voyages.canGo(player, route)) return false;
   if (option?.check === "entrana") {
     takeEntranaBoat(player, event);
-    return;
+    return false;
   }
-  sail(player, route);
+  return sail(player, route);
 }
 
 /**
@@ -350,6 +375,8 @@ function travelEvent(request) {
 }
 
 function attach(api) {
+  for (const varbit of quickTravelVarbits()) api.persistAttribute(quickTravelAttribute(varbit), false);
+  api.onPlayerLogin(syncAllQuickTravel);
   api.onNpcInteraction(npcOption);
   api.onObjectInteraction(locOption);
   api.onNpcDialogueCondition(answerEntrana);

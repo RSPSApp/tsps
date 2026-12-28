@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Inferno",
+  "note": "2026-12-28, branch fix/inferno-blob-split-in-support: a Jal-Ak that dies against a support's north side no longer leaves its Jal-AkRek-Ket inside the support, where nothing could reach it and the wave could not end. Verified by server/tests/inferno.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/inferno.test.cjs"
+  ]
+}

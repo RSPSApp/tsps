@@ -97,7 +97,10 @@ quest's own stage window answers a shared NPC first:
   message boxes (t7989, t8001, t8014).
 - Recorded differences: Waterbirth landings 2543,3762 out and 2620,3685 back (1002313 t8088, t8119), against ours
   2545,3761 and 2621,3683 from recording 2714. Not done: misc_visited / misc_approval 32 on the first Miscellania
-  arrival (t7924; Throne of Miscellania's state) and dag_island_quick_travel (t8081).
+  arrival (t7924; Throne of Miscellania's state).
+- Jarvald offers Waterbirth Island on his own menu only after a first crossing asked for in his talk: varbit
+  dag_island_quick_travel goes to 1 on the tick of the YES (rsprox 227/01710 t8417). Whether
+  the crossing outsiders pay 1,000 coins for sets it too is in no recording, so it does not.
 
 ## Manni the Reveller
 

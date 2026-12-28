@@ -354,7 +354,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
   ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
-  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
+  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804). Under it come the first four
+  materials. Pieces with more have live's own lines, `menuMaterials` in `furniture.json`: the spice rack
+  ("4 dose spice shaker", "of each colour", rec 271), the three rune cases ("Earth, Air, Fire", "and
+  Water runes", rsprox 229/2631 tick 24) and the dark altar ("5k Blood & Soul runes", rsprox 227/910377
+  tick 4071, Leagues V). The occult altars have more than four too; no recording shows their rows.
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
   battlestaffs cost 100 and mystic staffs 1,000 runes of the new element (Wiki).
 - **Bookcases:** `poh_bookcase` (910) lists enum 5210's books and shows the found ones from
@@ -1034,9 +1038,12 @@ A room whose stairs lead to another floor first shows a red warning box, then th
 (16 recordings, rev 229-230): "Warning: If you remove this room you may be unable to access the
 basement from the ground floor." for a basement room with stairs up (dungeon stairs, the
 oubliette's ladder), "... the basement level." for a ground floor room with stairs down, and
-"... the upper floor from the ground." for an upper floor hall. Not covered: recording 2575
-shows the basement-level warning on a study, which holds no stairs; Remove on stair furniture,
-which on live goes on to removing the room at the other end (recordings 251, 2551, 2864).
+"... the upper floor from the ground." for an upper floor hall. The stairs in the room are the
+whole condition: in 96 removals over 40 recordings every room with such stairs warned and no
+other room did, also with no way left to the other floor's room (2853 t9205) or with other
+stairs still leading there (2609 t848, 2621 t3499). An oubliette warns with its ladder (2864
+t535) and not without (2859 t87). In recording 2575 the warning at t49 is for the hall clicked at
+t46, which stays; the study removed at t57 had its own click at t53 and no warning.
 
 Remove-room on stair furniture (staircases, the oubliette's ladder, the throne room's trapdoors)
 removes the room at its other end (rsprox captures: recordings 2551, 2608, 2611, 2613, 2617, 2620,
@@ -1497,8 +1504,6 @@ currently allowed. Manual play confirmed the swarm.
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
-- The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
-  spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
   mahogany values).
 

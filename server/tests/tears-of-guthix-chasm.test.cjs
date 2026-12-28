@@ -111,7 +111,7 @@ test("the lantern reaches a Chasm light creature and carries the player to the m
   const route = npcEvent(p, npc, { itemId: LIT_LANTERN, clickType: 0 });
   PM.emitNpcRoute(route);
   assert.equal(route.range, 10, "the ledge reaches the creature across the pool");
-  assert.equal(route.ignoreProjectileClip, true);
+  assert.equal(route.ignoreProjectileClip, false, "in sight only");
 
   const use = {
     player: p, target: npc, npcId: LIGHT_CREATURE, targetIndex: 1, item: { getId: () => LIT_LANTERN },
@@ -208,6 +208,13 @@ test("at 9 and 10 tiles the player is refused without a step, at 8 the creature 
     s.tick();
     assert.deepEqual(s.where(), from, `${name}: no step`);
   }
+});
+
+test("a player 6 tiles from a creature out of sight runs until it is in sight, and it comes (117ff6dd t16046)", (t) => {
+  const s = lanternScene(t, "togsight", [3227, 9529], [3225, 9523]);
+  s.tick(null, s.use);
+  assert.deepEqual(s.where(), [3227, 9527]);
+  assert.deepEqual(s.messages, [ATTRACT_LINE], "on the click's own tick");
 });
 
 test("a creature on the chasm's outermost tiles answers the lantern: the menu for one at y 9530 (1696 t1220-1226)", (t) => {

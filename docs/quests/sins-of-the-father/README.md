@@ -21,8 +21,11 @@ Vyrewatch, door and text findings below.
 
 ## Findings
 
-- **open** Vyrewatch Sentinels attack a player wearing the full vyre noble disguise (Wiki:
-  unaggressive). Not this quest's plugin.
+- **fixed** Vyrewatch Sentinels attacked a player wearing the full vyre noble disguise. Now
+  (`server/plugins/npcs/VyrewatchSentinels.plugin.js`, Wiki: Vyrewatch Sentinel, Garlic cocktail) they leave one in the
+  scented top, legs and shoes alone and never grow tolerant of anyone else; after The Blood Moon Rises they attack
+  nobody on sight but a player who carries a garlic cocktail. The Wiki says the cocktail works on the plain vyrewatch
+  too; that part is **open**.
 - **open** The Rat & Bat's south door (39507) does nothing on Open; the other entrance works. No
   capture uses it.
 - **open** Generator (osrsreboxed-db) text: the woods meeting's "formally" (live "formerly"),

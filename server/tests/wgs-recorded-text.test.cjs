@@ -259,6 +259,152 @@ test("the orb tile, the inner base door and the key rack give the recorded boxes
   assert.match(journal(), catacombs, "the journal at 510");
 });
 
+/** A player at stage 500 in the inner base wearing the elite black armour, carrying `items`. */
+function disguised(t, items = []) {
+  const f = h.actor(t, { stage: 500, at: [4122, 4844, 1], done: [], items });
+  const E = h.core.Equipment;
+  for (const [slot, id] of [[E.HEAD_SLOT, 29560], [E.BODY_SLOT, 29562], [E.LEG_SLOT, 29564]]) f.player.getEquipment().setItem(slot, new h.core.Item(id, 1));
+  h.tick(f);
+  return f;
+}
+const at = (f, x, y) => { f.player.moveTo(new h.core.Location(x, y, 1)); h.ticks(f, 2); };
+/** The box shown, its text and its item or items; then it is continued, so the next search opens its own. */
+async function box(f) {
+  const current = f.player.getDialogueManager().getCurrent();
+  const shown = [h.shown(f)?.who, said(f), current?.getItemIds?.() ?? current?.getItemId?.()];
+  await h.continueLine(f);
+  return shown;
+}
+const ROOM = "However, you don't have enough room to take";
+/** How many times sound 2582, live's with each find, has been sent. */
+const takeSounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === 2582).length;
+
+// rsprox 226/01698: the inner base's searches give live's item boxes (the elite wardrobe t4478, the desk t4510, the rune table
+// t4568, the supply table t4594), and with too little room the box says so and nothing is taken (desk t4508, supply table t4579).
+test("the inner base's wardrobe, desk and tables give the recorded item boxes, full packs included", async (t) => {
+  const full = disguised(t, Array(28).fill(1351));
+  await h.clickObject(full, 54077, [4119, 4844]);
+  assert.deepEqual(await box(full), ["ItemStatementDialogue", `You search the desk and find a strange orb. ${ROOM} it.`, 29535]);
+  assert.equal(carried(full, 29535), 0);
+  at(full, 4124, 4850);
+  await h.clickObject(full, 54079, [4124, 4851]);
+  assert.deepEqual(await box(full), ["DoubleItemStatementDialogue", `You search the table and find a lobster and a restoration potion. ${ROOM} them.`, [379, 2430]]);
+  assert.deepEqual([carried(full, 379), carried(full, 2430)], [0, 0]);
+
+  const f = disguised(t);
+  await h.clickObject(f, 54077, [4119, 4844]);
+  assert.deepEqual(await box(f), ["ItemStatementDialogue", "You search the desk and find a strange orb.", 29535]);
+  assert.equal(carried(f, 29535), 1);
+  at(f, 4124, 4850);
+  await h.clickObject(f, 54079, [4124, 4851]);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the table and find a lobster and a restoration potion.", [379, 2430]]);
+  at(f, 4114, 4850);
+  await h.clickObject(f, 54080, [4113, 4849]);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the table and find a law rune and a death rune.", [563, 560]]);
+  assert.deepEqual([carried(f, 563), carried(f, 560)], [1, 1]);
+  at(f, 4119, 4856);
+  await h.clickObject(f, 53361, [4119, 4857]);
+  await h.clickObject(f, 53362, [4119, 4857], 2);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the wardrobe and find some elite black armour.", [29562, 29564]]);
+  assert.ok(!f.messages.some(({ text }) => /free inventory spaces/.test(text)));
+});
+
+// rsprox 233/00479: every find plays sound 2582 with its items (t220, t451, t841, t982; 226/01698 t4478-t4594) and a full pack none
+// (the Dark Squall wardrobe t670, the desk t208); a search with nothing left is a game message and no box: the rune table t73, the
+// desk t454, the wardrobe t845, the supply table t1354, the key rack t1806.
+test("the Dark Squall wardrobe and the other finds play the take sound, a full pack none, and an emptied one has nothing of interest", async (t) => {
+  const games = (f) => f.messages.filter(({ type }) => type === undefined).map(({ text }) => text);
+  const full = disguised(t, Array(28).fill(1351));
+  at(full, 4123, 4842);
+  await h.clickObject(full, 53372, [4123, 4841]);
+  await h.clickObject(full, 53374, [4123, 4841], 2);
+  assert.deepEqual(await box(full), ["DoubleItemStatementDialogue", `You search the wardrobe and find some Dark Squall robes. ${ROOM} them.`, [29568, 29570]]);
+  assert.deepEqual([29566, 29568, 29570].map((id) => carried(full, id)), [0, 0, 0]);
+  at(full, 4119, 4845);
+  await h.clickObject(full, 54077, [4119, 4844]);
+  assert.equal((await box(full))[1], `You search the desk and find a strange orb. ${ROOM} it.`);
+  assert.equal(takeSounds(full), 0, "a full pack takes nothing and plays no sound");
+
+  const f = disguised(t);
+  const take = async (id, tile, op, expected) => {
+    const before = takeSounds(f);
+    await h.clickObject(f, id, tile, op);
+    assert.deepEqual(await box(f), expected);
+    assert.equal(takeSounds(f), before + 1, `sound 2582 with "${expected[1]}"`);
+  };
+  const nothing = async (id, tile, op, what) => {
+    const before = takeSounds(f);
+    await h.clickObject(f, id, tile, op);
+    assert.equal(h.shown(f), null, `no box once the ${what} is emptied`);
+    assert.equal(games(f).at(-1), `You search the ${what}, but find nothing of interest.`);
+    assert.equal(takeSounds(f), before, `no sound once the ${what} is emptied`);
+  };
+  at(f, 4123, 4842);
+  await take(53374, [4123, 4841], 2, ["DoubleItemStatementDialogue", "You search the wardrobe and find some Dark Squall robes.", [29568, 29570]]);
+  assert.deepEqual([29566, 29568, 29570].map((id) => carried(f, id)), [1, 1, 1]);
+  await nothing(53374, [4123, 4841], 2, "wardrobe");
+  await h.clickObject(f, 53374, [4123, 4841], 3);
+  at(f, 4119, 4845);
+  await take(54077, [4119, 4844], 1, ["ItemStatementDialogue", "You search the desk and find a strange orb.", 29535]);
+  await nothing(54077, [4119, 4844], 1, "desk");
+  at(f, 4123, 4855);
+  await take(54078, [4123, 4856], 1, ["ItemStatementDialogue", "You search the key rack and find a key.", 29534]);
+  await nothing(54078, [4123, 4856], 1, "key rack");
+  at(f, 4124, 4850);
+  await take(54079, [4124, 4851], 1, ["DoubleItemStatementDialogue", "You search the table and find a lobster and a restoration potion.", [379, 2430]]);
+  await nothing(54079, [4124, 4851], 1, "table");
+  at(f, 4114, 4850);
+  await take(54080, [4113, 4849], 1, ["DoubleItemStatementDialogue", "You search the table and find a law rune and a death rune.", [563, 560]]);
+  await nothing(54080, [4113, 4849], 1, "table");
+});
+
+// rsprox 226/01698 t6286: the rune table goes by its own taken flag (varbit 10854), not the pack; a player carrying 364 law runes
+// gets the 365th and a death rune.
+test("the rune table gives its runes onto the stacks held, and once its flag is set has nothing more even with no runes held", async (t) => {
+  const f = disguised(t, Array(26).fill(1351));
+  f.player.getInventory().add(new h.core.Item(563, 364));
+  f.player.getInventory().add(new h.core.Item(560, 1));
+  assert.equal(f.player.getInventory().getFreeSlots(), 0, "the pack is full, the runes only stack");
+  at(f, 4114, 4850);
+  await h.clickObject(f, 54080, [4113, 4849]);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the table and find a law rune and a death rune.", [563, 560]]);
+  assert.deepEqual([carried(f, 563), carried(f, 560)], [365, 2]);
+  assert.equal(varbit(f, 10854), 1);
+  f.player.getInventory().deleteNumber(563, 365);
+  f.player.getInventory().deleteNumber(560, 2);
+  await h.clickObject(f, 54080, [4113, 4849]);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.messages.at(-1)?.text, "You search the table, but find nothing of interest.");
+  assert.deepEqual([carried(f, 563), carried(f, 560)], [0, 0], "the flag, not the pack, says the runes were taken");
+});
+
+// rsprox 226/01698 t4568: with one free slot and no runes held, live gives the law rune, puts the death rune at the player's feet
+// for them alone (obj_add despawn=200, ownership=self, neverturnpublic=true) and shows the normal box with sound 2582.
+test("the rune table with room for one rune gives the law rune and drops the death rune for the player alone", async (t) => {
+  const M = h.core.ItemOnGroundManager;
+  const f = disguised(t, Array(27).fill(1351));
+  const other = h.actor(t, { stage: 500, at: [4115, 4850, 1], done: [] });
+  at(f, 4114, 4850);
+  await h.clickObject(f, 54080, [4113, 4849]);
+  assert.deepEqual(await box(f), ["DoubleItemStatementDialogue", "You search the table and find a law rune and a death rune.", [563, 560]]);
+  assert.deepEqual([carried(f, 563), carried(f, 560)], [1, 0]);
+  assert.equal(takeSounds(f), 1);
+  assert.equal(varbit(f, 10854), 1);
+  const dropped = M.ownedBy(f.player.getUsername()).filter((stack) => stack.getItem().getId() === 560);
+  assert.equal(dropped.length, 1, "one death rune on the floor");
+  const [stack] = dropped, l = stack.getPosition();
+  assert.deepEqual([l.getX(), l.getY(), l.getZ(), stack.getItem().getAmount(), stack.getDespawnDelay(), stack.getgoesGlobal()], [...position(f), 1, 200, false]);
+  assert.ok(M.canSee(f.player, stack), "the searcher sees it");
+  assert.ok(!M.canSee(other.player, stack), "nobody else does");
+
+  const none = disguised(t, Array(28).fill(1351));
+  at(none, 4114, 4850);
+  await h.clickObject(none, 54080, [4113, 4849]);
+  assert.equal((await box(none))[1], `You search the table and find a law rune and a death rune. ${ROOM} them.`);
+  assert.deepEqual([carried(none, 563), carried(none, 560), takeSounds(none)], [0, 0, 0]);
+  assert.equal(M.ownedBy(none.player.getUsername()).length, 0, "with no room at all nothing is dropped");
+});
+
 test("the journal tells the Wiki's paragraphs for the state", (t) => {
   const f = h.actor(t, { stage: 100, at: [2519, 3248, 0], done: [], attributes: { [A("in-base")]: 1 }, items: [NOTES_1] });
   const lines = h.quest().buildJournal(f.player);

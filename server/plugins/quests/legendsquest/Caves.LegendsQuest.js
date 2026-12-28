@@ -24,6 +24,7 @@
  */
 const { openBook, bookPagesFromSpreads } = require("../QuestRuntime");
 const Trials = require("./Trials.LegendsQuest");
+const { holdsHammer } = require("../../items/Hammers");
 
 const PLANE = 0;
 
@@ -726,7 +727,7 @@ function register(api, common) {
     if (common.isBusy(player)) return;
     // Wiki: 50 Smithing and a hammer.
     if (!meets(player, "SMITHING", "Smithing", 50)) return;
-    if (!common.has(player, ITEM.HAMMER)) return common.message(player, TEXT.NEED_HAMMER);
+    if (!holdsHammer(api.core, player)) return common.message(player, TEXT.NEED_HAMMER);
     if (!common.has(player, ITEM.GOLD_BAR, 2)) return common.mesbox(player, TEXT.BOWL_TWO_BARS);
     const failed = !common.has(player, ITEM.SKETCH) && Math.random() < BOWL_FAIL_CHANCE;
     common.run(player, [

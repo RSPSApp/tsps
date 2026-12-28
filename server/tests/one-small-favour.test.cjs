@@ -463,10 +463,10 @@ test("lamps banked are not given back, and a lamp past the quest's two pays noth
   assert.equal(osf.returnLamps(p), false, "and nothing is owed after completion");
 });
 
-test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts counting (Wiki, Seers' Village)", () => {
+test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts counting (Wiki, Seers' Village), and an Imcando hammer does", () => {
   const { STAGE, ITEM, LOC } = osf;
   core.ObjectDefinition.init?.();
-  const p = player(STAGE.VANE_PARTS, [[ITEM.HAMMER], [ITEM.STEEL_BAR], [ITEM.BROKEN_PILLAR]]);
+  const p = player(STAGE.VANE_PARTS, [[core.ItemIdentifiers.IMCANDO_HAMMER], [ITEM.STEEL_BAR], [ITEM.BROKEN_PILLAR]]);
   const skills = p.getSkillManager();
   const level = (skill, value) => { skills.setMaxLevels(skill, value, false); skills.setCurrentLevels(skill, value, false); };
   level(core.Skill.SMITHING, 29);

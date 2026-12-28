@@ -484,6 +484,8 @@ test("roof manual: offer, delivery, Read and soil instructions follow the two re
   await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(MANUAL),
     itemId: MANUAL, widgetId: 149 << 16, option: "Read", optionIndex: 2 });
   assert.equal(h.stage(f), 100);
+  assert.equal(f.player.getInterfaceId(), 680, "the book is open");
+  f.player.getPacketSender().sendInterfaceRemoval();
   await h.talk(f, arm);
   for (let i = 0; i < 8; i++) {
     assert.equal(h.stage(f), i < 3 ? 100 : 110);
@@ -754,4 +756,22 @@ test("interrupting My Arm's final line cannot award the herb secret twice", asyn
   h.ticks(f, 12);
   assert.equal(awards.mock.callCount(), 2);
   assert.ok(!jingle.mock.calls.some(c => c.arguments[0] === 152));
+});
+
+test("farming manual: Read opens the whole book, six spreads with three chapter links, also outside the quest", async t => {
+  const f = h.actor(t, { stage: 0, at: [2834, 3696, 0], done: DONE, items: [MANUAL] });
+  await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(MANUAL),
+    itemId: MANUAL, widgetId: 149 << 16, option: "Read", optionIndex: 2 });
+  assert.equal(h.stage(f), 0);
+  assert.equal(f.player.getInterfaceId(), 680);
+  const shown = (child) => f.calls.findLast(c => c.name === "sendString" && c.args[1] === ((680 << 16) | child))?.args[0];
+  const press = (child) => require("../dist/plugins/PluginManager").PluginManager.emitInterfaceActionClick({ player: f.player, buttonId: (680 << 16) | child, action: 1, handled: false });
+  // rsprox 243/974863 tick 11828: the title, the contents and the first page's lines.
+  assert.deepEqual([6, 10, 11, 45, 79, 80, 81, 61, 63, 75].map(shown), ["Farmer Gricoller's Farming Manual", "1", "2",
+    "<col=000080>Contents<col=000000>", "1. Basics", "2. Disease", "3. Soil preparation",
+    "<col=000080>Basics", "<col=000000>The aim of Farming is to", "dibber. The soil may first"]);
+  press(81);
+  assert.deepEqual([shown(10), shown(45)], ["9", "<col=000080>Soil preparation"]);
+  press(110);
+  assert.deepEqual([shown(11), shown(48), shown(49)], ["12", "<col=800000>Mountain", "Mix 3 buckets of dung and"]);
 });

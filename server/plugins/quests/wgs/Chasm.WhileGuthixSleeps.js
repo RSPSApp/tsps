@@ -10,6 +10,7 @@
 module.exports=function registerChasm({api,stage,open,advance,held,give,val,play,replace,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
  const {PrivateArea,Boundary,Location,Equipment,TaskManager,CountdownTask,Animation,DialogueChainBuilder,StatementDialogue,ItemStatementDialogue,DoubleItemStatementDialogue,ActionDialogue,EndDialogue}=api.core;
  const {loadTranscripts}=require('../QuestRuntime');
+ const {hammerIds,holdsHammer}=require('../../items/Hammers'),hammered=p=>holdsHammer(api.core,p);
  const ORBS_ATTRIBUTE='while-guthix-sleeps:elemental-orbs',BLOCKS_ATTRIBUTE='while-guthix-sleeps:elemental-blocks';
  const ROUTE_ATTRIBUTE='while-guthix-sleeps:cavity-route',ROCKS_ATTRIBUTE='while-guthix-sleeps:uncovered-braziers';
  const BRAZIERS_ATTRIBUTE='while-guthix-sleeps:braziers-emptied';
@@ -159,7 +160,7 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  // transcript finds only what they lack. Ours: holding it all leaves the engine's answer.
  function remains(e){
   const p=e.player,id=visible(e);if(!sessions.has(p)||!REMAINS.includes(id))return false;if(busy.has(p))return true;
-  const spade=id===REMAINS[1],found=(spade?[SPADE]:[HAMMER,CHISEL]).filter(item=>!held(p,item));if(!found.length)return false;
+  const spade=id===REMAINS[1],found=(spade?[SPADE]:[HAMMER,CHISEL]).filter(item=>item===HAMMER?!hammered(p):!held(p,item));if(!found.length)return false;
   if(!room(p,found.length))return true;
   for(const item of found)p.getInventory().adds(item,1);sound(p,SOUND.take);
   const lines=words(spade?'searching-the-skeletal-remains-spade':'searching-the-skeletal-remains-hammer-and-chisel');
@@ -174,13 +175,13 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  }
  /** The hammer and chisel question when they carry both (transcript); without them the box just closes. */
  function offer(p,e){
-  if(!held(p,HAMMER)||!held(p,CHISEL)){p.getPacketSender().sendInterfaceRemoval();return;}
+  if(!hammered(p)||!held(p,CHISEL)){p.getPacketSender().sendInterfaceRemoval();return;}
   api.sendMultiChatboxPrompt(p,TEXT.chisel,'Yes.',()=>release(p,e),'No.',()=>{});
  }
  // 226/01698 t6937-6938 and t6975-6976: the chisel anim (raised for the air and water braziers), then the emptied brazier
  // and the orb's box a tick later.
  function release(p,e){
-  const bit=bitOf(e);if(!sessions.has(p)||busy.has(p)||val(p,BRAZIERS_ATTRIBUTE)&bit||e.rocks&&!(val(p,ROCKS_ATTRIBUTE)&bit)||!held(p,HAMMER)||!held(p,CHISEL)||!room(p,1))return;
+  const bit=bitOf(e);if(!sessions.has(p)||busy.has(p)||val(p,BRAZIERS_ATTRIBUTE)&bit||e.rocks&&!(val(p,ROCKS_ATTRIBUTE)&bit)||!hammered(p)||!held(p,CHISEL)||!room(p,1))return;
   anim(p,e.rocks?ANIM.chisel:ANIM.chiselHigh);
   later(p,1,()=>{if(!room(p,1))return;mark(p,BRAZIERS_ATTRIBUTE,val(p,BRAZIERS_ATTRIBUTE)|bit);scenery(p,e);p.getInventory().adds(e.orb,1);
    sound(p,SOUND.done);if(!e.rocks)sound(p,SOUND.orb);box(p,[e.orb],TEXT.released(e.name));});
@@ -213,14 +214,14 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
   const p=e.player;if(!sessions.has(p))return false;const id=visible(e),item=e.itemId;
   const rocks=ELEMENTS.find(a=>a.rocks===id),brazier=ELEMENTS.find(a=>a.brazier===id),orb=ELEMENTS.find(a=>a.orb===item),block=ELEMENTS.find(a=>a.block===item);
   const skull=id===SKULL||SKULL_STATES.includes(id),lower=ELEMENTS.find(a=>a.etching&&(a.recess===id||a.etched===id)),lock=ELEMENTS.find(a=>a.mechanism===id);
-  if(!(rocks&&item===SPADE||brazier&&(item===HAMMER||item===CHISEL)||orb&&(skull||lower)||block&&(skull||lock)))return false;
+  if(!(rocks&&item===SPADE||brazier&&(hammerIds(api.core).includes(item)||item===CHISEL)||orb&&(skull||lower)||block&&(skull||lock)))return false;
   if(busy.has(p))return true;
   // 111109-111145: a spade used on the rocks asks straight away.
   if(rocks){lever(p,rocks,e.object);return true;}
   // Ours: a hammer or chisel used on a brazier asks the same when they carry both, and otherwise shows the brazier.
   if(brazier){
    if(val(p,BRAZIERS_ATTRIBUTE)&bitOf(brazier))return false;
-   if(held(p,HAMMER)&&held(p,CHISEL))offer(p,brazier);else box(p,[brazier.orb],words(`inspecting-the-${brazier.name}-orb-brazier`)[0]);return true;
+   if(hammered(p)&&held(p,CHISEL))offer(p,brazier);else box(p,[brazier.orb],words(`inspecting-the-${brazier.name}-orb-brazier`)[0]);return true;
   }
   if(orb){
    // The transcript: on the wrong etching (or a used one) nothing happens, with the orb in the box.

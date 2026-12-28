@@ -75,7 +75,8 @@ module.exports = function registerSwanSongQuest(api) {
   const registerQueenCombat = require("./Combat.SwanSong");
   const createTrolls = require("./Trolls.SwanSong");
   const createNetting = require("./Netting.SwanSong");
-  const { giveReward } = require("../QuestRuntime");
+  const { hammerIds, holdsHammer } = require("../../items/Hammers");
+  const { giveReward, questNamed } = require("../QuestRuntime");
   const { maySetOff, talkMaySetOff, tileOf } = require("../../world/LastClick");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { hole } = require("../../skills/agility/shortcuts/Builders.Agility");
@@ -109,6 +110,9 @@ module.exports = function registerSwanSongQuest(api) {
 
   const VARP_SWAN_SONG = 723; // "swansong"
   const VARBIT_SWAN_SONG = 2098; // "swansong", varp 723 bits 0-8
+  // Making Friends with My Arm's stages: he is in the coffin, and the wedding talk in Weiss that holds his goodbye.
+  const MY_ARM_COFFIN = 135;
+  const MY_ARM_WISE_OLD_MAN_LEFT = 185;
   const REQUIRED_QUEST_POINTS = 100;
 
   const STAGE_STARTED = 5;
@@ -682,7 +686,7 @@ module.exports = function registerSwanSongQuest(api) {
       case "3mJNZe": // With no sheets in inventory and no repaired walls:
         return wallsRepaired(player) === 0 && sheetCount(player) === 0;
       case "On3BEQ": // If the player doesn't have a hammer:
-        return !held(player, HAMMER_ITEM_ID);
+        return !holdsHammer(api.core, player);
       case "3mtt9Q": // The nested "no hammer" jumps lost their target in the dump; skipped,
       case "xkBhJa": // the hammer is lent when the outer branch is chosen instead.
         return false;
@@ -881,7 +885,7 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, stepId } = event;
     // The "no hammer" jumps nested under these branches lost their target in the
     // transcript dump, so Franklin lends his hammer as soon as the branch is taken.
-    if ((stepId === "v4BY3N" || stepId === "9KFPTE") && !held(player, HAMMER_ITEM_ID)) {
+    if ((stepId === "v4BY3N" || stepId === "9KFPTE") && !holdsHammer(api.core, player)) {
       player.getInventory().adds(HAMMER_ITEM_ID, 1);
     }
     if (stepId === "H3mchg" || stepId === "QvhCb6") {
@@ -965,7 +969,7 @@ module.exports = function registerSwanSongQuest(api) {
       case "OH9j54": // Receive Hammer.
         if (npcId !== FRANKLIN_NPC_ID) return;
         event.handled = true;
-        if (!held(player, HAMMER_ITEM_ID)) player.getInventory().adds(HAMMER_ITEM_ID, 1);
+        if (!holdsHammer(api.core, player)) player.getInventory().adds(HAMMER_ITEM_ID, 1);
         return;
 
       case "49LcQc": // Receive Small fishing net.
@@ -1178,7 +1182,7 @@ module.exports = function registerSwanSongQuest(api) {
         bothJobsDone(player);
         return;
       }
-      if (itemId === HAMMER_ITEM_ID) {
+      if (hammerIds(api.core).includes(itemId)) {
         play(
           player,
           FRANKLIN_NPC_ID,
@@ -1348,7 +1352,7 @@ module.exports = function registerSwanSongQuest(api) {
    * "He said he'd be back in a minute" (Wiki), and at 160-170, for the queen.
    */
   function nativeStage(stage, player) {
-    if (stage >= STAGE_COMPLETE) return 200;
+    if (stage >= STAGE_COMPLETE) return afterwards(player);
     switch (stage) {
       case STAGE_STARTED: return flag(player, TALES_OWED_ATTRIBUTE) ? 5 : 10; // the Wise Old Man once the tales are told
       case STAGE_RUNES_WANTED: return 20;
@@ -1367,6 +1371,20 @@ module.exports = function registerSwanSongQuest(api) {
       case STAGE_QUEEN_DEAD: return 180; // Herman, to finish
       default: return stage;
     }
+  }
+
+  /**
+   * Making Friends with My Arm takes the finished quest's varbit on, as recorded (t15402, t18015): 205 from the Wise Old Man's
+   * coffin, which hides him from his house in Draynor (2109), and 210 from his leaving Weiss, which has him home again.
+   */
+  function afterwards(player) {
+    const stage = questNamed("Making Friends with My Arm")?.getStage(player) ?? 0;
+    if (stage >= MY_ARM_WISE_OLD_MAN_LEFT) return 210;
+    return stage >= MY_ARM_COFFIN ? 205 : 200;
+  }
+
+  function handleOtherQuest({ player, key }) {
+    if (key === "making_friends_with_my_arm" && quest.isComplete(player)) sendStage(player);
   }
 
   function sendStage(player, value = nativeStage(quest.getStage(player), player)) {
@@ -1866,6 +1884,7 @@ module.exports = function registerSwanSongQuest(api) {
   api.onCustomEvent("npc:added", configureTunnelWom);
   api.onZoneEnter(COLONY_ZONE, handleZoneEnter);
   api.onZoneEnter(YARD, ({ player }) => awaitBattle(player));
+  api.onCustomEvent("quest:stage-changed", handleOtherQuest);
   api.onPlayerProcess(sendColony);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

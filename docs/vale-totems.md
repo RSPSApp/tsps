@@ -180,7 +180,7 @@ These are not in the captures or the Wiki:
 - **Book plurals:** the notes' "Vale Totems", "N times" and "Research Points" are the Wiki transcript's, in the captured line breaks.
 - **Exchange for ironmen:** the `ent_totems_shop_ironman` row for every ironman mode.
 - **Log choice:** with several logs, the best one the player has the level for is used.
-- **Quest refusals:** the requirement refusal ("...you'll need a Fletching level of 20 first.") and the not-started refusal at sites 2-8 (the captured site 1 mesbox, "You're not really sure what to do with that, but maybe there's someone in the valley who does.") are ours. During the quest the captured mesbox "You should probably talk to Ranulph and Isadora before doing that." is used. The knife hand-out uses Isadora's transcript lines.
+- **Quest refusals:** Ranulph's requirement refusal is recorded (rsprox 1098, a Leagues VI world, ticks 21869-21873, Fletching below 20): "Hello.", "Oh, sorry! I was lost in thought. You gave me quite the start! You see, I'm rather busy at the moment. Can you come back later?" and the message box "You do not meet all of the requirements to start the Vale Totems miniquest." Using it for a player without Children of the Sun is ours. The not-started refusal at sites 2-8 (the captured site 1 mesbox, "You're not really sure what to do with that, but maybe there's someone in the valley who does.") is ours. During the quest the captured mesbox "You should probably talk to Ranulph and Isadora before doing that." is used. The knife hand-out uses Isadora's transcript lines.
 
 ## Checking it
 

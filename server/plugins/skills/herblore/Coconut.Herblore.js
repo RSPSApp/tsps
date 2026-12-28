@@ -9,14 +9,15 @@
  * coconut a tick until none are left or the hammer goes, as a task keyed to the player (a walk or click stops it).
  */
 const Common = require("./Common.Herblore");
+const { hammerIds, holdsHammer } = require("../../items/Hammers");
 
 const obj = (name) => Common.gameval("obj", name);
 
 /** Hammer on a coconut (either way round): the clicked coconut splits now, the rest one a tick. */
 function splitCoconut(event) {
   const { player, usedItemId, usedWithItemId } = event;
-  const hammer = obj("hammer"), coconut = obj("coconut");
-  if (!((usedItemId === hammer && usedWithItemId === coconut) || (usedItemId === coconut && usedWithItemId === hammer))) return false;
+  const hammers = hammerIds(Common.core), coconut = obj("coconut");
+  if (!((hammers.includes(usedItemId) && usedWithItemId === coconut) || (usedItemId === coconut && hammers.includes(usedWithItemId)))) return false;
   event.handled = true;
   if (!Common.core.WorldDefinition.isMembersWorld()) {
     player.sendMessage("To use this item please login to a members' world.");
@@ -25,7 +26,7 @@ function splitCoconut(event) {
   Common.core.TaskManager.cancelTasks(player.getIndex());
   const split = () => {
     const inventory = player.getInventory();
-    if (!inventory.contains(hammer)) return false;
+    if (!holdsHammer(Common.core, player)) return false;
     const slot = inventory.getItems().findIndex((item) => item?.getId() === coconut && !Common.restricted(item));
     if (slot < 0) return false;
     inventory.setItem(slot, new Common.core.Item(obj("coconut_half"), 1));

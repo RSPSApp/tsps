@@ -68,7 +68,8 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     TeleportHandler,
     TeleportType,
   } = api.core;
-  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, openIndexedBook, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const FARMING_MANUAL = require("../myarmsbigadventure/data/farming-manual.json");
 
   // ==========================================================================
   // Ids
@@ -188,8 +189,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   const GIANT_ALIVE_LINE = "Dat birdie behind you.";
   const ATTACH_HANDLE_SOUND = 2287;
   const RAKE_REATTACH_MESSAGE = "You reattach the rake head to the handle.";
-  const MANUAL_READ_MESSAGE =
-    "The farming manual says to mix three buckets of camel dung and seven buckets of supercompost into the soil.";
 
   // Attribute keys (persisted; mirror the sibling varbits on login).
   // Old saves already used stage 70 for picking up the lump, even if subsequently lost.
@@ -1216,14 +1215,19 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (event.text.startsWith("There's a useful section")) event.before = () => advanceTo(event.player, STAGE_PATCH);
   }
 
-  /** Reading the manual unlocks the fertiliser step. */
+  /**
+   * Read opens the manual at any time (a house's bookcase holds one too). In the quest it unlocks the fertiliser step as the
+   * book opens (rsprox 243/974863 tick 11828).
+   */
   function readManual(event) {
     const { player } = event;
     event.handled = true;
+    openIndexedBook(player, {
+      title: FARMING_MANUAL.title, spreads: FARMING_MANUAL.spreads, spreadOf: (entry) => FARMING_MANUAL.index[entry], reading: true,
+    });
     if (quest.getStage(player) < STAGE_MANUAL) return;
     setManualRead(player, true);
     advanceTo(player, STAGE_MANUAL_READ);
-    player.sendMessage(MANUAL_READ_MESSAGE);
   }
 
   // ==========================================================================

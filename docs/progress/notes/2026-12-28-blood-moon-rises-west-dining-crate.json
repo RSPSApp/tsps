@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, fix/blood-moon-rises-glinting-crate: Search on the glinting crate in Castle Drakan's west dining room (61751 at 2331,7394) now answers. Without room for both, it shows live's objectbox \"You search the crate and find some mysterious jerky, but there's two of them in total and you don't have enough room for them both.\" and takes nothing (rsprox 239/4288, world 367, line 50705 tick 3337, stage 72, one free slot). With two free slots it gives the two mysterious jerky the box names. Ours: the find and take boxes of that case are the castle's other jerky crate's, and an emptied crate gives \"You search the crate, but find nothing of interest.\" No recording shows either case. Verification: see PR.",
+  "implementedIn": [
+    "server/tests/quest-plugins.test.cjs"
+  ]
+}

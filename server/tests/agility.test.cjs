@@ -68,7 +68,11 @@ const agilityApi = {
   onPlayerProcess() {},
   onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
   onNpcDialogueCondition() {},
-  onCustomEvent: (name, handler) => { hooks.listeners[name] = handler; },
+  // Every listener of an event runs, as in PluginManager.
+  onCustomEvent: (name, handler) => {
+    const earlier = hooks.listeners[name];
+    hooks.listeners[name] = earlier ? (event) => { earlier(event); handler(event); } : handler;
+  },
   emitCustomEvent: (name, payload) => {
     hooks.events.push({ name, payload });
     hooks.answers[name]?.(payload);
@@ -980,6 +984,8 @@ test("the Corsair Cove Resource Area rocks are climbed as recorded, both ways (r
       [2, "sound", 2454, 6, 12],
       [2, "anim", climb],
       [2, "move", to[0] - from[0], 0, 0, 120, WEST],
+      // The way down plays the climb again two ticks into the move, without its sound (ticks 5208 and 5210).
+      ...(option === "Climb-down" ? [[4, "anim", climb]] : []),
       [6, "anim", 0xffff], // the reset, on landing
     ], option);
     assert.deepEqual(player.state.spam, [message], "a spam message, and no other");

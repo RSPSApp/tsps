@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const { encodeHintArrow, encodeProjectiles, encodeSound, encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
 
@@ -110,6 +111,16 @@ test("the arrow is over Arrg from the tick of arrival, and his first swing comes
   await tick(f, 11);
   assert.equal(where(f.arrg), "2912,3611,0");
   assert.deepEqual(noises(f, [2567, 870, 860]), [[f.arrived + 2, 2567], [f.arrived + 6, 2567], [f.arrived + 10, 2567]], "a melee swing's sound, every four ticks");
+});
+
+test("he keeps after a challenger 13 tiles from his start (rsprox 243/923636 t4336-4372)", async (t) => {
+  const f = await challenge(t, 0.1);
+  f.each = () => f.player.setHitpoints(99);
+  await tick(f, 3);
+  PathFinder.calculateWalkRoute(f.player, 2897, 3619);
+  await tick(f, 40);
+  assert.equal(where(f.player), "2897,3619,0");
+  assert.equal(where(f.arrg), "2901,3619,0", "the recorded safespot: he stands there and faces the challenger");
 });
 
 test("a thrown rock is heard at both ends and flies as recorded", async (t) => {

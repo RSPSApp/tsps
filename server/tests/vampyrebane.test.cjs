@@ -53,6 +53,7 @@ function createPlayer(weaponId, attribute = "vampyre", npcName = "", { ring = -1
 function modifiers() {
   const result = {};
   const api = {
+    onServerStartup() {},
     registerMeleeHitModifier: (fn) => { result.meleeDamage = fn; },
     registerMeleeAttackAccuracyModifier: (fn) => { result.meleeAccuracy = fn; },
     registerRangedHitModifier: (fn) => { result.rangedDamage = fn; },

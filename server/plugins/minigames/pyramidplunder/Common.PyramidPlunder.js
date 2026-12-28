@@ -419,6 +419,8 @@ function endRun(player, { silent = false, keepPosition = false, timedOut = false
   for (const id of ids().varbit.outerPanels) send(player, id, 0);
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
   if (timedOut) player.setAttribute(TIMED_OUT_ATTRIBUTE, true);
+  // A walk over the trap still under way ends here too: it would carry them back in.
+  if (player.getForceMovement?.()) player.setForceMovement(null);
   if (!keepPosition) player.moveTo(location(DATA.outside));
   if (!silent && timedOut) {
     spam(player, MESSAGES.timeUp);

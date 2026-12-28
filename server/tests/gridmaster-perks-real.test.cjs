@@ -15,18 +15,21 @@ const { PLAYER_PROFILES } = require("../dist/game/entity/impl/player/persistence
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+const { SkillManager } = require("../dist/game/content/skill/SkillManager");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 const { Item } = require("../dist/game/model/Item");
 const Data = require("../plugins/modes/gridmaster/Data.GridMaster");
 const Grid = require("../plugins/modes/gridmaster/Grid.GridMaster");
 const Shared = require("../plugins/minigames/wintertodt/Shared.Wintertodt");
 const Round = require("../plugins/minigames/wintertodt/Round.Wintertodt");
+const Fletching = require("../plugins/skills/fletching/Shared.Fletching");
 const TomeCommon = require("../plugins/items/elementaltomes/Common.ElementalTomes");
 const Trident = require("../plugins/items/Trident.plugin");
 const CaProgress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
 const CaData = require("../plugins/achievements/combatachievements/Data.CombatAchievements");
 
 let grid;
+let nextPlayer = 0;
 before(async () => {
   await CachePipeline.initialize(process.cwd());
   // The mode loads only on a world whose pluginConfig switches it on (the cache the production read uses).
@@ -41,6 +44,7 @@ after(() => PluginManager.emitServerShutdown({}));
 function character(t, ...names) {
   const p = new Player(null);
   p.setRegistered(true);
+  p.setUsername(`gridperk${++nextPlayer}`);
   p.setProfile(PLAYER_PROFILES.gridmaster ?? "gridmaster");
   const claimed = {};
   for (const name of names) {
@@ -50,7 +54,7 @@ function character(t, ...names) {
   }
   p.setAttribute(Grid.STATE_ATTRIBUTE, { claimed, progress: {} });
   const out = [];
-  t.mock.method(p, "getSession", () => ({ sendClientPacket: () => true }));
+  t.mock.method(p, "getSession", () => ({ sendClientPacket: () => true, write: () => true }));
   t.mock.method(p, "sendMessage", (m) => out.push(`game: ${m}`));
   t.mock.method(p, "performAnimation", () => {});
   const sender = p.getPacketSender();
@@ -123,6 +127,92 @@ test("Rune Saviour: a charged trident keeps its charge, a plain one spends it", 
     assert.equal(method.canAttack(f.p, target), true);
     assert.equal(charges(f), left, perk ?? "no perk");
   }
+});
+
+test("Production Prodigy: Grid Master's unlock batches headless arrows, arrows, bolts, darts and javelins ten sets an action", (t) => {
+  const core = PluginManager.getCoreApi();
+  const I = core.ItemIdentifiers;
+  const f = character(t, "Production Prodigy");
+  const actions = (kind, who = f) => {
+    const query = { player: who.p, skill: core.Skill.FLETCHING, kind, actions: 1 };
+    PluginManager.emitCustomEvent("skills:actions-per-cycle", query);
+    return query.actions;
+  };
+  for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) assert.equal(actions(kind), 10, kind);
+  assert.equal(actions("logs"), 28, "the rest of the relic's list is still all at once");
+  const plain = character(t);
+  for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) assert.equal(actions(kind, plain), 1, `without the perk: ${kind}`);
+
+  f.p.getSkillManager().setMaxLevels(core.Skill.FLETCHING, 99, false).setCurrentLevels(core.Skill.FLETCHING, 99, false);
+  t.mock.method(Math, "random", () => 0.5); // no extra product from the 25% roll
+  const make = (first, second, output, name, count = null) => {
+    const expected = count ?? { arrows: 150, bolts: 100, darts: 100, javelins: 150 }[name];
+    f.p.getInventory().resetItems();
+    f.p.setCreationMenu(null);
+    f.p.getInventory().adds(first, expected).adds(second, expected);
+    const outStart = f.out.length;
+    const xpBefore = f.p.getSkillManager().getExperience(core.Skill.FLETCHING);
+    Fletching.handlePair(f.p, first, second);
+    const menu = f.p.getCreationMenu();
+    if (menu) {
+      menu.execute(output, 28);
+      f.p.setCreationMenu(null);
+    }
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+    assert.equal(f.p.getInventory().getAmount(output), expected, `${name}: all made in one action`);
+    assert.equal(f.p.getInventory().getAmount(first), 0, `${name}: all materials used`);
+    assert.equal(f.p.getInventory().getAmount(second), 0, `${name}: all materials used`);
+    return {
+      spam: f.out.slice(outStart).filter((line) => line.startsWith("spam: ")).map((line) => line.slice(6)),
+      xp: f.p.getSkillManager().getExperience(core.Skill.FLETCHING) - xpBefore,
+    };
+  };
+  make(I.ARROW_SHAFT, I.FEATHER, I.HEADLESS_ARROW, "arrows");
+  make(I.HEADLESS_ARROW, I.BRONZE_ARROWTIPS, I.BRONZE_ARROW, "arrows");
+  const bolts = make(I.BRONZE_BOLTS_UNF_, I.FEATHER, I.BRONZE_BOLTS, "bolts");
+  assert.deepEqual(bolts.spam, Array(10).fill("You fletch 10 bolts."), "bolts keep a line per set");
+  make(I.BRONZE_BOLTS, I.OPAL_BOLT_TIPS, I.OPAL_BOLTS, "bolts");
+  const darts = make(I.STEEL_DART_TIP, I.FEATHER, I.STEEL_DART, "darts");
+  assert.deepEqual(darts.spam, ["You finish making 100 darts."], "one line with the total, as rsprox 234/3276 tick 7869");
+  assert.equal(darts.xp, 750 * 5, "full XP for all 100 darts (750 base, Grid Master's 5x rate)");
+  const partial = make(I.STEEL_DART_TIP, I.FEATHER, I.STEEL_DART, "darts", 46);
+  assert.deepEqual(partial.spam, ["You finish making 46 darts."], "the total actually made");
+  assert.equal(partial.xp, 345 * 5, "full XP for the 46, partial set included (345 base, 5x rate)");
+  f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 1);
+  const makeX = make(I.STEEL_DART_TIP, I.FEATHER, I.STEEL_DART, "darts");
+  assert.deepEqual(makeX.spam, ["You finish making 100 darts."], "Make-X makes the same one line");
+  f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 0);
+  make(I.JAVELIN_SHAFT, I.BRONZE_JAVELIN_TIPS, I.BRONZE_JAVELIN, "javelins");
+});
+
+test("Production Prodigy: a batched dart action's line comes before its level-up message, one click and Make-X", (t) => {
+  const core = PluginManager.getCoreApi();
+  const I = core.ItemIdentifiers;
+  const make = (makeX) => {
+    const f = character(t, "Production Prodigy");
+    const skills = f.p.getSkillManager();
+    skills.setMaxLevels(core.Skill.FLETCHING, 2, false);
+    skills.setCurrentLevels(core.Skill.FLETCHING, 2, false);
+    skills.setExperiences(core.Skill.FLETCHING, SkillManager.getExperienceForLevel(2), false);
+    if (makeX) f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 1);
+    f.p.getInventory().resetItems();
+    f.p.setCreationMenu(null);
+    f.p.getInventory().adds(I.BRONZE_DART_TIP, 100).adds(I.FEATHER, 100);
+    Fletching.handlePair(f.p, I.BRONZE_DART_TIP, I.FEATHER);
+    const menu = f.p.getCreationMenu();
+    if (menu) {
+      menu.execute(I.BRONZE_DART, 28);
+      f.p.setCreationMenu(null);
+    }
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+    assert.equal(f.p.getInventory().getAmount(I.BRONZE_DART), 100);
+    const line = f.out.indexOf("spam: You finish making 100 darts.");
+    const levelUp = f.out.findIndex((entry) => /^game: Congratulations, you've just advanced your Fletching level\./.test(entry));
+    assert.ok(line >= 0, f.out.join(" | "));
+    assert.ok(levelUp > line, `the dart line precedes the level-up: ${f.out.join(" | ")}`);
+  };
+  make(false);
+  make(true);
 });
 
 test("Combat Achievements: complete-all completes every task silently through the real listener", (t) => {

@@ -19,6 +19,9 @@ const STYLES_ATTRIBUTE = "combat:style-by-category";
 
 let api = null;
 
+/** The blazing bulwark's glow, as it is put on and, in spotanim slot 1, with Shield Bash (league_4_dinhs_bulwark_glow_idle). */
+const BLAZING_GRAPHIC = 2623;
+
 /** The players with a bulwark on, and the tick each put it on. */
 const wornSince = new WeakMap();
 /** The hits Block has been asked about as they were worked out, not to be cut again as they land. */
@@ -45,7 +48,20 @@ function loggedIn({ player }) {
   if (wearsBulwark(player)) wornSince.set(player, -Infinity);
 }
 
-function equipmentChanged({ player }) {
+function isBlazing(itemId) {
+  const { DINHS_BLAZING_BULWARK, DINHS_BLAZING_BULWARK_3 } = api.core.ItemIdentifiers;
+  return itemId === DINHS_BLAZING_BULWARK || itemId === DINHS_BLAZING_BULWARK_3;
+}
+
+/** With Shield Bash: beside the graphic that a hit puts in slot 0. */
+function glowWithSpecial(player) {
+  if (api && isBlazing(player.getEquipment().getItems()[api.core.Equipment.WEAPON_SLOT]?.getId())) {
+    player.performGraphicInSlot(1, new api.core.Graphic(BLAZING_GRAPHIC));
+  }
+}
+
+function equipmentChanged({ player, equipped, itemId }) {
+  if (equipped && isBlazing(itemId)) player.performGraphic(new api.core.Graphic(BLAZING_GRAPHIC));
   if (wearsBulwark(player)) {
     if (!wornSince.has(player)) wornSince.set(player, api.core.World.getProcessCycle());
   } else if (wornSince.delete(player) && leftOnBlock(player)) {
@@ -136,3 +152,4 @@ module.exports = function registerDinhsBulwarkEffects(pluginApi) {
 
 module.exports.wearsBulwark = wearsBulwark;
 module.exports.blockNow = blockNow;
+module.exports.glowWithSpecial = glowWithSpecial;

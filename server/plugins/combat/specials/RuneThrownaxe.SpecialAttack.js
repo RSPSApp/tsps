@@ -73,7 +73,7 @@ function buildRuneThrownaxeSpecialAttack(api) {
       // The axe falls when the hit lands: hits() is edge-based (landingDelays), so a large NPC isn't a tick late.
       this.payWhenRolled(character, target, 1, RangedCombatMethod.landingDelays(character, target)[0]);
       character.performAnimation(SPECIAL_ANIMATION);
-      character.performGraphic(SPECIAL_VFX);
+      character.performGraphicInSlot(1, SPECIAL_VFX);
     }
 
     hits(character, target) {

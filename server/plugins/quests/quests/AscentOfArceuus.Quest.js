@@ -559,8 +559,12 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return `${speaker}|${String(words).toLowerCase()}`;
   }
 
+  /** Lord Trobin's own page, outside the quest: his greeting has the head his quest lines have (243/970867 tick 8792). */
+  const TROBIN_GREETING = "Good day friend.", TROBIN_HEAD = 8202;
+
   /** Only for this quest's page: the player says "Hi there." with another head elsewhere. */
   function recordedHead({ playing, step, definition }) {
+    if (playing?.page === TROBIN_PAGE && step?.npc === TROBIN_GREETING) return TROBIN_HEAD;
     if (playing?.page !== PAGE || !step) return undefined;
     if (typeof step.player === "string") return CHATHEADS.get(headKey("player", step.player));
     return CHATHEADS.get(headKey(step.speaker ?? definition?.getName?.(), step.npc ?? step.text));

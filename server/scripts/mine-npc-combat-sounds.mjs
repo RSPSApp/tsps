@@ -315,6 +315,10 @@ const SCOPED_SOUNDS = new Map([
  * every hobgoblin's attack). Nothing else on the server plays these for the NPC they name.
  */
 const RECORDED_ROWS = JSON.parse(fs.readFileSync(path.join(here, "npc-recorded-sounds.json"), "utf8")).rows;
+// A variant in SOUNDS_AS takes the rows of the monster it sounds as too.
+for (const [variant, id] of SOUNDS_AS) {
+    RECORDED_ROWS.push(...RECORDED_ROWS.filter((row) => row.npc === id).map((row) => ({ ...row, npc: variant })));
+}
 const recordedKeys = new Set(RECORDED_ROWS.map((row) => `${row.npc}|${row.kind}|${row.sound}`));
 /** Fills the kinds `table` has no sound for; one it has stays. */
 function fillRecorded(table) {

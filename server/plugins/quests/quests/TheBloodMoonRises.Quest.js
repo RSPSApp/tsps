@@ -30,6 +30,7 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
+  require("../bmr/Unbankable.TheBloodMoonRises")(api);
   const boxes = require("../bmr/CastleBoxes.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
@@ -67,6 +68,10 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const CASTLE_POEM_SCROLL_TILE = Object.freeze({ x: 2337, y: 7365, z: 0 });
   // rsprox 239/04288: mysterious jerky (33802) lies in the dining room with the poem scroll.
   const CASTLE_DINING_JERKY_TILE = Object.freeze({ x: 2353, y: 7362, z: 0 });
+  // rsprox 239/04288 line 50705: the west dining room's glinting crate, and its box with too little room (line 50724).
+  const WEST_DINING_CRATE = Object.freeze({ x: 2331, y: 7394, z: 0 });
+  const WEST_DINING_JERKY = 2;
+  const WEST_DINING_CRATE_FULL = "You search the crate and find some mysterious jerky, but there's two of them in total and you don't have enough room for them both.";
   const HUNT_ATTRIBUTE = "quest.the_blood_moon_rises.blood-hunt";
   const HUNT_FOOD_SHOP_DOOR_VARBIT = 15583;
   const HUNT_DOOR_VARBITS = Object.freeze({
@@ -298,6 +303,11 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
   const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
+  // The portal in the courtyard, which only a finished player is shown (varbit 15464 at 178), and the lobby tile beside
+  // the portal there. No recording has a click on it: the Wiki calls it "the portal back to Gielinor" and the landing is
+  // Shortest Path's (teleportation_portals.tsv); the swirl is the way in's.
+  const COURTYARD_PORTAL = Object.freeze({ id: 61223, x: 2526, y: 7837, z: 0 });
+  const CASTLE_LOBBY_PORTAL_ARRIVAL = Object.freeze({ x: 3162, y: 7711, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
   // A shelf names its books in this order, and `phrase` is how a sentence names one (rsprox 4288 lines 38365-39743:
@@ -417,6 +427,21 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
     blisterwoodFlail: ItemIdentifiers.BLISTERWOOD_FLAIL,
     flail: ItemIdentifiers.HALLOWED_FLAIL,
     stakes: ItemIdentifiers.BLISTERWOOD_STAKE,
+  };
+  // The preparations' message steps that live shows beside their item (rsprox 4288 ticks 21529-22627).
+  const PREP_STEP_ITEMS = {
+    "8hlDPX": ItemIdentifiers.DAEYALT_ORE,
+    "IvJJou": PREP.leaves,
+    "wX7s_0": PREP.bowl,
+    "vCEJ7Z": PREP.stew,
+    "XQRMuK": PREP.stew,
+    "jKSpFJ": PREP.marks,
+    "EA_8Lj": PREP.marks,
+    "Dlii8g": PREP.diamond,
+    "DibQ72": PREP.blessedSickle,
+    "g4yT3S": PREP.logs,
+    "pvFOFT": PREP.diamondTablet,
+    "tVHoyN": PREP.flail,
   };
   const ATTRIBUTE = "quest.the_blood_moon_rises.tome-uses";
   const STAGE = {
@@ -749,6 +774,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       // chatbox: actual QA shows a walk/attack click cancelling the mandatory
       // 10% scene when it was started underneath the intro.
       if (player.getDialogueManager?.()?.isActive?.()) return;
+      // Ours: ticks the fight sat out (a talk on screen) move every waiting event along with them,
+      // so the slams and the next attack keep their gaps instead of landing on one tick.
+      if (encounter.lastActive && now - encounter.lastActive > 1) shiftWyrdEvents(encounter, now - encounter.lastActive - 1);
+      encounter.lastActive = now;
       if (encounter.pendingEnding || encounter.ending) {
         // The 10% scene is mandatory. If a movement/attack cancelled its chatbox
         // before dJZbqF advanced the chapter, reopen it on the next free tick.
@@ -756,14 +785,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         return;
       }
       const hpPercent = mobile.getHitpoints() / mobile.getMaxHitpoints();
-      const threshold = hpPercent <= 0.1 ? 10 : hpPercent <= 0.5 ? 50 : hpPercent <= 0.8 ? 80 : 0;
-      if (threshold === 10) {
+      if (hpPercent <= 0.1) {
         startWyrdEnding(encounter);
-        return;
-      }
-      if (threshold && !encounter.thresholdsSeen.has(threshold) &&
-        startTranscript(api, player, mobile.getId(), PAGE, `fighting-wyrds-upon-reaching-${threshold}-hp`)) {
-        encounter.thresholdsSeen.add(threshold);
         return;
       }
 
@@ -787,111 +810,231 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         if (now >= encounter.blastEndsAt) {
           clearWyrdPools(encounter, false);
           encounter.bloodyBlast = false;
-          player.sendMessage("The lightning subsides. The blood pools evaporate.");
         } else {
           encounter.blastRadius = Math.min(7, encounter.blastRadius + 1);
           clearWyrdLightningLane(encounter, player);
         }
       }
 
+      // Events already started by an earlier attack, each on its captured tick.
+      if (encounter.playerLineAt && now >= encounter.playerLineAt) {
+        // Two ticks after the Wyrd's threshold shout: the player answers and it
+        // throws a harmless tantrum (rsprox_transcripts/239/4288.txt tick 28701).
+        player.forceChat?.(encounter.playerLine);
+        mobile.performAnimation(new Animation(14021));
+        encounter.playerLineAt = 0;
+      }
+      if (encounter.wallMessageAt && now >= encounter.wallMessageAt) {
+        player.sendMessage("You hit the wall behind you painfully.");
+        encounter.wallMessageAt = 0;
+      }
+      if (encounter.wallHitAt && now >= encounter.wallHitAt) {
+        // Ours: 6-9 is the range the captures show for the wall hit, a tick after the message.
+        wyrdDamage(player, mobile, 6 + Math.floor(Math.random() * 4));
+        encounter.wallHitAt = 0;
+      }
+      if (encounter.bloodyScreechAt && now >= encounter.bloodyScreechAt) {
+        // The bloody screech follows its tantrum a tick later (Blood_moon_rises_p5 ticks 412-413).
+        encounter.bloodyScreechAt = 0;
+        spawnWyrdPools(encounter);
+        mobile.performAnimation(new Animation(14025));
+        encounter.warning = "bloody-screech";
+        encounter.impactAt = now + 3;
+      }
       if (encounter.impactAt && now >= encounter.impactAt) {
         const warning = encounter.warning;
         encounter.impactAt = 0;
         encounter.warning = null;
-        if (warning === "screech" || warning === "bloody-screech") {
-          if (overheadActive) {
-            let damage = 15 + Math.floor(Math.random() * 6);
-            if (hasWyrdEarProtection(player)) damage = Math.ceil(damage / 2);
-            wyrdDamage(player, mobile, damage);
-            player.sendMessage("The Wyrd's screech disrupts your concentration!");
-            player.getCombat()?.setAttackDelay?.(3);
-          } else player.sendMessage("You avoid the Wyrd's screech by keeping your protection prayers off.");
-          if (warning === "bloody-screech") {
-            encounter.bloodyBlast = true;
-            encounter.blastRadius = 0;
-            encounter.blastEndsAt = now + 10;
-            player.sendMessage("A blast of energy bursts from the Wyrd. Run clear of the blood pools; the lightning will destroy some of them.");
-          }
-          encounter.nextAttackAt = now + 3;
-          return;
-        }
-        if (warning === "slam") {
-          wyrdSlam(encounter, encounter.slamSide);
-          encounter.slamCount++;
-          if (encounter.slamCount < 2) {
-            encounter.impactAt = now + 2;
-            encounter.warning = "slam";
-            mobile.performAnimation(new Animation(14022));
-            return;
-          }
-          encounter.slamCount = 0;
-          encounter.sequenceStep = 0;
-          encounter.meleeMode = null;
-          encounter.nextAttackAt = now + 3;
-          return;
+        // Every screech lands three ticks after its animation, and only hurts a
+        // player still praying an overhead (Blood_moon_rises_p4 ticks 1623-1626, 1670-1673, 1688-1691).
+        if (overheadActive) wyrdScreechHit(encounter, true);
+        // 14024 roars twice and hits again a tick later if the overhead is still on
+        // (rsprox_transcripts/239/4288.txt ticks 27801-27805).
+        if (warning === "double-screech") encounter.secondImpactAt = now + 1;
+        if (warning === "bloody-screech") {
+          encounter.bloodyBlast = true;
+          encounter.blastRadius = 0;
+          encounter.blastEndsAt = now + 10;
         }
       }
-      // The quick guide notes that keeping outside melee range prevents the
-      // Wyrd's specials; it switches to unprayerable magic attacks (max hit 25).
-      // Use the distance from the full 3x3 footprint, not its south-west anchor.
-      if (!encounter.impactAt && !encounter.bloodyBlast && encounter.meleeMode == null) {
-        encounter.meleeMode = meleeDistance <= 1;
+      if (encounter.secondImpactAt && now >= encounter.secondImpactAt) {
+        encounter.secondImpactAt = 0;
+        if (overheadActive) wyrdScreechHit(encounter, false);
       }
-      if (!encounter.impactAt && !encounter.bloodyBlast && encounter.meleeMode === false && meleeDistance <= 1) {
-        encounter.meleeMode = true;
-      }
-      if (!encounter.impactAt && !encounter.bloodyBlast && encounter.meleeMode === false) {
-        if (now >= encounter.nextAttackAt) {
-          encounter.nextAttackAt = now + 5;
-          mobile.performAnimation(new Animation(14020));
-          queueWyrdCombatHit(encounter, api.core.CombatType.MAGIC, 25);
-          player.sendMessage("The Wyrd hurls a magic burst at you. Protection prayers cannot stop it.");
+      for (const slam of encounter.slams) {
+        if (!slam.shown && now >= slam.at) {
+          // The slam's wave is drawn on its tick and hurts whoever stands on it a tick later
+          // (114 slams in rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5).
+          slam.shown = true;
+          mobile.performAnimation(new Animation(slam.arm === "right" ? 14022 : 14021));
+          slam.caught = wyrdSlamWave(encounter, slam.arm);
         }
-        return;
+        if (now >= slam.at + 1 && slam.caught) {
+          // The 17-35 damage is the range of the 52 slam hits the captures show.
+          wyrdDamage(player, mobile, 17 + Math.floor(Math.random() * 19));
+        }
       }
-      if (encounter.impactAt || encounter.bloodyBlast || now < encounter.nextAttackAt) return;
+      encounter.slams = encounter.slams.filter(slam => now < slam.at + 1);
 
-      const step = encounter.sequenceStep;
-      encounter.sequenceStep++;
-      encounter.nextAttackAt = now + 5;
-      if (step === 0 || step === 1 || step === 3 || step === 4) {
-        const rightArm = step === 0 || step === 3;
-        mobile.performAnimation(new Animation(rightArm ? 14018 : 14019));
-        const meleeProtected = protection[PrayerHandler.PROTECT_FROM_MELEE] === true;
-        queueWyrdCombatHit(encounter, api.core.CombatType.MELEE, 30, meleeProtected ? 1 / 3 : 1);
-        const dx = Math.sign(px - (bx + 1));
-        const dy = Math.sign(py - (by + 1));
-        const wasPushed = stepPlayerBack(player, dx, dy);
-        if (!wasPushed) {
-          // The guide describes a small recoil when the knockback tile is blocked,
-          // without publishing an exact amount; keep it below the normal hit range.
-          wyrdDamage(player, mobile, 5 + Math.floor(Math.random() * 6));
-          player.sendMessage("There is nowhere to move back, and the punch's recoil hurts you.");
-        }
-        player.sendMessage("The Wyrd punches you and knocks you back a tile.");
-        return;
-      }
-      if (step === 2 || step === 5) {
-        const bloody = hpPercent <= 0.6 && Math.random() < 0.5;
-        encounter.warning = bloody ? "bloody-screech" : "screech";
-        encounter.impactAt = now + (bloody ? 5 : 2);
-        if (bloody) spawnWyrdPools(encounter);
-        mobile.performAnimation(new Animation(bloody ? 14025 : 14023));
-        player.sendMessage(bloody
-          ? "The Wyrd gathers blood around itself and begins a bloody screech. Turn off protection prayers and run from the pools."
-          : "The Wyrd draws breath for a screech. Turn off all protection prayers before it lands.");
-        return;
-      }
-
-      encounter.sequenceStep = 0;
-      encounter.slamCount = 0;
-      encounter.slamSide = Math.random() < 0.5 ? "left" : "right";
-      mobile.performAnimation(new Animation(14021));
-      mobile.forceChat?.(encounter.slamSide === "left" ? "Argh!" : "Grah!");
-      encounter.impactAt = now + 3;
-      encounter.warning = "slam";
-      player.sendMessage(`The Wyrd's ${encounter.slamSide} arm signals the double slam. Move to the opposite side.`);
+      wyrdAttack(encounter, mobile, player, now, hpPercent, meleeDistance);
+      // The Wyrd walks after the player whenever it is not standing for a screech, a slam or lightning.
+      if (now >= encounter.standUntil) chaseWyrdTarget(mobile, player, meleeDistance);
+      else mobile.getMovementQueue?.()?.reset?.();
     }
+  }
+
+  /** The punch gap: 5 ticks, 4 after the 80% shout and 3 after the 55% one. */
+  function wyrdPunchGap(encounter) {
+    return encounter.thresholdsSeen.has(55) ? 3 : encounter.thresholdsSeen.has(80) ? 4 : 5;
+  }
+
+  function wyrdAttack(encounter, mobile, player, now, hpPercent, meleeDistance) {
+    if (now < encounter.nextAttackAt) return;
+    const step = encounter.sequenceStep;
+
+    // Thresholds are only checked where a half of the cycle begins, on every tick the attack is due:
+    // the shout replaces that half, and the cycle starts again with silent punches.
+    if (step === 0) {
+      const shout = hpPercent <= 0.55 && !encounter.thresholdsSeen.has(55)
+        ? { seen: 55, wyrd: "Your blood... I... Hunger!", player: "You can beat this Safalaan!" }
+        : hpPercent <= 0.8 && !encounter.thresholdsSeen.has(80)
+          ? { seen: 80, wyrd: `${player.getDisplayName?.() ?? player.getUsername()}... Leave!`, player: "No! Safalaan, stay with me!" }
+          : null;
+      if (shout) {
+        if (shout.seen === 55) encounter.thresholdsSeen.add(80);
+        encounter.thresholdsSeen.add(shout.seen);
+        mobile.performAnimation(new Animation(14023));
+        // Over its head and, on the same tick, in the chatbox as its npc_say line, as other bosses' shouts
+        // (rsprox_transcripts/239/4288.txt ticks 27865 and 27964; Blood_moon_rises_p4 ticks 1655 and 1821).
+        mobile.forceChat?.(shout.wyrd);
+        player.getPacketSender?.()?.sendTypedMessage?.(api.core.ChatType.NPC_SAY, shout.wyrd, "Wyrd");
+        encounter.playerLine = shout.player;
+        encounter.playerLineAt = now + 2;
+        encounter.half = "A";
+        encounter.arms = [];
+        // The next attack is due 6 ticks later (Blood_moon_rises_p4 ticks 1655-1661, 1821-1827).
+        encounter.nextAttackAt = now + 6;
+        return;
+      }
+    }
+
+    const bloody = step === 2 && encounter.half === "A" && hpPercent <= 0.5;
+    if ((step < 2 || bloody) && meleeDistance > 1) {
+      // Out of reach the Wyrd keeps walking for up to 4 ticks after its attack is due, and punches if it
+      // gets there. Otherwise it strikes with lightning, which does not count as a punch: the next attack is
+      // due after the normal gap (rsprox_transcripts/239/4288.txt ticks 28623-28657: punch, lightning at
+      // 28632, 28641 and 28650, punch at 28657). The bloody screech waits for reach the same way (ticks 27981-28006).
+      if (now < encounter.nextAttackAt + 4) return;
+      mobile.performAnimation(new Animation(14021));
+      mobile.performGraphicInSlot?.(2, new Graphic(3852));
+      player.performGraphicInSlot?.(2, Graphic.delayed(3866, 10));
+      // Ours: 29 is the highest of the 66 lightning hits the captures show.
+      queueWyrdCombatHit(encounter, api.core.CombatType.MAGIC, 29);
+      // It stands on the lightning's tick and the next (ticks 27860-27862, 28632-28634). Each standUntil is a tick
+      // before the first step: the route set on that tick is walked at the start of the next NPC tick.
+      encounter.standUntil = now + 1;
+      encounter.nextAttackAt = now + (step < 2 ? wyrdPunchGap(encounter) : 5);
+      return;
+    }
+
+    if (step < 2) {
+      const rightArm = Math.random() < 0.5;
+      mobile.performAnimation(new Animation(rightArm ? 14018 : 14019));
+      // Only the second half's punches come with a shout: "Grah!" with the
+      // right arm, "Ragh!" with the left (Blood_moon_rises_p4 ticks 1526-1575).
+      if (encounter.half === "B") {
+        mobile.forceChat?.(rightArm ? "Grah!" : "Ragh!");
+        encounter.arms.push(rightArm ? "right" : "left");
+      }
+      const meleeProtected = (player.getPrayerActive?.() ?? [])[PrayerHandler.PROTECT_FROM_MELEE] === true;
+      queueWyrdCombatHit(encounter, api.core.CombatType.MELEE, 30, meleeProtected ? 1 / 3 : 1);
+      if (!stepPlayerBack(player, mobile)) {
+        encounter.wallMessageAt = now + 1;
+        encounter.wallHitAt = now + 2;
+      }
+      encounter.sequenceStep++;
+      // A screech comes 5 ticks after the second punch.
+      encounter.nextAttackAt = now + (encounter.sequenceStep === 2 ? 5 : wyrdPunchGap(encounter));
+      return;
+    }
+
+    encounter.sequenceStep = 0;
+    if (encounter.half === "A") {
+      encounter.half = "B";
+      encounter.arms = [];
+      if (bloody) {
+        // At half health the first half ends in a bloody screech instead. The Wyrd stands until
+        // 14 ticks after its tantrum (Blood_moon_rises_p5 ticks 412-426).
+        mobile.performAnimation(new Animation(14021));
+        encounter.bloodyScreechAt = now + 1;
+        encounter.nextAttackAt = now + 21;
+        encounter.standUntil = now + 13;
+      } else {
+        // It stands for 7 ticks after 14024 (rsprox_transcripts/239/4288.txt ticks 27801-27808).
+        mobile.performAnimation(new Animation(14024));
+        encounter.warning = "double-screech";
+        encounter.impactAt = now + 3;
+        encounter.nextAttackAt = now + 9;
+        encounter.standUntil = now + 6;
+      }
+      return;
+    }
+    // The second half ends in a screech and a double slam. The slams use the arms of the two shouted
+    // punches in order, 14018 giving 14022 and 14019 giving 14021 (57 of 57 double slams in
+    // rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5). The Wyrd stands until 11 ticks
+    // after the screech (ticks 27821-27832).
+    encounter.half = "A";
+    mobile.performAnimation(new Animation(14023));
+    encounter.warning = "screech";
+    encounter.impactAt = now + 3;
+    const arms = encounter.arms;
+    encounter.arms = [];
+    [7, 9].forEach((delay, index) => {
+      // Ours: an arm the cycle lost (none shouted) is picked at random.
+      const arm = arms[index] ?? (Math.random() < 0.5 ? "left" : "right");
+      encounter.slams.push({ at: now + delay, arm, shown: false, caught: false });
+    });
+    encounter.nextAttackAt = now + 13;
+    encounter.standUntil = now + 10;
+  }
+
+  /** A fresh route to the player every tick, round the block in the middle of the room; none once in reach. */
+  function chaseWyrdTarget(boss, player, meleeDistance) {
+    const queue = boss.getMovementQueue?.();
+    if (!queue) return;
+    queue.reset();
+    if (meleeDistance > 1) api.core.PathFinder.calculateSmartPursuit(boss, player);
+  }
+
+  /** Ours: ticks the fight sat out move every waiting event along with them. */
+  function shiftWyrdEvents(encounter, ticks) {
+    for (const key of ["nextAttackAt", "impactAt", "secondImpactAt", "playerLineAt", "wallMessageAt", "wallHitAt",
+      "bloodyScreechAt", "standUntil", "blastEndsAt"]) {
+      if (encounter[key] && encounter[key] !== Number.MAX_SAFE_INTEGER) encounter[key] += ticks;
+    }
+    for (const slam of encounter.slams) slam.at += ticks;
+  }
+
+  /**
+   * A screech hit on a player praying an overhead: 18-23 damage, Prayer drained by half the hit rounded down, and
+   * 13948 on each hit (rsprox_transcripts/239/4288.txt ticks 27804-27805: 20 and 18 take 10 and 9 points;
+   * Blood_moon_rises_p4 tick 1691 and p5 tick 223: 23 takes 11). The 16 at p5 tick 1020 (8 Prayer) is not one of
+   * these hits, and it was not cut by the Hitpoints left (29 after tick 1019): it is the bloody screech's next
+   * pulse a tick after its first hit, with 13948 and no message (14025 at tick 1016, 21 with the message at 1019).
+   */
+  function wyrdScreechHit(encounter, first) {
+    const { player, boss } = encounter;
+    // The 18-23 damage is the range of the screech hits the captures show
+    // (rsprox_transcripts/239/4288.txt ticks 27804-27805, Blood_moon_rises_p4 ticks 1626, 1673, 1691), the bloody
+    // screech's first hit included (p5 ticks 1019, 1296 and 1346: 21, 23 and 22).
+    let damage = 18 + Math.floor(Math.random() * 6);
+    if (hasWyrdEarProtection(player)) damage = Math.ceil(damage / 2);
+    wyrdDamage(player, boss, damage);
+    player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, Math.floor(damage / 2), 0);
+    player.performAnimation?.(new Animation(13948));
+    if (!first) return;
+    player.sendMessage("<col=ff0000>The Wyrd's screech disrupts your concentration!");
+    player.getCombat()?.setAttackDelay?.(3);
   }
 
   function wyrdDamage(player, source, damage) {
@@ -908,11 +1051,18 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (encounter?.boss === attacker && encounter.player === target) event.bypassProtectionPrayer = true;
   }
 
+  /**
+   * A combat-engine hit from the Wyrd, rolled as usual. A punch is the melee attack's own hit. The lightning is the magic
+   * attack's roll without a spell's flight: it lands a tick after the strike however far away the player stands
+   * (66 of 66 strikes in rsprox_transcripts/239/4288.txt and Blood_moon_rises_p5, e.g. 4288 ticks 27860-27861 at 4 tiles
+   * and 29216-29217 at 6).
+   */
   function queueWyrdCombatHit(encounter, type, maxDamage, multiplier = 1) {
-    const method = type === api.core.CombatType.MAGIC
-      ? api.core.CombatFactory.MAGIC_COMBAT
-      : api.core.CombatFactory.MELEE_COMBAT;
-    const hit = method.hits(encounter.boss, encounter.player)[0];
+    const { boss, player } = encounter;
+    const hit = type === api.core.CombatType.MAGIC
+      ? new api.core.PendingHit(boss, player, api.core.CombatFactory.MAGIC_COMBAT,
+        { delay: 1, handleAfterHitEffects: true, ordinary: true })
+      : api.core.CombatFactory.MELEE_COMBAT.hits(boss, player)[0];
     if (!hit) return;
     hit.changeRolls((rolled) => Math.min(maxDamage, rolled) * multiplier);
     api.core.CombatFactory.addPendingHit(hit);
@@ -932,11 +1082,34 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return helmet.worn !== null;
   }
 
-  function stepPlayerBack(player, dx, dy) {
-    if (!dx && !dy) dy = -1;
+  /**
+   * The way the Wyrd turns to a player, from the middle of its 3x3: along the axis the player is further out on. On a
+   * diagonal it turns along y when the player is north-east or south-west of it, and along x when north-west or
+   * south-east. That gives all 266 punch pushes in rsprox_transcripts/239/4288.txt, Blood_moon_rises_p4 and p5
+   * (north-east pushed north: 4288 ticks 27842, 28657, 28869, p5 252, 857; south-east pushed east: 4288 tick 27874,
+   * p4 2522) and the facing of all 114 slams, read from where the player stood before their own step that tick
+   * (p4 tick 2232: south to a player south-west; p5 742: north to one north-east; p5 2255: east to one south-east).
+   * Ours: east for a player on the middle tile; no push from the south-west or north-west corner is recorded.
+   */
+  function wyrdFacing(boss, x, y) {
+    const rx = x - (boss.getLocation().getX() + 1);
+    const ry = y - (boss.getLocation().getY() + 1);
+    const alongY = Math.abs(ry) > Math.abs(rx) || (Math.abs(ry) === Math.abs(rx) && rx * ry > 0);
+    return alongY ? [0, Math.sign(ry)] : [Math.sign(rx) || 1, 0];
+  }
+
+  /**
+   * A punch pushes the player one tile straight away from the Wyrd, never diagonally (wyrdFacing). The push is
+   * taken in the Wyrd's turn, ahead of the player's own: they stand on the new tile on the punch's tick, and the
+   * route they are walking, or click that tick, goes on from it on the next (rsprox_transcripts/239/4288.txt ticks
+   * 29006-29007 and 29011-29012).
+   */
+  function stepPlayerBack(player, boss) {
+    const [dx, dy] = wyrdFacing(boss, player.getLocation().getX(), player.getLocation().getY());
     const queue = player.getMovementQueue?.();
     if (!queue?.canWalk?.(dx, dy)) return false;
-    queue.walkStep(dx, dy);
+    player.setLocation(player.getLocation().transform(dx, dy));
+    queue.holdStepsFor(1);
     return true;
   }
 
@@ -1000,19 +1173,41 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     encounter.poolTiles.clear();
   }
 
-  function wyrdSlam(encounter, side) {
+  /**
+   * One slam's wave: the 3x3 and every open tile on the arm's side of the Wyrd, seen the way it faces the player,
+   * up to 6 tiles from its middle, the centre line included. 14022 is the right arm, 14021 the left. The wave is
+   * drawn with spotanim 3588, 5 client cycles later per tile of distance (rsprox_transcripts/239/4288.txt tick 27828).
+   * The hit reaches the whole half of the room on that side: in 109 of the 114 slams in 4288, Blood_moon_rises_p4 and p5
+   * that rule says who was hit a tick later, at up to 10 tiles (4288 tick 27960); the other 5 had the player level with the
+   * Wyrd's middle, where it is not clear which way it faced. Returns whether the player is caught.
+   * Ours: the wave is drawn up to 6 tiles, as in 102 of the 114; the other 12 drew 7-19 tiles by a rule not known.
+   */
+  function wyrdSlamWave(encounter, arm) {
     const { boss, player } = encounter;
     const bx = boss.getLocation().getX();
     const by = boss.getLocation().getY();
-    const loc = player.getLocation();
-    const px = loc.getX();
-    const py = loc.getY();
-    // Each arm sends a short wave down its side of the Wyrd's 3x3 footprint.
-    const caught = side === "left"
-      ? px >= bx - 3 && px <= bx - 1 && py >= by - 2 && py <= by + 4
-      : px >= bx + 3 && px <= bx + 5 && py >= by - 2 && py <= by + 4;
-    if (caught) wyrdDamage(player, boss, 25 + Math.floor(Math.random() * 6));
-    else player.sendMessage("The Wyrd's slam wave tears through the opposite side of the room.");
+    const z = boss.getLocation().getZ();
+    const cx = bx + 1;
+    const cy = by + 1;
+    const px = player.getLocation().getX();
+    const py = player.getLocation().getY();
+    const facing = wyrdFacing(boss, px, py);
+    const right = [facing[1], -facing[0]];
+    const side = arm === "right" ? right : [-right[0], -right[1]];
+    const area = boss.getArea?.() ?? null;
+    for (let x = cx - 6; x <= cx + 6; x++) {
+      for (let y = cy - 6; y <= cy + 6; y++) {
+        const distance = Math.abs(x - cx) + Math.abs(y - cy);
+        const inside = Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1;
+        if (!inside && (distance > 6 || (x - cx) * side[0] + (y - cy) * side[1] < 0)) continue;
+        const tile = new Location(x, y, z);
+        if (!inside && api.core.RegionManager?.blocked?.(tile, area)) continue;
+        const delay = inside ? (distance === 0 ? 0 : 2) : distance * 5;
+        player.getPacketSender?.()?.sendGraphic?.(delay ? Graphic.delayed(3588, delay) : new Graphic(3588), tile);
+      }
+    }
+    const underWyrd = Math.abs(px - cx) <= 1 && Math.abs(py - cy) <= 1;
+    return underWyrd || (px - cx) * side[0] + (py - cy) * side[1] >= 0;
   }
 
   class DrakanEncounterArea extends PrivateArea {
@@ -1341,7 +1536,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (veliaf) area.enter(veliaf);
     player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, area);
     player.moveTo(new Location(2712, 7840, 0));
-    const fight = { mode: "first-blood", area, boss, player, allies: [vanescula, veliaf].filter(Boolean),
+    const fight = { mode: "first-blood", area, boss, player, veliaf, allies: [vanescula, veliaf].filter(Boolean),
       thresholdHp: 2550, thresholdStarted: false, damageUnlocked: false, lungesDodged: 0,
       lastCycle: -1, ending: false, finished: false };
     drakanEncounters.set(area, fight);
@@ -2558,7 +2753,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       quest.setStage(player, STAGE.WYRDS);
     }
     const area = new WyrdEncounterArea(player.getUsername?.());
-    const boss = api.spawnNpc({ id: NpcIdentifiers.WYRD_8, x: 2976, y: 7456, z: 0,
+    // Live starts the Wyrd at (2972, 7455) and the player at (2968, 7455) (rsprox_transcripts/239/4288.txt tick 27784).
+    const boss = api.spawnNpc({ id: NpcIdentifiers.WYRD_8, x: 2972, y: 7455, z: 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
       player.sendMessage("The Wyrd could not be reached. Return to Veliaf and try again.");
@@ -2570,11 +2766,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     area.enter(player);
     area.enter(boss);
     player.setAttribute(WYRD_AREA_ATTRIBUTE, area);
-    player.moveTo(new Location(2976, 7452, 0));
+    player.moveTo(new Location(2968, 7455, 0));
     wyrdEncounters.set(area, { area, boss, player, phase: 1, lastCycle: -1, introComplete: false,
       nextAttackAt: Number.MAX_SAFE_INTEGER,
-      impactAt: 0, warning: null, sequenceStep: 0, slamSide: "left", slamCount: 0,
-      meleeMode: null, poolTiles: new Set(), bloodyBlast: false, blastRadius: 0, blastEndsAt: 0, finished: false,
+      impactAt: 0, secondImpactAt: 0, warning: null, sequenceStep: 0, half: "A", arms: [], slams: [], playerLineAt: 0, playerLine: null,
+      standUntil: 0, lastActive: 0,
+      wallMessageAt: 0, wallHitAt: 0, bloodyScreechAt: 0, poolTiles: new Set(), bloodyBlast: false, blastRadius: 0, blastEndsAt: 0, finished: false,
       ending: false, thresholdsSeen: new Set() });
     return true;
   }
@@ -2592,7 +2789,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!encounter || encounter.player !== player || encounter.finished || encounter.introComplete) return false;
     encounter.introComplete = true;
     encounter.nextAttackAt = World.getProcessCycle() + 4;
-    player.sendMessage("The Wyrd breaks free. Its fists knock you back, so leave room behind you. Turn off protection prayers for a screech, and watch its arms before the double slam.");
     return true;
   }
 
@@ -2876,7 +3072,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
     const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
     const packed = value === STAGE.STARTED && player.getAttribute(HIDEOUT_IVAN_PACKED);
-    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2 : 0;
+    // Back from Darkmeyer he is there to talk to (3, tick 1068), and still while he is expected in Slepe (4, tick 1124).
+    // Both show the Ivan without Trade. Live's 5 and 6 show him in Slepe and Paterdomus only, where this quest spawns its own.
+    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2
+      : value === STAGE.RETURNED ? 3
+      : value === STAGE.SLEPE && derivedSlepeNativeStage(slepeStory(player)) === 16 ? 4 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
   }
 
@@ -3278,6 +3478,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (Number(player.getAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE)) === value) return;
     player.setAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    syncHideoutIvan({ player });
   }
 
   // Quest Helper's ground floor for this scene: the front-door threshold plus the
@@ -3733,6 +3934,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       x >= 2500 && x <= 2516 && y >= 7378 && y <= 7390;
     return inCastle || inTown || inFirstBlood || inRefuge || inPalace ||
       inFinalEncounter || inFinalStaging;
+  }
+
+  /** A stamina potion that only works in Vampyrium, with its own drink line (Wiki; rsprox 239/4288 tick 18157). */
+  function registerStickyPotion() {
+    api.emitCustomEvent("potions:register", {
+      name: "Putrid sticky potion",
+      chains: [[ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.PUTRID_STICKY_POTION_3_,
+        ItemIdentifiers.PUTRID_STICKY_POTION_2_, ItemIdentifiers.PUTRID_STICKY_POTION_1_]],
+      emptyItemId: null,
+      area: "vampyrium",
+      drink: { messages: () => ["You drink the putrid sticky potion. You feel oddly energetic."] },
+      effect: player => api.emitCustomEvent("potions:apply-stamina", { player }),
+    });
   }
 
   function handleVampyriumPotionArea(request) {
@@ -4598,6 +4812,45 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (castleKeyGiveBox(player, ItemIdentifiers.GILDED_KEY, "You search the display case and find a gilded key. You take it.")) {
       updateGibbousStory(player, { gildedKeyClaimed: true });
     }
+  }
+
+  /**
+   * The glinting crate in the west dining room (rsprox 239/04288 tick 3337, line 50705, stage 72, one free slot): its
+   * box names two mysterious jerky and refuses both while they don't fit (line 50724), taking nothing. Ours: with two
+   * free slots the find and take boxes are the castle's other jerky crate's, and the emptied crate has nothing left.
+   */
+  function searchWestDiningCrate(event) {
+    const player = event?.player;
+    const tile = event?.location;
+    const x = tile?.x ?? tile?.getX?.();
+    const y = tile?.y ?? tile?.getY?.();
+    const z = tile?.z ?? tile?.getZ?.();
+    const id = event?.definition?.id ?? event?.objectId;
+    if (!player || id !== CASTLE_KEY_LOC_IDS.searchableCrate || x !== WEST_DINING_CRATE.x || y !== WEST_DINING_CRATE.y ||
+      z !== WEST_DINING_CRATE.z || String(event.option).toLowerCase() !== "search" || quest.isComplete(player) ||
+      stage(player) !== STAGE.CASTLE || Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.WEST_DINING) return;
+    event.handled = true;
+    const jerky = CASTLE_BOOK_ITEMS.mysteryJerky;
+    if (castleStory(player).westDiningJerkyClaimed) {
+      boxes.box(player, "You search the crate, but find nothing of interest.");
+      return;
+    }
+    if (player.getInventory().getFreeSlots() < WEST_DINING_JERKY) {
+      boxes.box(player, WEST_DINING_CRATE_FULL, [jerky]);
+      return;
+    }
+    boxes.box(player, "You search the crate and find some mysterious jerky.", [jerky], () => {
+      const current = castleStory(player);
+      if (quest.isComplete(player) || stage(player) !== STAGE.CASTLE || current.westDiningJerkyClaimed) return;
+      const inventory = player.getInventory();
+      if (inventory.getFreeSlots() < WEST_DINING_JERKY) {
+        boxes.box(player, WEST_DINING_CRATE_FULL, [jerky]);
+        return;
+      }
+      inventory.adds(jerky, WEST_DINING_JERKY);
+      player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...current, westDiningJerkyClaimed: true });
+      boxes.box(player, "You take some mysterious jerky from the crate.", [jerky]);
+    });
   }
 
   function syncCastleKeyVarbits(player) {
@@ -5951,6 +6204,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
+  /** After the quest, the portal outside the Vampyrium castle leads back to Castle Drakan's lobby. */
+  function leaveVampyrium(event) {
+    const { player, location } = event;
+    if (event.objectId !== COURTYARD_PORTAL.id || location?.x !== COURTYARD_PORTAL.x || location.y !== COURTYARD_PORTAL.y ||
+      location.z !== COURTYARD_PORTAL.z || String(event.option ?? "").toLowerCase() !== "enter" || !quest.isComplete(player)) return false;
+    event.handled = true;
+    enterPortal(player, CASTLE_LOBBY_PORTAL_ARRIVAL, undefined, null);
+    return true;
+  }
+
   function tryCastleReturnPortal(event) {
     const player = event?.player;
     const id = event?.definition?.id ?? event?.objectId;
@@ -5975,6 +6238,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function onTranscriptAction(event) {
     const player = event?.player;
     if (!player) return;
+    if (event.kind === "message" && PREP_STEP_ITEMS[event.stepId]) event.box = { items: [PREP_STEP_ITEMS[event.stepId]] };
     // The corpse-cut message step shows knife and tongs (rsprox 4288 line 72283); the altar step shows the symbol.
     if (event.kind === "message" && event.stepId === "hrxHDb" && stage(player) === STAGE.CASTLE) {
       event.box = { items: [CASTLE_KEY_ITEMS.knife, CASTLE_KEY_ITEMS.tongs] };
@@ -7156,6 +7420,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // let the completed Sins transcript win here instead of hijacking Talk-to.
     if (stage(player) === STAGE.SLEPE && npcName === "ivan strom" &&
       isAtSinsMedallionHideout(event)) {
+      // Before they meet in Slepe he says he is on his way (rsprox 4288 tick 1156).
+      if (derivedSlepeNativeStage(slepeStory(player)) === 16) {
+        event.handled = true;
+        return startTranscript(api, player, event.npcId, PAGE, "starting-out-talking-to-ivan-in-the-hideout-again");
+      }
       return false;
     }
     if (stage(player) === STAGE.PREPARATIONS && npcName === "efaritay hallow" &&
@@ -8910,7 +9179,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
           [PREP.enhancedSickle, PREP.marks, PREP.blisterwoodFlail], [[PREP.flail, 1]])) {
           player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), flail: true });
           quest.setStage(player, STAGE.PREPARATIONS);
-          player.sendMessage("You upgrade your flail by swapping out the sickle and shortening the shaft before enhancing it with pure silvthrill.");
+          boxes.box(player, "You upgrade your flail by swapping out the sickle and shortening the shaft before enhancing it with pure silvthrill.",
+            [PREP.flail]); // rsprox 4288 tick 22145
         }
       }, "No.", () => {});
       return;
@@ -8977,7 +9247,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function takePrepItem(player, id, message) {
     if (stage(player) !== STAGE.PREPARATIONS || hasItem(player, id)) return;
-    if (takeOne(player, id)) player.sendMessage(message);
+    if (takeOne(player, id)) boxes.box(player, message, [id]); // rsprox 4288 ticks 21741, 22063
   }
 
   /** One of `id`, or null (with the inventory's own full message) when there is no room: `adds` never says. */
@@ -9017,7 +9287,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     } else if (pair.has(PREP.diamondSickle)) {
       player.sendMessage("You enchant the diamond sickle.");
     } else if (pair.has(PREP.enchantedSickle)) {
-      player.sendMessage("You enhance the diamond sickle with blisterwood, making an enhanced blisterwood sickle.");
+      boxes.box(player, "You enhance the diamond sickle with blisterwood, making an enhanced blisterwood sickle.",
+        [PREP.enhancedSickle]); // rsprox 4288 tick 22117
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), sickle: true });
     } else if (pair.has(PREP.cookedStew)) {
       prepAction(player, "hallowed-preparations-making-the-amitire-stew");
@@ -9141,6 +9412,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("player:bootstrap-complete", syncTheatreActorsAfterBootstrap);
   api.onObjectInteraction(prayAtCastleShrine);
   api.onObjectInteraction(enterVampyriumPortal);
+  api.onObjectInteraction(leaveVampyrium);
   api.onObjectInteraction(tryCastleReturnPortal);
   api.onObjectInteraction(handleFinalPortal);
   api.onObjectInteraction(handleFinalCastleReturnPortal);
@@ -9204,6 +9476,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onObjectInteraction(handleCastleSecretRoomObjects);
   api.onObjectInteraction(handleCastleGibbousObjects);
   api.onObjectInteraction(searchGibbousDisplayCase);
+  api.onObjectInteraction(searchWestDiningCrate);
   api.onObjectInteraction(handleCastleKeyObjects);
   api.onItemOnObject(handleCastleBookOnObject, { noted: false });
   api.onItemOnObject(handleCastleGibbousItemOnObject, { noted: false });
@@ -9320,12 +9593,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onNpcDeath(handleWyrdDeath);
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
-  module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors };
+  module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors, stepPlayerBack, wyrdSlamWave };
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });
   api.onNpcDeath(handleManorDeath);
   api.onServerStartup(setVyrewatchCombat);
+  api.onServerStartup(registerStickyPotion);
   api.onBeforeObjectInteraction(handleManorObject);
   api.onNpcDeath(handlePaterdomusBattleDeath);
   api.onNpcDeath(handleCastleNpcDeath);

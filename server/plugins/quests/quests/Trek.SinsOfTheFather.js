@@ -2,6 +2,7 @@
 
 const { landing } = require("../../world/Landing");
 const { createQuestScenes } = require("../QuestScenes");
+const { holdsHammer } = require("../../items/Hammers");
 
 /**
  * Ivan's escort through Mort Myre (Sins of the Father): four Temple Trekking events, each in its
@@ -492,7 +493,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     player.getPacketSender().sendInterfaceRemoval();
     if (sceneFor(player) !== scene || scene.event?.key !== "bridge" || stage !== scene.event.repairs || scene.event.busy) return;
     const axe = wieldedAxe(player);
-    if (!axe && !held(player, ItemIdentifiers.HAMMER)) {
+    if (!axe && !holdsHammer(api.core, player)) {
       sayNeedsTool(player);
       return;
     }

@@ -63,15 +63,35 @@
  *  - The lift's second crossbeam and its rope send capture 91's lines (t21373,
  *    t21379): the transcript has only the first crossbeam's "plank" line and
  *    gives the rope the top beam's line.
- *  - "the burnt diary" Read shows the wiki diary text as a book; nothing in the
- *    cache is read for its [] page count beyond the item id. Reading with all
- *    five chapters advances the recorded stage to 100.
+ *  - "the burnt diary" Read opens book 392 "Armod's Burnt Diary" with the
+ *    Wiki transcript's text (Transcript:Burnt diary), laid out as Leagues V
+ *    recording 227/910508 t6353-6360 shows all five spreads (to a Brand
+ *    partner; capture 91 t21560 has the same first spread): the cover alone on
+ *    page 1, lines wrapped at 200 pixels in font 497, the entries running on
+ *    from page to page except day 89, the second day 95 and day 98, which start
+ *    a page. Only the first "daughter/son" of day 93 follows the marriage.
+ *    Ours: the layout for an Astrid partner is not recorded; the title and
+ *    every entry show for any number of pages found (the Wiki's other titles
+ *    and what fewer pages show are not recorded). Reading with all five
+ *    chapters advances the recorded stage to 100.
  *  - The "(Continues with Changing heirs dialogue.)"/relationship continuation
  *    markers close the chat instead of replaying Throne of Miscellania's page.
  *  - Fisherman Frodi has no Royal Trouble transcript variant in the pack, so
  *    only Gunnhild, Leif and Magnus advance the theft investigation.
  *  - The 20,000 coins are handed over by Queen Sigrid's transcript action
  *    (oTxB6D), matching OSRS; the completion scroll lists them as a reward line.
+ *  - Leaving the snake's lair through the crack is the recorded squeeze: "As you
+ *    squeeze through the crack in the wall, rocks tumble behind you." with seq
+ *    2594 and sound 2489, then a tick later the player is on 2617,10271 with seq
+ *    2595 and sound 2490, and after the kill the guard calls down ("Hello down
+ *    there! Are you all right?"; the Wiki's "I've thrown down a rope - you
+ *    sounded like you were trapped"). Leagues V recording 91 (t21893-t21894) has
+ *    all of it, as main-game 243/975876 (t4317-t4319) does. Before the kill no
+ *    recording leaves this way: ours plays the way in's "You squeeze through the
+ *    crack in the wall." (91 t21862) in place of the rocks line.
+ *  - The rope up is a climb in every state from the kill on, finished quest
+ *    included: "You climb up the rope." with seq 828, landing on 2620,3864
+ *    (91 t21900; 243/975876 t4339-t4340).
  */
 const royalTroubleCombat = require("./Combat.RoyalTrouble");
 const { createHazards } = require("./Hazards.RoyalTrouble");
@@ -79,15 +99,13 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 module.exports = function registerRoyalTroubleQuest(api) {
   const {
-    DialogueChainBuilder,
-    EndDialogue,
+    ChatTextLayout,
     Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
-    StatementDialogue,
   } = api.core;
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
@@ -317,7 +335,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const HEAVY_BOX_LIFETIME = 500; // despawn=500, neverturnpublic=true (rsprox 227/910409 t7121, 227/910508)
   const LIFT_BOTTOM_TILE = { x: 2508, y: 10288, z: 0 };
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
-  const CAVE_EXIT_TILE = { x: 2621, y: 3866, z: 0 };
+  const CAVE_EXIT_TILE = { x: 2620, y: 3864, z: 0 };
+  const ROPE_CLIMB_ANIMATION = 828, ROPE_CLIMB_MESSAGE = "You climb up the rope.";
+  // The snake's crack, out: agility_shortcut_crack_enter/_leave and squeeze_in/_out (91 t21893-t21894).
+  const SNAKE_LAIR_EXIT_TILE = { x: 2617, y: 10271, z: 0 };
+  const CRACK_ENTER_ANIMATION = 2594, CRACK_LEAVE_ANIMATION = 2595;
+  const SQUEEZE_IN_SOUND = 2489, SQUEEZE_OUT_SOUND = 2490;
+  const SNAKE_CRACK_OUT_MESSAGE = "As you squeeze through the crack in the wall, rocks tumble behind you.";
+  const CRACK_SQUEEZE_MESSAGE = "You squeeze through the crack in the wall.";
   // Capture 91's meddling-kids scene: camera over the kids, then the player
   // returns to the path at (2580, 10268).
   const KIDS_SCENE_TILE = { x: 2571, y: 10276, z: 0 };
@@ -1218,7 +1243,6 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (objectId === LIGHT_EXIT_MULTILOC_ID) {
-      if (quest.isComplete(player)) return; // LocTeleports: the guard has nothing left to say
       event.handled = true;
       climbCaveExit(player);
       return;
@@ -1362,10 +1386,29 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   function squeezeSnakeCrack(player, objectId) {
     if (!questActive(player)) return;
-    const entering = objectId === SNAKE_CRACK_IN_OBJECT_ID;
-    if (entering && !canEnterDeeper(player)) return;
-    movePlayer(player, entering ? { x: 2617, y: 10275, z: 0 } : { x: 2617, y: 10270, z: 0 });
-    if (entering) awardPassageExperience(player);
+    if (objectId === SNAKE_CRACK_IN_OBJECT_ID) {
+      if (!canEnterDeeper(player)) return;
+      movePlayer(player, { x: 2617, y: 10275, z: 0 });
+      awardPassageExperience(player);
+      return;
+    }
+    const killed = royalMisc(player) >= MISC_BOSS;
+    player.sendMessage(killed ? SNAKE_CRACK_OUT_MESSAGE : CRACK_SQUEEZE_MESSAGE);
+    player.performAnimation(new api.core.Animation(CRACK_ENTER_ANIMATION));
+    player.getPacketSender().sendSound(SQUEEZE_IN_SOUND, 1, 0);
+    const session = player.getSession();
+    const from = player.getLocation();
+    const [x, y, z] = [from.getX(), from.getY(), from.getZ()];
+    nextTick(() => {
+      // Through only if still here: not logged out, dead, or taken elsewhere meanwhile.
+      if (player.getSession() !== session || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
+      const at = player.getLocation();
+      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) return;
+      movePlayer(player, SNAKE_LAIR_EXIT_TILE);
+      player.performAnimation(new api.core.Animation(CRACK_LEAVE_ANIMATION));
+      player.getPacketSender().sendSound(SQUEEZE_OUT_SOUND, 1, 0);
+      if (killed) startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
+    });
   }
 
   function searchFireRemains(player, objectId) {
@@ -1458,8 +1501,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
   }
 
   function climbCaveExit(player) {
-    if (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
-    startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
+    if (!quest.isComplete(player) && (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS)) return;
+    player.performAnimation(new api.core.Animation(ROPE_CLIMB_ANIMATION));
+    player.sendMessage(ROPE_CLIMB_MESSAGE);
     movePlayer(player, CAVE_EXIT_TILE);
   }
 
@@ -1673,39 +1717,68 @@ module.exports = function registerRoyalTroubleQuest(api) {
     openBook(player, MANUAL_TITLE, LIFT_MANUAL_PAGES);
   }
 
+  const DIARY_TITLE = "Armod's Burnt Diary";
+  // Capture 91 t21560: the cover's lines as sent, the red warning reset to black after it.
+  const DIARY_COVER = ["Property of Armod", "Brundtson", "", "<col=800000>Read at your peril!<col=000000>", "",
+    "If you steal this book, my", "dad will beat you up!"];
+  /**
+   * Book 392's lines are font q8_full (497), and live breaks them at 200 pixels: every break in capture 91's first
+   * spread and in Ghrim's book (the same capture, t19979) falls there ("so that they may deliver" fits, "... them" does
+   * not).
+   */
+  const DIARY_LINE_WIDTH = 200;
+  const DIARY_PAGE_LINES = 15;
+
   function openDiary(player) {
-    const paragraphs = diaryParagraphs(player);
-    const builder = new DialogueChainBuilder();
-    paragraphs.forEach((paragraph, index) => builder.add(new StatementDialogue(index, paragraph)));
-    builder.add(new EndDialogue(paragraphs.length));
-    player.getDialogueManager().startDialogues(builder);
+    openBook(player, DIARY_TITLE, diaryPages(player));
   }
 
-  /** Text from the OSRS Wiki "Transcript:Burnt diary". */
-  function diaryParagraphs(player) {
+  /**
+   * The cover alone on page 1, then each entry: its day, a blank line and its paragraphs, a blank line between
+   * paragraphs and between entries, kept at a page's top (recording 227/910508's page 3 opens on it). An entry marked
+   * `newPage` starts a page instead. Two pages a spread.
+   */
+  function diaryPages(player) {
+    const pages = [DIARY_COVER];
+    let page = null;
+    for (const { day, paragraphs, newPage } of diaryEntries(player)) {
+      const lines = [];
+      if (newPage) page = null;
+      else if (page) lines.push("");
+      lines.push(day, "");
+      paragraphs.forEach((paragraph, index) => {
+        if (index) lines.push("");
+        for (const text of [].concat(paragraph)) {
+          lines.push(...ChatTextLayout.colouredLines(text, DIARY_LINE_WIDTH, ChatTextLayout.FONT_ID));
+        }
+      });
+      for (const line of lines) {
+        if (!page || page.length === DIARY_PAGE_LINES) pages.push(page = []);
+        page.push(line);
+      }
+    }
+    const spreads = [];
+    for (let index = 0; index < pages.length; index += 2) spreads.push(manualPage(pages[index], pages[index + 1]));
+    return spreads;
+  }
+
+  /**
+   * Text from the OSRS Wiki "Transcript:Burnt diary", pages as recording 227/910508 breaks them. A paragraph given as
+   * an array runs its parts on without a blank line (day 93). Day 93's first "daughter/son" follows the player's
+   * marriage; the last is always "daughter", as live sends it to a Brand partner (Armod speaks of himself).
+   */
+  function diaryEntries(player) {
     const kin = diaryKinship(player);
     return [
-      "Property of Armod Brundtson",
-      "Read at your peril!",
-      "If you steal this book, my dad will beat you up!",
-      "Year 3 of trials, day 20",
-      "We're doing really badly at the trials. Beigarth broke his lyre for the fifth time, Hild got lost in the maze again, and Reinn and Signy were both sick all over Manni. When are we going to finish these trials and become adults? My father keeps telling me to improve, saying that I should try harder to become a proper Fremennik adult.",
-      "Year 4 of trials, day 144",
-      "The trials aren't going well. I broke my arm while fighting a cow, and Beigarth almost fell into the furnace. Luckily, my father saved him and Signy from spilling molten iron all over the adults. Askeladden's already become an adult and keeps making fun of us. He really annoys me.",
-      "Year 5 of trials, day 78",
-      "It's not fair! Father said that me and my friends might never pass our trials. They don't want us helping other people with their trials, either. And now he says we have to leave Rellekka! How can they exile us?",
-      "Year 5 of trials, day 89",
-      "Signy said she heard about two island kingdoms that had been at war for hundreds of years. If we go there and make peace, will my father finally agree that we're true Fremennik adults?",
-      "Year 5 of trials, day 93",
-      "Life's not fair! We got to the island kingdoms and they said that an adventurer had recently made peace, by promising to marry the " + kin + " of the king! Why does this always happen to us? If we'd just been a little earlier, I could have married the king's " + kin + ".",
-      "Year 5 of trials, day 95",
-      "Beigarth says that just because they're at peace now doesn't mean they always will be. He says he has a plan.",
-      "Beigarth's plan is great! Now all we have to do is find the right armour, and a place in one of the caves. Father's going to be so impressed with me...",
-      "Year 5 of trials, day 98",
-      "The plan's worked! The kingdoms are at war again, and no-one knows we were those soldiers. All we need to do is make peace, and the council at home will be so impressed that they'll make us adults right away!",
-      "Year 5 of trials, day 99",
-      "Why did it go so wrong? We were just about to get the goods back, but there are MONSTERS in there! I'm not going anywhere near that giant snake, and I think the others agree with me. We're cold and hungry and can't go back to the town, because we got drunk in the inn and then couldn't pay. It's so bad that we've had to burn bits of my diary to keep warm.",
-      "Someone, please help us...",
+      { day: "Year 3 of trials, day 20", paragraphs: ["We're doing really badly at the trials. Beigarth broke his lyre for the fifth time, Hild got lost in the maze again, and Reinn and Signy were both sick all over Manni. When are we going to finish these trials and become adults? My father keeps telling me to improve, saying that I should try harder to become a proper Fremennik adult."] },
+      { day: "Year 4 of trials, day 144", paragraphs: ["The trials aren't going well. I broke my arm while fighting a cow, and Beigarth almost fell into the furnace. Luckily, my father saved him and Signy from spilling molten iron all over the adults. Askeladden's already become an adult and keeps making fun of us. He really annoys me."] },
+      { day: "Year 5 of trials, day 78", paragraphs: ["It's not fair! Father said that me and my friends might never pass our trials. They don't want us helping other people with their trials, either. And now he says we have to leave Rellekka! How can they exile us?"] },
+      { day: "Year 5 of trials, day 89", newPage: true, paragraphs: ["Signy said she heard about two island kingdoms that had been at war for hundreds of years. If we go there and make peace, will my father finally agree that we're true Fremennik adults?"] },
+      { day: "Year 5 of trials, day 93", paragraphs: [["Life's not fair!", "We got to the island kingdoms and they said that an adventurer had recently made peace, by promising to marry the " + kin + " of the king! Why does this always happen to us? If we'd just been a little earlier, I could have married the king's daughter."]] },
+      { day: "Year 5 of trials, day 95", paragraphs: ["Beigarth says that just because they're at peace now doesn't mean they always will be. He says he has a plan."] },
+      { day: "Year 5 of trials, day 95", newPage: true, paragraphs: ["Beigarth's plan is great! Now all we have to do is find the right armour, and a place in one of the caves. Father's going to be so impressed with me..."] },
+      { day: "Year 5 of trials, day 98", newPage: true, paragraphs: ["The plan's worked! The kingdoms are at war again, and no-one knows we were those soldiers. All we need to do is make peace, and the council at home will be so impressed that they'll make us adults right away!"] },
+      { day: "Year 5 of trials, day 99", paragraphs: ["Why did it go so wrong? We were just about to get the goods back, but there are MONSTERS in there! I'm not going anywhere near that giant snake, and I think the others agree with me. We're cold and hungry and can't go back to the town, because we got drunk in the inn and then couldn't pay. It's so bad that we've had to burn bits of my diary to keep warm.", "Someone, please help us..."] },
     ];
   }
 
@@ -1717,7 +1790,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!request || request.handled || !request.player) return;
     const { player } = request;
     if (request.objectId === LIGHT_EXIT_MULTILOC_ID) {
-      if (quest.isComplete(player) || quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
+      if (!quest.isComplete(player) && (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS)) return;
       request.handled = true;
       climbCaveExit(player);
       return;

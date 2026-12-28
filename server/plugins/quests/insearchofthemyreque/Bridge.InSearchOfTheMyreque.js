@@ -18,6 +18,7 @@
  * - Completing the quest sets every rung (tick 1617), so the bridge stays repaired afterwards.
  */
 const { died } = require("../../world/Landing");
+const { holdsHammer } = require("../../items/Hammers");
 
 const RUNG_VARBITS = [176, 177, 178];
 const BRIDGE_COMPLETE_VARBIT = 3928; // route_bridgecomplete, one bit per repaired rung
@@ -153,8 +154,8 @@ module.exports = function createMyrequeBridge(api, { quest, attribute, stageReac
       player.sendMessage("This bridge run already looks fixed, that's why you're able to stand on it.");
       return;
     }
-    const { PLANK, STEEL_NAILS, HAMMER } = ItemIdentifiers;
-    if (!held(player, PLANK, 1) || !held(player, STEEL_NAILS, NAILS_PER_RUNG) || !held(player, HAMMER, 1)) {
+    const { PLANK, STEEL_NAILS } = ItemIdentifiers;
+    if (!held(player, PLANK, 1) || !held(player, STEEL_NAILS, NAILS_PER_RUNG) || !holdsHammer(api.core, player)) {
       player.sendMessage("You don't have the required materials to fix this part of the bridge.");
       return;
     }
@@ -169,7 +170,7 @@ module.exports = function createMyrequeBridge(api, { quest, attribute, stageReac
       busy.delete(player);
       player.getMovementQueue().setBlockMovement(false);
       if (rungRepaired(player, varbit) || !held(player, PLANK, 1) || !held(player, STEEL_NAILS, NAILS_PER_RUNG)
-        || !held(player, HAMMER, 1)) return;
+        || !holdsHammer(api.core, player)) return;
       player.getInventory().deleteNumber(PLANK, 1);
       player.getInventory().deleteNumber(STEEL_NAILS, NAILS_PER_RUNG);
       const value = bits(player) | (1 << (varbit - RUNG_VARBITS[0]));

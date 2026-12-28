@@ -298,13 +298,16 @@ export class PacketSender {
    * `silenceFirst` is live's order for a player on area music: silence, the jingle, and the area's track
    * again with this tick's flush. In the other music modes nothing would restart the track, so the
    * default is kept.
-   * `delay` is the old 24-bit length field, which the client no longer reads.
+   * `delay` is the old 24-bit length field in ms, which the client no longer reads; the session uses it for a jingle
+   * with no recorded length (`Music.jingleTicks`).
    */
   sendJingle(id: number, delay = 0, { silenceFirst = false }: { silenceFirst?: boolean } = {}): this {
     const session = this.player.getSession();
     if (!silenceFirst || !session.silenceForJingle?.()) {
       const track = session.getCurrentMusicTrack?.() ?? -1;
-      if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
+      if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) {
+        session.noteJingleTrack?.(track, id, delay);
+      }
     }
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;

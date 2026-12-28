@@ -1888,6 +1888,36 @@ test("a jingle over an area track changes neither its end nor the next song's fa
   assert.deepEqual(await f.songs(22), [[FIGHT, 0, 0, 0, 0]]);
 });
 
+test("once a jingle over a plugin's silence has ended, the next song fades in over the track that came back", async t => {
+  const f = await songFadeSession(t, 'jingleended');
+  const sender = f.player.getPacketSender();
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  // rsprox 240/911378: jingle 267 (8,333 ms) at tick 5534, the song back at 5547, the next area's with the usual fades at 5580.
+  const during = (jingle, length) => { sender.sendSong(SILENCE).sendJingle(jingle, length); return f.sent(); };
+  await during(267);
+  assert.deepEqual(await f.songs(23), [], 'the area track is not sent again');
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(24), [[FIGHT, 0, 0, 0, 0]], 'the jingle is still playing');
+  await during(267);
+  await f.songs(39);
+  f.areaTrack = OTHER;
+  assert.deepEqual(await f.songs(40), [[OTHER, 0, 60, 60, 0]], 'after it');
+  // Silence again undoes it, and a jingle nobody has a length for leaves the next song without fades.
+  await during(267);
+  await f.songs(60);
+  sender.sendSong(SILENCE);
+  await f.sent();
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(61), [[FIGHT, 0, 0, 0, 0]], 'after a later silence');
+  await during(65535);
+  f.areaTrack = OTHER;
+  assert.deepEqual(await f.songs(200), [[OTHER, 0, 0, 0, 0]], 'an unknown length');
+  await during(65535, 6000);
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(230), [[FIGHT, 0, 60, 60, 0]], "the caller's length");
+});
+
 test("a plugin's song without fades of its own takes the recorded ones into and out of silence", async t => {
   const f = await songFadeSession(t, 'pluginfades');
   const sender = f.player.getPacketSender();

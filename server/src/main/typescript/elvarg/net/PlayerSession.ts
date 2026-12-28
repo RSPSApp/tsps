@@ -189,6 +189,8 @@ export class PlayerSession {
   private lastMusicTrack = -1;
   /** The last song sent to the client, a scene's silence under a jingle included; silence before the first. */
   private lastSongSent: number = Music.SILENCE_TRACK;
+  /** The tick by which the track sent with a jingle over silence plays again, or -1. */
+  private resumedTrackAt = -1;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
   /** The tick the playing area track ends on, or -1. */
@@ -270,7 +272,8 @@ export class PlayerSession {
    */
   public songFades(track: number): SongFades | undefined {
     if (track === Music.SILENCE_TRACK) return SILENCE_FADES;
-    return this.lastSongSent === Music.SILENCE_TRACK ? SONG_NO_FADES : undefined;
+    const resumed = this.resumedTrackAt >= 0 && this.musicTick >= this.resumedTrackAt;
+    return this.lastSongSent === Music.SILENCE_TRACK && !resumed ? SONG_NO_FADES : undefined;
   }
 
   /**
@@ -288,11 +291,15 @@ export class PlayerSession {
 
   /**
    * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
-   * silence, does not undo it, as the song after such a jingle starts at once (rsprox 227/01858 ticks 13440 and 13474).
-   * When the track ends does not change.
+   * silence, does not undo it while the jingle plays, as a song that cuts it short starts at once (rsprox 227/01858
+   * ticks 13440 and 13474). Once the jingle is over (`Music.jingleTicks`) that track plays again, and the next song
+   * fades in over it. When the track ends does not change.
    */
-  public noteJingleTrack(track: number): void {
+  public noteJingleTrack(track: number, jingleId: number, lengthMs = 0): void {
     if (track === Music.SILENCE_TRACK) this.lastSongSent = track;
+    const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
+    const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
+    this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.musicTick + 1 + jingleTicks : -1;
   }
 
   /**
@@ -301,6 +308,7 @@ export class PlayerSession {
    */
   public noteSongSent(track: number): void {
     this.lastSongSent = track;
+    this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
     this.silencedSquare = -1;
     this.musicNextTrackAt = -1;
@@ -714,6 +722,7 @@ export class PlayerSession {
         this.lastMusicTrack = -1;
         this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, MUSIC_END_FADES));
         this.lastSongSent = Music.SILENCE_TRACK;
+        this.resumedTrackAt = -1;
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }
     });

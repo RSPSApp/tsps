@@ -206,8 +206,16 @@ song again later, without fades: 235/04294 has both at tick 17595 and the song b
 known difference: `sendJingle(id)` sends the session's current track
 (`PlayerSession.getCurrentMusicTrack()`) with zero fades before the jingle. The client cuts the track,
 plays the jingle and resumes the track itself when the jingle ends; a song packet that arrives meanwhile
-is the track to resume. After a plugin's own silence the next song still starts without fades. The jingle
-packet's 24-bit length field is left as the old callers pass it; the client no longer reads it.
+is the track to resume. That sounds as live does: in 12 recordings with sound on, live's song comes back
+as the jingle ends (86 of 104 jingles; the others were cut short by another jingle or an area change, or
+the song came at another moment, and none stayed silent). With the music or master volume at 0 live
+mostly sends no song until the next area change, so a muted recording doesn't show when music returns.
+
+After a plugin's own silence and a jingle, a song that comes while the jingle plays starts without fades.
+Once the jingle has ended the area track is playing again, and the next song has the usual fades (0/60/60/0,
+27 of 27; rsprox 240/911378 ticks 5534, 5547 and 5580). `Music.jingleTicks` has the lengths, from
+`data/definitions/jingle-lengths.json` (the length field of recorded jingle packets), or else the caller's.
+Without either, the next song starts without fades. The client no longer reads the packet's length field.
 
 When the music volume varp (168) rises from 0, live sends track 147 (silence) with zero fades on that
 tick and the area track with zero fades on the next (17 captured sessions), so the track starts over;

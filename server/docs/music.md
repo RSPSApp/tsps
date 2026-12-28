@@ -167,12 +167,18 @@ track finish. Skip Track, in Shuffle mode only, starts another track at once wit
 fades, or none from silence. A Shuffle track ends as an area track does (silence with fade-out speed 20, then the next
 two ticks later with zero fades, as captured on a playlist), and the next is a random unlocked,
 released track other than the one that ended (`music:shuffle-track`). Shuffle ignores music areas,
-though entering one still unlocks its tracks. Ours: a Single track switched to Shuffle gets its
-full length from then, and Shuffle with nothing playing (at login) starts a track at once.
+though entering one still unlocks its tracks. Ours: Shuffle with nothing playing (at login) starts a track at once.
 
 A fight or scene can be silent in Area mode (track 147). Switched to Shuffle then, a track starts at once, as with nothing
 playing. Switched to Single, the last song the player heard comes back, or a random unlocked one when there was none, as
 nothing else would end the silence. Ours: every recorded click on the buttons has a song playing, and sends none.
+
+## Single mode
+
+The song plays again as an area track would: silence with fade-out speed 20 at its end, and the song two
+ticks later with zero fades (rsprox 241/900125 ticks 2144, 2535, 2537, 2928 and 2930), as the loop setting
+allows (ours: every recording has it on). A song playing when Single or Shuffle is chosen keeps its end
+(236/03934: started at tick 2704, Single from 2851, ended at 3038).
 
 ## Playlists
 

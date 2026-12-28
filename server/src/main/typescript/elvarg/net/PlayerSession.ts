@@ -267,7 +267,6 @@ export class PlayerSession {
   private startSingleTrack(player: Player): void {
     if (this.lastAudibleSong >= 0) this.startAreaTrack(player, this.lastAudibleSong);
     else this.startShuffleTrack(player, -1, false);
-    this.musicTrackEndsAt = -1;
   }
 
   private areaTrackEnd(track: number): number {
@@ -679,8 +678,6 @@ export class PlayerSession {
       const ownPlaylist = !singleTrack && Array.isArray(areaTracks) && areaTracks.length > 0;
       const tracks: readonly number[] = singleTrack ? [areaTrack as number] : ownPlaylist ? areaTracks : musicArea;
       const selectionChanged = !sameTracks(tracks, this.lastResolvedMusicTracks);
-      // Area and Shuffle play one track after another; Single keeps the one chosen.
-      const timed = musicMode === Music.AREA_MODE || musicMode === Music.SHUFFLE_MODE;
       // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
       // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
       // Leaving Area mode is not held back: Shuffle and Single do not wait for the area.
@@ -715,7 +712,7 @@ export class PlayerSession {
         }
         if (musicMode === Music.SHUFFLE_MODE) {
           // Shuffle ignores areas. Switched to, it lets the playing track finish (one without an
-          // end time, a Single choice, gets its full length from now); with nothing playing, or only the
+          // end time gets its full length from now); with nothing playing, or only the
           // silence of a fight or scene, it starts one, as it does on an area change after another song
           // (a boss fight's) took over.
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
@@ -724,25 +721,32 @@ export class PlayerSession {
           } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
             this.startShuffleTrack(player, -1, replay);
           }
-        } else if (musicMode !== 0 || track === undefined) {
+        } else if (musicMode === Music.SINGLE_MODE) {
+          // Single ignores areas too, and the song playing keeps its end when the mode is chosen.
+          if (previousMusicMode < 0) {
+            // The song sent at the login, before the first tick to count from.
+            this.musicTrackEndsAt = this.lastMusicTrack >= 0 ? this.areaTrackEnd(this.lastMusicTrack) : -1;
+          } else if (previousMusicMode !== musicMode && this.songSilent) {
+            this.startSingleTrack(player);
+          }
+        } else if (track === undefined) {
           this.musicTrackEndsAt = -1;
           this.musicNextTrackAt = -1;
           this.musicEndedTrack = -1;
-          if (musicMode === Music.SINGLE_MODE && previousMusicMode >= 0 && previousMusicMode !== musicMode && this.songSilent) {
-            this.startSingleTrack(player);
-          }
         } else if (opening || !keep) {
           this.startAreaTrack(player, track);
         }
-      } else if (timed && this.musicNextTrackAt >= 0 && tick >= this.musicNextTrackAt) {
+      } else if (this.musicNextTrackAt >= 0 && tick >= this.musicNextTrackAt) {
         if (musicMode === Music.SHUFFLE_MODE) {
           this.startShuffleTrack(player, this.musicEndedTrack, replay, SONG_NO_FADES);
         } else {
-          const track = Music.pickAreaTrack(tracks, this.musicEndedTrack, Math.random, replay);
+          // Single plays its one song again: rsprox 241/900125 ticks 2144, 2535, 2537, 2928 and 2930.
+          const choices = musicMode === Music.SINGLE_MODE ? [this.musicEndedTrack] : tracks;
+          const track = Music.pickAreaTrack(choices, this.musicEndedTrack, Math.random, replay);
           if (track === undefined) this.musicNextTrackAt = -1;
           else this.startAreaTrack(player, track, SONG_NO_FADES);
         }
-      } else if (timed && this.musicTrackEndsAt >= 0 && tick >= this.musicTrackEndsAt) {
+      } else if (this.musicTrackEndsAt >= 0 && tick >= this.musicTrackEndsAt) {
         // The track has finished: silence, no current track, and the next one two ticks later.
         this.musicTrackEndsAt = -1;
         this.musicNextTrackAt = tick + 2;

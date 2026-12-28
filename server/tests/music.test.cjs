@@ -1866,7 +1866,7 @@ for (const [name, mode] of [['Shuffle', 1], ['Single', 2]]) {
       if (name === 'Single') assert.equal(sent[0][0], OTHER);
       assert.notEqual(sent[0][0], SILENCE_TRACK);
       assert.equal(f.session.getCurrentMusicTrack(), sent[0][0]);
-      assert.equal(f.session.musicTrackEndsAt > 0, name === 'Shuffle');
+      assert.ok(f.session.musicTrackEndsAt > 0);
       f.player.setAttribute('music:hold', false);
       f.player.applyAudioSettingFromClient(MODE_VARP, 0);
       await f.songs(13);
@@ -2103,3 +2103,57 @@ for (const [name, mode] of [['Area', 0], ['Shuffle', 1]]) {
     assert.equal((await f.songs(end + 2)).length, 1, 'the next one');
   });
 }
+
+test("the song a player picked on Single ends and starts over on time, also after a switch to Shuffle (rsprox 241/900125 t2144-t3321, 236/03934 t2704-t3040)", async t => {
+  const { core, session, player, songs } = await musicSession(t, 'musicsingleend', new Location(3222, 3218, 0));
+  t.mock.method(Math, 'random', () => 0);
+  await songs(1000);
+  const [first, second] = ['Adventure', 'Al Kharid'].map(name => listTrack(core, name));
+  const pick = ({ track, slot }) => { Progress.unlock(player, track.id); MusicPlugin._test.selectMusicTrack({ player, groupId: 239, childId: 11, opId: 1, slot }); };
+  pick(first);
+  await songs(1001);
+  pick(second);
+  assert.equal(player.getAudioSettings()[18], 2);
+  const id = second.track.id, turn = core.Music.lengthTicks(id) + 3;
+  await songs(1002);
+  const ends = session.musicTrackEndsAt;
+  for (const end of [ends, ends + turn]) {
+    assert.deepEqual(await songs(end - 1), []);
+    assert.deepEqual(await songs(end), [147]);
+    assert.deepEqual(await songs(end + 1), []);
+    assert.deepEqual(await songs(end + 2), [id], 'the same song again');
+    assert.equal(session.getCurrentMusicTrack(), id);
+  }
+  // Shuffle, long after the pick: the song plays on to its end, then another one starts.
+  const now = ends + turn + 20, last = ends + 2 * turn;
+  await songs(now);
+  player.applyAudioSettingFromClient(18, 1);
+  assert.deepEqual(await songs(now + 1), []);
+  assert.deepEqual(await songs(now + 2), [], 'not cut off');
+  assert.deepEqual(await songs(last), [147]);
+  const [next] = await songs(last + 2);
+  assert.notEqual(next, id);
+  // Back on Single halfway: that song's end stays too.
+  const nextEnd = session.musicTrackEndsAt;
+  player.applyAudioSettingFromClient(18, 2);
+  assert.deepEqual(await songs(last + 3), []);
+  assert.deepEqual(await songs(nextEnd), [147]);
+  assert.deepEqual(await songs(nextEnd + 2), [next]);
+});
+
+test('Single kept from the last session: the song sent at login plays its length from the first tick, and the loop setting decides whether it comes back', async t => {
+  const { core, session, player, songs } = await musicSession(t, 'musicsinglelogin', new Location(3222, 3218, 0));
+  const { track } = listTrack(core, 'Adventure');
+  player.setAudioSetting(18, 2);
+  session.setCurrentMusicTrack(track.id);
+  player.getPacketSender().sendSong(track.id);
+  await Promise.resolve();
+  assert.deepEqual(await songs(5000), []);
+  const end = 5000 + core.Music.lengthTicks(track.id) + 1;
+  player.setLocation(new Location(3293, 3180, 0));
+  assert.deepEqual(await songs(5001), [], 'another area');
+  assert.deepEqual(await songs(end - 1), []);
+  player.applyAudioSettingFromClient(19, 0);
+  assert.deepEqual(await songs(end), [147]);
+  assert.deepEqual(await songs(end + 2), [], 'the loop setting off');
+});

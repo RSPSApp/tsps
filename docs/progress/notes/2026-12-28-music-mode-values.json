@@ -1,8 +1,9 @@
 {
   "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-28, fix/music-mode-values: when the music or master volume rises from 0 with the other up, the song starts over in every music mode, as recorded: Area (rsprox 237/01141 t10188, 237/01089 t1553), Shuffle (236/03925 t220 and t340) and Single (241/900125 t2143). It did so only in Area mode and only for the music volume. server/docs/music.md now says how varp 18 (musicplay) was numbered before the 11 February 2026 update (1 for Area) and since (0 Area, 1 Shuffle, 2 Single). Verified by server/tests/music.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-28, fix/music-mode-values: when the music or master volume rises from 0 with the other up, the song starts over in every music mode, as recorded: Area (rsprox 237/01141 t10188, 237/01089 t1553), Shuffle (236/03925 t220 and t340) and Single (241/900125 t2143). It did so only in Area mode and only for the music volume. server/docs/music.md now says how varp 18 (musicplay) was numbered before the 11 February 2026 update (1 for Area) and since (0 Area, 1 Shuffle, 2 Single). After a jingle the song's length counts from the jingle's end (240/911348 t1517-t1793; 1,060 of 1,060 recorded cases): it kept its old end, and after a plugin's silence and jingle it had none, so Area and Shuffle stayed on it until the next area change. On Single the song ends and starts again two ticks later (241/900125 t2144-t3321) and keeps its end through a change of mode (236/03934 t2704-t3038); a second song picked on Single could be cut off by a later switch to Shuffle. Verified by server/tests/music.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/world/Music.plugin.js",
+    "server/src/main/typescript/elvarg/net/PlayerSession.ts",
     "server/tests/music.test.cjs"
   ]
 }

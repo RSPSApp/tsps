@@ -958,6 +958,20 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     startTranscript(api, player, SARAH_NPC_ID, PAGE, "investigating-the-crossroads-strange-hole");
   }
 
+  /** After the quest, climbing down bare-eyed warns first (rsprox 3209 t36691, t44020-44118): the eyewear box, then the prompt; "don't ask again" sets 10587 and later climbs go straight down. */
+  function warnHole(player) {
+    const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, REINFORCED_GOGGLES_ITEM_ID, "This area is extremely dangerous without protective eyewear!"))
+      .add(new ActionDialogue(1, { execute() {
+        if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+        api.sendMultiChatboxPrompt(player, "Are you sure you want to enter?",
+          "Yes.", () => climbDownNow(player),
+          "Yes, and don't ask again.", () => { setBit(player, BIT_STOP_WARNING); climbDownNow(player); },
+          "No.", () => {});
+      } })));
+  }
+
   function climbDownHole(player) {
     const stage = quest.getStage(player);
     if (stage === STAGE_ATTACKED) {
@@ -972,6 +986,14 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       startTranscript(api, player, SPRIA_DIALOGUE_NPC_ID, PAGE, "the-sourhog-attempting-to-re-enter-the-sourhog-cave-with-a-sourhog-foot-in-the-player-s-inventory");
       return;
     }
+    if (stage >= STAGE_COMPLETE && !wearingGoggles(player) && !hasBit(player, BIT_STOP_WARNING)) {
+      warnHole(player);
+      return;
+    }
+    climbDownNow(player);
+  }
+
+  function climbDownNow(player) {
     if (ObstacleRunner.isBusy(player)) return;
     const from = player.getLocation().clone();
     const { tile, cycles, sequence, sequenceDelay, ticks } = CLIMB_DOWN;

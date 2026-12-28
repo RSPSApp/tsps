@@ -17,6 +17,7 @@ const api = new Proxy({ core, emitCustomEvent: () => {}, getPrayerHandler: () =>
 
 const Common = require('../plugins/bosses/wildernessbosses/Common.WildernessBosses');
 const Caves = require('../plugins/bosses/wildernessbosses/Caves.WildernessBosses');
+const EscapeCaves = require('../plugins/bosses/wildernessbosses/EscapeCaves.WildernessBosses');
 const Loot = require('../plugins/bosses/wildernessbosses/Loot.WildernessBosses');
 const Vetion = require('../plugins/bosses/wildernessbosses/Vetion.WildernessBosses');
 const Spiders = require('../plugins/bosses/wildernessbosses/Spiders.WildernessBosses');
@@ -279,6 +280,53 @@ test('the default fee is wilderness-bosses.json\'s 50,000', (t) => {
   assert.equal(player.attributes[Common.FEE_AMOUNT_ATTRIBUTE], 50_000);
 });
 
+test('the entry fee is taken only from a player still on the way in', (t) => {
+  configureFee(t, undefined);
+  t.mock.method(Common, 'isDiaryComplete', () => true);
+  const away = new core.Location(3212, 3424, 0);
+  const artio = Common.LAIR_BY_KEY.get('artio').entrance;
+  const escape = Common.ESCAPE.entrances[0];
+  const visitor = () => {
+    const { player, purse } = payingPlayer({ coins: 60_000 });
+    let location = new core.Location(3115, 3675, 0);
+    let serial = 0;
+    Object.assign(player, {
+      getLocation: () => location, getTeleportSerial: () => serial, isRegistered: () => true, setPositionToFace() {}, performAnimation() {},
+      getMovementQueue: () => ({ reset() {} }), getArea: () => null, setArea() {},
+      moveTo: (to) => { location = to; serial++; },
+    });
+    return { player, purse };
+  };
+  t.mock.method(core.Area.prototype, 'enter', () => {});
+  t.mock.method(EscapeCaves, 'enteredFromSurface', () => {});
+  const land = () => { for (let i = 0; i < 4; i++) core.TaskManager.process(); };
+  for (const [enter, entrance] of [[Caves._test.enterLair, artio], [Caves._test.enterEscapeCaves, escape]]) {
+    const click = (player) => enter({ player, objectId: entrance.id, location: { x: entrance.at[0], y: entrance.at[1], z: entrance.at[2] } });
+    for (const [option, moved] of [[1, false], [3, false], [1, true], [3, true]]) {
+      const { player, purse } = visitor();
+      api.sendMultiChatboxPrompt = (who, title, ...pairs) => { if (moved) player.moveTo(away); pairs[option](player); return true; };
+      assert.equal(click(player), true);
+      land();
+      const name = `${entrance.id} option ${option} moved ${moved}`;
+      assert.equal(purse.coins, moved ? 60_000 : 10_000, name);
+      assert.equal(player.attributes[Common.FEE_PAID_ATTRIBUTE] === true, !moved, name);
+      assert.equal(player.attributes[Common.NO_WARNING_ATTRIBUTE] === true, !moved && option === 3, name);
+      assert.equal(player.getLocation().equals(away), moved, name);
+    }
+    // Moved elsewhere once it is paid: not taken in, and the next entry costs nothing.
+    const { player, purse } = visitor();
+    api.sendMultiChatboxPrompt = (who, title, ...pairs) => { pairs[1](player); return true; };
+    click(player);
+    player.moveTo(away);
+    land();
+    assert.ok(player.getLocation().equals(away), 'stays where they were moved');
+    assert.equal(player.attributes[Common.FEE_PAID_ATTRIBUTE], true);
+    click(player);
+    land();
+    assert.ok(!player.getLocation().equals(away), 'the next entry goes in');
+    assert.equal(purse.coins, 10_000, 'without a second fee');
+  }
+});
 test('WildernessBosses:entryFee sets the fee asked and paid, and caps the discount below 50,000', (t) => {
   const prompts = configureFee(t, 20_000);
   const { player, purse } = payingPlayer({ coins: 5_000, banked: 30_000 });

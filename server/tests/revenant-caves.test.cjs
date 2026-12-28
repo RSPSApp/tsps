@@ -211,6 +211,29 @@ test("the fee is taken only from a player still on the way in", () => {
   runTicks(paid, 2);
   assert.ok(paid.p.getLocation().equals(away), "fee paid: the next tick leaves them there too");
 });
+test("closing the fee box or its menu clears busy; closing anything else leaves it", () => {
+  const busy = (rec) => rec.varbits.get(12393);
+  const asked = () => {
+    const rec = player({ coins: 150_000 });
+    T.enter({ player: rec.p, location: objectAt(3073, 3654) });
+    return rec;
+  };
+  const atBox = asked();
+  T.promptClosed({ player: atBox.p, interfaceId: 12 });
+  assert.equal(busy(atBox), 1);
+  T.promptClosed({ player: atBox.p, interfaceId: 193 });
+  assert.equal(busy(atBox), 0, "walked off with the box open");
+
+  const atMenu = asked();
+  atMenu.continueDialogue();
+  T.promptClosed({ player: atMenu.p, interfaceId: 193 });
+  assert.equal(busy(atMenu), 1, "the box makes way for the menu");
+  T.promptClosed({ player: atMenu.p, interfaceId: 219 });
+  assert.equal(busy(atMenu), 0, "walked off with the menu open");
+  atMenu.p.getPacketSender().sendVarbit(12393, 1);
+  T.promptClosed({ player: atMenu.p, interfaceId: 219 });
+  assert.equal(busy(atMenu), 1, "another menu's close is not the fee's");
+});
 test("No, or too few coins, stays outside", () => {
   const rec = player({ banked: 10 });
   T.enter({ player: rec.p, location: objectAt(3073, 3654) });

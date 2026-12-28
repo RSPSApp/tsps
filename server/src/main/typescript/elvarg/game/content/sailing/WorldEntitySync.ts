@@ -13,6 +13,7 @@ import {
 } from "../../../net/protocol/ClientProtocol";
 import type { Boat } from "./Boat";
 import { BoatManager } from "./BoatManager";
+import { World } from "../../World";
 import type { BoatDeckLoc } from "./BoatSpec";
 
 /** How far from a viewer (their root tile, in tiles) a boat is shown. */
@@ -142,6 +143,15 @@ export class WorldEntitySync {
     public static showsActor(viewer: object, actor: Mobile): boolean {
         const boat = BoatManager.getBoatAboard(actor);
         return !boat || WorldEntitySync.viewers.get(viewer)?.boats.get(boat.entityIndex) === boat;
+    }
+
+    /** Every player whose client has this boat: who live sends its deck's animations and its shots (rsprox 235/1016 tick 17257). */
+    public static viewersOf(boat: Boat): Player[] {
+        const viewers: Player[] = [];
+        World.forEachNetworkPlayer((player) => {
+            if (WorldEntitySync.viewers.get(player)?.boats.get(boat.entityIndex) === boat) viewers.push(player);
+        });
+        return viewers;
     }
 
     /** Whether any boat is in the player's view (an idle bot's sync is skipped only with none: BotPlayerSession). */

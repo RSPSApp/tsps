@@ -1211,6 +1211,35 @@ test("a cannon's flash plays on its deck tile by its rotation; the ball leaves t
   }
 });
 
+test("a cannon shot is seen by everyone who sees the boat, not only within 15 tiles (rsprox 235/1016 tick 17257)", (t) => {
+  const { WorldEntitySync } = require("../dist/game/content/sailing/WorldEntitySync");
+  const player = captain();
+  const { boat, owned, loc, hotspot } = aboardWithCannon(player);
+  const osprey = seaNpc(OSPREY, outboard(boat, owned, hotspot.id, loc, 5));
+  const [far, gone] = [30, 45].map((away) => {
+    const viewer = captain();
+    viewer.setLocation(new Location(boat.tileX - away, boat.tileY, 0));
+    return Object.assign(viewer, { getPrivateArea: () => null, getArea: () => null });
+  });
+  t.mock.method(World, "forEachNetworkPlayer", (visit) => [player, far, gone].forEach(visit));
+  try {
+    cargo.store(owned, RUNE_CANNONBALL, 10);
+    standBeside(player, boat, loc);
+    operate(player, boat, loc);
+    const shown = (viewer) => ["sendObjectAnimation", "sendGraphic", "sendProjectile"]
+      .map((key) => viewer.sent.filter(([sent]) => sent === key).length);
+    Cannon.fire(Cannon.mannedBy(player), { npc: osprey });
+    assert.deepEqual(shown(far), [0, 0, 0], "not before their client has the boat");
+    for (const viewer of [far, gone]) WorldEntitySync.flush(viewer);
+    Cannon.fire(Cannon.mannedBy(player), { npc: osprey });
+    assert.deepEqual(shown(far), [1, 1, 1], "the cannon, its flash and the ball");
+    assert.deepEqual(shown(gone), [0, 0, 0], "too far off to see the boat");
+  } finally {
+    World.getNpcs().remove(osprey);
+    leave(player);
+  }
+});
+
 test("an Ancient burst or barrage cast from the deck shows its projectile falling on the sea creature", (t) => {
   const player = captain();
   const { boat, owned, loc, hotspot } = aboardWithCannon(player);

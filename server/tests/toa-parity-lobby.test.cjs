@@ -188,3 +188,56 @@ test('a cache of runes opens into one rune type by the Wiki\'s three tiers', (t)
     assert.ok(max >= min);
   }
 });
+
+function boardPlayer(bitmaps) {
+  const attributes = new Map([['toa:invocation-settings', { bitmaps, kcRequirement: 0 }]]);
+  return {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getUsername: () => 'raider',
+    getDisplayName: () => 'raider',
+    getPacketSender: () => ({ sendVarbit() {}, sendString() {} }),
+    stored: () => [...attributes.get('toa:invocation-settings').bitmaps],
+  };
+}
+
+test('a new leader takes the party\'s board without losing their own stored one', () => {
+  bind();
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const [first, second] = [boardPlayer([1, 0, 0]), boardPlayer([7, 7, 7])];
+  const party = Parties.createParty(first);
+  party.addPlayer(second);
+  party.leave(first, false);
+  assert.deepEqual([...party.settings.bitmaps], [1, 0, 0]);
+  assert.deepEqual(second.stored(), [7, 7, 7]);
+  party.leave(second, false);
+});
+
+test('a new leader\'s edits in a raid leave the old leader\'s stored board alone', () => {
+  bind();
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const [first, second] = [boardPlayer([1, 0, 0]), boardPlayer([4, 0, 0])];
+  const party = Parties.createParty(first);
+  party.addPlayer(second);
+  party.raid = {};
+  party.leave(first, false);
+  party.settings.clear();
+  party.saveBoard(second);
+  assert.deepEqual(first.stored(), [1, 0, 0]);
+  assert.deepEqual(second.stored(), [0, 0, 0]);
+  party.raid = null;
+  party.leave(second, false);
+});
+
+test('a leader back from a logout saves what they set on their new session', () => {
+  bind();
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const before = boardPlayer([1, 0, 0]);
+  const party = Parties.createParty(before);
+  const after = boardPlayer([1, 0, 0]);
+  Parties.rejoinParty(party, after, before);
+  party.settings.load([64, 0, 0]);
+  party.saveBoard(after);
+  assert.deepEqual(after.stored(), [64, 0, 0]);
+  party.leave(after, false);
+});

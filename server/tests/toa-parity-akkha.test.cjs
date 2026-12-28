@@ -171,6 +171,24 @@ test("the pick's hit on Het's seal is the miner's own", () => {
   assert.ok(room.seal.queued[0].getSource() === player);
 });
 
+test("thralls leave Het's seal alone", () => {
+  setup();
+  const player = fakePlayer();
+  const room = new Het._test.HetPuzzleRoom(raidStub(player), Shared.ROOMS.HET_PUZZLE);
+  const flags = [];
+  room.spawn = () => ({ setFlag: (flag) => flags.push(flag), getMovementQueue: () => ({ setBlockMovement() {} }) });
+  room.setObject = () => {};
+  room.later = () => {};
+  const bar = Shared.setHealthBar;
+  Shared.setHealthBar = () => {};
+  try {
+    room.build();
+  } finally {
+    Shared.setHealthBar = bar;
+  }
+  assert.ok(flags.includes('combat:thralls-ignore'));
+});
+
 test('a scaled NPC shows a combat level that rises with the raid level, path and invocations', () => {
   setup();
   const definition = NpcDefinition.forId(11790);

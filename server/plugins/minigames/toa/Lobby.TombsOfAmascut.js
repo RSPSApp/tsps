@@ -736,6 +736,7 @@ function clickManagementButton(event) {
   } else if (slot === MANAGEMENT.CLEAR_ALL && leader) {
     Shared.confirm(player, "Are you sure you want to clear all active Invocations?", () => {
       party.settings.clear();
+      party.saveBoard(player);
       Shared.sound(player, Shared.SOUND.CLEAR);
       refreshPartyViewers(party);
       refreshManagement(player);
@@ -761,6 +762,7 @@ function promptCompletions(player, party) {
   player.setEnteredAmountAction({
     execute: (value) => {
       party.settings.kcRequirement = Math.max(0, Math.min(100, value | 0));
+      party.saveBoard(player);
       refreshPartyViewers(party);
       refreshManagement(player);
     },
@@ -776,6 +778,7 @@ function toggleInvocation(player, party, key) {
     player.sendMessage(refusal);
     return;
   }
+  party.saveBoard(player);
   Shared.sound(player, wasActive ? Shared.SOUND.INVOCATION_OFF : Shared.SOUND.INVOCATION_ON);
   refreshPartyViewers(party);
 }
@@ -948,6 +951,7 @@ function loadPreset(player, party) {
     return;
   }
   party.settings.load(preset);
+  party.saveBoard(player);
   player.sendMessage("Your preset has been loaded.");
   Shared.sound(player, Shared.SOUND.CONFIRM);
   refreshPartyViewers(party);

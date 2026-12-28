@@ -287,6 +287,8 @@ class HetPuzzleRoom extends Raid.Room {
     if (this.seal) {
       this.seal.__toaScripted = true;
       this.seal.__toaSeal = true;
+      // The miner's splat is their own, which a thrall would follow: its hits would drain the bar, not the seal.
+      this.seal.setFlag("combat:thralls-ignore");
       this.seal.getMovementQueue().setBlockMovement(true);
       // Live sends bar 10 over the seal on every update: full while it is protected, then a block
       // per pickaxe hit, filled as a percentage of the seal's own hitpoints.

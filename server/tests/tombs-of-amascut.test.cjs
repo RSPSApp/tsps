@@ -540,7 +540,8 @@ for (const slot of [21, 28]) {
     assert.deepEqual(party.players, [ann, lead, bo, cy]);
     assert.deepEqual(party.applicants, [applicant]);
     assert.deepEqual(party.blocked, [blocked]);
-    assert.equal(party.settings, incomingSettings);
+    assert.deepEqual(party.settings.toJSON(), incomingSettings.toJSON(), "the new leader's board");
+    assert.ok(party.settings !== incomingSettings, "as the party's own copy");
     assert.deepEqual(oldSettings.bitmaps, oldBitmaps);
     for (const [player, rights] of [[lead, 1], [ann, 2], [bo, 1], [cy, 1], [applicant, 3], [blocked, 4], [observer, 0]]) {
       const rows = partyScript(player, 6722);

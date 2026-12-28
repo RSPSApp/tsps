@@ -607,6 +607,25 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Harmony Island's windmill doors: rsprox 231/3032, the east leaf at ticks 1029-1033 and the west one at 4318-4324. Only
+    // the clicked leaf opens, two ticks after a walked arrival, and it is shut again two ticks later.
+    // GreatBrainRobbery.Quest decides who may pass (door:toggle).
+    ...[["brain_mill_doubledoorl", "brain_mill_doubledoorl_open", 3786, 0], ["brain_mill_doubledoorr", "brain_mill_doubledoorr_open", 3787, 2]]
+      .map(([shut, open, x, face]) => Object.freeze({
+        closed: [[core.CacheDefinitions.getLocId(shut), x, 2822, 0, 3]],
+        opened: [
+          [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, 2822, 0, 3],
+          [core.CacheDefinitions.getLocId(open), x, 2821, 0, face],
+        ],
+        crossY: 2822,
+        walkOver: true,
+        strictCrossing: true,
+        operateBeforeMovement: true,
+        operateBeforeMovementApproachDelay: 1,
+        deferInitialFaceUntilApproachDelay: true,
+        closeTicks: 2,
+        openSoundId: 62,
+      })),
     // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): a revision 243
     // The Curse of Arrav recording, ticks 11095-11097. CurseOfArrav.Quest decides who may pass (door:toggle).
     Object.freeze({

@@ -3,6 +3,7 @@ const { died, landing, onTheWay, staying, taken } = require("../../world/Landing
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
 const { attackBonusType } = require("../../combat/effects/AttackWeapon");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 
 module.exports = function registerDesertTreasureII(api) {
   const MAX_STACK_AMOUNT = 0x7fffffff;
@@ -7225,14 +7226,23 @@ module.exports = function registerDesertTreasureII(api) {
     api.removeNpc(figure);
     owned.finalFigure = null;
   }
-  function handleFinalFigureHit({ npc, hit }) {
-    if (!npc?.__dt2FinalFigure || !hit) return;
+  /** The final figure's prayer against a player's hit: 0 melee, 3 magic, 4 ranged; null for any other hit. */
+  function finalFigureStyle(npc, hit) {
+    if (!npc?.__dt2FinalFigure || !hit) return null;
     const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.() !== true) return;
+    if (attacker?.isPlayer?.() !== true) return null;
     const attackType = attackBonusType(hit, attacker.getAsPlayer?.());
-    if (!Number.isInteger(attackType)) return;
-    const style = attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
-    if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.()) {
+    if (!Number.isInteger(attackType)) return null;
+    return attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
+  }
+  function finalFigurePrays(npc, hit, style = finalFigureStyle(npc, hit)) {
+    return style !== null && npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.();
+  }
+  function handleFinalFigureHit({ npc, hit }) {
+    const style = finalFigureStyle(npc, hit);
+    if (style === null) return;
+    const attacker = hit.getAttacker();
+    if (finalFigurePrays(npc, hit, style) && !PrayerPenetration.cut(api, npc, hit)) {
       for (const damage of hit.getHits?.() ?? []) damage.setDamage(0);
       hit.updateTotalDamage?.();
     }
@@ -7908,6 +7918,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcHitModify(preventTotemDamage);
   api.onNpcInteraction("Abyssal axon", { Hit: hitScarAxon, Reset: resetScarAxon });
   api.onNpcHitModify(preventScarSummonProtection);
+  PrayerPenetration.cutQueued(api, finalFigurePrays);
   api.onNpcHitModify(handleFinalFigureHit);
   api.onNpcHitModify(handleFinalWightHit);
   api.onCombatHitRoll(allowWightedLeechThroughProtection);

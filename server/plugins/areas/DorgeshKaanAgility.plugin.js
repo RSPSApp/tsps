@@ -22,6 +22,9 @@
  * - "heavy items can only be taken back via the Agility route", "delicate items can only be taken
  *   back via the grapple route" (Wiki). Nothing says what happens to one carried back the
  *   other way; here (ours) he takes it and pays nothing for that delivery.
+ * - A part breaks where it is carried in a teleport ("Teleporting out of the agility course with the item will also
+ *   cause it to break", on each part's page), and a delicate one taken "through a narrow gap" (Wiki: Capacitor, Fuse,
+ *   Meter), here the tunnel, which crushes it before the jutting wall could. No line is sourced for either.
  * - Broken parts are taken off the player with his lines (and, ours, he picks two new parts if his
  *   part had been taken and none intact is carried); a part he did not ask for plays his "wrong
  *   part" line.
@@ -34,6 +37,7 @@ const TURGALL = 2295; // dorgesh_male_engineer
 const SPANNER = 10975; // dorgesh_spanner
 const OLD_BOILER = 22635; // dorgesh_old_generator_boiler
 const OLD_CONSOLE = 22634; // dorgesh_old_generator_console
+const TUNNEL = 22557; // dorgesh_caves_pipe_agility2
 /** [intact, broken] obj ids (dorgesh_powerstation_*, *_broken), with the name his lines use. */
 const HEAVY_PARTS = [
   { name: "powerbox", id: 10993, broken: 10994 },
@@ -159,6 +163,27 @@ function takeBrokenParts(player) {
   if (taken > 0 && requestOf(player)?.taken && !carriedRequestedPart(player)) newRequest(player);
 }
 
+/** Every carried one of `parts` becomes its broken self, in its own slot. */
+function breakParts(player, parts) {
+  const inventory = player.getInventory();
+  let broke = false;
+  inventory.getItems().forEach((item, slot) => {
+    const part = parts.find(({ id }) => id === item?.getId());
+    if (!part) return;
+    inventory.setItem(slot, new core.Item(part.broken, 1));
+    broke = true;
+  });
+  if (broke) inventory.refreshItems();
+}
+
+function teleported({ player }) {
+  breakParts(player, ALL_PARTS);
+}
+
+function crossed({ player, objectId }) {
+  if (objectId === TUNNEL) breakParts(player, DELICATE_PARTS);
+}
+
 /** The route of the way last finished in `dir` ("out" to the generator, "back" to Turgall), or null. */
 function finishedWay(player, dir) {
   const way = player.getAttribute(LAST_WAY_ATTRIBUTE);
@@ -276,5 +301,7 @@ module.exports = {
     api.onItemOnObject("Spanner", "Boiler", useSpannerOnBoiler, { noted: false });
     api.onItemOnObject("Spanner", "Console", useSpannerOnConsole, { noted: false });
     api.onItemOnNpc(usePartOnTurgall);
+    api.onCustomEvent("teleport:landed", teleported);
+    api.onCustomEvent("agility:obstacle", crossed);
   },
 };

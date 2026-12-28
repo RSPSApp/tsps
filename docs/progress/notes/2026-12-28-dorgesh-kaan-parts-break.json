@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Agility",
+  "note": "2026-12-28, branch fix/dorgesh-kaan-parts-break: the Dorgesh-Kaan Agility Course's generator parts break when their carrier teleports, and the narrow tunnel crushes a carried capacitor, fuse or meter (Wiki: Dorgesh-Kaan Agility Course, Capacitor, Fuse, Meter, Powerbox, Cog, Lever). The part turns into its broken item in its slot, and Turgall takes it and names two new parts. Before, parts always stayed whole. Nothing is said as one breaks: no line is recorded or on the Wiki. The mith grapple already broke one time in 25 on the pylons. Still missing, for want of a recording: the falls from the cables and ladders, and from a pylon with a heavy part. Verified by server/tests/dorgesh-kaan-agility.test.cjs. Task statuses unchanged."
+}

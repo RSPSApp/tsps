@@ -126,7 +126,7 @@ class TeleportTask extends Task {
     private release(): void {
         if (this.released) return;
         release(this.player);
-        this.released = true; // Only now: an error in the release still lets go of them (xecute).
+        this.released = true; // Only now: an error in the release still lets go of them (`execute`).
     }
 }
 

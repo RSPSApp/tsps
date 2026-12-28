@@ -74,7 +74,7 @@ class Fight {
   hurt(hit) {
     if (this.hurtTick === this.tick || !(hit?.getTotalDamage?.() > 0)) return;
     this.hurtTick = this.tick;
-    Common.areaSound(this.player, Common.data.boss.hurtSound, this.boss.getLocation());
+    Common.areaSound(this.player, Common.data.boss.hurtSound, this.boss.getLocation(), 0, Common.data.boss.hurtSoundRange);
   }
 
   /** Only damage actually taken during this fight can spoil its loot bonus. */

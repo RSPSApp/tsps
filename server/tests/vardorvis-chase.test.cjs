@@ -55,11 +55,11 @@ test("not while he dashes or strangles", () => {
   assert.deepEqual(attacked, []);
 });
 
-test("his hurt sound plays once a tick he takes damage, 10 tiles round him (rsprox live recording)", () => {
+test("his hurt sound plays once a tick he takes damage, 9 tiles round him (rsprox live recording)", () => {
   const { f, sounds } = fight();
   const hit = (damage) => ({ getTotalDamage: () => damage });
   f.hurt(hit(0));
   f.hurt(hit(5));
   f.hurt(hit(5));
-  assert.deepEqual(sounds, [[7139, 1, 2, 0, 1, 0, 10]]);
+  assert.deepEqual(sounds, [[7139, 1, 2, 0, 1, 0, 9]]);
 });

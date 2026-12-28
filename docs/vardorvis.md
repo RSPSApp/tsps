@@ -76,7 +76,7 @@ Eight solid pillars stand on the floor's outer ring, two a side: 1124,3416 and 1
 
 ### Music
 
-"Strangled" (764) as the player is moved in, "Blood Rush" (761) from the first hit to land on him, and 764 again with the kill, ahead of any task's jingle (3285, 3344, 1156; the quest's fight starts 761 too, 1703 t3542). Leaving by the rocks plays 764 (ours).
+"Strangled" (764) as the player is moved in, "Blood Rush" (761) from the first hit to land on him, and 764 again with the kill, ahead of any task's jingle (3285, 3344, 1156; the quest's fight starts 761 too, 1703 t3542). Leaving by the rocks plays 764 (ours). On Single or Shuffle the player's own song goes on, as it does in the other fights here; every captured fight is in Area mode.
 
 ### The quest's thresholds
 
@@ -84,7 +84,7 @@ Desert Treasure II's Vardorvis (500 hitpoints) meets the dart, axe and special t
 
 ### Sounds
 
-His area sounds (dash 7154, eruption 7109, hurt 7139) carry 10 tiles. The hurt sound plays where he stands when he takes damage, once a tick; live plays it on about four in five such ticks, so the exact trigger is an **estimate**.
+His area sounds of the dash and eruption (7154, 7109) carry 10 tiles, his hurt sound (7139) 9 (1156, 1703, 3285, 3344). The hurt sound plays where he stands when he takes damage, once a tick; live plays it on about four in five such ticks, so the exact trigger is an **estimate**.
 
 ### Chasing
 
@@ -127,7 +127,7 @@ In place of an attack he darts, one dart a tick: one above 500 hitpoints, two ab
 
 He darts at any hitpoints, not only below 570: 1703 darts at tick 31 with 89% of his hitpoints. It comes at the first attack slot 30 ticks into the fight, then 30 ticks after the last dash started (1703: 31, 62, 93, 125, 157, 189; every 1156 normal kill darts at 31, or 36 when a strangle holds slot 31). Awakened it is 25 (1156: 26, 52, 77).
 
-- Each dart lands him beside the player, on the opposite side where the floor allows, gliding there with his dash (10341) and area sound 7154. The first lands north or south of the player: across from him when he stands north or south, either from east or west (22 of the 25 first darts in 1156 and 3285).
+- Each dart lands him beside the player, on the opposite side where the floor allows, gliding there with his dash (10341). A dart that changes sides plays area sound 7154 on the player's tile; a dart in place and the catch-up dash are silent (1703 t3748, 1156 t27305, t27774). The first lands north or south of the player: across from him when he stands north or south, either from east or west (22 of the 25 first darts in 1156 and 3285).
 - Each dart cracks a fixed trail (warning spotanim 2510; Wiki: "The layout of the cracks are always consistent"). The tiles, from the player's tile, depend only on the side he starts on and the side he lands on (`TRAILS` in Dash.Vardorvis.js; a live recording of the safespots and dash patterns, 1156, 3285 and 1703). North and south win over east and west: from the north-east to the east he cracks as from the north. `node scripts/rsprox-vardorvis.mjs <transcript> --check` scores a transcript.
   - Straight across: 5 rows through the player from his start side, sideways +1, -1, 0, +1, -1 (east or north +), at delays 3, 3, 6, 9, 12 cycles.
   - From the east to the north or south, and from the north or south to the west: one crack just outside his start at 3, then a column of 3 at 6, 6 and 9.

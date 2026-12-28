@@ -5,6 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+const { playsOwnSong } = require("../../quests/QuestScenes");
 
 /** Set while the player is in the ritual site's instance, so a login there puts them outside. */
 const INSIDE_ATTRIBUTE = "vardorvis:inside";
@@ -97,14 +98,15 @@ function thresholdHp(fight) {
   return fight.quest ? (hp * data.boss.normal.hitpoints) / data.boss.quest.hitpoints : hp;
 }
 
-function areaSound(player, id, location, delay = 0) {
-  if (id) player.getPacketSender().sendAreaSound(id, location.getX(), location.getY(), location.getZ(), 1, delay, AREA_SOUND_RANGE);
+function areaSound(player, id, location, delay = 0, range = AREA_SOUND_RANGE) {
+  if (id) player.getPacketSender().sendAreaSound(id, location.getX(), location.getY(), location.getZ(), 1, delay, range);
 }
 
-/** The site's track or the fight's, unlocked and played; a jingle then resumes this one. */
+/** The site's track or the fight's, unlocked and played in Area mode; a jingle then resumes this one. Single and Shuffle keep the player's own song (as the other fights here do). */
 function music(player, key) {
   const trackId = data.music[key];
   api.emitCustomEvent("music:unlock-track", { player, trackId });
+  if (playsOwnSong(api, player)) return;
   player.getPacketSender().sendSong(trackId);
   player.getSession?.()?.setCurrentMusicTrack?.(trackId);
 }

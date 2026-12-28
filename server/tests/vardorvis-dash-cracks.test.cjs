@@ -56,11 +56,22 @@ test("a later straight dart adds cracks in the middle rows, at that row's delay"
 
 test("the dash without cracks lands him across the player from where he stood", () => {
   for (const [bossTile, landed] of [[[1129, 3421], (y) => y <= -2], [[1129, 3414], (y) => y >= 1]]) {
-    const { fight: f, moves, sent } = fight(undefined, bossTile);
+    const { fight: f, moves, sent, sounds } = fight(undefined, bossTile);
     assert.equal(Dash.catchUp(f), true);
     assert.ok(landed(moves[0][1]), `${moves[0]}`);
     assert.deepEqual(sent, []);
+    assert.deepEqual(sounds, [], "the catch-up dash is silent");
   }
+});
+
+test("a dart that changes sides plays 7154 at the player's tile; darts in place do not (rsprox 1703, 1156)", () => {
+  const cross = fight(undefined, [1129, 3416]);
+  Dash.start(cross.fight);
+  assert.deepEqual(cross.sounds, [[7154, 1129, 3418, 0, 1, 0, 10]]);
+  const place = fight(undefined, [1125, 3417], 100);
+  place.fight.player.getLocation = () => ({ getX: () => 1124, getY: () => 3418, getZ: () => 0 });
+  Dash.start(place.fight);
+  assert.deepEqual(place.sounds, []);
 });
 
 test("a later dart does not crack a tile an earlier dart of the dash cracked", (t) => {
@@ -77,6 +88,7 @@ test("a later dart does not crack a tile an earlier dart of the dash cracked", (
 function fight(t, bossTile, hitpoints = 600) {
   const sent = [];
   const moves = [];
+  const sounds = [];
   const at = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0 });
   Common.init({
     core: { Animation: class {}, Graphic: class {} },
@@ -85,7 +97,7 @@ function fight(t, bossTile, hitpoints = 600) {
   const { sourceChunkX, sourceChunkY } = Common.data.instance;
   const player = {
     getLocation: () => at(1129, 3418),
-    getPacketSender: () => ({ sendGraphic: (gfx, tile) => sent.push([tile.x - 1129, tile.y - 3418, gfx.delay]), sendAreaSound() {} }),
+    getPacketSender: () => ({ sendGraphic: (gfx, tile) => sent.push([tile.x - 1129, tile.y - 3418, gfx.delay]), sendAreaSound: (...args) => sounds.push(args) }),
   };
   let bossAt = at(...bossTile);
   const boss = {
@@ -97,7 +109,7 @@ function fight(t, bossTile, hitpoints = 600) {
   };
   const events = [];
   return {
-    sent, moves, events,
+    sent, moves, sounds, events,
     fight: {
       player, boss, awakened: false, tick: 0, alive: () => true,
       session: {

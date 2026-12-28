@@ -90,7 +90,6 @@ function glide(fight, [px, py], offset) {
   if (offset) boss.exactMove(session.tile([px + offset[0], py + offset[1], 0]));
   boss.performAnimation(new Common.core.Animation(dash.anim));
   boss.setPositionToFace(player.getLocation());
-  Common.areaSound(player, dash.sound, boss.getLocation());
 }
 
 /**
@@ -119,6 +118,8 @@ function dart(fight, side, index, cracked) {
   const landed = landing(fight, side, playerTile);
   const offset = landed?.offset;
   glide(fight, playerTile, offset);
+  // Live plays 7154 on the player's tile only when he crosses to another side (silent in place and in the catch-up dash).
+  if (offset && sideOf(start) !== sideOf(offset)) Common.areaSound(player, dash.sound, player.getLocation());
   let spots;
   if (offset && sideOf(start) === sideOf(offset)) spots = index === 0 ? [[...STEP[landed.side], 0]] : [];
   else {

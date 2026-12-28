@@ -29,6 +29,7 @@
     "face": "NORTH_WEST",
     "size": 2,
     "hurtSound": 7139,
+    "hurtSoundRange": 9,
     "meleeAnim": 10340,
     "respawnTicks": 19,
     "killTicks": 4,

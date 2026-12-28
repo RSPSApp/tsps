@@ -126,6 +126,24 @@ function entryOf(core, record, now, clock) {
   return entry;
 }
 
+/** Who an entity faces: the index its last face-entity block named, if the client has that entity. */
+function facedBy(core, decoded, raw) {
+  if (raw < 0) return null;
+  const kind = raw >= PLAYER_INTERACTION_OFFSET ? "player" : "npc";
+  const index = kind === "player" ? raw - PLAYER_INTERACTION_OFFSET : raw;
+  return (kind === "player" ? decoded.players : decoded.npcs).has(index) ? actorOf(core, kind, index) : null;
+}
+
+/** Everyone the client has in view, `self` first among the players. */
+function inView(core, decoded, own, self, now, clock) {
+  const entry = (record) => Object.assign(entryOf(core, record, now, clock), { faces: facedBy(core, decoded, record.faces) });
+  const players = self ? [self] : [];
+  for (const record of decoded.players.values()) if (record !== own) players.push(entry(record));
+  const npcs = [...decoded.npcs.values()].map(entry);
+  const byActor = new Map([...players, ...npcs].filter((each) => each.actor).map((each) => [each.actor, each]));
+  return { players, npcs, byActor };
+}
+
 /**
  * What `observer`'s client shows now: `{ self, players: [entry], npcs: [entry], of(actor), steps }`, `self` first in `players`;
  * `self` is null until the client has been sent its first frames. Entries carry what the update blocks show and the server object
@@ -141,17 +159,11 @@ function clientScene(core, observer) {
   const clock = Math.max(now, tick);
   const own = decoded.players.get(decoded.localIndex);
   const self = own ? entryOf(core, own, now, clock) : null;
-  const players = self ? [self] : [];
-  for (const record of decoded.players.values()) if (record !== own) players.push(entryOf(core, record, now, clock));
-  const npcs = [...decoded.npcs.values()].map((record) => entryOf(core, record, now, clock));
-  // Who an entity faces: the index its last face-entity block named, if the client has that entity.
-  const byIndex = { player: new Map(players.map((entry) => [entry.index, entry])), npc: new Map(npcs.map((entry) => [entry.index, entry])) };
-  for (const entry of [...players, ...npcs]) {
-    const raw = entry.rawFaces;
-    const faced = raw < 0 ? null : raw >= PLAYER_INTERACTION_OFFSET ? byIndex.player.get(raw - PLAYER_INTERACTION_OFFSET) : byIndex.npc.get(raw);
-    entry.faces = faced?.actor ?? null;
-  }
+  // Most reads need `self` alone, so everyone else in view is worked out when first asked for.
+  let view = null;
+  const seen = () => (view ??= inView(core, decoded, own, self, now, clock));
   if (self) {
+    self.faces = facedBy(core, decoded, self.rawFaces);
     // On a boat a client sees itself on the deck, and where the boat is on the sea.
     const boat = boatAt(decoded, self.x, self.y);
     self.aboard = !!boat;
@@ -162,8 +174,12 @@ function clientScene(core, observer) {
     walked.push({ tick, x: self.x, y: self.y, z: self.z });
     while (walked.length > 4) walked.shift();
   }
-  const byActor = new Map([...players, ...npcs].filter((entry) => entry.actor).map((entry) => [entry.actor, entry]));
-  const scene = { tick, self, players, npcs, of: (actor) => byActor.get(actor) ?? null, steps: steps.get(observer) ?? [] };
+  const scene = {
+    tick, self, steps: steps.get(observer) ?? [],
+    get players() { return seen().players; },
+    get npcs() { return seen().npcs; },
+    of: (actor) => (self && actor === self.actor ? self : seen().byActor.get(actor) ?? null),
+  };
   cache.set(observer, { tick, decoded, syncs: decoded.syncs, scene });
   return scene;
 }

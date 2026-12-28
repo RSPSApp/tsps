@@ -52,7 +52,8 @@ test("Bob unlocks the Sphinx on the cat's laugh, after the Devourer exchange", a
   assert.deepEqual(heads, [567, 610, 575, 567, 610, 588, 589, 610, 588, 610, 589, 610, 610, 588, 589, 605, 605, 590, 575, 588, 610]);
 });
 
-async function summary(t) {
+/** Asks the Sphinx up to the cutscene choice and picks `answer`. */
+async function atCutsceneChoice(t, answer) {
   const f = actor(t, 6);
   const sphinx = h.spawn(f, 4209, [3300, 2783, 0]);
   await h.talk(f, sphinx);
@@ -62,11 +63,26 @@ async function summary(t) {
     if (!line) assert.fail(JSON.stringify(f.said.slice(-3)));
     if (line.who !== "menu") await h.continueLine(f);
     else if (line.text.includes("Skip cutscene")) {
-      await h.choose(f, "Skip cutscene and view summary.");
+      await h.choose(f, answer ?? line.text.split("|").find(text => /^view the cutscene/i.test(text)));
       return f;
     } else await h.choose(f, "Ask the Sphinx for help for Bob.");
   }
   assert.fail("No cutscene choice");
+}
+const summary = t => atCutsceneChoice(t, "Skip cutscene and view summary.");
+
+for (const [option, name] of [[0, "teleport"], [1, "no teleport"]]) {
+  test(`after the full cutscene (${name}), no room for the chore list leaves the chores unstarted`, async t => {
+    const f = await atCutsceneChoice(t, null), inv = f.player.getInventory();
+    for (let i = 0; i < 28; i++) inv.add(new h.core.Item(1511, 1), false);
+    for (let i = 0; i < 90 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+    assert.equal(h.shown(f)?.who, "menu");
+    await h.choose(f, h.shown(f).text.split("|").filter(text => !/select an option/i.test(text))[option]);
+    for (let i = 0; i < 4 && h.shown(f); i++) await h.continueLine(f);
+    assert.equal(h.stage(f), 6);
+    assert.equal(chores(f), 0);
+    assert.equal(f.player.getLocation().getX(), 3300, "the player stays by the Sphinx");
+  });
 }
 
 test("the two summary boxes lead directly to one chore list without a teleport", async t => {
@@ -184,4 +200,13 @@ test("finding Bob unlocks Gertrude only when the cat suggests visiting her", asy
     await h.continueLine(f);
   }
   assert.fail("missing Gertrude lead");
+});
+
+// World 551, rev 243, 921226 tick 509: the holiday scene unlocks its track.
+test("Bob's holiday scene unlocks Bob's on Holiday", async t => {
+  const f = actor(t, 50);
+  await h.talk(f, h.spawn(f, 4113, [3300, 2783, 0]));
+  const unlock = () => f.messages.filter(({ text }) => /^You have unlocked a new music track: .*Bob's on Holiday/.test(text));
+  for (let i = 0; i < 8 && unlock().length === 0; i++) await h.continueLine(f);
+  assert.equal(unlock().length, 1);
 });

@@ -1,0 +1,12 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-28, fix/whisperer-sound-and-wait: the Whisperer's soul chant runs its whole time also once every soul is down, and what it brings (the sets' rewards, or a failed chant's damage and healing) comes three ticks after it ends, with its message. Before, rewards came as each set fell and a full disturb ended the special at once. In the normal realm she then waits 8 ticks before her bind or next special. Every hit she takes plays area sound 7487 at her centre. Sources: rsprox 3299 (rev 234, Grid Master) ticks 15704-15717 and 15843-15861, 3281 ticks 3803-3817 and 5456-5470, 229/911000 (normal world) ticks 181-184, 226/01703 (normal world) for 7487. No normal-world recording shows a full result. Task statuses unchanged. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/bosses/whisperer/Specials.Whisperer.js",
+    "server/plugins/bosses/whisperer/Fight.Whisperer.js",
+    "server/plugins/bosses/whisperer/Common.Whisperer.js",
+    "server/plugins/bosses/data/whisperer.json",
+    "server/tests/whisperer.test.cjs",
+    "server/tests/whisperer-quest-boss.test.cjs"
+  ]
+}

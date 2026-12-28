@@ -178,8 +178,11 @@ function specialTimer(fight, special) {
   fight.boss.showHeadbar(timer.headbar, { fill: Math.round(timer.width * remaining / span) });
 }
 /** `exitTicks`: how long the player stays in the Shadow Realm after the special ends.
- * Recorded: seeds 2 (3281: 2668 -> 2670), souls timeout 7 (2933 -> 2940). */
-function finish(fight, result, exitTicks = 0) {
+ * Recorded: seeds 2 (3281: 2668 -> 2670), souls timeout 7 (2933 -> 2940).
+ * `normalTicks`: how long she waits when the player is in the normal realm: 8 after the souls, until her bind's cast
+ * (3281: 3803 -> 3811, 5456 -> 5464) or the next special's teleport (3299: 15709 -> 15717, 15853 -> 15861). */
+function finish(fight, result, exitTicks = 0, normalTicks = 0) {
+  const hold = fight.shadow ? exitTicks : normalTicks;
   // Recorded: the depletion (58) and both "deter" lines are spam; "Leeches from the shadows hatch..." is a game message.
   if (!fight.special?.depleted)
     spam(fight.player, Common.data.messages.deplete);
@@ -189,11 +192,11 @@ function finish(fight, result, exitTicks = 0) {
     fight.player.sendMessage(Common.data.messages[result]);
   clear(fight);
   fight.completed++;
-  if (exitTicks > 0 && fight.shadow) {
+  if (hold > 0) {
     // Hold the fight until the realm exit; the end effects play for the realm the player is in.
-    fight.transitionUntil = fight.tick + exitTicks;
+    fight.transitionUntil = fight.tick + hold;
     fight.nextAttack = fight.transitionUntil + 15;
-    fight.at(exitTicks, () => resume(fight));
+    fight.at(hold, () => resume(fight));
     return;
   }
   resume(fight);
@@ -236,7 +239,10 @@ function seedsEnd(fight, special, last = null) {
     hatch(fight, last);
   Common.sound(fight.player, Common.data.sounds.seedsEnd[realm(fight)]);
 }
-/** Chant timeout (capture 3281, 2933): the souls still standing go quiet, fade (5542) and fly
+/** The chant always runs its time, also once every soul is down (3299: the last falls 5 ticks before it ends at 15709, 10
+ * before 15853), and all it brings lands three ticks later, with its message: the sets' rewards (3299: sanity 44 to 59 at
+ * 15712) or a failed chant's damage and heal (rsprox 229/911000, 181 -> 184).
+ * Chant timeout (capture 3281, 2933): the souls still standing go quiet, fade (5542) and fly
  * into the boss: 2458 in the Shadow Realm, 2457 in the normal realm (3285: 21476, 3299: 15330). They leave three ticks later, with the result message and the
  * Strange Whisper naming the sets the player didn't finish.
  * rsprox 226/01703 (world 367, the quest fight, Shadow Realm, partial result): the timeout tick
@@ -245,6 +251,9 @@ function seedsEnd(fight, special, last = null) {
  * centre. The normal-realm impact graphic has no normal-world recording, so none is sent there. */
 function soulsEnd(fight, special, result) {
   const target = Common.core.Projectile.centreOf(fight.boss);
+  // The first goes with the souls that fly: neither full result (3299) has it.
+  if (result !== 'soulsFull')
+    Common.sounds(fight.player, Common.data.sounds.soulsAbsorb);
   Common.sounds(fight.player, Common.data.sounds.soulsTimeout);
   for (const soul of special.souls) {
     if (soul.dead || !soul.npc)
@@ -262,6 +271,7 @@ function soulsEnd(fight, special, result) {
   fight.at(whisper.delayTicks, () => {
     fight.player.sendMessage(Common.data.messages[result]);
     chantImpact(fight, result);
+    chantOutcome(fight, special, result);
     if (words.length)
       fight.player.getPacketSender().sendTypedMessage(Common.core.ChatType.NPC_SAY, `${whisper.from}| ${words.join(' ')}.`);
   }, true);
@@ -275,14 +285,29 @@ function soulsEnd(fight, special, result) {
 function chantImpact(fight, result) {
   const impact = Common.data.graphics.soulImpact, graphic = impact[realm(fight)];
   fight.player.performGraphicInSlot(impact.slot, new Common.core.Graphic(graphic));
-  // Ours after a full result: her bind can start on this tick (8 ticks later on live), and its cast graphic
-  // holds the default slot.
-  if (result === 'soulsFull')
-    fight.boss.performGraphicInSlot(impact.slot, new Common.core.Graphic(graphic));
-  else if (result === 'soulsFailed')
+  if (result !== 'soulsPartial')
     fight.boss.performGraphic(new Common.core.Graphic(graphic));
   const at = Common.core.Projectile.centreOf(fight.boss), [sound, range] = Common.data.sounds.soulImpactArea;
   fight.player.getPacketSender().sendAreaSound(sound, at.getX(), at.getY(), at.getZ(), 1, 0, range);
+}
+/** What the chant brings. Wiki (The Whisperer/Strategies): each set's reward, the Mors set's 50 damage being 75 when no
+ * soul is left, or 50 damage to the player and 100 healing to her when no set was finished. */
+function chantOutcome(fight, special, result) {
+  const { player } = fight, skills = player.getSkillManager(), { Skill } = Common.core;
+  if (result === 'soulsFailed') {
+    Common.damage(fight, fight.awakened?.soulFailDamage ?? 50);
+    fight.boss.heal(100);
+    return;
+  }
+  const { rewarded } = special;
+  if (rewarded.has(0))
+    player.heal(Math.floor(skills.getMaxLevel(Skill.HITPOINTS) * .2));
+  if (rewarded.has(1))
+    skills.setCurrentLevel(Skill.PRAYER, Math.min(skills.getMaxLevel(Skill.PRAYER), skills.getCurrentLevel(Skill.PRAYER) + Math.floor(skills.getMaxLevel(Skill.PRAYER) * .2)), true);
+  if (rewarded.has(2))
+    fight.changeSanity(15);
+  if (rewarded.has(3))
+    hurtBoss(fight, result === 'soulsFull' ? 75 : 50);
 }
 function screechWave(fight, special) {
   const { Graphic, Location, Projectile } = Common.core;
@@ -449,13 +474,9 @@ function process(fight) {
         }
     if (special.left <= 0) {
       animate(Common.data.animations.soulResolve);
-      if (special.rewarded.size === 0) {
-        Common.damage(fight, fight.awakened?.soulFailDamage ?? 50);
-        fight.boss.heal(100);
-      }
-      const result = special.rewarded.size ? 'soulsPartial' : 'soulsFailed';
+      const result = special.souls.every(soul => soul.dead) ? 'soulsFull' : special.rewarded.size ? 'soulsPartial' : 'soulsFailed';
       soulsEnd(fight, special, result);
-      finish(fight, null, Common.data.shadowExitTicks.souls);
+      finish(fight, null, Common.data.shadowExitTicks.souls, Common.data.soulsNormalTicks);
     }
   }
 }
@@ -472,25 +493,11 @@ function soulDied(fight, npc) {
   if (special.souls.some(s => s.group === group && !s.dead) || special.rewarded.has(group))
     return;
   special.rewarded.add(group);
-  const player = fight.player, skills = player.getSkillManager(), { Skill } = Common.core;
-  if (group === 0)
-    player.heal(Math.floor(skills.getMaxLevel(Skill.HITPOINTS) * .2));
-  else if (group === 1)
-    skills.setCurrentLevel(Skill.PRAYER, Math.min(skills.getMaxLevel(Skill.PRAYER), skills.getCurrentLevel(Skill.PRAYER) + Math.floor(skills.getMaxLevel(Skill.PRAYER) * .2)), true);
-  else if (group === 2)
-    fight.changeSanity(15);
-  else
-    hurtBoss(fight, 50);
-  if (special.souls.every(s => s.dead)) {
-    hurtBoss(fight, 25);
-    finish(fight, 'soulsFull');
-    // The player is back in the normal realm by now, as recorded.
-    chantImpact(fight, 'soulsFull');
-  }
 }
 function hurtBoss(fight, amount) {
   const hit = new Common.core.HitDamage(amount, Common.core.HitMask.RED);
   hit.setSource(fight.player);
+  hit.onApplied(() => Common.bossHitSound(fight));
   fight.boss.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 function clear(fight) {

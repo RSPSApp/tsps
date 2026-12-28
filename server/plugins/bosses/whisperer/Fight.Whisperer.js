@@ -533,8 +533,11 @@ function modifyHit({ npc, hit }) {
       for (const part of hit.getHits())
         part.setDamage(0);
   }
-  else if (fight.special)
-    hit.multiplyRolls(fight.shadow ? .4 : .3);
+  else {
+    if (fight.special)
+      hit.multiplyRolls(fight.shadow ? .4 : .3);
+    hit.getHits()[0]?.onApplied(() => Common.bossHitSound(fight));
+  }
   hit.updateTotalDamage();
 }
 function dropContext({ player, npc, context }) {

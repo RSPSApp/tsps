@@ -88,7 +88,7 @@ for (const [name, quest, expected] of [["Desert Treasure II's fight", true, LIVE
       boss.setHitpoints(threshold);
       v.until(() => v.fight.startedSpecials === index + 1, 22, `a special with ${threshold} left`);
       v.until(() => v.fight.completed === index + 1 && !v.fight.special, 90, "the special ends");
-      v.until(() => boss.getNpcTransformationId() === expected.melee, 5, "she binds in her melee form");
+      v.until(() => boss.getNpcTransformationId() === expected.melee, 9, "she binds in her melee form");
       v.until(() => boss.getNpcTransformationId() === expected.boss, 30, "she stands up again");
     }
 

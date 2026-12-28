@@ -47,6 +47,11 @@ Only changed vars are sent, as in the capture; all of them are sent again on log
 - no clear 3×3: "There isn't enough space to set up a cannon here.";
 - a restricted area: that area's Wiki message.
 
+**Buff bar timer:** each part also runs `buff_bar_start` (script 5931) with struct 341 ("Cannon decay.") and that tick, as a
+repair does; a break runs it with struct 342 ("Cannon broken."). Nothing is sent at a pick-up (rsprox 241/911556 ticks 533-541,
+3031 and 3038; 241/911550, 241/911554, 243/975859, 243/975872 and 243/975880 send the same at every part). Not sent: a start at a
+login to a standing cannon, which no recording shows.
+
 **Ours:** the setup stops (keeping what's built) if the player walks more than 5 tiles away, logs out, or no longer has the next part.
 
 **Finishing an unfinished cannon (captured, local 1001565 ticks 8747-8756):** using a part on the
@@ -157,6 +162,5 @@ These four remain listed without guessed rectangles. Older imported Near-Reality
 
 ## Follow-ups
 - not yet done, from the Wiki: a Forestry event spawning where the cannon stands decays it; the Kalphite Queen, King Black Dragon, thermonuclear smoke devil, God Wars Dungeon inhabitants and the Giant Roc destroy cannons; a very low accuracy bonus can deal 1 instead of 0;
-- rev 241 `buff_bar_start` (`runclientscript 5931`, structs `341` / `342`) observed in `84ffdbe8` on setup, break, and repair (kept out of scope here; see `docs/settings.md`);
 - the four unsupported active outlines listed above, and independent verification of older imported outlines;
 - the real messages for the parts marked "ours".

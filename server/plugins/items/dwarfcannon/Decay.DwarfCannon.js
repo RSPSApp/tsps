@@ -33,6 +33,7 @@ function breakDown(cannon) {
   Cannon.setLoc(cannon, Cannon.KINDS[cannon.kind].broken);
   Cannon.sendVars(cannon);
   cannon.player?.sendMessage(MESSAGE.BROKEN);
+  Cannon.startTimer(cannon, Data.TIMER.BROKEN);
 }
 
 /** Gone: parts and loaded ammunition wait at Nulodion (Wiki). */
@@ -83,6 +84,7 @@ function repair({ player, object }) {
     Cannon.save(cannon);
     Cannon.sendVars(cannon);
     player.getPacketSender().sendTypedMessage(Cannon.core.ChatType.SPAM, MESSAGE.REPAIRED);
+    Cannon.startTimer(cannon, Data.TIMER.DECAY);
   });
   return true;
 }

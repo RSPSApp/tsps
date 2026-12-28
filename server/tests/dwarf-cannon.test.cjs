@@ -71,6 +71,7 @@ function gunner({ at = CENTRE, parts = Cannon.KINDS.plain.parts, steel = 2641, g
       if (key === "sendTypedMessage") return (type, text) => (log(type === core.ChatType.SPAM ? `spam ${text}` : text), sender);
       if (key === "sendEnterAmountPrompt") return (title) => (log(`prompt ${title}`), sender);
       if (key === "sendSound") return (id) => (log(`synth ${id}`), sender);
+      if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${args.join(" ")}`), sender);
       return () => sender;
     },
   });
@@ -145,6 +146,10 @@ test("setting up: the captured ticks, messages, sounds, locs and vars, then 30 b
     assert.ok(at(7).includes("spam You add the barrels."), "the barrels 3 ticks later");
     assert.ok(at(10).includes("spam You add the furnace.") && at(10).includes("varp 2=4"), "the furnace 3 ticks later");
     assert.ok(at(11).includes("You load the cannon with 30 cannonballs.") && at(11).includes("varp 3=30"), "loaded the tick after");
+    // Each part starts the buff bar's decay timer from its tick, the value mcannon_setuptime takes.
+    const furnace = Cannon.cannonOf(p).setupTime;
+    assert.deepEqual(p.ticks.map((entries) => entries.filter((x) => x.startsWith("script 5931"))).flatMap((x, tick) => x.map((y) => [tick, y])),
+      [[2, -8], [4, -6], [7, -3], [10, 0]].map(([tick, offset]) => [tick, `script 5931 341 ${furnace + offset}`]));
     assert.ok(locAt(sw).includes(core.ObjectIdentifiers.DWARF_MULTICANNON));
     assert.equal(p.getInventory().getAmount(Items.STEEL_CANNONBALL), 2611);
     for (const part of Cannon.KINDS.plain.parts) assert.equal(p.getInventory().contains(part), false);
@@ -1018,6 +1023,7 @@ test("firing cannon break & repair matches rev 241 capture (rsprox.com 84ffdbe8 
     );
     assert.ok(breakTick.includes("<col=ef1020>Your cannon has broken!"));
     assert.ok(breakTick.includes("varbit 13672=1"));
+    assert.ok(breakTick.includes(`script 5931 342 ${World.getProcessCycle()}`), "the buff bar's broken timer starts");
     assert.equal(breakTick.includes("varp 1=0"), false, "varp 1 stays set while broken");
     assert.equal(cannon.direction, 0);
     assert.equal(cannon.firing, true);
@@ -1044,6 +1050,7 @@ test("firing cannon break & repair matches rev 241 capture (rsprox.com 84ffdbe8 
     assert.ok(repairTick.includes("varbit 12393=0"));
     assert.ok(repairTick.includes(`varbit 2180=${cannon.setupTime}`));
     assert.ok(repairTick.includes("varbit 13672=0"));
+    assert.ok(repairTick.includes(`script 5931 341 ${cannon.setupTime}`), "and its decay timer starts again");
     assert.ok(repairTick.includes("spam You repair your cannon, restoring it to working order."));
     assert.equal(repairTick.filter((x) => x.startsWith("loc anim")).length, 0, "no turn on the repair tick itself");
     assert.ok(locAt(cannon.sw).includes(core.ObjectIdentifiers.DWARF_MULTICANNON));

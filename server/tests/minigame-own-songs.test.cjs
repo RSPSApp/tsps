@@ -1,0 +1,248 @@
+// The Fortis Colosseum, the Inferno, the Hallowed Sepulchre and Nex and the music player: their songs and silences are the Area
+// mode's, as recorded; on Single and Shuffle the player's own song goes on, inside and after. Real players, sessions, packets and maps.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./shilo-village-harness.cjs");
+const { encodePlaySong, encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
+const Colosseum = require("../plugins/minigames/colosseum/Run.Colosseum");
+const ColosseumRewards = require("../plugins/minigames/colosseum/Rewards.Colosseum");
+const Inferno = require("../plugins/minigames/inferno/Run.Inferno");
+const Sepulchre = require("../plugins/minigames/hallowedsepulchre/Run.HallowedSepulchre");
+const Nex = require("../plugins/bosses/nex/Instance.Nex");
+const NexChamber = require("../plugins/bosses/nex/Chamber.Nex");
+const { SKIP_WARNING_ATTRIBUTE } = require("../plugins/bosses/nex/Common.Nex");
+
+const LOBBY = [1804, 9508, 0], CAVE = [2495, 5113, 0], SEPULCHRE = [2400, 5982, 0], SAFE_ROOM = [2905, 5203, 0];
+const BLOOD = require("../plugins/bosses/data/nex.json").fight.phases.findIndex((phase) => phase.key === "blood");
+const OWN = 76, COINS = 995, TASK_JINGLE = 76;
+const MODES = { Area: "AREA_MODE", Shuffle: "SHUFFLE_MODE", Single: "SINGLE_MODE" };
+const OWN_MODES = ["Shuffle", "Single"];
+let api;
+before(async () => {
+  await h.setup([LOBBY, CAVE, [2270, 5344], SEPULCHRE, SAFE_ROOM, [2925, 5203], [3222, 3218]]);
+  api = h.PM.createApi("MinigameOwnSongs");
+  api.onCustomEvent("combat-achievements:tier", (query) => { query.unlocked = true; });
+  api.onCustomEvent("nex:barrier", (query) => { query.blocked = false; });
+});
+after(() => h.teardown());
+
+/** A player listening in `mode`; `music` is what the client is sent from here on. */
+function listener(t, mode, at) {
+  const { Music } = h.core;
+  const f = h.actor(t, { at, levels: { HITPOINTS: 99, PRAYER: 99, DEFENCE: 99 } }), session = f.player.getSession();
+  h.ticks(f, 3);
+  if (mode !== "Area") {
+    f.player.setAudioSetting(Music.MODE_VARP, Music[MODES[mode]]);
+    h.tick(f);
+    session.setCurrentMusicTrack(OWN);
+    f.player.getPacketSender().sendSong(OWN);
+  }
+  f.music = [];
+  const send = session.sendClientPacket.bind(session), SONG = encodePlaySong(0)[0], JINGLE = encodePlayJingle(0)[0];
+  session.sendClientPacket = (packet, ...rest) => {
+    if (packet[0] === SONG) f.music.push(packet.readUInt16BE(packet.length - 10));
+    if (packet[0] === JINGLE) f.music.push(`jingle ${packet.readUInt16BE(packet.length - 5)}`);
+    return send(packet, ...rest);
+  };
+  f.turns = (count) => {
+    for (let i = 0; i < count; i++) {
+      f.player.setHitpoints(99);
+      h.PM.emitPlayerProcess({ player: f.player });
+      h.turn(f);
+    }
+  };
+  /** The songs and jingles since the last call. */
+  f.heard = () => f.music.splice(0);
+  return f;
+}
+/** Nothing but the player's own song, sent again under each jingle for the client to go back to. */
+function assertOwn(f, jingles = 0) {
+  const heard = f.heard();
+  assert.deepEqual(heard.filter((id) => typeof id === "number"), Array(jingles).fill(OWN), `heard ${heard}`);
+  assert.equal(heard.length, jingles * 2, `heard ${heard}`);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), OWN);
+}
+const clear = (npcs) => { for (const npc of [...npcs]) { api.removeNpc(npc); npcs.delete(npc); } };
+
+function colosseumWave(f, run) {
+  run.closeIntermission();
+  run.stage = "starting";
+  run.startWave();
+  f.turns(2);
+}
+function colosseum(t, mode) {
+  const f = listener(t, mode, LOBBY);
+  f.run = Colosseum.start(f.player, {});
+  f.turns(3);
+  colosseumWave(f, f.run);
+  return f;
+}
+for (const mode of OWN_MODES) {
+  test(`Fortis Colosseum, ${mode}: the player's song through two waves, the refresh, the win and the way out`, (t) => {
+    const f = colosseum(t, mode), { run } = f;
+    run.refreshIn = 2;
+    f.turns(5);
+    clear(run.npcs);
+    f.turns(8);
+    colosseumWave(f, run);
+    assertOwn(f);
+    clear(run.npcs);
+    f.turns(8);
+    run.closeIntermission();
+    run.stage = "won";
+    ColosseumRewards.announceVictory(run);
+    run.finish();
+    f.turns(5);
+    assertOwn(f, 1);
+    run.end("left");
+    f.turns(12);
+    assert.deepEqual(h.at(f), LOBBY.slice(0, 2));
+    assertOwn(f);
+  });
+  test(`Fortis Colosseum, ${mode}: the player's song after a claim and a teleport out`, (t) => {
+    const f = colosseum(t, mode);
+    ColosseumRewards.announceClaim(f.run);
+    h.leave(f, true);
+    f.turns(5);
+    assert.equal(Colosseum.runOf(f.player), null);
+    assertOwn(f);
+  });
+}
+
+function infernoWave(f) {
+  Inferno.enter(f.player);
+  f.turns(30);
+  clear(Inferno.sessionOf(f.player).npcs);
+}
+for (const mode of OWN_MODES) {
+  test(`the Inferno, ${mode}: the player's song from the landing to the exit, and after the wave's jingle`, (t) => {
+    const f = listener(t, mode, CAVE);
+    infernoWave(f);
+    f.turns(14);
+    assertOwn(f, 1);
+    Inferno.leave(f.player);
+    f.turns(5);
+    assertOwn(f);
+  });
+}
+for (const mode of OWN_MODES) {
+  test(`the Inferno, ${mode}: the player's song through a run resumed at a login and TzKal-Zuk's entrance`, (t) => {
+    const f = listener(t, mode, CAVE);
+    f.player.moveTo(new h.core.Location(2270, 5344, 0));
+    f.turns(2);
+    f.heard();
+    f.player.setAttribute("inferno:wave", 69);
+    Inferno.resumeRun({ player: f.player });
+    assert.equal(Inferno.sessionOf(f.player)?.wave, 69);
+    f.turns(45);
+    assert.ok(Inferno.sessionOf(f.player).zuk);
+    assertOwn(f);
+  });
+}
+test("the Inferno, Area: its song, silence under the wave's jingle and its song again; outside the city's", (t) => {
+  const f = listener(t, "Area", CAVE);
+  infernoWave(f);
+  f.heard();
+  f.turns(14);
+  assert.deepEqual(f.heard(), [147, "jingle 76", 500]);
+  Inferno.leave(f.player);
+  f.turns(3);
+  assert.deepEqual(f.heard(), [502]);
+});
+
+for (const mode of OWN_MODES) {
+  test(`Hallowed Sepulchre, ${mode}: the player's song on the floors, after a floor's jingle and back in the lobby`, (t) => {
+    const f = listener(t, mode, SEPULCHRE);
+    const run = Sepulchre.start(f.player);
+    f.turns(15);
+    assertOwn(f);
+    run.completeFloor();
+    f.turns(15);
+    assertOwn(f, 1);
+    run.leave(false);
+    f.turns(10);
+    assert.equal(Sepulchre.runOf(f.player), null);
+    assertOwn(f);
+  });
+}
+test("Hallowed Sepulchre, Area: its song on the floors and the lobby's on the way out", (t) => {
+  const f = listener(t, "Area", SEPULCHRE);
+  const run = Sepulchre.start(f.player);
+  f.turns(15);
+  assert.equal(f.heard().at(-1), 674);
+  run.leave(false);
+  f.turns(10);
+  assert.deepEqual(f.heard(), [147, 669]);
+});
+
+/** Into a private chamber of the player's own. */
+async function nex(t, mode) {
+  const f = listener(t, mode, SAFE_ROOM);
+  f.player.getInventory().add(new h.core.Item(COINS, 200000), false);
+  f.player.setAttribute(SKIP_WARNING_ATTRIBUTE, true);
+  Nex.passPrivate({ player: f.player });
+  await h.choose(f, h.shown(f).text.split("|")[0]);
+  f.turns(4);
+  f.instance = Nex.instanceOf(f.player);
+  assert.ok(f.instance);
+  return f;
+}
+const until = (f, done) => { for (let i = 0; i < 80 && !done(); i++) f.turns(1); assert.ok(done()); };
+for (const mode of OWN_MODES) {
+  test(`Nex, ${mode}: the player's song before, during and after her fight, and back in the prison`, async (t) => {
+    const f = await nex(t, mode);
+    assertOwn(f);
+    until(f, () => f.instance.fight);
+    f.turns(3);
+    f.instance.fight.startPhase(BLOOD);
+    f.turns(3);
+    assertOwn(f);
+    f.instance.fight.dying();
+    until(f, () => !f.instance.fight);
+    f.turns(3);
+    // The Combat Achievements the kill finishes play their own jingles.
+    const heard = f.heard();
+    assert.deepEqual([...new Set(heard)].filter((id) => id !== OWN && id !== `jingle ${TASK_JINGLE}`), []);
+    Nex.leave(f.player);
+    f.turns(3);
+    assert.equal(f.player.getSession().getCurrentMusicTrack(), OWN);
+    assert.deepEqual(f.heard().filter((id) => typeof id === "number" && id !== OWN), []);
+  });
+}
+test("Nex, Area: silence until she comes, 710, 711 from the blood phase, silence once she is dead, 709 outside (rsprox 227/910541 t60-t338)", async (t) => {
+  const f = await nex(t, "Area");
+  until(f, () => f.instance.fight);
+  f.turns(1);
+  assert.deepEqual(f.heard(), [147, 710]);
+  f.instance.fight.startPhase(BLOOD);
+  f.turns(1);
+  assert.deepEqual(f.heard(), [711]);
+  f.instance.fight.dying();
+  until(f, () => !f.instance.fight);
+  f.turns(3);
+  // A task the kill finishes can put its jingle, over 711, before the silence.
+  assert.equal(f.heard().filter((id) => typeof id === "number").at(-1), 147);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), 147);
+  Nex.leave(f.player);
+  f.turns(1);
+  assert.equal(f.heard()[0], 709);
+});
+test("Nex, Area: out again before she comes, the prison's song", async (t) => {
+  const f = await nex(t, "Area");
+  assert.deepEqual(f.heard(), [147]);
+  Nex.leave(f.player);
+  f.turns(3);
+  assert.deepEqual(f.heard(), [709]);
+});
+test("Nex's public chamber, Area: silent until she comes, then 710, and the prison's song outside", (t) => {
+  const f = listener(t, "Area", SAFE_ROOM);
+  f.player.moveTo(new h.core.Location(2912, 5203, 0));
+  f.turns(3);
+  assert.deepEqual(f.heard(), [147]);
+  until(f, () => NexChamber.state.fight);
+  f.turns(1);
+  assert.deepEqual(f.heard(), [710]);
+  f.player.moveTo(new h.core.Location(...SAFE_ROOM));
+  f.turns(3);
+  assert.deepEqual(f.heard(), [709]);
+});

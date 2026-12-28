@@ -41,7 +41,7 @@
   },
   "_outside": "rsprox: out of a challenge (completed, failed or by the cave exit) the player stands on 2544,5111 facing east, before TzHaar-Ket-Rak.",
   "outside": [2544, 5111],
-  "_music": "rsprox.net 3886 and 3891, 15 entries, all alike, both players in Shuffle mode (musicplay 1): silence at the pick (137), the Inferno's track 17 ticks after it (154), Mor Ul Rek's as the player is back outside (159). Fades in client cycles.",
+  "_music": "rsprox.net 3886 and 3891, 15 entries, all alike, both players in Area mode (musicplay 1, as it is numbered up to revision 235): silence at the pick (137), the Inferno's track 17 ticks after it (154), Mor Ul Rek's as the player is back outside (159). Fades in client cycles.",
   "music": {
     "silenceFades": { "fadeOutDelay": 0, "fadeOutSpeed": 50, "fadeInDelay": 0, "fadeInSpeed": 0 },
     "arenaTicks": 17,

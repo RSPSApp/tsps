@@ -463,6 +463,21 @@ test("using the sacred oil again, or answering its menu again, makes the pyre lo
   assert.equal(amount(f, I.PYRE_LOGS), left, "the use itself ends the one running");
 });
 
+test("a last pyre log waits out the 4 ticks too, of the same wood or another", async (t) => {
+  for (const second of [I.LOGS, I.OAK_LOGS]) {
+    const f = actor(t, 85, [I.SACRED_OIL_4_, I.SACRED_OIL_4_, I.LOGS, second]);
+    const made = [];
+    for (let i = 0; i < 6; i++) {
+      if (i < 2) await f.connection.dispatch([{ type: "inventory_use_on", slot: i, itemId: I.SACRED_OIL_4_,
+        target: { kind: "inventory", slot: 2 + i, itemId: i ? second : I.LOGS } }]);
+      h.tick(f);
+      if (i === 0) f.player.getCreationMenu()?.execute(I.PYRE_LOGS, 1);
+      made.push(amount(f, I.PYRE_LOGS) + amount(f, I.OAK_PYRE_LOGS));
+    }
+    assert.deepEqual(made, [1, 1, 1, 1, 2, 2], `then ${second}`);
+  }
+});
+
 test("serum 207 is made one at a time, also when the ashes are used again", async (t) => {
   const f = actor(t, 10, [...Array(12).fill(I.TARROMIN_POTION_UNF_), ...Array(12).fill(I.ASHES)]);
   const made = [];

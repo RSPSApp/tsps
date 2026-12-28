@@ -504,6 +504,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
     [I.REDWOOD_LOGS, I.REDWOOD_PYRE_LOGS, 4], [I.ROSEWOOD_LOGS, I.ROSEWOOD_PYRE_LOGS, 4],
   ]) {
     const xpAt = h.xp.length;
+    h.core.World.processCycle += 4; // the next pyre logs wait out the last ones' 4 ticks
     preparePyreLogs(logs, false);
     assert.equal(inventory.getAmount(logs), 0, `log ${logs} is used`);
     assert.equal(inventory.getAmount(product), 1, `pyre logs ${product} are made`);

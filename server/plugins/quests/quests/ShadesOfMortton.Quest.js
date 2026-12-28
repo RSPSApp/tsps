@@ -835,7 +835,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     const most = makeablePyreLogs(player, logId, recipe);
     if (most <= 1) {
-      makePyreLogs(player, oilSlot, logSlot, recipe);
+      makeAllPyreLogs(player, logId, recipe, 1, oilSlot, logSlot);
       return;
     }
     player.getPacketSender().sendCreationMenu(new api.core.CreationMenu("How many would you like to make?", [recipe.product], {
@@ -859,7 +859,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   /**
    * The menu's amount, one every 4 ticks (Wiki, Sacred oil; the menu is from 31 July 2024). The clicked vial and logs go
    * first. No recording shows the menu, so the first coming with its answer is ours, as a single one comes with the click;
-   * it waits only when the last log was made less than 4 ticks ago.
+   * either waits only when the last log was made less than 4 ticks ago.
    */
   function makeAllPyreLogs(player, logId, recipe, amount, firstOil, firstLog) {
     const inventory = player.getInventory();

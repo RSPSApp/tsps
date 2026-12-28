@@ -2591,7 +2591,7 @@ const HOUSE_NPC_ALIASES = {
   venenatispet_legacy: "poh_venenatis_pet_legacy",
   callistopet_legacy: "poh_callisto_pet_legacy",
   core_pet: "poh_corepet",
-  corppet: "poh_corppet",
+  corp_pet: "poh_corppet",
   venenatispet: "poh_venenatis_pet",
   callistopet: "poh_callisto_pet",
   scorpiapet: "poh_scorpia_pet",

@@ -88,11 +88,12 @@ test('every unique menagerie pet definition names a non-follower house NPC', () 
   PM.emitCustomEvent('pets:definitions', request);
   const missing = [];
   for (const [, itemId] of core.CacheDefinitions.getEnumValues(985)) {
-    const pet = request.pets.find(row => row.itemId === itemId || row.familyItemId === itemId);
-    if (!pet) continue;
-    const npcId = pet.houseNpcId ?? pet.petId;
-    const def = core.CacheDefinitions.getNpc(npcId);
-    if (!def || def.isFollower) missing.push({itemId, npcId, follower: def?.isFollower, name: def?.name});
+    // Every form, not only the first: Metamorphosis puts the others in the house too.
+    for (const pet of request.pets.filter(row => row.itemId === itemId || row.familyItemId === itemId)) {
+      const npcId = pet.houseNpcId ?? pet.petId;
+      const def = core.CacheDefinitions.getNpc(npcId);
+      if (!def || def.isFollower) missing.push({itemId, npcId, follower: def?.isFollower, name: def?.name});
+    }
   }
   assert.deepEqual(missing, []);
 });
@@ -120,6 +121,7 @@ async function pick(f, npc, option) {
 for (const [objName, changes, house] of [
   ['venenatis_pet', 0, 'poh_venenatis_pet'], ['venenatis_pet', 1, 'poh_venenatis_pet_legacy'],
   ['jad_pet', 0, 'poh_jadpet'], ['molepet', 0, 'poh_mole_pet'],
+  ['corepet', 0, 'poh_corepet'], ['corepet', 1, 'poh_corppet'],
 ]) {
   test(`${objName} after ${changes} Metamorphosis roams as ${house} and Pick-up gives it back`, async t => {
     const f = await storeOnHouse(t, objName), inventory = f.p.getInventory();

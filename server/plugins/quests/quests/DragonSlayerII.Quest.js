@@ -1,6 +1,7 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
 const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
 const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
+const { hammerIds, holdsHammer } = require("../../items/Hammers");
 const Saws = require("../../items/Saws");
 const ClimbLinks = require("../../objects/ClimbLinks");
 const StoryVarbits = require("../dragonslayerii/StoryVarbits.DragonSlayerII");
@@ -1113,7 +1114,7 @@ module.exports = function registerDragonSlayerII(api) {
       return true;
     }
     if (p.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) < 50) return p.sendMessage("You need at least 50 Construction to build the rowboat.");
-    if (!has(p, I.HAMMER) || !Saws.holdsSaw(api.core, p)) return p.sendMessage("You need a hammer and a saw to build the rowboat.");
+    if (!holdsHammer(api.core, p) || !Saws.holdsSaw(api.core, p)) return p.sendMessage("You need a hammer and a saw to build the rowboat.");
     if (!has(p, I.OAK_PLANK, 8) || !has(p, I.SWAMP_PASTE, 10)) return p.sendMessage("You need 8 oak planks and 10 swamp paste to build the rowboat.");
     const nails = [I.BRONZE_NAILS, I.IRON_NAILS, I.STEEL_NAILS, I.BLACK_NAILS, I.MITHRIL_NAILS, I.ADAMANTITE_NAILS, I.RUNE_NAILS];
     if (nails.reduce((total, id) => total + p.getInventory().getAmount(id), 0) < 12) return p.sendMessage("You need at least 12 nails of any kind.");
@@ -2109,12 +2110,13 @@ module.exports = function registerDragonSlayerII(api) {
     const damage = area?.assaultDamage?.get(`${location.x},${location.y},${location.z}`);
     const definitionId = damage?.id === objectId || damage?.object?.getId?.() === objectId;
     if (!damage || !definitionId) return false;
-    if (itemId != null && itemId !== damage.item) return false;
-    if (!has(p, damage.item)) {
+    const hammer = damage.item === I.HAMMER;
+    if (itemId != null && itemId !== damage.item && !(hammer && hammerIds(api.core).includes(itemId))) return false;
+    if (!(hammer ? holdsHammer(api.core, p) : has(p, damage.item))) {
       p.sendMessage(`Take the correct supply to ${damage.verb}.`);
       return true;
     }
-    if (damage.item !== I.HAMMER) remove(p, damage.item);
+    if (!hammer) remove(p, damage.item);
     removeAssaultObject(area, damage.object);
     area.assaultDamage.delete(`${location.x},${location.y},${location.z}`);
     area.assaultIntegrity = Math.min(100, area.assaultIntegrity + 4);
@@ -2969,7 +2971,7 @@ module.exports = function registerDragonSlayerII(api) {
       if (!has(p, I.ANCIENT_KEY)) return p.sendMessage("You need the ancient key to reforge the dragon key.");
       if (!KEY_PARTS.every((id) => has(p, id))) return p.sendMessage("You need all four dragon key pieces.");
       if ((Number(p.getAttribute(ATTR_FORGE_HEADS)) || 0) !== 7) return p.sendMessage("The dragon forge is still cold. Cast Fire Wave or Fire Surge on all three dragon heads in the Ancient Cavern first.");
-      if (!has(p, I.HAMMER)) return p.sendMessage("You need a hammer to reforge the dragon key.");
+      if (!holdsHammer(api.core, p)) return p.sendMessage("You need a hammer to reforge the dragon key.");
       KEY_PARTS.forEach((id) => remove(p, id)); remove(p, I.ANCIENT_KEY); give(p, I.DRAGON_KEY);
       advance(p, S.LITHKREN); return true;
     }
@@ -3051,7 +3053,7 @@ module.exports = function registerDragonSlayerII(api) {
       p.sendMessage("You combine the six old notes into a record of Zorgoth's Ungael experiments.");
       return true;
     }
-    if (stage(p) >= S.DREAM && stage(p) < S.KEYS && [usedItemId, usedWithItemId].includes(I.ASTRAL_RUNE) && [usedItemId, usedWithItemId].includes(I.HAMMER)) {
+    if (stage(p) >= S.DREAM && stage(p) < S.KEYS && [usedItemId, usedWithItemId].includes(I.ASTRAL_RUNE) && [usedItemId, usedWithItemId].some((id) => hammerIds(api.core).includes(id))) {
       remove(p, I.ASTRAL_RUNE); give(p, I.ASTRAL_RUNE_SHARDS); p.sendMessage("You crush the astral rune into shards."); return true;
     }
     if (stage(p) >= S.DREAM && stage(p) < S.KEYS && [usedItemId, usedWithItemId].includes(I.ASTRAL_RUNE_SHARDS) && [usedItemId, usedWithItemId].includes(I.PESTLE_AND_MORTAR)) {

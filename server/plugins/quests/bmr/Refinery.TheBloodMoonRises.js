@@ -479,6 +479,10 @@ module.exports = function registerRefinery(api, getQuestStage) {
     }
     if (["fight", "cleared", "freed"].includes(progress(player).phase) && position.getX() >= 8192) enterRoom(player);
   }
+  /** "persistence:snapshot": a server stop in the room saves the player at the tunnel, as a logout does. */
+  function savedAtTunnel({ player, save }) {
+    if (sessions.has(player)) save.setPosition(new Location(TUNNEL_FRONT.x, TUNNEL_FRONT.y, TUNNEL_FRONT.z));
+  }
   function stageChanged(event) {
     if (event?.key !== "the_blood_moon_rises" || event.stage !== SLEPE_QUEST_STAGE || !event.player) return;
     sync(event.player);
@@ -488,6 +492,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
   api.registerArea(new TombArea());
   api.onCustomEvent(START_EVENT, start);
   api.onCustomEvent("quest:stage-changed", stageChanged);
+  api.onCustomEvent("persistence:snapshot", savedAtTunnel);
   api.onCustomEvent("npc-dialogue:action", action);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Ivan Strom", { "Talk-to": talkIvan });

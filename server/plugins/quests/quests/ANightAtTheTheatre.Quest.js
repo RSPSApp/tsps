@@ -174,6 +174,7 @@ module.exports = function registerANightAtTheTheatre(api) {
       if (s < 48) return ["Chop the defeated hespori and bring its bark to the Mysterious Stranger."];
       if (s < 56) return ["Finish viewing Ranis' final memories with the Mysterious Stranger."];
       if (s < 78) return ["Complete the Theatre of Blood with the Mysterious Stranger.", "Enter the Theatre at Ver Sinhaza. Leaving the raid resets its challenges."];
+      if (s < 80 && value(player, FINAL_MEMORY_ATTRIBUTE)) return ["I have seen the memory from Verzik's lair.", "Speak to the Mysterious Stranger about what happened to her."];
       if (s < 80) return ["Return to the Mysterious Stranger to view Verzik's memory."];
       return ["I have completed A Night at the Theatre.", "The Mysterious Stranger can replace my unused antique lamps."];
     },

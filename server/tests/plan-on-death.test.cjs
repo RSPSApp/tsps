@@ -48,6 +48,17 @@ test("a plan-wide onDeath is the default; a row's own wins", () => {
   assert.equal(Plans.deathActions("Bot2"), null, "a bot that stopped is no longer in the run");
 });
 
+test("onDeath false is nothing at all, also where the script's default plan says something", () => {
+  const { onDeath } = JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8"));
+  assert.ok(onDeath.length, "the default plan has something to do after a death");
+  const own = { id: "crew", name: "Crew", rows: [{ script: "pvp_fighter", count: 1 }] };
+  const saved = Plans.normalize({ ...own, onDeath: false });
+  assert.equal(saved.onDeath, false);
+  assert.equal(Plans.normalize(saved).onDeath, false, "and it stays so once saved");
+  start({ onDeath: ["return"], rows: [{ script: "fighter", count: 1, onDeath: false }] });
+  assert.equal(Plans.deathActions("crew 1"), null);
+});
+
 test("without onDeath a death changes nothing: no actions, no setup, the bot stays", () => {
   start({ rows: [{ script: "fighter", count: 1, setup: KIT }] });
   assert.equal(Plans.deathActions("Bot1"), null);

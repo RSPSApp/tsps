@@ -215,7 +215,8 @@ mostly sends no song until the next area change, so a muted recording doesn't sh
 
 After a plugin's own silence and a jingle, a song that comes while the jingle plays starts without fades.
 Once the jingle has ended the area track is playing again, and the next song has the usual fades (0/60/60/0,
-27 of 27; rsprox 240/911378 ticks 5534, 5547 and 5580). `Music.jingleTicks` has the lengths, from
+27 of 27; rsprox 240/911378 ticks 5534, 5547 and 5580). A later jingle, such as a level's, then plays over
+that track, so the song after it fades in too. `Music.jingleTicks` has the lengths, from
 `data/definitions/jingle-lengths.json` (the length field of recorded jingle packets), or else the caller's.
 Without either, the next song starts without fades. The client no longer reads the packet's length field.
 

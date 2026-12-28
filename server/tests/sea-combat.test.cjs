@@ -1405,3 +1405,39 @@ test("looted runes go to the rune pouch first, under the Rune-picking setting (W
     leave(player);
   }
 });
+
+test("a bull shark swims to someone ashore near it, waits at the shore and never attacks (rsprox 243/975110 ticks 137-159)", () => {
+  const { RegionManager } = PluginManager.getCoreApi();
+  RegionManager.init();
+  RegionManager.loadMapFiles(3030, 3005);
+  const player = captain();
+  player.moveTo(new Location(3038, 3000, 0));
+  const shark = seaNpc(15194, new Location(3030, 3005, 0));
+  const pygmy = seaNpc(15206, new Location(3030, 3008, 0));
+  player.localNpcs = [shark, pygmy];
+  const getPlayers = World.getPlayers;
+  World.getPlayers = () => [player];
+  const at = () => [shark.getLocation().getX(), shark.getLocation().getY()];
+  const swim = (ticks) => { for (let i = 0; i < ticks; i++) { Creatures.tick(); shark.getMovementQueue().beginCycle(); shark.getMovementQueue().process(); } };
+  try {
+    swim(3);
+    assert.deepEqual(at(), [3030, 3005], "six tiles off, it leaves them be");
+    player.moveTo(new Location(3037, 3000, 0));
+    swim(1);
+    assert.equal(shark.isScriptedMovement(), true);
+    swim(12);
+    const stopped = at();
+    assert.ok(stopped[0] >= 3032 && stopped[1] <= 3005, `nearer: ${stopped}`);
+    for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) assert.ok(BoatManager.isSailable(stopped[0] + x, stopped[1] + y, 0), "still at sea");
+    swim(5);
+    assert.deepEqual(at(), stopped, "it waits");
+    assert.ok(!shark.getCombat().getTarget() && !Creatures.fightOf(shark), "no attack");
+    assert.equal(pygmy.isScriptedMovement(), false, "only a bull shark follows");
+    player.moveTo(new Location(3060, 2980, 0));
+    swim(1);
+    assert.equal(shark.isScriptedMovement(), false, "left alone, its walk is its own again");
+  } finally {
+    World.getPlayers = getPlayers;
+    for (const npc of [shark, pygmy]) World.getNpcs().remove(npc);
+  }
+});

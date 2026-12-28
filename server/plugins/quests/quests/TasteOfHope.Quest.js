@@ -394,6 +394,18 @@ module.exports = function registerTasteOfHopeQuest(api) {
     return true;
   }
 
+  /** Safalaan fills the empty vial where it is in the pack (rsprox 243/975926 tick 4460). */
+  function fillVial(player) {
+    const inventory = player.getInventory();
+    const vial = inventory.getItems().find((item) => item?.getId() === VIAL_ITEM_ID);
+    if (held(player, VIAL_OF_BLOOD_ITEM_ID)) {
+      if (vial) inventory.deleteNumber(VIAL_ITEM_ID, 1);
+    } else if (vial) {
+      vial.setId(VIAL_OF_BLOOD_ITEM_ID);
+      inventory.refreshItems();
+    } else give(player, VIAL_OF_BLOOD_ITEM_ID, 1);
+  }
+
   function forceGive(player, itemId, amount = 1) {
     const inventory = player.getInventory();
     if (typeof inventory.forceAdd === "function" && inventory.isFull()) {
@@ -1166,8 +1178,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
         advance(player, STAGE_SPIED);
         return;
       case "lZWjHD": // receive: Vial of blood
-        if (held(player, VIAL_ITEM_ID)) player.getInventory().deleteNumber(VIAL_ITEM_ID, 1);
-        if (!held(player, VIAL_OF_BLOOD_ITEM_ID)) give(player, VIAL_OF_BLOOD_ITEM_ID, 1);
+        fillVial(player);
         setBit(player, BIT_BLOOD_VIAL);
         return;
       case "u67nbM": // message: You give Harpert 1,000 coins
@@ -1852,7 +1863,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const chain = new DialogueChainBuilder();
     if (unlock) {
       player.getPacketSender().sendSound(2419, 1, 40);
-      chain.add(new StatementDialogue(0, "You pour the potion into the slot and hear a click as the door unlocks."));
+      chain.add(new StatementDialogue(0, "You pour the potion into the slot and hear a click as the door<br>unlocks."));
     } else {
       chain.add(new StatementDialogue(0, "You pour the potion into the slot but nothing happens."),
         new PlayerDialogue(1, "Hmmm. That doesn't seem right."));

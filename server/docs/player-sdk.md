@@ -185,6 +185,7 @@ only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through wha
 the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
 answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
 Swamp Caves without a light source (an abyssal lantern counts only worn): those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
+A ride or a portal that asks where to go (the Soul Wars exit, a rug merchant) is answered with the place its transport row names; talks and ladders that warn are left to the script.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added

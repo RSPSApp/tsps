@@ -52,13 +52,15 @@ const BLAST = {
   splat: 17,
   spread: 3, // the other two blasts of a volley land within three tiles of the aranei it aims at
 };
-const ANIM = { portalOpen: 14174, portalClose: 14175, araneiDie: 14105 };
-// synth_sound, delay 2: a portal opens (23551, 23561, 23571) and closes one tick after the killing hit (hit 23552, sound 23553);
+const ANIM = { portalOpen: 14174, araneiDie: 14105 };
+// synth_sound, delay 2: a portal opens (23551, 23561, 23571). Its closing animation and sound (14175 and 11653, the tick after
+// the killing hit: 23552 -> 23553) are the NPC's own death (npc-combat-sounds.json), so nothing here plays them.
 // sound_area range 10 on an aranei's tile as it starts to die (23693, 23694, 23700, 23703, 23709, 23713, 23718).
-const SOUND = { portalOpen: 11654, portalClose: 11653, delay: 2, araneiDie: 11631, araneiDieRange: 10 };
+const SOUND = { portalOpen: 11654, delay: 2, araneiDie: 11631, araneiDieRange: 10 };
 // Lowerniel's two spotanim slots (23536 on): the barrier loop in slot 8 every tick, the summon in slot 7 every 4 ticks.
 const SUMMON = { spot: 3953, slot: 7, delay: 20, every: 4 };
 const BARRIER = { spot: 3952, slot: 8 };
+const SONG = 872; // from the start of the defence (23536) until the player is back in the hall (23759)
 const DIE_REMOVE = 2; // an aranei is removed two ticks after it starts to die (23693 -> 23695)
 const BAR = { overlay: (161 << 16) | 8, id: 968, title: 6, timer: 13, script: 9674 };
 // Wiki: taking part "up until the defender integrity reaches ~60%" is enough. Ours: three portals closed is taking part.
@@ -96,7 +98,7 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
   const LENT = [I.SILVTHRILL_BALLISTA, I.SILVTHRILL_JAVELIN];
 
   /**
-   * The ballista and 2,000 javelins go on in place of the weapon, shield and ammunition (23530-23532). The player's own
+   * The ballista (23532) and 2,000 javelins (23536) go on in place of the weapon, shield and ammunition. The player's own
    * three are kept in the persisted state, metadata (charges, attributes) and all, until `disarm` gives them back:
    * a logout, a crash's next login, a death or the end. Only the first arm records them; a restart keeps that record.
    */
@@ -162,12 +164,16 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     return true;
   }
 
-  /** Saved mid-defence and never logged out (a crash): the lent gear goes and the player's own comes back at login. */
+  /** Saved on the bridge and never logged out (a server stop, a crash), mid-defence or with Sarei's fall-back talk open: the lent gear goes, the player's own comes back and they are in the hall, as after a logout. */
   function recoverLogin({ player }) {
     const current = player && state(player);
-    if (!current || sessions.has(player) || (current.phase !== 'bridge' && !current.worn)) return;
-    disarm(player, current);
-    player.setAttribute(attribute, current);
+    const onBridge = current?.phase === 'bridge' || current?.phase === 'fall-back';
+    if (!current || sessions.has(player) || (!onBridge && !current.worn)) return;
+    // The fall-back talk opens with the gear already handed back.
+    if (current.phase === 'bridge' || current.worn) { disarm(player, current); player.setAttribute(attribute, current); }
+    const at = player.getLocation();
+    if (onBridge && at.getZ() === 0 && at.getX() >= ZONE.minX && at.getX() <= ZONE.maxX &&
+      at.getY() >= ZONE.minY && at.getY() <= ZONE.maxY) player.moveTo(new Location(3168, 7855, 1));
   }
 
   function refreshGear(player) {
@@ -184,6 +190,7 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
       this.start = World.getProcessCycle(); this.next = 0; this.blasts = [];
     }
     isMulti() { return true; }
+    getMusicTrack() { return SONG; }
     canAttack(attacker, target) {
       return attacker === this.player && portals.has(target) ? null : false;
     }
@@ -263,7 +270,7 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     npc.getMovementQueue().setBlockMovement(true); area.enter(npc); area.cast.add(npc);
     npc.performAnimation?.(new Animation(ANIM.portalOpen));
     npc.setPositionToFace?.(area.tile(2975, 7679));
-    portals.set(npc, { fireAt: t + firstShot, closeSoundAt: null });
+    portals.set(npc, { fireAt: t + firstShot });
     return true;
   }
 
@@ -323,10 +330,8 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     // One opening sound per tick, however many portals open (rsprox 239/4288 tick 23571).
     // The first portal is already open when the bar comes up, so it makes no opening sound.
     if (opened && t > 0) sender(player)?.sendSound?.(SOUND.portalOpen, 1, SOUND.delay);
-    const cycle = area.start + t;
     for (const npc of area.cast) {
       const portal = portals.get(npc);
-      if (portal?.closeSoundAt === cycle) sender(player)?.sendSound?.(SOUND.portalClose, 1, SOUND.delay);
       if (!portal || npc.getHitpoints() <= 0 || t < portal.fireAt) continue;
       fire(area, player, npc, t);
       portal.fireAt = t + (t >= LATE_FROM ? FIRE_EVERY_LATE : FIRE_EVERY);
@@ -399,8 +404,6 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     const player = hit.getAttacker();
     const damage = sessions.get(player)?.cast.has(npc) && attackWeaponId(hit, player) === I.SILVTHRILL_BALLISTA && hit.getCombatType() === CombatType.RANGED ? PORTAL_HP : 0;
     hit.setTotalDamage(damage);
-    // The closing sound comes one tick after the killing hit, with the NPC's own 14175 (23552 -> 23553).
-    if (damage > 0) portals.get(npc).closeSoundAt = World.getProcessCycle() + 1;
   }
   function rollHit(event) {
     if (portals.has(event.target) && sessions.get(event.attacker)?.cast.has(event.target) && equipped(event.attacker)) event.forceAccurate = true;
@@ -409,7 +412,6 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     if (!portals.has(npc)) return;
     const owner = npc.getOwner(), area = owner && sessions.get(owner);
     portals.delete(npc); area?.cast.delete(npc);
-    npc.performAnimation?.(new Animation(ANIM.portalClose));
     if (area && killer === owner) { const current = state(owner); current.shots = (current.shots ?? 0) + 1; owner.setAttribute(attribute, current); }
   }
   function doors(event) {

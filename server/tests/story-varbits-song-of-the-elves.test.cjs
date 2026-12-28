@@ -59,6 +59,26 @@ async function finish(f) {
   for (let i = 0; i < 80 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
 }
 
+test("Edmond's first talk raises 9016 to 6, 8 and 10 as those lines show (rsprox 236/911323 ticks 1196-1228)", async (t) => {
+  const f = actor(t, { stage: 20, at: [2566, 3334, 0] });
+  play(f, "making-a-knightly-disguise-talking-to-edmond-after-completing-the-disguise", h.core.NpcIdentifiers.EDMOND);
+  assert.deepEqual(await until(f, "Well... She's right. The plague is a lie.", [SOTE]), [4]);
+  assert.equal(varbit(f, SOTE), 6);
+  assert.deepEqual(await until(f, "All the mourners are actually Iorwerth elves", [SOTE]), [6]);
+  assert.equal(varbit(f, SOTE), 8);
+  assert.deepEqual(await until(f, "My wife should be able to help you", [SOTE], ["How do I get this disguise?"]), [8]);
+  assert.equal(varbit(f, SOTE), 10);
+});
+
+test("Elena asks for the acid at 22 as that line shows, also with the liquid already taken (tick 1407)", async (t) => {
+  for (const [items, asked] of [[[], 22], [[23794], 24]]) {
+    const f = actor(t, { stage: 30, at: [2572, 9714, 0], items, attributes: { "song-of-the-elves:elena-escape-progress": 20 } });
+    await h.talk(f, h.spawn(f, h.core.NpcIdentifiers.ELENA_2, [2573, 9714, 0]));
+    assert.deepEqual(await until(f, "Thankfully it's pretty much essential", [SOTE]), [20]);
+    assert.equal(varbit(f, SOTE), asked);
+  }
+});
+
 test("Lady Hefin's clue, the hermit and her leaving raise 9024 as those lines show, and a relog keeps it", async (t) => {
   const f = actor(t, { stage: 150, at: [2353, 3172, 0] });
   play(f, "reporting-back-after-the-revelations-talking-to-baxtorian-after-the-meeting", h.core.NpcIdentifiers.BAXTORIAN);

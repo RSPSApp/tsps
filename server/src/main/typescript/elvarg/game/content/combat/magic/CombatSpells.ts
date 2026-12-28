@@ -1014,7 +1014,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 88, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(89);
+            return Graphic.atHeight(89, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 25;
@@ -1082,7 +1082,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 328, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(329);
+            return Graphic.atHeight(329, GraphicHeight.SPELL_IMPACT); // rsprox 1836, the one recording of it.
         },
         maximumHit() {
             return 10; // Magic / 10 and the Slayer's staff (e) are added by plugins/items/SlayersStaff.plugin.js.
@@ -1179,7 +1179,7 @@ export class CombatSpells {
             return undefined;
         },
         endGraphic: () => {
-            return new Graphic(76);
+            return Graphic.atHeight(76, 128); // Every recorded send (rsprox 1768, 911689, 912107).
         },
         maximumHit: () => {
             return 20;
@@ -1214,7 +1214,7 @@ export class CombatSpells {
             return null;
         },
         endGraphic: (): Graphic => {
-            return new Graphic(77);
+            return Graphic.atHeight(77, 96); // Every recorded send (rsprox 3344, 4020, 923493).
         },
         maximumHit: (): number => {
             return 20;
@@ -1704,7 +1704,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 174, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(80, GraphicHeight.HIGH); // Live, a Stun that lands shows stunned; 107 is Weaken's impact.
+            return Graphic.atHeight(80, GraphicHeight.SPELL_IMPACT); // Live, a Stun that lands shows stunned; 107 is Weaken's impact.
         },
         startGraphic() {
             return new Graphic(173, GraphicHeight.SPELL_CAST);

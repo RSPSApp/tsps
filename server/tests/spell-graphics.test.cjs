@@ -105,15 +105,22 @@ test("Tele Block declares no damage, so a player's cast cannot default to 1", ()
   assert.deepEqual(DamageFormulas.getMagicHitBounds({}, CombatSpells.TELEBLOCK), { minimum: 0, maximum: 0 });
 });
 
-// 1,228 recordings: firebolt_impact at 124 in 133,255 of 133,258 sends on an NPC (e.g. rsprox 911572), the curses at 124 on a
-// player (1133, 1134), and entangle_impact at 100 in all 96 sends on an NPC (86, 92).
-test("the standard spells' impacts land at the recorded height 124, Entangle's at 100", () => {
+// The live recordings: firebolt_impact at 124 in 135,591 of 135,598 sends on an NPC (e.g. rsprox 911572), stunned at 124 in a
+// player's two casts on an NPC (2224) and all 1,071 sends on a player (801, 3299), ibanblast_impact at 124 on every NPC (900050,
+// 911525), and entangle_impact at 100 in all 496 sends on an NPC (86, 92).
+test("the standard spells' impacts land at the recorded height 124, five at their own", () => {
   const spells = ["STRIKE", "BOLT", "BLAST", "WAVE", "SURGE"].flatMap((tier) => ["WIND", "WATER", "EARTH", "FIRE"].map((e) => `${e}_${tier}`));
-  for (const name of [...spells, "CONFUSE", "WEAKEN", "CURSE", "VULNERABILITY", "ENFEEBLE", "BIND", "SNARE", "CRUMBLE_UNDEAD"]) {
+  for (const name of [...spells, "CONFUSE", "WEAKEN", "CURSE", "VULNERABILITY", "ENFEEBLE", "BIND", "SNARE", "CRUMBLE_UNDEAD",
+    "STUN", "IBAN_BLAST", "MAGIC_DART"]) {
     const graphic = CombatSpells[name].endGraphic();
     assert.deepEqual([graphic.getHeight(), graphic.getDelay()], [124, 0], name);
   }
-  assert.equal(CombatSpells.ENTANGLE.endGraphic().getHeight(), 100);
+  // The rest of the book. Saradomin Strike: 472 sends (rsprox 1768, 911689); Claws of Guthix: 286 (3344, 4020); Flames of
+  // Zamorak: 0 on every player and god mage (3344, 923493); Tele Block: 0 on a player (435, 437).
+  for (const [name, height] of Object.entries({ ENTANGLE: 100, SARADOMIN_STRIKE: 128, CLAWS_OF_GUTHIX: 96, FLAMES_OF_ZAMORAK: 0, TELEBLOCK: 0 })) {
+    const graphic = CombatSpells[name].endGraphic();
+    assert.deepEqual([graphic.getHeight(), graphic.getDelay()], [height, 0], name);
+  }
 });
 
 // rsprox revs 234-241: firewave_impact (157) lands at height 124 in 1,281 of 1,837 sends and failedspell_impact

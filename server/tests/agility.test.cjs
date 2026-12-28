@@ -3634,6 +3634,20 @@ test("Varrock's edge: a hop (741, sound 2461), the jump down and the landing wit
   assert.deepEqual(tileOf(player), [3236, 3417, 0]);
 });
 
+test("the ornate railings squeeze with synth 2490 (rsprox 362 ticks 5340, 6219)", () => {
+  for (const [objectId, at, landing] of [
+    [16552, [3424, 3476, 0], [3423, 3476, 0]],
+    [17000, [3425, 3484, 0], [3425, 3483, 0]],
+  ]) {
+    const player = createPlayer(at[0], at[1], at[2], 65);
+    const ticks = timeline(player, objectId, at);
+    const squeezeTick = ticks.findIndex((entry) => entry.animations.includes(746));
+    assert.ok(squeezeTick >= 0, `${at}: the squeeze plays`);
+    assert.deepEqual(ticks[squeezeTick].sounds, [2490], `${at}: synth 2490 with the squeeze`);
+    assert.deepEqual(tileOf(player), landing);
+  }
+});
+
 test("Draynor's first tightrope: a tile a tick from the tick after arriving, creaking every four, paid on the last tile (rsprox 1723)", () => {
   const player = createPlayer(3100, 3278, 3);
   player.setAttribute("agility.progress", { course: "draynor", index: 1 });

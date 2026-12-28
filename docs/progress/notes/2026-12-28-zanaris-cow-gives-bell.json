@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-28, fix/zanaris-cow-gives-bell: The dairy cow in Zanaris treated Steal-cowbell like any other cow, with a chance to be kicked, and Talk-to did nothing. Talk-to now gives its line. Steal-cowbell opens its conversation, and the bell comes when the last page is clicked away: nothing is rolled and there is no Thieving XP. Recorded: rsprox 232/424 ticks 12021 and 12122 to 12141. Verified by the dairy cow, cowbell, bottomless milk bucket and league deed test files: 369 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/DairyCow.plugin.js",
+    "docs/f2p-lumbridge-vampyre.md",
+    "server/tests/dairy-cow.test.cjs"
+  ]
+}

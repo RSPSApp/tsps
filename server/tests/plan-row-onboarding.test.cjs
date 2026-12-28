@@ -21,7 +21,7 @@ Spawn.spawnBot = (core, username, at, options) => {
   return {
     getUsername: () => username, isRegistered: () => true,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => ({ getCopiedItems: () => [] }), getEquipment: () => ({ getCopiedItems: () => [] }),
+    getInventory: () => ({ getCopiedItems: () => [], getItems: () => [] }), getEquipment: () => ({ getCopiedItems: () => [], getItems: () => [] }), getBanks: () => [],
   };
 };
 Queries.worldServer = () => ({ tileBlocked: () => false, water: () => false });
@@ -62,7 +62,7 @@ function login({ onboarded, names = null, persistent = false }) {
   const logins = [];
   Host.host.entries.clear();
   Host.host.api = {
-    core: { World: { getPlayerByName: () => null } }, getPluginConfig: () => undefined,
+    core: { World: { getPlayerByName: () => null }, Player: {} }, getPluginConfig: () => undefined,
     emitPlayerLogin: (event) => logins.push(event),
     emitCustomEvent: (name) => events.push(name),
   };

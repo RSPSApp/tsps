@@ -273,7 +273,9 @@ test("Mi-Gor's bodyguard breaks through the wall and walks out of it to fight (3
   assert.deepEqual(sounds(f).filter((id) => [3455, 3460].includes(id)), [3455, 3455, 3455, 3460, 3455, 3455, 3455, 3460]);
   assert.equal(f.messages.filter((m) => m.text === "The Barrelchest strikes you with such force that you cannot keep praying.").length, 1);
 
-  h.PM.emitNpcDeath({ npc: boss, npcId: 600, killer: f.player, player: f.player, location: boss.getLocation() });
+  // As NPCDeathTask has it: the tile is a plain { x, y, z }.
+  const at = boss.getLocation();
+  h.PM.emitNpcDeath({ npc: boss, npcId: 600, killer: f.player, player: f.player, location: { x: at.getX(), y: at.getY(), z: at.getZ() } });
   assert.equal(f.messages.at(-2).text, "<col=ef1020>Untradeable drop: Barrelchest anchor</col>");
   assert.match(h.shown(f).text, /^The Barrelchest has dropped its anchor!/);
   assert.deepEqual([h.stage(f), varp(f), varbit(f, "wall")], [19, 120, 2]);

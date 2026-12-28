@@ -16,8 +16,13 @@
  * Until tick 21 the cast is interrupted by most actions (Wiki): walking, combat, or a click on a loc, an NPC,
  * another player or an item ends it, and no cooldown starts. osrs-docs, Queues, has it as a weak script, which a
  * click on a tile, an entity or an item removes; on rsprox.com 7feea696aa1a4ec4b9cf37adbb3c06f2 (rev 241) a click
- * on a tree at t480, which also starts the walk to it, resets the animation and the graphic on its own tick. Not
- * done: a spell on an item or on oneself, an emote, a window opened or closed and an item dragged go on beside it.
+ * on a tree at t480, which also starts the walk to it, resets the animation and the graphic on its own tick. Queues
+ * also lists an item dragged or taken off, and a window opened or closed. The window is recorded: rsprox 240/911370
+ * opens the animation picker at t7348, two ticks into a cast, which plays no more of its steps; nothing is reset. A
+ * quest's journal or overview ends it the same way, although it is a floater: 240/911348 opens the overview at t1756 and
+ * the journal at t1820 and t1835, and the steps due at t1759, t1821 and t1836 never play. The world map, a floater too,
+ * doesn't (241/911458 t4080-t4087). No recording found has another floater (a skill guide, the collection log) open
+ * during a cast, so the cast goes on beside those. Not done, no source: a spell on oneself and an emote.
  *
  * The cast never starts from a moving player in the first place, nor from one at work at a loc or an NPC. The latter
  * is Leagues V only: rsprox.net 1718 t6948 and 75 t3210 (rev 227) refuse the click of a player who is fishing, and in
@@ -37,6 +42,9 @@
  */
 
 const BUSY_VARBIT = 12393;
+const INVENTORY_GROUP = 149;
+/** questjournal and questjournal_overview. */
+const JOURNAL_GROUPS = new Set([119, 782]);
 const SOUND_RANGE = 4;
 const LOCK_TICK = 21;
 const LAND_TICK = 24;
@@ -166,6 +174,31 @@ function endCast({ player }) {
   running.get(player)?.interrupt();
 }
 
+/** "player:input": a spell or an item used on an inventory item, an item dragged there, or one taken off. */
+function endCastOnInput(core, { player, packet }) {
+  if (!isCasting(player)) return;
+  const inInventory = (widgetId) => widgetId === core.Inventory.INTERFACE_ID || widgetId >>> 16 === INVENTORY_GROUP;
+  const ends = packet.type === "widget_target" ? inInventory(packet.targetWidgetId)
+    : packet.type === "widget_drag" ? inInventory(packet.sourceWidgetId)
+    : packet.type === "inventory_move" ? inInventory(packet.widgetId ?? core.Inventory.INTERFACE_ID)
+    : packet.type === "widget_action" && packet.buttonNum === 1 && takesOff(core, player, packet);
+  if (ends) endCast({ player });
+}
+
+/**
+ * "interface:opened": a quest's journal or overview stops a cast that has not locked yet, and resets nothing. By group:
+ * most are mounted here as a window, which `windowChanged` sees, but Recipe for Disaster's portraits are an overlay.
+ */
+function endCastOnJournal({ player, groupId }) {
+  if (JOURNAL_GROUPS.has(groupId)) running.get(player)?.windowOpened();
+}
+
+/** Remove, on a worn item. */
+function takesOff(core, player, { groupId, childId }) {
+  const slot = core.EquipPacketListener.resolveEquipmentSlot(groupId, childId);
+  return slot >= 0 && player.getEquipment().getItems()[slot]?.getId() > 0;
+}
+
 /** { steps: [{ tick, animation, graphic?, height?, sound?, synths? }], lockTick, landTick } as a cast. */
 function castOf(definition) {
   if (!definition) return DEFAULT_CAST;
@@ -219,14 +252,34 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   reset(core, player);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 
+  const sender = player.getPacketSender();
+  const windowsOpened = sender.getInterruptibleInterfaceOpens?.();
+  let windowOpen;
+  /** A window (a main or chatbox modal, not a floater) opened or closed since the cast began. */
+  const windowChanged = () => {
+    const open = sender.hasModalInterface?.();
+    windowOpen ??= open; // As the first pass finds it: a chat can be open as the cast begins.
+    return open !== windowOpen || sender.getInterruptibleInterfaceOpens?.() !== windowsOpened;
+  };
+
   let tick = -1;
   let locked = itemCast;
   let announced = false;
+  /** From the lock until the landing. */
+  let holding = itemCast;
   if (itemCast) {
-    core.TeleportHandler.onTeleporting(player);
-    player.getMovementQueue().setBlockMovement(true).reset();
-    player.setTeleporting(true);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    try {
+      core.TeleportHandler.onTeleporting(player);
+      player.getMovementQueue().setBlockMovement(true).reset();
+      player.setTeleporting(true);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    } catch (error) {
+      // The task that lets go of them doesn't exist yet.
+      player.setTeleporting(false);
+      player.getMovementQueue().setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      throw error;
+    }
   }
   const task = new (class extends core.Task {
     constructor() {
@@ -241,7 +294,17 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       return locked && tick < LAND_TICK;
     }
 
+    /** An error ends the cast, with the player free (the task manager logs it). */
     execute() {
+      try {
+        this.play();
+      } catch (error) {
+        this.stop();
+        throw error;
+      }
+    }
+
+    play() {
       tick++;
       if (!player.isRegistered() || player.getHitpoints() <= 0) {
         this.stop();
@@ -251,10 +314,15 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         this.interrupt();
         return;
       }
+      if (!locked && windowChanged()) {
+        this.windowOpened();
+        return;
+      }
       const step = STEPS.get(tick);
       if (step) playStep(core, player, step);
       if (tick === LOCK_TICK) {
         locked = true;
+        holding = true;
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
         player.getMovementQueue().setBlockMovement(true).reset();
         player.setTeleporting(true);
@@ -267,6 +335,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
         player.setTeleporting(false);
         player.getMovementQueue().setBlockMovement(false).reset();
+        holding = false;
         const from = player.getLocation?.()?.clone?.() ?? null;
         const fromInstance = player.getPrivateArea?.() != null;
         player.moveTo(destination);
@@ -281,6 +350,11 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       }
     }
 
+    /** A window ends the cast with no reset. */
+    windowOpened() {
+      if (!locked) this.stop();
+    }
+
     interrupt() {
       if (locked || !this.isRunning()) return;
       this.stop();
@@ -291,7 +365,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       super.stop();
       clicks?.setRunning(false);
       if (running.get(player) === this) running.delete(player);
-      if (locked && tick < LAND_TICK) {
+      if (holding) {
+        holding = false;
         player.setTeleporting(false);
         player.getMovementQueue().setBlockMovement(false);
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
@@ -322,4 +397,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, endCast, endCastOnInput, endCastOnJournal, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

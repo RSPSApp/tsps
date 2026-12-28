@@ -5,6 +5,7 @@ const ROOT=path.resolve(__dirname,'..');
 const {Server}=require('../dist/Server');Server.installProductionPathResolver();
 const {PluginManager:PM}=require('../dist/plugins/PluginManager');
 const {Player}=require('../dist/game/entity/impl/player/Player');
+const {PlayerSession}=require('../dist/net/PlayerSession');
 let c,common,stats,scenes,travel,drinks,index=26000;
 before(async()=>{
  await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(ROOT);
@@ -383,6 +384,21 @@ test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
  assert.equal(out.getChatboxGroupId(),229);assert.equal(out.getChatboxOwner(),undefined);
  assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
  f.p.getDialogueManager().advance();assert.equal(out.getChatboxGroupId(),-1);
+});
+
+test('a volume raised from 0 leaves the Alone at Sea silence be',t=>{
+ const f=captain(t),session=new PlayerSession({isOpen:()=>true,send:()=>true}),songs=[];session.setPlayer(f.p);
+ t.mock.method(session,'sendClientPacket',packet=>{if(packet[0]===133)songs.push(packet.readUInt16BE(packet.length-10));return true;});
+ f.p.getSession=()=>session;session.setCurrentMusicTrack(834);f.p.getPacketSender().sendSong(834);
+ apply(f,'alone_at_sea');ticks(20);assert.deepEqual(songs,[834,147]);
+ for(const varp of [168,3796]){songs.length=0;f.p.applyAudioSettingFromClient(varp,0);f.p.applyAudioSettingFromClient(varp,50);ticks(3);assert.deepEqual(songs,[147],`${varp}: no song`);}
+});
+
+for(const mode of ['SHUFFLE_MODE','SINGLE_MODE'])test(`Alone at Sea leaves the player's own song playing in ${mode}`,t=>{
+ const f=captain(t),songs=[];f.p.setAudioSetting(c.Music.MODE_VARP,c.Music[mode]);
+ t.mock.method(f.p.getPacketSender(),'sendSong',id=>{songs.push(id);return f.p.getPacketSender();});
+ apply(f,'alone_at_sea');ticks(148);
+ assert.deepEqual(songs,[]);assert.equal(scenes.states.has(f.p),false);
 });
 
 for(const [key,quest,destination,wake]of [['elven_wine','regicide',[2216,3158],'And wake up somewhere strange.'],['portal_perry','enter_the_abyss',[3039,4829],'And wake up somewhere strange.'],['slug_balm',null,[2697,3283],'You wake up somewhere strange with your strength and mind sapped.']])test(`recorded ${key} relocation lands at +3 and wakes at +6`,t=>{

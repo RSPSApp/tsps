@@ -158,7 +158,7 @@ function container(size) {
 
 const STACKABLE = new Set();
 
-function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 3615, y = 9480 } = {}) {
+function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 3615, y = 9482 } = {}) { // beside the barrier: it is used from there
   const varbits = new Map();
   const attributes = new Map();
   let interfaceId = -1;
@@ -177,7 +177,18 @@ function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 361
     getIndex: () => 1,
     moveTo(location) { p.location = location; },
     blocked: false,
-    getMovementQueue: () => ({ reset() {}, setBlockMovement: (blocked) => { p.blocked = blocked; } }),
+    getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, didMovePreviousCycle: () => false, setBlockMovement: (blocked) => { p.blocked = blocked; } }),
+    // What a forced walk (the barrier's step) reads and writes.
+    getHitpoints: () => 99,
+    setLocation(location) { p.location = location; },
+    setWalkingDirection() {},
+    setRunningDirection() {},
+    setTemporaryMovementType() {},
+    getSkillAnimation: () => null,
+    setSkillAnimation() {},
+    getUpdateFlag: () => ({ flag() {} }),
+    getForceMovement: () => null,
+    setForceMovement() {},
     setPositionToFace() {},
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -338,7 +349,7 @@ test('the barrier needs the quest and 27 Runecraft, and steps through two tiles'
   const newcomer = fakePlayer('Newcomer', { questDone: false });
   barrier(newcomer, 'Quick-pass');
   assert.match(statementText(newcomer), /Temple of the Eye/);
-  assert.equal(newcomer.location.getY(), 9480);
+  assert.equal(newcomer.location.getY(), 9482);
   const novice = fakePlayer('Novice', { runecraft: 26 });
   barrier(novice, 'Quick-pass');
   assert.match(statementText(novice), /27/);
@@ -452,7 +463,7 @@ test('full power closes the rift 32 ticks later with the captured messages, poin
   const late = fakePlayer('Late');
   barrier(late, 'Quick-pass');
   assert.match(statementText(late), /just finishing up/);
-  assert.equal(late.location.getY(), 9480);
+  assert.equal(late.location.getY(), 9482);
 
   ticks(51);
   assert.equal(player.messages.at(-1), 'The Portal Guardians close their rifts.');
@@ -1908,6 +1919,7 @@ test('leaving and rejoining keeps the mining count, so the 250 still stops the X
   openGame(player);
   Game.stateOf(player).mined = 250;
   barrier(player, 'Quick-pass');
+  ticks(1); // the step holds them for its tick
   barrier(player, 'Quick-pass');
   assert.equal(Game.stateOf(player).mined, 250);
   assert.equal(player.varbit(Shared.VARBIT.MINING_COUNT), 250);

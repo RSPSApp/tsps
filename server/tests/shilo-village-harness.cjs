@@ -171,6 +171,30 @@ h.tick = function tick(f) {
   const last = f.said.at(-1);
   if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
 };
+/** The player's animations as [tick, id], as the server sends them to the player and to an onlooker standing at `at`. */
+h.animationsSent = function animationsSent(t, f, at) {
+  const onlooker = h.actor(t, { at });
+  onlooker.player.getLocalPlayers().push(f.player);
+  const sent = { player: [], onlooker: [] };
+  for (const [who, { player }] of Object.entries({ player: f, onlooker })) {
+    const session = player.getSession(), create = session.createActorUpdates;
+    t.mock.method(session, "createActorUpdates", function (actor, ...rest) {
+      const updates = create.call(this, actor, ...rest);
+      if (actor === f.player && updates.animation) sent[who].push([f.tick, updates.animation.id]);
+      return updates;
+    });
+  }
+  const reset = f.player.resetUpdating.bind(f.player);
+  t.mock.method(f.player, "resetUpdating", () => {
+    onlooker.player.getSession().flushClient(h.core.World.processCycle);
+    return reset();
+  });
+  return sent;
+};
+/** Eats the first `itemId` with the inventory's own Eat packet, without a tick passing. */
+h.eat = (f, itemId) => f.connection.dispatch([{
+  type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(itemId), itemId, widgetId: 3214, option: "Eat",
+}]);
 /** A tick through Player.process itself, where a walk's click acts as live's does: the tick after the player arrives. */
 h.turn = function turn(f) {
   const { core } = h;

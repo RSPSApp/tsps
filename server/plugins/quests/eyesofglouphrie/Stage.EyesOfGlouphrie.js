@@ -1,7 +1,7 @@
 /**
- * Plays The Eyes of Glouphrie's cutscenes. A scene is a generator: it yields a number to wait that many ticks, or a line to show
- * until the player continues it. The player is held throughout; a chatbox they close comes back. If they log out, die or
- * are moved, the scene stops where it is and they are let go.
+ * Plays The Eyes of Glouphrie's cutscenes, and The Path of Glouphrie's final one. A scene is a generator: it yields a number to
+ * wait that many ticks, or a line to show until the player continues it. The player is held throughout; a chatbox they close
+ * comes back. If they log out, die or are moved, the scene stops where it is and they are let go.
  */
 const { createQuestScenes } = require("../QuestScenes");
 
@@ -9,19 +9,19 @@ const SCENE_EXIT_ATTRIBUTE = "the-eyes-of-glouphrie:scene-exit";
 const INSTANCE_CHUNKS = 13;
 /** desert_treasure_invisible_npc: what live turns a player into who is not to be seen in a scene. */
 const UNSEEN = 716;
-/** One stage for each plugin api, shared by the scene files. */
+/** One stage for each plugin api, shared by the scene files; another quest names its own attribute for the saved exit. */
 const stages = new WeakMap();
 
-function stageFor(api) {
-  if (!stages.has(api)) stages.set(api, createStage(api));
+function stageFor(api, exitAttribute = SCENE_EXIT_ATTRIBUTE) {
+  if (!stages.has(api)) stages.set(api, createStage(api, exitAttribute));
   return stages.get(api);
 }
 
-function createStage(api) {
+function createStage(api, exitAttribute) {
   const { ActionDialogue, CountdownTask, DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, TaskManager } = api.core;
   /** By player: { script, cut, done, line, at, scene, leaving, dark, hold }. */
   const runs = new Map();
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: exitAttribute });
 
   function closeChat(player) {
     const sender = player.getPacketSender();

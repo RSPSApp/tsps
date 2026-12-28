@@ -106,6 +106,7 @@ async function onlyDesign(name) {
 }
 
 const send = (player, ...messages) => assert.equal(dispatchClientMessages(player, messages), true);
+const confirmDesign = (player) => send(player, { type: "widget_action", widgetId: (DESIGN << 16) | 74, groupId: DESIGN, childId: 74, buttonNum: 1, slot: -1, itemId: -1 });
 const lookUp = (player, name) => send(player, ...nameScreen.lookUp(name));
 const setName = (player) => send(player, nameScreen.button("set_name"));
 const close = (player) => send(player, { type: "interface_close" });
@@ -169,6 +170,33 @@ test("a new account sets its name before the design and the account type, over a
     await logout(player);
   } finally {
     GameConstants.WORLD_PROFILE = world;
+  }
+});
+
+test("logged out in the character design, the account goes back to it until it is confirmed or closed", async () => {
+  for (const [name, finish] of [["Half Done", confirmDesign], ["Closes Early", close]]) {
+    let player = await login(name);
+    lookUp(player, name);
+    await ticks(4);
+    setName(player);
+    await ticks(5);
+    assert.equal(player.getInterfaceId(), DESIGN);
+    await logout(player);
+    for (let i = 0; i < 2; i++) {
+      player = await login(name);
+      const welcome = { player, skip: false };
+      PM.emitCustomEvent("welcome-screen:skip", welcome);
+      assert.equal(welcome.skip, true, `${name}: without the welcome screen`);
+      assert.deepEqual(new Set(await shown(player, 3)), new Set([DESIGN]), `${name}: the design again`);
+      if (i === 0) await logout(player);
+    }
+    finish(player);
+    await ticks(2);
+    assert.equal(player.getInterfaceId(), ACCOUNT_TYPE, `${name}: then the account type`);
+    await logout(player);
+    player = await login(name);
+    assert.ok(!(await shown(player, 3)).includes(DESIGN), `${name}: not once it is done`);
+    await logout(player);
   }
 });
 

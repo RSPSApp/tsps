@@ -629,46 +629,67 @@ function answerAirGuitarUnlock(request) {
 }
 
 const MUSIC_VOLUME_VARP = 168;
+const MASTER_VOLUME_VARP = 3796;
 const MUSIC_MODE_VARP = 18;
 /** Track 147: silence. */
 const SILENCE_TRACK = 147;
 const NO_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
 
 /**
- * As captured (rsprox revs 236-239, 17 sessions with a music volume change): when the music volume
- * varp rises from 0 the server sends silence with zero fades on that tick and the area track with
- * zero fades on the next, so the client starts the track over; dropping to 0 sends nothing.
+ * As captured (rsprox revs 236-241): when the music or the master volume rises from 0 and the other is
+ * not 0, the server sends silence with zero fades on that tick and the song with zero fades on the next,
+ * so the client starts it over; dropping to 0 sends nothing. In every music mode: Area (237/01141 tick
+ * 10188, 237/01089 tick 1553 for the master volume), Shuffle (236/03925 ticks 220 and 340) and Single
+ * (241/900125 tick 2143). In a silence, such as the wait before a Colosseum wave, no song follows
+ * (237/04119 ticks 7939 to 7964, 238/01221 ticks 5667 to 5676).
  */
-/** The latest restart queued for each player; an older one that fires later is stale. */
-const restartGeneration = new WeakMap();
+/** The latest restart of each player: { song, sent }, `sent` being the session's count once its silence was out. */
+const restarts = new WeakMap();
 
-/** The track a restart may send now: still the session's current track, in auto mode, with volume. */
-function restartStillWanted(player, track) {
-  const settings = player.getAudioSettings?.() ?? {};
-  return player.isRegistered?.() !== false
-    && (settings[MUSIC_MODE_VARP] ?? 0) === 0
-    && (settings[MUSIC_VOLUME_VARP] ?? 0) > 0
-    && (player.getSession?.()?.getCurrentMusicTrack?.() ?? -1) === track;
+function musicAudible(settings) {
+  return (settings[MUSIC_VOLUME_VARP] ?? 0) > 0 && (settings[MASTER_VOLUME_VARP] ?? 100) > 0;
+}
+
+/** Changes when the client is sent another song or silence. */
+function songsSent(session) {
+  return session.getSongsSent?.() ?? session.getCurrentMusicTrack?.();
+}
+
+/**
+ * The song a volume raised from 0 starts over, -1 for none. In Area mode what the client was last sent, as a boss
+ * fight or a scene sends its own song or silence over the area's; in Shuffle and Single the player's own song.
+ */
+function songToRestart(player, session) {
+  // A restart that waits for its song, or lost it to a volume back at 0, has silenced the song itself.
+  const last = restarts.get(player);
+  if (last && last.sent === songsSent(session)) return last.song;
+  const areaMode = (player.getAudioSettings?.()?.[MUSIC_MODE_VARP] ?? 0) === 0;
+  return (areaMode ? session.getSentSong?.() : undefined) ?? session.getCurrentMusicTrack?.() ?? -1;
 }
 
 function restartMusicAfterVolumeRaised({ player, varpId, previous, value }) {
-  if (varpId !== MUSIC_VOLUME_VARP || previous !== 0 || !(value > 0)) return;
-  if ((player.getAudioSettings?.()?.[MUSIC_MODE_VARP] ?? 0) !== 0) return;
-  const track = player.getSession?.()?.getCurrentMusicTrack?.() ?? -1;
-  if (track < 0) return;
-  const generation = (restartGeneration.get(player) ?? 0) + 1;
-  restartGeneration.set(player, generation);
+  if ((varpId !== MUSIC_VOLUME_VARP && varpId !== MASTER_VOLUME_VARP) || previous !== 0 || !(value > 0)) return;
+  if (!musicAudible({ ...player.getAudioSettings?.(), [varpId]: value })) return;
+  const session = player.getSession?.();
+  const song = session ? songToRestart(player, session) : -1;
+  if (song < 0) return;
+  if (song === SILENCE_TRACK) {
+    session.repeatSilence?.();
+    return;
+  }
   player.getPacketSender().sendSong(SILENCE_TRACK, NO_FADES);
+  const restart = { song, sent: songsSent(session) };
+  restarts.set(player, restart);
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
       super(1, player, false);
     }
     execute() {
       this.stop();
-      // A region change, a later rise, manual mode or volume 0 since then: the session already
-      // sent what is current, so this restart must not put an older track back.
-      if (restartGeneration.get(player) !== generation || !restartStillWanted(player, track)) return;
-      player.getPacketSender().sendSong(track, NO_FADES);
+      // A later rise, another song or volume 0 since then: this restart must not put an older song back.
+      if (restarts.get(player) !== restart || restart.sent !== songsSent(session)) return;
+      if (player.isRegistered?.() === false || !musicAudible(player.getAudioSettings?.() ?? {})) return;
+      player.getPacketSender().sendSong(song, NO_FADES);
     }
   })());
 }

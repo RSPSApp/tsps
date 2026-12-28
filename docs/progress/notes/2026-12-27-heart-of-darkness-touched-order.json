@@ -1,0 +1,29 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-27, branch fix/quests-found-by-bots: the client is told which statue was touched first, second, third and fourth in the ruins (varbits 11161-11164, vmq3_ruin_statue_1_check to _4_check: earth 1, fire 2, water 3, air 4), set with each touch's glow and cleared with the surges (RSProx 1695 ticks 4720, 4725, 4732, 4737 and 4740; 1140 ticks 7493, 7502, 7507, 7514 and 7517). They were never sent, so nothing that reads them could tell how far the order was. Ours: a wrong fourth touch clears them with the glows; no recording has one.",
+  "implementedIn": [
+    "server/plugins/quests/hod/Ruins.TheHeartOfDarkness.js",
+    "server/tests/heart-of-darkness-recorded-lines.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "226/1695",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "not named by the recording",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The order the ruins' statues were touched in, varbits 11161-11164, set with each glow and cleared with the surges (t4720-t4740)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

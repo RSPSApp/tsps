@@ -124,7 +124,8 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Le
   one limestone depleted", "11.4 seconds if two"). The Pile of rock answers as `rocks1` does (ours).
 - **Infernal shale deposits** (Wiki Infernal shale deposit, the Chasm of Fire): two deposits, one minable at a time;
   the minable one swaps with the depleted one every 450-500 ticks (`mining/InfernalShaleDeposit.Mining.js`, on
-  `MovingRock.Mining.js`). Shale as the rocks give it, and the deposit never depletes.
+  `MovingRock.Mining.js`). Shale as the rocks give it, and the deposit never depletes. The way in is the fire at
+  1462,10092 (`areas/ChasmOfFireBarrier.plugin.js`): Pass, once Yama's contract is signed (Wiki).
 - **Rubium deposits** (Wiki Rubium deposit, the Charred Dungeon): the map places both active; at startup the second
   becomes `rubiumdeposit1_empty` ("Rocks"; ours: which one starts). Mining one runs a 400-500 tick timer, then its next
   geode depletes it and the other comes back (`respawnTicks: null` and `mining:rock-exhausted`,

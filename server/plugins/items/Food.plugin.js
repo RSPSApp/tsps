@@ -229,7 +229,8 @@ function applyStats(player, effect) {
     boostSkill(player, skill(name), typeof amount === "number" ? amount : amount.flat ?? 0,
       typeof amount === "number" ? 0 : amount.percent ?? 0);
   }
-  for (const [name, amount] of Object.entries(effect.drain ?? {})) lowerSkillByMax(player, skill(name), amount, 0, 1);
+  // A food's drain stops at 1 (Wiki: Kebab), a wine's at 0 (`drainTo`; rsprox 227/910392 t692: Attack 1 to 0).
+  for (const [name, amount] of Object.entries(effect.drain ?? {})) lowerSkillByMax(player, skill(name), amount, 0, effect.drainTo ?? 1);
   for (const [name, amount] of Object.entries(effect.restore ?? {})) {
     restoreSkillToBaseWithFormula(player, skill(name), typeof amount === "number" ? amount : amount.flat ?? 0,
       typeof amount === "number" ? 0 : amount.percent ?? 0);
@@ -300,7 +301,10 @@ function sendFoodEaten({ player }) {
 /** Waits on the eat or combo timer; refuses where food can't be eaten. True when it may go ahead. */
 function mayEat(player, itemId, food) {
   if (pluginApi.emitCanEat(player, itemId) === false) {
-    player.sendMessage("You cannot eat here.");
+    // "food:refusal-line" { player, itemId, message }: whoever refused it may have their own line. Nothing spoils ("food:refused" below).
+    const refused = { player, itemId, message: "You cannot eat here." };
+    pluginApi.emitCustomEvent("food:refusal-line", refused);
+    player.sendMessage(refused.message);
     return false;
   }
   const refusal = food.refusedIn?.[player.getArea?.()?.getName?.()];

@@ -1506,6 +1506,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
     setArea: area => { playerArea = area; },
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ contains: () => false }),
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) }, {
       get: (target, key) => target[key] ?? (() => {}),
     }),
@@ -1639,7 +1640,7 @@ test('Blood Moon repairs the legacy Castle NPC-marker landing without changing q
     ['quest.the_blood_moon_rises.castle-native-stage', 70],
   ]);
   const carriedItems = [[22400, 1], [26227, 1]];
-  const inventory = { snapshot: () => carriedItems.map(item => [...item]) };
+  const inventory = { contains: id => carriedItems.some(([item]) => item === id), snapshot: () => carriedItems.map(item => [...item]) };
   const varbits = new Map();
   const moved = [];
   const player = {
@@ -2098,6 +2099,7 @@ test('Blood Moon keeps Ivan available after relog and advances only after his co
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => location,
+    getInventory: () => ({ contains: () => false }),
     getUsername: () => 'ivan-transcript-fixture', getDisplayName: () => 'ivan-transcript-fixture',
     getDialogueManager: () => ({ startDialogues() {} }),
     getPacketSender: () => new Proxy({ sendVarbit() {}, sendInterfaceRemoval() {} },
@@ -2301,7 +2303,8 @@ test('Blood Moon Gibbous lockbox opens on the code its 426 symbols make, and the
   assert.equal(items.get(33729), 1, 'the solved display case lets the player reclaim a lost gilded key');
 });
 
-test('Blood Moon Ranis parlour door drops a recoverable skull for the display case', () => {
+// The parlour opens with an emblem, so a player can be here before Veliaf (72, 74) or after the prison (76).
+for (const nativeStage of [72, 74, 76]) test(`Blood Moon Ranis parlour door drops a recoverable skull for the display case (stage ${nativeStage})`, () => {
   const { api, handlers } = mockApi();
   const spawned = [], drops = [], items = new Map();
   api.spawnNpc = spec => {
@@ -2316,7 +2319,7 @@ test('Blood Moon Ranis parlour door drops a recoverable skull for the display ca
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .filter(entry => entry.key === 'the_blood_moon_rises').at(-1);
   const attributes = new Map([
-    ['quest.the_blood_moon_rises.castle-native-stage', 76],
+    ['quest.the_blood_moon_rises.castle-native-stage', nativeStage],
     ['quest.the_blood_moon_rises.castle-room', 36],
     ['quest.the_blood_moon_rises.castle-floor', 2],
     ['quest.the_blood_moon_rises.castle-story', {
@@ -2357,6 +2360,7 @@ test('Blood Moon Ranis parlour door drops a recoverable skull for the display ca
   assert.deepEqual([player.location.getX(), player.location.getY(), player.location.getZ()], [2485, 7404, 0],
     'the captured reverse door returns to Ranis Hall');
   attributes.set('quest.the_blood_moon_rises.castle-room', 38);
+  attributes.set('quest.the_blood_moon_rises.castle-native-stage', 76); // the case takes items after the prison
   const placeItem = handlers.itemOnObject.find(handler => handler.name === 'handleCastleDisplayCaseItem');
   placeItem({ player, itemId: 33741, objectId: 61672, location: { x: 2497, y: 7374, z: 0 }, handled: false });
   items.set(33740, 1);
@@ -4944,7 +4948,7 @@ test('Blood Moon Chapel Library lever opens the Servants Quarters portal after t
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
-    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value) }),
+    getPacketSender: () => ({ sendConfig() {}, sendVarbit: (id, value) => varbits.set(id, value) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
     sendMessage: message => messages.push(message),
   };
@@ -6005,7 +6009,7 @@ test('Blood Moon laboratory places the recorded notes on entry and opens their c
     getPrivateArea: () => null,
     getLocation: () => ({ getX: () => 2502, getY: () => 7400, getZ: () => 0 }),
     moveTo() {},
-    getPacketSender: () => ({ sendVarbit() {}, sendInterface: id => sent.push(['interface', id]),
+    getPacketSender: () => ({ sendConfig() {}, sendVarbit() {}, sendInterface: id => sent.push(['interface', id]),
       sendString: (value, uid) => sent.push(['string', value, uid]) }),
     sendMessage() {},
   };
@@ -15705,7 +15709,7 @@ test('Blood Moon lobby staircase updates its floor before the ground-floor dinin
  let location=new api.core.Location(2327,7362,1);
  const player={getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),
   getLocation:()=>location,moveTo:next=>{location=next;},getInventory:()=>({contains:()=>false}),
-  getPacketSender:()=>({sendVarbit:(id,value)=>bits.set(id,value)}),sendMessage(){}};
+  getPacketSender:()=>({sendConfig(){},sendVarbit:(id,value)=>bits.set(id,value)}),sendMessage(){}};
  api.emitCustomEvent=(name,event)=>{emitted.push({name,event});if(name==='ladders:climbDown')location=event.destination;};
  const stairs=handlers.custom.get('ladders:climb').find(handler=>handler.name==='handleCastleLobbyStairs');
  const down={player,object:{getLocation:()=>new api.core.Location(2315,7370,1)},objectId:61608,clickType:1,handled:false};
@@ -19038,9 +19042,11 @@ test('Tenzing sells climbing boots after Death Plateau, including during Troll S
   const { api, handlers, quest, player, items } = questScene('DeathPlateau');
   const { TENZING } = api.core.NpcIdentifiers;
   const { COINS, CLIMBING_BOOTS } = api.core.ItemIdentifiers;
+  const deathPlateau = { variant: handlers.variant.at(-1), condition: handlers.condition.at(-1) };
+  require('../plugins/quests/quests/TrollStronghold.Quest')(api); // Death Plateau asks whether this quest is under way
   quest.setStage(player, quest.completionValue);
-  assert.deepEqual(handlers.variant.at(-1)({ player, npcId: TENZING }), { page: 'Tenzing', variant: 'after-death-plateau' });
-  const condition = text => handlers.condition.at(-1)({ player, npcId: TENZING, text });
+  assert.deepEqual(deathPlateau.variant({ player, npcId: TENZING }), { page: 'Tenzing', variant: 'after-death-plateau' });
+  const condition = text => deathPlateau.condition({ player, npcId: TENZING, text });
   const action = event => handlers.custom.get('npc-dialogue:action').forEach(handler => handler(event));
   for (const stepId of ['FgkYXO', '7mwtJo']) {
     items.set(COINS, 24);
@@ -19055,7 +19061,8 @@ test('Tenzing sells climbing boots after Death Plateau, including during Troll S
     assert.equal(items.get(CLIMBING_BOOTS), 1);
   }
   player.setAttribute('quest.troll_stronghold.stage', 10);
-  assert.equal(handlers.variant.at(-1)({ player, npcId: TENZING }), null, 'active Troll Stronghold keeps its dialogue');
+  assert.equal(deathPlateau.variant({ player, npcId: TENZING }), null, 'active Troll Stronghold keeps its dialogue');
+  assert.equal(handlers.variant.at(-1)({ player, npcId: TENZING }), 'getting-started-talking-to-tenzig');
   assert.equal(condition('If the player has 12 gp:'), true, 'its purchase uses the same coin check');
 });
 

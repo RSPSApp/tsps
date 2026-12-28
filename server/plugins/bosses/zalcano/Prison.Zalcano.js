@@ -12,6 +12,8 @@
  * Fight.Zalcano.js runs one fight, Tephra.Zalcano.js the players' actions, Rewards.Zalcano.js the
  * kill.
  */
+const { afterArrival, ignoreInputWhenDue, isDelayed } = require("../../objects/ArriveDelay");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Common = require("./Common.Zalcano");
 const { Fight, DOWN, DEAD } = require("./Fight.Zalcano");
 const Tephra = require("./Tephra.Zalcano");
@@ -196,25 +198,49 @@ function platform({ player, objectId }) {
 const SKIP_WARNING_ATTRIBUTE = "zalcano:skip-warning";
 
 /**
+ * Straight through the barrier, two tiles wide, to the side whose landing is `to`, for a player
+ * beside it. The wait keeps them busy and still for the rest of the tick, as a teleport would.
+ */
+function cross(player, to) {
+  const at = player.getLocation();
+  // The barrier's two tiles: the eastern one is in line with its landings.
+  const east = Common.data.prison.barrierNorth[0];
+  const x = Math.max(east - 1, Math.min(east, at.getX()));
+  const barrierY = Common.data.prison.barrierNorth[1] - 1;
+  if (at.getZ() !== 0 || Math.abs(at.getX() - x) > 1 || Math.abs(at.getY() - barrierY) > 1) return;
+  // The click turned them to the barrier's west end; unsent, so they end facing the way they walked.
+  player.setPositionToFace(null);
+  ObstacleRunner.run({ player }, [
+    { walk: [[x, to[1]]], tilesPerTick: 2, traversalType: 1, arrive: true },
+    { wait: 1 },
+  ], { keepAnimation: true });
+}
+
+/**
  * Pass: going in, the recorded warning box and "Are you sure you wish to enter?" (Yes. / Yes, and
  * don't ask again. / No.) unless the player chose not to be asked; coming out, straight through.
+ * Either way it is a two-tile walk, never a teleport. From beside the barrier Pass acts at once; after
+ * a walk up, two ticks after arriving (rsprox 237/04056 t10175-10177 and t10185-10187, 237/04057 t931-933).
  */
 function pass({ player, objectId }) {
   if (objectId !== Common.ids.locs.barrier) return false;
+  if (ObstacleRunner.isBusy(player) || isDelayed(Common.core, player)) return true;
+  afterArrival(Common.core, player, () => passNow(player));
+  return true;
+}
+
+function passNow(player) {
   const { barrierNorth, barrierSouth } = Common.data.prison;
   const south = player.getLocation().getY() <= barrierSouth[1];
-  const go = () => player.moveTo(Common.toLocation(south ? barrierNorth : barrierSouth));
+  const go = () => cross(player, south ? barrierNorth : barrierSouth);
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   if (!south) {
     const lock = { player, name: "Zalcano", notify: true, locked: false };
     Common.api.emitCustomEvent("league:boss-locked", lock);
-    if (lock.locked) return true;
+    if (lock.locked) return;
   }
   // The prison is south of the barrier: from the south is leaving (recorded facing north, no warning).
-  if (south || player.getAttribute?.(SKIP_WARNING_ATTRIBUTE) === true) {
-    go();
-    return true;
-  }
+  if (south || player.getAttribute?.(SKIP_WARNING_ATTRIBUTE) === true) return void go();
   Common.box(player, Common.message("entryWarning"), () => {
     Common.api.sendMultiChatboxPrompt(player, Common.message("entryQuestion"),
       Common.message("entryYes"), go,
@@ -224,7 +250,6 @@ function pass({ player, objectId }) {
       },
       Common.message("entryNo"), () => {});
   });
-  return true;
 }
 
 function peek({ player, objectId }) {
@@ -353,6 +378,8 @@ function onLogin({ player }) {
 }
 
 function attach(api) {
+  ObstacleRunner.init(api);
+  ignoreInputWhenDue(api);
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.XP_FOCUS_ATTRIBUTE, false);
   api.persistAttribute(SKIP_WARNING_ATTRIBUTE, false);

@@ -20,7 +20,7 @@ const core = {
   TaskManager: { submit: (task) => tasks.push(task) },
 };
 const plugin = require("../plugins/areas/Burthorpe.plugin");
-plugin.register({ core, onServerStartup: (handler) => startup.push(handler) });
+plugin.register({ core, onServerStartup: (handler) => startup.push(handler), onNpcInteraction: () => {} });
 startup.forEach((handler) => handler());
 
 function fakeNpc(id, x, y, { target = null } = {}) {

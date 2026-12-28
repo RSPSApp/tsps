@@ -21,6 +21,18 @@ const KING_BLACK_DRAGON_LAIR = [2271, 4680, 0];
 const SPIDER_ROOM_LEVER_LANDING = [3067, 10254, 0];
 const KBD_SPAWN = [2269, 4697, 0];
 
+/** The lair's own floor items, [id, x, y, amount]: the public lair's 21 (4e067f43 t1441, 242/900155 t1114). */
+const LAIR_FLOOR_ITEMS = [
+  [995, 2260, 4698, 1], [995, 2261, 4689, 1], [995, 2262, 4704, 1], [995, 2265, 4684, 1], [995, 2267, 4699, 1],
+  [995, 2268, 4696, 1], [995, 2269, 4701, 2], [995, 2270, 4702, 1], [995, 2272, 4695, 1], [995, 2273, 4698, 3],
+  [995, 2273, 4699, 1], [995, 2273, 4701, 7], [995, 2274, 4687, 1], [995, 2274, 4696, 1], [995, 2274, 4706, 1],
+  [995, 2280, 4692, 1], [995, 2280, 4705, 1], [995, 2283, 4698, 1], [995, 2284, 4687, 1],
+  [1635, 2267, 4700, 1], // gold ring
+  [1623, 2270, 4696, 1], // uncut sapphire
+];
+/** Recorded: despawn=16959, where the public lair's come back instead (4e067f43 t1441). */
+const LAIR_FLOOR_ITEM_DESPAWN_TICKS = 16959;
+
 const PRIVATE_FEE = 50000;
 const PRIVATE_INSIDE_ATTRIBUTE = "king-black-dragon:private-inside";
 /**
@@ -436,6 +448,14 @@ function warn(player, room) {
   }, room);
 }
 
+/** The floor items lie in the private lair as the player's own, once: a taken one does not come back. */
+function layFloorItems(player, room) {
+  for (const [id, x, y, amount] of LAIR_FLOOR_ITEMS) {
+    core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), new core.Location(x, y, 0), room,
+      { despawnDelay: LAIR_FLOOR_ITEM_DESPAWN_TICKS });
+  }
+}
+
 function enterOnArrival(player, entry) {
   const dying = player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 0) <= 0;
   const leverTile = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
@@ -463,6 +483,7 @@ function enterOnArrival(player, entry) {
   try {
     room.enter(player);
     player.moveTo(new core.Location(...KING_BLACK_DRAGON_LAIR));
+    layFloorItems(player, room);
     player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
   } catch (error) {
     try { leave(player); }
@@ -792,6 +813,8 @@ module.exports = {
   PRIVATE_RESPAWN_TICKS,
   BOSS_DROP_DESPAWN_TICKS,
   PLAYER_DROP_DESPAWN_TICKS,
+  LAIR_FLOOR_ITEMS,
+  LAIR_FLOOR_ITEM_DESPAWN_TICKS,
   PROMPT_TITLE,
   PROMPT_PAY,
   PROMPT_CANCEL,

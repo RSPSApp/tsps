@@ -257,10 +257,9 @@ function travel(player, tree, to) {
   // A grown tree is one of this player's own checked patches (Farming's "spirit-trees:grown").
   pluginApi.emitCustomEvent("spirit-trees:travelled", { player, tree: tree.name, planted: Boolean(tree.grown), fromPlanted: leftOwnTree(player, tree) });
   const movement = player.getMovementQueue();
-  movement.setBlockMovement(true).reset();
   const trip = {};
   player.setAttribute(TRIP_ATTRIBUTE, trip);
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(1, player, false);
       this.ticks = 0;
@@ -295,8 +294,11 @@ function travel(player, tree, to) {
         // The fairy mushroom's trip to a tree sends it too (FairysFlight.LeagueRelics).
         pluginApi?.emitCustomEvent?.("spirit-trees:arrived", { player, tree: tree.name });
       } else if (this.ticks >= MOVE_TICKS + LANDED_BOX_TICKS) {
-        sendBark(player, true);
-        this.stop();
+        try {
+          sendBark(player, true);
+        } finally {
+          this.stop();
+        }
       }
     }
     stop() {
@@ -304,7 +306,15 @@ function travel(player, tree, to) {
       if (!this.superseded) player.setAttribute(TRIP_ATTRIBUTE, null);
       super.stop();
     }
-  })());
+  })();
+  TaskManager.submit(task);
+  // After the task that lets go of them. A start that fails ends the trip.
+  try {
+    movement.setBlockMovement(true).reset();
+  } catch (error) {
+    task.stop();
+    throw error;
+  }
 }
 
 /** A choice from the menu, or Last-destination: the tree speaks when it can't take them there. */

@@ -78,12 +78,12 @@ test('native Probita recovery keeps the chosen Lil Bloat item and one family rec
   assert.equal(f.p.getInventory().getAmount(obj('bloatpet')),1);assert.equal(f.p.getInventory().getAmount(obj('verzikpet')),0);assert.deepEqual(f.p.getAttribute('pets.owned'),[obj('bloatpet')]);
 });
 
-for(const [itemName,npcName,form]of [['maidenpet','verzik_pet_maiden',1],['xarpuspet','verzik_pet_xarpus',5]])test(`native menagerie preserves ${itemName} icon, roaming NPC and Take identity`,async t=>{
+for(const [itemName,npcName,form]of [['maidenpet','poh_verzik_pet_maiden',1],['xarpuspet','poh_verzik_pet_xarpus',5]])test(`native menagerie preserves ${itemName} icon, roaming NPC and Take identity`,async t=>{
   const f=actor(t),varbits=[],sender=f.p.getPacketSender(),sendVarbit=sender.sendVarbit.bind(sender);t.mock.method(sender,'sendVarbit',(id,value)=>{varbits.push([id,value]);return sendVarbit(id,value);});
   MaxHouse.maxHouse({player:f.p});House.enterHouse(f.p,false);const h=House.houseFor(f.p),e=h.furnitureEntries().find(x=>x.room.roomKey==='MENAGERIE_INDOORS'&&/HOUSE$/.test(x.furniture.buildableKey));assert.ok(e);
   const id=ConstructionData.BUILDABLE_BY_KEY.get(e.furniture.buildableKey).objectIds[0],at=e.location;f.p.setLocation(at.clone().add(-1,0));f.p.needsPlacement=false;const slot=give(f,obj(itemName));
   await send(f,{type:'item_on_object',objectId:id,x:at.getX(),y:at.getY(),itemId:obj(itemName),slot,widgetId:149<<16});assert.equal(f.p.getInventory().getAmount(obj(itemName)),0);
-  assert.ok(h.getNpcs().some(n=>n.getId()===npc(npcName)));assert.ok(varbits.some(([id,value])=>id===core.CacheDefinitions.getVarbitId('poh_menagerie_multiform_verzikpet')&&value===form));
+  const roamer=h.getNpcs().find(n=>n.getId()===npc(npcName));assert.ok(roamer,'the house NPC roams, which keeps its options');assert.ok(roamer.getDefinition().getActions().includes('Pick-up'));assert.ok(varbits.some(([id,value])=>id===core.CacheDefinitions.getVarbitId('poh_menagerie_multiform_verzikpet')&&value===form));
   await send(f,{type:'object_option',id,x:at.getX(),y:at.getY(),action:'View'});assert.equal(f.p.getInterfaceId(),211);
   const row=[...core.CacheDefinitions.getEnumValues(985)].find(([,itemId])=>itemId===obj('verzikpet'))[0];for(let i=0;i<2;i++)await send(f,{type:'widget_action',widgetId:(211<<16)|7,groupId:211,childId:7,slot:row,buttonNum:1});
   assert.equal(f.p.getInventory().getAmount(obj(itemName)),1);assert.equal(f.p.getInventory().getAmount(obj('verzikpet')),0);

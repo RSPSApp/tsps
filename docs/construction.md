@@ -572,6 +572,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
   Hitting it pays no experience (Wiki, Combat dummy, revision 14913427). Ours: nor does the cast,
   a spell's base experience or Invocate's.
+  The ornate undead dummy goes over the undead one. Swap, on it or on its NPC, opens "Pick a dummy":
+  the undead and plain kinds are free, the wilderness, Kalphite, Kurask, Vampyre and dragon ones
+  each cost their items once (rsprox 229/2767 ticks 665-2202). The kind and what is unlocked are the
+  house save's `ornateDummy`; the client's copy of the kind is `poh_dummy_current`. Guests can attach,
+  hit and detach the owner's dummy. Ours: only the owner can Swap. Missing: a kind doesn't yet count
+  as undead, a dragon and so on in combat.
 - **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
   across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
   (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,
@@ -1359,9 +1365,8 @@ does not open onto the unbuilt filler. After a room edit in building mode, a ser
 outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
 again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
 call or carried goods put them, including on a seated owner's chair. Guiding a guest,
-carrying goods and a call keep the servant where that work puts them. A walk guide
-pauses the wander until the guest arrives or stops following, then wandering resumes from
-that tile. No recording shows a servant using the stairs while watched, so wandering stays
+carrying goods and a call keep the servant where that work puts them. Walking up to a guest
+pauses the wander until they are reached. No recording shows a servant using the stairs while watched, so wandering stays
 on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
@@ -1421,10 +1426,20 @@ Wiki:
 - Tea is offered 40 ticks after it was asked for, with "Yes please / No thanks / Actually I
   don't want any"; drinks with "Yes please / No thanks / Something else". Ours: drinks after
   27 ticks.
+- Guests (recordings 911210, 911211 and 911214-911218, world 367): a servant told to greet
+  guests sets off towards one two ticks after they arrive, bows and speaks; Talk-to, or an item
+  used on the servant, opens the same talk. Rick asks "Shall I take you to the guvner?" with
+  "Lead on. / I'll find my own way. / Can you show me out?"; the other four say good day with
+  "Thank you / Can you show me out?". Being shown out is black on the last continue and outside
+  two ticks later. "Lead on." sets the guest and Rick down beside the owner two ticks after the
+  black, and Rick is back at the entrance six ticks on. Ours: a servant on another floor comes
+  straight back to the entrance, one who cannot reach the guest in 30 ticks gives up, one whose
+  wage is due says "The servant is busy.", and nobody is led to an owner in a combat ring.
 
 Not covered by either source: the Maid's and Cook's in-house greeting and "You rang", the
 wage demand of Rick, the Maid and the Cook, a full-inventory line other than the Demon
-butler's, guests' conversations with the servant, and the Butler's guest greeting.
+butler's, a servant's choice of drinks for a guest (911212 ticks 2392-2401 shows Rick offering one,
+not built), and what a servant does for guests while the owner is out of the house.
 
 ### Boss lair display
 

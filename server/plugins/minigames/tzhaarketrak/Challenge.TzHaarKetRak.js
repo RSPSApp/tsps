@@ -10,8 +10,9 @@
  *   tick: clockwise round the arena from the northernmost, spread over the 8-tick attack cycle.
  *   Each brings five Yt-HurKot at half health: they walk to it and heal it until drawn off, do
  *   not come again, and go when it dies.
- * - The last Jad down completes it: the completion lines at once, the player back by
- *   TzHaar-Ket-Rak a few ticks later for the reward (Rewards.TzHaarKetRak.js). Dying, the cave
+ * - The last Jad down completes it. The ending is staged as recorded (data `win`): the completion
+ *   lines and the fade 5 ticks later, the player back by TzHaar-Ket-Rak in the dark at 8, the
+ *   TokKul and his talk at 11 (Rewards.TzHaarKetRak.js). Dying, the cave
  *   exit or logging out first fails it, with TokKul for any Jads killed. It is a safe activity:
  *   nothing is lost on death.
  * - The Infinite Challenge (7; data `infinite`, rsprox 227/00227 and others) opens once the Sixth
@@ -29,7 +30,7 @@ const CHALLENGE_ATTRIBUTE = "tzhaar-ket-rak:challenge";
 const DEFEATED_MESSAGE = "You have been defeated!";
 
 let ChallengeArea = null;
-let hooks = { lastJadDown() {}, completed() {}, failed() {}, owed: () => 0, refused() {} };
+let hooks = { lastJadDown() {}, announce() {}, completeTasks() {}, completed() {}, failed() {}, owed: () => 0, refused() {} };
 
 /**
  * The tile beside the Jad's footprint nearest `from`: on its west or east side when `from` is
@@ -65,15 +66,20 @@ class Challenge {
     /** The duration counts from the Jads' arrival, as the recorded durations do. */
     this.startTick = -1;
     this.kills = 0;
+    /** The tick the last Jad died on, and the one the player is taken out on. */
+    this.wonAt = -1;
     this.endAt = -1;
-    /** Set with the completion lines at the last Jad's death; the reward follows on the way out. */
+    /** Set at the last Jad's death; `told` with the completion lines, the reward follows outside. */
     this.result = null;
+    this.told = false;
+    /** The staged ending: the player held in the dark from the lines on. */
+    this.ending = false;
     this.over = false;
     /** The staged entry: the player held, and the minimap dark with the screen. */
     this.staging = false;
     this.landed = false;
     this.minimapHidden = false;
-    /** The entry's own songs play (Shuffle mode only), and the arena's is still to come. */
+    /** The entry's own songs play (Area mode only), and the arena's is still to come. */
     this.ownMusic = false;
     this.silent = false;
     /** For Combat Achievements: styles dealt, per Jad and overall, and the inventory kept empty. */
@@ -241,13 +247,17 @@ class Challenge {
       return;
     }
     if (this.jads.length === 0 && this.endAt === -1) {
-      this.endAt = Common.cycle() + Common.data.endTicks;
+      this.wonAt = Common.cycle();
+      this.endAt = this.wonAt + Common.data.win.outsideTicks;
       hooks.lastJadDown(player, this);
-      winMusic(player, this);
     }
     // A player going down to a last hit in flight is left to the death path, which counts the win.
     if (dying(player)) return;
-    if (this.endAt !== -1 && Common.cycle() >= this.endAt) complete(player);
+    if (this.wonAt === -1) return;
+    const since = Common.cycle() - this.wonAt;
+    if (since >= Common.data.win.linesTicks) darken(player, this);
+    if (since >= Common.data.win.minimapOffTicks) setMinimap(player, this, false);
+    if (Common.cycle() >= this.endAt) complete(player);
   }
 
   unboundDeath() {
@@ -263,7 +273,7 @@ class Challenge {
   /** Ticks from the Jads' arrival to the last one's death (or to now). */
   elapsedTicks() {
     if (this.startTick === -1) return 0;
-    return (this.endAt === -1 ? Common.cycle() : this.endAt - Common.data.endTicks) - this.startTick;
+    return (this.wonAt === -1 ? Common.cycle() : this.wonAt) - this.startTick;
   }
 
   dealt(target, style, delay = 0) {
@@ -385,26 +395,70 @@ function end(player) {
   challenge.destroy();
   release(player, challenge);
   if (challenge.landed) Common.sendVarbit(player, "inInferno", 0);
-  Common.closeFade(player);
+  // A won one's screen stays dark, and the player held, until `lighten` and the reward.
+  if (!challenge.ending) Common.closeFade(player);
   endMusic(player, challenge);
   player.getCombat?.().reset?.();
   player.moveTo(Common.toLocation(Common.data.outside));
   return challenge;
 }
 
-function complete(player, { logout = false } = {}) {
+/** The completion's lines and jingle, once. */
+function tellWin(player, challenge) {
+  if (challenge.told) return;
+  challenge.told = true;
+  hooks.announce(player, challenge);
+  winMusic(player, challenge);
+}
+
+/**
+ * The lines come with the fade to black (rsprox 237/01151 t451, 237/01141, 237/01161, 227/00091 and others, all 51
+ * recorded endings): the player held, out of prayer, cured of disease, and every level, Hitpoints and Prayer back to where it rests.
+ */
+function darken(player, challenge) {
+  if (challenge.ending) return;
+  challenge.ending = true;
+  if (challenge.landed) Common.sendVarbit(player, "inInferno", 0);
+  challenge.landed = false;
+  player.getMovementQueue?.()?.setBlockMovement(true).reset();
+  tellWin(player, challenge);
+  Common.fade(player, true);
+  Common.restoreLevels(player);
+}
+
+/** The screen and the minimap back, the tick after the move. */
+function lighten(player, challenge) {
+  if (player.isRegistered?.() === false) return;
+  setMinimap(player, challenge, true);
+  Common.fade(player, false);
+}
+
+/** The staged ending's way out: outside in the dark, then the light, then the reward and his talk. */
+function complete(player) {
   const challenge = end(player);
   if (!challenge) return;
-  if (challenge.result) hooks.completed(player, challenge, { logout });
-  else hooks.failed(player, challenge, { logout });
+  Common.later(1, () => lighten(player, challenge));
+  hooks.completed(player, challenge, { dark: true });
 }
 
 /** Out early - unless the last Jad was already down, which still counts as the win. */
 function fail(player, { logout = false, died = false } = {}) {
+  const staged = player.getAttribute?.(CHALLENGE_ATTRIBUTE);
+  if (staged instanceof Challenge && staged.ending) {
+    // Out of the staged ending before its time (a logout, a death): nothing of it is left on the player.
+    staged.ending = false;
+    setMinimap(player, staged, true);
+    player.getMovementQueue?.()?.setBlockMovement(false);
+  }
+  if (staged instanceof Challenge && staged.result) tellWin(player, staged);
   const challenge = end(player);
   if (!challenge) return;
-  if (challenge.result) hooks.completed(player, challenge, { logout });
-  else hooks.failed(player, challenge, { logout, died });
+  if (challenge.result) {
+    hooks.completed(player, challenge, { logout });
+  } else {
+    if (!logout) Common.refreshInterface(player);
+    hooks.failed(player, challenge, { logout, died });
+  }
 }
 
 /**
@@ -468,9 +522,12 @@ function start(player, number) {
   return challenge;
 }
 
-/** Silent from the pick. Recorded in Shuffle mode only: in the others the area's music changes as anywhere else. */
+/**
+ * Silent from the pick, in Area mode (rsprox 237/01151 ticks 164-181). Until the 11 February 2026 update (in revision 236) varp 18 (musicplay) said 1 for Area
+ * mode, so the older recordings are in Area mode too.
+ */
 function startMusic(player, challenge) {
-  if (!Common.inShuffleMode(player)) return;
+  if (Common.ownSong(player)) return;
   challenge.ownMusic = true;
   challenge.silent = true;
   Common.holdMusic(player, true);
@@ -482,15 +539,15 @@ function arenaMusic(player, challenge) {
   challenge.silent = false;
   Common.holdMusic(player, false);
   // Switched to another mode meanwhile: that mode picks the music up again by itself.
-  if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.arena, Common.data.music.arenaFades);
+  if (!Common.ownSong(player)) Common.playSong(player, Common.data.music.arena, Common.data.music.arenaFades);
 }
 
 /**
- * The last Jad down: silence and the victory jingle, and no other song until the player is outside. Alike in Shuffle
- * (rsprox 227/00228 tick 79) and Area mode (237/01151 tick 451); not recorded in Single mode, which keeps its song.
+ * With the completion lines: silence and the victory jingle, and no other song until the player is outside (rsprox 227/00228
+ * tick 79, 237/01151 tick 451, both in Area mode). On Single or Shuffle the jingle alone, and the player's song after it.
  */
 function winMusic(player, challenge) {
-  if (!Common.inSingleMode(player)) {
+  if (!Common.ownSong(player)) {
     challenge.ownMusic = true;
     Common.holdMusic(player, true);
     Common.silence(player, Common.data.music.arenaFades);
@@ -503,7 +560,7 @@ function endMusic(player, challenge) {
   if (!challenge.ownMusic) return;
   challenge.silent = false;
   Common.holdMusic(player, false);
-  if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.outside);
+  if (!Common.ownSong(player)) Common.playSong(player, Common.data.music.outside);
 }
 
 /** The minimap goes dark while the screen fades. */
@@ -581,6 +638,14 @@ function leaveWorld({ player }) {
   if (challengeOf(player)) fail(player, { logout: true });
 }
 
+/** A server stop saves without a logout: a win whose lines are still to come has its tasks in that save. Called off, the lines follow. */
+function serverStops() {
+  for (const player of Common.core.World.getPlayers()) {
+    const challenge = challengeOf(player);
+    if (challenge?.result) hooks.completeTasks(player, challenge);
+  }
+}
+
 /** "persistence:window-items": a save has the TokKul that leaving now would pay, a server stop's too (no logout runs then). */
 function savedTokkul({ player, items }) {
   const challenge = challengeOf(player);
@@ -605,6 +670,7 @@ function attach(api, handlers) {
   api.onObjectSecondClick(Common.ids.locs.exit, exitCave);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
+  api.onServerShutdown(serverStops);
   api.onCustomEvent("persistence:window-items", savedTokkul);
   api.onPlayerDealtDamage(dealt);
 }

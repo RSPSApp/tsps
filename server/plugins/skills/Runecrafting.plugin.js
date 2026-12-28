@@ -32,6 +32,7 @@ const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
+const HatOfTheEye = require("./runecrafting/HatOfTheEye.Runecrafting");
 const { actionExperience } = require("./SkillActions");
 const { talkMaySetOff } = require("../world/LastClick");
 const ArriveDelay = require("../objects/ArriveDelay");
@@ -824,6 +825,12 @@ function matchesRuins(ruins, itemId, tiara) {
   return itemId === specific || itemId === shared;
 }
 
+/** Whether the player's worn head slot gets the ruins in: the matching tiara, or an attuned Hat of the Eye. */
+function matchesWornTiara(ruins, player, headId = player.getEquipment().getItems()[Equipment.HEAD_SLOT]?.getId()) {
+  return matchesRuins(ruins, headId, true)
+    || (HatOfTheEye.isHat(headId) && matchesRuins(ruins, HatOfTheEye.attunedTiara(player), true));
+}
+
 /** Wiki: a worn Runecraft cape (or a max cape) enters every altar without a talisman or tiara;
  * the ruins' varbits (rc_no_tally_required_*) all switch on, as for a tiara (rsprox captures). */
 function wearsRunecraftCape(player) {
@@ -837,7 +844,7 @@ function syncTiaraOptions({ player }) {
   const sender = player.getPacketSender();
   const cape = wearsRunecraftCape(player);
   for (const ruins of RUINS) {
-    const enabled = cape || matchesRuins(ruins, headId, true) ? 1 : 0;
+    const enabled = cape || matchesWornTiara(ruins, player, headId) ? 1 : 0;
     if (sender.getVarbit(ruins.varbit) !== enabled) sender.sendVarbit(ruins.varbit, enabled);
   }
 }
@@ -913,7 +920,7 @@ function handleEnterRuins({ player, objectId }) {
   const ruins = RUINS_BY_ID.get(objectId);
   if (!ruins) return false;
   const headId = player.getEquipment().getItems()[Equipment.HEAD_SLOT]?.getId();
-  if (!matchesRuins(ruins, headId, true) && !wearsRunecraftCape(player)) return false;
+  if (!matchesWornTiara(ruins, player, headId) && !wearsRunecraftCape(player)) return false;
   if (ruins.name === "Death" && !canEnterDeathAltar(player)) return true;
   enterRuins(player, ruins);
   return true;
@@ -992,12 +999,8 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
   const { Task } = pluginApi.core;
   const token = { from: player.getLocation?.()?.clone?.() ?? null, fromInstance: player.getPrivateArea?.() != null, onRelease };
   player.setAttribute(TRAVEL_ATTRIBUTE, token);
-  player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement(true);
-  player.setUntargetable?.(true);
-  player.setTeleporting?.(true);
   let tick = 0;
-  pluginApi.getTaskManager().submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(1, player, false);
     }
@@ -1032,7 +1035,18 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
       releaseTravel(player, token);
       super.stop();
     }
-  })());
+  })();
+  pluginApi.getTaskManager().submit(task);
+  // After the task that lets go of them. A start that fails ends the travel.
+  try {
+    player.getMovementQueue().reset();
+    player.getMovementQueue().setBlockMovement(true);
+    player.setUntargetable?.(true);
+    player.setTeleporting?.(true);
+  } catch (error) {
+    task.stop();
+    throw error;
+  }
 }
 
 /**
@@ -1432,6 +1446,7 @@ module.exports = {
     api.onPlayerLogin(syncTiaraOptions);
     api.onPlayerDeath(cancelTravelOnDeath);
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
+    api.onCustomEvent("runecrafting:hat-attuned", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
     ArriveDelay.ignoreInputWhenDue(api);
     api.onCustomEvent("player:skull-hold", holdAbyssSkull);
@@ -1460,6 +1475,7 @@ module.exports = {
     Extracts.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
+    HatOfTheEye.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);
 
     for (const talisman of TALISMANS.values()) {

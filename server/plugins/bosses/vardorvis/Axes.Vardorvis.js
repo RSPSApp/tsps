@@ -2,13 +2,16 @@
  * The swinging axes (rsprox 3285):
  * - Large Tendrils rise on as many of the arena's eight edge quadrants as his hitpoints call for
  *   (Wiki: one above 690, two from 231 with a chance of a third, three below; awakened two, three
- *   with a chance of a fourth from 462, four below), facing the centre, and wind up a tick later.
+ *   from 1,000, four below: captured, the 1,000 an estimate), facing the centre, and wind up a tick later.
  * - Three ticks after rising they go and each throws its axe: the axe appears two tiles in from
  *   its tendril (a 3x3 spinning axe) and an axe stub plays on the tendril's spot for a tick. The
- *   axe crosses the arena 2, 2, 2 and 1 tiles a tick and is gone the tick after.
- * - Each tick, before it moves, an axe cuts whoever stands under it, once per axe: up to 35 (96
- *   awakened, Wiki), half through Protect from Melee, and the cut starts the player bleeding.
- *   Awakened, the throw also cuts whoever stands on the tendril's own quadrant (no bleed, Wiki).
+ *   axe stays there for that tick, gliding one tile on the client, then moves 2, 2, 2 and 1 tiles
+ *   a tick and is gone the tick after.
+ * - The cut's tile runs behind the drawn one: 1 tile out from the tendril's spot on the throw
+ *   tick, then 2, 4, 6, 8 and 9 (data axes.reach), against the player's tile before they move,
+ *   once per axe. So standing under a tendril or on the edge in front of it is not safe. Up to 35
+ *   (96 awakened, Wiki), half through Protect from Melee. Awakened, each tendril also cuts whoever
+ *   stands on its axe's first tile as it rises (no bleed, Wiki).
  * - The cut starts the shared bleed (Bleed.plugin.js, "combat:bleed") at 3 a hit (5 awakened, 2 in
  *   Desert Treasure II's own fight: Wiki "residual damage hits of 2", rsprox 1703), its
  *   damage counted against the fight; a cut while one runs starts nothing new. Every cut plays
@@ -24,7 +27,7 @@ const DIRECTION_NAMES = {
 
 function axeCount(fight) {
   const { count } = Common.data.axes;
-  const hp = fight.boss.getHitpoints();
+  const hp = Common.thresholdHp(fight);
   const rules = count[fight.awakened ? "awakened" : "normal"];
   const [, base, extra] = rules.find(([above]) => hp > above) ?? rules[rules.length - 1];
   return base + (extra && Math.random() < count.extraChance ? 1 : 0);
@@ -48,6 +51,11 @@ function throwSet(fight) {
     return { anchor, tendril };
   });
   fight.tendrils = tendrils;
+  // Awakened: "Swinging Axes will deal damage upon appearing" (Wiki). As they rise, the tiles of
+  // the axe's first step are cut (rsprox 1156: including a tile beside a slanting tendril's own spot).
+  if (fight.awakened) {
+    for (const { anchor } of tendrils) cutPlayer(fight, { struck: new Set() }, step(anchor, axes.reach[0]), false);
+  }
   fight.at(axes.windupTicks, () => {
     for (const { tendril } of tendrils) if (tendril?.isRegistered()) tendril.performAnimation(new Common.core.Animation(axes.windupAnim));
   });
@@ -57,6 +65,12 @@ function throwSet(fight) {
     if (!fight.alive()) return;
     for (const { anchor } of tendrils) launch(fight, anchor);
   });
+}
+
+/** The tile `out` tiles from a tendril's spot towards the centre. */
+function step(anchor, out) {
+  const [dx, dy] = heading(anchor);
+  return [anchor[0] + dx * out, anchor[1] + dy * out];
 }
 
 function launch(fight, anchor) {
@@ -72,8 +86,7 @@ function launch(fight, anchor) {
   const stub = session.spawn(npcs.axeStatic, [anchor[0], anchor[1], 0], "SOUTH");
   stub?.performAnimation(new Common.core.Animation(axes.staticAnim));
   fight.at(1, () => stub?.isRegistered() && Common.api.removeNpc(stub));
-  if (fight.awakened) cutPlayer(fight, { at: anchor, struck: new Set() }, false);
-  fight.axes.push({ npc: axe, at: start, dx, dy, step: 0, struck: new Set() });
+  fight.axes.push({ npc: axe, anchor, at: start, dx, dy, tick: 0, step: 0, held: true, struck: new Set() });
 }
 
 function covers([x, y], player, session) {
@@ -82,9 +95,9 @@ function covers([x, y], player, session) {
   return px >= x && px < x + size && py >= y && py < y + size;
 }
 
-function cutPlayer(fight, axe, bleed) {
+function cutPlayer(fight, axe, tile, bleed) {
   const { player, session } = fight;
-  if (axe.struck.has(player) || player.getHitpoints() <= 0 || !covers(axe.at, player, session)) return;
+  if (axe.struck.has(player) || player.getHitpoints() <= 0 || !covers(tile, player, session)) return;
   axe.struck.add(player);
   const { maxHit } = Common.data.axes;
   Common.strike(fight.boss, player, "melee", maxHit[fight.awakened ? "awakened" : "normal"], 0, {
@@ -95,16 +108,23 @@ function cutPlayer(fight, axe, bleed) {
   Common.sound(player, Common.data.axes.cutSound);
 }
 
-/** Each tick: every axe cuts under it, then moves on (or goes, after its last step). */
+/** Each tick: every axe cuts at its reach, then moves on (or goes, after its last step). */
 function process(fight) {
   if (fight.axes.length === 0) return;
-  const { steps } = Common.data.axes;
+  const { steps, reach } = Common.data.axes;
   for (const axe of [...fight.axes]) {
     if (!axe.npc.isRegistered()) {
       fight.axes.splice(fight.axes.indexOf(axe), 1);
       continue;
     }
-    if (!fight.over) cutPlayer(fight, axe, true);
+    const out = reach[Math.min(axe.tick++, reach.length - 1)];
+    if (!fight.over) cutPlayer(fight, axe, step(axe.anchor, out), true);
+    // On the tick it appears it only glides one tile on the client; its tile stays (captured).
+    if (axe.held) {
+      axe.held = false;
+      axe.npc.exactMove(axe.npc.getLocation(), { endOffsetX: axe.dx, endOffsetY: axe.dy });
+      continue;
+    }
     if (axe.step >= steps.length) {
       Common.api.removeNpc(axe.npc);
       fight.axes.splice(fight.axes.indexOf(axe), 1);

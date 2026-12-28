@@ -20,6 +20,7 @@ Access requires completion of A Kingdom Divided. The Voice turns away players wh
 | `Judge.Yama.js` | The phase change, the stepping stones, the Judge of Yama and the way back. |
 | `PhaseThree.Yama.js` | Phase 3's turns. |
 | `Contracts.Yama.js` | His contracts: Read, signing, the overlay, what a contract does to the challenger, the reward, the Purifying sigil. |
+| `Sigils.Yama.js` | His sigils over the Chasm of Fire's demons: which one, the kill styles, the contracts' chances and the second set of ashes. |
 | `CombatAchievements.Yama.js` | His Combat Achievements: the record of a fight, which the other units report to, and what a kill earns. |
 | `Hits.Yama.js` | The damage helpers: styled hits through prayer, burn, poison, roots, map animations. |
 | `Commands.Yama.js` | Developer commands for testing. |
@@ -249,9 +250,27 @@ Not in, as there are no duo fights: one player's food or potion losing No toppin
 - Chat heads' expressions (the dialogue plays with the calm head).
 - The hiscores interface from "Do you keep any record of our fights?".
 
+## The sigils in the Chasm
+
+Sources: Wiki (Chasm of Fire, "Sigils"; the five contracts' pages); rsprox 243/960002 and 243/960003 (the icon). Everything here starts with his first contract signed; before that the Chasm's demons drop none of the five contracts.
+
+| Sigil | Killing blow | Contract | Under its sigil |
+| --- | --- | --- | --- |
+| Red | A two-handed melee weapon | Bloodied blows | 2x |
+| Yellow | A special attack, or an enchanted bolt's effect | Glyphic attenuation | 5x |
+| Green | Heavy ranged: crossbows, ballistae, chinchompas, the dwarf multicannon | Divine severance | 2x |
+| Purple | On a bound demon, or with a binding spell (ice, grasps, Bind, Snare, Entangle) | Forfeit breath | 2x |
+| Blue | Any other combat spell; not a powered staff | Sensory clouding | 2x |
+
+- The icon (`icon_yama_34x34`, frames 0 red, 1 yellow, 2 green, 3 purple, 4 blue) goes to the attacker alone, on every attack (captured).
+- A contract drops only from a kill of its own style (Wiki). Any of the five styles leaves a second set of ashes, whichever sigil is up.
+- Every 32 kills of the player's own pick one of the five at random, the same one included. Poison, a burn or a thrall taking the last hitpoint counts for nothing.
+- The Disciple of Yama by the entrance names the sigil. His line for the purple one is missing from the Wiki, so he goes on without it.
+- Ours: a killing blow of more than one style (a two-handed special attack) counts for each. The Wiki says this is unknown.
+
 ## Testing
 
-`node --test tests/yama.test.cjs tests/yama-contracts.test.cjs tests/yama-lockbox-overflow.test.cjs tests/yama-parity.test.cjs tests/yama-combat-achievements.test.cjs`
+`node --test tests/yama.test.cjs tests/yama-contracts.test.cjs tests/yama-lockbox-overflow.test.cjs tests/yama-parity.test.cjs tests/yama-combat-achievements.test.cjs tests/yama-sigils.test.cjs`
 
 Developer commands: `::yamahp <hitpoints>` (1666 or 833 reach a phase change at his next attack), `::yamakill` (a hit of his remaining hitpoints from the player, in phase 3), `::yamajudgehp <hitpoints>`, `::yamajudgekill`, `::yamacontract <divine|bloodied|glyphic|forfeit|sensory|oathplate|shard|catalyst|worm|harmony|familiar>` (hands the contract over; use it on Yama).
 

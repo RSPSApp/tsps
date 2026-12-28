@@ -55,6 +55,7 @@ module.exports = function registerDragonSlayerII(api) {
   const DREAM_BOB = { id: N.BOB_9, x: 1824, y: 5209 };
   const DREAM_NOT_BOB = { id: N.NOT_BOB, x: 1826, y: 5209 }; // tile not recorded: beside Bob
   const DREAM_ROBERT = new Location(1824, 5224, 2);
+  const robertSpecial = require("../dragonslayerii/RobertSpecial.DragonSlayerII")(api, { arena: new Boundary(1814, 1834, 5214, 5232, 2) });
   // The steps of Bob's chapter kept in ATTR_DREAM_PROGRESS, with the main varbit's value (6104) for those inside the dream.
   const DREAM = { BOB: 0, SPHINX: 1, ONEIROMANCER: 2, INSIDE: 3, GUARDIAN: 4, MEMORIES: 5 };
   const DREAM_NATIVE_STAGE = { [DREAM.INSIDE]: 110, [DREAM.GUARDIAN]: 111, [DREAM.MEMORIES]: 120 };
@@ -416,6 +417,7 @@ module.exports = function registerDragonSlayerII(api) {
         }
         const boss = player.getAttribute(ATTR_BOSS);
         if (!boss) return;
+        if (boss.getId?.() === N.ROBERT_THE_STRONG_2) return robertSpecial.process(this, player, boss);
         if ((boss.getRealId?.() ?? boss.getId?.()) === N.GALVEK_2 && (stage(player) === S.GALVEK || player.getAttribute(ATTR_REMATCH))) {
           const playerLocation = player.getLocation?.();
           const bossLocation = boss.getLocation?.();
@@ -3525,6 +3527,7 @@ module.exports = function registerDragonSlayerII(api) {
   };
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
+  module.exports._test.robertSpecial = robertSpecial;
   module.exports._test.galvek = { processGalvek, tsunami: GALVEK_TSUNAMI, bombProjectile: GALVEK_BOMB_PROJECTILE, windProjectile: GALVEK_WIND_PROJECTILE };
   Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath, keepRematchItems });
   module.exports._test.assaultDragons = ASSAULT_DRAGONS.map((dragon) => ({ ...dragon }));

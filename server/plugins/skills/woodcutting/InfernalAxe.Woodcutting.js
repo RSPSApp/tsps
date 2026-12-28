@@ -90,6 +90,15 @@ function autoBurning(player) {
   return player.getAttribute(AUTO_BURN_ATTRIBUTE) !== false;
 }
 
+/** Inventory Options submenu: Toggle (Change-Style belongs to ItemStyles). */
+function options(event) {
+  if (String(event.subOption ?? "").toLowerCase() === "toggle") {
+    toggle(event);
+    return true;
+  }
+  return false;
+}
+
 /** "Toggle", on charged and uncharged axes alike. */
 function toggle({ player }) {
   const on = !autoBurning(player);
@@ -134,8 +143,8 @@ function attach(pluginApi) {
   ]);
   api.persistAttribute(AUTO_BURN_ATTRIBUTE, true);
   api.onItemAction("Infernal axe", { Check: check, Toggle: toggle });
-  api.onItemAction("Infernal axe (or)", { Check: check, Toggle: toggle });
-  api.onItemAction("Infernal axe (uncharged)", { Toggle: toggle });
+  api.onItemAction("Infernal axe (or)", { Check: check, Toggle: toggle, Options: options });
+  api.onItemAction("Infernal axe (uncharged)", { Toggle: toggle, Options: options });
   api.onItemOnItem("Smouldering stone", "Dragon axe", makeAxe, { noted: false });
   InfernalTools.registerRecharge(api, {
     name: "infernal axe", unchargedByCharged, sourceIds: [ids.SMOULDERING_STONE, ids.DRAGON_AXE],

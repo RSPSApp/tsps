@@ -664,8 +664,8 @@ test("the roof's ladder and trapdoor: the reach, and the other floor a tick late
   f.player.getSkillManager().setMaxLevels(agility, 35).setCurrentLevel(agility, 36, false);
   await f.connection.dispatch([{ type: "object_option", id: 26118, x: 2715, y: 3472, clickType: 1 }]);
   for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
-  f.player.setAttribute("potions:boost-cycle", 1);
-  h.PM.emitPlayerProcess({ player: f.player });
+  f.player.setAttribute("potions:drain-timer", 25);
+  h.PM.emitCustomEvent("stats:restore-timer-sent", { player: f.player });
   h.ticks(f, 3);
   assert.equal(f.player.getLocation().getZ(), 1);
   assert.equal(f.messages.at(-1).text, "You need an Agility level of 36 to climb this ladder.");
@@ -701,8 +701,8 @@ test("a boost that runs out during the hammering mends nothing and pays nothing,
     await useOn(f, BROKEN_PILLAR, ANVIL, ANVIL_AT);
     for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
     h.ticks(f, wait);
-    f.player.setAttribute("potions:boost-cycle", 1); // the Potions plugin's own decay, a minute after the last
-    h.PM.emitPlayerProcess({ player: f.player });
+    f.player.setAttribute("potions:drain-timer", 25); // the Potions plugin's own decay, a minute after the last
+    h.PM.emitCustomEvent("stats:restore-timer-sent", { player: f.player });
     assert.equal(skills.getCurrentLevel(smithing), 29);
     h.ticks(f, 5);
     const refused = f.messages.filter(({ text }) => text === "You need a Smithing level of 30 to repair the pillar.").length;

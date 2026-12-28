@@ -127,6 +127,28 @@ function say(player, variant, fill = {}) {
   });
 }
 
+/** Players kept busy by his talk after a challenge. */
+const busyTalks = new WeakSet();
+
+/** `say` after a challenge: busy until the talk is over (rsprox 235/03886 ticks 160-167, 237/01151 ticks 631-636). */
+function sayBusy(player, variant, fill) {
+  busyTalks.add(player);
+  Common.setBusy(player, true);
+  say(player, variant, fill);
+  endBusyTalk(player);
+}
+
+/** Ends busy once no chatbox is up: a line that closes may be followed by the next one on the same tick. */
+function endBusyTalk(player) {
+  if (!busyTalks.has(player)) return;
+  Common.later(1, () => {
+    if (player.getPacketSender().getChatboxGroupId() >= 0 || !busyTalks.delete(player)) return;
+    Common.setBusy(player, false);
+    // The cleared overlay of a won challenge's ending goes with his talk (rsprox 227/00223, 227/00228, 237/01141).
+    Common.closeFade(player);
+  });
+}
+
 /**
  * The cache's generic option menu ("menu", script 217): title, "a|b|c", numbered. The Infinite
  * Challenge follows the Sixth, with the label the recordings send, only once the Sixth is completed
@@ -147,6 +169,11 @@ function openMenu(player) {
   const sender = player.getPacketSender();
   const menu = Common.ids.menu;
   sender.sendInterfaceRemoval();
+  // His talk closed for the menu, whose own busy follows.
+  if (busyTalks.delete(player)) {
+    Common.setBusy(player, false);
+    Common.closeFade(player);
+  }
   sender.sendInterface(menu);
   sender.sendClientScript(MENU_SCRIPT, 1, MENU_TITLE, labels.join("|"));
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);
@@ -176,6 +203,7 @@ function chooseOption(event) {
 
 /** The menu closed by any route without a pick, which takes it off `pendingMenus` first. */
 function closeMenu({ player, interfaceId }) {
+  endBusyTalk(player);
   if (interfaceId !== Common.ids.menu || !pendingMenus.delete(player)) return;
   Common.setBusy(player, false);
 }
@@ -210,5 +238,5 @@ function attach(api, { start, refusal: refuse }) {
 }
 
 module.exports = {
-  attach, say, openMenu, chooseOption, chooseVariant, answerCondition, fillLine, onAction, VARIANT, STEP, OPEN_MENU_STEPS,
+  attach, say, sayBusy, openMenu, chooseOption, chooseVariant, answerCondition, fillLine, onAction, VARIANT, STEP, OPEN_MENU_STEPS,
 };

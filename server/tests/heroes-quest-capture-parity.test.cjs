@@ -318,7 +318,7 @@ test("Grip's death (Pt2 tick 189): the Phoenix kill writes stage 5 and drops the
   const grip = core.NPC.create(core.NpcIdentifiers.GRIP, new core.Location(2774, 3197, 0));
   PM.emitNpcDeath({ killer: p, npc: grip, npcId: core.NpcIdentifiers.GRIP, location: { x: 2774, y: 3197, z: 0 } });
   assert.equal(stage(p), 5);
-  const keyring = core.ItemOnGroundManager.ownedBy(p.getUsername()).find((item) => item.getItem().getId() === items.GRIPS_KEYRING);
+  const keyring = core.World.getItems().find((item) => !item.isPendingRemoval() && item.getItem().getId() === items.GRIPS_KEYRING);
   assert.ok(keyring, "the keyring is on the ground");
   t.after(() => core.ItemOnGroundManager.deregister(keyring));
   assert.deepEqual([keyring.getPosition().getX(), keyring.getPosition().getY()], [2774, 3197]);

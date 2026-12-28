@@ -55982,7 +55982,7 @@
             "searchHints": [
               "text:Heroes' Quest"
             ],
-            "verifiedCommit": "0d79b0b2b0ecc36340f8e4496a464b825c9a5f75",
+            "verifiedCommit": "403163de94b441610901219bed33a76dece85313",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -56128,7 +56128,8 @@
                       "[?from=432&to=436] The same for herokitchendoor (2628), with synth_sound 62 (t434).",
                       "[?from=516&to=519] The miscellaneous key on pete_sidedoor (2622): the same swap and sound (t517).",
                       "[?from=541&to=545] Grip's \"Stay out of my drinks cabinet!\" and his walk to the searcher.",
-                      "[?from=575&to=581] synth_sound blade3_mail (22) with each hit on Grip (t575, t581; t586)."
+                      "[?from=575&to=581] synth_sound blade3_mail (22) with each hit on Grip (t575, t581; t586).",
+                      "[?from=587&to=593] Grip's death begins at 587. At 589 heroquest changes from 4 to 5 and one ownerless keyring (1588) appears at 2774,3197,0 with despawn 199. Removed at 593. Only the drop and stage change are matched here."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=368&to=370"
                   },
@@ -56182,10 +56183,11 @@
                   "The Wiki, not built, and in no public recording: Grip's keyring opens the treasure room only for a player who has once had a miscellaneous key, and a Black Arm member who has finished can get another key from Grip to help a partner.",
                   "The Black Arm member's own side of the mansion, who takes the keyring, the keyring used on the treasure room's door, the chest, the hideout, and the feather without ice gloves: no public recording.",
                   "Whether the lava eel's waiting animation is the cast throughout: 41b shows it at t961, t963 and t967, among the player's own clicks.",
-                  "Not built: the partner key and candlestick transfers (138 t407-409 and t663-666), the public 199-tick keyring (t589) and a completed Phoenix helper's kill. The keyring is private. The packets do not identify the t593 taker.",
+                  "The item-on-player hand-over itself remains open (138 t407-409 and t663-666). Ordinary trade remains available where allowed. No shared candlestick limit, so a pair can have the solo substitute plus both chest rewards.",
+                  "The t593 picker is unknown. Applying the same drop at stages 5 and 6 is our inference, and to a completed Phoenix helper it follows Wiki Trivia, with no public recording of any of the three. The existing keyring inventory, equipment and bank check remains. Black Arm kills stay private. Loot tracker script 7191 at t589 is missing.",
                   "Solo exception: at stages 4 and 5 a Phoenix killer with no candlestick gets one. A personal ground copy, grave, Death's Office or retrieval storage also prevents replacement. Black Arm can take two from the chest."
                 ],
-                "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops, oil slots and eel packets. The solo route remains available."
+                "notes": "Matched the listed door swaps, cabinet response, combat sounds, drops including the public Phoenix keyring at 138 t589, oil slots and eel packets. The solo route remains available."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -78953,13 +78955,13 @@
                   }
                 ],
                 "uncovered": [
-                  "Main spends 1% of the resources a build (150 of 15,000 units) for 76 experience and 3% sanctity; the recordings show 7 to 56 units.",
+                  "How much repair a build gives in a normal world: 1% for every 50 units all builders spend is ours, from rsprox.net 1846, a Leagues world (5,037 units from 0% to 100%, t9074-t9957; 441 for 9%, t7528-t7890). The wall pieces fill one by one there, so its rate is not even.",
                   "A shade's death allows the altar to be lit in the quest from 20% sanctity on main: no public recording found.",
-                  "A plain hammer, the pool's top and sanctity at 100%: no public recording found. Repair below 100% and the Flamtaer bracelet on the recorded player: no public normal-world recording found; the maintainers read both in rsprox.net 1846, a Leagues world, and main is not compared with it.",
+                  "A plain hammer: no public recording found; its chance on main is the Flamtaer hammer's. The pool's top (15,792 of 15,000 units, t9374), sanctity at 100% (t9256), repair below 100% and the Flamtaer bracelet are recorded in rsprox.net 1846 only, a Leagues world.",
                   "Shades hitting the walls (animation 1284, sound 2097): seen in both recordings, at 100% repair only; main does not have it. The temple falling: no public recording found; main takes 1% a minute once nobody has built for a minute, an estimate of ours.",
                   "Lighting the altar can fail on live (5da7a057 t50, t54); it never does on main. The 100 Firemaking experience for lighting it is the Wiki's."
                 ],
-                "notes": "Now as recorded: the lit altar burns out after 99 ticks (5da7a057 t48-t161), and sanctifying takes a dose every 4 ticks with animation 832, its sound and box, and goes on from the oil to the serum (5da7a057 t236-t243). Repairing plays animation 832, makes its first attempt 3 ticks after the click, takes one set a build and ends after 101 ticks (5da7a057 t26-t127), and the first build on the repaired temple allows the altar to be lit whatever the sanctity (ea271680 t23, 5da7a057 t29)."
+                "notes": "Now as recorded: a build spends an even roll from 0 to half of Crafting with the Flamtaer hammer's 40, 7 at least, for half of that as experience and 1% sanctity for 28 (doubled by a Flamtaer bracelet on three builds in four), and 83% of the attempts build. The lit altar burns out after 99 ticks (5da7a057 t48-t161), and sanctifying takes a dose every 4 ticks with animation 832, its sound and box, and goes on from the oil to the serum (5da7a057 t236-t243). Repairing plays animation 832, makes its first attempt 3 ticks after the click, takes one set a build and ends after 101 ticks (5da7a057 t26-t127), and the first build on the repaired temple allows the altar to be lit whatever the sanctity (ea271680 t23, 5da7a057 t29)."
               },
               {
                 "id": "implement-objectives-scoring-and-rewards",

@@ -72,6 +72,9 @@ without one of them the screen stays away and the design opens at once.
   the welcome screen first. The saved attribute `display-names:first-name-pending` remembers it: only
   opening the screen sets it, and setting the name clears it. If the account has a name, a character
   on another world or another character by then, it gets only the design.
+- An account that logs out in the design after that goes back to it at its next login, also without the
+  welcome screen (saved attribute `makeover-mage:first-design-pending`, cleared once it is confirmed or closed).
+  On a Hardcore world Death holds his greeting until then, as at the first login.
 - What else a new account goes through (the past-experience screen, the account type on a world
   without Tutorial Island, a league's tutorial, Death's greeting on a Hardcore world) waits for the name
   (`account:creation-pending`).

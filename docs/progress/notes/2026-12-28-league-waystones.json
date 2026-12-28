@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2026-12-28, fix/league-waystones: the Waystones of Asgarnia, the Fremennik Province, the Kharidian Desert, the Wilderness and Great Kourend stand at the Wiki's pins, which match the five recorded stones' tiles; their rotations are ours, as no recording reaches them. The area teleport lands on a free tile near its hub, never inside a stone or a wall. Verified by tests of the ten tiles, the Channel options and the landings of all ten areas; not seen in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-waystones.json",
+    "server/plugins/modes/leagueareas/Teleport.LeagueAreaUnlocks.js",
+    "server/tests/league-areas.test.cjs"
+  ]
+}

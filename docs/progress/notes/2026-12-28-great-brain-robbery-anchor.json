@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Great Brain Robbery",
+  "note": "2026-12-28, branch fix/quests-found-by-bots: the Barrelchest's death drops its broken anchor and moves the quest on again. The kill's location is a plain { x, y, z }, which the anchor's drop read as a Location, so the handler stopped with an error before the drop and the next stage. Verified by server/tests/great-brain-robbery-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GreatBrainRobbery.Quest.js",
+    "server/tests/great-brain-robbery-capture.test.cjs"
+  ]
+}

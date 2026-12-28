@@ -13,7 +13,7 @@ const LANDING = [2271, 5344];
 const OUTSIDE = [2544, 5111];
 const MENU = 187;
 const [AREA, SHUFFLE, SINGLE] = [0, 1, 2];
-const [SILENCE, INFERNO, MOR_UL_REK] = [147, 500, 502];
+const [SILENCE, INFERNO, MOR_UL_REK, OWN_SONG] = [147, 500, 502, 76];
 let Challenge, busy, minimap, inInferno;
 
 before(async () => {
@@ -42,6 +42,8 @@ async function openMenu(t, { items = [], mode = AREA, precise = false } = {}) {
   sender.sendVarbit(h.core.CacheDefinitions.getVarbitId('jad_challenge_master_met'), 1);
   const close = sender.closeSubInterface.bind(sender);
   sender.closeSubInterface = (uid, ...rest) => { f.calls.push({ tick: f.tick, name: 'closeSubInterface', args: [uid] }); return close(uid, ...rest); };
+  const tab = sender.sendTabInterface.bind(sender);
+  sender.sendTabInterface = (...args) => { f.calls.push({ tick: f.tick, name: 'sendTabInterface', args }); return tab(...args); };
   if (precise) sender.sendVarbit(h.core.CacheDefinitions.getVarbitId('option_precise_timing'), 1);
   if (mode !== AREA) f.player.setAudioSetting(h.core.Music.MODE_VARP, mode);
   f.varbits = [];
@@ -157,7 +159,11 @@ for (const [how, leave] of INTERRUPTS) for (const when of [2, 4, 9]) {
     assert.equal(Challenge.challengeOf(f.player), null);
     h.ticks(f, 20);
     assert.deepEqual(changes(f, minimap), [2, 0]);
-    assert.deepEqual(changes(f, busy), [1, 0]);
+    // His talk outside is busy too, until it is answered.
+    const talked = h.shown(f) !== null;
+    if (talked) await h.continueLine(f);
+    h.tick(f);
+    assert.deepEqual(changes(f, busy), talked ? [1, 0, 1, 0] : [1, 0]);
     assert.notEqual(changes(f, inInferno).at(-1), 1);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
     assert.equal(overlay(f).at(-1)[1], 'close');
@@ -236,8 +242,8 @@ test('the scoreboard clicked with the menu open: the menu ends busy, the board s
   assert.deepEqual(sent(f, busy).map(([, value]) => value), [1, 0, 1]);
 });
 
-test('in Shuffle mode, the recorded one: silence at the pick, the Inferno track at 17, the city track outside', async (t) => {
-  const f = await enter(t, { mode: SHUFFLE });
+test('in Area mode, the recorded one: silence at the pick, the Inferno track at 17, the city track outside (rsprox 237/01151 t164-181)', async (t) => {
+  const f = await enter(t, { mode: AREA });
   f.songs = f.songs.filter(([tick]) => tick >= f.pick);
   to(f, 13);
   await click(f, 2);
@@ -247,9 +253,12 @@ test('in Shuffle mode, the recorded one: silence at the pick, the Inferno track 
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
 });
 
-for (const [name, mode] of [['Shuffle', SHUFFLE], ['Area', AREA]]) {
-  test(`${name} mode, the last Jad down: silence and the victory jingle, the city track outside (rsprox 227/00228 t79-82, 237/01151 t451-454)`, async (t) => {
+for (const [name, mode, own] of [['Area', AREA, false], ['Shuffle', SHUFFLE, true], ['Single', SINGLE, true]]) {
+  const what = own ? "the victory jingle, and the player's own song goes on" : 'silence and the victory jingle, the city track outside (rsprox 227/00228 t79-82, 237/01151 t451-454)';
+  test(`${name} mode, the last Jad down: ${what}`, async (t) => {
     const f = await enter(t, { mode, precise: true });
+    const session = f.player.getSession();
+    if (own) session.setCurrentMusicTrack(OWN_SONG);
     to(f, 30);
     f.songs = [];
     const jingles = [];
@@ -260,20 +269,23 @@ for (const [name, mode] of [['Shuffle', SHUFFLE], ['Area', AREA]]) {
     challenge.startTick -= 100;
     challenge.jads[0].npc.setHitpoints(0);
     for (let i = 0; i < 5 && challenge.endAt === -1; i++) h.tick(f);
-    const won = f.tick;
+    const died = f.tick, won = died + 5;
+    h.ticks(f, 5);
     assert.deepEqual(jingles, [[won, 76]]);
-    assert.deepEqual(f.songs, [[won, SILENCE, 0, 0, 0, 0]]);
-    const lasted = `1:0${((won - f.pick - 18) * 0.6).toFixed(2)}`;
+    // The player's own song goes out again under the jingle, for the client to go back to.
+    assert.deepEqual(f.songs, [[won, own ? OWN_SONG : SILENCE, 0, 0, 0, 0]]);
+    const lasted = `1:0${((died - f.pick - 18) * 0.6).toFixed(2)}`;
     assert.ok(f.messages.some((m) => m.text === `Challenge duration: <col=ff0000>${lasted}</col> (new personal best)`), 'two decimals');
     while (Challenge.challengeOf(f.player)) h.tick(f);
     h.ticks(f, 3);
-    assert.deepEqual(f.songs.slice(1).map(([tick, ...song]) => song), [[MOR_UL_REK, 0, 0, 0, 0]]);
-    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
+    assert.deepEqual(f.songs.slice(1).map(([tick, ...song]) => song), own ? [] : [[MOR_UL_REK, 0, 0, 0, 0]]);
+    assert.equal(session.getCurrentMusicTrack(), own ? OWN_SONG : MOR_UL_REK);
+    assert.notEqual(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true);
   });
 }
 
-test('in Shuffle mode, out during the silence: the city track, and the area music no longer held', async (t) => {
-  const f = await enter(t, { mode: SHUFFLE });
+test('in Area mode, out during the silence: the city track, and the area music no longer held', async (t) => {
+  const f = await enter(t, { mode: AREA });
   to(f, 9);
   h.PM.emitCustomEvent('escape-crystal:escape', { player: f.player, handled: false });
   h.ticks(f, 20);
@@ -281,20 +293,26 @@ test('in Shuffle mode, out during the silence: the city track, and the area musi
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
 });
 
-test('in Shuffle mode, switched to Area during the silence: the area music comes at 17 by itself', async (t) => {
-  const f = await enter(t, { mode: SHUFFLE });
+test('in Area mode, switched to Single during the silence: the city track they last heard at once, on after leaving, and the area music no longer held', async (t) => {
+  const f = await enter(t, { mode: AREA });
   to(f, 9);
-  f.player.setAudioSetting(h.core.Music.MODE_VARP, AREA);
+  f.player.setAudioSetting(h.core.Music.MODE_VARP, SINGLE);
   to(f, 20);
-  assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), [[0, SILENCE], [17, INFERNO]]);
+  const heard = () => songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]);
+  assert.deepEqual(heard(), [[0, SILENCE], [10, MOR_UL_REK]]);
+  assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
   Challenge.end(f.player);
+  h.ticks(f, 10);
+  assert.deepEqual(h.at(f), OUTSIDE);
+  assert.equal(heard().length, 2, 'nothing sent outside');
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), MOR_UL_REK);
 });
 
-for (const [name, mode, expected] of [['Area', AREA, [[3, INFERNO]]], ['Single', SINGLE, []]]) {
-  test(`in ${name} mode the music is left as it was`, async (t) => {
+for (const [name, mode] of [['Shuffle', SHUFFLE], ['Single', SINGLE]]) {
+  test(`in ${name} mode the player's own song goes on through the entry`, async (t) => {
     const f = await enter(t, { mode });
     to(f, 20);
-    assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), expected);
+    assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), []);
     Challenge.end(f.player);
   });
 }
@@ -316,6 +334,151 @@ for (const [precise, time] of [[true, '0:03.00'], [false, '0:03.0']]) {
     assert.deepEqual(f.said.filter((s) => s.tick >= f.pick).map((s) => [s.tick - f.pick, s.text]), [[out + 1, 'Failure. Maybe the challenge is not for you.']]);
   });
 }
+
+/** The side tabs mounted, by group, with the PvP icons, from `from` on: [tick, group]. */
+const mounts = (f, from) => f.calls.filter((c) => c.tick - f.pick >= from && ['sendTabInterface', 'sendSubInterface'].includes(c.name))
+  .map((c) => [c.tick - f.pick, c.args[1]]).filter(([, group]) => [90, 320, 629, 387, 541, 1151, 116, 216].includes(group));
+const TABS = [90, 320, 629, 387, 541, 1151, 116, 216]; // 1151: the standard spellbook, which the sender opens as 218
+
+test('out by the exit: the side tabs and PvP icons sent again, busy from his talk to its end (rsprox 235/03886 t159-167)', async (t) => {
+  const f = await enter(t);
+  to(f, 13);
+  await click(f, 2);
+  for (let i = 0; i < 30 && Challenge.challengeOf(f.player); i++) h.tick(f);
+  const out = f.tick - f.pick;
+  assert.deepEqual([...new Set(mounts(f, 14).map(String))].sort(), TABS.map((group) => String([out, group])).sort());
+  h.ticks(f, 4);
+  assert.deepEqual(sent(f, busy), [[0, 1], [13, 0], [out + 1, 1]], 'busy with his talk up');
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(changes(f, busy), [1, 0, 1, 0]);
+});
+
+test('a challenge won: the tabs again and busy with the completion lines, until his talk is over (rsprox 237/01151 t451-461)', async (t) => {
+  const f = await enter(t);
+  to(f, 19);
+  Challenge.challengeOf(f.player).jads[0].npc.setHitpoints(0);
+  for (let i = 0; i < 9 && !f.messages.some((m) => m.text.startsWith('Your completion count')); i++) h.tick(f);
+  const won = f.tick - f.pick;
+  assert.deepEqual([...new Set(mounts(f, 14).map(String))].sort(), TABS.map((group) => String([won, group])).sort());
+  assert.deepEqual(sent(f, busy), [[0, 1], [13, 0], [won, 1]]);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  for (let i = 0; i < 4 && h.shown(f); i++) {
+    assert.deepEqual(changes(f, busy), [1, 0, 1], 'busy through his talk');
+    await h.continueLine(f);
+    h.tick(f);
+  }
+  h.ticks(f, 2);
+  assert.deepEqual(changes(f, busy), [1, 0, 1, 0]);
+});
+
+const TOKKUL = 6529;
+/** To the tick the only Jad dies on, `f.died`, with levels to restore. */
+async function win(t) {
+  const f = await enter(t);
+  to(f, 19);
+  const skills = f.player.getSkillManager(), { Skill } = h.core;
+  skills.setCurrentLevel(Skill.ATTACK, skills.getMaxLevel(Skill.ATTACK) + 5, true);
+  skills.setCurrentLevel(Skill.PRAYER, 0, true);
+  f.levels = () => [Skill.ATTACK, Skill.HITPOINTS, Skill.PRAYER].map((skill) => skills.getCurrentLevel(skill) - skills.getMaxLevel(skill));
+  const challenge = Challenge.challengeOf(f.player);
+  challenge.jads[0].npc.setHitpoints(0);
+  for (let i = 0; i < 5 && challenge.wonAt === -1; i++) h.tick(f);
+  f.died = f.tick - f.pick;
+  f.tokkul = () => f.player.getInventory().getAmount(TOKKUL);
+  return f;
+}
+const after19 = (f, list) => list.filter(([tick]) => tick >= 19).map(([tick, value]) => [tick - f.died, value]);
+
+test('a challenge won, tick by tick: the lines and the dark at 5, outside at 8, light at 9, the TokKul and his line at 11 (rsprox 237/01151 t446-457)', async (t) => {
+  const f = await win(t);
+  const seen = [];
+  let last;
+  while (f.tick - f.pick < f.died + 11) {
+    const now = JSON.stringify([h.at(f), f.tokkul(), h.shown(f) !== null, f.levels()[0], f.levels()[2] < 0]);
+    if (now !== last) seen.push([f.tick - f.pick - f.died, ...JSON.parse(last = now)]);
+    // Not on the last tick: that click would be taken as he starts to speak, and close his line.
+    if (f.tick - f.pick < f.died + 10) await walk(f);
+    h.tick(f);
+  }
+  assert.deepEqual([h.at(f), f.tokkul(), h.shown(f) !== null], [OUTSIDE, 80, true], 'at 11');
+  assert.deepEqual(seen.filter(([tick]) => tick >= 5).map(([tick, at, ...rest]) => [tick, String(at) === String(OUTSIDE), ...rest]),
+    [[5, false, 0, false, 0, false], [8, true, 0, false, 0, false]], 'held from the lines on, the walk clicks dropped');
+  assert.deepEqual(f.levels(), [0, 0, 0]);
+  assert.deepEqual(after19(f, sent(f, inInferno)), [[5, 0]]);
+  assert.deepEqual(after19(f, sent(f, minimap)), [[6, 2], [9, 0]]);
+  assert.deepEqual(after19(f, overlay(f)), [[5, 'open'], [9, 'open']]);
+  assert.deepEqual(f.messages.filter((m) => m.text.startsWith('Your completion count')).map((m) => m.tick - f.pick - f.died), [5]);
+  while (h.shown(f)) { await h.continueLine(f); h.tick(f); }
+  h.ticks(f, 2);
+  assert.equal(overlay(f).at(-1)[1], 'close', 'the overlay goes with his talk');
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('a challenge won while diseased: cured with the lines, and the levels stay restored (rsprox 237/01151 t451)', async (t) => {
+  const f = await win(t);
+  const disease = () => { const query = { player: f.player }; h.PM.emitCustomEvent('disease:state', query); return query.value; };
+  h.PM.emitCustomEvent('disease:inflict', { player: f.player, value: 20 });
+  h.ticks(f, 4);
+  assert.equal(disease(), 20, 'until the lines');
+  h.tick(f);
+  assert.equal(disease(), -1);
+  const levels = () => h.core.Skill.values().map((skill) => f.player.getSkillManager().getCurrentLevel(skill));
+  const restored = levels();
+  h.ticks(f, 40);
+  assert.deepEqual([levels(), disease()], [restored, 0]);
+});
+
+for (const [number, before, after, attributes = {}] of [
+  [1, [], ["TzHaar-Ket-Rak's Speed-Trialist"]],
+  [2, ['Facing Jad Head-on III'], ['The II Jad Challenge']],
+  [3, ["Supplies? Who Needs 'em?"], ["TzHaar-Ket-Rak's Speed-Chaser"]],
+  [6, ["It Wasn't a Fluke"], ['The VI Jad Challenge'], { 'tzhaar-ket-rak:last-completed': 5 }],
+]) {
+  test(`challenge ${number} won: the tasks for how it was fought before its lines, those for the completion and its time after (rsprox 237/01141 t12916, 237/01161 t23735)`, (t) => {
+    const f = h.actor(t, { items: [], at: [...OUTSIDE, 0], attributes: { ...attributes, 'inferno:completions': 1, [`tzhaar-ket-rak:challenge-${number - 1}-completions`]: 1 } });
+    const challenge = Challenge.start(f.player, number);
+    for (let i = 0; i < 30 && challenge.jads.length === 0; i++) h.tick(f);
+    for (const { npc } of challenge.jads) npc.setHitpoints(0);
+    h.ticks(f, 9);
+    const lines = f.messages.map((m) => m.text).filter((text) => /combat task|completion count|Challenge duration/.test(text))
+      .map((text) => (/completion count/.test(text) ? 'count' : /duration/.test(text) ? 'duration' : /<col=\w+>(.*?)<\/col>/.exec(text)[1]));
+    assert.deepEqual(lines, [...before, 'count', 'duration', ...after]);
+  });
+}
+
+for (const when of [2, 6, 9]) {
+  test(`a logout ${when} ticks after the last Jad's death: the win and its TokKul once, nothing left dark or held`, async (t) => {
+    const f = await win(t);
+    h.ticks(f, when);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    assert.equal(f.tokkul(), 80, 'before the save');
+    h.ticks(f, 15);
+    assert.deepEqual([f.tokkul(), f.player.getAttribute('tzhaar-ket-rak:challenge-1-completions'), h.at(f)], [80, 1, OUTSIDE]);
+    assert.equal(f.messages.filter((m) => m.text.startsWith('Your completion count')).length, 1);
+    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true, false);
+  });
+}
+
+test('a connection lost outside in the dark and back: paid once, and let go', async (t) => {
+  const f = await win(t);
+  h.ticks(f, 9);
+  h.PM.emitPlayerDisconnect({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 6);
+  assert.deepEqual([f.tokkul(), f.player.getMovementQueue().isMovementBlocked(), h.shown(f) !== null], [80, false, true]);
+});
+
+test('dead before the lines: the win told and paid all the same', async (t) => {
+  const f = await win(t);
+  h.ticks(f, 2);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 20);
+  assert.deepEqual([f.tokkul(), f.messages.filter((m) => m.text.startsWith('Your completion count')).length, h.at(f)], [80, 1, OUTSIDE]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(changes(f, minimap).at(-1), 0);
+});
 
 test('gone from the world on the tick after leaving: no line, no talk', async (t) => {
   const f = await enter(t);

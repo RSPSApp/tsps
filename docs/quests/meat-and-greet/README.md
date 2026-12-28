@@ -49,7 +49,8 @@ or a way out of the arena other than the kill.
 - **The minotaur**: three melee swings, "Moo!" two ticks before the magic one (11585, 2950), which lands two ticks after it: 2951
   or the splash (85), each with its sound. Under half and under a quarter of its hitpoints it shouts "Moooooo!" (11586, sound
   9707, a camera shake) and swings a tick faster, with the magic every third swing; at exactly a half (1695 8661-8671) or a
-  quarter (c610ddfe 5876-5887) it does not yet. The swing after a magic one takes 5 ticks, then 4 at its fastest.
+  quarter (c610ddfe 5876-5887) it does not yet. The swing after a magic one takes 5 ticks, then 4 at its fastest;
+  what the player lands on it meanwhile, a splash too, brings that swing to two ticks later (1695 t8687, 923870 t5632).
   It is gone four ticks after its death (d53c688b 2484-2488, 464c82fd 1256-1260, 8b105f45 7963-7967, c610ddfe 6010-6014).
 - **Prayers** go off, without a sound, as the player is moved into the advert (d53c688b 2359, 464c82fd 728) and back to the lobby
   after the kill (d53c688b 2491, 464c82fd 1263, c610ddfe 6017).

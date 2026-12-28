@@ -202,6 +202,7 @@ Lighting, fixing and feeding all take 3 ticks. A player who stands there starts 
 **Kindling** (knife on a root):
 - One every 4 ticks with anim 1248, 0.6x Fletching level XP, and "You carefully fletch the root into a bundle of kindling." on the spam channel (capture).
 - Refused in the safe area: "Your hands are too cold to fletch here - move closer to the braziers.".
+- Raging Echoes' Echo axe, set to fletch, makes the kindling as each root is chopped, without a knife ([leagues.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/leagues.md), Lumberjack).
 
 **Sprouting Roots** (29315, Pick):
 - A bruma herb every 3 ticks with anim 2282, synth 2581 and "You pick a bruma herb." on the spam channel (rsprox captures, recordings 3254 and 3262).

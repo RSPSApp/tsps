@@ -167,7 +167,10 @@ Ticks from the rift opening:
 - **Quick-pass from the lobby:** the player steps two tiles through (3616,9482 -> 3616,9484 in one
   tick), `gotr_is_playing` 1 and the HUD opens. During a game the game id is set too: rev 241
   worlds let players join mid-game. In the lobby the id comes when the rift opens.
-- **Pass:** no capture; it does what Quick-pass does.
+- **Pass:** in, as Quick-pass. Out, it first asks "Are you sure you want to leave?" ("Yes." /
+  "No.") and the player steps through after the Yes (rsprox 242/911803, 243/922926). The Yes does
+  nothing if they have since moved, died or crossed.
+- **After a walk up:** both options act two ticks after the player arrives (the arrive delay).
 - **Requirements (Wiki):** Temple of the Eye and 27 Runecraft. The refusal wording isn't captured:
   "You need to complete Temple of the Eye to help guard the rift." and "You need a Runecraft
   level of at least 27 to help guard the rift." are ours.
@@ -543,6 +546,40 @@ Read it. sets `gotr_locket_opened` (13811) and opens `note` (291) with the lette
 (lines 3, 5-8 and 10 carry text). That varbit is what the Lumbridge Guide checks before taking the
 locket for the amulet, so only Read it. counts as inspecting it. Leave it alone. isn't in the
 recording (the first menu there was closed by opening the bank); the Wiki ends the dialogue.
+
+### Lost bag, Tarnished locket and Amulet of the Eye
+
+Wiki ([Lost bag](https://oldschool.runescape.wiki/w/Lost_bag),
+[Transcript:Lost bag](https://oldschool.runescape.wiki/w/Transcript:Lost_bag),
+[Tarnished locket](https://oldschool.runescape.wiki/w/Tarnished_locket),
+[Amulet of the Eye](https://oldschool.runescape.wiki/w/Amulet_of_the_Eye)). `LostItems.GuardiansOfTheRift.js`
+answers Felix's lost-item branch and the bag's Inspect; `Amulet.GuardiansOfTheRift.js` keeps the
+amulet's colour:
+
+- **Felix's lost-item topic** ("If the player lost an item:") is offered while a tarnished locket
+  or lost bag is missing. The locket counts as lost after `gotr_locket_obtained` until
+  `gotr_amulet_of_the_eye_obtained` is set (the Lumbridge Guide then replaces the amulet instead)
+  and while the player has no copy of it anywhere: carried, worn or banked, in their grave or at Death's Office, or kept by an item retrieval service (a bank placeholder is not a locket; a copy dropped on the ground is not counted, so Felix replaces it). The bag counts as lost after `gotr_bag_obtained` while
+  the player has none of the four bags anywhere the same way (a bank placeholder is not a bag). The no-space
+  branches are `sqmccR` (locket) and `ANdVdw` (bag); the hand-outs are the message steps `aojaYk`
+  and `UCw88t`, which show the item in a box and change nothing when the player is ineligible or
+  full.
+- **Lost bag Inspect:** a statement box with the letter inside, paragraph for paragraph
+  (`Transcript:Lost bag`).
+- **Colours:** the bag's colour is saved as `guardians-of-the-rift:bag-colour` and the amulet's as
+  `guardians-of-the-rift:amulet-colour` (0 plain, 1 red, 2 green, 3 blue). Dyeing, reverting,
+  destroying and holding the item update the saved colour, so Felix's bag and the Guide's amulet
+  come back in the colour they were last held or lost in (Wiki: "If the amulet was recoloured
+  before it was destroyed, then it will still be recoloured when it is reclaimed.").
+- **Reverting a dye:** the red, green and blue bags and amulets ask first, in two screens: the
+  dyed item in a box with "Are you sure you wish to revert your Lost bag? The dye used will not be
+  returned." (or "your Amulet of the Eye"), then Yes. / No. titled "Revert your Lost bag?" (or
+  "Revert your Amulet of the Eye?"). Yes reverts the item and shows the colour it was in a box
+  ("Your Lost bag has been reverted." / "Your Amulet of the Eye has been reverted.").
+- **Destroy on a free-to-play world:** Destroy on a lost bag or Amulet of the Eye drops it on the
+  floor at the player's feet without destroying it (Wiki: both item pages); on a members world the
+  ordinary Destroy confirmation asks first. The destroy notes for the locket and bags point to
+  Apprentice Felix, and those for the amulets to the Lumbridge Guide in Lumbridge.
 
 ### Rewards
 

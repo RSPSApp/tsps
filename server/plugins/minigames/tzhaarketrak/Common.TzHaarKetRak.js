@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const Names = require("../../areas/moruirek/Names.MorUiRek");
+const { SIDE_TABS, playsOwnSong, restoreSideTabs } = require("../../quests/QuestScenes");
 
 /** Completions of challenge n (1-6) are kept here and mirrored to its varp. */
 const completionsAttribute = (challenge) => `tzhaar-ket-rak:challenge-${challenge}-completions`;
@@ -89,6 +90,31 @@ function closeFade(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
 }
 
+/**
+ * Prayers off and every level back to where it rests, Hitpoints and Prayer included, a divine potion's hold ended with no
+ * line. Disease is cured with the one step of immunity a pool leaves (varp to -1 in all 51 recorded endings, rsprox 237/01151 tick 451).
+ */
+function restoreLevels(player) {
+  api.emitCustomEvent("potions:end-divine", { player });
+  api.emitCustomEvent("disease:cure", { player, immunity: 1 });
+  core.PrayerHandler.deactivatePrayers(player, false);
+  const skills = player.getSkillManager();
+  for (const skill of core.Skill.values()) {
+    const resting = skills.getRestingLevel(skill);
+    if (skills.getCurrentLevel(skill) !== resting) skills.setCurrentLevel(skill, resting, true);
+  }
+}
+
+/** The side tabs live reopens as a challenge ends (rsprox 235/03886 tick 159); its combat tab only gets its text again. */
+const REOPENED_TABS = [SIDE_TABS.stats, SIDE_TABS.journal, SIDE_TABS.worn, SIDE_TABS.prayer, SIDE_TABS.magic, SIDE_TABS.settings, SIDE_TABS.emotes];
+
+/** A challenge over, won or not: the PvP icons, the combat tab's text and the side tabs sent again. */
+function refreshInterface(player) {
+  api.emitCustomEvent("pvp-icons:remount", { player });
+  core.WeaponInterfaceManager.sendCategoryText(player);
+  restoreSideTabs(player, REOPENED_TABS);
+}
+
 /** Sends one of the data's varbits by its key there. */
 function sendVarbit(player, key, value) {
   player.getPacketSender().sendVarbit(ids.varbits[key], value);
@@ -104,13 +130,8 @@ function setBusy(player, busy) {
   sendVarbit(player, "busy", busy ? 1 : 0);
 }
 
-const musicMode = (player) => player.getAudioSettings?.()?.[core.Music.MODE_VARP];
-
-/** Shuffle, the music mode of the recordings the entry's songs are from: the other modes keep the area's own music. */
-const inShuffleMode = (player) => musicMode(player) === core.Music.SHUFFLE_MODE;
-
-/** Single: the one song picked plays on wherever the player is. */
-const inSingleMode = (player) => musicMode(player) === core.Music.SINGLE_MODE;
+/** On Single or Shuffle the player's own song goes on: the challenge's songs are the Area mode's, the one they are recorded in. */
+const ownSong = (player) => playsOwnSong(api, player);
 
 /** Holds the area music back, or lets it go. */
 function holdMusic(player, held) {
@@ -123,7 +144,7 @@ function silence(player, fades = data.music.silenceFades) {
   player.getPacketSender().sendSong(Music.SILENCE_TRACK, fades).sendConfig(Music.CURRENT_TRACK_VARP, -1);
 }
 
-/** Plays a song as the current track: Shuffle goes on to its next one when it ends. */
+/** Plays a song as the current track, which the area music then starts again when it ends. */
 function playSong(player, track, fades) {
   player.getSession().setCurrentMusicTrack(track);
   player.getPacketSender().sendSong(track, fades);
@@ -218,10 +239,11 @@ function honorific(player) {
 }
 
 module.exports = {
-  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, inShuffleMode, inSingleMode, holdMusic, silence, playSong, lastedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
+  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, ownSong, holdMusic, silence, playSong, lastedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
   inLeague, leagueOf, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },
   get ids() { return ids; },
+  refreshInterface, restoreLevels,
 };

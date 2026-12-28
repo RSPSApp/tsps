@@ -20,7 +20,9 @@
 const CATABLEPON_IDS = [2474, 2475, 2476]; // sos_pest_catablepon, _2, _3
 const BREATH_ANIMATION = 4272; // catpon_attack_breath
 const WEAKEN_IMPACT = 107; // weaken_impact, sent with the cast and delayed to the projectile's end
+const SPLASH = 85; // failedspell_impact, delayed alike
 const IMPACT_DELAY_CYCLES = 56;
+const IMPACT_HEIGHT = 200; // both, in every recorded glare (rec 75, 339, 1723, 1844, 3275); other casters' Weaken: 124
 const WEAKENED_MESSAGE = "You feel weakened.";
 
 /** Strength the glare can still take before it stops (Wiki: 8% + 3 of the base level). */
@@ -53,12 +55,13 @@ let glareSpell;
 let glareMethod;
 
 function createGlare(core) {
-  const { Animation, Graphic, GraphicHeight, CombatSpells, MagicCombatMethod, PendingHit } = core;
+  const { Animation, Graphic, CombatSpells, MagicCombatMethod, PendingHit } = core;
   // Weaken (spell id 1157: its curse rule, sounds and splash) cast with the breath, landing on the cast's tick.
   glareSpell = Object.create(CombatSpells.WEAKEN, {
     castAnimation: { value: () => new Animation(BREATH_ANIMATION) },
     hitDelay: { value: () => 0 },
-    endGraphic: { value: () => new Graphic(WEAKEN_IMPACT, IMPACT_DELAY_CYCLES, GraphicHeight.HIGH) },
+    endGraphic: { value: () => Graphic.atHeight(WEAKEN_IMPACT, IMPACT_HEIGHT, IMPACT_DELAY_CYCLES) },
+    splashGraphic: { value: () => Graphic.atHeight(SPLASH, IMPACT_HEIGHT, IMPACT_DELAY_CYCLES) },
   });
 
   class GlareCombat extends MagicCombatMethod {

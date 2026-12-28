@@ -41,7 +41,7 @@
   },
   "_outside": "rsprox: out of a challenge (completed, failed or by the cave exit) the player stands on 2544,5111 facing east, before TzHaar-Ket-Rak.",
   "outside": [2544, 5111],
-  "_music": "rsprox.net 3886 and 3891, 15 entries, all alike, both players in Shuffle mode (musicplay 1): silence at the pick (137), the Inferno's track 17 ticks after it (154), Mor Ul Rek's as the player is back outside (159). Fades in client cycles.",
+  "_music": "rsprox.net 3886 and 3891, 15 entries, all alike, both players in Area mode (musicplay 1, as it was numbered until the 11 February 2026 update, during revision 236): silence at the pick (137), the Inferno's track 17 ticks after it (154), Mor Ul Rek's as the player is back outside (159). Fades in client cycles.",
   "music": {
     "silenceFades": { "fadeOutDelay": 0, "fadeOutSpeed": 50, "fadeInDelay": 0, "fadeInSpeed": 0 },
     "arenaTicks": 17,
@@ -57,8 +57,8 @@
   "_special": "The Leagues-only Challenge (Wiki; rsprox recordings/1161: menu at tick 26960, completed at 27527): six Unbound JalTok-Jads on the Sixth's tiles. Stats, hitpoints and max hit: Wiki Unbound JalTok-Jad.",
   "special": {"number": 8, "ordinal": "Special", "countName": "League-Only", "menuLabel": "TzHarr-Ket-Rak's League-only Challenge", "hitpoints": 700, "stats": [1125, 1530, 600, 765, 637], "maxHit": 154, "name": "Unbound JalTok-Jad", "combatLevel": 1350, "lastAttackSpeed": 4, "waves": [[["waveHarpie", 2274, 5347, 6], ["waveHarpie", 2267, 5347, 6], ["waveHarpie", 2267, 5339, 6], ["waveHarpie", 2274, 5339, 6]], [["waveMelee", 2274, 5347, 5], ["waveMelee", 2267, 5347, 7], ["waveMelee", 2267, 5339, 2], ["waveMelee", 2274, 5339, 0]], [["waveRanger", 2274, 5349, 5], ["waveRanger", 2266, 5349, 7], ["waveRanger", 2266, 5335, 2], ["waveRanger", 2274, 5335, 0]], [["waveMelee", 2274, 5347, 5], ["waveMelee", 2267, 5347, 7], ["waveMelee", 2267, 5339, 2], ["waveMelee", 2274, 5339, 0]], [["waveMager", 2274, 5349, 5], ["waveRanger", 2265, 5349, 7], ["waveMager", 2265, 5334, 2], ["waveRanger", 2274, 5334, 0]], [["waveMelee", 2274, 5347, 5], ["waveMelee", 2267, 5347, 7], ["waveMelee", 2267, 5339, 2], ["waveMelee", 2274, 5339, 0]]], "line": "All challenges complete. Very impressive JalYt. Have some TokKul, and a little extra something.", "waveDelayTicks": 6},
   "_specialWaves": "rsprox.net recording1161 (237.1), successful attempt: initial MejRah with Jads at26980; Jad death->next wave27070->27076,27160->27166,27279->27285,27369->27375,27453->27459. Fixed [cache gameval key,x,y,face] per wave; subsequent waves are6ticks after death. Prayer-disabling puddles remain unmodelled.",
-  "_endTicks": "rsprox: the completion lines come as the last Jad dies; the player is back outside 5 ticks later and TzHaar-Ket-Rak speaks the tick after.",
-  "endTicks": 5,
+  "_win": "Ticks from the last Jad's death animation, as in all 51 recorded endings, in 24 recordings (rsprox 237/1151 t446-457, 237/1141, 237/1161, 227/91, 227/223, 227/228, 227/550, 227/1754, 227/4308 and others; in two the light and the TokKul come a tick later, 227/910484 t29179 and 227/910544 t11334): at 5 the completion lines, the victory jingle, busy, the fade to black, prayers off, disease cured and every level restored; at 6 the minimap dark; at 8 the player outside; at 9 the light back; at 11 the TokKul and TzHaar-Ket-Rak's line. The duration runs to the death.",
+  "win": { "linesTicks": 5, "minimapOffTicks": 6, "outsideTicks": 8, "rewardTicks": 11 },
   "_ca": "Combat Achievements: Wiki TzHaar-Ket-Rak's_Challenges#Combat_Achievements. Seconds are game ticks x 0.6.",
   "ca": {
     "killCount": { "2": "The II Jad Challenge", "4": "The IV Jad Challenge", "6": "The VI Jad Challenge" },

@@ -42,8 +42,19 @@ No rsprox.net recording was decoded here.
   cannot reach the keyring from the side room. At stages 4 and 5 only, the kill supplies a
   stand-in candlestick if the killer owns none. A copy carried, worn or banked already counted.
   The check now also includes personal ground items, a grave, Death's Office and item retrieval.
-  The keyring is still private to the killer. The two-player hand-overs and a completed
-  Phoenix member's helper kill are missing (138 ticks 407-409, 589 and 663-666).
+  When the killer has no keyring in their pack, equipment or bank, a Phoenix kill at any stage from
+  4 to completion now leaves an ownerless keyring on Grip's tile for 199 ticks. Anyone can take it. Recording 138
+  shows the death at 587, the drop and stage change at 589 and removal at 593, without identifying
+  the picker. We apply the same drop at stage 5, at stage 6 (the armband is already in hand, and the
+  partner may still need the keyring) and to a finished Phoenix helper (Wiki Trivia). No public
+  recording shows those three. From stage 6 on the kill gives no candlestick and moves no stage.
+  A Black Arm kill still leaves a private keyring. Grip's death sound 512 and loot tracker script
+  7191 remain missing.
+
+  **Still open for a later part.** The item-on-player hand-over itself, including the recipient's
+  timed drop, message and sound for the miscellaneous key and candlestick (138 ticks 407-409 and
+  663-666), is missing. Players can use ordinary trade where allowed. There is no partner count.
+  A pair can have the Phoenix stand-in and the chest's two candlesticks, just as on the solo routes.
   The solo route exists because a partner may be unavailable on a low-population server,
   and Pete's side door
   opens for a Phoenix member at stages 4 and 5 without the misc. key (live: the key from the

@@ -567,7 +567,7 @@ test("Neypotzli: every way between its caverns is one the game has, with the sta
 });
 
 test('a gate that opens partway through its quest asks for that stage, not for the whole quest (Cam Torum, Perilous Moons)', () => {
-  const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'stage' in c) };
+  const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'stage' in c && c.expectedQuest === 'Perilous Moons') };
   assert.equal(input.corrections.length, 4, 'both halves of the gate, in and out');
   const rows = () => ({ transports: input.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, c.expectedQuest, null, null, 3]) });
   const data = rows();
@@ -594,6 +594,23 @@ test('a gate that opens partway through its quest asks for that stage, not for t
   const { transports } = require('../plugins/agent/data/transports.json');
   const gate = transports.transports.filter((r) => r[3] === 51375 && [String(r[0]), String(r[1])].some((at) => /^143[56],3128,0$/.test(at)));
   assert.deepEqual(gate.map((r) => [r[6], r[7]]), Array(4).fill([null, '9819>4']));
+});
+
+test("Ivandis's tomb opens with its boards broken, during In Aid of the Myreque, and lets anyone out (12770, 12771)", () => {
+  const stages = allInput.corrections.filter((c) => c.expectedQuest === 'In Aid of the Myreque');
+  assert.deepEqual(stages.map((c) => [c.id, c.stage]), [[12770, '1983=1'], [12771, '1983=1']]);
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const ways = transports.transports.filter((r) => [12770, 12771].includes(r[3]) && [r[0], r[1]].some((at) => String(at) === '3491,9876,0'));
+  assert.deepEqual(ways.map((r) => [String(r[0]), String(r[1]), r[6], r[7]]).sort(), [
+    ['3483,9832,0', '3491,9876,0', null, '1983=1'],
+    ['3491,9876,0', '3483,9832,0', null, '1983=1'],
+  ]);
+  // Rod.InAidOfTheMyreque.js breaks the boards (varbit 1983) on the player's way to the rod; loc-teleports.json asks nothing at the way out.
+  const rod = fs.readFileSync(path.join(__dirname, '../plugins/quests/inaid/Rod.InAidOfTheMyreque.js'), 'utf8');
+  assert.match(rod, /state\.set\(p, VARBIT\.TOMB_BOARDS, 1\)/);
+  const { locs } = require('../plugins/world/data/loc-teleports.json');
+  const out = locs.find((r) => r.id === 12771 && r.x === 3491 && r.y === 9877);
+  assert.deepEqual([out.to, out.requires], [[3483, 9832, 0], undefined]);
 });
 
 test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {

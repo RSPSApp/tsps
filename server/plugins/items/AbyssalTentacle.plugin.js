@@ -64,15 +64,22 @@ function combine({ player, usedItem, usedWithItem, usedItemSlot, usedWithItemSlo
 }
 
 function dissolve({ player, item, itemId, slot, interfaceId }) {
-  // shortcut: ornamented Dissolve needs verified kit-refund rules before sharing this route.
-  if (itemId !== core.ItemIdentifiers.ABYSSAL_TENTACLE || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+  const I = core.ItemIdentifiers;
+  if ((itemId !== I.ABYSSAL_TENTACLE && itemId !== I.ABYSSAL_TENTACLE_OR_) ||
+    interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
   const inventory = player.getInventory();
   if (inventory.getItems()[slot] !== item || item.getId() !== itemId || item.getAmount() !== 1) return false;
+  const ornamented = itemId === I.ABYSSAL_TENTACLE_OR_;
 
   api.sendMultiChatboxPrompt(player, "This will dissolve your whip immediately. The whip will be permanently lost.",
     "Yes, dissolve the whip.", () => {
       if (inventory.getItems()[slot] !== item || item.getId() !== itemId || item.getAmount() !== 1) return;
-      item.setId(core.ItemIdentifiers.KRAKEN_TENTACLE);
+      item.setId(I.KRAKEN_TENTACLE);
+      item.setMetaValue(CHARGES_META_KEY, undefined);
+      if (ornamented) {
+        // The ornament kit is not part of the whip that dissolves (the same refund as running out of charges).
+        inventory.forceAdd(player, new core.Item(I.SHATTERED_RELICS_VARIETY_ORNAMENT_KIT, 1));
+      }
       inventory.refreshItems();
     },
     "No, keep it.", () => {});
@@ -197,7 +204,7 @@ module.exports = {
     api.onCustomEvent("combat:attack-finished", onAttackFinished);
     api.onCombatHitDamage(onHitDamage);
     api.onCombatHitResolved(onHitResolved);
-    api.onItemAction("Abyssal tentacle (or)", { Check: check });
+    api.onItemAction("Abyssal tentacle (or)", { Check: check, Dissolve: dissolve });
   },
   _test: { onAttackStarted, onAttackFinished, onHitDamage, onHitResolved, charges, check, POISON_CHANCE, POISON_SEVERITY, MAX_CHARGES },
 };

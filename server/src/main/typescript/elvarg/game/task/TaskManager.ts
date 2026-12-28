@@ -9,6 +9,8 @@ import { PluginContext } from '../../plugins/PluginContext';
 export class TaskManager {
     private static pendingTasks: FastDeque<Task> = new FastDeque<Task>();
     private static activeTasks: Task[] = [];
+    /** Who may have an active WALK_TO task: everyone else's turn has none to look for among the active tasks. */
+    private static readonly walkToKeys = new Set<any>();
     private static tasksProcessedThisCycle: Task[] = [];
     private static walkToTickedThisCycle = new Set<Task>();
     private static readonly SLOW_TASK_WARN_MS = 50;
@@ -26,7 +28,7 @@ export class TaskManager {
             let t: Task;
             while ((t = TaskManager.pendingTasks.shift()) != null) {
                 if (t.isRunning()) {
-                    TaskManager.activeTasks.push(t);
+                    TaskManager.activate(t);
                 }
             }
 
@@ -74,7 +76,9 @@ export class TaskManager {
      */
     public static processWalkTo(key: any): void {
         TaskManager.activatePendingWalkTo(key);
+        if (!TaskManager.walkToKeys.has(key)) return;
         let writeIndex = 0;
+        let left = false;
         const tasks = TaskManager.activeTasks;
         for (let i = 0; i < tasks.length; i++) {
             const t = tasks[i];
@@ -97,9 +101,17 @@ export class TaskManager {
                 const durationMs = Date.now() - startedAt;
                 ServerPerf.addPhaseDuration(`task.${t?.constructor?.name ?? "WalkToTask"}`, durationMs);
             }
-            if (keepRunning) tasks[writeIndex++] = t;
+            if (!keepRunning) continue;
+            tasks[writeIndex++] = t;
+            left ||= t.type === TaskType.WALK_TO && t.key === key;
         }
         tasks.length = writeIndex;
+        if (!left) TaskManager.walkToKeys.delete(key);
+    }
+
+    private static activate(task: Task): void {
+        TaskManager.activeTasks.push(task);
+        if (task.type === TaskType.WALK_TO) TaskManager.walkToKeys.add(task.key);
     }
 
     /**
@@ -117,7 +129,7 @@ export class TaskManager {
             if (t.type !== TaskType.WALK_TO || t.key !== key) {
                 TaskManager.pendingTasks.push(t);
             } else if (t.isRunning()) {
-                TaskManager.activeTasks.push(t);
+                TaskManager.activate(t);
             }
         }
     }

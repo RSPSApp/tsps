@@ -174,8 +174,9 @@ test("each melee special costs the wiki energy and carries its roll traits", () 
   assert.deepEqual(sweep.targeting.largeTargetExtraHit, { minimumSize: 2, accuracyMultiplier: 0.75 });
 });
 
-test("ornament and (cr) variants share their base weapon's special", () => {
+test("ornament, (cr) and Deadman variants share their base weapon's special", () => {
   const shared = {
+    armadyl_godsword: [ItemIdentifiers.ARMADYL_GODSWORD, ItemIdentifiers.ARMADYL_GODSWORD_DEADMAN_],
     dragon_claws: [ItemIdentifiers.DRAGON_CLAWS, ItemIdentifiers.DRAGON_CLAWS_OR_, ItemIdentifiers.DRAGON_CLAWS_CR_],
     dragon_sword: [ItemIdentifiers.DRAGON_SHORTSWORD, ItemIdentifiers.DRAGON_SHORTSWORD_CR_],
     dragon_longsword: [ItemIdentifiers.DRAGON_LONGSWORD, ItemIdentifiers.DRAGON_LONGSWORD_CR_],
@@ -187,6 +188,7 @@ test("ornament and (cr) variants share their base weapon's special", () => {
     ],
     saradomin_sword: [ItemIdentifiers.SARADOMIN_SWORD],
     vestas_longsword: [ItemIdentifiers.VESTAS_LONGSWORD],
+    voidwaker: [ItemIdentifiers.VOIDWAKER, ItemIdentifiers.VOIDWAKER_DEADMAN_],
   };
   for (const [id, ids] of Object.entries(shared)) {
     for (const itemId of ids) {

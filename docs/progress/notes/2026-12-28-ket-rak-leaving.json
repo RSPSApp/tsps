@@ -1,0 +1,12 @@
+{
+  "item": "Minigames/TzHaar-Ket-Rak's Challenges",
+  "note": "2026-12-28, fix/ket-rak-leaving: as a challenge ends the PvP icons, the combat tab's category text and the stats, journal, worn items, prayer, spellbook, settings and emotes tabs are sent again, and the player is busy (varbit 12393) until TzHaar-Ket-Rak's talk outside is over: from the talk after a failure, from the completion lines after a win. Sources: rsprox 235/03886 ticks 159-167 and 235/03891 ticks 125-132 (normal worlds, out by the exit), 237/01151 ticks 451-461 (won) and 630-636 (died). Not sent again: the friends, account, clan, logout and music tabs. Task statuses unchanged. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/minigames/tzhaarketrak/Common.TzHaarKetRak.js",
+    "server/plugins/minigames/tzhaarketrak/Challenge.TzHaarKetRak.js",
+    "server/plugins/minigames/tzhaarketrak/Dialogue.TzHaarKetRak.js",
+    "server/plugins/minigames/tzhaarketrak/Rewards.TzHaarKetRak.js",
+    "server/tests/tzhaar-ket-rak.test.cjs",
+    "server/tests/tzhaar-ket-rak-entry.test.cjs"
+  ]
+}

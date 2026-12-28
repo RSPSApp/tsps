@@ -187,7 +187,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const MINOTAUR = {
     melee: 11584, magic: 11585, shout: 11586, cast: 2950, shoutSound: 9707,
     hit: { graphic: 2951, sound: 219 }, splash: { graphic: 85, sound: 227 }, impactHeight: 120, impactTicks: 2, deathTicks: 4,
-    speed: 5, shoutSpeed: 3, magicSpeed: 4, meleeSwings: 3, meleeSwingsAfterShout: 2, thresholds: [0.5, 0.25],
+    speed: 5, shoutSpeed: 3, magicSpeed: 4, answerSpeed: 2, meleeSwings: 3, meleeSwingsAfterShout: 2, thresholds: [0.5, 0.25],
     warningSound: 370, warningRange: 30, warningSize: 15,
   };
 
@@ -1415,6 +1415,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     /** The bolt lands two ticks after the cast, and the prayer that counts is the one up then. */
     cast(npc, target) {
       this.state.melees = 0;
+      this.state.castAt = World.getProcessCycle();
       npc.performAnimation(new Animation(MINOTAUR.magic));
       npc.performGraphic(new Graphic(MINOTAUR.cast));
       later(npc, MINOTAUR.impactTicks, () => {
@@ -1428,6 +1429,17 @@ module.exports = function registerMeatAndGreetQuest(api) {
       });
     }
     hits(npc, target) { return this.state.current === "melee" ? [new PendingHit(npc, target, this, 0)] : []; }
+  }
+
+  /**
+   * What the player lands on it after its magic, a splash too, brings its next swing to two ticks later, never
+   * further off (rsprox 226/01695 t8687-8690, 242/911779 t2466-2469, 243/923870 t5632-5636: a spell that splashed).
+   */
+  function answerHit({ attacker, target }) {
+    const fight = target?.__minotaurFight;
+    if (!fight || fight.current !== "magic" || attacker !== target.__meatAndGreetOwner || World.getProcessCycle() <= fight.castAt) return;
+    const combat = target.getCombat();
+    if (combat.getAttackDelay() > MINOTAUR.answerSpeed) combat.setAttackDelay(MINOTAUR.answerSpeed);
   }
 
   /** The minotaur falls, whoever or whatever has the kill (a recoil's is nobody's), and is gone as its animation ends. */
@@ -1630,6 +1642,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.registerNpcCombatMethodProvider([MINOTAUR_NPC_ID], QuestMinotaurCombat, { singleton: false });
   api.registerNpcCombatMethodProvider([DIRE_WOLF_NPC_ID], PackWolfCombat, { singleton: false });
   api.onCustomEvent("combat:attack-started", callWithSwing);
+  api.onCombatHitResolved(answerHit);
   api.onNpcDeathAnimation(minotaurFalls);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);

@@ -34,7 +34,7 @@ const PREVIOUS = "Previous options...";
 const CHATQUIZ1 = 554, CHATBORED3 = 564, CHATHAP2 = 568, CHATSHOCK2 = 572, CHATCON2 = 576, CHATNEU1 = 588, CHATNEU2 = 589, CHATNEU3 = 590, CHATLAUGH2 = 606;
 const BLUEPRINT_PRICE = 500;
 const PAY = "Pay Watson 500 coins for a S.T.A.S.H blueprint?";
-// rsprox 2804 ticks 5081-5098; npc-dialogues.json lacks his half. "No" is Transcript:Watson's.
+// rsprox 2804 ticks 5081-5098, with its chatheads. "No" is Transcript:Watson's.
 const NOTICEBOARD_STEPS = [
   { player: NOTICEBOARD, expression: CHATQUIZ1 },
   { npc: "It lets you view any of your S.T.A.S.H units that you have built around Gielinor.", expression: CHATNEU2 },

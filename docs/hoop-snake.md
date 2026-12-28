@@ -69,7 +69,7 @@ follows the recordings.
 - With a full inventory, the hoop snake is dropped where the snake lay.
 - A player who has never faced a direction (just logged in, not moved yet) rolls it south.
 
-## Not built
+## A Tar Monster that is out
 
-- The Tar Monster (7804) that comes out of its bubbles when a player steps near. So its own stun is not
-  built either: 7679, spotanim 80 at height 150 and area sound 2727 (708 3155, 709 91, 710 435).
+Its stun is the same, with animation 7679, spotanim 80 at height 150 and area sound 2727 (range 10) on it (708 3155,
+709 91, 710 435). What brings it out is in [tar-monster.md](tar-monster.md).

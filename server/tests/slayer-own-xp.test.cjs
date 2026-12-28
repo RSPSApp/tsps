@@ -104,6 +104,6 @@ test("a monster without a value in the dump gives its hitpoints; one the dump gi
 test("the recorded values name the monsters they are for", () => {
   for (const [npcId, { name }] of Object.entries(RECORDED)) {
     const cached = CacheDefinitions.getNpc(Number(npcId)).name;
-    assert.ok(name.toLowerCase().startsWith(cached.toLowerCase()), `${npcId}: ${name} is ${cached}`);
+    assert.ok(name === cached || name.startsWith(`${cached} (`), `${npcId}: ${name} is ${cached}`);
   }
 });

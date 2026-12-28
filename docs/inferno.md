@@ -178,8 +178,9 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **The task** comes from Hot Stuff's offer once the player has killed Zuk ([slayer.md](slayer.md)).
 - **Every creature of the run counts as on task** (`slayer:on-task-match`, by `__infernoRun`): the Slayer
   helmet's bonus, and each kill's own Slayer XP without taking a kill off the task (rsprox 198, a Leagues V run, x16).
-  That is the creature's hitpoints but for two: Jal-Ak gives 41 (40 hitpoints) and Jal-ImKot 81 (75; varbit 13670 on
-  189 and 166 recorded kills, as rsprox 183 ticks 242 and 423).
+  That is the creature's hitpoints but for two: Jal-Ak gives 41 (40 hitpoints; varbit 13670 on 189 recorded kills, as
+  rsprox 183 tick 242) and Jal-ImKot 81 (75 hitpoints). 81 is the Wiki's value: varbit 13670 reads 80.6 on every
+  recorded Jal-ImKot kill (rsprox 227/1754 tick 14443), a difference under 1 that is left as it is.
 - **Without a task**, a Tzkal slayer helmet boosts as it would on one, here and in the Fight Cave, once the player has
   shown one to TzHaar-Ket-Keh (Wiki: Tzkal slayer helmet (i), Transcript:TzHaar-Ket-Keh; `SlayerHelmet.Inferno.js`). It
   gives no Slayer XP and no better pet chance, and it stops while the player no longer has the grandmaster points. No

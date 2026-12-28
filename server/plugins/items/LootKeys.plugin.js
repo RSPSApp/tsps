@@ -354,6 +354,17 @@ function createLootKey({ killer: topDamager, victim }) {
   else killer.sendMessage("As your inventory is full, your loot key was dropped to the floor.");
 }
 
+/**
+ * Where a key over the limit is not destroyed: the Wilderness, a PvP world's ground off its safe zones, and ground its content
+ * claims with `loot-keys:dangerous-ground` { player, dangerous } (Bounty Hunter's crater). Wiki (Loot key): the ground around
+ * the Ferox Enclave is not safe for this either. Deadman worlds have no loot keys.
+ */
+function onDangerousGround(player) {
+  const request = { player, dangerous: Wilderness.isIn(player) };
+  pluginApi?.emitCustomEvent("loot-keys:dangerous-ground", request);
+  return request.dangerous === true;
+}
+
 function checkOrDestroy(api, event) {
   if (!LootKeys.isLootKey(event.item)) return;
   const option = String(event.option ?? "").toLowerCase();
@@ -364,8 +375,9 @@ function checkOrDestroy(api, event) {
   }
   if (option !== "destroy") return;
   event.handled = true;
-  if (!Wilderness.isIn(event.player) || LootKeys.describeKey(event.item).value >= DESTROY_VALUE_LIMIT) {
-    event.player.sendMessage("This Loot key cannot be destroyed here or is worth too much.");
+  // Wiki (Loot key): on dangerous ground only one with less than 1,000,000 coins of loot; in safety any.
+  if (LootKeys.describeKey(event.item).value >= DESTROY_VALUE_LIMIT && onDangerousGround(event.player)) {
+    event.player.sendMessage("The loot is worth too much for you to destroy it here. Go somewhere safe first.");
     return;
   }
   const key = event.item;

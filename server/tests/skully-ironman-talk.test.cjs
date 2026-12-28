@@ -157,3 +157,49 @@ test("a key's own Destroy counts as claimed and destroyed; one that is only lost
   }
   assert.ok((await claimed(f)).includes(`You've claimed 2 keys, containing loot worth about ${gp(2)}, and you destroyed everything of value.`));
 });
+
+test("a key's Destroy: any key in safety, on dangerous ground only one under 1,000,000", async (t) => {
+  const { WORLD_ZONE_BOUNDARIES } = require("../dist/game/definition/WorldDefinition");
+  const zone = (tag, ...box) => {
+    const boundary = new core.Boundary(...box, 0), zones = WORLD_ZONE_BOUNDARIES[tag];
+    zones.push(boundary);
+    t.after(() => zones.splice(zones.indexOf(boundary), 1));
+  };
+  const f = fixture(t, { mode: null, unlocked: true }), inventory = f.player.getInventory(), said = [];
+  const send = f.player.sendMessage.bind(f.player);
+  f.player.sendMessage = (text) => { said.push(text); return send(text); };
+  const price = (id) => core.ItemDefinition.forId(id)?.getGrandExchangeValue() ?? 0;
+  const even = Array.from({ length: 3000 }, (_, id) => id).find((id) => price(id) > 1 && 1_000_000 % price(id) === 0);
+  /** Destroys a key worth `value` at (x, y): true once it is gone, false when it is refused. */
+  const destroys = async (value, [x, y]) => {
+    const made = Keys.createKey([new core.Item(even, Math.ceil(value / price(even)))]);
+    if (value === 1_000_000) assert.equal(Keys.describeKey(made).value, value, "control: exactly the limit");
+    inventory.resetItems();
+    inventory.add(made, false);
+    const slot = inventory.getItems().findIndex((item) => Keys.isLootKey(item)), item = inventory.getItems()[slot];
+    f.player.moveTo(new core.Location(x, y));
+    said.length = 0;
+    PM.emitItemAction({ player: f.player, item, itemId: item.getId(), slot, clickType: 5, option: "Destroy", handled: false });
+    if (!options(f).length) {
+      assert.deepEqual(said, ["The loot is worth too much for you to destroy it here. Go somewhere safe first."]);
+      assert.equal(Keys.countKeys(f.player), 1);
+      return false;
+    }
+    await choose(f, "Destroy");
+    assert.equal(Keys.countKeys(f.player), 0);
+    return true;
+  };
+  const under = 1_000_000 - price(even), over = 1_000_000 + price(even);
+  const each = async (at) => [await destroys(under, at), await destroys(1_000_000, at), await destroys(over, at)];
+  const LUMBRIDGE = [3222, 3218];
+  const crater = require("../plugins/minigames/bountyhunter/State.BountyHunter").CRATER.arena;
+  assert.deepEqual(await each(LUMBRIDGE), [true, true, true], "Lumbridge");
+  assert.deepEqual(await each([3100, 3560]), [true, false, false], "the Wilderness");
+  assert.deepEqual(await each([3138, 3626]), [true, false, false], "Ferox Enclave");
+  assert.deepEqual(await each([crater.minX + 10, crater.minY + 10]), [true, false, false], "Bounty Hunter's crater");
+
+  zone("pvp", 0, 0x3fff, 0, 0x3fff);
+  assert.deepEqual(await each(LUMBRIDGE), [true, false, false], "a PvP world");
+  zone("safe", 3215, 3230, 3210, 3225);
+  assert.deepEqual(await each(LUMBRIDGE), [true, true, true], "a PvP world's safe zone");
+});

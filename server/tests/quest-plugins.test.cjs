@@ -11542,17 +11542,25 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     }
     assert.equal(varbits.get(15210), 4);
     const bloodCells = queues.add.filter(npc => npc.__dt2ScarBloodCell);
-    const fibreInventory = player.getInventory;
-    player.getInventory = () => ({ ...fibreInventory(), adds: () => false });
-    deathHooks[0]({ killer: player, npc: bloodCells[0] });
-    player.getInventory = fibreInventory;
-    assert.equal(groundDrops.length, 1, 'a full bag keeps the required fibre obtainable on the ground');
-    assert.equal(groundDrops[0][0], player, 'the fibre belongs to the quest player');
-    assert.equal(groundDrops[0][1].getId(), core.ItemIdentifiers.CRIMSON_FIBRE);
-    inventoryCounts.set(core.ItemIdentifiers.CRIMSON_FIBRE, 1); // Normal ground pickup, handled by core.
-    for (const cell of bloodCells.slice(1)) deathHooks[0]({ killer: player, npc: cell });
-    assert.equal(inventoryCounts.get(core.ItemIdentifiers.CRIMSON_FIBRE), 3);
-    assert.equal(inventoryCounts.get(core.ItemIdentifiers.RADIANT_FIBRE), 3);
+    const { CRIMSON_FIBRE, RADIANT_FIBRE } = core.ItemIdentifiers;
+    const messagesBefore = player.messages.length;
+    const received = [], emit = base.emitCustomEvent;
+    base.emitCustomEvent = (name, event) => (name === 'drops:received' ? received.push(event) : emit?.(name, event));
+    for (const cell of bloodCells) deathHooks[0]({ killer: player, npc: cell });
+    base.emitCustomEvent = emit;
+    // rsprox 226/1703 ticks 5633-5733: each fibre lies where its sphere died, its owner's alone for 200 ticks, and is taken from there.
+    const fibres = [CRIMSON_FIBRE, CRIMSON_FIBRE, CRIMSON_FIBRE, RADIANT_FIBRE, RADIANT_FIBRE, RADIANT_FIBRE];
+    assert.deepEqual(groundDrops.map(([, item]) => item.getId()), fibres);
+    assert.ok(groundDrops.every(([owner]) => owner === player));
+    const tiles = (list) => list.map((location) => [location.x, location.y]);
+    assert.deepEqual(tiles(groundDrops.map(([, , location]) => location)), tiles(bloodCells.map((cell) => cell.getLocation())));
+    assert.deepEqual(groundDrops[0][4], { goesGlobal: false, despawnDelay: 200 });
+    assert.equal(inventoryCounts.get(CRIMSON_FIBRE) ?? 0, 0, 'nothing goes straight into the bag');
+    assert.ok(received.every((event) => event.player === player));
+    assert.deepEqual(received.map((event) => event.drops), fibres.map((itemId) => [{ itemId, amount: 1 }]), "the loot notification's own line");
+    assert.equal(player.messages.length, messagesBefore, 'and no line of ours');
+    inventoryCounts.set(CRIMSON_FIBRE, 3); // Normal ground pickup, handled by core.
+    inventoryCounts.set(RADIANT_FIBRE, 3);
     for (const [x, y] of [[1865, 6438], [1874, 6429], [1874, 6434]]) {
       assert.equal(itemOnObjectHooks[0]({ player, objectId: 49537, itemId: core.ItemIdentifiers.CRIMSON_FIBRE,
         location: finalPassage.tile(x - 1856, y - 6400, 0) }), true);

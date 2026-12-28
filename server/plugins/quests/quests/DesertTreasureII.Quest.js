@@ -6947,10 +6947,14 @@ module.exports = function registerDesertTreasureII(api) {
       return p.sendMessage("Duke Sucellus turns his attention to you.");
     }
   }
-  function giveScarFibre(p, npc, itemId) {
-    if (p.getInventory().adds(itemId, 1) !== false) return;
-    api.getItemOnGroundManager().registerLocation(p, new Item(itemId, 1), npc.getLocation());
-    p.sendMessage("Your bag is full. The fibre falls to the ground.");
+  /**
+   * A sanguisphera's fibre is its drop: it lies where the sphere died, for its owner alone, and the loot notification names it
+   * ("Untradeable drop: Crimson fibre", rsprox 226/1703 ticks 5633 and 5686).
+   */
+  function dropScarFibre(p, npc, itemId) {
+    api.getItemOnGroundManager().registerLocation(p, new Item(itemId, 1), npc.getLocation(), undefined,
+      { goesGlobal: false, despawnDelay: 200 });
+    api.emitCustomEvent("drops:received", { player: p, npc, drops: [{ itemId, amount: 1 }] });
   }
 
 
@@ -7185,14 +7189,12 @@ module.exports = function registerDesertTreasureII(api) {
         const count = Math.min(3, (Number(killer.getAttribute(SCAR_BLOOD_RED_COUNT)) || 0) + 1);
         killer.setAttribute(SCAR_BLOOD_RED_COUNT, count);
         killer.getPacketSender().sendVarbit(15219, count);
-        giveScarFibre(killer, npc, I.CRIMSON_FIBRE);
-        killer.sendMessage("The crimson sanguisphera leaves a crimson fibre.");
+        dropScarFibre(killer, npc, I.CRIMSON_FIBRE);
       } else if (type === "radiant") {
         const count = Math.min(3, (Number(killer.getAttribute(SCAR_BLOOD_WHITE_COUNT)) || 0) + 1);
         killer.setAttribute(SCAR_BLOOD_WHITE_COUNT, count);
         killer.getPacketSender().sendVarbit(15218, count);
-        giveScarFibre(killer, npc, I.RADIANT_FIBRE);
-        killer.sendMessage("The radiant sanguisphera leaves a radiant fibre.");
+        dropScarFibre(killer, npc, I.RADIANT_FIBRE);
       }
       return;
     }

@@ -70,8 +70,8 @@ function ironmanKeeps(request) {
 }
 
 /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
-function lootOptions(player, itemId, area) {
-  const request = { player, itemId, area, options: {} };
+function lootOptions(player, itemId, area, options = {}) {
+  const request = { player, itemId, area, options };
   Common.api.emitCustomEvent("npc-drops:ground-options", request);
   return request.options;
 }
@@ -90,8 +90,8 @@ function reward(fight, players, placeOf = (player) => ({ where: player.getLocati
   const { Item, ItemDefinition, ItemIdentifiers } = Common.core;
   const uniques = new Set(UNIQUE_NAMES.map((name) => ItemIdentifiers[name]));
   const manager = Common.api.getItemOnGroundManager();
-  const rollTable = (player) => {
-    const request = { player, npcId, drops: [] };
+  const rollTable = (player, shared = false) => {
+    const request = { player, npcId, drops: [], shared };
     Common.api.emitCustomEvent("npc-drops:roll-table", request);
     return request.drops;
   };
@@ -104,7 +104,7 @@ function reward(fight, players, placeOf = (player) => ({ where: player.getLocati
     const secondChance = Math.max(0, Math.min(SECOND_ROLL_MAX_PERCENT, partySize - SECOND_ROLL_FROM_PARTY));
     const rolls = 1 + (Math.random() * 100 < secondChance ? 1 : 0);
     for (let roll = 0; roll < rolls; roll++) {
-      for (const drop of rollTable(mvp).filter((entry) => uniques.has(entry.itemId))) {
+      for (const drop of rollTable(mvp, true).filter((entry) => uniques.has(entry.itemId))) {
         let pick = Math.random() * eligible.reduce((sum, player) => sum + total(player), 0);
         const winner = eligible.find((player) => (pick -= total(player)) < 0) ?? mvp;
         awarded.set(winner, [...(awarded.get(winner) ?? []), drop]);
@@ -136,14 +136,16 @@ function reward(fight, players, placeOf = (player) => ({ where: player.getLocati
     // Each player's loot lands where they stand (rsprox 3389: three kills, three tiles, each the
     // player's last walked tile; 3346 686), not on a fixed tile.
     const { where, area } = placeOf(player);
+    Common.api.emitCustomEvent("npc-drops:finalize", { player, drops });
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
       const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
+      const options = lootOptions(player, itemId, area, drop.ground);
       if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
+        manager.registerLocation(player, new Item(itemId, drop.amount), where, area, options);
       } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, area, lootOptions(player, itemId, area));
+        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, area, options);
       }
     }
   }

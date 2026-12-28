@@ -4,6 +4,7 @@ const Ironman = require("./Common.Ironman");
 const PENDING_ATTRIBUTE = "ironman:initial-setup-pending";
 const opened = new WeakSet();
 const disconnected = new WeakSet();
+const welcome = new WeakSet();
 let api;
 
 function tutorialAvailable() {
@@ -14,6 +15,7 @@ function tutorialAvailable() {
 
 function finish(player) {
   opened.delete(player);
+  welcome.delete(player);
   player.setAttribute(PENDING_ATTRIBUTE, false);
 }
 
@@ -21,7 +23,7 @@ function finish(player) {
 function resume(player) {
   if (disconnected.has(player) || !player.isRegistered() || player.getAttribute(PENDING_ATTRIBUTE) !== true) return;
   if (tutorialAvailable() || Ironman.modeOf(player) !== "none") return finish(player);
-  if (opened.has(player) || player.getInterfaceId() >= 0) return;
+  if (opened.has(player) || welcome.has(player) || player.getInterfaceId() >= 0) return;
   const creation = { player, pending: false };
   api.emitCustomEvent("account:creation-pending", creation);
   if (creation.pending) return;
@@ -50,9 +52,19 @@ function closed({ player }) {
   if (player.getAttribute(PENDING_ATTRIBUTE) === true) schedule(player);
 }
 
+/** The welcome root does not occupy the player's main modal. */
+function welcomeShown({ player }) {
+  if (player.getAttribute(PENDING_ATTRIBUTE) === true) welcome.add(player);
+}
+
+function gameframeReady({ player }) {
+  if (welcome.delete(player)) schedule(player);
+}
+
 function logout({ player }) {
   disconnected.add(player);
   opened.delete(player);
+  welcome.delete(player);
 }
 
 /** Resolve onboarding before any ordinary world action can close its current modal. */
@@ -76,6 +88,8 @@ module.exports = function attach(pluginApi) {
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(logout);
   api.onCustomEvent("interface:closed", closed);
+  api.onCustomEvent("welcome-screen:shown", welcomeShown);
+  api.onCustomEvent("gameframe:ready", gameframeReady);
   api.onCustomEvent("account:creation-complete", closed);
   api.onCustomEvent("player:world-input", worldInput);
   api.onCommand(command);

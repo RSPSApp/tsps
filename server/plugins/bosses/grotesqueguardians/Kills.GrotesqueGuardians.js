@@ -41,7 +41,9 @@ function rollDrops(player, npc, contextual = [], at = { location: npc.getLocatio
   const where = { npc, ...at };
   lootOutside(where);
   const drops = [];
-  Common.api.emitCustomEvent("npc-drops:roll-table", { player, npc, table: Common.data.drops, drops });
+  Common.api.emitCustomEvent("npc-drops:roll-table", {
+    player, npc, npcId: Common.ids.npcs.duskDeath, table: Common.data.drops, drops,
+  });
   // NpcDrops' own death roll for Dusk (empty: she has no dumped table, but it carries the contextual drops) already
   // counts the kill in the collection log; this roll only logs the loot.
   Common.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: npc.getId?.(), drops, countKill: false });
@@ -162,11 +164,16 @@ function dawnKillEligible(query) {
   if (roof?.echo && npc !== roof.dusk && (npc.getHitpoints?.() <= 0 || npc.isDyingFunction?.())) query.eligible = false;
 }
 
+function describeDuskTable({ sources }) {
+  sources.push({ npcId: Common.ids.npcs.duskDeath, table: Common.data.drops });
+}
+
 function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);
   api.onNpcDeath(guardianDeath);
   api.onNpcBeforeDeath(echoBeforeDeath);
+  api.onCustomEvent("npc-drops:encounter-tables", describeDuskTable);
   api.onNpcBeforeDeath(duskBeforeDeath);
   api.onCustomEvent("npc-drops:generated", duskGenerated);
   api.onCustomEvent("npc-drops:location", lootOutside);

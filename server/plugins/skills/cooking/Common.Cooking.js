@@ -129,6 +129,11 @@ function recipeForProduct(productId) {
   return recipesByProduct.get(productId) ?? null;
 }
 
+function isRecipeIngredient(itemId) {
+  index();
+  return recipesByIngredient.has(itemId);
+}
+
 /** Flour, the waters it mixes with and the doughs they make ({ flourId, potId, waters, products }). */
 function doughData() {
   index();
@@ -258,7 +263,7 @@ function repeat(player, ticks, step, firstWait) {
 }
 
 module.exports = {
-  init, gameval, cookables, sinewFor, recipeWith, recipesMatching, recipeForProduct, doughData, wineData, successChance, level, hasFiremaking, refuseFiremaking, actionsPerCycle, wearsCookingCape, withArticle,
+  init, gameval, cookables, sinewFor, recipeWith, recipesMatching, recipeForProduct, isRecipeIngredient, doughData, wineData, successChance, level, hasFiremaking, refuseFiremaking, actionsPerCycle, wearsCookingCape, withArticle,
   spam, mesbox, sendVarbit, knives, addXp, run, repeat,
   get api() { return api; },
   get core() { return core; },

@@ -1,6 +1,6 @@
 "use strict";
 
-const { actionExperience } = require("../SkillActions");
+const { actionExperience, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /**
  * Combination runes: an elemental rune used on the altar of another element (Wiki: Combination rune), and soul runes on
@@ -146,6 +146,19 @@ function recipeFor(objectId, itemId) {
   return altar.get(itemId) ?? [...altar.values()].find((recipe) => recipe.talisman === itemId || recipe.catalyst === itemId) ?? null;
 }
 
+function recipeKey(altarId, rune) {
+  return `runecrafting:combination:${altarId}:${rune.used}:${rune.made}`;
+}
+
+function collectRecipes({ recipes }) {
+  for (const [altarId, runes] of TABLE) {
+    for (const rune of runes.values()) {
+      recipes.push({ key: recipeKey(altarId, rune), itemId: rune.made, skill: "runecrafting",
+        level: rune.level, members: true, amount: 1, form: "stack" });
+    }
+  }
+}
+
 const nameOf = (itemId) => core.ItemDefinition.forId(itemId).getName();
 
 function combine(event) {
@@ -195,7 +208,8 @@ function combine(event) {
   const bonusRunes = Math.min(bonus, catalysts - base);
   const extracts = Extracts.plan(player, rune.made, bound, catalysts - base - bonusRunes);
   const made = base + bonusRunes + extracts.runes;
-  const pouch = { player, itemId: rune.made, amount: made, stored: 0, runePicking: true };
+  const outputId = bound > 0 ? recipeOutput(api, player, recipeKey(event.objectId, rune), rune.made, made) : rune.made;
+  const pouch = { player, itemId: outputId, amount: made, stored: 0, runePicking: true };
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -205,12 +219,12 @@ function combine(event) {
     if (!useImbue) takeFrom(preview, talismanSlots, 1, false);
     if (catalystSlots) takeFrom(preview, catalystSlots, made, false);
     Extracts.take(preview, extracts);
-    const newStacks = [rune.made, stone].filter((id) => id && !preview.contains(id)).length;
-    if (preview.getAddableAmount(new core.Item(rune.made, made)) < made || preview.getFreeSlots() < newStacks) {
+    const newStacks = [outputId, stone].filter((id) => id && !preview.contains(id)).length;
+    if (preview.getAddableAmount(new core.Item(outputId, made)) < made || preview.getFreeSlots() < newStacks) {
       // Wiki, Rune pouch: with Rune-picking on, crafted runes go directly into a pouch that holds them. Then only the stone
       // needs a slot.
       const roomForStone = !stone || preview.contains(stone) || preview.getFreeSlots() > 0;
-      if (!preview.contains(rune.made) && roomForStone) api.emitCustomEvent("rune-pouch:gather", pouch);
+      if (!preview.contains(outputId) && roomForStone) api.emitCustomEvent("rune-pouch:gather", pouch);
       if (!pouch.stored) {
         inventory.full();
         return;
@@ -224,7 +238,7 @@ function combine(event) {
   if (!useImbue) takeFrom(inventory, talismanSlots, 1);
   if (catalystSlots) takeFrom(inventory, catalystSlots, made);
   Extracts.take(inventory, extracts, true);
-  if (bound > 0 && !pouch.stored) inventory.addItem(new core.Item(rune.made, made));
+  if (bound > 0 && !pouch.stored) inventory.addItem(new core.Item(outputId, made));
   if (bound > 0 && stone) inventory.addItem(new core.Item(stone, bound));
 
   player.performGraphic(craftGraphic);
@@ -233,7 +247,8 @@ function combine(event) {
   // The recorded order: a last use's necklace line, then the binding's.
   if (necklace) useNecklace(player);
   const outcome = bound === amount ? "bind" : bound > 0 ? "partially succeed to bind" : "fail to bind";
-  player.sendMessage(`You ${outcome} the temple's power into ${nameOf(rune.made)}.`);
+  if (outputId !== rune.made) recipeGranted(api, player, recipeKey(event.objectId, rune), rune.made, outputId, made);
+  else player.sendMessage(`You ${outcome} the temple's power into ${nameOf(rune.made)}.`);
   if (bound > 0) {
     // The lantern's one more is the last of the bonus: a short stack of catalysts drops it first, and its line with it.
     if (bonusRunes === bonus) Lantern.announce(player, lantern);
@@ -247,6 +262,7 @@ function combine(event) {
   api.emitCustomEvent("runecrafting:success", {
     player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made, bonusRunes, extractRunes: extracts.runes,
     objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true, bound,
+    ...(outputId !== rune.made ? { outputItemId: outputId } : {}),
   });
   if (daeyalt) api.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
@@ -263,6 +279,7 @@ function attach(pluginApi, essence) {
   TABLE = buildTable();
   api.persistAttribute(NECKLACE_ATTRIBUTE);
   api.onItemOnObject(combine, { noted: false });
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   for (const item of Object.keys(SOUL_ALTAR_LINES)) api.onItemOnObject(item, "Soul Altar", answerSoulAltar, { noted: false });
   api.onCustomEvent("destroy-item:prompt", destroyPrompt);
   api.onCustomEvent("destroy-item:destroyed", necklaceDestroyed);

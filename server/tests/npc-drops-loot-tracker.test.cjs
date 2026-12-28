@@ -122,3 +122,53 @@ test("a kill after a pickpocket takes the next key from the same per-player coun
   assert.equal(scripts[0].args[1], pickpocketKey + 1);
   assert.ok(scripts.every((script) => script.args[1] === pickpocketKey + 1));
 });
+
+test("personal NPC table overrides retain source rewards and keep imported loot owner-only", (t) => {
+  const catalog = {};
+  listeners.get("npc-drops:catalog")(catalog);
+  const source = catalog.sources.find(({ npcId }) => npcId === CHICKEN);
+  assert.equal(source.canonical, true);
+  const original = source.table;
+  const sourceOnly = original.entries.find(row => row.item_id === BONES);
+  const player = {};
+  const npc = chicken();
+  const replacementId = 995;
+  const replacement = {
+    table_id: "fixture-personal-loot",
+    entries: [{ item_id: replacementId, quantity: [4, 4], always: true }],
+  };
+  handlers.set("npc-drops:table-override", (request) => {
+    assert.equal(request.table, original);
+    assert.equal(request.findTable(original.table_id), original);
+    if (request.player !== player) return;
+    request.replacement = replacement;
+    request.retain = (_drop, entry) => entry === sourceOnly;
+    request.allow = (drop) => drop.itemId === replacementId;
+  });
+  let publicLoot = false;
+  handlers.set("npc-drops:context", ({ context }) => { context.publicLoot = publicLoot; });
+  t.after(() => {
+    handlers.delete("npc-drops:table-override");
+    handlers.delete("npc-drops:context");
+  });
+  t.mock.method(Math, "random", () => 0);
+  const roll = (owner, options = {}) => {
+    const request = { player: owner, npc, npcId: CHICKEN, drops: [], ...options };
+    listeners.get("npc-drops:roll-table")(request);
+    return request.drops;
+  };
+  const normal = roll({});
+  assert.ok(normal.some(({ itemId }) => itemId === RAW_CHICKEN));
+  const drops = roll(player);
+  assert.deepEqual(drops.map(({ itemId }) => itemId), [BONES, replacementId]);
+  assert.equal(drops[1].ground.goesGlobal, false);
+  assert.equal(drops[1].ground.public, false);
+  const shared = roll(player, { shared: true });
+  assert.deepEqual(shared, normal);
+  handlers.set("npc-drops:resolve-items", () => assert.fail("shared rewards have no personal provenance"));
+  t.after(() => handlers.delete("npc-drops:resolve-items"));
+  listeners.get("npc-drops:finalize")({ player, drops: shared });
+  assert.deepEqual(roll(player, { entryFilter: (entry) => entry === sourceOnly }), [normal.find(({ itemId }) => itemId === BONES)]);
+  publicLoot = true;
+  assert.deepEqual(roll(player), normal);
+});

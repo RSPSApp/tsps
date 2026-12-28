@@ -210,6 +210,7 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
     // One Deadman sigil roll a kill, the MVP's, as any kill's is the top damager's.
     if (entry.mvp) Common.api.emitCustomEvent("sigils:kill-drops", request);
     Common.api.emitCustomEvent("npc-drops:roll", request);
+    Common.api.emitCustomEvent("npc-drops:finalize", request);
     Common.api.emitCustomEvent("sigils:dropped", request);
     player.sendMessage(dropped);
     const put = (spot, area) => {

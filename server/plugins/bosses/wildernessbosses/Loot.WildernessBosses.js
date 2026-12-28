@@ -92,7 +92,10 @@ function pickByShare(list) {
 }
 
 function scaled(drops, scale) {
-  return drops.map((drop) => ({ ...drop, amount: drop.amount > 1 ? Math.max(1, Math.floor(drop.amount * scale)) : drop.amount }));
+  for (const drop of drops) {
+    if (drop.amount > 1) drop.amount = Math.max(1, Math.floor(drop.amount * scale));
+  }
+  return drops;
 }
 
 function itemName(id) {
@@ -179,6 +182,7 @@ function claim(event) {
     if (deadman) api.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
     // Collection log, Ironman and saves hear each share as the player's own roll.
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops, damagers: [player] });
+    api.emitCustomEvent("npc-drops:finalize", { player, drops });
     if (deadman) api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
     api.emitCustomEvent("npc-drops:place", { player, npc, drops, location, npcId });
     // Not a Slayer key: its owner alone reads of it (rsprox 829 tick 2901, 3376 tick 2796).

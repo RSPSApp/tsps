@@ -79,6 +79,7 @@ before(async () => {
     onPlayerLogout: (fn) => { cleanupPlayer = fn; },
     onPlayerDeath: (fn) => { deathHook = fn; },
     onPlayerDefeated: (fn) => { defeatedHook = fn; },
+    onCustomEvent: (name, handler) => diaryApi.onCustomEvent(name, handler),
     emitCustomEvent: (name, request) => diaryApi.emitCustomEvent(name, request),
     // A menu is logged as [title, ...option texts] on its player.
     sendMultiChatboxPrompt: (subject, title, ...rest) => (subject.prompts ??= []).push([title, ...rest.filter((entry) => typeof entry === "string")]),
@@ -1190,4 +1191,29 @@ test("Barrows: only the run's own ladder shows, also once the map has reloaded o
   assert.equal(shown.length, 1);
   const [x, y] = shown[0].split(",").map(Number);
   assert.ok(new Location(x, y).getDistance(new Location(3534 + run.exitRoom % 3 * 17, 9712 - Math.floor(run.exitRoom / 3) * 17)) <= 7, "the one in the run's exit room");
+});
+
+test("Barrows equipment catalog matches the items resolved for an actual chest claim", (t) => {
+  const subject = player();
+  const items = core.ItemIdentifiers;
+  const catalog = { rows: [] };
+  diaryApi.emitCustomEvent("rewards:loot-catalog", catalog);
+  const original = catalog.rows.find(row => row.itemId === items.AHRIMS_HOOD);
+  assert.deepEqual(original, {
+    source: "barrows", tier: 0, kind: "equipment", itemId: items.AHRIMS_HOOD, noted: false, maxAmount: 1,
+  });
+  const rolled = [];
+  diaryApi.onCustomEvent("rewards:loot-output", (request) => {
+    if (request.player !== subject) return;
+    rolled.push(request.row);
+    if (request.row.itemId === items.AHRIMS_HOOD) request.itemId = items.AHRIMS_ROBESKIRT;
+  });
+  arrive(subject, CHEST_ROOM);
+  Object.assign(subject.getAttribute("barrows"), { killed: [0], kills: 1, points: 25, chestOpen: true });
+  t.mock.method(Math, "random", () => 0);
+  Barrows._test.searchChest(subject, 1);
+  assert.deepEqual(rolled.map(row => row.itemId), [items.AHRIMS_HOOD, items.AHRIMS_STAFF]);
+  assert.equal(subject.getInventory().getAmount(items.AHRIMS_HOOD), 0);
+  assert.equal(subject.getInventory().getAmount(items.AHRIMS_ROBESKIRT), 1);
+  assert.deepEqual(subject.collected, [[items.AHRIMS_ROBESKIRT, 1], [items.CLUE_SCROLL_ELITE_, 1], [items.AHRIMS_STAFF, 1]]);
 });

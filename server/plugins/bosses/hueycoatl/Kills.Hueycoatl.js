@@ -157,15 +157,18 @@ const isTertiary = (entry) => entry.section === "Tertiary";
 const isMain = (entry) => !isUnique(entry) && !isTertiary(entry) && entry.always !== true;
 
 function scaled(drops, scale) {
-  return drops.map((drop) => ({ ...drop, amount: Math.max(1, Math.floor(drop.amount * scale)) }));
+  for (const drop of drops) drop.amount = Math.max(1, Math.floor(drop.amount * scale));
+  return drops;
 }
 
 /** Main quantities and pet chance use the adjusted share; ordinary uniques use the full share. */
 function lootFor(player, npc, damage, team, mvp) {
   const share = Math.min(1, total(damage) / Shared.TOTAL_HITPOINTS);
   const scale = damage.body < BODY_QUALIFY ? share * FEWER_REWARDS_SCALE : share;
-  const dropped = roll(player, npc, isMain);
-  const main = scaled(dropped, scale);
+  const rolled = roll(player, npc, isMain);
+  // Keep the roll receipt on the player's share and a snapshot for the whole-kill message.
+  const dropped = rolled.map(drop => ({ ...drop }));
+  const main = scaled(rolled, scale);
   const uniques = roll(player, npc, isUnique).filter(() => Math.random() < share);
   const tertiary = roll(player, npc, isTertiary).filter((drop) => drop.itemId !== PET || Math.random() < scale);
   const drops = [...main, ...uniques, ...tertiary];
@@ -249,6 +252,7 @@ function giveLoot(player, session, { damage, team, fighters, location, lootTile,
   } finally {
     if (fight.head) rewarding.delete(fight.head);
   }
+  api.emitCustomEvent("npc-drops:finalize", { player, drops });
   api.emitCustomEvent("sigils:dropped", { drops });
   placeDrops(player, session, drops, location);
   session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);

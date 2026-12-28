@@ -25,7 +25,7 @@ const Godswords = require("./Godswords.Smithing");
 const DragonShields = require("./DragonShields.Smithing");
 const Sailing = require("./Sailing.Smithing");
 const Common = require("./Common.Smithing");
-const { actionExperience } = require("../SkillActions");
+const { actionExperience, recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 const { hasHammer, messageBox, spam, varbit, varp, hammering, smithsUniformChance, takePlain } = Common;
 
 const MAIN_MODAL = "toplevel_osrs_stretch:mainmodal";
@@ -98,13 +98,31 @@ function remainsAtStation(player, context) {
 /** What one `product` takes, as [itemId, amount] pairs: its own materials, or its bars. */
 const inputsOf = (product) => product.inputs ?? [[product.barId, product.bars]];
 
-function canGrantAfterConsumption(player, product) {
+function canGrantAfterConsumption(player, product, itemId = product.itemId) {
   const inventory = player.getInventory();
   if (typeof inventory.getCopiedItems !== "function" || typeof Core.Inventory !== "function") return true;
   const preview = new Core.Inventory(player).setItems(inventory.getCopiedItems());
   for (const [id, amount] of inputsOf(product)) takePlain(preview, id, amount, false);
-  const output = new Core.Item(product.itemId, product.amount);
+  const output = new Core.Item(itemId, product.amount);
   return preview.getAddableAmount(output) >= product.amount;
+}
+
+function recipeKey(product) {
+  return `smithing:anvil:${product.barId}:${product.itemId}`;
+}
+
+function collectRecipes({ recipes }) {
+  for (const barId of Data.anvilBars()) {
+    for (const product of Data.productsFor(barId)) {
+      if (product.quest) continue;
+      const facts = recipeItemFacts(Core.api, product.itemId);
+      if (!facts) continue;
+      recipes.push({
+        ...facts, key: recipeKey(product), itemId: product.itemId, amount: product.amount, level: product.level,
+        skill: "smithing", source: "anvil", label: product.label, members: product.members || facts.members,
+      });
+    }
+  }
 }
 
 /** Members products on a free world, and products behind a quest the client greys out. */
@@ -150,15 +168,18 @@ function titleCase(name) {
 
 function smithOnce(player, product, provenance, more) {
   if (!remainsAtStation(player, provenance) || !canSmith(player, product)) return false;
+  const itemId = product.quest ? product.itemId : recipeOutput(Core.api, player, recipeKey(product), product.itemId, product.amount);
+  if (!canGrantAfterConsumption(player, product, itemId)) return false;
   const inventory = player.getInventory();
   const inputs = inputsOf(product);
   for (const [id, amount] of inputs) takePlain(inventory, id, amount, false);
-  inventory.addItem(new Core.Item(product.itemId, product.amount));
+  inventory.addItem(new Core.Item(itemId, product.amount));
   // The replay is the next item's hammering: none after the last (recs 1098, 1102, 3461).
   if (more) player.performAnimation(hammering(ITEM_ANIMATION_DELAY));
   const xp = actionExperience(Core.api, player, "SMITHING", product.itemId, product.xp);
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, xp);
-  if (product.phrase) spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
+  if (itemId === product.itemId && product.phrase) spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
+  recipeGranted(Core.api, player, recipeKey(product), product.itemId, itemId, product.amount);
   const action = {
     inputItemIds: inputs.map(([id]) => id),
     inputs: inputs.map(([itemId, amount]) => ({ itemId, amount })),
@@ -170,7 +191,7 @@ function smithOnce(player, product, provenance, more) {
     player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, metal: product.metal, label: product.label, ...action,
     ...(provenance ? { source: "anvil", objectId: provenance.stationObjectId } : {}),
   });
-  Core.api.emitCustomEvent("skills:produced", { player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, xp: product.xp, kind: "smith", ...action });
+  Core.api.emitCustomEvent("skills:produced", { player, skill: Core.Skill.SMITHING, itemId, amount: product.amount, xp: product.xp, kind: "smith", ...action, outputItemId: itemId });
   return true;
 }
 
@@ -408,6 +429,7 @@ module.exports = function attach(api) {
   api.onServerStartup(watchMenus);
   api.onCustomEvent("interface:closed", interfaceClosed);
   api.onCustomEvent("interface:opened", interfaceOpened);
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   api.onObjectInteraction("Anvil", { Smith: smith });
   api.onObjectInteraction("An experimental anvil", { Use: smith });
   api.onObjectInteraction("Rusted anvil", { Smith: smithRustedAnvil });

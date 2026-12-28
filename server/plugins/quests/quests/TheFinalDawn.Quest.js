@@ -114,6 +114,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Varp 4737 "vmq4_primary"; the stage is varbit 16663 "vmq4" (bits 0-6).
   const VARP_FINAL_DAWN = 4737;
   const STAGE_VARBIT = 16663;
+  const FOV_CLAMP_VARBIT = 4606; // fov_clamp
+  const HIDE_ROOFS_VARBIT = 17775; // option_hide_rooftops_override
 
   // Values below are the captured varbit 16663 values in transcripts 3128.txt.
   const STAGE_STARTED = 1;
@@ -846,6 +848,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const moonKindlingPrompt = new WeakMap();
   const Scenes = createQuestScenes(api, {
     recoveryAttribute: SERMON_EXIT_ATTRIBUTE,
+    // rsprox 232/3128 and 237/1162: every cutscene sets and clears both with cutscene_status, the roofs to 2 except in the
+    // arrival at Cam Torum (3128 ticks 1228-1292).
+    cutsceneVarbits: (scene) => [[FOV_CLAMP_VARBIT, 3], [HIDE_ROOFS_VARBIT, scene?.rules.hideRoofs ?? 2]],
     onEnd: (player, scene, logout) => scene.rules.afterEnd?.(logout),
   });
   // Only their own lines lead to the end of the trap, which lets the player go, and of Janus' interrogation, which gives the
@@ -1113,6 +1118,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_LOOT = [
     { itemId: POTATO_SACK_ITEM, x: 1645, y: 3091, z: 0 },
     { itemId: KNIFE_ITEM, x: 1646, y: 3095, z: 0 },
+    { itemId: ItemIdentifiers.BUCKET, x: 1644, y: 3093, z: 0 },
+    { itemId: ItemIdentifiers.CHEESE, x: 1646, y: 3094, z: 0 },
   ];
 
   /** What ensureSafehouseLoot has put down, by username. */
@@ -1151,7 +1158,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       ? [...SAFEHOUSE_LOOT, { itemId: COIN_PURSE_ITEM, x: 1649, y: 3096, z: 1 }]
       : SAFEHOUSE_LOOT;
     for (const entry of loot) {
-      if (entry.itemId === KNIFE_ITEM && held(player, KNIFE_ITEM)) continue;
+      if ([KNIFE_ITEM, ItemIdentifiers.BUCKET, ItemIdentifiers.CHEESE].includes(entry.itemId) && held(player, entry.itemId)) continue;
       if (entry.itemId === POTATO_SACK_ITEM &&
         (hasBit(player, BIT_SACK_GIVEN) || heldPotatoSack(player) || held(player, EMPTY_SACK_ITEM))) continue;
       if (entry.itemId === COIN_PURSE_ITEM &&

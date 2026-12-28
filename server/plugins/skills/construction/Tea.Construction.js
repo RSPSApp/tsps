@@ -1,6 +1,6 @@
 "use strict";
 
-const { CountdownTask, ItemIdentifiers, Skill, TaskManager } = require("./Core.Construction");
+const { ChatType, CountdownTask, Item, ItemIdentifiers, Skill, Sound, Sounds, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 
@@ -24,6 +24,7 @@ const TEA_COOKING_LEVEL = 20;
 const TEA_COOKING_XP = 52;
 const BOIL_SOUND = 935;
 const POUR_SOUND = 2583; // pour_tea, rsprox229/00269 tick3917
+const EMPTY_SOUND = 2401; // synth "liquid", as every other drink emptied on the floor
 const BOIL_TICKS = 8;
 // Stove furniture -> its loc with a kettle on (poh_stove_<n>_kettle); the plain firepit has none.
 const KETTLE_LOCS = Object.fromEntries(Object.entries({
@@ -146,6 +147,19 @@ function brew(event) {
   if (done) event.handled = true;
 }
 
+/** Empty on a pot of tea: ours, as a jug or a cup of water (../../items/EmptyContainers.plugin.js). No recording shows it. */
+function emptyPot({ player, itemId, slot }) {
+  const set = SETS.find(({ pots }) => pots.includes(itemId));
+  const inventory = player.getInventory();
+  const pot = inventory.getItems()[slot];
+  if (!set || pot?.getId() !== itemId) return false;
+  const meta = pot.getMeta?.();
+  inventory.setItem(slot, new Item(set.empty, 1, meta ? structuredClone(meta) : undefined)).refreshItems();
+  Sounds.sendSound(player, new Sound(EMPTY_SOUND, 1, 0, 0));
+  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You empty the contents of the teapot on the floor.");
+  return true;
+}
+
 /** House.leftHouse: cups of tea don't leave the house. */
 function leftWithTea(player) {
   for (const cup of TEA_CUPS) {
@@ -160,6 +174,7 @@ function attachTea(api) {
     api.onObjectInteraction(name, { "Take-kettle": takeKettle });
   }
   api.onItemOnItem(brew);
+  for (const portions of [1, 2, 3, 4]) api.onItemAction(`Pot of tea (${portions})`, { Empty: emptyPot });
   api.onCustomEvent("construction:stays-in-house", (request) => { if (TEA_THINGS.has(request.itemId)) request.stays = true; });
 }
 

@@ -8,11 +8,11 @@ const GOBLIN_MAIL_NAME = /^(?:(?:orange|blue|red|black|yellow|green|purple|pink|
  * Dyeing. The mail changes in its own slot, the dye's slot empties, "You dye the goblin mail <colour>." and the sound:
  * plain mail blue and orange (rsprox.com d197c6b7 ticks 1501 and 1503, d6cfc3ea ticks 489 and 494, revision 241) and
  * black (rsprox 1694 tick 1001); white mail yellow, yellow blue, blue orange, orange purple (1694 ticks 1724, 1755,
- * 1789 and 1822). Ours: the other pairs of these five dyes and nine mails do the same, and mail that already has
- * the dye's colour is left alone. Missing: red, green and pink dye do nothing, and pink mail cannot be dyed.
+ * 1789 and 1822). Red, green and pink dye do it too (Wiki: Red, Green and Pink goblin mail). Ours: every other pair of
+ * dye and mail does the same, and mail that already has the dye's colour is left alone.
  */
-const DYE_COLOURS = ["yellow", "blue", "orange", "purple", "black"];
-const MAIL_COLOURS = [...DYE_COLOURS, "red", "green", "white"];
+const DYE_COLOURS = ["yellow", "blue", "orange", "purple", "black", "red", "green", "pink"];
+const MAIL_COLOURS = [...DYE_COLOURS, "white"];
 const DYE_SOUND = 2392;
 const PRESET_LINE = "Preset items cannot be used for this.";
 
@@ -50,13 +50,25 @@ function canWearGoblinMail(event) {
   event.player.sendMessage("This armour is too small for you. It was made for a goblin.");
 }
 
-function repairHumanGoblinMail(core, { player }) {
+/**
+ * Mail on a player who is no goblin comes off into the pack. With the pack full it stays on until there is room, but after
+ * a teleport out of the goblins' caves it is "permanently destroyed" (Wiki, Land of the Goblins). The line then is ours.
+ */
+function repairHumanGoblinMail(core, { player, teleported = false }) {
   if (player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT) === 1) return;
   const item = player.getEquipment().get(core.Equipment.BODY_SLOT);
   if (!GOBLIN_MAIL_NAME.test(item.getDefinition().getName())) return;
   // Keep an existing invalid item safe: the ordinary unequip path only runs
   // when it can put the item in the bag. Never destroy it or drop it on login.
   if (player.getInventory().getFreeSlots() < 1) {
+    if (teleported) {
+      player.getEquipment().set(core.Equipment.BODY_SLOT, new core.Item(-1, 0));
+      player.getEquipment().refreshItems();
+      core.BonusManager?.update?.(player);
+      player.getUpdateFlag().flag(core.Flag.APPEARANCE);
+      player.sendMessage("The goblin mail is too small for you now, and you have no room for it. It is destroyed.");
+      return;
+    }
     player.sendMessage("Make an inventory space to remove the goblin mail; it is too small for you.");
     return;
   }

@@ -12,7 +12,7 @@ const { _test: L } = require("../plugins/quests/tailoftwocats/Locator.TailOfTwoC
 const HERE = [3200, 3400, 0];
 const AMULET_E = 6544; // twocats_amuletofcatspeak
 const BOB = 4113; // death_growncat_black, the world's Bob
-const VARROCK_BOB = 8034; // death_growncat_black_vis, the extra static spawn in npc-spawns.json
+const PLAIN_BOB = 8034; // death_growncat_black_vis on its own, which is nowhere in the world
 const STAGE_AMULET_ENCHANTED = 2;
 const STAGE_CHORES = 10;
 const NORTH = 0, NORTH_EAST = 1, EAST = 2, SOUTH_WEST = 5, NORTH_WEST = 7;
@@ -96,10 +96,10 @@ test("worn, the amulet's Locate opens the same compass", (t) => {
   assert.deepEqual(sweep(f), [EAST]);
 });
 
-test("open, the eyes follow Bob as he moves, and the plain Varrock 8034 is not him", (t) => {
+test("open, the eyes follow Bob as he moves, and a plain 8034 is not him", (t) => {
   t.mock.method(Math, "random", () => 0.99); // no leg starts while the test moves him
   const f = finder(t, { bob: [3200, 3460, 0] });
-  h.spawn(f, VARROCK_BOB, [3200, 3405, 0]); // npc-spawns.json has it at 3186,3423; here 5 tiles north of the finder
+  h.spawn(f, PLAIN_BOB, [3200, 3405, 0]); // 5 tiles north of the finder
   open(f);
   assert.ok(lit(f), "the roaming Bob is due north; the nearer 8034 is ignored");
   f.bob.moveTo(new h.core.Location(3260, 3400, 0));

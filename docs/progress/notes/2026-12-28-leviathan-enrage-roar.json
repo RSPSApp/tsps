@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-28, branch fix/leviathan-enrage-roar: the Leviathan's roar is heard twice as it enrages. Ordinary and in the quest, both on the enrage's tick (rsprox 1703 tick 8569), once where a volley ends on it. Awakened, once with the loop's end and rocks and again a tick later with the roar animation, the first orb six ticks after the rocks (five of five recorded enrages). Verified by server/tests/leviathan-capture-parity.test.cjs and server/tests/dt2-leviathan-fight.test.cjs. Not tried in a live client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/leviathan/Fight.Leviathan.js",
+    "server/tests/dt2-leviathan-fight.test.cjs",
+    "server/tests/leviathan-capture-parity.test.cjs",
+    "server/tests/leviathan-falling-rocks.test.cjs"
+  ]
+}

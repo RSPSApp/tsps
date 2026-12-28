@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Grim Tales",
+  "note": "2026-12-28, branch fix/shrink-me-quick-assault: in a game of Barbarian Assault, drinking the shrink-me-quick keeps the potion and plays its own animation, 6525, instead of the refusal message given elsewhere (Wiki: Shrink-me-quick, and the file page of its Barbarian Assault clip for the id). No recording shows it. Checked by server/tests/shrink-me-quick.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GrimTales.Quest.js",
+    "server/tests/shrink-me-quick.test.cjs"
+  ]
+}

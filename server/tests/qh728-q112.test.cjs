@@ -1045,10 +1045,19 @@ test('Vertida sells another flail mid-quest, through the purchase prompt, and af
   fullPlayer.items.set(ITEM.COINS, 20000);
   fullPlayer.setFull(true);
   full.emit('npc-dialogue:choice', { player: fullPlayer, npcId: NPC.VERTIDA, option: 'I need another flail.', handled: false });
-  full.emit('npc-dialogue:choice', { player: fullPlayer, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false });
+  const refused = { player: fullPlayer, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false };
+  full.emit('npc-dialogue:choice', refused);
   assert.equal(fullPlayer.items.get(ITEM.FLAIL) ?? 0, 0, 'a full bag cannot buy the flail');
   assert.equal(fullPlayer.items.get(ITEM.COINS), 20000, 'coins are not taken on a full bag');
-  assert.ok(fullPlayer.messages.some(text => text.includes('inventory space')));
+  // The Wiki's reply for a full inventory, in the place of "Here you go. Put it to good use".
+  assert.deepEqual(refused.steps?.map(step => step.player ?? step.text ?? step.type), ["Sounds good to me. I'll take it.",
+    "I'm afraid you don't have enough room for it. Come back when you do.", 'end']);
+  fullPlayer.items.set(ITEM.COINS, 19999);
+  const unpaid = { player: fullPlayer, npcId: NPC.VERTIDA, option: 'Yes.', prompt: FLAIL_PROMPT, handled: false };
+  full.emit('npc-dialogue:choice', unpaid);
+  assert.deepEqual(unpaid.steps?.map(step => step.player ?? step.text ?? step.type),
+    ["I don't have that much on me.", "I'll be here when you do.", 'end']);
+  assert.deepEqual(fullPlayer.messages, [], 'Vertida says it: no made-up chat line beside either refusal');
 
   const post = harness();
   const postPlayer = makePlayer();

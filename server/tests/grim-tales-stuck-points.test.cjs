@@ -196,6 +196,41 @@ test("Rupert's beard is climbed at the tower's foot, he talks at his window, and
   assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
 });
 
+test("the beard takes two ticks to climb, up and down, and Rupert is met with his first line (rsprox 243/972856 ticks 10461-10467, 10581-10583)", async (t) => {
+  const f = actor(t, 2, [2967, 3464, 0]);
+  f.player.setAttribute("quest.grim_tales.bits", 1 | 2 | 4);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  const animate = f.player.performAnimation.bind(f.player), reaches = [];
+  f.player.performAnimation = (animation) => { reaches.push([f.tick, animation.getId(), animation.delay]); return animate(animation); };
+  const sent = (varbit, from) => f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === varbit && call.tick >= from).map((call) => [call.tick, call.args[1]]);
+  for (const [click, line, end] of [
+    [{ id: 24776, x: 2968, y: 3464, clickType: 1 }, "You nimbly scale up the beard to the top of the tower.", [2969, 3467, 2]],
+    [{ id: 24774, x: 2968, y: 3467, clickType: 3 }, "You nimbly scale back down the beard to the floor below.", [2968, 3464, 0]],
+  ]) {
+    reaches.length = 0;
+    const from = where(f);
+    await h.dispatch(f, { type: "object_option", ...click });
+    for (let i = 0; i < 6 && !reaches.length; i++) h.tick(f);
+    const [[start, ...reach]] = reaches;
+    assert.deepEqual(reach, [828, 25]);
+    assert.deepEqual(where(f), from);
+    h.tick(f);
+    assert.deepEqual([where(f), f.player.getMovementQueue().isMovementBlocked()], [from, true]);
+    h.tick(f);
+    assert.deepEqual([where(f), heard(f).at(-1), f.player.getMovementQueue().isMovementBlocked()], [end, line, false]);
+    assert.deepEqual(sent(12393, start), [[start + 1, 1], [start + 2, 0]], "busy");
+    if (end[2] === 0) continue;
+    const at = f.tick;
+    await h.dispatch(f, { type: "object_option", id: 24774, x: 2968, y: 3467, clickType: 1 });
+    for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+    assert.equal(h.shown(f).text, "Aha! You made it. Well done, old sausage!");
+    assert.equal(sent(3710, at).at(-1)?.[1], 3, "met with his first line");
+    f.player.getDialogueManager().reset();
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.tick(f);
+  }
+});
+
 test("the drain pipe leads up the beard only while it hangs", async (t) => {
   for (const [stage, end] of [[3, [2969, 3467, 2]], [6, [2966, 3464, 0]], [STAGE.COMPLETE, [2966, 3464, 0]]]) {
     const f = actor(t, stage, [2966, 3464, 0]);

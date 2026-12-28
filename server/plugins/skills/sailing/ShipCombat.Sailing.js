@@ -33,10 +33,11 @@ function shipTile(ship) {
   return new (coreApi().Location)(ship.boat.tileX, ship.boat.tileY, ship.boat.level);
 }
 
+/** The player and everyone who sees both boats. */
 function viewersFor(player, attackerBoat, targetBoat) {
-  const boat = coreApi().BoatManager;
-  return [player, ...player.getLocalPlayers().filter((other) =>
-    boat.canSeeBoat(other, attackerBoat) && boat.canSeeBoat(other, targetBoat))];
+  const { boatViewers } = require("./SailingContent.Sailing");
+  const target = new Set(boatViewers(player, targetBoat));
+  return boatViewers(player, attackerBoat).filter((viewer) => target.has(viewer));
 }
 
 /** Attack (op2) on a hostile static ship: the manned cannon fires at it. */

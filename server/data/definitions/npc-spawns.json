@@ -22683,7 +22683,6 @@
   {"level":0,"name":"Guard","x":3183,"y":3406,"id":6708},
   {"level":0,"name":"Guard","x":3185,"y":3440,"id":6708},
   {"level":0,"name":"Sani","x":3187,"y":3423,"id":16816,"wanderRadius":1},
-  {"level":0,"name":"Bob","x":3186,"y":3423,"id":8034,"source":"wiki"},
   {"level":0,"name":"Financial Wizard","x":3187,"y":3436,"id":6521,"direction":3,"wanderRadius":0},
   {"level":0,"name":"Banker","x":3187,"y":3438,"id":2898,"direction":3,"wanderRadius":0},
   {"level":0,"name":"Banker","x":3187,"y":3440,"id":2897,"direction":3,"wanderRadius":0},

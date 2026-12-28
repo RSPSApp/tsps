@@ -202,6 +202,9 @@ module.exports = function registerGrimTalesQuest(api) {
   const EARTH_MOUND_TILE = { x: 2921, y: 3424, z: 0 }; // multiloc 24884, 3x3
   const BEARD_GROUND_TILE = { x: 2968, y: 3464, z: 0 };
   const TOWER_TOP_TILE = { x: 2969, y: 3467, z: 2 };
+  const BEARD_CLIMB_ANIMATION = 828; // human_reachforladder
+  const BEARD_CLIMB_DELAY = 25;
+  const BUSY_VARBIT = 12393;
   const TOWER_TOP_AREA = { minX: 2965, maxX: 2971, minY: 3466, maxY: 3472 };
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
@@ -282,6 +285,7 @@ module.exports = function registerGrimTalesQuest(api) {
   const BIT_GRIFFIN_ASLEEP = 1 << 4;
   const BIT_PIANO_OPEN = 1 << 5;
   const BIT_PIANO_SEARCHED = 1 << 6;
+  const BIT_RUPERT_SEEN = 1 << 7; // talked to at his window
 
   const GOBLIN_VARIANT = "the-final-battle-speaking-to-sylas-after-defeating-glod";
   const GREETING_OPTION = "I heard you were a great and mighty Griffin!";
@@ -354,7 +358,7 @@ module.exports = function registerGrimTalesQuest(api) {
   function beardClimbValue(player, stage) {
     const upstairs = player.getLocation().getZ() === TOWER_TOP_TILE.z && nearArea(player, TOWER_TOP_AREA);
     if (stage >= STAGE_RUPERT_FREED) return upstairs ? 3 : 4;
-    if (stage >= STAGE_RUPERT_MET) return 3;
+    if (stage >= STAGE_RUPERT_MET || hasBit(player, BIT_RUPERT_SEEN)) return 3;
     if (hasBit(player, BIT_BEARD_DOWN)) return 2;
     return Number(hasBit(player, BIT_RUPERT_SPOKEN));
   }
@@ -970,22 +974,35 @@ module.exports = function registerGrimTalesQuest(api) {
   /** The beard hangs from the moment Rupert lets it down until he is free. */
   const beardHangs = (player) => hasBit(player, BIT_BEARD_DOWN) && quest.getStage(player) < STAGE_RUPERT_FREED;
 
+  /** Both ways (rsprox 243/972856 ticks 10461 and 10581): the reach at once, busy a tick on, there with its line after two. */
+  function scaleBeard(player, variant, { x, y, z }) {
+    const movement = player.getMovementQueue(), start = player.getLocation().clone();
+    if (movement.isMovementBlocked()) return;
+    movement.reset().setBlockMovement(true);
+    player.performAnimation(new Animation(BEARD_CLIMB_ANIMATION, BEARD_CLIMB_DELAY));
+    const climb = {}; // its own key: a cancelled task would leave the player held
+    const still = () => player.isRegistered() && player.getHitpoints() > 0 && player.getLocation().equals(start);
+    TaskManager.submit(new CountdownTask(climb, 1, () => { if (still()) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1); }));
+    TaskManager.submit(new CountdownTask(climb, 2, () => {
+      movement.setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      if (!still()) return;
+      playVariant(player, RUPERT_NPC_ID, variant);
+      player.moveTo(new Location(x, y, z));
+      syncQuestHelperState(player);
+    }));
+  }
+
   function climbBeard(event) {
     const { player, location } = event;
     event.handled = true;
-    if (location.z >= 1) {
-      playVariant(player, RUPERT_NPC_ID, "entering-the-tower-climbing-down-rupert-s-beard");
-      player.moveTo(new Location(BEARD_GROUND_TILE.x, BEARD_GROUND_TILE.y, BEARD_GROUND_TILE.z));
-      syncQuestHelperState(player);
-      return;
-    }
+    if (location.z >= 1) return scaleBeard(player, "entering-the-tower-climbing-down-rupert-s-beard", BEARD_GROUND_TILE);
     if (!beardHangs(player)) return;
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 59) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
     }
-    playVariant(player, RUPERT_NPC_ID, "entering-the-tower-climbing-up-rupert-s-beard");
-    player.moveTo(new Location(TOWER_TOP_TILE.x, TOWER_TOP_TILE.y, TOWER_TOP_TILE.z));
+    scaleBeard(player, "entering-the-tower-climbing-up-rupert-s-beard", TOWER_TOP_TILE);
   }
 
   /** Rupert at his window: the recorded tower has no Rupert to talk to but this object (Talk-to, Climb-down). */
@@ -997,6 +1014,7 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (event.clickType !== 1) return;
     event.handled = true;
+    if (beardHangs(player)) setBit(player, BIT_RUPERT_SEEN); // the varbit goes to 3 with his first line (tick 10467)
     const choice = rupertVariant(player, quest.getStage(player)) ?? { page: "Rupert the Beard", variant: "before-grim-tales" };
     const { page, variant } = typeof choice === "string" ? { page: PAGE, variant: choice } : choice;
     startTranscript(api, player, RUPERT_NPC_ID, page, variant);
@@ -1221,9 +1239,19 @@ module.exports = function registerGrimTalesQuest(api) {
     if (message) TaskManager.submit(new CountdownTask(player, 1, () => player.sendMessage(message)));
   }
 
+  /**
+   * In a game of Barbarian Assault the potion is kept and this animation plays instead (Wiki: Shrink-me-quick, and the file page of its
+   * clip for the id). The Wiki names no message there, so none is sent.
+   */
+  const BARBARIAN_ASSAULT_DRINK_ANIMATION = 6525; // grim_spitting
+
   function drinkShrinkPotion(event) {
     const { player } = event;
     event.handled = true;
+    if (player.getArea()?.pluginName === "BarbarianAssault") {
+      player.performAnimation(new Animation(BARBARIAN_ASSAULT_DRINK_ANIMATION));
+      return;
+    }
     const refusal = shrinkRefusal(player);
     if (refusal) player.sendMessage(refusal);
     else shrinking.start(player, event.slot);

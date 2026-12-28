@@ -219,6 +219,8 @@ belong to private scenes and are removed on exit/logout.
   brawlers warn before their slam. The third trial chooses a saved random traitor
   and uses the transcript's Mictl clues; the fourth is Itzla's nonlethal duel,
   including prayer disabling, a warned sweep and protection against specials.
+  Leaving during the duel keeps the fourth trial in the journal. On returning,
+  accept the prompt upstairs or speak to Janus again to restart the fight.
 - The ruins restore their mining blockage, hostile nagua, crabs and traps in the
   private area, including after relog. The route uses the ledges, icy slide,
   platforms, four levers and chain shortcut. The icon puzzle saves its intact

@@ -53,6 +53,8 @@ module.exports = function tower(shared) {
   };
   const pick = values => values[Math.floor(Math.random() * values.length)];
   const active = player => Scenes.get(player)?.name === 'tower' ? Scenes.get(player) : null;
+  // Leaving the tower clears the opponent but keeps the journal on TRIAL_4.
+  const duelStage = value => value === S.TRAITOR || value === S.TRIAL_4;
   const locks = new WeakMap(), picking = new WeakMap();
   /** Where every way out of the tower lands: the trial exit's tile in the lobby. */
   const LOBBY = new Location(1637, 3221, 0);
@@ -91,7 +93,8 @@ module.exports = function tower(shared) {
   }
 
   function selectVariant({ player, npcId }) {
-    if (!active(player)) return null;
+    const scene = active(player);
+    if (!scene) return null;
     const current = stage(player);
     if (npcId === JANUS) {
       if (current === S.TRIAL_1) return held(player, NOTE) ? V.PHRASE : V.FIRST;
@@ -99,7 +102,7 @@ module.exports = function tower(shared) {
       if (current === S.TRIAL_2) return V.SECOND;
       if (current === S.SURVIVED) return V.THIRD;
       if (current === S.TRIAL_3) return PREFIX + 'third-trial-talking-to-janus-during-the-trial';
-      if (current === S.TRAITOR) return V.FOURTH;
+      if (duelStage(current) && !scene.duel) return V.FOURTH;
       if (current >= S.YIELDED) return V.YIELDED;
     }
     if ([ITZLA, ITZLA_FIGHTER, ITZLA_READY].includes(npcId)) {
@@ -394,7 +397,10 @@ module.exports = function tower(shared) {
     }
     // Varbit 11134 stays at 1 from this talk on (RSProx 1053 and 1161, at login); that its last line sets it is inferred.
     trigger("Fair enough. I guess I'd better get questioning.", S.TRIAL_3, () => change(player, { consulted: 1 }));
-    trigger('Ready yourselves! May the best warrior win!', S.TRAITOR, () => startDuel(player));
+    if (text === 'Ready yourselves! May the best warrior win!') {
+      const current = stage(player);
+      if (duelStage(current)) trigger(text, current, () => startDuel(player));
+    }
     if (text.startsWith('You and your companion will fit in nicely here.')) trigger(text, S.YIELDED, () => leave(player));
   }
 

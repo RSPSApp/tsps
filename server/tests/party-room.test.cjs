@@ -978,11 +978,13 @@ const animationsOf = (player) => {
   return seen;
 };
 
-test('Open lifts the lid a tick before the screen, and Shut puts the shut chest back', async () => {
+test('Open lifts the lid a tick before the screen, and Shut puts the shut chest back', async (t) => {
   present();
   ensureObject(CLOSED_CHEST, CHEST);
   const player = newPlayer('lidlifter', new core.Location(3053, 3376, 0));
   const anims = animationsOf(player);
+  const messages = [];
+  t.mock.method(player, 'sendMessage', (text) => messages.push(text));
   Room.openShutChest({ player, object: core.MapObjects.get(CLOSED_CHEST, new core.Location(...CHEST), null) });
   assert.deepEqual(anims, [536]);
   assert.equal(screenOpen(player), false, 'not at once');
@@ -991,6 +993,8 @@ test('Open lifts the lid a tick before the screen, and Shut puts the shut chest 
   assert.equal(screenOpen(player), false);
   ticks(1);
   assert.equal(screenOpen(player), true);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /Party Pete clears out cheap items/, 'whoever donates is told that not everything stays');
   screen().playerGone(player);
   await send(player, objectClick(OPEN_CHEST, CHEST, 3));
   assert.deepEqual(anims, [536, 535]);

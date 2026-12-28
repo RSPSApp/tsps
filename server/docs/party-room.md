@@ -64,6 +64,8 @@ Halls in `plugins/interface/partychest/`.
 ## Not done / ours
 
 - Ours: how cheap and how often for Party Pete's clearing of the chest. The Wiki gives neither, and no recording shows it.
+- Ours: the chat line on opening the chest ("Whatever you put in stays there until a balloon takes it, but Party Pete clears out cheap items.").
+  Neither the Wiki nor a recording gives one.
 - Ours: how often Falador shouts. The Wiki has the words and the condition but no interval. Neither rsprox.net's nor rsprox.com's
   text search covers overhead lines, and the 305 recordings round Falador read on 24 December 2026 have none of the ten. Each NPC waits 22 to 57 ticks, about a town
   crier's captured spacing, and 11 to 28 while the balloons are about ("with even greater urgency when it is in

@@ -501,7 +501,7 @@ function attach(pluginApi) {
     chestSize: Store.CAPACITY,
     offerAttribute: ATTRIBUTE,
     chestOf: () => Store.chest(),
-    welcome: "Whatever you put in stays in the chest until a balloon takes it.",
+    welcome: "Whatever you put in stays there until a balloon takes it, but Party Pete clears out cheap items.", // ours
     canOpen,
     canDeposit,
     confirm,

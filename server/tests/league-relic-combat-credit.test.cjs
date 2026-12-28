@@ -84,6 +84,39 @@ test("Flask of Fervour: an explosion's kill of an untouched NPC is the flask own
   assert.equal(killer, f.player, "its killer is the flask's owner");
 });
 
+test("Flask of Fervour: the recoil pact adds 1% of the owner's defence bonuses to each explosion, but not to a reduced one", async (t) => {
+  const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+  const node = Pacts.nodes.find((each) => each.varbit === "talent_defence_recoil_scaling").index;
+  const NIGHTMARE = 9416; // Phosani's
+  const flask = core.ItemIdentifiers.FLASK_OF_FERVOUR;
+  t.mock.method(core.CombatFactory, "canAttackByPolicy", () => core.CanAttackResponse.CAN_ATTACK);
+  for (const pacts of [[node], []]) {
+    const f = pactsCharacter(t, FLASK_OF_FERVOUR);
+    f.player.getSkillManager().setMaxLevel(core.Skill.PRAYER, 99);
+    Pacts.save(f.player, pacts);
+    f.player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(core.ItemIdentifiers.RUNE_PLATEBODY));
+    core.BonusManager.update(f.player);
+    const defence = f.player.getBonusManager().getDefenceBonus().reduce((sum, each) => sum + each, 0);
+    assert.ok(defence >= 200, `defence bonuses ${defence}`);
+    const taken = [core.NpcIdentifiers.GOBLIN, NIGHTMARE].map((id) => {
+      const npc = core.NPC.create(id, new core.Location(AT[0] + 1, AT[1], 0));
+      core.World.getNpcs().add(npc);
+      t.after(() => core.World.getNpcs().remove(npc));
+      npc.setHitpoints(5000);
+      npc.taken = [];
+      npc.getCombat().getHitQueue().addPendingDamage = (hits) => npc.taken.push(...hits.map((hit) => hit.getDamage()));
+      return npc;
+    });
+    f.player.getLocalNpcs = () => taken;
+    f.player.getInventory().add(new core.Item(flask), true);
+    await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: 0, itemId: flask, option: "Activate", optionIndex: 1 }]);
+    f.connection.processTurnPackets();
+    for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+    const bonus = pacts.length ? Math.floor(defence / 100) : 0;
+    assert.deepEqual(taken.map((npc) => npc.taken), [Array(3).fill(59 + bonus), Array(3).fill(9)]);
+  }
+});
+
 /** A Demonic Pacts character in the world itself (World.tick), in the Wilderness, `east` tiles from the first. */
 function inWilderness(t, east, relics = {}) {
   const player = World.player(t, [WILDERNESS[0] + east, WILDERNESS[1]]);

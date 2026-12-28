@@ -78,6 +78,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Letters = require("../finaldawn/Letters.TheFinalDawn");
+const Cultists = require("../finaldawn/Cultists.TheFinalDawn");
 const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
 const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
 const { died } = require("../../world/Landing");
@@ -354,8 +355,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const LUCIUS_ID = NpcIdentifiers.LUCIUS; // 14363
   const ENNIUS_BOSS_ID = NpcIdentifiers.ENNIUS_TULLUS_5; // 14331
   const METZLI_BOSS_ID = NpcIdentifiers.AUGUR_METZLI_2; // 14313
-  const CULTIST_MELEE_ID = 14401; // vmq4_crypt_attacker_melee_variant_1a
-  const CULTIST_RANGED_ID = 14407; // vmq4_crypt_attacker_ranged_variant_1
 
   const EMISSARY_SCROLL_ITEM = ItemIdentifiers.EMISSARY_SCROLL; // 30949
   const CANVAS_PIECE_ITEM = ItemIdentifiers.CANVAS_PIECE; // 30950
@@ -3555,18 +3554,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** The cultists among `npcs` whose owner is the player's: one left over would keep their wave from coming again. */
   function removeCultists(npcs, owns) {
     for (const npc of [...(npcs ?? [])]) {
-      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
+      if (Cultists.IDS.has(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
     }
   }
-
-  const WAVE_COMPOSITION = [
-    [4, 0], [3, 0], [2, 1], [2, 2], [3, 2], [2, 2],
-  ];
-
-  // rsprox 1162 (9590-9660) and 3128 (2273-2447): the first wave stands in the hall, the later ones come in by its
-  // south way, wherever the player is.
-  const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
-  const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
 
   // rsprox 237/01162 tick 9590 (Leagues VI world) and rsprox 232/03128 tick 2273 (world 367, a normal world): the hall's
   // defenders as the first wave comes, each facing its spawn angle. The kualti (14457-14459) hold the hall from before the
@@ -3610,14 +3600,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function spawnCultistWave(player) {
-    if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
+    if (ownedNpcAlive(player, Cultists.IDS)) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
-    const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
-    const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
     placeCryptAllies(player);
-    for (let i = 0; i < melee + ranged; i++) {
-      const [x, y] = tiles[i % tiles.length];
-      spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
+    for (const [id, x, y] of Cultists.cultistsOf(wave)) {
+      spawnSceneNpc(player, { id, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
     // rsprox 237/01162 ticks 9592, 9611, 9624, 9634, 9649, 9660 and 232/03128 ticks 2275, 2308, 2332, 2365, 2412, 2447:
     // each wave opens with this line; the first with the Queen's shout.
@@ -3779,9 +3766,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.moveTo(new Location(TEMPLE_CORRIDOR_TILE.x, TEMPLE_CORRIDOR_TILE.y, TEMPLE_CORRIDOR_TILE.z));
       return;
     }
-    if (npcId === CULTIST_MELEE_ID || npcId === CULTIST_RANGED_ID) {
+    if (Cultists.IDS.has(npcId)) {
       if (stage !== STAGE_WAVES) return;
-      if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
+      if (ownedNpcAlive(player, Cultists.IDS)) return;
       const wave = Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1;
       if (wave < 6) {
         player.setAttribute(WAVE_ATTRIBUTE, wave + 1);
@@ -4380,6 +4367,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const Archive = require("../finaldawn/Archive.TheFinalDawn")(api, {
     Scenes, play, talkId: ITZLA_QUEST_ID, ready: (player) => quest.getStage(player) === STAGE_ARCHIVE, explore: (player) => setStage(player, STAGE_EXPLORE),
   });
+  Cultists.attach(api);
   require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);

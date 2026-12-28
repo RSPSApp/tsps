@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2026-12-28, fix/refused-aviansie-attacks: Trying to hit an aviansie with a melee weapon only gave the refusal line. The aviansie now also attacks, as the [Wiki](https://oldschool.runescape.wiki/w/Aviansie) says, even if it was leaving a wearer of Armadyl's items alone. One that is already fighting somebody goes on with them. Verified by the God Wars and `eldritch-nightmare-staff-invocate` test files: 112 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. The new file ran again after its last edit. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/godwars/Combat.GodWars.js",
+    "server/tests/god-wars-flyer-angered.test.cjs"
+  ]
+}

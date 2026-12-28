@@ -150,11 +150,11 @@ function loadToad(f, toadId) {
 }
 
 /** The frame ClientBinaryEncoder.encodeInventoryUse builds for an item option click, through the real decoder. */
-async function itemOption(f, pick) {
-  const slot = f.inv.getSlotForItemId(I.FIXED_DEVICE);
+async function itemOption(f, pick, item = I.FIXED_DEVICE) {
+  const slot = f.inv.getSlotForItemId(item);
   const held = f.inv.getItems()[slot];
   const option = core.CacheDefinitions.getItem(held.getId()).inventoryActions.find((name) => pick.test(name ?? ""));
-  assert.ok(option, `the device has a ${pick} option`);
+  assert.ok(option, `item ${item} has a ${pick} option`);
   const body = Buffer.alloc(8 + option.length + 1);
   body.writeUInt16BE(slot, 0);
   body.writeUInt16BE(held.getId(), 2);
@@ -462,11 +462,34 @@ test("the Arandar mourner's vial drains the attacker's combat stats to 20 once i
   assert.equal(level(f, "MAGIC"), 15, "a level already under 20 stays");
   assert.equal(f.messages.filter((message) => message === VIAL).length, 1, "the Wiki's message");
 
-  f.p.getSkillManager().setCurrentLevels(core.Skill.ATTACK, 99, false);
   hit(1);
   await ticks(f, 2);
-  assert.equal(level(f, "ATTACK"), 99, "one vial a fight: the next hit throws none");
-  assert.equal(f.messages.filter((message) => message === VIAL).length, 1);
+  assert.equal(f.messages.filter((message) => message === VIAL).length, 1, "one vial a fight: the next hit throws none");
+});
+
+test("while the mourner lives a super restore or food does not bring the stats back; after its death they do", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const npc = spawn(t, ARANDAR_MOURNER, 1, 0);
+  npc.setHitpoints(19);
+  hitsOn(t, f, npc)(1);
+  await ticks(f, 2);
+  assert.equal(level(f, "ATTACK"), 20, "control: drained");
+
+  f.inv.adds(I.SUPER_RESTORE_4_, 1);
+  await itemOption(f, /^Drink$/, I.SUPER_RESTORE_4_);
+  assert.equal(f.inv.getAmount(I.SUPER_RESTORE_3_), 1, "control: a dose was drunk");
+  await ticks(f, 3);
+  for (const name of COMBAT_SKILLS) assert.equal(level(f, name), 20, name);
+  f.p.setHitpoints(38);
+  await ticks(f, 2);
+  assert.equal(level(f, "HITPOINTS"), 20, "nor does food");
+
+  npc.setHitpoints(0);
+  await ticks(f, 2);
+  f.p.getTimers().cancel(core.TimerKey.POTION); // the clock stands still here
+  await itemOption(f, /^Drink$/, I.SUPER_RESTORE_3_);
+  await ticks(f, 3);
+  assert.ok(level(f, "ATTACK") > 40, `the next dose works again: ${level(f, "ATTACK")}`);
 });
 
 test("a first hit that kills the mourner gets no vial", async (t) => {

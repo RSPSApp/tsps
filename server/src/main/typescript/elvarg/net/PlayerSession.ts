@@ -189,6 +189,8 @@ export class PlayerSession {
   private lastMusicTrack = -1;
   /** The last song sent to the client, a scene's silence under a jingle included; silence before the first. */
   private lastSongSent: number = Music.SILENCE_TRACK;
+  /** The tick by which the track sent with a jingle over silence plays again, or -1. */
+  private resumedTrackAt = -1;
   private lastMusicMode = -1;
   private lastResolvedMusicTracks?: readonly number[];
   /** The tick the playing area track ends on, or -1. */
@@ -199,10 +201,10 @@ export class PlayerSession {
   private musicEndedTrack = -1;
   private musicTick = 0;
   private startingAreaTrack = false;
-  /** The map square `silenceMusic` stopped the music in, until something plays again; -1 otherwise. */
-  private silencedSquare = -1;
-  /** The area tracks last unlocked while `silenceMusic` kept them from playing. */
-  private tracksUnlockedInSilence: readonly number[] = NO_TRACKS;
+  /** Whether `holdAreaMusicForWindow` keeps the next area's music waiting. */
+  private musicWaitsForWindow = false;
+  /** The area tracks last unlocked while they waited for that. */
+  private tracksUnlockedInWait: readonly number[] = NO_TRACKS;
 
   /** The selected track last started, or -1: what a jingle resumes. */
   public getCurrentMusicTrack(): number {
@@ -214,22 +216,16 @@ export class PlayerSession {
   }
 
   /**
-   * Stops the music until the player enters another music area or map square, as the end of a quest does: in rsprox.com
-   * 32902c15687f460da50b2f0ee1fc422e the same area's song comes back at tick 33488, a tick into the next map square. It
-   * waits for an open window or talk to close: a3ea7b13567246248821e3962dc67445 moves at tick 2725 with the quest's scroll
-   * up and has the song at 2739, as it closes.
+   * Keeps the music of an area entered from here on waiting until no window or talk is open, as after a quest's end:
+   * rsprox.com a3ea7b13567246248821e3962dc67445 moves at tick 2725 with the quest's scroll up and has the new song at
+   * 2739, as it closes.
    */
-  public silenceMusic(): void {
-    const player = this.player;
-    if (!player) return;
-    this.lastMusicTrack = -1;
-    player.getPacketSender().sendSong(Music.SILENCE_TRACK, SONG_NO_FADES);
-    this.silencedSquare = mapSquare(BoatManager.rootLocation(player));
+  public holdAreaMusicForWindow(): void {
+    this.musicWaitsForWindow = true;
   }
 
   /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
-    this.silencedSquare = -1;
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
@@ -270,16 +266,39 @@ export class PlayerSession {
    */
   public songFades(track: number): SongFades | undefined {
     if (track === Music.SILENCE_TRACK) return SILENCE_FADES;
-    return this.lastSongSent === Music.SILENCE_TRACK ? SONG_NO_FADES : undefined;
+    return this.lastSongSent === Music.SILENCE_TRACK && !this.trackResumed() ? SONG_NO_FADES : undefined;
+  }
+
+  /** Whether the jingle over a plugin's silence has ended, so the track sent with it plays again. */
+  private trackResumed(): boolean {
+    return this.resumedTrackAt >= 0 && this.musicTick >= this.resumedTrackAt;
+  }
+
+  /**
+   * Silences the area music ahead of a jingle and forgets the track, so the next flush starts the area's again.
+   * False, with nothing sent, outside the Area music mode.
+   */
+  public silenceForJingle(): boolean {
+    if ((this.player?.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) !== Music.AREA_MODE) return false;
+    if (!this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, SONG_NO_FADES))) return false;
+    this.noteSongSent(Music.SILENCE_TRACK);
+    this.lastMusicTrack = -1;
+    this.lastResolvedMusicTracks = undefined;
+    return true;
   }
 
   /**
    * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
-   * silence, does not undo it, as the song after such a jingle starts at once (rsprox 227/01858 ticks 13440 and 13474).
-   * When the track ends does not change.
+   * silence, does not undo it while the jingle plays, as a song that cuts it short starts at once (rsprox 227/01858
+   * ticks 13440 and 13474). Once the jingle is over (`Music.jingleTicks`) that track plays again, and the next song
+   * fades in over it; so it does after a later jingle, which then plays over a song and not over silence. When the
+   * track ends does not change.
    */
-  public noteJingleTrack(track: number): void {
-    if (track === Music.SILENCE_TRACK) this.lastSongSent = track;
+  public noteJingleTrack(track: number, jingleId: number, lengthMs = 0): void {
+    if (track === Music.SILENCE_TRACK || this.trackResumed()) this.lastSongSent = track;
+    const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
+    const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
+    this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.musicTick + 1 + jingleTicks : -1;
   }
 
   /**
@@ -288,8 +307,8 @@ export class PlayerSession {
    */
   public noteSongSent(track: number): void {
     this.lastSongSent = track;
+    this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
-    this.silencedSquare = -1;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
     this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track) : -1;
@@ -643,23 +662,25 @@ export class PlayerSession {
       // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
       // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
       const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true;
-      const silenced = this.silencedSquare >= 0;
-      const silenceOver = silenced && mapSquare(sceneLocation) !== this.silencedSquare;
-      const waiting = silenced && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
+      const waiting = this.musicWaitsForWindow && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
+      this.musicWaitsForWindow = waiting;
       // Only the music waits for the window: an area entered meanwhile unlocks its tracks.
-      if (!musicHeld && waiting && selectionChanged && !sameTracks(tracks, this.tracksUnlockedInSilence)) {
-        this.tracksUnlockedInSilence = tracks;
+      if (!musicHeld && waiting && selectionChanged && !sameTracks(tracks, this.tracksUnlockedInWait)) {
+        this.tracksUnlockedInWait = tracks;
         for (const trackId of tracks) PluginManager.emitCustomEvent("music:unlock-track", { player, trackId });
       }
-      if (!musicHeld && !waiting && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged || silenceOver)) {
+      if (!musicHeld && !waiting && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged)) {
         const areaChanged = musicArea !== this.lastMusicArea;
         const previousMusicMode = this.lastMusicMode;
         this.lastMusicArea = musicArea;
         this.lastMusicMode = musicMode;
         this.lastResolvedMusicTracks = tracks;
         // A track that also belongs to the new area plays on; otherwise one of the area's starts.
-        const keep = musicMode === 0 && previousMusicMode === 0 && tracks.includes(this.lastMusicTrack);
-        const opening = ownPlaylist && selectionChanged && musicMode === Music.AREA_MODE;
+        const keepsPlaying = ownPlaylist && typeof privateArea?.keepsPlayingSong === "function"
+          && PluginManager.callArea(privateArea, "keepsPlayingSong", player) === true;
+        const keepsSong = keepsPlaying && this.lastMusicTrack >= 0;
+        const keep = musicMode === 0 && previousMusicMode === 0 && (keepsSong || tracks.includes(this.lastMusicTrack));
+        const opening = ownPlaylist && !keepsPlaying && selectionChanged && musicMode === Music.AREA_MODE;
         const track = opening ? tracks[0] : keep ? this.lastMusicTrack
           : Music.pickAreaTrack(tracks, musicMode === 0 ? this.musicEndedTrack : -1, Math.random, replay);
         // Entering an area unlocks all its tracks, in every music mode: the picked one first, then the rest.
@@ -675,7 +696,7 @@ export class PlayerSession {
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
           if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && idle) {
             this.musicTrackEndsAt = this.areaTrackEnd(this.lastMusicTrack);
-          } else if (idle && (musicMode !== previousMusicMode || areaChanged || silenceOver)) {
+          } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
             this.startShuffleTrack(player, -1, replay);
           }
         } else if (musicMode !== 0 || track === undefined) {
@@ -701,6 +722,7 @@ export class PlayerSession {
         this.lastMusicTrack = -1;
         this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, MUSIC_END_FADES));
         this.lastSongSent = Music.SILENCE_TRACK;
+        this.resumedTrackAt = -1;
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }
     });

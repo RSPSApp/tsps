@@ -77,10 +77,10 @@ const SCENES = {
     ...ARRIVAL, ...RIDE, title: "The Scar",
     at: [3612, 9473], progress: {}, start: lastWord("Then may your death come quick, human. Good luck."),
   },
-  // Here the gate's scene shows nothing behind the name, which stands on the scene's black until the landing.
+  // The recorded gate scene (1703 [10422-10465]): the pan and the sleeping Duke under the title at +21, the landing at +41. Its cutscene takes the tabs and minimap (held), as at [10424].
   "the Duke's gate": {
-    ticks: BOSS, title: "Duke Sucellus", opens: 2, screen: [[0, BLACK], [2, TITLE], [22, BLACK], [24, undefined]], asks: 2,
-    view: [[0, DARK], [3, NAMED], [15, DARK], [22, OPEN]],
+    ticks: BOSS, title: "Duke Sucellus", opens: 21, held: true, screen: [[0, BLACK], [5, undefined], [15, BLACK], [20, undefined], [21, TITLE], [39, BLACK], [45, undefined]], asks: 2,
+    view: [[0, DARK], [3, OPEN], [15, DARK], [18, OPEN], [22, NAME], [34, OPEN], [39, DARK], [43, OPEN]],
     at: [2927, 10353], progress: { ...PAST_THE_CELL, "sucellus-prison-complete": true, "sucellus-prison-gear-returned": true },
     ready: (s) => stand(s, areaTile(s, "sucellus-area", [167, 96, 0])),
     start: (s) => { const gate = areaTile(s, "sucellus-area", [167, 97, 0]); click(s, [gate.getX(), gate.getY()], "Open"); },

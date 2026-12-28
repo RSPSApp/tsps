@@ -8,6 +8,8 @@ import { hullCovers } from "./BoatCollision";
 import { tickBoat } from "./BoatMovement";
 import type { BoatDeckLoc, BoatPlacement, BoatSpec } from "./BoatSpec";
 import { packedHeadingToAngle } from "./HeadingUtils";
+import { WorldEntitySync } from "./WorldEntitySync";
+import type { Player } from "../../entity/impl/player/Player";
 
 const FIRST_ENTITY_INDEX = 3000;
 const LAST_ENTITY_INDEX = 3999;
@@ -261,6 +263,11 @@ export class BoatManager {
     public static canSeeAboard(viewer: Mobile, actor: Mobile): boolean {
         const boat = BoatManager.getBoatAboard(actor);
         return !boat || BoatManager.canSeeBoat(viewer, boat);
+    }
+
+    /** Every player whose client has this boat, however far off (WorldEntitySync). */
+    public static viewersOf(boat: Boat): Player[] {
+        return WorldEntitySync.viewersOf(boat);
     }
 
     /** Registers content that reacts to the helm setting a new heading (such as raising sail). */

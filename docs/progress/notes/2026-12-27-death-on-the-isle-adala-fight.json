@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-27, branch fix/death-on-the-isle-villa-rsprox-parity: Adala's fight: her bar at the top follows her hitpoints and clears after her words, Hutza, Pavo, Cozyac and Xocotla step back, two more watchers' lines, and the hit that leaves her on 1 or 0 ends it, three ticks before \"Stop!\" (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t1936-2016: 2 to 1 at t2006, \"Stop!\" at t2009; 38f9b57f0467402589c594a3266f8584: 9 to 1 at t4858, \"Stop!\" at t4861). The watchers go back a tick after her words (t2010, t4862). Our choice (no public recording): one of her hits that leaves the player on 10 or less loses the fight at once, and losing the fighter or going 150 ticks without a resolved hit ends the fight without credit. Likewise, leaving before her words gives no credit. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
+  ]
+}

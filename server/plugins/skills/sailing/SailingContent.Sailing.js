@@ -261,7 +261,7 @@ function spam(player, text) {
 }
 
 /**
- * Plays a loc animation on the boat's deck for the player and everyone who sees them. The locs
+ * Plays a loc animation on the boat's deck for the player and everyone who sees the boat. The locs
  * are the boat's own (its spec, built from its parts), not its type's tier-0 ones: an upgraded
  * mast, sail cloth or helm has its own loc id (rsprox local 1002399, rev 241: a rosewood raft
  * mast 59536 animates with the wooden mast's seqs), and the web client finds a deck loc's
@@ -286,9 +286,14 @@ function later(player, ticks, action) {
   })());
 }
 
-/** Plays a loc animation on one deck loc, for the player and everyone who sees them. */
+/** The player and everyone whose client has the boat, however far from the player they are. */
+function boatViewers(player, boat) {
+  return [player, ...BoatManager.viewersOf(boat).filter((other) => other !== player)];
+}
+
+/** Plays a loc animation on one deck loc, for the player and everyone who sees the boat. */
 function animateDeckLoc(player, boat, loc, animId) {
-  const viewers = [player, ...player.getLocalPlayers().filter((other) => other.getLocalPlayers().includes(player))];
+  const viewers = boatViewers(player, boat);
   const drawn = {
     getId: () => loc.id,
     getLocation: () => new Location(boat.deckBaseX + loc.x, boat.deckBaseY + loc.y, loc.level),
@@ -325,7 +330,7 @@ const SAIL_CLOTH_OPS = Object.freeze({ set: 0b10000, unset: 0b10, trim: 0b1 });
 function setSailClothOps(player, boat, set, trim = false) {
   const spec = BoatManager.getSpec(boat);
   if (!spec) return;
-  const viewers = [player, ...player.getLocalPlayers().filter((other) => other.getLocalPlayers().includes(player))];
+  const viewers = boatViewers(player, boat);
   for (const loc of spec.locs.filter(isSailCloth)) {
     const opFlags = set ? SAIL_CLOTH_OPS.set | (trim ? SAIL_CLOTH_OPS.trim : 0) : SAIL_CLOTH_OPS.unset;
     const changed = { ...loc, opFlags };
@@ -425,6 +430,7 @@ module.exports = {
   fade,
   animateDeckLocs,
   animateDeckLoc,
+  boatViewers,
   removeDeckNpc,
   later,
   isHelm,

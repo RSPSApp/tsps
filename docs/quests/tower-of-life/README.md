@@ -178,8 +178,9 @@ the climb to the creation unlocks, from that climb on, and the yard's Work Work 
 the player is down on the first floor: floors 3 and 2 keep Creature Cruelty on that way down
 (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2612 and 2620; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675 and
 7682). The ground floor has the yard's own throughout. Neither recording goes back up between that descent and the end of
-the quest: ours is Creature Cruelty on floors 2 and 3 until the scare, Work Work Work after it. After the quest they still play Work Work Work (Wiki: Work Work Work); its exception, another track after a login
-upstairs or a loop, is not built.
+the quest: ours is Creature Cruelty on floors 2 and 3 until the scare, Work Work Work after it. After the quest Work Work Work plays on
+upstairs until it ends; then, or after a login upstairs, the music area around the yard plays, Upcoming or Ballad of
+Enchantment (Wiki: Work Work Work; `keepsPlayingSong`, [music](https://github.com/RSPSApp/tsps/blob/main/server/docs/music.md)).
 
 ## The Homunculus
 

@@ -592,10 +592,14 @@ export class CombatFactory {
     /**
      * A target teleported this tick, out of reach until it is placed. Not an NPC moved in view without the jump
      * flag (NPC.teleportInView): clients walk it over the tick, and live lets it be fought on the way (the Abyssal
-     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved).
+     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved), nor
+     * one that glides there (NPC.exactMove): live, the burrowed Doom of Mokhaiotl is hit as it runs (rsprox 237/1168: on
+     * 42 of the 75 ticks it moves; 84 of 156 over five recordings).
      */
     static beingPlaced(target: Mobile): boolean {
-        return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
+        if (!target.isNeedsPlacement()) return false;
+        const npc = target.isNpc() ? target.getAsNpc() : null;
+        return !(npc?.isTeleportingWithoutJump?.() === true || npc?.getExactMove?.() != null);
     }
 
     /**

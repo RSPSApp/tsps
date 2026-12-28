@@ -3,6 +3,7 @@
  * gap is free. Each click to leave it either asks a security question or, by chance, lets the
  * player through. Leagues and Grid Master never ask, and nothing asks once the whole Stronghold is
  * done (Wiki). Any answer lets the player through: the door gives its response, then opens.
+ * Now and then a security tip comes before the question (Wiki, Transcript:Gate of War and the other doors').
  *
  * Passing a door: busy, the drag animation (4282) and sound 2858; a tick later the player is on
  * the other side; a tick after that busy clears and the door's appear animation (4283) plays.
@@ -42,6 +43,8 @@ const PAIR_RANGE = 4;
  * of ordinary worlds, by players who had not finished the Stronghold (31%, 95% range 23-40%). The chance itself isn't published.
  */
 const FREE_CHANCE = 0.3;
+/** How often a tip comes before a question. Ours: the Wiki gives no rate, and none of 86 recorded questions had one (95%: under 3.5%). */
+const TIP_CHANCE = 0.02;
 const ASK = "To pass you must answer me this: ";
 /** The player's face for their line behind the first door (chathead sequence 574), as recorded. */
 const SHAKEN = 574;
@@ -177,10 +180,7 @@ function pass(player, to, PassKind = PassTask) {
   TaskManager.submit(new PassKind(player, to));
 }
 
-function randomQuestion(random = Math.random) {
-  const questions = Data.DATA.questions;
-  return questions[Math.floor(random() * questions.length)];
-}
+const pick = (list, random) => list[Math.floor(random() * list.length)];
 
 /** The door of floor `name` speaks: each line on as many chatboxes as it fills, then `next` on the last one's continue. */
 function speak(player, name, lines, next) {
@@ -192,10 +192,11 @@ function speak(player, name, lines, next) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-/** A security question; whatever the answer, its response, then through the door. */
+/** Sometimes a tip, then a security question; whatever the answer, its response, then through the door. */
 function ask(player, name, to, random = Math.random) {
-  const question = randomQuestion(random);
-  speak(player, name, [`${ASK}${question.question}`], () => {
+  const tip = random() < TIP_CHANCE ? [pick(Data.DATA.tips, random)] : [];
+  const question = pick(Data.DATA.questions, random);
+  speak(player, name, [...tip, `${ASK}${question.question}`], () => {
     pluginApi.sendMultiChatboxPrompt(player, "Select an option", ...question.options.flatMap((option) => [option.text, () => {
       speak(player, name, [option.response], () => {
         player.getPacketSender().sendInterfaceRemoval();

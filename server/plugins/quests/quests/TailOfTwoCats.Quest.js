@@ -43,9 +43,7 @@
  *    server start so he is out before anyone visits Burthorpe. Ours: how often he sets off,
  *    how far a leg goes, when a stalled leg is given up and the box his region is
  *    drawn as. The catspeak amulet(e)'s Open/Locate points at the nearest roaming Bob
- *    (tailoftwocats/Locator.TailOfTwoCats.js, which lists what is ours); the plain
- *    8034 Bob npc-spawns.json stands in Varrock (3186,3423, no Wiki spawn or
- *    recording) is a duplicate the amulet ignores. Bob is
+ *    (tailoftwocats/Locator.TailOfTwoCats.js, which lists what is ours). Bob is
  *    hidden (varbit 6144) while he is away with Neite, when the amulet finds
  *    nobody, and shown again once Unferth is cured; Neite's world spawn
  *    (6201 -> 4236, varbit 6145) is revealed from then on.
@@ -84,6 +82,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   // Varbits (varp 568 "twocats_var"); see the header for the evidence.
   const VARBIT_TWOCATS_QUEST = 1028;
+  const VARBIT_RELDO_READS = 1036; // twocats_reldo
+  const SEQ_READ_BOOK = 1350; // human_readbook
   const VARP_TWOCATS = 568;
   const VARBIT_CHORES_TIDYHOUSE = 1029;
   const VARBIT_CHORES_WARMHUMAN = 1030;
@@ -125,6 +125,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     [STAGE_BOB_BACK, 65], // talkToUnferthToFinish
     [STAGE_COMPLETE, 70], // cache completion threshold
   ]);
+  const WIRE_RELDO_READS = 28;
   const wireStage = (stage) => WIRE_STAGE.get(stage) ?? stage;
 
   // ------------------------------------------------------------------ NPCs
@@ -140,8 +141,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const BOB_NPC_IDS = new Set([NpcIdentifiers.BOB]); // 8034, resolved from the static 4113
   /**
    * The world's Bob: death_growncat_black (4113), shown as death_growncat_black_vis (8034) by varbit bob_invisible.
-   * Every recording of him is this pair. The plain 8034 that npc-spawns.json also stands in Varrock (3186,3423) has no
-   * Wiki spawn or recording behind it, so the amulet does not point at it.
+   * Every recording of him is this pair, so the amulet does not point at a plain 8034.
    */
   const BOB_SPAWN_NPC_ID = api.core.CacheDefinitions.getNpcId("death_growncat_black");
   const BOB_HOME = [2924, 3565, 0]; // npc-spawns.json, outside Unferth's house
@@ -340,6 +340,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   ]);
 
   /** Cutscene stage directions that have no executable contract. */
+  // The holiday scene's first step unlocks its track (rsprox 243/921226 tick 509).
+  const HOLIDAY_SCENE = "qbg5Z1";
+  const BOBS_ON_HOLIDAY = 484;
   const CUTSCENE_ACTION_IDS = new Set([
     "oM_XLm", "sFWpWr", "rTsL08", "QPBp_6", "ldKrip", "w3r0oK",
     "qbg5Z1", "0yQwFB", "v9fKhL", "bYn47U", "8Y-TyB",
@@ -817,6 +820,42 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.speakerName = cat.getDefinition().getName();
   }
 
+  /** player -> { reldo, bookOpen }, from the reading to the talk's end. */
+  const readings = new Map();
+
+  /**
+   * Reldo reads from his book, and the quest shows 28 (rsprox 243/921209 ticks 17794-17831: varbit twocats_reldo stands the
+   * one with the book there). Ours: a talk broken off puts the book away and shows the quest at his step again.
+   */
+  function reldoReads(player, reldo) {
+    if (quest.getStage(player) !== STAGE_ASKED_GERTRUDE) return;
+    const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_RELDO_READS, 1);
+    sender.sendVarbit(VARBIT_TWOCATS_QUEST, WIRE_RELDO_READS);
+    reldo?.performAnimation(new Animation(SEQ_READ_BOOK));
+    const reading = readings.get(player);
+    if (reading) { Object.assign(reading, { reldo, bookOpen: true }); return; }
+    readings.set(player, { reldo, bookOpen: true });
+    // Not keyed by the player: a logout must still put the book away.
+    const watch = () => TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!readings.has(player)) return;
+      if (player.isRegistered() && player.getDialogueManager().isActive()) { watch(); return; }
+      putBookAway(player);
+      readings.delete(player);
+      if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
+    }));
+    watch();
+  }
+
+  /** The book only: the quest shows 28 until the talk ends, which the watch above waits for. */
+  function putBookAway(player) {
+    const reading = readings.get(player);
+    if (!reading?.bookOpen) return;
+    reading.bookOpen = false;
+    player.getPacketSender().sendVarbit(VARBIT_RELDO_READS, 0);
+    reading.reldo?.performAnimation(new Animation(-1));
+  }
+
   // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17526, t17661 and t17880.
   // Both menus can lead to a dead end without catspeak. Wait for the actual clue.
   function revealLead(event) {
@@ -836,6 +875,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       event.before = () => {
         if (quest.getStage(player) === STAGE_FOUND_BOB) quest.setStage(player, STAGE_ASKED_GERTRUDE);
       };
+    } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text.startsWith("Fourth Age...")) {
+      event.before = () => reldoReads(player, event.npc);
+    } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Hmm... Doesn't sound very believable.") {
+      event.before = () => putBookAway(player);
     } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Let's ask Bob!") {
       event.expression = 605;
       useFollowerHead(event);
@@ -874,6 +917,16 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       quest.setStage(player, STAGE_AMULET_ENCHANTED);
     }
     return true;
+  }
+
+  /** Bob's list goes in the bag, or the talk ends and the chores wait: the Sphinx can be asked again. */
+  function giveChoreList(event) {
+    const { player } = event;
+    if (held(player, CHORES_ITEM_ID) || giveItem(player, CHORES_ITEM_ID)) return true;
+    player.getInventory().full();
+    event.handled = true;
+    event.end = true;
+    return false;
   }
 
   function startChores(player) {
@@ -1027,18 +1080,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
           event.end = true;
           return;
         }
-        if (!held(player, CHORES_ITEM_ID) && !giveItem(player, CHORES_ITEM_ID)) {
-          player.getInventory().full();
-          event.end = true;
-          return;
-        }
+        if (!giveChoreList(event)) return;
         startChores(player);
         event.box = { items: [CHORES_ITEM_ID] };
         return;
       case "5-sEgA":
       case "_Fpj9r":
-        giveItem(player, CHORES_ITEM_ID);
-        startChores(player);
+        if (giveChoreList(event)) startChores(player);
         return;
       case "oU28T9":
         // An item box, as recorded (rsprox 233/03252 tick 413).
@@ -1188,6 +1236,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     if (stepId === "OxgFrB") {
       if (!talkMaySetOff(event)) return;
+      // The list comes with the teleport: without room for it the player stays by the Sphinx.
+      if (!held(player, CHORES_ITEM_ID) && player.getInventory().getFreeSlots() <= 0) return void giveChoreList(event);
       event.handled = true;
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
       return;
@@ -1211,6 +1261,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     if (CUTSCENE_ACTION_IDS.has(stepId)) {
       event.handled = true;
+      if (stepId === HOLIDAY_SCENE) api.emitCustomEvent("music:unlock-track", { player, trackId: BOBS_ON_HOLIDAY });
       player.sendMessage(String(text ?? ""));
     }
   }

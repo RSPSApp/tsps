@@ -90,6 +90,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const { registerQuest, startTranscript, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes } = require("../QuestScenes");
+  const { holdsHammer } = require("../../items/Hammers");
   const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
   const { createLunarSales } = require("../lunardiplomacy/Sales.LunarDiplomacy");
@@ -405,7 +406,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const NEEDLE = ItemIdentifiers.NEEDLE; // 1733
   const THREAD = ItemIdentifiers.THREAD; // 1734
   const TINDERBOX = ItemIdentifiers.TINDERBOX; // 590
-  const HAMMER = ItemIdentifiers.HAMMER; // 2347
   const SPADE = ItemIdentifiers.SPADE; // 952
   const COINS = ItemIdentifiers.COINS; // 995
   const ASTRAL_RUNE = ItemIdentifiers.ASTRAL_RUNE; // 9075
@@ -2233,9 +2233,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    */
   function smithLunarHelm(player) {
     if (!held(player, LUNAR_BAR)) return false;
-    if (!held(player, HAMMER)) return reject(player, "You need a hammer to work the lunar bar.");
+    if (!holdsHammer(api.core, player)) return reject(player, "You need a hammer to work the lunar bar.");
     api.sendMultiChatboxPrompt(player, "Would you like to make a Lunar helm?", "Yes.", () => {
-      if (!held(player, LUNAR_BAR) || !held(player, HAMMER)) return;
+      if (!held(player, LUNAR_BAR) || !holdsHammer(api.core, player)) return;
       player.performAnimation(new Animation(ANVIL_ANIMATION));
       player.getPacketSender().sendSound(ANVIL_SOUND, 1, 0);
       Scenes.later(player, ANVIL_TICKS, () => {

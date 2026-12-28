@@ -61,7 +61,7 @@ so those rows were stale. The Wiki names more, built in `plugins/bosses/Brutus.p
 No rsprox capture of the post-quest or the Demonic fight was found (4153 is the quest route only), so these are the Wiki's
 numbers and texts:
 
-- Slayer experience on a Cows task is 116, twice his Hitpoints (the Slayer plugin gave 58): Brutus infobox "slayxp = 116",
+- Slayer experience on a Cows task is 116, twice his Hitpoints: Brutus infobox "slayxp = 116",
   and the generated `monsters-complete.json` has `slayer_xp` 116.0 for 15626 and 15627. Nothing says it differs during the
   quest, so it is not gated on it.
 - An item used on Brutus says "Brutus doesn't want that." and an empty bucket "You do not want to do that." (Brutus,

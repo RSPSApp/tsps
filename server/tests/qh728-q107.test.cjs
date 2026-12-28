@@ -201,6 +201,7 @@ test('Elena prison chemical: cabinet choice grants the selected liquid and hando
   const h = harness();
   const p = makePlayer();
   p.setStage(30); // chapter 2, freeing Elena
+  p.setAttribute('song-of-the-elves:elena-escape-progress', 22); // she has asked for it
   h.dispatch('npc-dialogue:choice', { player: p, option: 'The thick clear liquid.',
     definition: { getName: () => 'Elena' } });
   h.dispatch('npc-dialogue:action', { player: p, stepId: 'QMXa3C', kind: 'message' });

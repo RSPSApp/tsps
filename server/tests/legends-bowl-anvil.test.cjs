@@ -312,3 +312,18 @@ test("the special-purpose anvils do not make the bowl (Wiki: Anvil)", async (t) 
     });
   }
 });
+
+test("the Imcando hammer makes the bowl from the pack or either hand (Wiki: Imcando hammer)", async (t) => {
+  const { IMCANDO_HAMMER, IMCANDO_HAMMER_OFF_HAND_ } = core.ItemIdentifiers;
+  for (const [how, slot, id] of [["pack", null, IMCANDO_HAMMER], ["wielded", core.Equipment.WEAPON_SLOT, IMCANDO_HAMMER],
+    ["off-hand worn", core.Equipment.SHIELD_SLOT, IMCANDO_HAMMER_OFF_HAND_]]) {
+    const f = player(t, { items: [ITEM.SKETCH, ITEM.GOLD_BAR, ITEM.GOLD_BAR, ...(slot === null ? [id] : [])] });
+    if (slot !== null) f.player.getEquipment().setItem(slot, new core.Item(id, 1));
+    await useBar(f);
+    assert.deepEqual(menu(f), MENU, how);
+    await H.choose(f, "Yes.");
+    H.ticks(f, 4);
+    assert.equal(f.player.getInventory().getAmount(ITEM.GOLD_BOWL), 1, how);
+    core.World.getPlayers().remove(f.player);
+  }
+});

@@ -2,6 +2,7 @@
  * Song of the Elves (members, Elf series #8). The Wiki transcript is the source
  * for dialogue and cutscene ids; quest state mirrors the cache's sote varbit.
  */
+const { hammerIds, holdsHammer } = require("../../items/Hammers");
 const Saws = require("../../items/Saws");
 const StoryVarbits = require("../songoftheelves/StoryVarbits.SongOfTheElves");
 
@@ -49,6 +50,8 @@ module.exports = function registerSongOfTheElves(api) {
   const WAR_END_ARIANWYN_DONE = "quest.song_of_the_elves.war-end-arianwyn-done";
   const VALLEY_FIGURE = "quest.song_of_the_elves.valley-figure";
   /** Where the enchanted seed lands, and the Mysterious Figure two tiles up from there (rev 236 capture, 4507). */
+  // Where Lord Amlodd's teleport from the valley lands (rsprox 236/911323 tick 4544).
+  const LLETYA_LANDING = [2333, 3172, 0];
   const VALLEY_LANDING = [3050, 4484, 0], VALLEY_FIGURE_TILE = { x: 3051, y: 4486 };
   const FIGURE_VARIANT = "preparing-to-enter-prifddinas-a-mysterious-figure";
   const LIBRARY_INSTANCE = "quest.song_of_the_elves.library-instance";
@@ -848,10 +851,15 @@ module.exports = function registerSongOfTheElves(api) {
       event.before = () => advanceTabard(event.player, TABARD.asked);
     }
   }
+  const EDMOND_TOLD = [["Well... She's right. The plague is a lie.", 6], ["All the mourners are actually Iorwerth elves", 8]];
   function finishDisguiseBriefing(event) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 1 || ![NpcIdentifiers.EDMOND, NpcIdentifiers.EDMOND_2].includes(event.npcId)) return;
-    if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
+    // His first talk shows how far it is (rsprox 236/911323 ticks 1196 and 1218). Broken off, it starts again from 4.
+    const told = EDMOND_TOLD.find(([line]) => event.text?.startsWith(line));
+    if (told && player.getAttribute(DISGUISE_BRIEFED) !== true) {
+      event.before = () => player.getPacketSender().sendVarbit(9016, told[1]);
+    } else if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
       event.before = () => {
         player.setAttribute(DISGUISE_BRIEFED, true);
         sendProgress(player);
@@ -960,9 +968,9 @@ module.exports = function registerSongOfTheElves(api) {
       if (inventory.getAmount(chemical) === 0) inventory.adds(chemical, 1);
       player.setAttribute(CHEMICAL_CHOICE, 0);
       event.box = { items: [chemical] }; // rsprox 236/911323, tick 1511; the box for a swapped chemical is ours
-      // Only forward: at 26 Elena has hers already, and another from the cabinet doesn't undo that.
+      // Only from 22: at 20 she has not asked for it yet, and at 26 she has hers already.
       if (chemical === ItemIdentifiers.CLEAR_LIQUID && currentChapter(player) === 2
-        && (Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) || 0) < 24) {
+        && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 22) {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 24);
         player.getPacketSender().sendVarbit(9016, 24);
       }
@@ -1049,7 +1057,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.stepId === "v3r3p_") player.moveTo(new Location(2353, 3172, 0));
     if (event.stepId === "D1wXY6") {
       player.setAttribute(VALLEY_FIGURE, false);
-      player.moveTo(new Location(2353, 3172, 0));
+      player.moveTo(new Location(...LLETYA_LANDING));
     }
     if (event.stepId === "o4CmGU") {
       // Baxtorian hands the Orb over during this narrated action. It is no
@@ -1328,7 +1336,7 @@ module.exports = function registerSongOfTheElves(api) {
     }
     const inventory = player.getInventory();
     if (inventory.getAmount(ItemIdentifiers.LIMESTONE_BRICK) < 8 ||
-      !Saws.holdsSaw(api.core, player) || inventory.getAmount(ItemIdentifiers.HAMMER) < 1) {
+      !Saws.holdsSaw(api.core, player) || !holdsHammer(api.core, player)) {
       player.sendMessage("You need a saw, a hammer, and eight limestone bricks to build Lady Ithell's statue.");
       return true;
     }
@@ -1804,7 +1812,8 @@ module.exports = function registerSongOfTheElves(api) {
         return startTranscript(api, player, event.npcId, PAGE, ELENA_HAND_OVER, elenaEscapeReminder);
       }
       const inventory = player.getInventory();
-      const hasChemical = CHEMICALS.some((id) => inventory.getAmount(id) > 0);
+      // A chemical taken before she asked for one doesn't skip her first talk (ours: no recording takes it early).
+      const hasChemical = Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) >= 22 && CHEMICALS.some((id) => inventory.getAmount(id) > 0);
       if (hasChemical) return startTranscript(api, player, event.npcId, PAGE, ELENA_HAND_OVER, elenaHandOverSteps);
       return startTranscript(api, player, event.npcId, PAGE,
         Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) >= 22
@@ -2998,7 +3007,7 @@ module.exports = function registerSongOfTheElves(api) {
       player.setAttribute(PREPARATION_ELDERS,(Number(player.getAttribute(PREPARATION_ELDERS))||0)|(id==="D1wXY6"?1:2));
       if((Number(player.getAttribute(PREPARATION_ELDERS))&3)===3)setPreparationProgress(player,84);
       else if(id==="D1wXY6")setPreparationProgress(player,82);
-      clearPreparationActors(player);if(id==="D1wXY6")player.moveTo(new Location(2353,3172,0));ensurePreparationActors(player);
+      clearPreparationActors(player);if(id==="D1wXY6")player.moveTo(new Location(...LLETYA_LANDING));ensurePreparationActors(player);
     } else if(id==="ZYvQiu") {
       if((Number(player.getAttribute(PREPARATION_ELDERS))&3)!==3)return true;
     } else if(id==="0lNCRc") {
@@ -4108,8 +4117,9 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.playing?.variant === ELENA_HAND_OVER) {
       event.expression = HAND_OVER_HEADS[event.step.player ?? event.step.text] ?? event.expression;
     }
-    if (event.text === "Okay, I'll be back soon." && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 20) {
-      event.after = () => {
+    // She asks for the acid (rsprox 236/911323 tick 1407).
+    if (event.text?.startsWith("Thankfully it's pretty much essential") && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 20) {
+      event.before = () => {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 22);
         player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
       };
@@ -4152,9 +4162,9 @@ module.exports = function registerSongOfTheElves(api) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 11 || quest.isComplete(player)) return;
     const npcName = String(event.target?.getName?.() ?? event.target?.getCurrentDefinition?.(player)?.getName?.() ?? "");
-    if (!/^Elderly Elf$/i.test(npcName) || ![ItemIdentifiers.HAMMER, ItemIdentifiers.RUNITE_BAR].includes(event.itemId)) return;
+    if (!/^Elderly Elf$/i.test(npcName) || ![...hammerIds(api.core), ItemIdentifiers.RUNITE_BAR].includes(event.itemId)) return;
     event.handled = true;
-    if(!hasItems(player,[ItemIdentifiers.HAMMER,ItemIdentifiers.RUNITE_BAR])){player.sendMessage("You need a hammer and a runite bar to repair the exoskeleton.");return;}
+    if(!holdsHammer(api.core,player)||!hasItems(player,[ItemIdentifiers.RUNITE_BAR])){player.sendMessage("You need a hammer and a runite bar to repair the exoskeleton.");return;}
     startTranscript(api, player, event.npcId, PAGE, "preparing-to-enter-prifddinas-finding-lady-trahaearn-repairing-the-exoskeleton");
   }
 

@@ -1331,6 +1331,8 @@ class FishingTask extends Task {
   constructor(activeSessions) {
     super(1);
     this.activeSessions = activeSessions;
+    /** Players whose catch had nowhere to go last tick: [npc, session]. */
+    this.lettingGo = new Map();
     this.cycle = 0;
   }
 
@@ -1338,6 +1340,15 @@ class FishingTask extends Task {
     this.cycle++;
     fishingTick = this.cycle;
     SkillingTimer.step("fishing");
+
+    // The tick after the full pack's box the player lets go of the spot, still looking at its tile (rsprox 241/911491 t74-75,
+    // 241/911502 t9276-9277 and t10053-10054). One who has clicked something else since, or this spot again, is left alone.
+    for (const [player, [npc, session]] of this.lettingGo) {
+      if (!this.activeSessions.has(player) && player.isRegistered() && player.getInteractingMobile() === npc && player.getMovementQueue().size() === 0) {
+        faceLeftSpot(player, npc, session);
+      }
+    }
+    this.lettingGo.clear();
 
     // A session restarted this tick is re-added to the map, which the loop would visit again.
     const restarted = new Set();
@@ -1400,6 +1411,7 @@ class FishingTask extends Task {
       if (inventoryBlocks(player, session.tool)) {
         stopFishing(this.activeSessions, player, false);
         inventoryFull(player);
+        this.lettingGo.set(player, [npc, session]);
         continue;
       }
 
@@ -1520,6 +1532,8 @@ module.exports = {
   SPOT_TOOLS_BY_OPTIONS,
   SPOT_TOOLS_BY_NPC,
   BOAT_SPOTS,
+  /** The FishingTools by option of a spot that goes by its option list ("Small net/Bait"). */
+  toolsByOptionList: (options) => SPOT_TOOLS_BY_OPTION_LIST.get(options.toLowerCase()),
   TOOL_NAMES,
   LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",

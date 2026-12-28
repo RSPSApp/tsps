@@ -68,6 +68,7 @@ module.exports = {
     api.onCustomEvent("slayer:on-task-match", run.onTaskMatch);
     api.onCustomEvent("slayer:task-kill", run.zukSlayerXp);
     api.onCustomEvent("npc-drops:claim", zuk.claimZukDrops);
+    api.onCustomEvent("surge-potion:paused", run.pauseSurge);
     api.onCustomEvent("bestiary:encounters", run.describeEncounters);
     api.onCustomEvent("bestiary:encounters", zuk.describeEncounters);
     api.registerCommand("infernowave", run.setNextWave, PlayerRights.DEVELOPER, "Set the next Inferno wave");

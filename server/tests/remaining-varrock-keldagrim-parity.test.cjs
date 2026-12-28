@@ -2189,7 +2189,7 @@ test('Defender of Varrock palace, Ramarno, the Dream Theatre and the invaded pal
   assert.deepEqual(zemouregal[0].animations, [Z.appear]);
   assert.deepEqual(arrav[0].animations, [D.arrav.vanish]);
   assert.ok(p.log.some(row => row[0] === 'sendJingle' && row[1] === D.jingle), 'dream jingle 304');
-  assert.equal(area.getMusicTrack(p), D.silence);
+  assert.equal(area.getMusicTrack(p), D.zemouregalMusic, 'his song follows the jingle (rsprox 226/1636 t3492)');
   assert.ok(soundIds(p).includes(Z.appearSound));
   assert.equal(p.manager.getCurrent(), undefined);
   h.tick(2);

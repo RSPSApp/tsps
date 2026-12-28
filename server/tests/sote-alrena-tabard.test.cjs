@@ -108,10 +108,11 @@ test('progress changes as each disguise line appears, even when closed there (rs
   assert.equal(startTranscript(api, f.player, c.NpcIdentifiers.EDMOND_2, 'Song of the Elves',
     'making-a-knightly-disguise-talking-to-edmond-after-completing-the-disguise'), true);
   for (let n = 0; n < 50 && !text(f)?.startsWith('My wife should'); n++) {
-    assert.deepEqual(sent, []);
+    assert.ok(!sent.includes(10));
     await resume(f);
   }
   assert.match(text(f), /^My wife should/);
+  assert.deepEqual(sent.splice(0, 2), [6, 8]); // ticks 1196 and 1218
   assert.deepEqual(sent, [10]);
   f.player.closeInterruptibleInterfaces();
   assert.equal(f.player.getAttribute(BRIEFED), true);

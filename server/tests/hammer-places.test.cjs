@@ -392,3 +392,58 @@ test("a repair at Tempoross trains Construction only for the owner of a house, a
   assert.equal(owns(), true);
   assert.deepEqual(await repair(), [4 * 90, 40]);
 });
+
+test("the Torva anvil, Masori fortifying and the fishing crane take the Imcando hammer, and still ask for a hammer", async (t) => {
+  const Forge = require("../plugins/bosses/nex/Forge.Nex");
+  const Nex = require("../plugins/bosses/nex/Common.Nex");
+  const Toa = require("../plugins/minigames/toa/Shared.TombsOfAmascut");
+  const Crane = require("../plugins/world/FishingCrane.plugin");
+  const f = actor(t, [3222, 3218, 0]);
+  for (const name of ["SMITHING", "CRAFTING", "CONSTRUCTION"]) {
+    f.p.getSkillManager().setLevel(core.Skill[name], 99);
+    f.p.getSkillManager().setCurrentLevels(core.Skill[name], 99);
+  }
+  // Each place's own next step shows that it took the hammer.
+  let asked = 0, refused = [];
+  t.mock.method(Nex.api, "sendMultiChatboxPrompt", () => asked++);
+  t.mock.method(Nex, "statement", (player, text) => refused.push(text));
+  t.mock.method(Toa, "confirm", () => asked++);
+  const places = {
+    "the Torva anvil": {
+      pack: [I.TORVA_FULL_HELM_DAMAGED_, I.BANDOSIAN_COMPONENTS], refusal: "You need a hammer to repair your Torva full helm.",
+      click: () => Forge.smith({ player: f.p }), took: () => asked === 1,
+    },
+    "fortifying Masori": {
+      pack: [I.MASORI_MASK, I.ARMADYLEAN_PLATE], refusal: "You need a hammer to fortify your armour.",
+      click: () => f.send({ type: "inventory_use_on", slot: f.p.getInventory().getSlotForItemId(I.ARMADYLEAN_PLATE), itemId: I.ARMADYLEAN_PLATE,
+        target: { kind: "inventory", slot: f.p.getInventory().getSlotForItemId(I.MASORI_MASK), itemId: I.MASORI_MASK } }, 1),
+      took: () => asked === 1,
+    },
+    "the fishing crane": {
+      pack: [], refusal: "You need a hammer to repair the fishing crane.",
+      click: () => Crane._test.repair({ player: f.p, objectId: 27555, object: { getId: () => 27555 } }),
+      took: () => f.messages.includes("You need three planks of the same type to repair the fishing crane."),
+    },
+  };
+  for (const [name, place] of Object.entries(places)) {
+    for (const [how, held] of [
+      ["a hammer in the pack", { pack: [I.HAMMER] }],
+      ["the Imcando hammer in the pack", { pack: [I.IMCANDO_HAMMER] }],
+      ["the Imcando hammer wielded", { weapon: I.IMCANDO_HAMMER }],
+      ["its off-hand version worn", { shield: I.IMCANDO_HAMMER_OFF_HAND_ }],
+    ]) {
+      f.holds({ ...held, pack: [...held.pack ?? [], ...place.pack] });
+      asked = 0;
+      refused = [];
+      await place.click();
+      assert.equal(place.took(), true, `${name}, ${how}: said ${f.messages} ${refused}`);
+      assert.ok(![...f.messages, ...refused].includes(place.refusal), `${name}, ${how}`);
+    }
+    f.holds({ pack: place.pack });
+    asked = 0;
+    refused = [];
+    await place.click();
+    assert.equal(place.took(), false, `${name} with no hammer`);
+    assert.ok([...f.messages, ...refused].includes(place.refusal), `${name} with no hammer: ${f.messages} ${refused}`);
+  }
+});

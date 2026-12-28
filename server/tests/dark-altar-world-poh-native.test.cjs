@@ -47,3 +47,41 @@ test('world and owned-house Dark Altar routes use their respective behavior',asy
   else{assert.equal(result.dense,0);assert.equal(result.dark,darkBefore+sourceSlots.length);assert.equal(result.normal,true);assert.equal(result.prayerAfter,Math.max(0,prayerBefore-sourceSlots.length));assert.equal(result.rcXpAfter-rcXpBefore,kind==='world xp locked'?0:2.5*sourceSlots.length);assert.equal(inventory.getAmount(core.ItemIdentifiers.RAKE),rakesBefore);for(const {slot,meta} of sourceSlots){const item=inventory.getItems()[slot];assert.equal(item.getId(),f.dark);assert.deepEqual(item.getMeta(),meta);}for(const {slot,meta} of existingDark){const item=inventory.getItems()[slot];assert.equal(item.getId(),f.dark);assert.deepEqual(item.getMeta(),meta);}if(kind==='world multi full'){seen.outer.length=0;seen.named.length=0;await objectClick(f,object,at,seen);for(let i=0;i<3;i++)tick(f);assert.equal(seen.named.length,1);assert.equal(seen.named[0].after,true);assert.equal(inventory.getAmount(f.dark),result.dark);assert.equal(skills.getCurrentLevel(core.Skill.PRAYER),result.prayerAfter);assert.equal(skills.getSkills().getExperiences()[core.Skill.RUNECRAFTING.getIndex()],result.rcXpAfter);assert.equal(f.p.getSpellbook(),core.MagicSpellbook.NORMAL);}}
  });
 });
+// rsprox 3899 (rev 235, world 367) ticks 5470-5471: human_pray, synth 3423 and busy 0->1, then the blocks turned and busy 1->0.
+// rsprox 1672 (rev 226, world 481) ticks 422-423: no dense essence, an item box with the dense block.
+test('Venerate prays with its sound before the blocks turn, and without dense essence the altar refuses in an item box',async t=>{
+ for(const [kind,id] of [['with a block',6110],['without',6111]])await t.test(kind,async t=>{
+  const withBlock=kind==='with a block',f=actor(t,id,withBlock),anims=[],sounds=[],busy=()=>f.p.getPacketSender().getVarbit(12393);
+  const perform=f.p.performAnimation.bind(f.p);t.mock.method(f.p,'performAnimation',animation=>{anims.push(animation.getId());return perform(animation);});
+  const sender=f.p.getPacketSender(),send=sender.sendSound.bind(sender);t.mock.method(sender,'sendSound',(...args)=>{sounds.push(args);return send(...args);});
+  const {at}=prepare(f,worldAltar),seen=watch(t,f,worldAltar);await objectClick(f,worldAltar,at,seen);
+  if(!withBlock){
+   const box=f.p.getDialogueManager().getCurrent();assert.ok(box instanceof core.ItemStatementDialogue);
+   assert.deepEqual([box.getItemId(),box.getText()],[f.dense,'The Dark Altar ignores anyone who approaches it<br>without bringing suitable essence for it to infest.']);
+   assert.deepEqual([anims.includes(645),sounds.some(([sound])=>sound===3423),busy()],[false,false,0]);return;
+  }
+  assert.ok(anims.includes(645),'human_pray');assert.ok(sounds.some(([sound,,delay])=>sound===3423&&delay===15),'synth 3423, delay 15');
+  assert.equal(busy(),1,'busy is set with the prayer');
+  assert.deepEqual([f.p.getInventory().getAmount(f.dense),f.p.getInventory().getAmount(f.dark)],[1,0],'the blocks wait a tick');
+  tick(f);assert.deepEqual([f.p.getInventory().getAmount(f.dense),f.p.getInventory().getAmount(f.dark)],[0,1]);
+  assert.equal(busy(),0,'busy is cleared with the blocks');
+ });
+});
+// rsprox 3899 ticks 5468-5471: the last step on 5468, facing the altar on 5469, the prayer and busy on 5470 (the arrive
+// delay), the blocks on 5471. The core runs the op on the tick after the last step, so the prayer waits one more.
+test('Venerate after walking up prays two ticks after the last step',async t=>{
+ for(const [kind,id] of [['venerate',6112],['item',6113]])await t.test(kind,async t=>{
+  const f=actor(t,id,true),anims=[],busy=()=>f.p.getPacketSender().getVarbit(12393),q=f.p.getMovementQueue();
+  const perform=f.p.performAnimation.bind(f.p);t.mock.method(f.p,'performAnimation',animation=>{if(animation.getId()===645)anims.push(core.World.getProcessCycle());return perform(animation);});
+  const {at}=prepare(f,worldAltar),seen=watch(t,f,worldAltar);
+  /* The recording's approach: the player ran through 1721,3879 to the altar. */
+  const start=new core.Location(1721,3879,0);assert.ok(!core.RegionManager.blocked(start,null),'the recorded approach tile is open');f.p.moveTo(start);f.p.setNeedsPlacement(false);
+  if(kind==='item')await itemClick(f,worldAltar,at,seen);else await objectClick(f,worldAltar,at,seen);
+  const op=core.World.getProcessCycle(),lastStep=q.getLastMoveCycle();
+  assert.ok(!f.p.getLocation().equals(start),'the player walked up');assert.equal(op-lastStep,1,'control: the op runs the tick after the last step');
+  assert.deepEqual([anims.length,busy(),f.p.getInventory().getAmount(f.dense)],[0,0,1],'no prayer on the tick the op arrives');
+  tick(f);assert.deepEqual(anims.map(cycle=>cycle-lastStep),[2],'the prayer two ticks after the last step');assert.equal(busy(),1);
+  assert.deepEqual([f.p.getInventory().getAmount(f.dense),f.p.getInventory().getAmount(f.dark)],[1,0],'the blocks wait a tick');
+  tick(f);assert.deepEqual([f.p.getInventory().getAmount(f.dense),f.p.getInventory().getAmount(f.dark),busy()],[0,1,0]);
+ });
+});

@@ -162,8 +162,8 @@ poison severity 30 lands exactly there. The magic drains 1 prayer point on a dam
 except how heights are logged: rev 227 in quarters, rounded down (27 and 43 to 31), rev 235 as sent (110 and 172 to 124).
 The table has the sent values divided by 4, which is what `sendProjectile` takes.
 - **Not matched yet:** they are recorded attacking from up to 15 tiles (10 here), and staying under for 35, 45 or 50 ticks (5 here).
-When the player fires a bow on the tick a Water Strike is cast, the arrow's launch graphic replaces the impact or splash
-graphic (one graphic slot is used); live shows both, the launch in slot 1 (recording 1856, tick 1595).
+A player who fires a bow on the tick a Water Strike is cast shows both graphics, the arrow's launch in slot 1 (recording 1856,
+tick 1595).
 - **Magic defence:** the magic rolls ranged accuracy against Ranged defence (Mod
 Ash; `accuracyDefenceType`), with magic damage and the Magic splash graphic - the
 Kree'arra pattern. Prayer-wise it is Magic: Protect from Magic blocks it.

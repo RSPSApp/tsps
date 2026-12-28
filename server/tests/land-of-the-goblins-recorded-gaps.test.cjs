@@ -243,6 +243,29 @@ test("leaving the Goblin Cave for the surface ends the goblin form (Wiki: Goblin
   assert.equal(f.player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT), 0, "human again in the sunlight");
 });
 
+test("goblin mail worn with a full pack is destroyed by a teleport out of the cave, and only by that (Wiki)", async (t) => {
+  const MAIL = core.ItemIdentifiers.GOBLIN_MAIL, BODY = core.Equipment.BODY_SLOT;
+  for (const [free, teleport, worn, packed] of [[0, true, -1, 0], [1, true, -1, 1], [0, false, MAIL, 0]]) {
+    const f = actor(t, { stage: GOBLIN_STAGE, at: [2617, 9797, 0], bits: GOBLIN_FORM_BIT });
+    login(f);
+    h.ticks(f, 2); // the zone's exit is only told of a player it has seen inside
+    f.player.getEquipment().set(BODY, new core.Item(MAIL, 1));
+    const pack = f.player.getInventory();
+    pack.resetItems();
+    for (let slot = free; slot < 28; slot++) pack.setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+    const label = `${free} free, ${teleport ? "teleport" : "on foot"}`;
+    const away = new core.Location(3222, 3218, 0);
+    if (teleport) core.TeleportHandler.teleport(f.player, away, core.TeleportType.NORMAL, false);
+    else f.player.setLocation(away);
+    h.ticks(f, 10);
+    assert.deepEqual(where(f), [3222, 3218]);
+    assert.equal(f.player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT), 0, `human again, ${label}`);
+    assert.equal(f.player.getEquipment().get(BODY).getId(), worn, label);
+    assert.equal(pack.getAmount(MAIL), packed, label);
+    assert.equal(pack.getAmount(core.ItemIdentifiers.LOGS), 28 - free, label);
+  }
+});
+
 test("a goblin logging in out of the caves is human again (Wiki: Goblin potion, direct sunlight)", async (t) => {
   const f = actor(t, { stage: GOBLIN_STAGE, at: [3222, 3218, 0], bits: GOBLIN_FORM_BIT });
   login(f);

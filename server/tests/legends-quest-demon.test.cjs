@@ -402,38 +402,22 @@ test("totem: the killing blow, stage 35, his three lines, the player's two repli
   assert.ok(!texts(f).includes(TEXT.CRUMBLES));
 });
 
-test("totem with Viyeldi slain: he chants a hero up, strongest first, and each beaten hero stays beaten (Wiki)", (t) => {
+test("totem with Viyeldi slain: a hero comes in his place, and once all three are beaten he fights himself (Wiki; tests/legends-quest-heroes.test.cjs has the scene)", (t) => {
   const f = player(t, { stage: STAGE.TOTEM, at: TOTEM.player, hitpoints: 99, attributes: { [ATTR.VIYELDI]: 1 } });
-  const npc = summon(f, FIGHT.TOTEM, TOTEM.pole);
-  const heroes = () => core.NPC.ownedBy(f.player).filter((n) => n !== npc);
-  ticks(f, 12);
-  assert.deepEqual(texts(f, f.start).slice(0, 7), [
-    `Nezikchened: ${TEXT.DEFILE}`, `Nezikchened: ${TEXT.LESSON}`, TEXT.HERO_CHANT, `Nezikchened: ${TEXT.PROTECTORS}`,
-    `Nezikchened: ${TEXT.DO_NOT_REST}`, `San Tojalon: ${TEXT.HERO_CORRUPTED}`, `San Tojalon: ${TEXT.HERO_SLAVES}`,
-  ]);
-  assert.equal(heroes().length, 1);
-  assert.equal(heroes()[0].getId(), NPC.SAN_TOJALON);
-  assert.equal(common.isBusy(f.player), false);
-  assert.equal(npc.getCombat().getTarget(), null, "he stands by");
-  const order = [];
-  for (const [id, name] of [[NPC.SAN_TOJALON, "San Tojalon"], [NPC.IRVIG_SENAY, "Irvig Senay"], [NPC.RANALPH_DEVERE, "Ranalph Devere"]]) {
+  summon(f, FIGHT.TOTEM, TOTEM.pole);
+  const there = () => core.NPC.ownedBy(f.player).filter((n) => n.isRegistered()).map((n) => n.getId());
+  assert.deepEqual(there(), [NPC.NEZIKCHENED]);
+  for (const [index, id] of [NPC.SAN_TOJALON, NPC.IRVIG_SENAY, NPC.RANALPH_DEVERE].entries()) {
+    ticks(f, 20);
     f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
-    const [hero] = heroes();
-    assert.equal(hero?.getId(), id);
-    order.push(name);
-    const sent = f.messages.length;
-    hero.setHitpoints(0);
-    assert.ok(f.messages.slice(sent).map((m) => m.text).join(" ").includes(`as you slay ${name}.`));
-    assert.ok(f.messages.slice(sent).some((m) => m.text.endsWith(": Argh!")));
-    ticks(f, 4 + 7);
-    core.World.getNpcs().remove(hero);
+    assert.deepEqual(there(), [id]);
+    core.NPC.ownedBy(f.player).find((n) => n.getId() === id).setHitpoints(0);
+    assert.equal(Number(f.player.getAttribute(HEROES_ATTRIBUTE)), (2 << index) - 1);
+    for (let i = 0; i < 15 && !there().includes(NPC.NEZIKCHENED); i++) ticks(f, 1);
+    assert.deepEqual(there(), [NPC.NEZIKCHENED]);
   }
-  assert.equal(Number(f.player.getAttribute(HEROES_ATTRIBUTE)), 7);
-  assert.ok(texts(f).includes("Ranalph Deverey: ...until the beast is slain!"));
-  ticks(f, 6);
+  ticks(f, 16);
   assert.ok(texts(f).includes(TEXT.RAGE), "then his own scream");
-  assert.ok(texts(f).includes(`Nezikchened: ${TEXT.FAITH}`));
-  assert.equal(heroes().length, 0);
   assert.equal(common.isBusy(f.player), false);
   // Back after leaving: the heroes are not called again.
   common.units.demon.reset(f.player);
@@ -442,6 +426,25 @@ test("totem with Viyeldi slain: he chants a hero up, strongest first, and each b
   ticks(f, 16);
   assert.ok(!f.messages.slice(again).some((m) => m.text === TEXT.HERO_CHANT));
   assert.ok(f.messages.slice(again).some((m) => m.text === TEXT.RAGE));
+});
+
+test("a server stop called off at every tick of his end in the octagram and at the spring: he goes, the stage is kept and nothing holds the player", (t) => {
+  const broken = [];
+  for (const [kind, from, at, tile, won, last] of [
+    [FIGHT.OCTAGRAM, STAGE.BOOK_USED, OCTAGRAM.player, OCTAGRAM.ungadulu, STAGE.DEMON_FIRE, 17],
+    [FIGHT.SPRING, STAGE.DAGGER, SPRING.player, SPRING.boulder, STAGE.DEMON_SPRING, 13],
+  ]) for (let after = 0; after <= last; after++) {
+    const f = player(t, { stage: from, at });
+    const npc = summon(f, kind, tile);
+    ticks(f, 2);
+    finish(f, npc);
+    ticks(f, after);
+    H.PM.emitServerShutdown({ timestamp: Date.now() });
+    ticks(f, 20);
+    if (npc.isRegistered() || common.units.demon.active(f.player) || common.isBusy(f.player) || stage(f) !== won) broken.push(`${kind} +${after}`);
+    common.units.demon.reset(f.player);
+  }
+  assert.deepEqual(broken, []);
 });
 
 test("he cannot be fought while he speaks his end, and a hit then does not start it twice", (t) => {

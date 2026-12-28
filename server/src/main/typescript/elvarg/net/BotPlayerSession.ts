@@ -84,6 +84,8 @@ export class BotPlayerSession extends PlayerSession {
     for (const npc of localNpcs) {
       if (last.get(npc) !== BotPlayerSession.npcSignature(npc)) return true;
       if (npc.getUpdateFlag?.()?.isUpdateRequired?.() || npc.getMovementQueue?.()?.hasPendingWork?.()) return true;
+      // Shown for one tick, with no update flag of its own.
+      if (npc.getHeadbars?.().length) return true;
     }
     return false;
   }
@@ -92,7 +94,7 @@ export class BotPlayerSession extends PlayerSession {
     // A bot with a frame tap (the SDK's mirror) is sent the per-tick update a client is: the scene, locs, ground items,
     // player and NPC sync and world entities. Its frames go to the tap (sendClientPacket), never to a connection.
     // When nothing in the bot's own state or local view changed, stagger redundant no-op sync encode/decode across
-    // BOT_IDLE_FLUSH_STRIDE ticks; any actor coming or going, movement, combat, update flag, an NPC's options or head icon,
+    // BOT_IDLE_FLUSH_STRIDE ticks; any actor coming or going, movement, combat, update flag, an NPC's options, head icon or second meter,
     // or a boat in view flushes on the tick it happens.
     if (this.hasFrameTap() && this.shouldFlushThisTick(tick)) {
       super.flush(tick);

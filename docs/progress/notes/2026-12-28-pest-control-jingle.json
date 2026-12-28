@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-28, branch fix/pest-control-jingle: when a game is decided the win or loss jingle plays that tick, and everyone is moved to the jetty a tick later with the jingle again and the squire's dialogue, as recorded (won: rsprox 241/911525 ticks 286-287 and 711-712, 237/4006 ticks 284-285; lost: 237/4040 ticks 491-492). Before, it all came on the first tick. The result does not change in between, and that tick does not count towards the Void Knight's lowest hitpoints. Verified by server/tests/pest-control-overlays.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/PestControl.plugin.js",
+    "server/tests/pest-control-overlays.test.cjs"
+  ]
+}

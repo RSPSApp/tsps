@@ -91,7 +91,7 @@ function sacrifice({ player }) {
   player.getInventory().delete(fragment, count);
   Avatars.adjust(game, enemy, -count * (held ? heldRate : unheld));
   game.statsOf(player).fragments += count;
-  game.active?.(player);
+  game.active?.(player, held ? "heldFragment" : "fragment", count);
   player.sendMessage(Common.message("charged"));
   if (!held) player.sendMessage(Common.message("notHeld"));
   return true;

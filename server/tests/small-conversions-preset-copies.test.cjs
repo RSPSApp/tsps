@@ -863,6 +863,7 @@ test("Animal Magnetism: the cached undead tree Chop advances the magnet hand-in 
 test("Animal Magnetism: Chop on the undead tree still works after the quest", (t) => {
   const f = actor(t);
   questStage(f, "animal_magnetism", 240);
+  levels(f, core.Skill.WOODCUTTING, core.Skill.SLAYER); // Wiki Undead tree: 35 Woodcutting and 18 Slayer
   f.inv.adds(I.BLESSED_AXE, 1);
   t.mock.method(Math, "random", () => 0);
   const definition = core.NpcDefinition.forId(core.NpcIdentifiers.COL_00FFFF_UNDEAD_TREE_COL);
@@ -880,6 +881,7 @@ test("Animal Magnetism: Chop on the undead tree still works after the quest", (t
 test("Animal Magnetism: each undead twig cut gives 5 Woodcutting XP, with a twig held too", (t) => {
   const f = actor(t);
   questStage(f, "animal_magnetism", 240);
+  levels(f, core.Skill.WOODCUTTING, core.Skill.SLAYER); // Wiki Undead tree: 35 Woodcutting and 18 Slayer
   f.inv.adds(I.BLESSED_AXE, 1);
   t.mock.method(Math, "random", () => 0);
   const xp = [];
@@ -921,6 +923,7 @@ test("Animal Magnetism: 'You cut some undead twigs.' plays only when a twig is g
   };
   const cut = spammed(actor(t));
   questStage(cut, "animal_magnetism", 240);
+  levels(cut, core.Skill.WOODCUTTING, core.Skill.SLAYER);
   cut.inv.adds(I.BLESSED_AXE, 1);
   chop(cut);
   assert.equal(cut.inv.getAmount(I.UNDEAD_TWIGS), 1);
@@ -928,6 +931,7 @@ test("Animal Magnetism: 'You cut some undead twigs.' plays only when a twig is g
 
   const held = spammed(actor(t));
   questStage(held, "animal_magnetism", 240);
+  levels(held, core.Skill.WOODCUTTING, core.Skill.SLAYER);
   held.inv.adds(I.BLESSED_AXE, 1);
   held.inv.adds(I.UNDEAD_TWIGS, 1);
   chop(held);
@@ -936,10 +940,12 @@ test("Animal Magnetism: 'You cut some undead twigs.' plays only when a twig is g
 
   const full = spammed(actor(t));
   questStage(full, "animal_magnetism", 240);
+  levels(full, core.Skill.WOODCUTTING, core.Skill.SLAYER);
   full.inv.adds(I.BLESSED_AXE, 1);
   for (let slot = 1; slot < 28; slot++) full.inv.setItem(slot, new core.Item(I.LOGS, 1));
   assert.equal(full.inv.getFreeSlots(), 0);
   chop(full);
   assert.equal(full.inv.getAmount(I.UNDEAD_TWIGS), 0);
   assert.equal(shown(full), false, "a full inventory cuts nothing");
+  assert.deepEqual(full.messages, ["You don't have enough inventory space."], "refused for the room, not for a level");
 });

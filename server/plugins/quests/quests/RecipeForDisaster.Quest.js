@@ -3001,7 +3001,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("You need a cocktail shaker, pineapple, lemon and orange slices to make a fruit blast.");
       return;
     }
-    for (const id of ingredients) player.getInventory().deleteNumber(id, 1);
+    for (const id of ingredients) takeIngredient(event, id);
     player.getInventory().adds(ItemIdentifiers.FRUIT_BLAST, 1);
     player.sendMessage("You shake the ingredients together to make a fruit blast.");
   }
@@ -4095,7 +4095,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
     if (isItemPair(event, ItemIdentifiers.KNIFE, ItemIdentifiers.RED_BANANA)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.RED_BANANA, 1);
+      takeIngredient(event, ItemIdentifiers.RED_BANANA);
       player.getInventory().adds(ItemIdentifiers.SLICED_RED_BANANA, 1);
       // RFD-KingAwowogei ticks 4242, 4250: one slice per use.
       player.getPacketSender().sendSound(1261, 1, 0);
@@ -4104,7 +4104,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (isItemPair(event, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.TCHIKI_MONKEY_NUTS)) {
       event.handled = true;
-      grindTchikiNuts(player);
+      grindTchikiNuts(player, event);
       return;
     }
     // Ticks 4253, 4260: the corpse used on the sliced banana, with the paste carried, is stuffed in one
@@ -4121,7 +4121,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         player.sendMessage("Nothing interesting happens."); // no capture of a half-filled snake
         return;
       }
-      for (const id of [ItemIdentifiers.SNAKE_CORPSE, ...needed]) player.getInventory().deleteNumber(id, 1);
+      for (const id of [ItemIdentifiers.SNAKE_CORPSE, ...needed]) takeIngredient(event, id);
       player.setAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
       player.getInventory().adds(ItemIdentifiers.RAW_STUFFED_SNAKE, 1);
       player.sendMessage("You carefully stuff the ingredients into the snake corpse. Ewww!");
@@ -4129,10 +4129,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
   }
 
-  /** Ticks 4237-4239: one use grinds every Tchiki nut carried, one each two ticks. */
-  function grindTchikiNuts(player) {
+  /** Ticks 4237-4239: one use grinds every Tchiki nut carried, one each two ticks, the clicked one first. */
+  function grindTchikiNuts(player, event = { player }) {
     if (!has(player, ItemIdentifiers.TCHIKI_MONKEY_NUTS) || !has(player, ItemIdentifiers.PESTLE_AND_MORTAR)) return;
-    player.getInventory().deleteNumber(ItemIdentifiers.TCHIKI_MONKEY_NUTS, 1);
+    takeIngredient(event, ItemIdentifiers.TCHIKI_MONKEY_NUTS);
     player.getInventory().adds(ItemIdentifiers.TCHIKI_NUT_PASTE, 1);
     player.getPacketSender().sendSound(2608, 1, 0);
     player.sendMessage("You grind the tchiki monkey nuts into a smooth sticky paste.");

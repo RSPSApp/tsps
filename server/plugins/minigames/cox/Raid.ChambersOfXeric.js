@@ -230,7 +230,7 @@ function damagePoints(event) {
 }
 
 function noTeleporting(event) {
-  if (!inside(event.player)) return;
+  if (!inside(event.player) && !Raid.reloading.has(event.player)) return;
   event.player.sendMessage("You cannot teleport from the Chambers of Xeric.");
   event.allow = false;
 }
@@ -246,7 +246,8 @@ function refuseImp(event) {
 }
 
 function inLobby(player) {
-  return inside(player)?.stage === Raid.STAGE.WAITING;
+  // Between two raids at a Reload too: what is dropped there would go with the old one.
+  return Raid.reloading.has(player) || inside(player)?.stage === Raid.STAGE.WAITING;
 }
 
 function tidyUntilStarted(event) {

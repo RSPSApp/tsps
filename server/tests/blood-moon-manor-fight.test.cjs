@@ -159,9 +159,20 @@ test('a player who stays where they land is hit: Ivan and Veliaf walk off as rec
   // rsprox 239/04288, ticks 1497-1503.
   assert.deepEqual(seen, [[[3726, 3357], [3731, 3359]], [[3727, 3357], [3731, 3358]], [[3728, 3357], [3732, 3357]], [[3728, 3357], [3733, 3356]]]);
   assert.deepEqual(hunt, [[3727, 3360], [3727, 3359], [3727, 3358], [3727, 3357], [3726, 3357], [3725, 3357]]);
-  assert.deepEqual(foes.map((npc) => npc.getCombat().getTarget() === p), [true, true, true, true, true]);
-  for (let i = 0; i < 120 && p.getHitpoints() === 99; i++) core.World.process();
-  assert.ok(p.getHitpoints() < 99, 'hurt without having moved');
+  // The other three stand where they were placed until 1505 (16127), 1520 (16126) and, ours, 1520 (16129).
+  const after = () => foes.filter((npc) => npc.getCombat().getTarget() === p).map((npc) => npc.getId()).sort();
+  const waiting = () => [16126, 16127, 16129].map((id) => at(foes.find((npc) => npc.getId() === id)));
+  const hurt = () => { const was = p.getHitpoints() < 99; p.setHitpoints(99); return was; };
+  assert.deepEqual(after(), [16125, 16128]);
+  assert.deepEqual(waiting(), [[3733, 3359], [3727, 3354], [3734, 3356]]);
+  let struck = hurt();
+  for (let i = 6; i < 9; i++) { core.World.process(); struck = hurt() || struck; }
+  assert.deepEqual(after(), [16125, 16127, 16128]);
+  assert.deepEqual([waiting()[0], waiting()[2]], [[3733, 3359], [3734, 3356]]);
+  for (let i = 9; i < 24; i++) { core.World.process(); struck = hurt() || struck; }
+  assert.deepEqual(after(), VYREWATCH);
+  for (let i = 0; i < 120 && !struck; i++) { core.World.process(); struck = hurt(); }
+  assert.ok(struck, 'hurt without having moved');
   assert.deepEqual(sourceOf(p), [3725, 3356]);
 });
 

@@ -92,6 +92,15 @@ test("in Area mode the base's song stops for Zemouregal's last line at the secon
   assert.deepEqual(songs.map(([id]) => id), [balcony2.silence, base.music]);
 });
 
+test("in Area mode the dream's song stops for jingle 304, and Zemouregal's follows it (rsprox 226/1636 tick 3492)", async (t) => {
+  const dream = SCENES["Defender of Varrock's dream"], f = dream.make(t), songs = songsSent(f);
+  dream.start(f);
+  await play(f, dream.done, () => {});
+  const ids = songs.map(([id]) => id), at = ids.indexOf(h.core.Music.SILENCE_TRACK);
+  assert.ok(at >= 0, String(ids));
+  assert.equal(ids[at + 1], 779, String(ids));
+});
+
 const atRantz = (t) => {
   h.key = "recipe_for_disaster";
   const f = h.actor(t, { at: [2630, 2985, 0], stage: 4, attributes: { "recipe-for-disaster:skrach-progress": 30 } });

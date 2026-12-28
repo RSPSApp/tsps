@@ -1,6 +1,7 @@
 "use strict";
 
 const ValueWarning = require("../../interface/ValueWarning");
+const { hammerIds } = require("../../items/Hammers");
 const { H, ANIM, level, requireLevel, hasTool, nearby, roll, exchange, drop, xp, begin, active } = require("./Context.Hunter");
 const ATTRIBUTE = "hunter.birdhouses";
 const DURATION = 50 * 60 * 1000;
@@ -245,7 +246,7 @@ function craft(event) {
   const I = H.core.ItemIdentifiers;
   const pair = [event.usedItemId, event.usedWithItemId];
   const tier = H.data.birdhouses.find(t => pair.includes(t.logs));
-  if (!tier || !pair.some(id => [I.CLOCKWORK, I.CHISEL, I.HAMMER].includes(id))) return;
+  if (!tier || !pair.some(id => [I.CLOCKWORK, I.CHISEL, ...hammerIds(H.core)].includes(id))) return;
   event.handled = true;
   const { player } = event;
   if (!requireLevel(player, tier.crafting, H.core.Skill.CRAFTING)) return;

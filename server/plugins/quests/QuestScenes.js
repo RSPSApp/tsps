@@ -41,6 +41,9 @@
  * `ownHold: true` makes `controls`, and so the end of a scene, leave a hold alone that is not the scene's: one that something
  * else has taken since (the player was moved out of the scene and held there) stays. `adopt(player)` makes the hold a player
  * is in already the scene's.
+ *
+ * `cutsceneVarbits: (scene) => [[varbit, value], ...]`: varbits a quest's recordings set and clear with cutscene_status, on
+ * top of the shared ones; `scene` is null for a cutscene without one.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -262,7 +265,7 @@ function stopSong(api, player, fades) {
 /** Floor items that are a scene's own. */
 const floorProps = new WeakSet();
 
-function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = {}) {
+function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cutsceneVarbits = null } = {}) {
   init(api.core);
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
@@ -510,7 +513,12 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false } = 
     holdMovement(player, active);
     player.setUntargetable(active && cutscene);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
-    if (cutscene || !active) cinematicState(player, active && cutscene);
+    if (cutscene || !active) {
+      cinematicState(player, active && cutscene);
+      for (const [varbit, value] of cutsceneVarbits?.(scenes.get(player) ?? null) ?? []) {
+        player.getPacketSender().sendVarbit(varbit, active ? value : 0);
+      }
+    }
   }
 
   /** For a scene that closes and reopens the side tabs at its own ticks; `controls` then leaves them to it. */

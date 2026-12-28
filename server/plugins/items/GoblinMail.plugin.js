@@ -8,11 +8,11 @@ const GOBLIN_MAIL_NAME = /^(?:(?:orange|blue|red|black|yellow|green|purple|pink|
  * Dyeing. The mail changes in its own slot, the dye's slot empties, "You dye the goblin mail <colour>." and the sound:
  * plain mail blue and orange (rsprox.com d197c6b7 ticks 1501 and 1503, d6cfc3ea ticks 489 and 494, revision 241) and
  * black (rsprox 1694 tick 1001); white mail yellow, yellow blue, blue orange, orange purple (1694 ticks 1724, 1755,
- * 1789 and 1822). Ours: the other pairs of these five dyes and nine mails do the same, and mail that already has
- * the dye's colour is left alone. Missing: red, green and pink dye do nothing, and pink mail cannot be dyed.
+ * 1789 and 1822). Red, green and pink dye do it too (Wiki: Red, Green and Pink goblin mail). Ours: every other pair of
+ * dye and mail does the same, and mail that already has the dye's colour is left alone.
  */
-const DYE_COLOURS = ["yellow", "blue", "orange", "purple", "black"];
-const MAIL_COLOURS = [...DYE_COLOURS, "red", "green", "white"];
+const DYE_COLOURS = ["yellow", "blue", "orange", "purple", "black", "red", "green", "pink"];
+const MAIL_COLOURS = [...DYE_COLOURS, "white"];
 const DYE_SOUND = 2392;
 const PRESET_LINE = "Preset items cannot be used for this.";
 

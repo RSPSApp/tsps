@@ -694,7 +694,9 @@ from the quest's completion on neither end led in, though the dungeon stays open
 ([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
 (15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
 from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
-quest's, and shut.
+quest's, and shut. The rope up from the snake's lair (15193) is the quest's in every state, so its row is not used: from
+the snake's death on, completion included, it climbs with "You climb up the rope." and seq 828 to 2620,3864, as
+recording 91 does at t21900.
 
 The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cache shows it from the snake's death on
 (120); until the quest is done, clicking it brings the guard's "You can't go down there."

@@ -72,12 +72,18 @@
  *    only Gunnhild, Leif and Magnus advance the theft investigation.
  *  - The 20,000 coins are handed over by Queen Sigrid's transcript action
  *    (oTxB6D), matching OSRS; the completion scroll lists them as a reward line.
- *  - Leaving the snake's lair through the crack after the kill starts the
- *    guard's "Hello down there! Are you all right?" (the Wiki's "I've thrown
- *    down a rope - you sounded like you were trapped"; capture 91 t21893-t21894,
- *    a Leagues V world, has it there too). The rope then climbs with "You climb
- *    up the rope." and seq 828, as main-game rope climbs record it (1693, 3009).
- *    Not taken from capture 91 alone: its crack line, animations and tiles.
+ *  - Leaving the snake's lair through the crack is the recorded squeeze: "As you
+ *    squeeze through the crack in the wall, rocks tumble behind you." with seq
+ *    2594 and sound 2489, then a tick later the player is on 2617,10271 with seq
+ *    2595 and sound 2490, and after the kill the guard calls down ("Hello down
+ *    there! Are you all right?"; the Wiki's "I've thrown down a rope - you
+ *    sounded like you were trapped"). Leagues V recording 91 (t21893-t21894) has
+ *    all of it, as main-game 243/975876 (t4317-t4319) does. Before the kill no
+ *    recording leaves this way: ours plays the way in's "You squeeze through the
+ *    crack in the wall." (91 t21862) in place of the rocks line.
+ *  - The rope up is a climb in every state from the kill on, finished quest
+ *    included: "You climb up the rope." with seq 828, landing on 2620,3864
+ *    (91 t21900; 243/975876 t4339-t4340).
  */
 const royalTroubleCombat = require("./Combat.RoyalTrouble");
 const { createHazards } = require("./Hazards.RoyalTrouble");
@@ -323,8 +329,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const HEAVY_BOX_LIFETIME = 500; // despawn=500, neverturnpublic=true (rsprox 227/910409 t7121, 227/910508)
   const LIFT_BOTTOM_TILE = { x: 2508, y: 10288, z: 0 };
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
-  const CAVE_EXIT_TILE = { x: 2621, y: 3866, z: 0 };
+  const CAVE_EXIT_TILE = { x: 2620, y: 3864, z: 0 };
   const ROPE_CLIMB_ANIMATION = 828, ROPE_CLIMB_MESSAGE = "You climb up the rope.";
+  // The snake's crack, out: agility_shortcut_crack_enter/_leave and squeeze_in/_out (91 t21893-t21894).
+  const SNAKE_LAIR_EXIT_TILE = { x: 2617, y: 10271, z: 0 };
+  const CRACK_ENTER_ANIMATION = 2594, CRACK_LEAVE_ANIMATION = 2595;
+  const SQUEEZE_IN_SOUND = 2489, SQUEEZE_OUT_SOUND = 2490;
+  const SNAKE_CRACK_OUT_MESSAGE = "As you squeeze through the crack in the wall, rocks tumble behind you.";
+  const CRACK_SQUEEZE_MESSAGE = "You squeeze through the crack in the wall.";
   // Capture 91's meddling-kids scene: camera over the kids, then the player
   // returns to the path at (2580, 10268).
   const KIDS_SCENE_TILE = { x: 2571, y: 10276, z: 0 };
@@ -1225,7 +1237,6 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (objectId === LIGHT_EXIT_MULTILOC_ID) {
-      if (quest.isComplete(player)) return; // LocTeleports: the guard has nothing left to say
       event.handled = true;
       climbCaveExit(player);
       return;
@@ -1369,11 +1380,29 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   function squeezeSnakeCrack(player, objectId) {
     if (!questActive(player)) return;
-    const entering = objectId === SNAKE_CRACK_IN_OBJECT_ID;
-    if (entering && !canEnterDeeper(player)) return;
-    movePlayer(player, entering ? { x: 2617, y: 10275, z: 0 } : { x: 2617, y: 10270, z: 0 });
-    if (entering) awardPassageExperience(player);
-    else if (royalMisc(player) >= MISC_BOSS) startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
+    if (objectId === SNAKE_CRACK_IN_OBJECT_ID) {
+      if (!canEnterDeeper(player)) return;
+      movePlayer(player, { x: 2617, y: 10275, z: 0 });
+      awardPassageExperience(player);
+      return;
+    }
+    const killed = royalMisc(player) >= MISC_BOSS;
+    player.sendMessage(killed ? SNAKE_CRACK_OUT_MESSAGE : CRACK_SQUEEZE_MESSAGE);
+    player.performAnimation(new api.core.Animation(CRACK_ENTER_ANIMATION));
+    player.getPacketSender().sendSound(SQUEEZE_IN_SOUND, 1, 0);
+    const session = player.getSession();
+    const from = player.getLocation();
+    const [x, y, z] = [from.getX(), from.getY(), from.getZ()];
+    nextTick(() => {
+      // Through only if still here: not logged out, dead, or taken elsewhere meanwhile.
+      if (player.getSession() !== session || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
+      const at = player.getLocation();
+      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) return;
+      movePlayer(player, SNAKE_LAIR_EXIT_TILE);
+      player.performAnimation(new api.core.Animation(CRACK_LEAVE_ANIMATION));
+      player.getPacketSender().sendSound(SQUEEZE_OUT_SOUND, 1, 0);
+      if (killed) startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_LAIR);
+    });
   }
 
   function searchFireRemains(player, objectId) {
@@ -1466,7 +1495,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   }
 
   function climbCaveExit(player) {
-    if (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
+    if (!quest.isComplete(player) && (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS)) return;
     player.performAnimation(new api.core.Animation(ROPE_CLIMB_ANIMATION));
     player.sendMessage(ROPE_CLIMB_MESSAGE);
     movePlayer(player, CAVE_EXIT_TILE);
@@ -1726,7 +1755,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!request || request.handled || !request.player) return;
     const { player } = request;
     if (request.objectId === LIGHT_EXIT_MULTILOC_ID) {
-      if (quest.isComplete(player) || quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
+      if (!quest.isComplete(player) && (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS)) return;
       request.handled = true;
       climbCaveExit(player);
       return;

@@ -9,6 +9,7 @@
  * - Frozen key (Wiki): the four generals' pieces "Assemble" into it; used on the Frozen Door from the
  *   God Wars side it unseals the door for good; without it the door laments (six lines, Wiki). The Frozen Door
  *   miniquest (plugins/quests/quests/FrozenDoor.Quest.js) is told of both and answers the outer prison door.
+ *   Once it is finished the door opens with no key.
  * - The outer prison door asks once, as captured ("Go through the door? It could be dangerous.");
  *   the inner one, into the safe room, takes 40 ancient essence (or an ecumenical key) and refuses
  *   with the captured message. Both swing open as the God Wars doors do, as captured.
@@ -122,6 +123,13 @@ function assembleKey({ player }) {
   return true;
 }
 
+/** The Frozen Door miniquest is finished, however it got there (played, a League quest pack, `::quest`). */
+function miniquestComplete(player) {
+  const request = { player, key: "the_frozen_door", complete: false };
+  Common.api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
 function openFrozenDoor({ player, objectId }) {
   const { objects, items, prison, prisonTexts } = Common.data;
   if (objects.frozenDoorInner.includes(objectId)) {
@@ -129,7 +137,7 @@ function openFrozenDoor({ player, objectId }) {
     return true;
   }
   if (!objects.frozenDoorOuter.includes(objectId)) return false;
-  if (player.getAttribute(Common.UNLOCKED_ATTRIBUTE) !== true) {
+  if (player.getAttribute(Common.UNLOCKED_ATTRIBUTE) !== true && !miniquestComplete(player)) {
     if (!player.getInventory().contains(items.frozenKey)) {
       // The Wiki: the box, then one of six laments as a game message.
       Common.statement(player, "You try to open the door, but it doesn't seem to budge.");

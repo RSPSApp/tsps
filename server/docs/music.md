@@ -95,7 +95,10 @@ with none it is length + 1 (19,160 of 19,719, e.g. 236/03934 ticks 2704 to 3038)
 does not matter: the five that faded in after silence or a jingle ended at + 3 too (226/01696 ticks 606
 to 1009, 227/00552 ticks 14834 to 15275). Of the 1,088 faded songs sent only once 1,080 ended at + 3; six
 others ended when the song they replaced was due to (232/00424 ticks 9727, 9731 and
-10016), and two ended five and six ticks early for no reason seen (235/03414 tick 379, 241/911608 tick 729). In the 33 multi-track areas seen, none of 247 picks
+10016), and two ended five and six ticks early for no reason seen (235/03414 tick 379, 241/911608 tick 729).
+A song sent again with a fade-in while it is playing keeps its first end, by the fades it was first sent
+with (3,830 of 3,850 songs; 223/01318 ticks 3185, 3237 and 3380, 238/01239 ticks 10701, 10736 and 11251);
+sent again without fades it starts over. Ours: during a jingle it counts from then. In the 33 multi-track areas seen, none of 247 picks
 repeated the track that had just ended (e.g. 237/04001, Yanille's Big Chords and Magic Dance
 alternating). Across 12 Area-mode recordings (641 track starts, the player's tile at each), the
 tile's Wiki area lists the track that started 462 times; most of the rest are starts on tiles the

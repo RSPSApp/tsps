@@ -202,6 +202,10 @@ export class PlayerSession {
   private lastResolvedMusicTracks?: readonly number[];
   /** The tick the playing area track ends on, or -1. */
   private musicTrackEndsAt = -1;
+  /** The tick the last song sent ends on, the session's current track or not, or -1. */
+  private sentSongEndsAt = -1;
+  /** The tick the jingle over the current track ends on, or -1. */
+  private jingleEndsAt = -1;
   /** The tick the next area track starts on, after the one that ended, or -1. */
   private musicNextTrackAt = -1;
   /** The area track that just ended, which the next pick skips; -1 otherwise. */
@@ -255,7 +259,7 @@ export class PlayerSession {
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
     const sent = fades ?? this.songFades(track) ?? SONG_FADE_DEFAULTS;
-    this.musicTrackEndsAt = this.areaTrackEnd(track, sent);
+    this.musicTrackEndsAt = this.sentTrackEnd(track, sent);
     this.startingAreaTrack = true;
     try {
       player.getPacketSender().sendSong(track, sent);
@@ -302,6 +306,16 @@ export class PlayerSession {
   }
 
   /**
+   * The end of a track sent now. The song already playing keeps its first one when it is sent again with a fade-in, as
+   * the client plays on; without fades it starts over (rsprox 223/01318 ticks 3185, 3237 and 3380, 238/01239 ticks
+   * 10701, 10736 and 11251). A song that has ended or is silenced, or that a jingle is over, is not playing.
+   */
+  private sentTrackEnd(track: number, fades?: SongFades): number {
+    const playing = this.getSentSong() === track && this.sentSongEndsAt > this.musicTick && this.musicTick >= this.jingleEndsAt;
+    return playing && (fades?.fadeInDelay ?? 0) > 0 ? this.sentSongEndsAt : this.areaTrackEnd(track, fades);
+  }
+
+  /**
    * The fades of a song sent without its own; undefined for the usual ones. Live fades a song in only over another
    * one: after silence, or as the first song, it starts at once (rsprox 227/00553, 227/00100).
    */
@@ -345,6 +359,8 @@ export class PlayerSession {
     const length = Music.lengthTicks(track);
     // Without a known jingle length, from now.
     this.musicTrackEndsAt = length === undefined ? -1 : this.musicTick + 1 + (jingleTicks ?? 0) + length + 1;
+    this.sentSongEndsAt = this.musicTrackEndsAt;
+    this.jingleEndsAt = jingleTicks === undefined ? -1 : this.musicTick + 1 + jingleTicks;
   }
 
   private noteSent(track: number): void {
@@ -355,16 +371,18 @@ export class PlayerSession {
 
   /**
    * Any other song sent to the client (a boss fight, a minigame) takes over from the area until the
-   * next area change; the area track sent again from its start (the volume restart) runs anew, with `fades` as sent.
+   * next area change; the area track sent again from its start (the volume restart) runs anew (`sentTrackEnd`).
    */
   public noteSongSent(track: number, fades?: SongFades): void {
+    this.sentSongEndsAt = this.sentTrackEnd(track, fades);
+    this.jingleEndsAt = -1;
     this.lastSongSent = track;
     this.noteSent(track);
     this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
-    this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track, fades) : -1;
+    this.musicTrackEndsAt = track === this.lastMusicTrack ? this.sentSongEndsAt : -1;
   }
   private lastGroundItemRegion = -1;
   private lastGroundItemLevel = -1;
@@ -749,7 +767,7 @@ export class PlayerSession {
           // (a boss fight's) took over.
           const idle = this.musicTrackEndsAt < 0 && this.musicNextTrackAt < 0;
           if (musicMode !== previousMusicMode && this.lastMusicTrack >= 0 && !this.songSilent && idle) {
-            this.musicTrackEndsAt = this.areaTrackEnd(this.lastMusicTrack);
+            this.musicTrackEndsAt = this.sentSongEndsAt = this.areaTrackEnd(this.lastMusicTrack);
           } else if (idle && (musicMode !== previousMusicMode || areaChanged)) {
             this.startShuffleTrack(player, -1, replay);
           }
@@ -758,6 +776,7 @@ export class PlayerSession {
           if (previousMusicMode < 0) {
             // The song sent at the login, before the first tick to count from.
             this.musicTrackEndsAt = this.lastMusicTrack >= 0 ? this.areaTrackEnd(this.lastMusicTrack) : -1;
+            this.sentSongEndsAt = this.musicTrackEndsAt;
           } else if (previousMusicMode !== musicMode && this.songSilent) {
             this.startSingleTrack(player);
           }

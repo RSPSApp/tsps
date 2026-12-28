@@ -2124,6 +2124,74 @@ test('a song that fades in ends two ticks later than one that does not, in every
   }
 });
 
+test('the playing song sent again keeps its end with fades and starts over without (rsprox 223/01318 t3185-t3380, 238/01239 t10701-t11251)', async t => {
+  const f = await songFadeSession(t, 'resend'), { Music } = f.core, out = f.player.getPacketSender();
+  const none = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 }, fading = { ...none, fadeOutSpeed: 60, fadeInDelay: 60 };
+  const length = Music.lengthTicks(OTHER);
+  const send = async (fades) => { out.sendSong(OTHER, fades); await f.sent(); };
+  const quiet = async (tick) => assert.deepEqual(await f.songs(tick), []);
+  /** Ends on `end` and not before; the same song again two ticks later, and the tick that is. */
+  const endsOn = async (end) => {
+    await quiet(end - 1);
+    assert.deepEqual(await f.songs(end), [[SILENCE, 0, 20, 0, 0]]);
+    assert.deepEqual(await f.songs(end + 2), [[OTHER, 0, 0, 0, 0]]);
+    return end + 2;
+  };
+  await f.songs(10);
+  f.areaTrack = OTHER;
+  await f.songs(11);
+  await quiet(20);
+  await send(fading);
+  await quiet(30);
+  await send();
+  let start = await endsOn(11 + length + 3);
+  await quiet(start + 10);
+  await send(fading);
+  start = await endsOn(start + length + 1);
+  await quiet(start + 10);
+  await send(none);
+  start = await endsOn(start + 10 + length + 1);
+  // Single: the playing song picked again in the Music tab.
+  f.player.applyAudioSettingFromClient(Music.MODE_VARP, Music.SINGLE_MODE);
+  await quiet(start + 10);
+  f.session.setCurrentMusicTrack(OTHER);
+  await send();
+  start = await endsOn(start + length + 1);
+  // Already ended: it counts from now.
+  await f.songs(start + length + 1);
+  f.session.setCurrentMusicTrack(OTHER);
+  await send(fading);
+  start = await endsOn(start + length + 1 + length + 3);
+  // While a jingle plays it cuts the jingle and counts from now; after the jingle it plays on.
+  await quiet(start + 10);
+  out.sendJingle(87);
+  await f.sent();
+  await send(fading);
+  start = await endsOn(start + 10 + length + 3);
+  await quiet(start + 10);
+  out.sendJingle(87);
+  await f.sent();
+  const back = start + 11 + Music.jingleTicks(87);
+  await quiet(back + 5);
+  await send(fading);
+  start = await endsOn(back + length + 1);
+  // With the volume at 0 nothing changes the end; raised, the song starts over, and that end is kept.
+  const tasks = [];
+  t.mock.method(f.core.TaskManager, 'submit', task => tasks.push(task));
+  const [changed] = handlers.get('audio:setting-changed'), emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, 'emitCustomEvent', (event, payload) => event === 'audio:setting-changed' ? changed(payload) : emit(event, payload));
+  await quiet(start + 10);
+  f.player.applyAudioSettingFromClient(3796, 0);
+  await send(fading);
+  assert.equal(f.session.musicTrackEndsAt, start + length + 1);
+  f.player.applyAudioSettingFromClient(3796, 5);
+  tasks.shift().execute();
+  await f.sent();
+  await quiet(start + 20);
+  await send(fading);
+  await endsOn(start + 10 + length + 1);
+});
+
 test('a volume raised from 0 during a jingle starts its song over, and in the gap after a track sends nothing (rsprox 237/01156 t22851-t22853, 227/00239 t2232-t2234)', async t => {
   const f = await songFadeSession(t, 'volumegap'), out = f.player.getPacketSender();
   const tasks = [];

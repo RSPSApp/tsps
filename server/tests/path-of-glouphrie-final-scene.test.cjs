@@ -22,6 +22,8 @@ after(() => h.teardown());
 
 const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
 const cast = (f, id) => [...h.core.World.getNpcs()].find((npc) => npc?.getRealId?.() === id && npc.getOwner?.() === f.player && npc.isRegistered());
+const facing = (f) => { const way = f.player.getFacingDirection(); return [way.getX(), way.getY()]; };
+const EAST = [1, 0], WEST = [-1, 0];
 const inCopy = (f) => Boolean(f.player.getPrivateArea());
 /** A mobile's tile, on the map's own tiles also in the copy. */
 function where(mobile) {
@@ -68,6 +70,7 @@ function winFight(t) {
   const birds = [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && BIRDS.includes(npc.getId()));
   assert.equal(birds.length, 3);
   for (const npc of birds) h.PM.emitNpcDeath({ npc, killer: f.player });
+  f.player.setPositionToFace(new h.core.Location(FIGHT_AT[0] - 5, FIGHT_AT[1], 1)); // the last bird died west of them
   f.dead = f.tick;
   return f;
 }
@@ -87,9 +90,11 @@ test("the scene starts by itself after the last bird, in a copy of the guards' r
   assert.equal(varbit(f, POG), 46);
   tick(f); // 4255
   assert.deepEqual([inCopy(f), f.player.getMovementQueue().isMovementBlocked()], [false, true]);
+  assert.deepEqual(facing(f), WEST);
   tick(f, 2); // 4257
   assert.deepEqual([inCopy(f), varbit(f, CUTSCENE), varbit(f, MINIMAP)], [true, 1, 2]);
   assert.deepEqual([where(f.player), where(cast(f, GUARD_21)), where(cast(f, GUARD_72))], [ROOM_AT, [1398, 4383, 1], [1396, 4384, 1]]);
+  assert.deepEqual(facing(f), EAST, "turned to the guards");
   assert.deepEqual(f.player.getAttribute(EXIT), FIGHT_AT, "a server stop comes back to the chamber");
   until(f, FIRST_LINE);
   assert.equal(f.tick - f.dead, 7, "4254 to 4261");
@@ -108,6 +113,7 @@ test("played to its end: the guards, the tar, Hazelmere and the reward at his ho
   assert.deepEqual(where(cast(f, GUARD_21)), [1399, 4382, 1]);
   await playTo(f, "Oh good. Now I'm stuck!");
   assert.deepEqual(where(f.player), STUCK_AT);
+  assert.deepEqual(facing(f), WEST);
   assert.ok(f.animations.some(({ id }) => id === 10440), "stuck in the tar");
   await playTo(f, "Pull yourself together! We haven't got much time.");
   assert.deepEqual(where(cast(f, HAZELMERE)), [1385, 4383, 1]);
@@ -121,6 +127,7 @@ test("played to its end: the guards, the tar, Hazelmere and the reward at his ho
   assert.deepEqual([f.tick - from, inCopy(f)], [5, true], "4361 to 4366");
   while (inCopy(f) && f.tick < from + 20) tick(f);
   assert.deepEqual([f.tick - from, where(f.player)], [9, HOUSE], "4370");
+  assert.deepEqual(facing(f), EAST, "turned to Hazelmere");
   until(f, "Phew, that was a close one! Thanks for saving me.");
   assert.equal(f.tick - from, 13, "4374");
   released(f);

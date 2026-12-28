@@ -67,6 +67,7 @@ function createFinalScene(api, { house, escaped, home }) {
     PrayerHandler.deactivatePrayers(player); // 4257
     stage.curtain(run);
     const copy = stage.open(run, "guards' room", ROOM, ROOM_BOUNDS, PLAYER_AT);
+    Scenes.face(player, [1396, 4383]); // towards the guards, not as the fight left them
     const first = Scenes.actor(copy, GUARD_21.id, GUARD_21.at, GUARD_21.faces);
     const second = Scenes.actor(copy, GUARD_72.id, GUARD_72.at, GUARD_72.faces);
     for (const door of DOORS) Scenes.loc(copy, door);
@@ -191,6 +192,7 @@ function createFinalScene(api, { house, escaped, home }) {
     run.at = house; // 4370
     stage.closeChat(player);
     stage.leave(run);
+    player.setPositionToFace(house.clone().add(4, 0)); // towards Hazelmere
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     yield 2;
     stage.lift(run); // 4372

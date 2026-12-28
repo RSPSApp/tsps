@@ -1463,8 +1463,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     } else if (event.objectId === BUDDING_BRANCH_ID) {
       spam(player, "You take a cutting from the budding branch.");
     } else {
-      // Ours: no capture picks a pear.
-      spam(player, "You pick a pear from the bush.");
+      spam(player, "You pick a pear from the tree.");
     }
   }
 

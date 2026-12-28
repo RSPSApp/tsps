@@ -1,5 +1,5 @@
 import { encodeGameframeTabSetup, encodePlayerOption, resolveGameframeRoot,
-  SONG_NO_FADES,
+  SONG_FADE_DEFAULTS, SONG_NO_FADES,
   type SongFades,
 } from "../protocol/ClientProtocol";
 import { BIT_MASKS } from "../../game/cache/codec/rs/MathConstants";
@@ -283,8 +283,9 @@ export class PacketSender {
   /** A song or silence (147). Without `fades`, the session picks them from the song before it. */
   sendSong(id: number, fades?: SongFades): this {
     const session = this.player.getSession();
-    if (session.sendClientPacket(encodePlaySong(id, fades ?? session.songFades?.(id)))) {
-      session.noteSongSent?.(id);
+    const sent = fades ?? session.songFades?.(id) ?? SONG_FADE_DEFAULTS;
+    if (session.sendClientPacket(encodePlaySong(id, sent))) {
+      session.noteSongSent?.(id, sent);
       const { PluginManager } = require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager");
       PluginManager.emitCustomEvent("audio:play-song", { player: this.player, trackId: id });
     }

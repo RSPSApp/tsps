@@ -86,12 +86,16 @@ test("the last two dragons of Dragon Slayer II's assault, spawned by the quest, 
   }
 });
 
-test("the assault's adamant dragon lies as long as the vault's and sounds like it", async (t) => {
+test("the assault's adamant and rune dragons lie as long as the vault's and sound like them", async (t) => {
   const v = await assault(t);
-  const own = v.dragonUp("Adamant dragon").getDefinition(), vaults = v.core.CacheDefinitions.getNpcId("adamant_dragon");
-  const recorded = require("../data/definitions/npc-combat-sounds.json").npcs[vaults];
-  assert.equal(own.getDeathTicks(), v.core.NpcDefinition.forId(vaults).getDeathTicks());
-  assert.deepEqual([own.getHitSound(), own.getDeathSound()], [recorded.hit[0][0], recorded.death[0][0]]);
+  for (const [name, vault] of [["Adamant dragon", "adamant_dragon"], ["Rune dragon", "rune_dragon"]]) {
+    const dragon = v.dragonUp(name), own = dragon.getDefinition(), vaults = v.core.CacheDefinitions.getNpcId(vault);
+    const recorded = require("../data/definitions/npc-combat-sounds.json").npcs[vaults];
+    assert.equal(own.getDeathTicks(), v.core.NpcDefinition.forId(vaults).getDeathTicks(), name);
+    assert.deepEqual([own.getHitSound(), own.getDeathSound()], [recorded.hit[0][0], recorded.death[0][0]], name);
+    v.lethalHit(dragon);
+    v.until(() => v.dragon() !== dragon && !dragon.isRegistered(), 30, `the ${name}'s death`);
+  }
 });
 
 test("the box opens on the tick after the player reaches the mural (rsprox 722)", async (t) => {

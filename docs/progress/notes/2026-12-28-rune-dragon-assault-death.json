@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-28, branch fix/rune-dragon-assault-death: the rune dragon of the assault on the ships (8091) lies for 5 ticks when it dies and has its hit and death sounds, as the vault's rune dragon (8031) does and the assault's adamant dragon already did. Inferred from 8031, which is on the same rig: no recording has 8091. Verified by server/tests/lithkren-vault-mural.test.cjs. No task status changes.",
+  "implementedIn": [
+    "server/data/definitions/npc-combat-defs.json",
+    "server/tests/lithkren-vault-mural.test.cjs"
+  ]
+}

@@ -4845,6 +4845,46 @@
       "rows": 2,
       "expectedVarbits": "2098=200",
       "varbits": "2098>199"
+    },
+    {
+      "table": "transports",
+      "from": [3483, 9832, 0],
+      "to": [3491, 9876, 0],
+      "menu": "Enter Cave entrance",
+      "id": 12770,
+      "expectedQuest": "In Aid of the Myreque",
+      "stage": "1983=1"
+    },
+    {
+      "table": "transports",
+      "from": [3491, 9876, 0],
+      "to": [3483, 9832, 0],
+      "menu": "Enter Cave entrance",
+      "id": 12771,
+      "expectedQuest": "In Aid of the Myreque",
+      "stage": "1983=1"
+    },
+    {
+      "table": "transports",
+      "from": [2721, 2765, 0],
+      "to": [2721, 2767, 0],
+      "menu": "Open Bamboo Gate",
+      "id": 4788,
+      "added": {
+        "items": "WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",
+        "ticks": 5
+      }
+    },
+    {
+      "table": "transports",
+      "from": [2721, 2767, 0],
+      "to": [2721, 2765, 0],
+      "menu": "Open Bamboo Gate",
+      "id": 4788,
+      "added": {
+        "items": "WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",
+        "ticks": 5
+      }
     }
   ]
 }

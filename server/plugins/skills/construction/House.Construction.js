@@ -2620,6 +2620,8 @@ function attach(api) {
   api.onObjectFirstClick(EXIT_PORTAL_ID, leaveHouse);
   api.onObjectSecondClick(EXIT_PORTAL_ID, toggleHouseLock);
   api.onObjectThirdClick(EXIT_PORTAL_ID, removeAdvertisementAtPortal);
+  // "house:options-open" { player, open }: whether House Options is up (it holds the Ancient Pyramid's traps).
+  api.onCustomEvent("house:options-open", (request) => { request.open = houseOptionsOpen.has(request.player); });
   api.registerCommand("house", houseCommand, PlayerRights.NONE, "Open your house options");
   api.registerCommand("hotspots", Commands.listHotspots, PlayerRights.DEVELOPER, "List the Construction hotspots in the room you stand in");
   api.registerCommand("housemats", Commands.houseMaterials, PlayerRights.DEVELOPER, "Spawn the materials to build a piece of furniture or a room");

@@ -80,6 +80,17 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const AGILITY_REQUIREMENT = 22;
   const THIEVING_REQUIREMENT = 20;
   const ELEMENTARY = 897; // music track
+  /**
+   * Where Elementary plays, from one stage to another (rsprox 243/923220 and 243/923503). Those players heard it on every
+   * tile they walked in these places; how far past those tiles it reaches is ours. [minX, maxX, minY, maxY, plane]
+   */
+  const CRIME_SCENES = [
+    { from: 4, until: 6, bounds: [[1490, 1530, 3410, 3455, 0]] }, // Land's End, t215-657
+    { from: 16, until: 20, bounds: [[1765, 1795, 3510, 3535, 0]] }, // the uncle's house, t922-1380 (its basement has the song on the music map)
+    { from: 28, until: 32, bounds: [[1751, 1760, 3773, 3785, 1], [1751, 1760, 3773, 3785, 2]] }, // upstairs at Captain Jensen's, t1502-1614
+    { from: 36, until: 40, bounds: [[1442, 1456, 3623, 3648, 0]] }, // Edwards' house, t1860-2117
+    { from: 42, until: 42, bounds: [[1618, 1630, 9928, 9948, 0]] }, // the hideout, t2207-2224
+  ];
 
   const STAGE_STARTED = 2;
   const STAGE_PERMITTED = 4;
@@ -574,6 +585,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
 
   /** Players in a conversation that carries the story on from a scene. */
   const locked = new WeakSet();
+  /** Hudson's leave is still being read: the investigation's song waits for it (rsprox 243/923220 t210-215, 243/923503 t232-236). */
+  const hearing = new WeakSet();
   /** A play that a stray click cannot close; its last action must call `locked.delete`. */
   function lockedPlay(player, entries) {
     locked.add(player);
@@ -1081,10 +1094,10 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
         ["P", "Betty doesn't seem to feel that way. She doesn't think you care."],
         ["N", HUDSON_NPC_ID, "The girl has just lost her father. Of course she's going to be emotional right now. She has nothing to fear though. We'll get to the bottom of this."],
         ["P", "Perhaps you'll get to the bottom of it faster with an extra pair of hands. I could be quite useful."],
-        ["E", () => setStage(player, STAGE_PERMITTED)],
+        ["E", () => { hearing.add(player); setStage(player, STAGE_PERMITTED); }],
         ["N", HUDSON_NPC_ID, "Hmm... Well if it makes Betty feel better, then fine. Feel free to have a look around the house. Just don't go messing up any evidence."],
         // Its last line continued, the investigation's track starts (rsprox 243/923220 t215, 243/923503 t236).
-        ["A", () => player.getPacketSender().sendSong(ELEMENTARY)],
+        ["A", () => hearing.delete(player)],
       ]);
     } else if (stage === STAGE_REPORTED) {
       // The scene was cut short: it plays again.
@@ -1909,6 +1922,19 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     process(actor) { if (actor.isPlayer?.()) jensenGuards({ player: actor.getAsPlayer() }); }
   }
 
+  /** A crime scene plays Elementary while it is being investigated, and its place's own music before and after. */
+  class CrimeSceneArea extends Area {
+    constructor({ from, until, bounds }) {
+      super(bounds.map((bound) => new Boundary(...bound)));
+      Object.assign(this, { from, until });
+    }
+    getMusicTrack(player) {
+      const stage = stageOf(player);
+      if (stage < this.from || stage > this.until || (hearing.has(player) && Scenes.chatOpen(player))) return null;
+      return ELEMENTARY;
+    }
+  }
+
   /** The cell blocks teleports (the Wiki message), so the wall is the only way out. */
   class CellArea extends Area {
     constructor() { super([new Boundary(CELL_AREA.minX, CELL_AREA.maxX, CELL_AREA.minY, CELL_AREA.maxY, 0)]); }
@@ -2572,6 +2598,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   api.registerArea(new JensenHouseArea());
   api.registerArea(new WarTentArea());
   api.registerArea(new CellArea());
+  for (const scene of CRIME_SCENES) api.registerArea(new CrimeSceneArea(scene));
   api.onObjectInteraction("Bookcase", { Search: bookcaseSearch });
   api.onItemAction("Letter", { Read: readLetter });
   api.onItemAction("Newspaper cutting", { Read: readNewspaper });

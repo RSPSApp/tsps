@@ -312,15 +312,15 @@ function createCommon(api) {
     return a.getZ() === b.getZ() && Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) <= range;
   }
   /**
-   * A line somebody in a scene says by themselves: `speak` as soon as nothing is open that it would take the place of but the
-   * quest's own message box, `gone` once the player is no longer there. `on` is whether the scene still stands; a talk begun
+   * A line somebody in a scene says by themselves: `speak` as soon as nothing is open that it would take the place of,
+   * `gone` once the player is no longer there. `on` is whether the scene still stands; a talk begun
    * meanwhile is in its place.
    */
   function whenClear(player, npc, { on, speak, gone }) {
     const box = guard.ownBox(player);
     if (!on() || (guard.talking(player) && !box)) return;
     if (!present(player, npc)) return gone();
-    if (box || guard.clear(player)) return speak();
+    if (!box && guard.clear(player)) return speak();
     later(player, 1, () => whenClear(player, npc, { on, speak, gone }));
   }
   const anim = (mobile, id, delay = 0) => mobile.performAnimation(new Animation(id, delay));

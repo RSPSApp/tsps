@@ -115,3 +115,17 @@ test("the cave arrival and its fade leave a replacement menu and overlay alone",
   assert.ok(up(f));
   assert.equal(sender(f).getSubInterfaceAt(target), other);
 });
+
+test("Idris waits for Continue on the cave exit box (8085242c t2140-2143)", async (t) => {
+  const f = actor(t, "inCave", { stage: 2, bits: DOWN_WELL });
+  await click(f, [4007, 2312, 9623]);
+  until(f, () => h.shown(f)?.text === "You exit the cave...");
+  h.ticks(f, 30);
+  assert.equal(sender(f).getChatboxGroupId(), 229);
+  assert.equal(h.shown(f)?.text, "You exit the cave...");
+  assert.equal(mine(f, NPC.IDRIS).length, 1);
+  await h.continueLine(f);
+  until(f, () => h.shown(f)?.npcId === NPC.IDRIS);
+  assert.equal(sender(f).getChatboxGroupId(), 231);
+  assert.equal(mine(f, NPC.IDRIS).length, 1);
+});

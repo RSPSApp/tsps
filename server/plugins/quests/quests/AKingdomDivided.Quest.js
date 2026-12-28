@@ -730,7 +730,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   }
 
   function allHelped(player) {
-    return Object.keys(HELPED_VARBITS).every((house) => helpedValue(player, house) >= HELPED_DONE);
+    return [...HELPED_VARBITS.keys()].every((house) => helpedValue(player, house) >= HELPED_DONE);
   }
 
   function respawnPoint(player) {

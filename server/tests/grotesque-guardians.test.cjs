@@ -332,6 +332,28 @@ test('the prison throws the player, and its flames are up as they land (rsprox)'
   assert.equal(fight.prison, null, '4 ticks after they went up');
 });
 
+test('a thrown player faces away from Dusk, and south or west from a diagonal (rsprox 228/02215 to 02217, 02224)', () => {
+  const [north, east, south, west] = [0, 1, 2, 3];
+  for (const [duskAt, from, facing] of [
+    [[1696, 4574], [1693, 4576], west], [[1696, 4574], [1692, 4574], west], [[1696, 4574], [1695, 4574], west],
+    [[1696, 4574], [1696, 4573], south], [[1690, 4567], [1695, 4575], north], [[1690, 4567], [1699, 4573], east],
+    [[1691, 4574], [1695, 4569], south],
+    // The opening throws.
+    [[1694, 4569], [1695, 4569], south], [[1690, 4568], [1691, 4568], south],
+    // As far from him on both axes: north-west of him (an opening throw too), and south-east.
+    [[1693, 4573], [1694, 4578], west], [[1693, 4569], [1698, 4570], south],
+  ]) {
+    const player = fakePlayer(...from);
+    const { fight, dusk } = newFight(player);
+    fight.phase = 4;
+    dusk.setNpcTransformationId(Common.ids.npcs.duskPhase4);
+    dusk.getLocation = () => loc(...duskAt);
+    fight.imprison(player);
+    assert.equal(player.forced.getDirection(), facing, `Dusk at ${duskAt}, thrown from ${from}`);
+  }
+  tasks = [];
+});
+
 test('every prison is wholly on the roof and clear of Dusk, its opening never a corner (rsprox)', () => {
   const { player, fight, dusk } = newFight();
   dusk.setNpcTransformationId(Common.ids.npcs.duskPhase4);

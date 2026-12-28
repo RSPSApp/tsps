@@ -400,6 +400,57 @@ test("a run that got its kills, started again as a plan does with little food le
   assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 12);
 });
 
+/** A fighter who packed 12 sharks and a potion and has been in the lair; `carry` and `start` go on from there. */
+async function onceInside(t) {
+  const s = await scenario(t, { at: AT_THE_BARS, seed: 2, ...kitFor("average"), inventory: ["Prayer potion(4)", ...Array(12).fill("Shark")], bank: [["Shark", 50], ["Prayer potion(4)", 10]] });
+  const inside = (sdk) => inLair(sdk.client.read.getPlayer());
+  const start = async (params, until) => {
+    const run = await s.runScript("boss_fighter", params, { maxTicks: 2500, until });
+    assert.equal(run.reached, true, run.why);
+  };
+  /** Starts it and waits for the next time it goes in, from outside. */
+  const goesIn = (params) => { let out = false; return start(params, (sdk) => { out ||= !inside(sdk); return out && inside(sdk); }); };
+  const carry = (...inventory) => { s.player.getInventory().resetItems(); applySetup(s.player, { inventory }, s.core); };
+  // Without the dose: it may have had a sip by the time it is inside.
+  const bag = () => Object.fromEntries(Supplies.packed(s.sdk).map(({ name, amount }) => [name.replace(/\(\d\)$/, ""), amount]));
+  await start({}, inside);
+  return { s, start, goesIn, carry, bag };
+}
+const FULL_TRIP = { "Prayer potion": 1, Shark: 12 };
+
+test("started again with all its food but its potion gone and loot in the bag, the next restock packs the trip as it was", async (t) => {
+  const { goesIn, start, carry, bag } = await onceInside(t);
+  carry(...Array(12).fill("Shark"), "Adamant platebody");
+  await start({}, () => true);
+  carry("Shark", "Shark", "Adamant platebody");
+  await goesIn({ minFood: 3 });
+  assert.deepEqual(bag(), FULL_TRIP);
+});
+
+test("started again twice before it is back in the lair, it still packs the whole trip", async (t) => {
+  const { s, goesIn, start, carry, bag } = await onceInside(t);
+  const done = await s.runScript("boss_fighter", { kills: 1 }, { maxTicks: 1500 });
+  assert.equal(done.status, "finished", done.why);
+  carry(...Array(6).fill("Shark"));
+  let ticks = 0;
+  await start({ minFood: 4 }, () => ++ticks === 3);
+  assert.equal(inLair(s.sdk.client.read.getPlayer()), false);
+  // The next restock is the one after this trip.
+  await goesIn({ minFood: 4 });
+  carry("Shark");
+  await goesIn({ minFood: 4 });
+  assert.deepEqual(bag(), FULL_TRIP);
+});
+
+test("a restock broken off is finished first", async (t) => {
+  const { goesIn, start, carry, bag } = await onceInside(t);
+  carry("Shark");
+  await start({ minFood: 3 }, (sdk) => sdk.client.read.isBankOpen?.() ?? sdk.client.read.getBankItems().length > 0);
+  carry(...Array(8).fill("Shark"));
+  await goesIn({ minFood: 3 });
+  assert.deepEqual(bag(), FULL_TRIP);
+});
+
 test("with no food it says what to pack instead of setting out", async (t) => {
   const s = await scenario(t, { at: AT_THE_BARS, equipment: ["Rune scimitar"] });
   const run = await s.runScript("boss_fighter", {}, { maxTicks: 20 });

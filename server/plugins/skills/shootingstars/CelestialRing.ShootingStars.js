@@ -163,44 +163,60 @@ function ringToSing(player) {
   return player.getInventory().getItems().find((item) => item && (item.getId() === CELESTIAL_RING || item.getId() === CELESTIAL_RING_UNCHARGED_));
 }
 
+/** Wiki (Celestial signet): Conwenna and Reese sing it for 50 shards more, without the levels. `singer` is theirs from CrystalSinging. */
+const shardsFor = (singer) => SIGNET_SHARDS * (1 + (singer?.fee ?? 0));
+
 /** The inputs still in the inventory (checked again when the singing ends), or the reason they are not. */
-function signetProblem(player) {
+function signetProblem(player, singer = null) {
   const { Skill, ItemIdentifiers } = Common.core;
   const inventory = player.getInventory();
   const skills = player.getSkillManager();
   if (!ringToSing(player) || !elvenSignet(player)) {
     return "You need a celestial ring and an elven signet to sing a celestial signet.";
   }
-  if (inventory.getAmount(ItemIdentifiers.STARDUST) < SIGNET_STARDUST || inventory.getAmount(ItemIdentifiers.CRYSTAL_SHARD) < SIGNET_SHARDS) {
+  if (inventory.getAmount(ItemIdentifiers.STARDUST) < SIGNET_STARDUST || inventory.getAmount(ItemIdentifiers.CRYSTAL_SHARD) < shardsFor(singer)) {
     return `You need ${SIGNET_STARDUST.toLocaleString("en-US")} stardust and ${SIGNET_SHARDS} crystal shards to sing a celestial signet.`;
   }
+  if (singer) return null;
   if (skills.getCurrentLevel(Skill.SMITHING) < SIGNET_LEVEL || skills.getCurrentLevel(Skill.CRAFTING) < SIGNET_LEVEL) {
     return `You need at least level ${SIGNET_LEVEL} Smithing and Crafting to sing a celestial signet.`;
   }
   return null;
 }
 
-function singSignet(player) {
-  const problem = signetProblem(player);
+/** Sung at the bowl, or by `singer`, whose song says what was made and gives no experience. Whether it was made. */
+function singSignet(player, singer = null) {
+  const problem = signetProblem(player, singer);
   if (problem) {
-    player.sendMessage(problem);
-    return;
+    if (!singer) player.sendMessage(problem);
+    return false;
   }
   const { Skill, ItemIdentifiers } = Common.core;
   const inventory = player.getInventory();
   const ring = ringToSing(player);
   const saved = charges(ring);
   inventory.deleteNumber(ItemIdentifiers.STARDUST, SIGNET_STARDUST);
-  inventory.deleteNumber(ItemIdentifiers.CRYSTAL_SHARD, SIGNET_SHARDS);
+  inventory.deleteNumber(ItemIdentifiers.CRYSTAL_SHARD, shardsFor(singer));
   inventory.deleteNumber(elvenSignet(player).getId(), 1);
   // The ring itself becomes the signet, so the stardust already in it is not lost.
   ring.setId(saved > 0 ? ItemIdentifiers.CELESTIAL_SIGNET : ItemIdentifiers.CELESTIAL_SIGNET_UNCHARGED_);
   inventory.refreshItems();
-  const skills = player.getSkillManager();
-  skills.addExperiences(Skill.SMITHING, SIGNET_XP);
-  skills.addExperiences(Skill.CRAFTING, SIGNET_XP);
-  player.sendMessage("You sing the crystal into a celestial signet.");
+  if (!singer) {
+    const skills = player.getSkillManager();
+    skills.addExperiences(Skill.SMITHING, SIGNET_XP);
+    skills.addExperiences(Skill.CRAFTING, SIGNET_XP);
+    player.sendMessage("You sing the crystal into a celestial signet.");
+  }
   Common.api.emitCustomEvent("items:made", { player, itemId: ring.getId(), amount: 1 });
+  return true;
+}
+
+/** What Conwenna and Reese can sing (CrystalSinging.plugin.js): the signet, for a player with everything for it. */
+function offerSignet({ player, singer, rows }) {
+  if (signetProblem(player, singer)) return;
+  const { CELESTIAL_SIGNET, CELESTIAL_SIGNET_UNCHARGED_ } = Common.core.ItemIdentifiers;
+  rows.push({ productId: charges(ringToSing(player)) > 0 ? CELESTIAL_SIGNET : CELESTIAL_SIGNET_UNCHARGED_, level: SIGNET_LEVEL,
+    make: () => singSignet(player, singer) });
 }
 
 function useOnSingingBowl({ player }) {
@@ -234,6 +250,7 @@ const BANK_CHARGES = {
 module.exports = function attachCelestialRing(api) {
   api.onCustomEvent("mining:level-boost", addBoost);
   api.onCustomEvent("mining:extra-ore", extraOre);
+  api.onCustomEvent("crystal-singing:singer-choices", offerSignet);
   BankCharges.register(api, BANK_CHARGES);
   for (const name of ["Celestial ring", "Celestial signet"]) {
     api.onItemAction(`${name} (uncharged)`, { Charge: charge });

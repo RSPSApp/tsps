@@ -139,7 +139,7 @@ function clearStaticLocs(session) {
 function setTileLoc(session, x, y, id) {
   if (session.area.isDestroyed()) return;
   const key = Shared.tileKey(x, y);
-  // A landed titan's tile holds its blocking loc (same slot): a wall loc there would replace it,
+  // A landing titan's tile holds its blocking loc, lava or ice (same slot): a wall loc there would replace it,
   // and clearing the wall would then leave the tile open.
   if (session.titanTiles?.has(key)) return;
   const current = session.tileLocs.get(key);
@@ -193,7 +193,7 @@ function startRow(npc, target) {
       if (pos && formed.has(Shared.tileKey(pos.x, pos.y)) && Shared.minionKind(minion.getId()) !== kind) destroyElemental(session, minion);
     }
     for (const [x, y] of spots) {
-      // No wall stands where a titan has landed.
+      // No wall stands where a titan lands, nor on its lava or ice.
       if (session.titanTiles?.has(Shared.tileKey(x, y))) continue;
       // Fire and ice cancel out: where the other element's row stands, that tile despawns
       // and this one never appears (captured).
@@ -268,6 +268,12 @@ function removeRowTile(session, hitbox, cleared) {
   const { kind, x, y } = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
   tileGraphic(session, x, y, Shared.ROW_DESPAWN_GFX[kind]);
   areaSounds((cleared ? Shared.SOUND.rowDespawn : Shared.SOUND.rowExpire)[kind], x, y, Shared.ROW_SOUND_RANGE);
+  dropRowTile(session, hitbox);
+}
+
+/** A row tile gone without a sight or sound of its own. */
+function dropRowTile(session, hitbox) {
+  const { x, y } = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
   session.rows.delete(hitbox);
   if (hitbox.isRegistered()) core.World.getRemoveNPCQueue().push(hitbox);
   const still = rowsAt(session, x, y)[0];
@@ -455,6 +461,27 @@ function teleportTitans(trigger, turned = core.World.getProcessCycle()) {
   }
 }
 
+/**
+ * The three rows a titan is about to land on, side columns included, are its own from its teleport: the walls there go at
+ * once, without their despawn graphic, and none forms there again (captured: all 17 teleports with a wall there, every tile
+ * of it). A wall left on the tiles of the lava or ice would take them with it when it went.
+ */
+function reserveLanding(session, fromY) {
+  session.titanTiles ??= new Set();
+  const reserved = new Set();
+  for (let x = Shared.BLAST_AREA.minX; x <= Shared.BLAST_AREA.maxX; x++) {
+    for (let y = fromY; y < fromY + Shared.SIZE; y++) {
+      const at = arenaSpot(session, x, y);
+      reserved.add(Shared.tileKey(at.x, at.y));
+    }
+  }
+  for (const hitbox of [...session.rows]) {
+    const row = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
+    if (row && reserved.has(Shared.tileKey(row.x, row.y))) dropRowTile(session, hitbox);
+  }
+  for (const key of reserved) session.titanTiles.add(key);
+}
+
 /** The teleport itself: shout, animation and the arrival grid, landing 2 ticks later. */
 function startTeleport(session, npc) {
   const now = core.World.getProcessCycle();
@@ -467,6 +494,7 @@ function startTeleport(session, npc) {
   for (let x = Shared.BLAST_AREA.minX; x <= Shared.BLAST_AREA.maxX; x++) {
     for (let y = fromY; y < fromY + Shared.SIZE; y++) arenaTileGraphic(session, x, y, grid);
   }
+  reserveLanding(session, fromY);
   npc.setAttribute(Shared.LAND_AT_ATTRIBUTE, now + Shared.TELEPORT_LAND_TICKS);
   // The first blast comes 10 ticks after the last titan's teleport, for both together.
   for (const titan of [session.branda, session.eldric]) {
@@ -518,40 +546,77 @@ function ticksToBlast(npc) {
   return (npc.getAttribute(Shared.BLAST_AT_ATTRIBUTE) ?? 0) - core.World.getProcessCycle();
 }
 
+/** How far a landing titan throws a player: straight out into the arena, Branda south and Eldric north. */
+const LANDING_THROW_TILES = 3;
 /**
- * Where a player caught under a landing titan is thrown: the middle of the arena. An estimate: the
- * Wiki says only "knocked back", and no capture shows a landing knockback.
+ * Where they go when a wall stands there: from Branda's west strip, with a fire wall on row 9568, live put the player on
+ * 2911,9566 (rsprox 231/911269 tick 7406). Eldric's is the same mirrored (ours).
  */
-const ARENA_CENTRE = [2911, 9567];
-/** Wiki (Royal Titans/Strategies): knocked back, "roughly 15-30 damage". */
+const LANDING_THROW_ELSE = { branda: [2911, 9566], eldric: [2911, 9568] };
+/** human_troll_flyback_withsound, over 15 client cycles, facing the titan. */
+const LANDING_THROW_ANIMATION = 12212;
+const LANDING_THROW_CYCLES = 15;
+const FACING_NORTH = 0;
+const FACING_SOUTH = 2;
+/** Wiki (Royal Titans/Strategies): knocked back, "roughly 15-30 damage". Recorded: 15, 21 and 24. */
 const LANDING_DAMAGE_MIN = 15;
 const LANDING_DAMAGE_MAX = 30;
 
-/**
- * A player "standing on the position a Titan will occupy" (Wiki: Royal Titans/Strategies), its 3x3
- * from `tile`, is knocked back and takes 15-30 damage as it lands. The wider 5x3 grid graphic is
- * the warning; its outer columns are safe. It is a jump attack: avoidable damage for Perfect Royal
- * Titans.
- */
-function knockBackFromLanding(session, tile, npc = null) {
-  const landing = new Set();
-  for (let x = tile[0]; x <= tile[0] + 2; x++) {
-    for (let y = tile[1]; y <= tile[1] + 2; y++) {
-      const at = arenaSpot(session, x, y);
-      landing.add(Shared.tileKey(at.x, at.y));
-    }
+/** The arena tile nearest [x, y] (authored) that nothing blocks: that one itself if it is open. */
+function openTile(session, [x, y]) {
+  const { minX, maxX } = Shared.BLAST_AREA;
+  const tiles = [];
+  for (let tx = minX; tx <= maxX; tx++) {
+    for (let ty = Shared.ELDRIC_STATIC[1]; ty < Shared.BRANDA_STATIC[1] + Shared.SIZE; ty++) tiles.push([tx, ty]);
   }
-  const centre = arenaSpot(session, ARENA_CENTRE[0], ARENA_CENTRE[1]);
+  const far = ([tx, ty]) => Math.max(Math.abs(tx - x), Math.abs(ty - y));
+  tiles.sort((one, other) => far(one) - far(other));
+  return tiles.find((tile) => !blockedTile(session, tile)) ?? [x, y];
+}
+
+function blockedTile(session, [x, y]) {
+  const at = arenaSpot(session, x, y);
+  return core.RegionManager.blocked(new core.Location(at.x, at.y, 0), session.area);
+}
+
+/** The tile (authored) a player on [x, y] is thrown to. */
+function landingThrow(session, [x, y], branda) {
+  const straight = [x, y + (branda ? -LANDING_THROW_TILES : LANDING_THROW_TILES)];
+  if (!blockedTile(session, straight)) return straight;
+  return openTile(session, branda ? LANDING_THROW_ELSE.branda : LANDING_THROW_ELSE.eldric);
+}
+
+/**
+ * A player where a titan lands is thrown clear as it does, and hit for 15-30 a tick later (Wiki: Royal Titans/Strategies,
+ * "standing on the position a Titan will occupy"). That is the whole width of the arena, the tiles of the lava or ice either
+ * side of the titan's 3x3 too: those block, and would shut the player in. Recorded three times: 2912,9571 to 2912,9568 and
+ * 2909,9571 to 2911,9566 under Branda (rsprox 231/911269 ticks 7073, 7406), 2909,9562 to 2909,9565 under Eldric (235/03398
+ * tick 1691). It is a jump attack: avoidable damage for Perfect Royal Titans.
+ */
+function knockBackFromLanding(session, npc) {
+  const branda = npc === session.branda;
+  const [, fromY] = branda ? Shared.BRANDA_STATIC : Shared.ELDRIC_STATIC;
+  const { minX, maxX } = Shared.BLAST_AREA;
   for (const player of session.players) {
     if (!alive(player)) continue;
-    const pos = tileOf(player);
-    if (!pos || !landing.has(Shared.tileKey(pos.x, pos.y))) continue;
+    const from = player.getLocation().clone();
+    const { x, y } = Shared.authoredTile(session.area, from.getX(), from.getY());
+    if (x < minX || x > maxX || y < fromY || y >= fromY + Shared.SIZE) continue;
+    const [toX, toY] = landingThrow(session, [x, y], branda);
+    const to = arenaSpot(session, toX, toY);
+    const slide = new core.ForceMovement(from, new core.Location(to.x - from.getX(), to.y - from.getY()),
+      0, LANDING_THROW_CYCLES, branda ? FACING_NORTH : FACING_SOUTH, LANDING_THROW_ANIMATION);
     player.getMovementQueue().reset();
     player.getCombat().reset();
-    player.moveTo(new core.Location(centre.x, centre.y, player.getLocation().getZ()));
+    player.performAnimation(new core.Animation(LANDING_THROW_ANIMATION));
+    player.setForceMovement(slide);
+    player.moveTo(new core.Location(to.x, to.y, from.getZ()));
     const damage = LANDING_DAMAGE_MIN + core.Misc.getRandom(LANDING_DAMAGE_MAX - LANDING_DAMAGE_MIN);
-    Shared.hitPlayer(npc, player, damage);
     CombatAchievements.avoidableDamage(player, damage, "jump");
+    later(1, () => {
+      if (player.getForceMovement() === slide) player.setForceMovement(null);
+      if (alive(player) && session.players.includes(player)) Shared.hitPlayer(npc, player, damage);
+    });
   }
 }
 
@@ -565,7 +630,7 @@ function landTitan(session, npc) {
   const branda = npc === session.branda;
   const tile = branda ? Shared.BRANDA_STATIC : Shared.ELDRIC_STATIC;
   const floors = branda
-    ? [Shared.BRANDA_FLOOR_1, Shared.BRANDA_FLOOR_2] : [Shared.ELDRIC_FLOOR_1, Shared.ELDRIC_FLOOR_2];
+    ? [Shared.BRANDA_FLOOR_1, Shared.BRANDA_FLOOR_2] : [Shared.ELDRIC_FLOOR_2, Shared.ELDRIC_FLOOR_1]; // west, east (captured)
   walks.delete(npc);
   npc.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
   const staticTile = Shared.instanceTile(session.area, tile[0], tile[1], tile[2]);
@@ -573,22 +638,10 @@ function landTitan(session, npc) {
     npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
     return;
   }
-  knockBackFromLanding(session, tile, npc);
+  knockBackFromLanding(session, npc);
   npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
   // Static for the rest of the fight: nothing moves it again, not even a player beneath it.
   npc.getMovementQueue().setBlockMovement(true).reset();
-  // Its 3x3 is its own: walls standing there go, and none forms there again (setTileLoc).
-  const footprint = [];
-  for (let dx = 0; dx <= 2; dx++) {
-    for (let dy = 0; dy <= 2; dy++) footprint.push([staticTile.x + dx, staticTile.y + dy]);
-  }
-  const reserved = new Set(footprint.map(([x, y]) => Shared.tileKey(x, y)));
-  for (const hitbox of [...session.rows]) {
-    const row = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
-    if (row && reserved.has(Shared.tileKey(row.x, row.y))) removeRowTile(session, hitbox, false);
-  }
-  if (!session.titanTiles) session.titanTiles = new Set();
-  for (const key of reserved) session.titanTiles.add(key);
   npc.performAnimation(new core.Animation(Shared.animationsFor(npc.getId()).spawn));
   if (branda) npc.performGraphic(new core.Graphic(Shared.BRANDA_CAST_GFX.spawn));
   const floorTiles = [[staticTile.x - 1, staticTile.y], [staticTile.x + 3, staticTile.y]];
@@ -959,6 +1012,6 @@ module.exports = {
   attach, areaSounds, telegraphMelee, startRow, clearRowTile, startMinions, teleportTitans,
   openTitan, entering, heldTicks, ticksToBlast,
   survivorEnraged, takeBlastTurn, blastSafeTile, endFight, addLoc, clearStaticLocs,
-  rowAttackAllowed, markRowClearing, rowClearing, planWalk, faceAcross, spotOf, hasOwnMinions, occupantsByTile,
-  _test: { blastSafeTile, rowWeakness, blastPulse, destroyElemental, knockBackFromLanding, teleportTick },
+  openTile, rowAttackAllowed, markRowClearing, rowClearing, planWalk, faceAcross, spotOf, hasOwnMinions, occupantsByTile,
+  _test: { blastSafeTile, rowWeakness, blastPulse, destroyElemental, teleportTick },
 };

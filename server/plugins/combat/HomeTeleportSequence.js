@@ -265,11 +265,21 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   let tick = -1;
   let locked = itemCast;
   let announced = false;
+  /** From the lock until the landing. */
+  let holding = itemCast;
   if (itemCast) {
-    core.TeleportHandler.onTeleporting(player);
-    player.getMovementQueue().setBlockMovement(true).reset();
-    player.setTeleporting(true);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    try {
+      core.TeleportHandler.onTeleporting(player);
+      player.getMovementQueue().setBlockMovement(true).reset();
+      player.setTeleporting(true);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    } catch (error) {
+      // The task that lets go of them doesn't exist yet.
+      player.setTeleporting(false);
+      player.getMovementQueue().setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      throw error;
+    }
   }
   const task = new (class extends core.Task {
     constructor() {
@@ -284,7 +294,17 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       return locked && tick < LAND_TICK;
     }
 
+    /** An error ends the cast, with the player free (the task manager logs it). */
     execute() {
+      try {
+        this.play();
+      } catch (error) {
+        this.stop();
+        throw error;
+      }
+    }
+
+    play() {
       tick++;
       if (!player.isRegistered() || player.getHitpoints() <= 0) {
         this.stop();
@@ -302,6 +322,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       if (step) playStep(core, player, step);
       if (tick === LOCK_TICK) {
         locked = true;
+        holding = true;
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
         player.getMovementQueue().setBlockMovement(true).reset();
         player.setTeleporting(true);
@@ -314,6 +335,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
         player.setTeleporting(false);
         player.getMovementQueue().setBlockMovement(false).reset();
+        holding = false;
         const from = player.getLocation?.()?.clone?.() ?? null;
         const fromInstance = player.getPrivateArea?.() != null;
         player.moveTo(destination);
@@ -343,7 +365,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       super.stop();
       clicks?.setRunning(false);
       if (running.get(player) === this) running.delete(player);
-      if (locked && tick < LAND_TICK) {
+      if (holding) {
+        holding = false;
         player.setTeleporting(false);
         player.getMovementQueue().setBlockMovement(false);
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);

@@ -39,6 +39,8 @@ const UNDERGROUND_DY = 6400; // underground map squares sit this many tiles nort
 const DOOR_COST = 4;
 // The goal tile may itself be blocked (a rock, a counter): this close counts.
 const GOAL_REACH = 1;
+// goalSealed looks at most at this many tiles back from a goal (about 0.1 s).
+const SEALED_TILES = 20000;
 
 const key = (x, y, z) => z * 268435456 + x * 16384 + y;
 const unkey = (k) => ({ z: Math.floor(k / 268435456), x: Math.floor(k / 16384) % 16384, y: k % 16384 });
@@ -46,6 +48,49 @@ const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // Underground y as the ground above it: a way in or out with no duration of its own (the holy barrier under Paterdomus) costs the
 // tiles between its ends, not the 6400 between the two maps, or a route goes round the world to avoid it.
 const foldUnderground = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
+
+// Flat arrays, a page per map square and floor: kept as maps of tiles, one search over most of the map held tens of MB, and the bots'
+// waiting ones together gigabytes (live 2026-12-23).
+const PAGE_TILES = 64 * 64;
+const PAGES_KEPT = 512;
+const freePages = [];
+const slotOf = (x, y) => (x & 63) * 64 + (y & 63);
+// The step a tile was reached by: a walk by its direction (1-9), or a door or transport (the search keeps which).
+const walkStep = (dx, dy) => (dx + 1) * 3 + dy + 2;
+const STEP_VIA = 10;
+
+/** What a search knows of each tile it reached; its pages are used again once it ends (`release`). */
+class Tiles {
+  constructor() {
+    this.pages = new Map();
+    this.last = null;
+    this.lastId = -1;
+  }
+  /** The page a tile is on: `cost` (its cost so far + 1, 0 not reached), `done` and `step`, by slotOf. */
+  page(x, y, z) {
+    const id = (z * 256 + (x >> 6)) * 256 + (y >> 6);
+    if (id === this.lastId) return this.last;
+    let page = this.pages.get(id);
+    if (!page) {
+      page = freePages.pop() ?? { cost: new Float64Array(PAGE_TILES), done: new Uint8Array(PAGE_TILES), step: new Uint8Array(PAGE_TILES) };
+      this.pages.set(id, page);
+    }
+    this.lastId = id;
+    return this.last = page;
+  }
+  release() {
+    for (const page of this.pages.values()) {
+      if (freePages.length >= PAGES_KEPT) break;
+      page.cost.fill(0);
+      page.done.fill(0);
+      page.step.fill(0);
+      freePages.push(page);
+    }
+    this.pages.clear();
+    this.last = null;
+    this.lastId = -1;
+  }
+}
 
 /** Binary min-heap of keys by f-score. */
 class Heap {
@@ -179,10 +224,8 @@ function stepsFrom(x, y, z, { getFlag, transportsAt, doorAt = () => null, usable
  * with tiles still open (unknown, not proven unreachable), on a null result as `{ limited: true }`.
  */
 function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS, slice = Infinity, box = null }) {
-  const g = new Map();
-  const parent = new Map();
-  const via = new Map();
-  const closed = new Set();
+  const tiles = new Tiles();
+  const via = new Map(); // tile => { transport, from }: the doors and transports taken
   const open = new Heap();
   const start = key(from.x, from.y, from.z);
   // Chebyshev distance, or the distance with underground y folded onto the ground above it (dungeons sit UNDERGROUND_DY north of
@@ -190,49 +233,90 @@ function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, u
   // not 6400 tiles. Without the fold every step north from beside the Taverley Dungeon ladder looked like progress towards a goal
   // under it, and the search spent its expansions north of the ladder and answered no-route.
   const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.min(Math.abs(y - to.y), Math.abs(foldUnderground(y) - foldUnderground(to.y))));
-  g.set(start, 0);
+  tiles.page(from.x, from.y, from.z).cost[slotOf(from.x, from.y)] = 1;
   open.push(start, heuristic(from.x, from.y));
   let expansions = 0;
   let found = null;
 
-  const relax = (current, next, cost, transport) => {
-    if (closed.has(next)) return;
-    const tentative = g.get(current) + cost;
-    const known = g.get(next);
-    if (known !== undefined && tentative >= known) return;
-    g.set(next, tentative);
-    parent.set(next, current);
-    if (transport) via.set(next, transport);
-    else via.delete(next);
-    const at = unkey(next);
-    open.push(next, tentative + heuristic(at.x, at.y));
-  };
+  try {
+    while (open.size > 0 && expansions < maxExpansions) {
+      const current = open.pop();
+      const { x, y, z } = unkey(current);
+      const page = tiles.page(x, y, z), slot = slotOf(x, y);
+      if (page.done[slot]) continue;
+      page.done[slot] = 1;
+      const cost = page.cost[slot] - 1;
+      expansions += 1;
+      if (expansions % slice === 0) yield expansions;
+      // Arrival by the real distance: the folded estimate puts the ground above a dungeon next to it.
+      if (z === to.z && Math.max(Math.abs(x - to.x), Math.abs(y - to.y)) <= goalReach) {
+        found = { x, y, z, cost };
+        break;
+      }
+      for (const step of stepsFrom(x, y, z, { getFlag, transportsAt, doorAt, usable })) {
+        // A hop of a coarse route (TravelAreas) stays inside its areas: `box` { minX, minY, maxX, maxY }.
+        if (box && (step.x < box.minX || step.x > box.maxX || step.y < box.minY || step.y > box.maxY)) continue;
+        const next = tiles.page(step.x, step.y, step.z), at = slotOf(step.x, step.y);
+        if (next.done[at]) continue;
+        const tentative = cost + step.cost;
+        if (next.cost[at] !== 0 && tentative >= next.cost[at] - 1) continue;
+        next.cost[at] = tentative + 1;
+        next.step[at] = step.via ? STEP_VIA : walkStep(step.x - x, step.y - y);
+        const k = key(step.x, step.y, step.z);
+        if (step.via) via.set(k, { transport: step.via, from: current });
+        open.push(k, tentative + heuristic(step.x, step.y));
+      }
+    }
+    if (found === null) return open.size > 0 && expansions >= maxExpansions ? { limited: true, expansions } : null;
+    const steps = [];
+    for (let { x, y, z } = found; ;) {
+      const code = tiles.page(x, y, z).step[slotOf(x, y)];
+      const taken = code === STEP_VIA ? via.get(key(x, y, z)) : null;
+      steps.push({ x, y, z, ...(taken ? { via: taken.transport } : {}) });
+      if (code === 0) break;
+      if (taken) ({ x, y, z } = unkey(taken.from));
+      else { x -= Math.floor((code - 1) / 3) - 1; y -= (code - 1) % 3 - 1; }
+    }
+    steps.reverse();
+    return { steps, cost: found.cost, expansions };
+  } finally {
+    tiles.release();
+  }
+}
 
-  while (open.size > 0 && expansions < maxExpansions) {
-    const current = open.pop();
-    if (closed.has(current)) continue;
-    closed.add(current);
-    expansions += 1;
-    if (expansions % slice === 0) yield expansions;
-    const { x, y, z } = unkey(current);
-    // Arrival by the real distance: the folded estimate puts the ground above a dungeon next to it.
-    if (z === to.z && Math.max(Math.abs(x - to.x), Math.abs(y - to.y)) <= goalReach) {
-      found = current;
-      break;
+/**
+ * Whether no route from `from` can end within `goalReach` of `to`, proven from the goal's side: every tile that leads there, back over
+ * searchTravel's own steps (doors and transports `usable` allows, too), is seen and `from` is not among them. true: proven. false: not
+ * known (`from` found, or `maxTiles` reached with tiles still open). Behind a counter or on an island that is a few hundred tiles, where
+ * the search from the player's side covers everything it can reach. `arrivalsAt` (x, y, z) => the transports that land on a tile. A
+ * generator, as searchTravel: it yields every `slice` tiles.
+ */
+function* goalSealed({ from, to, getFlag, transportsAt, arrivalsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxTiles = SEALED_TILES, slice = Infinity }) {
+  const start = key(from.x, from.y, from.z);
+  const seen = new Set();
+  const line = [];
+  const add = (x, y, z) => { const k = key(x, y, z); if (!seen.has(k)) { seen.add(k); line.push([x, y, z]); } };
+  for (let dx = -goalReach; dx <= goalReach; dx++) for (let dy = -goalReach; dy <= goalReach; dy++) add(to.x + dx, to.y + dy, to.z);
+  // Where a player can stand to step on: open floor, and a blocked tile only by the door on it, where a transport lands, or at the start.
+  const stands = (x, y, z) => !(getFlag(x, y, z) & BLOCKED) || key(x, y, z) === start || doorAt(x, y, z) !== null || arrivalsAt(x, y, z).length > 0;
+  for (let i = 0; i < line.length; i++) {
+    if (seen.has(start) || i >= maxTiles) return false;
+    if (i > 0 && i % slice === 0) yield i;
+    const [x, y, z] = line[i];
+    for (const { dx, dy } of [...STRAIGHT, ...DIAGONAL]) {
+      const nx = x + dx, ny = y + dy;
+      if (seen.has(key(nx, ny, z)) || !stands(nx, ny, z)) continue;
+      if (stepsFrom(nx, ny, z, { getFlag, transportsAt, doorAt, usable, transports: false }).some((step) => step.x === x && step.y === y)) add(nx, ny, z);
     }
-    for (const step of stepsFrom(x, y, z, { getFlag, transportsAt, doorAt, usable })) {
-      // A hop of a coarse route (TravelAreas) stays inside its areas: `box` { minX, minY, maxX, maxY }.
-      if (box && (step.x < box.minX || step.x > box.maxX || step.y < box.minY || step.y > box.maxY)) continue;
-      relax(current, key(step.x, step.y, step.z), step.cost, step.via);
+    for (const transport of arrivalsAt(x, y, z)) {
+      if (!usable(transport)) continue;
+      const [fx, fy, fz] = transport.from;
+      add(fx, fy, fz);
+      // One that starts on a blocked loc (an Open-first trapdoor) is worked from the tiles beside it.
+      if (getFlag(fx, fy, fz) & BLOCKED) for (const { dx, dy } of STRAIGHT) if (stands(fx + dx, fy + dy, fz)) add(fx + dx, fy + dy, fz);
     }
   }
-  if (found === null) return open.size > 0 && expansions >= maxExpansions ? { limited: true, expansions } : null;
-  const steps = [];
-  for (let at = found; at !== undefined; at = parent.get(at)) {
-    steps.push({ ...unkey(at), ...(via.has(at) ? { via: via.get(at) } : {}) });
-  }
-  steps.reverse();
-  return { steps, cost: g.get(found), expansions };
+  return !seen.has(start);
 }
 
 /**
@@ -335,4 +419,4 @@ function skipPlan(tiles, { areaAt, unsafe = () => false, margin = SKIP_MARGIN, m
   return steps;
 }
 
-module.exports = { planTravel, searchTravel, stepsFrom, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };
+module.exports = { planTravel, searchTravel, goalSealed, SEALED_TILES, stepsFrom, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };

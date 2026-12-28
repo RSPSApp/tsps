@@ -96178,7 +96178,8 @@
             "server/plugins/modes/pvp/PresetsWidget.PvpMode.js",
             "server/src/main/typescript/elvarg/game/definition/WorldDefinition.ts",
             "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
-            "server/data/definitions/world.json"
+            "server/data/definitions/world.json",
+            "server/tests/pvp-world-combat-range.test.cjs"
           ],
           "devNotes": [
             "Task 0 and task 3 are marked done because the PvP-world core already exists, but not in PvpMode.plugin.js: WorldDefinition.hasGlobalWorldTag(\"pvp\") (WorldDefinition.ts:200) drives Wilderness.plugin.js, which applies the +15 PVP_WORLD_ATTACK_RANGE (Wilderness.plugin.js:48) and mounts the pvp_icons overlay (interface 90), and TeleportHandler.ts:112 blocks teleports above level 20.",

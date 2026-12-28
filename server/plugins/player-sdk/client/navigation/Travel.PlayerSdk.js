@@ -395,13 +395,22 @@ function createTravel(core) {
     return found && !found.limited ? found.steps : null;
   };
   // `coarse: false` plans in one search (walkTo asks so when the coarse map has just found nothing for it).
-  // Whether the coarse map's "no way" is this player's too: its client has nothing more open than the map but doors, which the coarse
-  // map takes as ways through already. (An instance has its own ground, not the map's.) Not for a start or goal (`ends`) in open air, which
+  // Whether the coarse map's "no way" is this player's too: its client has nothing more open than the map but doors the coarse map takes
+  // as ways through already. (An instance has its own ground, not the map's.) Not for a start or goal (`ends`) in open air, which
   // the coarse map leaves out.
   const sameGround = (p, ends, ground = groundOf(p)) => ground === "" && !ends.some(({ x, y, z }) => airAt(x, y, z));
-  // What its client has more open than the map but doors, as text ("": nothing): an answer worked out for one ground is not given for another.
-  const groundOf = (p, getFlag = flagsOf(p)) => (inInstance(p) ? "instance" : getFlag.opened().filter(({ x, y, z }) =>
-    ![[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => coarseDoorAt(x + dx, y + dy, z) !== null)).map(({ x, y, z }) => `${x},${y},${z}`).sort().join(";"));
+  // What its client has more open than the map, as text ("": nothing), for a search that may use `usable` (all but `failed`): the tiles it walks onto where the
+  // coarse map has neither a walk nor a door or row it may use. So a door standing open is no difference, but one the search avoids is (it could
+  // not be opened because it was open already: the coarse map has it shut). An answer worked out for one ground is not given for another.
+  const groundOf = (p, { getFlag = flagsOf(p), failed = new Set(), usable = (t) => !failed.has(transportKey(t)) && !failed.has(t.type) } = {}) => {
+    if (inInstance(p)) return "instance";
+    const onMap = { getFlag: flagsOf(null), transportsAt: (x, y, z) => transports().get(key(x, y, z)) ?? [], doorAt: coarseDoorAt, usable };
+    const leads = (x, y, z, to, over) => stepsFrom(x, y, z, over).some((s) => s.x === to.x && s.y === to.y && s.z === z);
+    return getFlag.opened().filter((to) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => {
+      const x = to.x + dx, y = to.y + dy;
+      return !(getFlag(x, y, to.z) & BLOCKED) && leads(x, y, to.z, to, { getFlag, transportsAt: () => [], transports: false }) && !leads(x, y, to.z, to, onMap);
+    })).map(({ x, y, z }) => `${x},${y},${z}`).sort().join(";");
+  };
   // A coarse "no way" for a goal (of everyone's when requirements are left out, else of this player's), with the nodes it covered: asked again from any tile whose nodes it covered (the bot walked
   // on meanwhile), it is answered at once, and so is the full search after it (`full`, its answer then, null or limited). For a while
   // only: the player's requirements and the world change.
@@ -445,7 +454,7 @@ function createTravel(core) {
           asked = true;
           if (yield* goalSealed({ from: start, to: goal, getFlag, transportsAt: at, arrivalsAt, doorAt: doors, usable, ...(endReach === undefined ? {} : { goalReach: endReach }), ...(slice ? { slice } : {}) })) return null;
           if (unasked && overAreas && maxExpansions == null && !inInstance(p)
-            && (yield* coarseRoute(k)(start, goal, { goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...areasMost })) === null && sameGround(p, [start, goal], groundOf(p, getFlag))) { proof.map = true; return null; }
+            && (yield* coarseRoute(k)(start, goal, { goalReach: endReach ?? 1, usable, slice: slice ?? Infinity, ...areasMost })) === null && sameGround(p, [start, goal], groundOf(p, { getFlag, usable }))) { proof.map = true; return null; }
         }
         yield next.value;
       }
@@ -458,7 +467,7 @@ function createTravel(core) {
     // The full search after a coarse "no way": its answer is kept with it, and given again when the coarse map answered "no way" at once
     // from what that search covered.
     const full = function* (none) {
-      const ground = groundOf(p, getFlag);
+      const ground = groundOf(p, { getFlag, usable });
       if (none && sameGround(p, [start, goal], ground)) { proof.map = true; return null; }
       const entry = nowhere.get(k), who = `${p?.getUsername?.() ?? ""}|${ground}`;
       if (note.known && entry && entry.until > Date.now() && entry.full?.has(who)) return entry.full.get(who);

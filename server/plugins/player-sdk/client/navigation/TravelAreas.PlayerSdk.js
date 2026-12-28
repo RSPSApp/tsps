@@ -178,7 +178,9 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
     const joined = (p, q) => standable(p) && standable(q) && (stepTo(p, q) || stepTo(q, p));
     for (let t = t0; t <= t1 + 1; t++) {
       const [a, b] = t <= t1 ? pair(t) : [null, null];
-      const open = Boolean(a && joined(a, b));
+      const step = a && joined(a, b), open = Boolean(step && !step.via);
+      // Each leaf of a gate is an entrance of its own: a search that avoids one leaf still has the other.
+      if (step?.via) out.push([a, b]);
       // A run goes on only while both its sides are one walk (a fence meeting the border splits it: each part gets its entrance).
       if (open && runStart !== null && !(joined(prev[0], a) && joined(prev[1], b))) close(t - 1);
       if (open && runStart === null) runStart = t;

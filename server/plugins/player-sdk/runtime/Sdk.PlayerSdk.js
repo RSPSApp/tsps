@@ -39,10 +39,10 @@ const remember = (key, result, { ms = NO_ROUTE_MS, ground = "" } = {}) => {
   return result;
 };
 /** The answer remembered for this walk (`memo`, between `ends`), everyone's or this player's own, if it holds on the ground it has now; else null. */
-const recall = (travel, p, memo, ends) => {
+const recall = (travel, p, memo, ends, avoid) => {
   const [all, own] = [memo, memo + "," + p.getUsername()].map((k) => noRoutes.get(k)).map((hit) => (hit && hit.until > Date.now() ? hit : null));
   if (!all && !own) return null;
-  const ground = travel.groundOf(p);
+  const ground = travel.groundOf(p, { failed: new Set(avoid) });
   if (all && travel.sameGround(p, ends, ground)) return all.result;
   return own && own.ground === ground ? own.result : null;
 };
@@ -186,7 +186,7 @@ class PlayerSDK {
     // it at once (review #9192: the same walkTo to a goal with no way searched for 8 s each time).
     const here = this._here();
     const memo = [here.x, here.y, here.z, x, y, z ?? here.z, exact, [...avoid].sort(), false, goalReach ?? ""].join(",");
-    if (recall(travelFor(this.core), this.player(), memo, [here, { x, y, z: z ?? here.z }])) return null;
+    if (recall(travelFor(this.core), this.player(), memo, [here, { x, y, z: z ?? here.z }], avoid)) return null;
     return yield* travelFor(this.core).hopsFor(this.player(), { x, y, z: z ?? this._here().z }, { exact, failed: new Set(avoid), reach: goalReach, slice });
   }
 
@@ -209,7 +209,7 @@ class PlayerSDK {
     const goal = { x, y, z: z ?? here.z };
     const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
     const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
-    const travel = travelFor(this.core), known = recall(travel, p, memo, [here, goal]);
+    const travel = travelFor(this.core), known = recall(travel, p, memo, [here, goal], avoid);
     if (known) return known;
     // What the game thread does for a worker (map squares, what this player lacks) comes out of the tick's planning time as any search.
     // The workers' squares are everybody's: they are made on while this script is paused or stopped, and it asks for no more once stopped.
@@ -222,7 +222,7 @@ class PlayerSDK {
       let needs = null;
       for (let round = 0; round < 2; round++) {
         const found = await require("./TravelWorkerPool.PlayerSdk").planFar(travel, { from: here, to: goal, goalReach: goalReach ?? 1, avoid: without }, shared);
-        if (found?.status === "none" && travel.sameGround(p, [here, goal])) return needs ? remember(memo + "," + p.getUsername(), { result: "needs-requirements", needs }) : remember(memo, { result: "no-route" });
+        if (found?.status === "none" && travel.sameGround(p, [here, goal], travel.groundOf(p, { failed: new Set(without) }))) return needs ? remember(memo + "," + p.getUsername(), { result: "needs-requirements", needs }) : remember(memo, { result: "no-route" });
         if (found?.status !== "planned") return null;
         const legs = found.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg));
         const short = legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
@@ -249,10 +249,10 @@ class PlayerSDK {
     const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
     const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
     const mine = memo + "," + p.getUsername();
-    const known = recall(travel, p, memo, [here, goal]);
+    const known = recall(travel, p, memo, [here, goal], avoid);
     if (known) return known;
-    const ground = travel.groundOf(p), proof = {};
     const failed = new Set(avoid);
+    const ground = travel.groundOf(p, { failed }), proof = {};
     let limited = false;
     // One search: null when there is none. A bound stopping it (the caller's maxExpansions or the planner's own) is noted: unknown, so
     // not remembered for others (live 2026-12-21: a long route stopped by the default bound was remembered for every bot on that tile, and 7 bots

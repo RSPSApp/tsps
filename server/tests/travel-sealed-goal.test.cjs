@@ -93,6 +93,22 @@ test("a \"no way\" is given again only to a player whose ground it holds on", as
   assert.equal(ask(other), "no-route");
 });
 
+test("a gate a route avoids is no proof that there is no way: not its other leaf, and not once it stands open", async (t) => {
+  // The gate of the pen round the King Black Dragon's ladder, on the border of two areas. A way out planned down in the lair has it shut, as
+  // the map does; a bot that found it open could not open it, avoided it, and was told "No route" to the bank beside the open gate.
+  const { scenario } = require("./helpers/scenario.cjs");
+  const { sdk, ticks } = await scenario(t, { at: [3009, 3849, 0] });
+  const leaves = [3849, 3850].map((y) => `map-door:3008,${y},0>3007,${y},0:Open Gate`);
+  const ask = (avoid) => sdk.client.queries.planTravel(3094, 3492, 0, { avoid }).result;
+  assert.equal(ask(leaves.slice(0, 1)), "planned", "shut, by the other leaf");
+  assert.equal(ask(leaves), "no-route", "shut, neither leaf");
+  const gate = sdk.client.read.findNearbyLoc("Gate", { option: "Open" });
+  sdk.client.write.interactLoc(gate.x, gate.y, gate.id, "Open");
+  await ticks(4);
+  assert.ok(!sdk.client.read.findNearbyLoc("Gate", { option: "Open" }), "the gate stands open");
+  assert.equal(ask(leaves), "planned", "open");
+});
+
 test("a spot at sea is proven out of reach by the map of areas, and the next player is answered from what the first one's search covered", async (t) => {
   const { scenario } = require("./helpers/scenario.cjs");
   const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");

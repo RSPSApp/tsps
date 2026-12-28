@@ -243,6 +243,11 @@ test("an idle bot sees an NPC swap, an NPC's options and its head icon change at
       tick();
       assert.notEqual(JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null), before, `its head icon changes at once (tick ${t})`);
     }
+    for (let t = 0; t < 3; t++) {
+      npc.showHeadbar(81, { fill: 10 * (t + 1) });
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.bars?.get(81)?.health, 10 * (t + 1), `a meter shown over it is seen at once (tick ${t})`);
+    }
   } finally {
     if (npc?.isRegistered?.()) PM.removeNpc(npc);
   }

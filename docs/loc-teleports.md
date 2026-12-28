@@ -426,6 +426,8 @@ The sync takes a line when more than half the loc's crossings got it, and leaves
 
 Two optional fields, set by hand (the capture export has neither): `soundDelay`, the sound's client delay as captured (`synth_sound delay`), and `fadeInTicks`, the ticks from the move to the fade back in when it is not one. The Crypt of Tonali lifts (`vmq4_crypt_lift`, `vmq4_crypt_lift_surface`) play their sound with delay 48 and fade back in two ticks after the move (233/03234.txt ticks 248-254 and 299-305, 232/03128.txt ticks 4024-4028). With `fadeInTicks`, movement is free again a tick after the fade back in, before the overlay closes: the up ride's first run step is on tick 304, between the fade in (303) and the close (305).
 
+A third, also set by hand: `mesboxAgain`, for an entry with a `mesbox` and a fade. The box opens on the fade-out tick without "Click here to continue", so a Continue does nothing during the ride, and opens again with it as the screen fades back in, its line logged in the chat a second time. The Chasm of Fire's eight gibbet lifts do this (rsprox 3285, rev 234, ticks 3879-3881 down and 3913-3915 up; 773, rev 233, ticks 77-79), and play synth 1541 with delay 11 on the fade-out tick. An entry without it opens its box once, with Continue, on the fade-out tick.
+
 Movement is blocked meanwhile. The sequence stops if the player is moved, dies or logs out.
 
 **Stairs without an animation:** live OSRS turns the player towards the stairs a tick after they arrive and moves them later, with no animation. The Arceuus library stairs move them on tick 3 in both recordings, Varrock Museum's on tick 2.

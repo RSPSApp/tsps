@@ -47,7 +47,7 @@ before(async () => {
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
   Dialogue.attach(api, { start: Challenge.start, refusal: Challenge.refusal });
-  Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
+  Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, announce: Rewards.announce, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
 });
 
 beforeEach(() => {
@@ -119,7 +119,12 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     sendMessage: (m) => player.messages.push(m),
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
-    getSkillManager: () => ({ getMaxLevel: (skill) => levels[skill.getName()] ?? 1 }),
+    getSkillManager: () => ({
+      getMaxLevel: (skill) => levels[skill.getName()] ?? 1, getRestingLevel: (skill) => levels[skill.getName()] ?? 1,
+      getCurrentLevel: (skill) => levels[skill.getName()] ?? 1,
+    }),
+    getPrayerActive: () => [],
+    getQuickPrayers: () => ({ setEnabled() {} }),
     getInterfaceId: () => player.interface,
     getWeapon: () => null,
     getEquipment: () => ({ refreshItems() {} }),
@@ -139,6 +144,7 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
       closeSubInterface: () => { player.fades.push('closed'); },
       sendSong() { return this; },
       sendJingle() { return this; },
+      sendQuickPrayersState() { return this; },
     }),
     getSession: () => ({ setCurrentMusicTrack() {} }),
     setPositionToFace: (at) => { player.facing = at; },
@@ -188,6 +194,14 @@ const at = (player) => [player.getLocation().getX(), player.getLocation().getY()
 /** Ticks a challenge on its own clock (cycle-free: the tick counter is faked through endAt). */
 function tick(challenge, n = 1) {
   for (let i = 0; i < n; i++) challenge.tick();
+}
+
+/** From the last Jad's death to the staged ending's `ticks`th tick. */
+function wonFor(challenge, ticks) {
+  challenge.wonAt -= ticks;
+  challenge.startTick -= ticks;
+  challenge.endAt -= ticks;
+  tick(challenge);
 }
 
 const said = () => events.filter(([name]) => name === 'npc-dialogue:start').map(([, event]) => event.variant);
@@ -433,7 +447,7 @@ test('Yt-HurKot: five at half health, once; scattered round it, they walk beside
   Challenge.end(player);
 });
 
-test('killing every Jad completes it: the lines at once, then outside with the TokKul and his line', () => {
+test('killing every Jad completes it: counted at once, the lines 5 ticks later, then outside with the TokKul and his line', () => {
   const player = fakePlayer();
   const original = core.World.getProcessCycle;
   let cycle = 1000;
@@ -445,23 +459,29 @@ test('killing every Jad completes it: the lines at once, then outside with the T
     spawned[0].hp = 0;
     cycle = 1074;
     tick(challenge);
+    assert.equal(Common.completions(player, 1), 1, 'counted as the last Jad falls');
+    cycle += 4;
+    tick(challenge);
+    assert.deepEqual([player.messages, player.fades.at(-1), caTasks()], [[], 'closed', []], 'nothing told yet');
+    cycle++;
+    tick(challenge);
     assert.ok(Challenge.challengeOf(player), 'a moment before leaving');
+    assert.deepEqual(player.fades.at(-1), [174, [0, 255, 0, 0, 50]], 'the fade to black');
     assert.deepEqual(player.messages, [
       "Your completion count for TzHaar-Ket-Rak's First Challenge is: <col=ff0000>1</col>.",
       'Challenge duration: <col=ff0000>0:44.4</col> (new personal best)',
       "You've unlocked TzHaar-Ket-Rak's Second Challenge.",
     ]);
-    assert.equal(Common.completions(player, 1), 1, 'counted as the last Jad falls');
     assert.deepEqual(events.filter(([name, e]) => name === 'tzhaar-ket-rak:challenge-completed' && e.player === player).map(([, e]) => e.number), [1],
       "tzhaar-ket-rak:challenge-completed with the challenge's number (a league's TzHaar-Ket-Rak tasks)");
     assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 0, 'paid outside');
-    cycle += Common.data.endTicks;
+    cycle += 3;
     tick(challenge);
   } finally {
     core.World.getProcessCycle = original;
   }
   assert.equal(Challenge.challengeOf(player), null);
-  assert.deepEqual(said(), [], 'he speaks the tick after');
+  assert.deepEqual([said(), player.getInventory().amount(core.ItemIdentifiers.TOKKUL)], [[], 0], 'he speaks, and pays, a little later');
   flush();
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], Common.data.outside);
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 80);
@@ -488,12 +508,12 @@ test('killing every Jad completes it: the lines at once, then outside with the T
   spawned.at(-1).hp = 0;
   again.startTick -= 100;
   tick(again);
+  wonFor(again, 5);
   assert.deepEqual(player.messages, [
     "Your completion count for TzHaar-Ket-Rak's First Challenge is: <col=ff0000>2</col>.",
     'Challenge duration: <col=ff0000>1:00.0</col>. Personal best: <col=ff0000>0:44.4</col>',
   ]);
-  again.endAt = 0;
-  tick(again);
+  wonFor(again, 3);
   flush();
   const plain = { player, definition, text: 'Challenge complete. Have some TokKul. Now, a new challenge awaits.' };
   Dialogue.fillLine(plain);
@@ -507,6 +527,7 @@ test('the second completed the first time without TzKal-Zuk: the Inferno is need
   player.messages = [];
   spawned.forEach((npc) => { npc.hp = 0; });
   tick(challenge);
+  wonFor(challenge, 5);
   assert.equal(player.messages.at(-1), "You need to complete the Inferno to unlock TzHaar-Ket-Rak's Third Challenge.");
   Challenge.end(player);
 });
@@ -518,8 +539,8 @@ test('the first sixth unlocks the JalRek-Jad metamorphosis; later sixths only pa
     const challenge = begin(player, 6);
     challenge.jads.forEach((entry) => { entry.npc.hp = 0; });
     tick(challenge);
-    challenge.endAt = 0;
-    tick(challenge);
+    wonFor(challenge, 5);
+    wonFor(challenge, 3);
     flush();
   };
   finish();
@@ -543,7 +564,7 @@ test('the Elite Karamja Diary doubles the TokKul of a completed challenge', () =
     spawned[0].hp = 0;
     cycle = 1074;
     tick(challenge);
-    cycle += Common.data.endTicks;
+    cycle += Common.data.win.outsideTicks;
     tick(challenge);
   } finally {
     core.World.getProcessCycle = original;
@@ -896,6 +917,7 @@ test('the Leagues-only Challenge: offered to a league character after the Sixth,
   events.length = 0;
   last.hp = 0;
   tick(challenge);
+  wonFor(challenge, 5);
   assert.equal(player.messages[0], "Your completion count for TzHaar-Ket-Rak's League-Only Challenge is: <col=ff0000>1</col>.");
   assert.deepEqual(events.filter(([name]) => name === 'tzhaar-ket-rak:challenge-completed').map(([, e]) => e.number), [8]);
   assert.equal(challenge.result.tokkul, Common.data.rewards[5]);
@@ -1011,6 +1033,7 @@ test('in a league the second completed without TzKal-Zuk still says the third ne
     player.messages = [];
     spawned.forEach((npc) => { npc.hp = 0; });
     tick(challenge);
+    wonFor(challenge, 5);
     assert.ok(player.messages.includes("You need to complete the Inferno to unlock TzHaar-Ket-Rak's Third Challenge."), player.messages.join(' | '));
     assert.equal(challenge.result.unlocked, false, 'his line leaves out the new challenge');
     assert.equal(Challenge.refusal(player, 3), null, 'it can be entered all the same');
@@ -1063,8 +1086,8 @@ test("a league's first sixth unlocks the Infinite and the League-only Challenge"
     player.messages = [];
     challenge.jads.forEach((entry) => { entry.npc.hp = 0; });
     tick(challenge);
-    challenge.endAt = 0;
-    tick(challenge);
+    wonFor(challenge, 5);
+    wonFor(challenge, 3);
     flush();
     const line = { player, definition: { getName: () => 'TzHaar-Ket-Rak' }, text: 'Challenge complete. Have some TokKul. Now, a new challenge awaits.' };
     Dialogue.fillLine(line);

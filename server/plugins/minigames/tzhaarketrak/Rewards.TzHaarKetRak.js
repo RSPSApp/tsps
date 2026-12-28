@@ -1,11 +1,11 @@
 /**
  * After a challenge (Wiki: TzHaar-Ket-Rak's_Challenges, Transcript:TzHaar-Ket-Rak; the lines and
  * their order are rsprox recordings, data/tzhaar-ket-rak.json):
- * - the last Jad's death counts the completion on the challenge's varp and prints the count, the
+ * - the last Jad's death counts the completion; 5 ticks later its varp is sent with the count, the
  *   duration and, the first time, the next challenge unlocked (or the Inferno it needs; in a league
  *   the first sixth unlocks the Infinite and the League-only ones); the first sixth unlocks the
  *   JalRek-Jad metamorphosis (Pets.plugin.js reads the flag);
- * - back outside, the TokKul (inventory, or the floor when it can't hold it), and the tick after
+ * - 3 ticks after the player is back outside, the TokKul (inventory, or the floor when it can't hold it) and
  *   TzHaar-Ket-Rak's transcript line - "Now, a new challenge awaits." only when one was unlocked;
  * - a failure prints how long the player survived and how many Jads fell. Any kills pay the
  *   TokKul of the challenge with that many Jads, with "Not bad for a JalYt."; none get
@@ -74,7 +74,7 @@ function tasksFor(player, challenge) {
   return tasks;
 }
 
-/** The last Jad down: the completion counted and its lines, the reward kept for the way out. */
+/** The last Jad down: the completion counted, its lines kept for `announce` and the reward for the way out. */
 function lastJadDown(player, challenge) {
   const { api, data } = Common;
   const number = challenge.number;
@@ -84,8 +84,6 @@ function lastJadDown(player, challenge) {
   player.setAttribute(Common.completionsAttribute(number), count);
   if (firstSixth) player.setAttribute(Common.PET_UNLOCK_ATTRIBUTE, true);
   player.setAttribute(Common.LAST_COMPLETED_ATTRIBUTE, number);
-  // `tzhaar-ket-rak:challenge-completed` { player, number }: 1-6 (a league's "Complete TzHaar-Ket-Rak's first challenge").
-  api.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player, number });
   const times = bestTimes(player);
   const ticks = challenge.elapsedTicks();
   const best = !(Number(times[number]) > 0) || ticks < Number(times[number]);
@@ -95,12 +93,12 @@ function lastJadDown(player, challenge) {
     api.emitCustomEvent("boss:personal-best", { player, boss: `TzHaar-Ket-Rak's ${Common.ordinal(number)} Challenge`, ticks });
   }
   Scoreboard.completed(number, ticks);
-  sendCounts(player);
+  const lines = [];
   const special = number === Common.SPECIAL;
   const ordinal = special ? data.special.countName : data.ordinals[number - 1];
   const time = Common.lastedTime(player, ticks);
-  player.sendMessage(Common.message("completionCount", { ordinal, count }));
-  player.sendMessage(best ? Common.message("durationBest", { time })
+  lines.push(Common.message("completionCount", { ordinal, count }));
+  lines.push(best ? Common.message("durationBest", { time })
     : Common.message("duration", { time, best: Common.lastedTime(player, Number(times[number])) }));
   let unlocked = false;
   if (count === 1 && number < Common.SIX) {
@@ -108,34 +106,67 @@ function lastJadDown(player, challenge) {
     // A league lets the third and up be entered without the Inferno (Challenge.refusal), but still says
     // it is needed (rsprox 237/01141, Leagues VI; 227/00091 and 227/910484, Leagues V).
     unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player);
-    player.sendMessage(Common.message(unlocked ? "unlocked" : "needInferno", { next }));
+    lines.push(Common.message(unlocked ? "unlocked" : "needInferno", { next }));
   } else if (count === 1 && number === Common.SIX && Common.inLeague(player)) {
     // Recorded in leagues only (rsprox 227/01757, 227/910409, 237/01161).
     unlocked = true;
-    player.sendMessage(Common.message("unlockedLeagueSixth"));
+    lines.push(Common.message("unlockedLeagueSixth"));
   }
   // A first sixth with the metamorphosis unlocked before it gets the plain talk with the new challenge
   // (227/01757, 237/01161); one that unlocks it gets the sixth's own (227/910409).
   const variant = number !== Common.SIX || (unlocked && !firstSixth) ? Dialogue.VARIANT.completed
     : firstSixth ? Dialogue.VARIANT.sixthFirst : Dialogue.VARIANT.sixthAgain;
-  challenge.result = { tokkul: tokkulFor(player, data.rewards[Math.min(number, Common.SIX) - 1]), unlocked, variant };
+  challenge.result = { tokkul: tokkulFor(player, data.rewards[Math.min(number, Common.SIX) - 1]), unlocked, variant, lines, tasks };
   // ponytail: no league ornament kit with the TokKul; give it when league cosmetics exist.
   if (special) Object.assign(challenge.result, { variant: Dialogue.VARIANT.completed, npcLine: data.special.line });
+}
+
+/** The completion told: its lines, the counts' varps and the tasks it meets. */
+function announce(player, challenge) {
+  const { number, result } = challenge;
+  sendCounts(player);
+  for (const line of result.lines) player.sendMessage(line);
   // Busy from here until his talk outside is over (rsprox 237/01151 ticks 451-461).
   Common.setBusy(player, true);
   Common.refreshInterface(player);
-  // After the challenge's own lines, and once the reward is safe.
-  for (const task of tasks) api.emitCustomEvent("combat-achievements:complete", { player, task });
+  // After the challenge's own lines.
+  for (const task of result.tasks) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
+  // `tzhaar-ket-rak:challenge-completed` { player, number }: 1-6 (a league's "Complete TzHaar-Ket-Rak's first challenge").
+  Common.api.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player, number });
 }
 
-/** Back outside after a completion: the TokKul, and his line the tick after. */
-function completed(player, challenge, { logout = false } = {}) {
+/** Winners outside whose TokKul is still to come: their challenge. A logout or a save before it pays it. */
+const unpaid = new WeakMap();
+
+function pay(player) {
+  const challenge = unpaid.get(player);
+  if (!challenge) return false;
+  unpaid.delete(player);
+  give(player, Common.ids.objs.tokkul, challenge.result.tokkul);
+  return true;
+}
+
+/**
+ * Back outside after a completion: the TokKul with his line, 3 ticks later out of the staged ending (`dark`, the player
+ * let go then too). Out of it early, the TokKul at once and his line the tick after.
+ */
+function completed(player, challenge, { logout = false, dark = false } = {}) {
   const { tokkul, unlocked, variant, npcLine } = challenge.result;
-  give(player, Common.ids.objs.tokkul, tokkul);
+  unpaid.set(player, challenge);
+  if (!dark) pay(player);
   if (logout) return;
-  Common.later(1, () => {
+  Common.later(dark ? Common.data.win.rewardTicks - Common.data.win.outsideTicks : 1, () => {
+    // A connection lost meanwhile was paid then; the player may be back, and is let go all the same.
+    pay(player);
+    if (dark) player.getMovementQueue().setBlockMovement(false);
     if (player.isRegistered?.() !== false) Dialogue.sayBusy(player, variant, { challenge: challenge.number, tokkul, unlocked, npcLine });
   });
+}
+
+/** "persistence:window-items": a save made before the TokKul comes has it (a server stop runs no logout). */
+function savedUnpaid({ player, items }) {
+  const tokkul = unpaid.get(player)?.result.tokkul ?? 0;
+  if (tokkul > 0) items.push(new Common.core.Item(Common.ids.objs.tokkul, tokkul));
 }
 
 /** A failure's lines and his talk, the tick after the player is back outside. */
@@ -231,6 +262,9 @@ function attach(api) {
   api.persistAttribute(Common.LAST_COMPLETED_ATTRIBUTE, 0);
   api.persistAttribute(Common.INFINITE_BEST_ATTRIBUTE, 0);
   api.onPlayerLogin(onLogin);
+  api.onPlayerLogout(({ player }) => { pay(player); });
+  api.onPlayerDisconnect(({ player }) => { pay(player); });
+  api.onCustomEvent("persistence:window-items", savedUnpaid);
 }
 
-module.exports = { attach, lastJadDown, completed, failed, owed, refused, tasksFor, give };
+module.exports = { attach, lastJadDown, announce, completed, failed, owed, refused, tasksFor, give };

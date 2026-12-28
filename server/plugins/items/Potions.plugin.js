@@ -2924,6 +2924,8 @@ module.exports = {
     // "player:died" reaches every death; `onPlayerDeath` stops at the first handler (a quest's own respawn).
     api.onCustomEvent("player:died", clearPrayerRegeneration);
     api.onCustomEvent("player:died", clearDivineOnDeath);
+    // { player }: a divine potion's hold ended early, with no line (a TzHaar-Ket-Rak challenge won).
+    api.onCustomEvent("potions:end-divine", clearDivineOnDeath);
     api.onItemOnItem(pourPotion, { noted: false });
     api.onItemAction(drinkFromLaterOp);
     api.onItemAction(emptyVessel);

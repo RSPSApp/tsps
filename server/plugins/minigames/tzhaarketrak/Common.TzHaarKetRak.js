@@ -90,6 +90,17 @@ function closeFade(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
 }
 
+/** Prayers off and every level back to where it rests, Hitpoints and Prayer included, a divine potion's hold ended with no line. */
+function restoreLevels(player) {
+  api.emitCustomEvent("potions:end-divine", { player });
+  core.PrayerHandler.deactivatePrayers(player, false);
+  const skills = player.getSkillManager();
+  for (const skill of core.Skill.values()) {
+    const resting = skills.getRestingLevel(skill);
+    if (skills.getCurrentLevel(skill) !== resting) skills.setCurrentLevel(skill, resting, true);
+  }
+}
+
 /** The side tabs live reopens as a challenge ends (rsprox 235/03886 tick 159); its combat tab only gets its text again. */
 const REOPENED_TABS = [SIDE_TABS.stats, SIDE_TABS.journal, SIDE_TABS.worn, SIDE_TABS.prayer, SIDE_TABS.magic, SIDE_TABS.settings, SIDE_TABS.emotes];
 
@@ -230,5 +241,5 @@ module.exports = {
   get core() { return core; },
   get data() { return data; },
   get ids() { return ids; },
-  refreshInterface,
+  refreshInterface, restoreLevels,
 };

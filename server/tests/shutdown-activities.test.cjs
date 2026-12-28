@@ -579,7 +579,8 @@ for (const [what, prepare, stack] of [["with a full pack", fill, 0], ["on a full
 }
 
 for (const [way, end] of [
-  ["staying to the end", async (client) => { await until(() => !Challenge.challengeOf(client.player), "back outside"); return client; }],
+  ["staying to the end", async (client) => { await until(() => !Challenge.challengeOf(client.player), "back outside"); await ticks(4); return client; }],
+  ["a stop outside, before it comes,", async (client) => { await until(() => !Challenge.challengeOf(client.player), "back outside"); return stopAndLogIn(client); }],
   ["a logout", async ({ name, player }) => { await leave(player); await saves().flush(); return connect(name, saves().load(name)); }],
   ["a stop", stopAndLogIn],
 ]) {
@@ -612,5 +613,6 @@ test("a TzHaar-Ket-Rak challenge with one of two Jads down: a stop called off le
   const challenge = Challenge.challengeOf(client.player);
   challenge.jads[0].npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(challenge.jads[0].npc.getHitpoints(), core.HitMask.RED)]);
   await until(() => !Challenge.challengeOf(client.player), "won and back outside");
+  await ticks(4);
   assert.deepEqual([tokkul(client), savedAmount(client, I.TOKKUL)], [TOKKUL[1], TOKKUL[1]]);
 });

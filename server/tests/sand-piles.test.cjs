@@ -148,3 +148,19 @@ test("an empty sack or bucket is filled; the pile shrinks for everyone and is wh
   assert.equal(await use(3, LUMPY, [2504, 2839]), I.SANDBAG);
   assert.ok(lumpy().includes(LUMPY), "Corsair Cove's does not shrink");
 });
+
+test("on a free world a pile fills nothing and keeps its size; Look still answers (Wiki)", async (t) => {
+  const { ItemIdentifiers: I, MapObjects, ObjectIdentifiers: O } = core;
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
+  for (const [id, stand, [x, y, z]] of [[MEDIUM, [2906, 3292, 0], MEDIUM_TILE], [O.SAND_7 + 2, [2504, 2837, 0], [2504, 2839, 0]]]) {
+    core.RegionManager.loadMapFiles(x, y);
+    const f = actor(t, stand), inventory = f.p.getInventory();
+    inventory.add(new core.Item(I.BUCKET, 1), false);
+    await f.c.dispatch([{ type: "item_on_object", objectId: id, x, y, itemId: I.BUCKET, slot: 0, widgetId: 149 << 16 }]);
+    for (let i = 0; i < 6; i++) tick(f);
+    assert.ok(f.seen.some((line) => line.endsWith("You need to be on a members' world to do that.")), String(f.seen));
+    assert.equal(inventory.getItems()[0].getId(), I.BUCKET);
+    assert.ok(MapObjects.getObjectsAt(new core.Location(x, y, z), null).some((loc) => loc.getId() === id), "the pile is as it was");
+  }
+  assert.deepEqual(await look(actor(t, [2906, 3295, 0]), MEDIUM, MEDIUM_TILE), [`+1 message ${LINES[MEDIUM]}`]);
+});

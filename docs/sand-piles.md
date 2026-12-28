@@ -20,6 +20,8 @@ The piles stand on the Hobgoblin Peninsula and in Shilo Village (Wiki, Sand (pil
 An empty bucket or an empty sack used on a pile becomes a bucket of sand or a sandbag (Wiki, Sand (pile) and Sandbag).
 Each fill shrinks the pile for everyone: large, medium, small, gone. It is whole again 50 ticks (the Wiki's 30 seconds)
 after the last fill. The lumpy piles at Corsair Cove never shrink.
+On a free world neither can be filled (Wiki, Sand (pile)); the player is told that it takes a members' world, in the words the
+other skills here use. Look works there as elsewhere.
 
 No recording shows a fill. Ours: one container a use, one fill a size, and the sand pit's own line, animation and sound
 ("You fill the bucket with sand.", 895, 2584; "You fill the bag with sand.", 5155, 2584).

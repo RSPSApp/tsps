@@ -77,6 +77,11 @@ function fill(empty, full, animation, say) {
     if (!lookLine(pile) && pile !== O.SAND_7 && pile !== O.SAND_8) return false;
     const inventory = player.getInventory();
     if (inventory.getItems()[itemSlot]?.getId?.() !== empty) return false;
+    // Wiki, Sand (pile): nothing is filled from one on a free world, where a bucket of sand is a members' item.
+    if (!core.WorldDefinition.isMembersWorld()) {
+      player.sendMessage("You need to be on a members' world to do that.");
+      return true;
+    }
     inventory.setItem(itemSlot, new Item(full, 1)).refreshItems();
     say(player);
     player.performAnimation(new Animation(animation));

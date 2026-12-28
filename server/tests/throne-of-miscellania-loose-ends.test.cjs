@@ -41,10 +41,10 @@ async function won(t, { partner, place }, proposal) {
 
 for (const heir of HEIRS) {
   const { name, partner, other } = heir;
-  for (const [when, option, courting] of [
-    ["while courting", `I want to earn ${other}'s approval instead.`, (t) =>
+  for (const [when, option, reply, courting] of [
+    ["while courting", `I want to earn ${other}'s approval instead.`, "As you wish. Good luck!", (t) =>
       actor(t, { at: VARGAS.at, stage: 10, bits: UP_TO.second, attributes: { [PARTNER]: partner, [AFFECTION]: 20 } })],
-    ["once won", `I think ${other} would make the best heir.`, (t) => won(t, heir, "Yes")],
+    ["once won", `I think ${other} would make the best heir.`, "As you wish. I will pay heed to your recommendation.", (t) => won(t, heir, "Yes")],
   ]) {
     /** The king's talk with `picks`, and what the courtship was before it. */
     const king = async (t, picks) => {
@@ -58,7 +58,7 @@ for (const heir of HEIRS) {
       const menu = shown.findIndex(({ text }) => text.includes(YES));
       assert.ok(menu > 0);
       for (const { text, saw } of shown.slice(0, menu + 1)) assert.deepEqual(saw, was, text);
-      assert.match(shown.at(-1).text, /^As you wish\./);
+      assert.equal(shown.at(-1).text, reply);
       const now = court(f);
       assert.deepEqual([now.stage, now.partner, now.trust, now.married, now.affection, now.bits], [10, 1 - partner, 0, 0, 0, 0]);
       assert.deepEqual([varbit(f, TRUSTED), varbit(f, AFFECTION_VARBIT)], [0, 0]);

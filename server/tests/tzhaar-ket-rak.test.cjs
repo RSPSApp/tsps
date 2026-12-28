@@ -47,7 +47,7 @@ before(async () => {
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
   Dialogue.attach(api, { start: Challenge.start, refusal: Challenge.refusal });
-  Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, announce: Rewards.announce, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
+  Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, announce: Rewards.announce, completeTasks: Rewards.completeTasks, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
 });
 
 beforeEach(() => {

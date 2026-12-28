@@ -556,6 +556,50 @@ test("a won TzHaar-Ket-Rak challenge: a stop pays its TokKul", async () => {
   assert.deepEqual([wins(back), tokkul(back), outside(back)], [1, TOKKUL[0], true]);
 });
 
+const SPEED_TASK = "TzHaar-Ket-Rak's Speed-Trialist"; // the first challenge in less than 45 seconds
+const hasSpeedTask = ({ player }) => { const query = { player, task: SPEED_TASK }; PM.emitCustomEvent("combat-achievements:has-task", query); return query.done === true; };
+/** What is told of this player's win from here on: the Combat Achievement, and the event a league's tasks count. */
+function toldOf({ player }) {
+  const told = [];
+  const api = PM.createApi(`KetRakTold${next}`);
+  api.onCustomEvent("combat-achievements:complete", (event) => { if (event.player === player) told.push(event.task); });
+  api.onCustomEvent("tzhaar-ket-rak:challenge-completed", (event) => { if (event.player === player) told.push(event.number); });
+  return told;
+}
+
+for (const [what, after, before] of [
+  ["on the tick of the last Jad's death", 0], ["2 ticks after it", 2], ["4 ticks after it, the tick before the lines", 4], ["with the lines", 5],
+  ["on the tick of a logout click", 2, (client) => client.connection.dispatch([{ type: "logout" }])],
+  ["on the tick the connection is lost", 2, ({ player }) => player.getSession().getChannel().close()],
+  ["with the player dying", 0, kill],
+]) {
+  test(`a won TzHaar-Ket-Rak challenge: a stop ${what} saves its tasks, told once`, async () => {
+    const client = await fightJads(1, 1), told = toldOf(client);
+    assert.equal(hasSpeedTask(client), false);
+    await ticks(after);
+    await before?.(client);
+    const back = await stopAndLogIn(client);
+    assert.deepEqual([wins(back), hasSpeedTask(back), told], [1, true, [SPEED_TASK, 1]]);
+  });
+}
+
+test("a won TzHaar-Ket-Rak challenge: a stop called off before the lines tells its tasks once, and the lines still come", async (t) => {
+  const client = await fightJads(1, 1), told = toldOf(client), lines = [];
+  const send = client.player.sendMessage.bind(client.player);
+  t.mock.method(client.player, "sendMessage", (text, ...rest) => { lines.push(text); return send(text, ...rest); });
+  await ticks(2);
+  await stopCalledOff(t, client);
+  assert.deepEqual(told, [SPEED_TASK, 1]);
+  await until(() => !Challenge.challengeOf(client.player), "back outside");
+  assert.deepEqual([told, lines.filter((line) => /completion count/.test(line)).length], [[SPEED_TASK, 1], 1]);
+});
+
+test("a TzHaar-Ket-Rak challenge with a Jad left: a stop tells no win", async () => {
+  const client = await fightJads(2, 1), told = toldOf(client);
+  await stopAndLogIn(client);
+  assert.deepEqual(told, []);
+});
+
 for (const [what, number, kills] of [["one of two Jads down", 2, 1], ["two of the Infinite Challenge's Jads down", 7, 2]]) {
   test(`a TzHaar-Ket-Rak challenge with ${what}: a stop pays for them, as a logout does`, async () => {
     const stopped = await fightJads(number, kills);

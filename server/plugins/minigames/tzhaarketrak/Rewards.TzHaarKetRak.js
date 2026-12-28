@@ -123,13 +123,20 @@ function lastJadDown(player, challenge) {
 
 /** The completion told: its lines, the counts' varps and the tasks it meets. */
 function announce(player, challenge) {
-  const { number, result } = challenge;
+  const { result } = challenge;
   sendCounts(player);
   for (const line of result.lines) player.sendMessage(line);
   // Busy from here until his talk outside is over (rsprox 237/01151 ticks 451-461).
   Common.setBusy(player, true);
   Common.refreshInterface(player);
   // After the challenge's own lines.
+  completeTasks(player, challenge);
+}
+
+/** The win's Combat Achievements and league task, once: with its lines, or before the save of a server stop ahead of them. */
+function completeTasks(player, { number, result }) {
+  if (result.tasksDone) return;
+  result.tasksDone = true;
   for (const task of result.tasks) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
   // `tzhaar-ket-rak:challenge-completed` { player, number }: 1-6 (a league's "Complete TzHaar-Ket-Rak's first challenge").
   Common.api.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player, number });
@@ -267,4 +274,4 @@ function attach(api) {
   api.onCustomEvent("persistence:window-items", savedUnpaid);
 }
 
-module.exports = { attach, lastJadDown, announce, completed, failed, owed, refused, tasksFor, give };
+module.exports = { attach, lastJadDown, announce, completeTasks, completed, failed, owed, refused, tasksFor, give };

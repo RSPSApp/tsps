@@ -30,7 +30,7 @@ const CHALLENGE_ATTRIBUTE = "tzhaar-ket-rak:challenge";
 const DEFEATED_MESSAGE = "You have been defeated!";
 
 let ChallengeArea = null;
-let hooks = { lastJadDown() {}, announce() {}, completed() {}, failed() {}, owed: () => 0, refused() {} };
+let hooks = { lastJadDown() {}, announce() {}, completeTasks() {}, completed() {}, failed() {}, owed: () => 0, refused() {} };
 
 /**
  * The tile beside the Jad's footprint nearest `from`: on its west or east side when `from` is
@@ -638,6 +638,14 @@ function leaveWorld({ player }) {
   if (challengeOf(player)) fail(player, { logout: true });
 }
 
+/** A server stop saves without a logout: a win whose lines are still to come has its tasks in that save. Called off, the lines follow. */
+function serverStops() {
+  for (const player of Common.core.World.getPlayers()) {
+    const challenge = challengeOf(player);
+    if (challenge?.result) hooks.completeTasks(player, challenge);
+  }
+}
+
 /** "persistence:window-items": a save has the TokKul that leaving now would pay, a server stop's too (no logout runs then). */
 function savedTokkul({ player, items }) {
   const challenge = challengeOf(player);
@@ -662,6 +670,7 @@ function attach(api, handlers) {
   api.onObjectSecondClick(Common.ids.locs.exit, exitCave);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
+  api.onServerShutdown(serverStops);
   api.onCustomEvent("persistence:window-items", savedTokkul);
   api.onPlayerDealtDamage(dealt);
 }

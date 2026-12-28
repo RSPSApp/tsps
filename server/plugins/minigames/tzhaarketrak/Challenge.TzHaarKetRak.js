@@ -412,8 +412,8 @@ function tellWin(player, challenge) {
 }
 
 /**
- * The lines come with the fade to black (rsprox 237/01151 t451, 237/01141, 237/01161, 227/00091 and others, 37 endings
- * all alike): the player held, out of prayer, and every level, Hitpoints and Prayer back to where it rests.
+ * The lines come with the fade to black (rsprox 237/01151 t451, 237/01141, 237/01161, 227/00091 and others, all 51
+ * recorded endings): the player held, out of prayer, cured of disease, and every level, Hitpoints and Prayer back to where it rests.
  */
 function darken(player, challenge) {
   if (challenge.ending) return;

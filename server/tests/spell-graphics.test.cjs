@@ -134,11 +134,13 @@ test("Fire Wave's impact and the splash land at the recorded height 124", () => 
 });
 
 // rsprox 921463, 974431 (Chasm of Fire) and 900167 (Sailing): 248 on every black demon and 20 on every bull shark, for hits and splashes.
+// The jungle demon (1443) has no height of its own: a player's bolts, blasts and splashes on it are at 124 (923545, 970099); the
+// blasts at 200 there are the squad mage's, which Battle.MonkeyMadnessI.js sends itself.
 test("a spell's impact and splash show at the monster's own recorded height, by either route", (t) => {
   const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { Location } = require("../dist/game/model/Location");
-  for (const [npcId, expected] of [[5874, 248], [15194, 20], [2025, 124]]) {
+  for (const [npcId, expected] of [[5874, 248], [15194, 20], [1443, 124], [2025, 124]]) {
     const npc = NPC.create(npcId, new Location(3200, 3200));
     const shown = [];
     t.mock.method(npc, "performGraphic", (graphic) => shown.push([graphic.getId(), graphic.getHeight(), graphic.getDelay()]));

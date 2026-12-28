@@ -225,7 +225,7 @@ function toPhase(f, phase) {
   while (h.core.World.getProcessCycle() % 14 !== phase) h.tick(f);
 }
 
-test("the roof vents puff together every 14 ticks, as recorded, and a climb goes on through it", async (t) => {
+test("the roof vents puff together every 14 ticks, as recorded, and the steam knocks a climber back", async (t) => {
   // Beside the first vent, on the tile its way down lands on: the north vent (3640,3235) is out of sight from here.
   const f = h.actor(t, { stage: 20, at: [3644, 3213, 1], done: ["darkness_of_hallowvale"] });
   const sounds = [];
@@ -247,10 +247,20 @@ test("the roof vents puff together every 14 ticks, as recorded, and a climb goes
     [...cycle, ...cycle].map(([, x, y, z]) => [3142, x, y, z, 6, 8]));
   assert.equal(sounds[2].cycle - sounds[0].cycle, 14);
 
-  // The steam never refuses a climb (no recording shows one): on the puff's own tick the vent is climbed.
+  // Wiki: a vent climbed while it blows deals 15-20 damage and knocks the player back down.
+  f.player.getSkillManager().setMaxLevel(h.core.Skill.HITPOINTS, 99).setCurrentLevel(h.core.Skill.HITPOINTS, 99, true);
+  const hitpoints = () => f.player.getHitpoints();
+  const full = hitpoints();
   toPhase(f, 13);
   await h.clickObject(f, VENT, [3644, 3214]);
   run(f, 4);
+  assert.deepEqual(at(f), [3644, 3213, 1], "still below the vent");
+  const damage = full - hitpoints();
+  assert.ok(damage >= 15 && damage <= 20, `burnt for ${damage}`);
+  // Between two puffs it is climbed unharmed.
+  toPhase(f, 6);
+  await h.clickObject(f, VENT, [3644, 3214]);
+  run(f, 4);
   assert.equal(at(f)[2], 2, "the vent is climbed");
-  assert.ok(!f.messages.some((message) => /steam/i.test(String(message.text))), "no steam message");
+  assert.equal(full - hitpoints(), damage);
 });

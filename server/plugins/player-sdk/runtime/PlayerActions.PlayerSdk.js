@@ -851,9 +851,13 @@ class PlayerActions {
     const budget = () => Math.max(0, deadline - this.sdk.client.read.tick());
     const ride = () => Math.min(budget(), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
     const outOfTime = (clicked) => fail("timeout", `Ran out of time at ${transport.menu}`, { clicked });
+    // Up or down a floor (0 on one floor, where the hitpoints say nothing about the way).
+    const climb = from.z !== arrive.z;
+    const hitpoints = () => (climb ? this.sdk.client.read.getPlayer().hitpoints : 0);
     let last;
     for (let click = 0; click < 2; click++) {
       if (click && !budget()) return outOfTime(last);
+      let before = hitpoints();
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
       last = clicked;
@@ -863,12 +867,15 @@ class PlayerActions {
       const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks();
       let ends = this.sdk.client.read.tick() + ride();
       const left = () => Math.max(0, ends - this.sdk.client.read.tick());
-      if (from.z === arrive.z && chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
+      if (chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
         let dropped = false; // a click that did nothing is made once more; a second one is the way's answer
         for (let tries = 1; tries < HOP_TRIES; tries++) {
           const idle = await this._idleAt(from, over, left());
-          if (!idle || (idle === "still" && dropped) || !budget()) break;
-          dropped = idle === "still";
+          // A climb is made again only when it hurt (Ver Sinhaza's vents blow steam): any other may just take its time.
+          const hurt = hitpoints() < before;
+          if (!idle || (climb && !hurt) || (idle === "still" && !hurt && dropped) || !budget()) break;
+          dropped = idle === "still" && !hurt;
+          before = hitpoints();
           this.sdk.client.actions.clickTransport(transport);
           ends = this.sdk.client.read.tick() + ride();
         }

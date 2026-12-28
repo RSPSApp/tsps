@@ -35,9 +35,9 @@
  *   owner-only NPCs at the canonical tiles rather than instanced copies.
  * - The Ver Sinhaza roof route is wired as click-to-teleport, each obstacle to its
  *   own landing (ROOF_LANDINGS). Its three steam vents puff together every 14
- *   ticks (rsprox-395 map_anims and sound); which tick of the cycle is ours. The
- *   steam does not damage or refuse a climb: no recording shows one (the Wiki's
- *   15-20 damage and knock-back are not wired).
+ *   ticks (rsprox-395 map_anims and sound); which tick of the cycle is ours. A
+ *   vent climbed while it blows deals 15-20 damage and keeps the climber below
+ *   (Wiki); no recording shows one, so no message or animation is played.
  * - Ranis changes form mid-fight through Ranis.TasteOfHope.js (combat, takeoff,
  *   flying, landing, enrage): he casts Blood Barrage on the ground, throws blood
  *   bombs in the air, and his last phase is the fast, weak enrage. The rates are ours
@@ -61,9 +61,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     CountdownTask,
     Equipment,
     Graphic,
+    HitDamage,
+    HitMask,
     Item,
     ItemIdentifiers,
     Location,
+    Misc,
     NpcIdentifiers,
     Skill,
     TaskManager,
@@ -352,6 +355,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // The roof vents puff together every 14 ticks (rsprox-395-rev231: west, east and north spots plus sound 3142,
   // 6 loops, range 8).
   const STEAM_CYCLE_TICKS = 14;
+  const STEAM_TICKS = 5; // it blows for as long as its spotanims play (seqs 8018, 8020 and 8021: 148 client cycles)
+  const STEAM_DAMAGE = Object.freeze([15, 20]);
   const STEAM_SOUND = 3142;
   const STEAM_SOUND_LOOPS = 6;
   const STEAM_SOUND_RANGE = 8;
@@ -1649,6 +1654,11 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const landing = ROOF_LANDINGS[`${location.x},${location.y},${location.z}`];
     if (!landing) return false;
     event.handled = true;
+    // Wiki: a vent climbed while it blows steam "will deal 15-20 Hitpoints of damage and knock you back down".
+    if (objectId === VENT_ID && World.getProcessCycle() % STEAM_CYCLE_TICKS < STEAM_TICKS) {
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Misc.randomInclusive(...STEAM_DAMAGE), HitMask.RED)]);
+      return true;
+    }
     teleport(player, landing);
     return true;
   }

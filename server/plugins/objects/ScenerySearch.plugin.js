@@ -70,7 +70,8 @@
  * The Varrock chemist's study desk (fai_varrock_chemisty_desk 2714, rsprox 3219 tick 4948):
  * Search gives the game message "Old fragments of formulae for mysterious compounds." It is
  * a fallback behind The Feud's own Study desk handler, which answers for its desk only.
- * His shelves beside it (fai_varrock_chemisty_shelves2 2713, rsprox 3219 tick 4997) likewise
+ * His shelves beside it (fai_varrock_chemisty_shelves1 2712 at 3198,3406 and
+ * fai_varrock_chemisty_shelves2 2713, rsprox 3219 ticks 5042 and 4997) likewise
  * answer Search with the game message "It's full of dangerous-looking substances."; other
  * shelves named locs fall through as before.
  */
@@ -434,7 +435,7 @@ function searchChemistDesk({ objectId, player }) {
 }
 
 function searchChemistShelves({ objectId, player }) {
-  if (objectId !== locId("fai_varrock_chemisty_shelves2")) return false;
+  if (objectId !== locId("fai_varrock_chemisty_shelves1") && objectId !== locId("fai_varrock_chemisty_shelves2")) return false;
   player.sendMessage(CHEMIST_SHELVES_LINE);
 }
 

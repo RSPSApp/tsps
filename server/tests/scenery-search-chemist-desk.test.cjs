@@ -66,6 +66,13 @@ test("the chemist's shelves give the dangerous-substances line as a game message
   assert.deepEqual(f.sent, ["It's full of dangerous-looking substances."]);
 });
 
+test("the chemist's other shelves (2712) give the same line (rsprox 3219 tick 5042)", () => {
+  const f = fixture();
+  assert.equal(C.getLocId("fai_varrock_chemisty_shelves1"), 2712);
+  assert.equal(search(f, 2712, [3198, 3406, 0]), true);
+  assert.deepEqual(f.sent, ["It's full of dangerous-looking substances."]);
+});
+
 test("The Feud's own study desk is still answered by its own handler first", () => {
   const f = fixture();
   feudDeskClaims.length = 0;

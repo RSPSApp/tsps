@@ -18,6 +18,8 @@
  *   one opens. The old Ticket Exchange stays the shops.json one.
  * - A discontinued ticket used on Jackie converts them to Brimhaven vouchers. No rate is given;
  *   the transcript names one [number] for both, so this converts 1:1.
+ * - A recoloured graceful piece used on Jackie asks "Do ye want the colour removing off that?";
+ *   Yes (free, no tickets back) reverts that piece to its default colour.
  */
 
 const Shared = require("./Shared.BrimhavenAgilityArena");
@@ -33,6 +35,14 @@ const BOTH_TICKETS = "If the player has both old and new tickets:";
 const CONVERT_VARIANT = "using-a-discontinued-agility-arena-ticket-on-pirate-jackie-the-fruit";
 /** "Pirate Jackie the Fruit converts [number] Agility Arena Tickets into Agility Arena Vouchers". */
 const CONVERT_STEP = "DTDJGP";
+/** The transcript's variant for a recoloured graceful piece used on her (Wiki, Transcript:Pirate Jackie the Fruit). */
+const REVERT_VARIANT = "using-agility-arena-graceful-outfit-pieces-on-her";
+/** Its "Pirate Jackie reverts the kit to its original colour." message step (Yes branch only in the dump). */
+const REVERT_STEP = "PWdp-n";
+/** Its "Not right now." branch's missing step: answering No clears the pending piece. */
+const REVERT_NO_STEP = "plEr7_";
+/** The recoloured piece each player last used on her, awaiting her Yes/No. */
+const pendingRevert = new WeakMap();
 /** The info panel texts, as live sends them (the cache carries none). */
 const DESCRIPTION = {
   agility_arena_shop_stock_1: "Grants a flat amount of Agility experience.",
@@ -144,6 +154,60 @@ function useOldTicket(event) {
   });
 }
 
+function useGraceful(event) {
+  const pieces = RECOLOURED.map((piece) => Shared.core().CacheDefinitions.getObjId(piece));
+  if (!pieces.includes(event.itemId)) return;
+  if (!isJackie(event.definition ?? event.target?.getDefinition?.())) return;
+  event.handled = true;
+  pendingRevert.set(event.player, event.item);
+  api.emitCustomEvent("npc-dialogue:start", {
+    player: event.player, npc: event.target, npcId: event.npcId ?? event.target?.getId?.(),
+    variant: REVERT_VARIANT, exact: true, handled: false,
+  });
+}
+
+/**
+ * Yes, remove the colours: the piece used on her goes back to its default colour, free.
+ * PWdp-n sits only in the Yes branch of the dump's variant (the No branch is the missing
+ * step below), and the playing variant is checked too, so a stale pending piece can never
+ * revert from another conversation. No clears it here; Escape is handled in revertClosed.
+ */
+function revertGraceful(event) {
+  if (event.stepId === REVERT_NO_STEP) {
+    pendingRevert.delete(event.player);
+    return;
+  }
+  if (event.kind !== "message" || event.stepId !== REVERT_STEP) return;
+  if (event.playing?.variant && event.playing.variant !== REVERT_VARIANT) return;
+  const used = pendingRevert.get(event.player);
+  pendingRevert.delete(event.player);
+  if (!used) return;
+  const recoloured = used.getId();
+  const piece = RECOLOURED.find((name) => Shared.core().CacheDefinitions.getObjId(name) === recoloured);
+  if (!piece) return;
+  const inventory = event.player.getInventory();
+  // The exact piece used (by slot), not the first of its id: it may have moved since the click.
+  const slot = inventory.getItems().indexOf(used);
+  if (slot < 0) return;
+  const defaultId = Shared.core().CacheDefinitions.getObjId(piece.replace("_skillcapecolour", ""));
+  inventory.setItem(slot, new (Shared.core().Item)(defaultId, 1));
+  inventory.refreshItems();
+  // The transcript's reply is a two-item box (recoloured piece, default piece), not a chat line.
+  event.box = { items: [recoloured, defaultId] };
+}
+
+/**
+ * "interface:closed": the chatbox closing (Escape, walking away, the talk ending) leaves any
+ * pending piece cleared — checked a tick later, once a Continue that reopened the chatbox has
+ * had its turn, as Ferox's busy release does.
+ */
+function revertClosed({ player }) {
+  if (!pendingRevert.has(player)) return;
+  afterTick(() => {
+    if (pendingRevert.has(player) && !(player.getPacketSender().getChatboxGroupId?.() >= 0)) pendingRevert.delete(player);
+  });
+}
+
 function convert(event) {
   if (event.kind !== "message" || event.stepId !== CONVERT_STEP) return;
   const inventory = event.player.getInventory();
@@ -163,14 +227,17 @@ module.exports = function attachStore(pluginApi) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", openFromDialogue);
   api.onCustomEvent("npc-dialogue:action", convert);
+  api.onCustomEvent("npc-dialogue:action", revertGraceful);
+  api.onCustomEvent("interface:closed", revertClosed);
   api.onCustomEvent("omnishop:describe", describe);
   api.onCustomEvent("omnishop:can-buy", canBuy);
   api.onCustomEvent("omnishop:units", units);
   api.onCustomEvent("omnishop:purchase", purchase);
   api.onItemOnNpc(useOldTicket);
+  api.onItemOnNpc(useGraceful);
 };
 
 Object.assign(module.exports, {
-  open, trade, openFromDialogue, answerCondition, describe, canBuy, units, purchase, useOldTicket, convert,
+  open, trade, openFromDialogue, answerCondition, describe, canBuy, units, purchase, useOldTicket, convert, useGraceful, revertGraceful, revertClosed,
   withCount, STORE, STOCK, TICKET_XP, RECOLOURED,
 });

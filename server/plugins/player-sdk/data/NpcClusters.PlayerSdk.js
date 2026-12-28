@@ -108,13 +108,42 @@ function keysOf(keyOf, definitions) {
   return [...new Set(keys.filter((key) => key !== null && key !== undefined))];
 }
 
+const LIVE_BY_WORLD = new WeakMap();
+
+/**
+ * The plugin-spawned NPCs now, each by its type and spawn tile, and one string that says which they are: read once for every grouping,
+ * and again when an NPC came or went or a tick has passed (500 bots choosing what to do asked for them several hundred times a second,
+ * each time going through all 12,000 NPCs). A list that does not count its changes is read every time.
+ */
+function liveNpcs(world, spawnFile) {
+  const { World } = world.core;
+  const npcs = World.getNpcs();
+  const changes = npcs?.changes?.();
+  const tick = World.getProcessCycle?.();
+  const known = LIVE_BY_WORLD.get(world);
+  if (known && changes !== undefined && tick !== undefined && known.npcs === npcs && known.changes === changes && known.tick === tick
+    && known.spawnFile === spawnFile) return known;
+  const live = [];
+  for (const npc of npcs) {
+    if (!npc || npc.getPrivateArea?.() || (spawnFile && npc.getSpawnLineage?.()?.owner === "npc-spawns")) {
+      continue;
+    }
+    const spawn = npc.getSpawnPosition?.() ?? npc.getLocation();
+    const definition = npc.getDefinition?.();
+    live.push({ type: definition?.getId?.() ?? null, definition, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
+  }
+  const found = { npcs, changes, tick, spawnFile, live, signature: live.map((npc) => `${npc.type}@${npc.x},${npc.y},${npc.z}`).join(";") };
+  LIVE_BY_WORLD.set(world, found);
+  return found;
+}
+
 /**
  * The world's cluster index for one grouping. `keyOf(definition)` returns the group key, or several (a fishing spot with both a
  * cage and a harpoon); null skips the NPC. `cacheKey` names that grouping.
  *
  * The spawn file's entries are static and the costly part (every spawn's keys and forms), so they are worked out once per world
  * and grouping. NPCs a plugin spawned (a world boss, the Gemstone Crab that moves between mines, event and quest NPCs outside
- * private areas) come and go, so they are read on every query, their keys kept per NPC type; the index is rebuilt only when that
+ * private areas) come and go, so they are read anew (`liveNpcs`), their keys kept per NPC type; the index is rebuilt only when that
  * set differs from the last query's.
  */
 function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
@@ -122,7 +151,7 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
   if (!byKey) {
     INDEX_BY_WORLD.set(world, (byKey = new Map()));
   }
-  const { World, WorldDefinition, NpcSpawnDefinition } = world.core;
+  const { WorldDefinition, NpcSpawnDefinition } = world.core;
   let cached = byKey.get(cacheKey);
   const fresh = !cached;
   if (!cached) {
@@ -137,20 +166,11 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
     cached = { fixed, spawnFile: spawns.length > 0, keysByType: new Map(), signature: null, index: null };
   }
   // The plugin-spawned NPCs now, each by its type and spawn tile.
-  const live = [];
-  for (const npc of World.getNpcs()) {
-    if (!npc || npc.getPrivateArea?.() || (cached.spawnFile && npc.getSpawnLineage?.()?.owner === "npc-spawns")) {
-      continue;
-    }
-    const spawn = npc.getSpawnPosition?.() ?? npc.getLocation();
-    const definition = npc.getDefinition?.();
-    live.push({ type: definition?.getId?.() ?? null, definition, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
-  }
+  const { live, signature } = liveNpcs(world, cached.spawnFile);
   // An empty world (queried before NPCs load) is not kept, so the next query reads the spawn file again.
   if (fresh && (cached.fixed.length || live.length)) {
     byKey.set(cacheKey, cached);
   }
-  const signature = live.map((npc) => `${npc.type}@${npc.x},${npc.y},${npc.z}`).join(";");
   if (cached.index && cached.signature === signature) {
     return cached.index;
   }

@@ -24,9 +24,12 @@ const BEER_GLASS = 1919;
 
 let questComplete = true;
 const petRolls = [];
+/** Whether the follower the fake Pets plugin answers with is a one-off pet; null for no follower. */
+let oneOff = null;
 plugin._test.setApi({
   emitCustomEvent(name, request) {
     if (name === "quest:is-complete") request.complete = questComplete;
+    if (name === "pets:current" && oneOff !== null) Object.assign(request, { pet: {}, oneOff });
     if (name === "pets:skilling-roll") petRolls.push(request);
   },
   // The Apprentice's cast is delayed; here it lands at once.
@@ -238,10 +241,13 @@ test("the apprentice's transcript: variant by past teleports, Osman and follower
   t.osmanHelpStatus(status);
   assert.equal(status.asked, true, "Prince Ali Rescue can query the persisted ask state");
 
+  // A cat or dog is refused; a one-off pet comes along hidden (update of 16 September 2026).
   const followed = player();
-  followed.setAttribute(t.PET_ATTRIBUTE, { isRegistered: () => true });
-  assert.equal(t.answerCondition({ player: followed, npcId: 1808, text: "If the player has a pet following them" }), true);
-  assert.equal(t.answerCondition({ player: followed, npcId: 1808, text: "If the player does not have a pet following them" }), false);
+  for (const [pet, refused] of [[false, true], [true, false], [null, false]]) {
+    oneOff = pet;
+    assert.equal(t.answerCondition({ player: followed, npcId: 1808, text: "If the player has a pet following them" }), refused);
+    assert.equal(t.answerCondition({ player: followed, npcId: 1808, text: "If the player does not have a pet following them" }), !refused);
+  }
 });
 
 test("the apprentice casts after her first-visit line and for the returning teleport action", () => {

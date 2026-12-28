@@ -41,6 +41,14 @@ ladder.
 
 Not implemented: the spider room lever's Commune option (how many players are in the lair, Wiki).
 
+## Floor items
+
+The public lair has 19 coin piles (sixteen of 1 coin, and one each of 2, 3 and 7), a gold ring and an uncut sapphire on its floor, and
+each comes back after it is taken. `rsprox_transcripts/242/900155.txt` tick 1114 adds all 21 on arrival; the tiles, items and amounts
+are those, the respawn times are not recorded there. They are spawns in `server/data/definitions/ground-items.json`. The Wiki gives
+their position on the world map, which draws the lair beside the Lava Maze Dungeon (3100-3124, 10252-10274); the importer turns that
+into the lair's own tiles (`PROJECTED_MAP_IDS` in `server/scripts/import-osrs-ground-spawns.mjs`).
+
 ## Private lair
 
 Right-clicking **Private** (option 5) on `dragonkinginlever` (1816) rents an isolated multi-combat
@@ -64,6 +72,9 @@ Recorded in normal-world rev 243 capture
   (`<col=7f0000>Any items you leave in here will be lost.</col>`), first without a continue button
   and then clickable two ticks later, and crediting the easy Wilderness Diary task (ticks 1441,
   1449).
+- **Floor items:** the public lair's 21, on the same tiles, as the player's own (tick 1441: `ownership=self`, `despawn=16959`).
+  They have a lifetime, as a dropped stack has and a spawn has not, so a taken one does not come back (inferred: nobody takes
+  one in the recording). They go with the lair.
 - **Encounter and cleanup:** spawns a normal King Black Dragon (`239`) at `(2269, 4697, 0)` with a
   16-tick respawn (Wiki `King Black Dragon` infobox `|respawn = 16`, honoring `npc:respawn-ticks`).
   Per the Wiki (`King Black Dragon`), boss drops last 30 minutes (3,000 ticks) while items dropped

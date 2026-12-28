@@ -73,6 +73,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
      * slots); traversals stop here instead of stepping through every empty slot (issue 6036).
      */
     private highestSlot = 0;
+    private changeCount = 0;
 
     constructor(capacity: number, onAdded?: (mobile: E) => void, onRemoved?: (mobile: E) => void, { holdFreedSlots = false } = {}) {
         this.capacity = ++capacity;
@@ -109,6 +110,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
                 e.setRegistered(true);
                 e.setIndex(index);
                 this.characters[index] = e;
+                this.changeCount++;
                 if (index > this.highestSlot) this.highestSlot = index;
                 try {
                     e.onAdd();
@@ -122,6 +124,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
                     const rollbackErrors: unknown[] = [];
                     if (this.characters[index] === e) {
                         this.characters[index] = null as any;
+                        this.changeCount++;
                         this.lowerHighestSlot();
                         this.slotQueue.push(index);
                         if (counted) this.size--;
@@ -152,6 +155,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
         if (e.isRegistered() && this.characters[e.getIndex()] != null) {
             e.setRegistered(false);
             this.characters[e.getIndex()] = null;
+            this.changeCount++;
             this.lowerHighestSlot();
             this.freeSlot(e.getIndex());
             try {
@@ -192,6 +196,11 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
             return false;
         }
         return this.characters[e.getIndex()] != null;
+    }
+
+    /** Grows with every mobile added or removed: an answer worked out from the list still holds while this is the same. */
+    public changes(): number {
+        return this.changeCount;
     }
 
     /** Drops the high-water mark past slots that are now empty. */
@@ -259,6 +268,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
         // Arrow, not `forEach(this.remove)`: the unbound method lost `this` and threw on the first mobile.
         this.characters.forEach((item) => this.remove(item));
         this.characters = [] as E[];
+        this.changeCount++;
         this.highestSlot = 0;
         this.size = 0;
     }
@@ -270,6 +280,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
         if (item.isRegistered() && this.characters[item.getIndex()] != null) {
             item.setRegistered(false);
             this.characters[item.getIndex()] = null as any;
+            this.changeCount++;
             this.lowerHighestSlot();
             this.freeSlot(item.getIndex());
             try {

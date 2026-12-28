@@ -52,6 +52,12 @@ function defineAreas() {
       return `${game.getTeamData(this.teamId).name} waiting room`;
     }
 
+    hidesFollowers() {
+      return true;
+    }
+
+    followerRefusal = "You can't take non-combat items into the arena.";
+
     postEnter(character) {
       const player = playerOf(character);
       if (!player) {
@@ -120,6 +126,12 @@ function defineAreas() {
     getName() {
       return "Castle Wars";
     }
+
+    hidesFollowers() {
+      return true;
+    }
+
+    followerRefusal = "You can't take non-combat items into the arena.";
 
     /**
      * The whole arena (both castles on every floor, the field and the tunnels) is a

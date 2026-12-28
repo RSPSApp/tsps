@@ -1,0 +1,12 @@
+{
+ "item": "Clues, achievements & collections/Master clues",
+ "note": "2026-12-28, branch fix/clue-plain-form: clue outfit, STASH and Falo matching counts an ornamented or recoloured item as the plain item it came from through ornament-kits:plain-form (for example Rune crossbow (or) for a listed Rune crossbow), while an exact item list still rejects another item of the same clue group (a Guthix stole does not count for Zamorak's); the four blue mystic (or) pieces and the Imbued ancient cape are excluded (Wiki: STASH, Imbued ancient cape). Wiki: Ornament kit, Treasure Trails. No recording shows the ornamented clue items. Verified by server/tests/clue-plain-form.test.cjs and server/tests/treasure-trails-master.test.cjs. Task statuses unchanged.",
+ "implementedIn": [
+  "server/plugins/treasuretrails/trails/Catalogue.TreasureTrails.js",
+  "server/plugins/treasuretrails/trails/Falo.TreasureTrails.js",
+  "server/plugins/treasuretrails/trails/Runtime.TreasureTrails.js",
+  "server/plugins/treasuretrails/trails/Stash.TreasureTrails.js",
+  "docs/treasure-trails.md",
+  "server/tests/clue-plain-form.test.cjs"
+ ]
+}

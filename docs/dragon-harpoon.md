@@ -38,6 +38,10 @@ The sequences share their movement frames and supply different held models.
 | Crystal, active/inactive | 23762, 23764 | 8333 | 1688 |
 | Trailblazer dragon/infernal/depleted infernal | 25373, 25059, 25367 | 11823 | 246 |
 | Reloaded dragon/infernal/depleted infernal | 30349, 30342, 30343 | 11824 | 246 |
+| Echo | 25114 | 11823 | 246 |
+
+The [Echo harpoon](https://oldschool.runescape.wiki/w/Echo_harpoon) has the same special; 60 recorded activations
+with it worn show 11823, 246 and sound 2538 (rsprox **101** tick 27869, **127** tick 137).
 
 Previously only 21028, 21031 and 23762 were registered. Equipping any of the
 other eight items assigned no special, so activating it gave no Fishing boost.

@@ -46,6 +46,8 @@ test("each bladed staff opens its own list and autocasts its god spell from its 
   for (const [staff, list, slot, spell] of [
     [I.STAFF_OF_THE_DEAD, I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
     [I.TOXIC_STAFF_OF_THE_DEAD, I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
+    [I.TOXIC_STAFF_DEADMAN_, I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
+    [I.TOXIC_STAFF_UNCHARGED__3, I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
     [I.STAFF_OF_LIGHT, I.STAFF_OF_LIGHT, 52, S.SARADOMIN_STRIKE],
     [I.STAFF_OF_BALANCE, I.STAFF_OF_BALANCE, 19, S.CLAWS_OF_GUTHIX],
   ]) {
@@ -78,6 +80,8 @@ test("a bladed staff's autocast god spell can be cast with it (Wiki), and a plai
   for (const [staff, slot, spell] of [
     [I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
     [I.TOXIC_STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
+    [I.TOXIC_STAFF_DEADMAN_, 20, S.FLAMES_OF_ZAMORAK],
+    [I.TOXIC_STAFF_UNCHARGED__3, 20, S.FLAMES_OF_ZAMORAK],
     [12902, 20, S.FLAMES_OF_ZAMORAK],
     [I.STAFF_OF_LIGHT, 52, S.SARADOMIN_STRIKE],
     [I.STAFF_OF_BALANCE, 19, S.CLAWS_OF_GUTHIX],

@@ -61,10 +61,14 @@ function fall(session) {
   }
 }
 
-/** True for a tile inside the barrier (the arena floor the boss and his attacks stay on). */
+/**
+ * True for a tile of the arena floor, which the boss and his attacks stay on: inside the barrier
+ * and not one of the eight pillars the map stands on the floor's outer ring (data barrier.pillars).
+ */
 function inArena(x, y) {
-  const { west, east, south, north } = Common.data.barrier;
-  return x > west && x < east && y > south && y < north;
+  const { west, east, south, north, pillars } = Common.data.barrier;
+  if (!(x > west && x < east && y > south && y < north)) return false;
+  return !pillars.some(([px, py]) => px === x && py === y);
 }
 
 module.exports = { raise, fall, inArena, edgeTiles };

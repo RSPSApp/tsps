@@ -1,3 +1,5 @@
+import * as fs from "fs";
+import * as path from "path";
 import { CombatPosition } from "../../CombatPosition";
 import { CombatMethod } from "../CombatMethod";
 import { Animation } from "../../../../model/Animation";
@@ -23,6 +25,31 @@ import { lazyRequire } from "../../../../../util/LazyRequire";
 
 
 const getCombatSpells = lazyRequire(() => require("../../magic/CombatSpells").CombatSpells);
+
+/** NPC id -> the height a standard-book spell's impact and splash show at on it; 124 for every other target. */
+let impactHeightByNpc: Map<number, number> | undefined;
+/** Impact graphic -> the height it and its spell's splash show at on any other monster (Confuse and Weaken). */
+let impactHeightByGraphic: Map<number, number>;
+function impactHeightOf(npcId: number, graphicId: number): number | undefined {
+    if (!impactHeightByNpc) {
+        const file = path.resolve("data", "definitions", "spell-impact-heights.json");
+        const { monsters, impacts } = JSON.parse(fs.readFileSync(file, "utf8")) as {
+            monsters: { height: number; ids: number[] }[]; impacts: { height: number; graphic: number }[];
+        };
+        impactHeightByGraphic = new Map(impacts.map(({ height, graphic }): [number, number] => [graphic, height]));
+        impactHeightByNpc = new Map(monsters.flatMap(({ height, ids }) => ids.map((id): [number, number] => [id, height])));
+    }
+    return impactHeightByNpc.get(npcId) ?? impactHeightByGraphic.get(graphicId);
+}
+
+let standardBookSpellIds: Set<number> | undefined;
+/** Whether `spell` is in the standard book. A powered staff's own spell also answers NORMAL, but goes by the staff's item id. */
+function isStandardBookSpell(spell: CombatSpell): boolean {
+    if (spell.getSpellbook?.() !== MagicSpellbook.NORMAL) return false;
+    standardBookSpellIds ??= new Set((Object.values(getCombatSpells()) as any[])
+        .filter((entry) => entry?.getSpellbook?.() === MagicSpellbook.NORMAL).map((entry) => entry.spellId()));
+    return standardBookSpellIds.has(spell.spellId());
+}
 
 export class MagicCombatMethod extends CombatMethod {
 
@@ -220,6 +247,21 @@ export class MagicCombatMethod extends CombatMethod {
         return hits;
     }
 
+    /**
+     * The graphic a cast shows on `target`: its impact (or `swapped`, one content gave this cast), or its splash.
+     * A standard-book spell splashes at the height live gives this monster (spell-impact-heights.json), and lands
+     * at it if its impact is at 124 elsewhere: Entangle, the god spells and Tele Block land at their own. No recording has another book's spell or a swapped impact (the Slayer's
+     * staff (e)'s dart) on those monsters, so these keep their own height, as does everything on a player.
+     */
+    public static landingGraphic(target: Mobile, spell: CombatSpell, accurate: boolean, swapped?: Graphic | null): Graphic | null | undefined {
+        const impact = spell.endGraphic();
+        const graphic = accurate ? swapped ?? impact : spell.splashGraphic?.() ?? MagicCombatMethod.SPLASH_GRAPHIC;
+        if (accurate && (swapped || impact?.height !== GraphicHeight.SPELL_IMPACT)) return graphic;
+        if (!target?.isNpc?.() || !isStandardBookSpell(spell)) return graphic;
+        const height = impactHeightOf(target.getAsNpc().getId(), impact?.id ?? -1);
+        return height === undefined || !graphic ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay);
+    }
+
     private static queueProjectileGraphic(hit: PendingHit): void {
         const spell = hit.getSpell();
         const target = hit.getTarget();
@@ -239,7 +281,7 @@ export class MagicCombatMethod extends CombatMethod {
                 visual.soundQueued = true;
             }
         }
-        const graphic = hit.isAccurate() ? visual.impact ?? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+        const graphic = MagicCombatMethod.landingGraphic(target, spell, hit.isAccurate(), visual.impact);
         if (!graphic || typeof graphic.withDelay !== "function") return;
         const delayed = graphic.withDelay(visual.endCycleOffset + graphic.getDelay());
         target.performGraphic(delayed);
@@ -289,7 +331,7 @@ export class MagicCombatMethod extends CombatMethod {
         const spell = hit.getSpell();
         const target = hit.getTarget();
         const queued = hit.getQueuedImpact();
-        const graphic = hit.isAccurate() ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+        const graphic = MagicCombatMethod.landingGraphic(target, spell, hit.isAccurate());
         if (graphic && typeof graphic.withDelay === "function") {
             const delayed = graphic.withDelay(landingCycle + graphic.getDelay());
             target.performGraphic(delayed);
@@ -500,7 +542,7 @@ export class MagicCombatMethod extends CombatMethod {
             const queuedGraphic = visual?.queued === true || hit.getQueuedImpact?.().graphic === true;
             const queuedSound = visual?.soundQueued === true || hit.getQueuedImpact?.().sound === true;
             if (accurate) {
-                const endGraphic = visual?.impact ?? previousSpell.endGraphic();
+                const endGraphic = MagicCombatMethod.landingGraphic(target, previousSpell, true, visual?.impact);
                 // A spell with no impact graphic (a grasp shows its own at the cast) sends none.
                 if (endGraphic && !queuedGraphic) target.performGraphic(endGraphic);
                 // Live (RSProx 102 tick 232, 3275): an area sound at the target's tile with range 10,
@@ -510,7 +552,7 @@ export class MagicCombatMethod extends CombatMethod {
                 if (impactSound && !queuedSound) Sounds.playAreaSoundAt(target, impactSound, MagicCombatMethod.IMPACT_SOUND_RADIUS);
               } else {
                 // Send splash graphics for the spell because it wasn't accurate
-                if (!queuedGraphic) target.performGraphic(MagicCombatMethod.SPLASH_GRAPHIC);
+                if (!queuedGraphic) target.performGraphic(MagicCombatMethod.landingGraphic(target, previousSpell, false));
                 // Also an area sound at the target (3275: 492 `sound_area id=227 range=10`).
                 if (!queuedSound) Sounds.playAreaSoundAt(target, Sound.SPELL_FAIL_SPLASH, MagicCombatMethod.IMPACT_SOUND_RADIUS);
             }

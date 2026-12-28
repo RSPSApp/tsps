@@ -330,10 +330,15 @@ function travel(player, { moveTicks, inTicks, closeTicks }, move, arrive) {
   later(closeTicks, () => player.isRegistered() && sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
 }
 
-/** Into the session's instance at the arena's north edge. */
+/**
+ * Into the session's instance at the arena's north edge, or its middle once Branda has landed there: a friend's fight that is
+ * over (rsprox 235/03402 t1188), and a relog in the middle of one (ours), whose player her tiles would shut in.
+ */
 function placeInArena(session, player) {
   session.area.enter(player);
-  player.moveTo(arenaLocation(session.area, Shared.ARENA_ENTRY));
+  const landed = session.branda?.isRegistered() && session.branda.getAttribute(Shared.TELEPORTED_ATTRIBUTE) === true;
+  const [x, y] = landed ? Specials().openTile(session, Shared.ARENA_MIDDLE) : Shared.ARENA_ENTRY;
+  player.moveTo(arenaLocation(session.area, [x, y, 0]));
   player.setAttribute(INSIDE_ATTRIBUTE, true);
   Hud.showFor(player, session);
 }

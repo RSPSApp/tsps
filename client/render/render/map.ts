@@ -341,9 +341,8 @@ export function loadMap(host: WebGLOsrsRendererHost,
                 );
             }
 
-            if (!mapData.doorOnly) {
-                host.registerMinimapData(mapData);
-            }
+            // Doors are walls on the minimap. A door build has no map icons and leaves those alone.
+            host.registerMinimapData(mapData);
 
             host.mapManager.addMap(mapX, mapY, existing);
             // Ground items stand on the locs just rebuilt; a door-only build changes none of those.

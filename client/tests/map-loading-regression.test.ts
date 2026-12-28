@@ -28,6 +28,7 @@ import { CachePipeline } from "../../server/src/main/typescript/elvarg/game/cach
 import { CacheMaps } from "../../server/src/main/typescript/elvarg/game/cache/CacheMaps";
 import { encodeRegionReplacement } from "../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol";
 import { getMinimapMaps } from "../widgets/gl/MinimapRenderer";
+import { MinimapFloorStore } from "../game/scene/MinimapFloorStore";
 import { registerMinimapData } from "../render/render/minimap";
 import { clearInstance, doInstanceSceneBuild, loadInstanceScene, replaceSceneWithInstance, scheduleInstanceLocUpdate } from "../render/render/instance";
 import { npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
@@ -47,11 +48,10 @@ function houseMinimapUsesFullScene(): void {
     for (const x of [6496, 6527, 6528, 6559, 6560, 6599]) {
         for (const y of [6648, 6655, 6656, 6719, 6720, 6751]) {
             assert.deepEqual(getMinimapMaps(renderer, x, y), expected,
-                "crossing map squares must retain the same full-size house image and icon origin");
+                "crossing map squares must retain the same full-size house floor and icon origin");
         }
     }
-    const urls: string[] = [];
-    const registered: number[][] = [];
+    const floors = new MinimapFloorStore(8);
     const host = {
         ...renderer,
         minimapIcons: new Map(),
@@ -59,22 +59,18 @@ function houseMinimapUsesFullScene(): void {
         addedLocs: new Map(), locOverrides: new Map(), locSpawns: new Map(),
         clearMaps: () => maps.mapSquares.clear(),
         osrsClient: {
-            setMinimapImageUrl(x: number, y: number, url: string, level: number) {
-                registered.push([x, y, level]);
-                urls.push(url);
-            },
-            clearMinimapImageUrls() {
-                for (const url of urls.splice(0)) URL.revokeObjectURL(url);
-            },
+            minimapFloors: floors,
+            clearMinimapImageUrls: () => floors.clear(),
         },
     } as any;
     registerMinimapData(host, { mapX: 102, mapY: 104,
-        minimapBlobs: Array.from({ length: 4 }, () => new Blob(["minimap"])),
+        minimapTerrain: Array.from({ length: 4 }, () => new Uint32Array(104 * 104 * 2)),
+        minimapPlacements: Array.from({ length: 4 }, () => ({ walls: new Uint8Array(), sprites: new Int16Array() })),
         minimapIcons: [[], [{ localX: 90, localY: 85, spriteId: 1 }], [], []],
     } as any);
-    assert.deepEqual(registered, [[102, 104, 0], [102, 104, 1], [102, 104, 2], [102, 104, 3]]);
+    for (let level = 0; level < 4; level++) assert.ok(floors.get(102, 104, level), `house floor ${level}`);
     clearInstance(host);
-    assert.equal(urls.length, 0, "leaving a house releases its minimap images");
+    assert.equal(floors.get(102, 104, 0), undefined, "leaving a house releases its minimap floors");
     assert.deepEqual(getMinimapMaps(renderer, 6540, 6680), [], "loading an instance must not use overworld images");
     renderer.instanceActive = false;
     const normal = getMinimapMaps(renderer, 3200, 3200);

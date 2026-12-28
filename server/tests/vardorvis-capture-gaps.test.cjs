@@ -60,6 +60,7 @@ function fixture({ awakened = false, hp, quest = false } = {}) {
             HitDamage: class { constructor(value) { this.value = value; } setSplatTypes() {} onApplied() {} markAttack() { return this; } getDamage() { return this.value; } },
             CacheDefinitions: { getVarbitId: name => (name === 'option_precise_timing' ? 9999 : null) },
             Direction: new Proxy({}, { get: (_, name) => ({ getId: () => name }) }),
+            Music: { MODE_VARP: 18, AREA_MODE: 0 },
             NPC: { WALK_THROUGH_ENTITIES_FLAG: 'walk' },
             World: { getProcessCycle: () => 0 },
             Task: class { stop() { this.stopped = true; } },

@@ -193,6 +193,11 @@ export abstract class CombatSpell extends Spell {
     return null;
   }
 
+  /** The splash graphic, when the spell has its own (null: MagicCombatMethod.SPLASH_GRAPHIC). */
+  public splashGraphic(): Graphic | null {
+    return null;
+  }
+
   /** The sound played as it's cast, when the spell has its own (null: by spell id, MagicCombatMethod). */
   public castSound(): Sound | null {
     return null;

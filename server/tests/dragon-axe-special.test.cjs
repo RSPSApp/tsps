@@ -66,7 +66,7 @@ const LUMBER_UP_AXES = [
   "INFERNAL_AXE", "INFERNAL_AXE_UNCHARGED_", "INFERNAL_AXE_OR_",
   "INFERNAL_AXE_UNCHARGED__2", "INFERNAL_AXE_OR__3", "INFERNAL_AXE_UNCHARGED__4",
   "_3RD_AGE_AXE", "_3RD_AGE_FELLING_AXE", "CRYSTAL_AXE", "CRYSTAL_AXE_INACTIVE_",
-  "CRYSTAL_FELLING_AXE", "CRYSTAL_FELLING_AXE_INACTIVE_",
+  "CRYSTAL_FELLING_AXE", "CRYSTAL_FELLING_AXE_INACTIVE_", "ECHO_AXE",
 ];
 
 for (const name of LUMBER_UP_AXES) {
@@ -82,6 +82,16 @@ for (const name of LUMBER_UP_AXES) {
     assert.equal(player.calls.graphics.length, 1);
   });
 }
+
+// rsprox 3275 ticks 4879 and 29992: the Echo axe worn, sequence 2876 and spotanim 479 at height 96.
+test("the Echo axe's Lumber Up looks like the dragon axe's, and its noted form has none", () => {
+  const player = fakePlayer({ weaponId: ItemIdentifiers.ECHO_AXE, levels: { WOODCUTTING: 41 } });
+  activate(player);
+  assert.equal(player.skillManager.level("WOODCUTTING"), 44);
+  assert.deepEqual(player.calls.animations.map((animation) => animation.getId()), [2876]);
+  assert.deepEqual(player.calls.graphics.map((graphic) => graphic.getId()), [479]);
+  assert.equal(CombatSpecial.getForWeaponId(ItemIdentifiers.ECHO_AXE_2), null);
+});
 
 test("Lumber Up sends its captured activation sound once and only with sufficient energy", () => {
   const player = fakePlayer({ weaponId: ItemIdentifiers.DRAGON_AXE, levels: { WOODCUTTING: 70 } });

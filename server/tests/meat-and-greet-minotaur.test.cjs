@@ -58,12 +58,29 @@ for (const [name, prayAt, graphic, sound] of [["no prayer", null, 2951, 219], ["
   });
 }
 
-/** What it does, in order, and the ticks between: but for those after a magic swing, which live sometimes shortens and ours does not. */
+/** What it does, in order, and the ticks between: but for those after a magic swing, which a hit of the player's shortens. */
 const order = (list) => list.map((swing) => swing.split(" ")[1]);
 function gaps(list) {
   const rows = list.map((swing) => swing.split(" "));
   return rows.slice(1).map(([tick], index) => rows[index][1] === "magic" ? null : tick - rows[index][0]).filter((gap) => gap !== null);
 }
+// Landing 0 to 4 ticks after the cast: rsprox 226/01695 t8666 and t8687, 242/911779 t2440 and t2466, 243/923870 t5632 (a splash).
+for (const [after, next, splash = false] of [[0, 5], [1, 3], [2, 4], [3, 5], [4, 5], [1, 3, true]]) {
+  test(`${splash ? "a splash" : "a hit"} landing ${after} after its magic: the next swing comes ${next} after it`, async (t) => {
+    const f = await fight(t);
+    f.player.setAutoRetaliate(false);
+    play(f, 36, (tick) => {
+      if (tick !== 22 + after) return;
+      if (!splash) return m.hit(f, minotaur(f), 1);
+      const { CombatFactory, PendingHit } = h.core;
+      const spell = new PendingHit(f.player, minotaur(f), CombatFactory.MAGIC_COMBAT, { delay: 0, damage: 0 });
+      spell.isAccurate = () => false;
+      CombatFactory.addPendingHit(spell);
+    });
+    assert.deepEqual(swings(f).slice(3, 6), ["22 magic", `${22 + next} melee`, `${27 + next} melee`], "and five after that again");
+  });
+}
+
 test("under half and under a quarter it shouts and starts its count again, a tick faster and with the magic every third swing", async (t) => {
   const f = await fight(t);
   play(f, 80, (tick) => {

@@ -155,6 +155,9 @@ async function talk(t, f, npcId, answers) {
 // ------------------------------------------------------------------ Grip's keyring
 
 function killGrip(f) {
+  // An earlier Phoenix kill's keyring is nobody's own, so this player would see it too.
+  const left = keyringAtGrip(f);
+  if (left) ItemOnGroundManager.deregister(left);
   const npc = core.NPC.create(N.GRIP, new core.Location(HOME[0] + 1, HOME[1], 0));
   PM.emitNpcDeath({
     npc, killer: f.p, npcId: npc.getContentId(f.p), remains: null,

@@ -4,7 +4,13 @@
 // item_transmog group around %item_transmog_active_obj. Every holiday cosmetic whose
 // option changes its look (Change, Change-style, Colour, Carve, Paint) opens it.
 const ITEM_TRANSMOG_INIT_SCRIPT = 6857;
-const STYLE_OPTIONS = new Set(["Change", "Change-style", "Colour", "Carve", "Paint"]);
+const STYLE_OPTIONS = new Set(["Change", "Change-Style", "Change-style", "Colour", "Carve", "Paint"]);
+/** Trailblazer tool ornament forms whose Change-Style swaps directly for the other look. */
+const TOOL_STYLES = new Map();
+for (const [a, b] of require("./data/tool-styles.json").pairs) {
+  TOOL_STYLES.set(a, b);
+  TOOL_STYLES.set(b, a);
+}
 // PluginManager's worn option convention: worn ops are obj params 451.. from click 2.
 const WORN_OPTION_PARAM = 451, FIRST_WORN_OPTION_CLICK = 2;
 const sessions = new WeakMap();
@@ -112,17 +118,44 @@ function available(player, row) {
   return !check || check(player) === true;
 }
 
+function swapToolStyle(event) {
+  const { player, item, slot, interfaceId } = event;
+  const other = TOOL_STYLES.get(Number(event.itemId));
+  if (other == null || !item) return;
+  const worn = interfaceId === core.Equipment.INVENTORY_INTERFACE_ID;
+  const container = worn ? player.getEquipment() :
+    (interfaceId === core.Inventory.INTERFACE_ID ||
+      interfaceId === core.CacheDefinitions.getComponentId("inventory:items")) ? player.getInventory() : null;
+  if (!container || container.getItems()[slot] !== item || item.getId() !== event.itemId) return;
+  event.handled = true;
+  // Like the style chooser: another modal gives way and a busy player does nothing.
+  if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
+  if (player.busy()) return;
+  const oldName = core.CacheDefinitions.getItem(item.getId()).name;
+  item.setId(other);
+  container.refreshItems();
+  if (worn) {
+    core.BonusManager.update(player);
+    player.getUpdateFlag().flag(core.Flag.APPEARANCE);
+  }
+  player.sendMessage(`You change the style of your ${oldName}.`);
+}
+
 function open(event) {
   const { player, item, slot, interfaceId } = event;
+  if (!item) return;
+  const worn = interfaceId === core.Equipment.INVENTORY_INTERFACE_ID;
+  const definition = core.CacheDefinitions.getItem(item.getId());
+  const option = event.subOption && STYLE_OPTIONS.has(event.subOption) ? event.subOption : optionAt(definition, worn, event);
+  if (option === "Change-Style" && TOOL_STYLES.has(Number(event.itemId))) {
+    return swapToolStyle(event);
+  }
   const d = data();
   const groups = d.byItem.get(event.itemId);
-  if (!groups || !item) return;
-  const worn = interfaceId === core.Equipment.INVENTORY_INTERFACE_ID;
+  if (!groups) return;
   const container = worn ? player.getEquipment() :
     (interfaceId === core.Inventory.INTERFACE_ID || interfaceId === d.inventoryWidget) ? player.getInventory() : null;
   if (!container || container.getItems()[slot] !== item || item.getId() !== event.itemId) return;
-  const definition = core.CacheDefinitions.getItem(item.getId());
-  const option = optionAt(definition, worn, event);
   if (!STYLE_OPTIONS.has(option)) return;
   event.handled = true;
   // Another modal, including this chooser for the item's other style option, gives way.

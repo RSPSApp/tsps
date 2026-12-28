@@ -115,6 +115,10 @@ module.exports = function registerSeaSlugQuest(api) {
   };
   const SWAMP_PASTE_GIVEN_STEP_ID = "rSdV8b"; // "You give Holgart the swamp paste."
   const BOAT_REPAIR_ACTION_ID = "YlJKOo"; // "Cutscene starts, focusing on Holgart fixing the boat."
+  // The same step in the talk of a player who comes back ("Did you manage to make some swamp paste?"). That talk has no
+  // hand-over message, and its two conditions say swamp tar where he asks for the paste.
+  const RETURN_REPAIR_ACTION_ID = "9PPZhe";
+  const RETURN_WITHOUT_PASTE = "3Vzp8j", RETURN_WITH_PASTE = "OtijM_";
   const UNLIT_TORCH_RECEIVE_IDS = new Set(["G6lOss", "o9pnQL"]);
   const UNLIT_TORCH_DROP_ACTION_ID = "ab-u4V"; // full bag: "The unlit torch is dropped to the ground."
   // "Bailey gives you a torch.": an item box with the unlit torch, the torch after it (capture tick 248).
@@ -231,9 +235,7 @@ module.exports = function registerSeaSlugQuest(api) {
       return "talking-to-holgart";
     }
     if (stage === STAGE_NEEDS_SWAMP_PASTE) {
-      return held(player, SWAMP_PASTE_ITEM_ID)
-        ? "talking-to-holgart"
-        : "talking-to-holgart-talking-to-holgart-again";
+      return "talking-to-holgart-talking-to-holgart-again";
     }
     // From the repair on, his words follow where he is, as the transcript's sections do
     // (Witchaven, the Fishing Platform, the shipwreck island): each one rows from there.
@@ -316,7 +318,9 @@ module.exports = function registerSeaSlugQuest(api) {
     return null;
   }
 
-  function answerCondition({ player, text }) {
+  function answerCondition({ player, text, stepId }) {
+    if (stepId === RETURN_WITHOUT_PASTE) return !held(player, SWAMP_PASTE_ITEM_ID);
+    if (stepId === RETURN_WITH_PASTE) return held(player, SWAMP_PASTE_ITEM_ID);
     const value = String(text).toLowerCase();
     const inventory = player.getInventory();
     const firemaking = player.getSkillManager().getCurrentLevel(Skill.FIREMAKING);
@@ -562,7 +566,8 @@ module.exports = function registerSeaSlugQuest(api) {
       handSwampPaste(player);
       return;
     }
-    if (stepId === BOAT_REPAIR_ACTION_ID && HOLGART_NPC_IDS.has(npcId)) {
+    if ((stepId === BOAT_REPAIR_ACTION_ID || stepId === RETURN_REPAIR_ACTION_ID) && HOLGART_NPC_IDS.has(npcId)) {
+      if (stepId === RETURN_REPAIR_ACTION_ID) handSwampPaste(player);
       // The overhead lines after it belong to the cutscene; the conversation ends here.
       event.handled = true;
       event.end = true;
@@ -587,7 +592,7 @@ module.exports = function registerSeaSlugQuest(api) {
     }
   }
 
-  /** "You give Holgart the swamp paste.": the paste goes and the boat is mended (1 or 2 -> 3). */
+  /** "You give Holgart the swamp paste.", or the repair in the return talk: the paste goes and the boat is mended (1 or 2 -> 3). */
   function handSwampPaste(player) {
     if (quest.getStage(player) >= STAGE_BOAT_REPAIRED || !held(player, SWAMP_PASTE_ITEM_ID)) return;
     player.getInventory().deleteNumber(SWAMP_PASTE_ITEM_ID, 1);

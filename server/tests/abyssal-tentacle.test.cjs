@@ -498,7 +498,7 @@ test("native Dissolve confirms and returns only the clicked normal tentacle, rej
     assert.equal(MultiChatboxPrompt.getPending(pending.player), null);
   }
 
-  for (const itemId of [ItemIds.ABYSSAL_TENTACLE_2, ItemIds.ABYSSAL_TENTACLE_OR_, ItemIds.ABYSSAL_TENTACLE_OR__2,
+  for (const itemId of [ItemIds.ABYSSAL_TENTACLE_2, ItemIds.ABYSSAL_TENTACLE_OR__2,
     ItemIds.ABYSSAL_TENTACLE_3, ItemIds.ABYSSAL_TENTACLE_4]) {
     const excluded = actor(itemId);
     assert.equal(PluginManager.emitItemAction({ player: excluded.player, interfaceId: core.Inventory.INTERFACE_ID,

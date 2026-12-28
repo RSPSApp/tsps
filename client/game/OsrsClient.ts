@@ -37,6 +37,8 @@ import { initializeWidgetItemModel } from "../widgets/WidgetItemModel";
 import { LISTENED_CLAN_TYPE, OWN_CLAN_TYPE } from "../common/social/Clans";
 import { setClanMotifEnumLoader, setLocalClanOutfit } from "../common/social/ClanMotif";
 import type { MinimapGeometry, SceneGeometry } from "./scene/SceneGeometry";
+import { type MinimapFloor, MinimapFloorStore } from "./scene/MinimapFloorStore";
+import type { IndexedSprite } from "../rs/sprite/IndexedSprite";
 import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
 import { getNpcMenuActions } from "./menu/WorldMenuBuilder";
@@ -382,7 +384,7 @@ import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/C
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
-import { createHelmSteeringDeps, handleTileClick, isHeadingTile } from "./sailing/HelmSteering";
+import { createHelmSteeringDeps, handleTileClick, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
 import { headingIndicator } from "./sailing/HeadingIndicator";
 import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
 import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
@@ -1061,6 +1063,8 @@ export class OsrsClient {
     controlledPlayerServerId: number = -1;
     /** Whether a tile click steers the boat (heading interaction mode at a helm). */
     isHeadingTile: (tileX: number, tileY: number) => boolean = () => false;
+    /** Steers the boat to a heading (0-15) clicked on the minimap. */
+    steerToHeading: (heading: number) => void = () => {};
     /**
      * OSRS's cam_target: what the follow camera, the scene's centre and the sound listener follow
      * instead of the local player (a spectator's view of a tile or of another player), until
@@ -1120,7 +1124,7 @@ export class OsrsClient {
         return { x: Math.round(glide.fromX + (x - glide.fromX) * t), y: Math.round(glide.fromY + (y - glide.fromY) * t), level: target.level };
     }
     /** Per-tick active world entity IDs — maintained by WORLDENTITY_INFO packets. */
-    private activeWorldEntityIds: number[] = [];
+    activeWorldEntityIds: readonly number[] = [];
     /**
      * Boats despawned in the same update as a new one spawned where they were (a part swapped or
      * a facility built replaces the boat, as live does): each stays drawn until its replacement's
@@ -1191,6 +1195,9 @@ export class OsrsClient {
     static readonly MAX_MINIMAP_URLS = 128;
     static readonly MAX_MINIMAP_URLS_MOBILE = 64;
     minimapImageUrls: Map<number, string> = new Map();
+    readonly minimapFloors = new MinimapFloorStore(isTouchDevice ? 64 : 128);
+    private mapSceneSprites?: IndexedSprite[];
+    private mapScenesRetryAt = 0;
     private minimapImageAccess: Map<number, number> = new Map();
 
     cameraSpeed: number = 1;
@@ -1510,6 +1517,7 @@ export class OsrsClient {
         });
         setHelmSteeringHandler((worldX, worldY) => handleTileClick(helmSteering, worldX, worldY));
         this.isHeadingTile = (tileX, tileY) => isHeadingTile(helmSteering, tileX, tileY);
+        this.steerToHeading = (heading) => steerToHeading(helmSteering, heading);
         const globalState = globalThis as typeof globalThis & {
             DEBUG_PROJECTILES?: boolean;
             DEBUG_PROJECTILES_VERBOSE?: boolean;
@@ -1911,7 +1919,7 @@ export class OsrsClient {
             setMenuJustClosed: (value) => {
                 this.menuJustClosed = value;
             },
-            applyMinimapWheelZoom: (deltaY) => this.applyMinimapWheelZoom(deltaY),
+            applyMinimapWheelZoom: (notches) => this.applyMinimapWheelZoom(notches),
             executeScriptListener: (widget, listener, eventContext) =>
                 this.executeScriptListener(widget, listener, eventContext),
             handleWidgetAction: (event) => this.handleWidgetAction(event),
@@ -5242,9 +5250,8 @@ export class OsrsClient {
         return this.widgetInteraction.isPointOverWidget(px, py);
     }
 
-    private applyMinimapWheelZoom(deltaY: number): void {
-        const wheelStep = deltaY > 0 ? 1 : -1;
-        this.minimapZoom = Math.max(2, Math.min(8, this.minimapZoom + -wheelStep * 0.25));
+    private applyMinimapWheelZoom(notches: number): void {
+        this.minimapZoom = Math.max(2, Math.min(8, this.minimapZoom - notches * 0.25));
     }
 
     handleUiInput() {
@@ -7297,6 +7304,29 @@ export class OsrsClient {
         flushPackets();
     }
 
+    /** The floor the minimap draws for a square; one that is not built yet is requested. */
+    getMinimapFloor(mapX: number, mapY: number, level: number = 0): MinimapFloor | undefined {
+        // The same bounds as the picture keys: instance allocations can lie beyond them.
+        if (mapX < 0 || mapY < 0 || mapX > 0xff || mapY > 0xff) return undefined;
+        const floor = this.minimapFloors.get(mapX, mapY, level);
+        if (!floor) void this.renderer?.requestMinimapFloor(mapX, mapY, level);
+        return floor;
+    }
+
+    /** The map-scene sprites, or undefined while the cache is still downloading them. */
+    getMapSceneSprites(): IndexedSprite[] | undefined {
+        if (this.mapSceneSprites) return this.mapSceneSprites;
+        const now = performance.now();
+        if (now < this.mapScenesRetryAt) return undefined;
+        try {
+            return (this.mapSceneSprites = this.loaderFactory?.getMapScenes());
+        } catch {
+            this.mapScenesRetryAt = now + 1000;
+            return undefined;
+        }
+    }
+
+    /** A floor's picture, for regions edited in the map editor on the world map. */
     getMinimapImageUrl(mapX: number, mapY: number, level: number = 0): string | undefined {
         // Instance allocations can lie beyond the cache's overworld bounds.
         // Each coordinate occupies one byte in the minimap image key.
@@ -7308,7 +7338,7 @@ export class OsrsClient {
         if (url) {
             this.minimapImageAccess.set(mapId, performance.now());
         } else {
-            void this.renderer?.requestMinimapImage(mapX, mapY, level);
+            void this.renderer?.requestMinimapFloor(mapX, mapY, level);
         }
         return url;
     }
@@ -7333,6 +7363,7 @@ export class OsrsClient {
             this.releaseMinimapImageUrl(url);
         }
         this.minimapImageUrls.clear();
+        this.minimapFloors.clear();
         this.minimapImageAccess.clear();
     }
 
@@ -7521,6 +7552,7 @@ export class OsrsClient {
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
             this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            this.mapSceneSprites = undefined;
             setClanMotifEnumLoader(this.loaderFactory.getEnumTypeLoader());
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());

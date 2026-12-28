@@ -5,6 +5,9 @@
 
 const { fail, isRegExp, itemOptions, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
+/** What puts an item on; a greegree's is Hold. */
+const WEAR_OPTION = /^(wield|wear|equip|hold)$/i;
+
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsItems {
   /** Pick up an item from the ground, walking to it; succeeds once it is in the inventory. */
@@ -37,9 +40,9 @@ class ActionsActionsItems {
 
   /** Wield or wear an inventory item; with the bank open, from its side panel, and the bank stays open. */
   async equipItem(target) {
-    const item = this._inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => /^(wield|wear|equip)$/i.test(o)), { similar: true });
+    const item = this._inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => WEAR_OPTION.test(o)), { similar: true });
     if (!item) return fail("no_item", `No wearable ${target} in the inventory`);
-    const option = itemOptions(this.core, item.id).find((o) => /^(wield|wear|equip)$/i.test(o));
+    const option = itemOptions(this.core, item.id).find((o) => WEAR_OPTION.test(o));
     // With the bank open the backpack is the bank's side panel, whose worn view has Wear/Wield: the bank stays open (Wiki: Bank).
     if (this.sdk.client.read.isBankOpen()) this.sdk.client.write.bankWear(item.slot);
     else this.sdk.client.write.useItem(item.slot, option);

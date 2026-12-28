@@ -47,8 +47,8 @@ test("picking: two clicks in one tick give one flower; a level that runs out on 
   await f.connection.dispatch([click]);
   ticksUntil(f, () => !from.equals(f.player.getLocation()), "the walk starts", 5);
   assert.ok(f.player.getLocation().getDistance(spot) > 1);
-  f.player.setAttribute("potions:boost-cycle", 1);
-  require("../plugins/items/Potions.plugin.js")._test.processBoostDecay(f.player);
+  f.player.setAttribute("potions:drain-timer", 25);
+  require("../plugins/items/Potions.plugin.js")._test.sendBoostDrainTimer({ player: f.player });
   assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.FARMING), 48);
   ticksUntil(f, () => texts(f).at(-1)?.includes("Farming level"), "the refusal", 12);
   assert.deepEqual([count(f, "STAR_FLOWER"), texts(f).at(-1)], [0, "You need a Farming level of 49 to pick the star flower."]);

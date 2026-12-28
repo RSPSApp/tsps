@@ -13,6 +13,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
 const core = PluginManager.getCoreApi();
+const { TaskManager } = require('../dist/game/task/TaskManager');
 
 let Common, Fight, Tephra, Rewards, Prison, tasks, events, questDone;
 let activeMiningEnhancers = [];
@@ -33,6 +34,7 @@ before(async () => {
   const api = new Proxy({
     core: { ...core, TaskManager: { submit: (task) => tasks.push(task) } },
     persistAttribute: () => {},
+    getTaskManager: () => TaskManager,
     sendMultiChatboxPrompt: (player, title, ...pairs) => {
       player.prompt = { title, options: pairs.filter((_, i) => i % 2 === 0), pick: (text) => pairs[pairs.indexOf(text) + 1]() };
     },
@@ -61,6 +63,7 @@ before(async () => {
     },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
+  require('../plugins/skills/agility/ObstacleRunner.Agility').init(api); // the barrier's walk
 });
 
 const loc = (x, y) => new core.Location(x, y, 0);
@@ -107,6 +110,12 @@ function fakePlayer(x = 3028, y = 6050) {
     damage: [], messages: [], chat: [], attributes: {}, varps: {}, run: 100, blocked: false,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
+    // What a forced walk (the barrier's step) reads and writes.
+    setLocation: (to) => { tile = to; },
+    getHitpoints: () => 99,
+    setPositionToFace() {}, setWalkingDirection() {}, setRunningDirection() {}, setTemporaryMovementType() {},
+    getSkillAnimation: () => null, setSkillAnimation() {}, getUpdateFlag: () => ({ flag() {} }),
+    getForceMovement: () => null, setForceMovement() {},
     isRegistered: () => true,
     isPlayer: () => true,
     getAsPlayer: () => player,
@@ -129,7 +138,7 @@ function fakePlayer(x = 3028, y = 6050) {
     }),
     getEquipment: () => ({ get: () => null }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }), getTarget: () => player.target ?? null }),
-    getMovementQueue: () => ({ reset() {}, setBlockMovement: (v) => { player.blocked = v; } }),
+    getMovementQueue: () => ({ reset() {}, didMovePreviousCycle: () => false, handleRegionChange() {}, setBlockMovement: (v) => { player.blocked = v; } }),
     items,
   };
   return player;
@@ -529,22 +538,24 @@ const continueBox = (player) => player.boxes.at(-1).getDialogues().get(1).action
 test("the barrier crosses either way, warning on the way in; 'don't ask again' is kept; another barrier is not hers", () => {
   // The prison is south of the barrier.
   const player = fakePlayer(3034, 6061);
-  Prison.pass({ player, objectId: Common.ids.locs.barrier });
+  // Each crossing holds the player until the next tick.
+  const pass = () => { TaskManager.process(); return Prison.pass({ player, objectId: Common.ids.locs.barrier }); };
+  pass();
   assert.deepEqual(at(player), Common.data.prison.barrierNorth, 'out: straight through');
-  Prison.pass({ player, objectId: Common.ids.locs.barrier });
+  pass();
   assert.equal(player.messages.at(-1), Common.message('entryWarning'));
   assert.deepEqual(at(player), Common.data.prison.barrierNorth, 'not yet');
   continueBox(player);
   assert.deepEqual(player.prompt.options, ['Yes.', "Yes, and don't ask again.", 'No.']);
   player.prompt.pick('No.');
   assert.deepEqual(at(player), Common.data.prison.barrierNorth);
-  Prison.pass({ player, objectId: Common.ids.locs.barrier });
+  pass();
   continueBox(player);
   player.prompt.pick("Yes, and don't ask again.");
   assert.deepEqual(at(player), Common.data.prison.barrierSouth, 'in');
-  Prison.pass({ player, objectId: Common.ids.locs.barrier });
+  pass();
   const boxes = player.boxes.length;
-  Prison.pass({ player, objectId: Common.ids.locs.barrier });
+  pass();
   assert.equal(player.boxes.length, boxes, 'not asked again');
   assert.deepEqual(at(player), Common.data.prison.barrierSouth);
   assert.equal(Prison.pass({ player, objectId: 1 }), false);
@@ -997,6 +1008,8 @@ test("a league that locks Zalcano refuses the way in, never the way out", () => 
     assert.deepEqual(at(player), Common.data.prison.barrierNorth);
     assert.deepEqual(asked, ['Zalcano']);
     player.moveTo(Common.toLocation(Common.data.prison.barrierSouth));
+    // Tests above bind the walk to their own stand-ins.
+    require('../plugins/skills/agility/ObstacleRunner.Agility').init(api);
     Prison.pass({ player, objectId: Common.ids.locs.barrier });
     assert.deepEqual(at(player), Common.data.prison.barrierNorth, 'out');
   } finally {

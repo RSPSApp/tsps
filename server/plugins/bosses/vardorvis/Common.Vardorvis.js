@@ -5,6 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+const { playsOwnSong } = require("../../quests/QuestScenes");
 
 /** Set while the player is in the ritual site's instance, so a login there puts them outside. */
 const INSIDE_ATTRIBUTE = "vardorvis:inside";
@@ -84,8 +85,30 @@ function sound(player, id, delay = 0) {
   if (id) player.getPacketSender().sendSoundEffect(id, 1, delay);
 }
 
-function areaSound(player, id, location, delay = 0) {
-  if (id) player.getPacketSender().sendAreaSound(id, location.getX(), location.getY(), location.getZ(), 1, delay);
+/** His area sounds carry 10 tiles (live); the sender's default of 0 is the tile alone. */
+const AREA_SOUND_RANGE = 10;
+
+/**
+ * His hitpoints as the dash, axe and special thresholds read them. They are the normal fight's
+ * (700 hitpoints); the quest's Vardorvis (500) meets them at the same share (rsprox 1703: one dart
+ * above about 71%, two axes a set at 94%, his first head at 73%). Awakened has its own.
+ */
+function thresholdHp(fight) {
+  const hp = fight.boss.getHitpoints();
+  return fight.quest ? (hp * data.boss.normal.hitpoints) / data.boss.quest.hitpoints : hp;
+}
+
+function areaSound(player, id, location, delay = 0, range = AREA_SOUND_RANGE) {
+  if (id) player.getPacketSender().sendAreaSound(id, location.getX(), location.getY(), location.getZ(), 1, delay, range);
+}
+
+/** The site's track or the fight's, unlocked and played in Area mode; a jingle then resumes this one. Single and Shuffle keep the player's own song (as the other fights here do). */
+function music(player, key) {
+  const trackId = data.music[key];
+  api.emitCustomEvent("music:unlock-track", { player, trackId });
+  if (playsOwnSong(api, player)) return;
+  player.getPacketSender().sendSong(trackId);
+  player.getSession?.()?.setCurrentMusicTrack?.(trackId);
 }
 
 function protectedFrom(player, prayer) {
@@ -197,7 +220,7 @@ function normalKills(player) {
 }
 
 module.exports = {
-  init, later, randomInt, pick, shuffle, toWorld, facing, tile, siteTile, graphic, sound, areaSound,
+  init, later, randomInt, pick, shuffle, toWorld, facing, tile, siteTile, graphic, sound, areaSound, thresholdHp, music,
   protectedFrom, strike, damage, lifesteal, formatTicks, preciseTiming, spam, count, normalKills,
   CYCLES_PER_TICK,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, AWAKENED_BEST_TICKS_ATTRIBUTE,

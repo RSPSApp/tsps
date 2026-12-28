@@ -27,7 +27,7 @@ All entrances are one-way. The trapdoors (31557) have no options.
 - **Exits:** on arrival the player faces the stairs. A tick later: "You climb the stairs and exit the cave." and the teleport. There's no animation.
 - **The crevice warning,** the first time:
   - `toplevel_mainmodal_open` (2524) `[-1, -1]` and interface 720 open ("Be careful! It doesn't look like there is a way back up…").
-  - 720:17 "Let me jump, and don't warn me again!" sets varbit 6506 (`wilderness_cave_mid_warning`) = 1, and the jump follows on the same tick.
+  - 720:17 "Let me jump, and don't warn me again!" sets varbit 6506 (`wilderness_cave_mid_warning`) = 1, and the jump follows on the same tick. The button acts only at the entrance the warning was opened at.
   - 720:18 "I don't want to jump down anymore." closes it.
 
 ## The entry fee

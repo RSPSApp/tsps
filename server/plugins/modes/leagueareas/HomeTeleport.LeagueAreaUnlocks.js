@@ -7,7 +7,7 @@
  */
 const { onTheWay } = require("../../world/Landing");
 const Common = require("./Common.LeagueAreaUnlocks");
-const { startHomeTeleport, castOf, BUSY_VARBIT } = require("../../combat/HomeTeleportSequence");
+const { startHomeTeleport, castOf, closeWindows, BUSY_VARBIT } = require("../../combat/HomeTeleportSequence");
 
 /** Players with the home menu up: closing it any way (Esc, walking off, a pick) clears busy. */
 const menuOpen = new WeakSet();
@@ -52,14 +52,12 @@ function yama(player, home) {
 function throughPortal(player, home, target) {
   const { core } = Common;
   const { portal, fall, fallTick, landTick, land, landGraphic, landGraphicHeight } = home.yama;
+  // At the click and again before the move, as the other home teleports do.
+  closeWindows(player);
   const start = player.getLocation().clone();
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-  core.World.sendLocalGraphics(portal, start);
-  player.getMovementQueue().setBlockMovement(true).reset();
   const onWay = onTheWay(player);
-  core.TeleportHandler.announceDestination(player, target);
   let tick = 0;
-  core.TaskManager.submit(new (class extends core.Task {
+  const task = new (class extends core.Task {
     constructor() {
       super(1, player, false);
     }
@@ -73,16 +71,32 @@ function throughPortal(player, home, target) {
       if (tick === fallTick) player.performAnimation(new core.Animation(fall));
       if (tick !== landTick) return;
       this.stop();
-      player.getMovementQueue().setBlockMovement(false).reset();
+      const movement = player.getMovementQueue();
+      movement.setBlockMovement(false);
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      movement.reset();
       if (!onWay()) return;
+      closeWindows(player);
       player.moveTo(target);
       core.PluginManager?.emitCustomEvent?.("teleport:landed", { player, from: start, fromInstance: false, to: target });
       landed(player, target);
       player.performAnimation(new core.Animation(land));
       player.performGraphic(new core.Graphic(landGraphic, 0, landGraphicHeight));
     }
-  })());
+  })();
+  core.TaskManager.submit(task);
+  // After the task that lets go of them. A start that fails ends the teleport.
+  try {
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    core.World.sendLocalGraphics(portal, start);
+    player.getMovementQueue().setBlockMovement(true).reset();
+    core.TeleportHandler.announceDestination(player, target);
+  } catch (error) {
+    task.stop();
+    player.getMovementQueue().setBlockMovement(false);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    throw error;
+  }
 }
 
 /**

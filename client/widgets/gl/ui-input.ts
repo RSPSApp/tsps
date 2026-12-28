@@ -126,7 +126,7 @@ export class UIInputBridge {
                 this.clicks.onPointerDown(clickPos.x, clickPos.y);
             } else if (clickMode3 === ClickMode.RIGHT) {
                 // Right click opens menu
-                this.menuHandler?.(clickPos.x, clickPos.y);
+                if (!this.clicks.onRightClick(clickPos.x, clickPos.y)) this.menuHandler?.(clickPos.x, clickPos.y);
             }
         }
 

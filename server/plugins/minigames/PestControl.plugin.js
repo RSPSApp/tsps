@@ -27,10 +27,12 @@ const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
 const DodgySquire = require("./pestcontrol/DodgySquire.PestControl");
 const Scores = require("./pestcontrol/Scores.PestControl");
+const HiddenPets = require("../npcs/pets/Hidden.Pets");
 
 const { getPoints, setPoints } = Rewards;
 
-const CURRENT_PET_ATTRIBUTE = "pets:current";
+/** rsprox 237/04031 tick 53, 238/04155 tick 71: dropping a pet on the lander. */
+const FOLLOWER_LINE = "Your follower hides in your pack, this is too violent an area for it.";
 
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const LANDER_OVERLAY = 407;
@@ -102,6 +104,7 @@ const REPAIR_ACTIVITY = 8;
 const NO_HAMMER_MESSAGE = "You'll need a hammer to make any repairs!";
 const NO_LOGS_MESSAGE = "You'll need some logs to make any repairs!";
 const DESTROYED_GATE_MESSAGE = "It's been totally destroyed!";
+const DAMAGED_GATE_MESSAGE = "It's too damaged to be moved!";
 /** This minigame's name to the Grouping plugin ("grouping:activity", "grouping:members"). */
 const GROUPING_ACTIVITY = "Pest Control";
 
@@ -511,7 +514,9 @@ class PestControlMatchArea extends PrivateArea {
   }
 
   getName() { return `Pest Control (${this.match.boat.name})`; }
-  allowSummonPet() { return false; }
+  hidesFollowers() { return true; }
+  followerRefusal = FOLLOWER_LINE;
+  followerRefusalBox = true;
 
   postEnter(mobile) {
     super.postEnter(mobile);
@@ -983,10 +988,18 @@ class PestControlMatch {
       player.sendMessage(DESTROYED_GATE_MESSAGE);
       return true;
     }
+    // rsprox-4025 t264 (gate at damaged_2): only a gate at damage 0 or 1 can still be moved.
+    if (state.kind === "gate" && clickType === 1 && state.damage >= state.maxDamage - 1) {
+      player.sendMessage(DAMAGED_GATE_MESSAGE);
+      return true;
+    }
     if (state.kind === "gate" && clickType === 1) {
       const open = !state.open;
       for (const part of this.structures.values()) {
         if (part.kind !== "gate" || part.group !== state.group) continue;
+        // Live moves only the leaf that can move (rsprox-4025 ticks 752-754): a damaged_2
+        // or destroyed partner stays as it is when the healthier leaf is clicked.
+        if (part.damage >= part.maxDamage - 1) continue;
         part.open = open;
         this.replaceStructure(part);
       }
@@ -1122,7 +1135,9 @@ class PestControlWaitingArea extends Area {
   }
 
   getName() { return `${this.state.boat.name} Pest Control lander`; }
-  allowSummonPet() { return false; }
+  hidesFollowers() { return true; }
+  followerRefusal = FOLLOWER_LINE;
+  followerRefusalBox = true;
 
   postEnter(mobile) {
     if (!mobile.isPlayer?.()) return;
@@ -1214,8 +1229,8 @@ function createPestControl(api) {
       startStatementDialogue(player, "You can't board the lander while you have 4,000 commendation points.");
       return;
     }
-    if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {
-      player.sendMessage("You cannot bring a follower onto the lander.");
+    if (HiddenPets.refuses(api, player)) {
+      startStatementDialogue(player, "You cannot enter the lander with a follower."); // rsprox 237/04031 tick 101
       return;
     }
     if (Entering.refused(player)) return;

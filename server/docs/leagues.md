@@ -158,6 +158,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `skills:experience-gained` | core `SkillManager.addExperience`, after the gain | `{ player, skill, experience, multiplied, rate }` |
 | `storage:gather`, `storage:room` (extended) | Mining, Woodcutting, Fishing | the existing `{ player, itemId, amount, stored }` now carries `skill` and the resource's `xp`, so a listener can bank or double what a skill gathered; `storage:room` carries `skill` too, so a relic answers room only for its own skill's resource (and for what its tool's mode turns it into) |
 | `mining:attempt`, `woodcutting:attempt`, `fishing:attempt` | the skill, after its success roll | `{ player, ..., success }`: a listener may turn a miss into a hit (Fishing then lands the best fish the player can) |
+| `wintertodt:root-chopped` | the Wintertodt's bruma roots, before the root is given | `{ player, fletched }`: a listener that sets `fletched` gives the player kindling in the root's place, with its Fletching XP |
 | `mining:deplete-rock` | Mining | `{ player, object, rock, handled }`: handled keeps the rock standing |
 | `fishing:tool`, `fishing:interval` | Fishing | `{ player, variants, variant }` when no tool was found (a `variant` with `baitless` fishes without bait and uses none); `{ player, ticks }` before each catch roll |
 | `woodcutting:tool`, `mining:tool` | Woodcutting (`findBestUsableAxe`, so `woodcutting:axe` without an `itemId` too), Mining (`findBestPickaxe`, so `mining:best-pickaxe` too) | `{ player, axes, axe }` / `{ player, pickaxes, pickaxe }` when the player holds none they can use: a listener may stand in for one (the lists are the skill's own, best first) |
@@ -1137,8 +1138,8 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   `smeltBars`) and the harpoon cooks what it catches (Cooking XP); the axe's chop is a tick and the harpoon's roll two
   ticks quicker, the pickaxe's 2-tick roll is Mining's table row, and the wielded harpoon fishes at any spot.
   Toggle on any tool switches the burning, smelting and cooking (the line is ours); the tools' speed is theirs and stays. The harpoon's speed and cooking apply only when it is the tool in use (wielded, or matched at a harpoon spot). With Endless Harvest two sets of logs burn (the extra log pays Woodcutting XP too) and the
-  doubled bars and cooked fish go to the bank with the Smithing or Cooking XP for both (Wiki; the cooking is by analogy). Not the crystal tools' special attacks the Wiki says they
-  inherit (the server has none for the Echo tools they copy); no recording of Trailblazer Reloaded exists.
+  doubled bars and cooked fish go to the bank with the Smithing or Cooking XP for both (Wiki; the cooking is by analogy). Their special attacks are
+  the Echo tools' they copy (the Wiki says they inherit the crystal tools'); no recording of Trailblazer Reloaded exists.
   A lost tool comes back from the Sage (Collect-items gives the held relic's `grants`, #7429).
 - **Endless Harvest** (tier 1): what Mining, Woodcutting and Fishing gather is doubled and banked
   (`storage:gather` with the skill: two go to the bank and the inventory gets nothing; an open
@@ -1177,22 +1178,26 @@ crystal tools with no requirement (the Echo pickaxe page: always a 2-tick cycle,
 this server's crystal pickaxe, which rolls every 3 ticks with a 1 in 4 chance of 2), and their
 Toggle option cycles the relic's modes (`league:<relic>-mode`, our messages). Each tool's own
 effects need the tool carried or wielded (Wiki); a relic's other effects (Lumberjack's sure fires,
-Animal Wrangler's Hunter and cooking ones) do not.
+Animal Wrangler's Hunter and cooking ones) do not. Wielded, they have the dragon tools' special attacks
+(Wiki): Rock Knocker, Lumber Up and Fishstabber, +3 to the skill for all the energy
+([pickaxe](../../docs/dragon-pickaxe.md), [axe](../../docs/dragon-axe.md), [harpoon](../../docs/dragon-harpoon.md)).
 
 - **Power Miner** (tier 1): a failed swing's second 50% chance (`mining:attempt`), ore straight
   to the bank (`storage:gather`), a rock that stands until its fourth ore
-  (`mining:deplete-rock`; counted per rock for everyone who mines it: ours; the Wiki's
-  mining-glove stacking is not modelled, gloves are not here), and the toggles: ore smelted into
-  its bar (`smithing:bar-for-ore`: the furnace recipe whose main ore it is, its other ingredients
-  waived, so a copper ore alone makes a bronze bar: ours) with the Smithing XP whatever the
+  (`mining:deplete-rock`; counted per rock for everyone who mines it: ours; an ore mining gloves
+  save is on top of the four, so expert gloves make seven at most, as on the Wiki), and the toggles: ore smelted into
+  the relic's bar (`smithing:bar-for-ore`, `smeltBars`: iron becomes steel, the other ingredients waived) with the Smithing XP whatever the
   level, and gems cut (`crafting:cut-gem`) with the Crafting XP. Coal, never a recipe's main
   ore, is banked as it is.
 - **Lumberjack** (tier 1): a failed chop's second 50% chance (`woodcutting:attempt`), logs
   straight to the bank, the toggles (logs burnt for their Firemaking XP, the default, through
   `firemaking:log-xp`; or fletched into arrow shafts for the bank with the Fletching XP, through
   `fletching:shafts`, which answers arrow shafts only, so a teak or mahogany log is banked as
-  it is), and fires that never fail to light (`firemaking:light-roll`). The Wintertodt kindling
-  variant is not here.
+  it is), and fires that never fail to light (`firemaking:light-roll`). At the Wintertodt the
+  fletching axe turns each bruma root into kindling as it is chopped (`wintertodt:root-chopped`),
+  with the Fletching XP and no knife; the kindling stays in the inventory (ours: neither leaves the
+  prison), a burning axe leaves the roots alone (ours, as the infernal axe does), and the second
+  50% chance is not rolled for roots.
 - **Animal Wrangler** (tier 1): the harpoon stands in for any fishing tool when none is held
   (`fishing:tool`; bait is still needed), catches come a tick sooner (`fishing:interval`), a
   failed catch's second 50% chance (`fishing:attempt`; it lands the best fish the player can
@@ -2181,9 +2186,11 @@ Ours (neither a capture nor the Wiki):
 
 Demonic Pacts Waystones and their root decorations are placed from RSProx rev 237:
 Varlamore (1098), Karamja (1102), Tirannwn (1105), Kandarin and Morytania (1149).
+Asgarnia, the Fremennik Province, the Kharidian Desert, the Wilderness and Great Kourend
+stand at the Wiki's pins (Waystone (Demonic Pacts League)), which match those five tiles
+exactly; no recording reaches them, so their rotations are ours.
 Channel opens the Areas map. The region-specific Channel option opens that same map on the
-stone's area as a fallback. Public RSProx searches for the remaining cache loc IDs found no
-placement evidence. The area teleport remains available from the Leagues panel.
+stone's area as a fallback. The area teleport remains available from the Leagues panel.
 
 `AreaUnlocks.LeagueMode.js` (units in `leagueareas/`), data `plugins/modes/data/league-areas.json`.
 A Trailblazer Reloaded character starts in Misthalin and Karamja (the Wiki's start; live unlocks
@@ -2681,8 +2688,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   as an enriched bone is consumed (1862 tick 9263); `tears-of-guthix:drank` { player } as the drink starts with
   tears collected (90 tick 9807; Ours: a visit with none is no drink).
 - **Kourend and Karamja deeds**, from their content's events:
-  - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
-    number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6"). The past leagues' "S.T.A.S.H. Unit" rows
+  - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } with the completion lines, 5 ticks after
+    the last Jad falls, or at a server stop before them (`where` number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6"). The past leagues' "S.T.A.S.H. Unit" rows
     are `stash:filled` rows (recorded in Leagues V: rsprox 1858 t10730, 1768 t10371), "Harvest an Irit Leaf" (also
     Raging Echoes; 1858 t14601) is `farming:harvested` crop IRIT, and "Harvest some Sweetcorn in Prifddinas" the
     sweetcorn crop in the city's region 13151 (Wiki Prifddinas, Sweetcorn; no recording).

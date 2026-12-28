@@ -31,6 +31,7 @@ before(async () => {
       if (name === "Mithril seeds") plant = actions.Plant;
     },
     onObjectInteraction() {},
+    emitCustomEvent() {},
   });
 });
 

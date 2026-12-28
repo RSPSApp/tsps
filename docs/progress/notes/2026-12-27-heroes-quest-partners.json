@@ -1,0 +1,28 @@
+{
+  "item": "Quests/Heroes' Quest",
+  "note": "2026-12-27, branch fix/heroes-quest-partner-rsprox-parity: A Phoenix kill at any stage from 4 to completion, stage 6 (armband in hand) included, can leave Grip's keyring for anyone for 199 ticks. See docs/quests/heroes-quest/README.md, rsprox.com recording 138051431dec44398b88a3d836df84a0 ticks 587-593 and the paired and solo packet playthroughs. The item-on-player hand-over remains open. Ordinary trade and solo rewards are unchanged. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/heroes-quest-playthrough.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "[?from=587&to=593] Grip's death begins at 587. At 589 heroquest changes from 4 to 5 and one ownerless keyring (1588) appears at 2774,3197,0 with despawn 199. Removed at 593. Only the drop and stage change are matched here."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

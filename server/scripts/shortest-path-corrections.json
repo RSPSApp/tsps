@@ -4973,6 +4973,82 @@
       "menu": "Chop Thick vine",
       "id": 30646,
       "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3483, 9832, 0],
+      "to": [3491, 9876, 0],
+      "menu": "Enter Cave entrance",
+      "id": 12770,
+      "expectedQuest": "In Aid of the Myreque",
+      "stage": "1983=1"
+    },
+    {
+      "table": "transports",
+      "from": [3491, 9876, 0],
+      "to": [3483, 9832, 0],
+      "menu": "Enter Cave entrance",
+      "id": 12771,
+      "expectedQuest": "In Aid of the Myreque",
+      "stage": "1983=1"
+    },
+    {
+      "table": "transports",
+      "from": [2721, 2765, 0],
+      "to": [2721, 2767, 0],
+      "menu": "Open Bamboo Gate",
+      "id": 4788,
+      "added": {
+        "items": "WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",
+        "ticks": 5
+      }
+    },
+    {
+      "table": "transports",
+      "from": [2721, 2767, 0],
+      "to": [2721, 2765, 0],
+      "menu": "Open Bamboo Gate",
+      "id": 4788,
+      "added": {
+        "items": "WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",
+        "ticks": 5
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1466,
+        3568,
+        0
+      ],
+      "to": [
+        1444,
+        9960,
+        0
+      ],
+      "menu": "Climb-down Staircase",
+      "id": 41922,
+      "added": {
+        "ticks": 2
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1444,
+        9960,
+        0
+      ],
+      "to": [
+        1466,
+        3568,
+        0
+      ],
+      "menu": "Climb-up Staircase",
+      "id": 41923,
+      "added": {
+        "ticks": 2
+      }
     }
   ]
 }

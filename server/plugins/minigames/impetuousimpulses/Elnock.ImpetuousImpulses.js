@@ -106,7 +106,9 @@ function build(coreApi) {
   trades = {
     jars: {
       give: [I.IMPLING_JAR, 3],
-      message: "Elnock takes the impling and gives you three impling jars.",
+      // As recorded (a Leagues world recording): "Elnock gives you three impling jars." with synth 2266.
+      message: "Elnock gives you three impling jars.",
+      sound: 2266,
     },
     // All three stacks are required (Wiki transcript; structs 1240-1242 bind their item/count pairs).
     repellent: {
@@ -197,6 +199,7 @@ function trade(player, key, recharge = null) {
   } else {
     player.getInventory().adds(recipe.give[0], recipe.give[1]);
     player.sendMessage(recipe.message);
+    if (recipe.sound) player.getPacketSender().sendSoundEffect(recipe.sound, 1, 0);
   }
   return true;
 }

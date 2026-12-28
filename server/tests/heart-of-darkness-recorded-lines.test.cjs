@@ -138,13 +138,21 @@ test("the first touches glow a tick on, and the fourth unleashes the recorded se
   assert.deepEqual(f.sent.messages, [{ tick: 1, text: GLOW }]);
   assert.deepEqual(f.sent.sounds, [{ tick: 1, id: 9740, delay: 0 }]);
   assert.ok(f.sent.varbits.some(({ tick, id, value }) => tick === 1 && id === 11127 && value === 3), "the water statue glows");
-  statue(0); f.tick(); statue(3); f.tick();
+  // What was touched first to fourth, as the client is told it (1695 ticks 4720-4737): earth 1, fire 2, water 3, air 4.
+  const touched = () => [11161, 11162, 11163, 11164].map((id) => f.sent.varbits.filter((sent) => sent.id === id).at(-1)?.value);
+  assert.deepEqual(touched(), [3, 0, 0, 0]);
+  statue(0); f.tick();
+  assert.deepEqual(touched(), [3, 2, 0, 0]);
+  statue(3); f.tick();
+  assert.deepEqual(touched(), [3, 2, 1, 0]);
   statue(2);
   f.tick();
+  assert.deepEqual(touched(), [3, 2, 1, 4]);
   assert.deepEqual(f.sent.held, [{ tick: 4, text: SHAKE }]);
   // From the box (1695 tick 4737): the surges at +3, the door's unlock at +6, the stage at +8, the box to continue at +9.
   f.tick(3);
   assert.ok(STATUE_VARBITS.every((id) => f.sent.varbits.some(({ tick, id: sent, value }) => sent === id && tick === 7 && value === 1)), "the statues spend themselves three ticks on");
+  assert.deepEqual(touched(), [0, 0, 0, 0], "and the order goes with them (1695 tick 4740)");
   assert.equal(f.sent.projectiles.length, 4);
   assert.ok(f.sent.projectiles.every(({ tick }) => tick === 7));
   assert.ok(f.sent.sounds.some(({ tick, id, delay }) => tick === 7 && id === 9708 && delay === 90));
@@ -168,6 +176,7 @@ test("a wrong fourth touch hurts and the glows go out", () => {
   assert.deepEqual(f.sent.damage, [10]);
   assert.equal(f.stage(), 64);
   assert.deepEqual(f.player.attrs.get("the-heart-of-darkness:ruins").touches, []);
+  assert.deepEqual([11161, 11162, 11163, 11164].map((id) => f.sent.varbits.filter((sent) => sent.id === id).at(-1)?.value), [0, 0, 0, 0]);
 });
 
 test("the gate's pick-lock tries at once and fails three ticks on", () => {

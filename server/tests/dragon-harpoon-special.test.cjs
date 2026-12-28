@@ -25,6 +25,7 @@ const HARPOONS = [
   ["Reloaded infernal", Items.INFERNAL_HARPOON_OR__3, 11824, 246],
   ["depleted Trailblazer infernal", Items.INFERNAL_HARPOON_UNCHARGED__2, 11823, 246],
   ["depleted Reloaded infernal", Items.INFERNAL_HARPOON_UNCHARGED__4, 11824, 246],
+  ["Echo", Items.ECHO_HARPOON, 11823, 246],
 ];
 
 function player(weaponId, { base = 80, current = base, energy = 100 } = {}) {
@@ -106,7 +107,7 @@ test("bank copies, regular harpoons and Gauntlet tools do not acquire Fishstabbe
     Items.INFERNAL_HARPOON_2, Items.CRYSTAL_HARPOON_2, Items.CRYSTAL_HARPOON_INACTIVE__2,
     Items.INFERNAL_HARPOON_OR__2, Items.INFERNAL_HARPOON_UNCHARGED__3,
     Items.DRAGON_HARPOON_OR__2, Items.HARPOON, Items.BARB_TAIL_HARPOON,
-    Items.CRYSTAL_HARPOON_3, Items.CORRUPTED_HARPOON]) {
+    Items.CRYSTAL_HARPOON_3, Items.CORRUPTED_HARPOON, Items.ECHO_HARPOON_2]) {
     assert.equal(CombatSpecial.getForWeaponId(id), null, String(id));
   }
 });

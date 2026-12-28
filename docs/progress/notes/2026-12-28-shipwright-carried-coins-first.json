@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-28, fix/shipwright-pays-carried-coins-first: a boat recovery takes the carried coins first and the rest from the bank, with live's line for each (\"Some of the payment has been taken from your bank.\"). Before, the bank paid all of it, or the carried coins did. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/Shipwright.Sailing.js"
+  ]
+}

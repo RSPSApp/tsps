@@ -32,6 +32,15 @@ function autoCooking(player) {
   return player.getAttribute(AUTO_COOK_ATTRIBUTE) !== false;
 }
 
+/** Inventory Options submenu: Toggle (Change-Style belongs to ItemStyles). */
+function options(event) {
+  if (String(event.subOption ?? "").toLowerCase() === "toggle") {
+    toggle(event);
+    return true;
+  }
+  return false;
+}
+
 /** "Toggle", on charged and uncharged harpoons alike. */
 function toggle({ player }) {
   const on = !autoCooking(player);
@@ -159,8 +168,8 @@ function attach(pluginApi) {
 
   api.persistAttribute(AUTO_COOK_ATTRIBUTE, true);
   api.onItemAction("Infernal harpoon", { Check: checkCharges, Toggle: toggle });
-  api.onItemAction("Infernal harpoon (or)", { Check: checkCharges, Toggle: toggle });
-  api.onItemAction("Infernal harpoon (uncharged)", { Toggle: toggle });
+  api.onItemAction("Infernal harpoon (or)", { Check: checkCharges, Toggle: toggle, Options: options });
+  api.onItemAction("Infernal harpoon (uncharged)", { Toggle: toggle, Options: options });
   api.onItemOnItem("Smouldering stone", "Dragon harpoon", makeHarpoon, { noted: false });
   InfernalTools.registerRecharge(api, {
     name: "infernal harpoon", unchargedByCharged, sourceIds: [I.SMOULDERING_STONE, I.DRAGON_HARPOON],

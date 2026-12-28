@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Monkey Madness I",
+  "note": "2026-12-27, branch fix/route-data-found-by-bots: the travel planner takes a player who wears a greegree through Ape Atoll's Bamboo Gate, both ways, as the gate itself already did. Before, only a player who had finished Monkey Madness II got a way through. The player SDK's equipItem holds a greegree (its option is Hold, not Wield). Verified by server/tests/player-sdk-walk-bamboo-gate.test.cjs.",
+  "implementedIn": [
+    "server/scripts/shortest-path-corrections.json",
+    "server/plugins/agent/data/transports.json",
+    "server/plugins/player-sdk/client/actions/Items.PlayerSdk.js",
+    "server/tests/player-sdk-walk-bamboo-gate.test.cjs"
+  ]
+}

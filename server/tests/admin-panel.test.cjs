@@ -35,7 +35,7 @@ function fixture(t, rights = Rights.ADMINISTRATOR, extraTeleports = []) {
   Json.register({ getSkillManager: () => core.SkillManager, setPlayerPersistence: value => { persistence = value; }, log() {} });
   core.GameConstants.PLAYER_PERSISTENCE = persistence;
   const players = [], buttons = new Map(), mutations = [], events = new Map();
-  core.World.players = { stream: () => players, search: predicate => players.find(predicate), forEach: callback => players.forEach(callback), [Symbol.iterator]: function* () { yield* players; } };
+  core.World.players = { get: index => players.find(player => player.getIndex() === index) ?? null, stream: () => players, search: predicate => players.find(predicate), forEach: callback => players.forEach(callback), [Symbol.iterator]: function* () { yield* players; } };
   const quests = [{ key: "test-quest", name: "Fixture quest", stage: 0, complete: false }];
   const realApi = PluginManager.createApi("AdminPanel");
   PluginManager.commandHandlersByBase.delete("admin");

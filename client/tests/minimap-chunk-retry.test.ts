@@ -12,6 +12,11 @@ import { LocEntity } from "../rs/scene/entity/LocEntity";
 import { LocModelType } from "../rs/config/loctype/LocModelType";
 import { calculateEntityTag, EntityType } from "../rs/scene/entity/EntityTag";
 
+const minimapImageRenderer = {
+    renderTerrain: () => new Uint32Array(8192),
+    collectPlacements: () => ({ walls: new Uint8Array(), sprites: new Int16Array() }),
+};
+
 function sparseCache() {
     const present = new Set<number>();
     const pending = new Set<number>();
@@ -86,6 +91,7 @@ test("sparse map loads wait for missing scene models before baking geometry and 
     const state: any = {
         ...cache.state,
         cache: { info: { name: "test", game: "oldschool" } },
+        minimapImageRenderer,
         cacheSystem: { getIndex: () => ({ archiveExists: () => false }) },
         textureLoader: { getTextureIds: () => [], isSd: () => true },
         sceneBuilder: {
@@ -106,7 +112,7 @@ test("sparse map loads wait for missing scene models before baking geometry and 
     }), undefined, outcome);
     assert.equal(attempts, 3, "the cold cache still discovers both dependency waves");
     assert.equal(terrainBakes, 1, "incomplete scene passes must skip discarded geometry and minimap work");
-    assert.equal(result.data?.minimapBlobs.length, 4, "the completed build still includes every minimap plane");
+    assert.equal(result.data?.minimapTerrain?.filter(Boolean).length, 4, "the completed build still includes every minimap plane");
     assert.equal(outcome.complete, true, "only a complete scene can leave the worker");
 });
 
@@ -126,6 +132,7 @@ test("animation dependency retries do not repeatedly pack terrain", async (t) =>
     const state: any = {
         ...cache.state,
         cache: { info: { name: "test", game: "oldschool" } },
+        minimapImageRenderer,
         cacheSystem: { getIndex: () => ({ archiveExists: () => false }) },
         textureLoader: {
             getTextureIds: () => [1], isSd: () => true,
@@ -164,7 +171,7 @@ test("animation dependency retries do not repeatedly pack terrain", async (t) =>
     let result = await load();
     assert.equal(attempts, 2);
     assert.equal(terrainBakes, 1, "a missing animation frame must yield before packing unchanged terrain");
-    assert.equal(result.data?.minimapBlobs.length, 4);
+    assert.equal(result.data?.minimapTerrain?.filter(Boolean).length, 4);
 
     blocking = false;
     group++;

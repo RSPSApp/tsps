@@ -18,7 +18,8 @@
  * rope tied to the Elid crevice), a completed quest (`quest`: the Prifddinas gates, Dorgesh-Kaan's doors),
  * a started quest (`questStarted`: the Troll Stronghold's roof ladder),
  * a skill level or a Slayer task (`skill`, `slayerTask`: Araxxor's lair), no pet "following" or in the "pack"
- * (`noPet`: the stairs into Harmony's flooded tunnel). The first one the player lacks plays its refusal: a
+ * (`noPet`: the stairs into Harmony's flooded tunnel), or no "cat or dog" following (the steps to the Coral
+ * Nurseries). The first one the player lacks plays its refusal: a
  * game message, a message box, or an NPC's line.
  *
  * A loc whose option asks first (`ask`: "Climb out of the window?") shows the game's question and
@@ -48,6 +49,7 @@ const fs = require("fs");
 const path = require("path");
 const { listWarps, warpForObject, warpMenuActions, warpArrival } = require("./MapWarps");
 const LocRevert = require("../objects/LocRevert");
+const HiddenPets = require("../npcs/pets/Hidden.Pets");
 
 /** human_climbing_loop goes on for 145 ticks by itself; live ends it on the landing (rsprox 3338 ticks 1125, 1232, 1693). */
 const CLIMBING_LOOP = 4435;
@@ -547,6 +549,7 @@ function meets(player, entry, requirement) {
   if (requirement.skill !== undefined) return player.getSkillManager().getCurrentLevel(core.Skill[requirement.skill.toUpperCase()]) >= requirement.atLeast;
   if (requirement.slayerTask !== undefined) return onSlayerTask(player, requirement.slayerTask);
   if (requirement.noPet === "following") return !petFollows(player);
+  if (requirement.noPet === "cat or dog") return !HiddenPets.refuses(pluginApi, player);
   if (requirement.noPet === "pack") return !petInPack(player);
   return true;
 }

@@ -67,6 +67,9 @@ function loadKits() {
     hood: entry.hood ?? null,
     attached: entry.attached ?? null,
     dismantled: entry.dismantled ?? null,
+    confirmRevert: entry.confirmRevert ?? null,
+    confirmTitle: entry.confirmTitle ?? null,
+    revertMessage: entry.revertMessage ?? null,
     materials: (entry.materials ?? []).map((material) => ({
       id: Number(material.id),
       amount: Number(material.amount),
@@ -307,14 +310,38 @@ function previewDeathCost(query) {
   query.cost = plain.cost;
 }
 
-/** Revert from the item's Revert/Dismantle option, returning the kit for entries that specify it. */
+/** Revert from the item's Revert, Dismantle, Dismantle kit or Detach option, returning the kit where specified. */
 function revertItem(event) {
-  if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Detach") {
+  if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Dismantle kit" && event.option !== "Detach") {
     return;
   }
   const plain = plainForm(Number(event.itemId));
   const entry = plain?.entry;
   if (!entry || entry.cleaningCloth || !entry.revertable || !event.item) {
+    return;
+  }
+  // Some recolours confirm first, in an item box and then a Yes/No menu (Wiki: Transcript:Lost bag,
+  // Transcript:Amulet of the Eye: "Are you sure you wish to revert your ...? The dye used will not be returned.").
+  if (entry.confirmRevert && !event.confirmed) {
+    event.handled = true;
+    const { DialogueChainBuilder, ItemStatementDialogue, OptionDialogue } = core;
+    const player = event.player;
+    const item = event.item;
+    const itemId = event.itemId;
+    const manager = player.getDialogueManager();
+    const stillHeld = () => item?.getId() === itemId && item.getAmount() === 1
+      && (player.getInventory().getItems().includes(item)
+        || player.getEquipment()?.getItems?.().includes(item) === true);
+    manager.startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, itemId, entry.confirmRevert),
+      new OptionDialogue(1, {
+        executeOption(option) {
+          manager.reset?.();
+          player.getPacketSender().sendInterfaceRemoval();
+          if (Number(option) === 1 && stillHeld()) revertItem({ ...event, confirmed: true });
+        },
+      }, "Yes.", "No.").setTitle(entry.confirmTitle ?? "Revert this item?"),
+    ));
     return;
   }
   // Wiki (Dragon full helm (g) and the rest): these kits come back when dismantled, so it must fit first.
@@ -334,12 +361,16 @@ function revertItem(event) {
     event.handled = true;
     return;
   }
+  const previousId = event.item.getId();
   event.item.setId(plain.id);
   if (kit) event.player.getInventory().add(kit, false);
   refresh(event.player);
   if (entry.dismantled) box(event.player, entry.dismantled, plain.id, entry.kit);
-  else event.player.sendMessage(kit ? KIT_REMOVED : `You revert the ${entry.name.toLowerCase()}.`);
+  else if (entry.confirmRevert && entry.revertMessage) box(event.player, entry.revertMessage, previousId);
+  else event.player.sendMessage(entry.revertMessage ?? (kit ? KIT_REMOVED : `You revert the ${entry.name.toLowerCase()}.`));
   event.handled = true;
+  // `ornament-kits:reverted` { player, previousId, result, kit }: the item's id before and after removing its kit or dye.
+  pluginApi?.emitCustomEvent?.("ornament-kits:reverted", { player: event.player, previousId, result: plain.id, kit: entry.kit });
 }
 
 module.exports = {

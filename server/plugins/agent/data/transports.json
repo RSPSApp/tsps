@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "8e4879d4bcebda1c47456b563e6f21475b3fdea86ad111475bea83e5555bc33e"
+      "sha256": "6ef9f097c9a1c41c198df916b03bd5c2a3b9401f97bd97f7edb776b29284a714"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -3211,8 +3211,8 @@
       [[3630,9680,0],[3630,9681,0],"Open Door",17912,null,null,null,null,null,1],
       [[3513,9811,0],[3492,9862,0],"Enter Cave",38016,"93 Agility;78 Mining",null,"Darkness of Hallowvale"],
       [[3492,9862,0],[3513,9811,0],"Enter Cave entrance",12771,"93 Agility;78 Mining",null,"Darkness of Hallowvale"],
-      [[3491,9876,0],[3483,9832,0],"Enter Cave entrance",12771,null,null,"In Aid of the Myreque"],
-      [[3483,9832,0],[3491,9876,0],"Enter Cave entrance",12770,null,null,"In Aid of the Myreque"],
+      [[3491,9876,0],[3483,9832,0],"Enter Cave entrance",12771,null,null,null,"1983=1"],
+      [[3483,9832,0],[3491,9876,0],"Enter Cave entrance",12770,null,null,null,"1983=1"],
       [[3626,3293,0],[3626,3291,1],"Climb-up Ladder",17974,null,null,null,null,null,2],
       [[3626,3291,1],[3626,3293,0],"Climb-down Ladder",17975,null,null,null,null,null,2],
       [[3621,3317,0],[3619,3317,1],"Climb-up Ladder",17974,null,null,null,null,null,2],
@@ -7979,7 +7979,11 @@
       [[3670,3748,0],[3670,3745,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
       [[3670,3745,0],[3670,3748,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
       [[3680,3743,0],[3677,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
-      [[3677,3743,0],[3680,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4]
+      [[3677,3743,0],[3680,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[2721,2765,0],[2721,2767,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
+      [[2721,2767,0],[2721,2765,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
+      [[1466,3568,0],[1444,9960,0],"Climb-down Staircase",41922,null,null,null,null,null,2],
+      [[1444,9960,0],[1466,3568,0],"Climb-up Staircase",41923,null,null,null,null,null,2]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

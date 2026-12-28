@@ -455,6 +455,63 @@ test("Power Miner: carried or wielded Echo pickaxes smelt steel at Smithing 1 wi
   }
 });
 
+test("Lumberjack: at the Wintertodt, a fletching Echo axe makes kindling of each root it chops", () => {
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const Shared = require("../plugins/minigames/wintertodt/Shared.Wintertodt");
+  const Round = require("../plugins/minigames/wintertodt/Round.Wintertodt");
+  const Supplies = require("../plugins/minigames/wintertodt/Supplies.Wintertodt");
+  Shared.bind({ core, emitCustomEvent: emit });
+  Round._round.active = true;
+  Math.random = () => 0; // every try succeeds
+  const { BRUMA_ROOT, BRUMA_KINDLING } = Shared.ITEM;
+  const toggle = itemActions.get("Echo axe").Toggle;
+  /** Chops for `ticks`; what it gave, as [roots, kindling, Woodcutting XP, Fletching XP]. */
+  const chop = (player, ticks = 3) => {
+    const now = () => [player.getInventory().getAmount(BRUMA_ROOT), player.getInventory().getAmount(BRUMA_KINDLING), xp(player, Skill.WOODCUTTING), xp(player, Skill.FLETCHING)];
+    const manager = player.getSkillManager();
+    for (const skill of [Skill.WOODCUTTING, Skill.FLETCHING]) { manager.setMaxLevel(skill, 50, false); manager.setCurrentLevel(skill, 50, false); }
+    const before = now();
+    Supplies.chop({ player });
+    for (let i = 0; i < ticks; i++) TaskManager.process();
+    Shared.stopAction(player);
+    return now().map((value, i) => value - before[i]);
+  };
+  try {
+    const who = cases(LUMBERJACK, 5, "ECHO_AXE");
+    for (const player of Object.values(who)) {
+      // A bronze axe too, for the check without the Echo axe below.
+      player.getInventory().adds(I.BRONZE_AXE, 1);
+      const [roots, kindling, woodcutting, fletching] = chop(player);
+      assert.deepEqual([roots, kindling, fletching], [1, 0, 0], `${player.getUsername()}: the default (burn) leaves the root`);
+      assert.ok(woodcutting > 0);
+      player.setAttribute("league:lumberjack-mode", "fletch");
+    }
+    const lines = [];
+    const sender = new Proxy({}, { get: (_, key) => (...args) => { if (key === "sendTypedMessage") lines.push(args[1]); return sender; } });
+    who.relic.getPacketSender = () => sender;
+    const [roots, kindling, woodcutting, fletching] = chop(who.relic);
+    assert.deepEqual([roots, kindling], [0, 1], "kindling in the root's place, with no knife held");
+    assert.ok(woodcutting > 0);
+    assert.equal(fletching, 2 * woodcutting, "0.3x the Woodcutting level and 0.6x the Fletching one, both level 50");
+    assert.deepEqual(lines.slice(-2), ["You get a bruma root.", "You carefully fletch the root into a bundle of kindling."]);
+    for (const player of others(who)) assert.deepEqual(chop(player).slice(0, 2), [1, 0], `${player.getUsername()} gets the root`);
+
+    // The last free slot is filled by the kindling, and the chopping stops there.
+    who.relic.getInventory().adds(I.PLANK, who.relic.getInventory().getFreeSlots() - 1);
+    assert.deepEqual(chop(who.relic, 9).slice(0, 2), [0, 1]);
+    assert.equal(who.relic.messages.at(-1), "Your inventory is too full to hold any more roots.");
+    who.relic.getInventory().deleteNumber(I.PLANK, 20);
+
+    toggle({ player: who.relic });
+    assert.deepEqual(chop(who.relic).slice(0, 2), [1, 0], "off: the root");
+    who.relic.setAttribute("league:lumberjack-mode", "fletch");
+    who.relic.getInventory().deleteNumber(I.ECHO_AXE, 1);
+    assert.deepEqual(chop(who.relic).slice(0, 2), [1, 0], "another axe chops the root");
+  } finally {
+    Round._round.active = false;
+  }
+});
+
 test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked by its toggle; fires that always light", () => {
   const who = cases(LUMBERJACK, 5, "ECHO_AXE");
   // Room (storage:room) for Woodcutting only: a Lumberjack carrying a pickaxe too can't mine into a full inventory.
@@ -845,6 +902,28 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
     const item = CacheDefinitions.getItem(id);
     assert.equal(item.name, name);
     assert.ok(item.inventoryActions.includes("Toggle"), `${name} has the Toggle op`);
+  }
+  // Their special attacks are the Echo tools' they copy (Wiki: the crystal tools'), animation included.
+  const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+  for (const [tool, file, boosted, animation] of [["axe", "DragonAxe", "WOODCUTTING", 2876], ["pickaxe", "DragonPickaxe", "MINING", 8781], ["harpoon", "DragonHarpoon", "FISHING", 11823]]) {
+    require(`../plugins/combat/specials/${file}.SpecialAttack`)({ core, registerCombatSpecial: CombatSpecial.register });
+    for (const id of [TRAILBLAZER[tool], I[`ECHO_${tool.toUpperCase()}`]]) {
+      const special = CombatSpecial.getForWeaponId(id);
+      assert.ok(special, `${id} has a special attack`);
+      const levels = {}, played = [];
+      const wielder = {
+        isPlayer: () => true, isPlayerBot: () => false, getAsPlayer() { return this; },
+        getEquipment: () => ({ get: () => ({ getId: () => id }) }), getCombatSpecial: () => special,
+        getSpecialPercentage: () => 100, decrementSpecialPercentage() {}, isRecoveringSpecialAttack: () => true,
+        getWeapon: () => ({ getSpecialBar: () => -1, getSpecialMeter: () => -1 }), isSpecialActivated: () => false,
+        getPacketSender: () => new Proxy({}, { get: () => () => {} }), getLocation: () => new core.Location(3200, 3200, 0),
+        getSkillManager: () => ({ getMaxLevel: () => 70, getCurrentLevel: () => 70, setCurrentLevels: (skill, level) => { levels[skill.getName().toUpperCase()] = level; } }),
+        forceChat() {}, performGraphic() {}, performGraphicInSlot() {}, performAnimation: (played_) => played.push(played_?.getId()),
+      };
+      special.getCombatMethod().start(wielder);
+      assert.deepEqual(levels, { [boosted]: 73 });
+      assert.deepEqual(played, [animation]);
+    }
   }
   const axes = {};
   require("../plugins/skills/Woodcutting.plugin").register(new Proxy({ core, onCustomEvent: (name, handler) => (axes[name] = handler) }, { get: (target, key) => (key in target ? target[key] : () => ({ submit() {} })) }));

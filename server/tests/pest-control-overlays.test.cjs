@@ -350,6 +350,23 @@ test("rewarded win mesbox displays the clamped 4,000-point cap rather than an un
   );
 });
 
+test("the last portal's fall plays jingle 145 that tick and again a tick later with the move", () => {
+  const boat = plugin._test.BOATS.find((entry) => entry.key === "intermediate");
+  const { player, sent } = makePlayer(99);
+  player.setLocation(boat.waitingLocation.clone());
+  const match = new plugin._test.PestControlMatch(boat, [player], () => {});
+  sent.length = 0;
+  for (const portal of match.portals.values()) portal.dead = true;
+  const jingles = () => sent.filter(([name]) => name === "sendJingle").map(([, id]) => id);
+  tick(match);
+  assert.deepEqual([jingles(), match.ended], [[145], false]);
+  match.knight.setHitpoints(0); // too late to turn the win round
+  tick(match);
+  assert.deepEqual([jingles(), match.ended], [[145, 145], true]);
+  assert.ok(match.knightLowest > 0, "and does not count against the Knight's lowest hitpoints");
+  assert.match(player.getDialogueManager().getCurrent().getText(), /^Congratulations!/);
+});
+
 test("inactivity win plays jingle 145 and opens the lack-of-zeal mesbox", () => {
   const boat = plugin._test.BOATS.find((entry) => entry.key === "intermediate");
   const { player, sent } = makePlayer(99);
@@ -372,9 +389,12 @@ test("defeat plays jingle 144 and opens Squire (2949/611) loss dialogue", () => 
   const match = new plugin._test.PestControlMatch(boat, [player], () => {});
   sent.length = 0;
   match.knight.setHitpoints(0);
+  const jingles = () => sent.filter(([name]) => name === "sendJingle").map(([, id]) => id);
+  tick(match);
+  assert.deepEqual([jingles(), match.ended], [[144], false], "the jingle a tick before the jetty (rsprox 237/4040 t491)");
   tick(match);
 
-  assert.ok(sent.some(([name, id]) => name === "sendJingle" && id === 144), "loss jingle 144");
+  assert.deepEqual([jingles(), match.ended], [[144, 144], true], "and again on it (t492)");
   const dialogue = player.getDialogueManager().getCurrent();
   assert.equal(dialogue?.constructor?.name, "NpcDialogue");
   assert.equal(dialogue.getNpcId(), NpcIdentifiers.SQUIRE_12);

@@ -256,6 +256,16 @@ for (const [when, stage, attributes] of [["before the cairn", 60, {}], ["after t
   });
 }
 
+test("a player whose grave holds the corpse takes no second one", async (t) => {
+  const f = visitor(t, { stage: 50, attributes: { "mountain-daughter:kendal-dead": true } });
+  f.player.moveTo(new h.core.Location(...CORPSE_TILE, 0)); h.tick(f);
+  for (let i = 0; i < 8 && !corpseThere(f); i++) turn(f);
+  f.player.setAttribute("gravestones:grave", { x: 2784, y: 10070, z: 0, duration: 1500, items: [{ id: CORPSE, amount: 1, fee: 0 }] });
+  await take(f); for (let i = 0; i < 5; i++) turn(f);
+  assert.equal(f.player.getInventory().getAmount(CORPSE), 0);
+  assert.ok(corpseThere(f));
+});
+
 test("the corpse lies there again after it is taken, and a lost one can be fetched again", async (t) => {
   const f = visitor(t, { stage: 50, attributes: { "mountain-daughter:kendal-dead": true } });
   f.player.moveTo(new h.core.Location(...LUMBRIDGE)); h.tick(f);

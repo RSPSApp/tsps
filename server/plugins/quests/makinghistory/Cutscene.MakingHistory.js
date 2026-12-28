@@ -9,12 +9,12 @@
  * - 0: an empty message box the player cannot continue takes the chat until 57 (the talk's own box) and the screen fades
  *   out (fade_overlay 174, script 948 [0, 255, 0, 0, 50]).
  * - 2: the cutscene starts: cutscene_status, the hidden ops, minimap_state 2, fov_clamp, draw_distance_max_override and the
- *   area-sound overrides; the side tabs close; the song goes silent and the "outpost cutscene" jingle (141) plays; the camera
- *   jumps north of the outpost.
+ *   area-sound overrides; the side tabs close; the "outpost cutscene" jingle (141) cuts into the song, which comes back as it
+ *   ends (rsprox 242/900278 ticks 32-93); the camera jumps north of the outpost.
  * - 4, 14, 24, 34, 48: a caption in the fade overlay; 12, 22, 32, 42, 54: the caption clears. The first caption fades the
  *   screen in ([0, 0, 0, 255, 30]), the others show at once. The camera pans at 4, 14, 24, 34 and 44.
  * - 54: the screen fades out again; 57: the cutscene ends, the camera resets, the tabs come back, the screen fades in and
- *   Jorral asks "If all goes well...". The song stays silent until the player goes where another plays.
+ *   Jorral asks "If all goes well...".
  *
  * The captions are the transcript's Narration lines, so the words stay the transcript's.
  */
@@ -122,7 +122,6 @@ module.exports = function createMakingHistoryScenes(api) {
     setCutsceneInterface(player, true);
     player.setUntargetable(true);
     sendSceneVars(player, true);
-    player.getSession().silenceMusic();
     player.getPacketSender().sendJingle(OUTPOST_JINGLE, 0);
   }
 

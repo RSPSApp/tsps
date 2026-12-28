@@ -154,9 +154,8 @@ from these six refusals; no public recording states the number.
 
 One click looks different: at 117ff6dd t16046 the player also ran two tiles (3227,9529 to 3227,9527) for a
 creature 6 tiles away, which then came. On this server's collision map 3227,9529 has no line of sight to that
-creature and 3227,9527 has, and every other click above ends with one, so live probably walks until within 10
-tiles and in sight. Here sight is not asked for: the creature comes at once. Asking for it needs a change to
-the shared item-on-NPC approach.
+creature and 3227,9527 has, and every other recorded click is answered with one, so the lantern's approach here is
+until within 10 tiles and in sight. Ours: Attract still asks for no sight, as no recording shows it from a tile without one.
 
 Attract does not follow the lantern's distances. Two recordings show it taken where the lantern would be refused
 (the second as read by the maintainers' reviewer on #9433):

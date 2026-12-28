@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-28, branch fix/spirits-elid-rope-line: using a rope on the root above the waterfall no longer sends \"You tie the rope to the root and climb down into the cave.\". None of the recorded main-game descents has a line (rsprox 3019, revision 231, ticks 21, 55 and 573; 921893, 923126, 923469 and 923860, revision 243, ticks 8069, 3071, 3491 and 984; each tick is the lasso's), nor do the two Leagues ones (1788, 1858), and the Wiki's transcript has none. The descent itself is unchanged. Verified by server/tests/spirits-elid-root-lasso-step.test.cjs, spirits-elid-rope-descent.test.cjs and spirits-elid-capture.test.cjs. Not tested in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SpiritsOfTheElid.Quest.js",
+    "server/tests/spirits-elid-root-lasso-step.test.cjs",
+    "server/tests/spirits-elid-rope-descent.test.cjs",
+    "server/tests/spirits-elid-capture.test.cjs"
+  ]
+}

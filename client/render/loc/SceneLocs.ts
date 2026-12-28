@@ -18,6 +18,7 @@ import { getBridgeAdjustedPlane, getBridgeLinkedBelow, isVisibleFromBelow } from
 import { clampPlane } from "../../game/utils/PlaneUtil";
 import { InteractType } from "../../render/InteractType";
 import { ContourGroundType, SceneModel } from "../buffer/SceneBuffer";
+import { canFitFloorDecoration, fitFloorDecoration } from "./FloorDecorationFit";
 import { SceneLocEntity } from "./SceneLocEntity";
 
 export type SceneLocs = {
@@ -374,11 +375,14 @@ export function getSceneLocs(
 
             if (sourceTile.floorDecoration && !floorlessUpperPlane) {
                 if (sourceTile.floorDecoration.entity instanceof Model) {
+                    const { entity, tag, x, y, height } = sourceTile.floorDecoration;
+                    const faceProfile = faceProfileAt?.(getIdFromTag(tag), tileX, tileY, renderLevel);
                     locs.push(
                         createSceneModel(
                             locTypeLoader,
                             scene,
-                            sourceTile.floorDecoration.entity,
+                            canFitFloorDecoration(faceProfile)
+                                ? fitFloorDecoration(entity, x, y, height, sourceTile.tileModel) : entity,
                             sourceTile.floorDecoration,
                             sceneOffset,
                             sceneOffset,
@@ -392,8 +396,8 @@ export function getSceneLocs(
                         ),
                     );
                 } else if (sourceTile.floorDecoration.entity instanceof LocEntity) {
-                    locEntities.push(
-                        createSceneLocEntity(
+                    locEntities.push({
+                        ...createSceneLocEntity(
                             locTypeLoader,
                             sourceTile.floorDecoration.entity,
                             sourceTile.floorDecoration,
@@ -404,7 +408,8 @@ export function getSceneLocs(
                             planeCullLevel,
                             roofTile,
                         ),
-                    );
+                        decoratedFloor: sourceTile.tileModel,
+                    });
                 }
             }
 

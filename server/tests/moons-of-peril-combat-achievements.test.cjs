@@ -22,6 +22,7 @@ const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
 const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
+const { THRALL_DAMAGE_ATTRIBUTE } = require("../plugins/achievements/combatachievements/tasks/Thralls.CombatAchievements");
 
 const RUN = Math.random().toString(36).slice(2, 6);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "moons-tasks-"));
@@ -758,6 +759,22 @@ test("a thrall's hits come off the player's own Moon", (t) => {
   assert.ok(applied.length >= 2, "the thrall hit");
   assert.deepEqual(applied.slice(0, 2), [3, 3]);
   assert.equal(lost.length, swings + applied.length, "the player's hits and the thrall's, once each");
+  const counted = () => Number(player.getAttribute(THRALL_DAMAGE_ATTRIBUTE)) || 0;
+  assert.equal(counted(), applied.reduce((sum, damage) => sum + damage, 0), "and only the thrall's count for Sit Back and Relax");
+
+  // What a hit takes off, not what it rolled; nothing while the Moon is away.
+  const { HitDamage, HitMask } = core;
+  const land = () => {
+    const before = counted();
+    fight.arena.npc.decrementHealth(new HitDamage(3, HitMask.RED).setOrigin("thrall").setSource(player));
+    return counted() - before;
+  };
+  const away = t.mock.method(fight, "canHit", () => false);
+  assert.equal(land(), 0, "away for a special");
+  away.mock.restore();
+  phase("eclipse", 1);
+  fight.setHp(2);
+  assert.equal(land(), 2, "the last two hitpoints");
 });
 
 test("an attack comes off the player's own Moon once", (t) => {

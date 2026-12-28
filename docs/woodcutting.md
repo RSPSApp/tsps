@@ -23,6 +23,12 @@ Trees, axes and logs are `server/plugins/skills/Woodcutting.plugin.js`; units wi
   running a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used partway through the
   axe's interval doesn't push the roll back and one already running is not extended. Tests: `server/tests/woodcutting-emote-interruption.test.cjs`.
 
+## Logs handed over on Miscellania and Etceteria
+- Maples on Miscellania go to Lumberjack Leif: "You get some maple logs and give them to Lumberjack Leif.", no log and no
+  log count, experience as usual (rsprox 227/910508 ticks 2764-7704). He says "Thanks!" when the log raises approval.
+- Etceteria's evergreens, teaks and mahoganies go to Carpenter Kjallak and only give experience (Wiki, Etceteria). His line and
+  thanks are ours, as Leif's. Managing Miscellania answers `woodcutting:hand-over`.
+
 ## Free worlds
 
 - A free world's trees are the normal tree, oak, willow, maple and yew (Wiki, Free-to-play). A tree whose log is a members' item is

@@ -8,11 +8,12 @@ styles, Pummel and Block (`server/plugins/combat/effects/DinhsBulwark.EquipmentE
 Recordings on rsprox.com show it only on players other than the recorder:
 
 - Shield Bash with the blazing bulwark, rev 242 `fbb46ae7e08f43bb961dd32412ced7c7`@18933-18941 and rev 243
-  `dec593cce7c445248aec5f70bf1ab1c1`@13001-13006. In the first the target is hit twice and the other monsters once.
+  `dec593cce7c445248aec5f70bf1ab1c1`@13001-13006 and `56b2b2383fd84be58f2860a742cec4ed`@440-450. In the first the target
+  is hit twice and the other monsters once.
 - The block animation (7512) with the ordinary one, rev 243 `f5f9ecb4169047f8bc110a75b5c43b8b`@10398 and
   `2d967d4a32ed44feb944073c34da8d0f`@20878-20891.
-- The blazing bulwark's graphic 2623 as another player puts it on, in 21 recordings, rev 241 to 243 (rev 243
-  `e2a2f8178fa24bb1b39979a5b3999e7e`@681; the two with Shield Bash are among them).
+- The blazing bulwark's graphic 2623 as another player puts it on, in 24 recordings, rev 241 to 243 (rev 243
+  `e2a2f8178fa24bb1b39979a5b3999e7e`@681; the three with Shield Bash are among them).
 
 None shows what Pummel or Block do. Nor do they show who is on which style.
 
@@ -102,6 +103,11 @@ mark of its own, `HitDamage.markMonsterHit()`, which only Block reads.
   Strength, then Ranged, then Magic. Monsters are drained as well as players (the Wiki mentions only monsters; players kept the old drain).
 - It counts as a melee attack against every affected target.
 
+- It shows animation 7511 and plays sound 3454 at the wearer's tile, which others hear up to five tiles away, as in the
+  three recordings above.
+- With the blazing bulwark, graphic 2623 plays with it in spotanim slot 1. The same graphic plays in slot 0 as that bulwark
+  is put on.
+
 ## How it is built
 
 - The area is the generic `surrounding` special-attack targeting (`SpecialAttackTargeting.ts`)
@@ -116,6 +122,5 @@ mark of its own, `HitDamage.markMonsterHit()`, which only Block reads.
 
 - How the Wiki compares offensive stats for the "highest" choice is not stated. The existing
   rule is kept: Attack plus Strength against Ranged against Magic.
-- The shield's animation when its wearer fails to block (Wiki, trivia).
-- The blazing bulwark's graphic 2623, as it is put on and with Shield Bash, and sound 3454 with the special (both
-  recordings of it above).
+- The shield's animation when its wearer fails to block (Wiki, trivia). The recordings show 7512 with a hit of 0 and none
+  shows another animation, so which one the Wiki means isn't known.

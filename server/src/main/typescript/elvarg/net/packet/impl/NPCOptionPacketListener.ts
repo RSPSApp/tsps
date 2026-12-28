@@ -8,6 +8,7 @@ import { NpcInteractionManager } from "../../../game/entity/impl/npc/NpcInteract
 import { NPC } from "../../../game/entity/impl/npc/NPC";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { Combat } from "../../../game/content/combat/Combat";
+import { CanAttackResponse, CombatFactory } from "../../../game/content/combat/CombatFactory";
 import { NpcDefinition } from "../../../game/definition/NpcDefinition";
 import { BoatManager } from "../../../game/content/sailing/BoatManager";
 import { RegionManager } from "../../../game/collision/RegionManager";
@@ -118,11 +119,13 @@ export class NPCOptionPacketListener {
     if (!option) return;
     const inReach = BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES);
     if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
-      // No fight across ships here; content only answers the click (sailing: "That enemy cannot
-      // be fired on by boats.", rsprox The Red Reef tick 640, 15 tiles off).
-      if (inReach && definition?.isAttackable() && npc.getHitpoints?.() > 0) {
-        PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false });
-      }
+      // Content answers the click first (sailing: "That enemy cannot be fired on by boats.", rsprox The Red Reef
+      // tick 640, 15 tiles off). A fight across ships starts only where it allows one (canAttackByPolicy).
+      if (!definition?.isAttackable() || npc.getHitpoints?.() <= 0) return;
+      if (inReach && PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false })) return;
+      if (CombatFactory.canAttackByPolicy(player, npc) !== CanAttackResponse.CAN_ATTACK) return;
+      player.getCombat().setCastSpell?.(null);
+      player.getCombat().attack(npc);
       return;
     }
     if (!inReach) {

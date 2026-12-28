@@ -1119,6 +1119,8 @@ module.exports = {
     api.onNpcInteraction("Bobawu", { "Lap-count": bobawuLapCount });
     api.onNpcDialogueCondition(bobawuCondition);
     api.onCustomEvent("npc-dialogue:line", bobawuLine);
+    // "agility:lap-count" { player, course } -> laps: the monkey backpacks' (items/MonkeyBackpacks.plugin.js).
+    api.onCustomEvent("agility:lap-count", (request) => { request.laps = getLaps(request.player)[request.course] | 0; });
     api.onCustomEvent("npc-dialogue:action", openLapCounterFromDialogue);
     api.onObjectRoute(routeToObstacle);
     api.onObjectFirstClick([...OBSTACLES_BY_OBJECT.keys()], operateObstacle);

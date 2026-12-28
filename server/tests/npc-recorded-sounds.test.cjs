@@ -64,6 +64,10 @@ function fight(npcId) {
     return {
       hit: during(() => CombatFactory.executeHit(new PendingHit(player, npc, CombatFactory.MELEE_COMBAT, 0))),
       attack: during(() => {
+        // An abyssal demon hit may have teleported itself or the player out of reach.
+        player.setLocation(new core.Location(...HOME));
+        npc.setLocation(new core.Location(HOME[0] + 1, HOME[1], 0));
+        player.needsPlacement = npc.needsPlacement = false;
         npc.getCombat().setTarget(player);
         npc.getCombat().performNewAttack(true);
       }),
@@ -99,8 +103,8 @@ test('every seagull that fights is heard hitting, being hit and dying (#4745)', 
   }
 });
 
-test('abyssal demons are heard dying, the Catacombs one also attacking, the greater one attacking once', () => {
-  for (const id of [415, 7241, 7410]) {
+test('abyssal demons are heard dying, the Wilderness Slayer Cave\'s too, the Catacombs one also attacking, the greater one attacking once', () => {
+  for (const id of [415, 7241, 7410, 11239]) {
     assert.deepEqual(fight(id), { hit: [[278, 0]], attack: [[276, 0]], death: [[277, 0]] }, `abyssal demon ${id}`);
   }
 });

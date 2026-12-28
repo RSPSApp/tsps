@@ -165,6 +165,14 @@ function character(name, { areas = [VARLAMORE], slayer = 99, profile = "league" 
   return player;
 }
 
+/** Puts the character at a combat level, whatever its skills say. */
+function atCombat(player, level) {
+  player.getSkillManager().getCombatLevel = () => level;
+  return player;
+}
+/** A combat level the row is given at: its maximum, or the highest there is. */
+const givenAt = (row) => row.fixture.max ?? 126;
+
 const varp = (player, name) => {
   const id = core.CacheDefinitions.getVarpId(name);
   return player.getPacketSender().getVarp(id);
@@ -257,7 +265,7 @@ const allAreasChar = () => (allAreasCharCached ??= character("all-areas", { area
 const nonAreaCache = new Map();
 const nonArea = (row) => {
   if (!nonAreaCache.has(row)) {
-    nonAreaCache.set(row, Tasks.eligible(allAreasChar(), Data.get().masters.get(row.masterId), row.entry, new Set()));
+    nonAreaCache.set(row, Tasks.eligible(atCombat(allAreasChar(), givenAt(row)), Data.get().masters.get(row.masterId), row.entry, new Set()));
   }
   return nonAreaCache.get(row);
 };
@@ -325,8 +333,8 @@ test("a task is offered exactly when a counting tile is reachable and unsealed",
       const openTiles = countingTiles.filter((t2) => !sealed(t2));
       const named = [...new Set(openTiles.map((t2) => t2.areaId).filter((a) => a !== null))];
       const open = openTiles.some((t2) => t2.areaId === null);
-      const holder = character(`holder-${checked}`, { areas: named.length ? named : [VARLAMORE] });
-      const stranger = character(`stranger-${checked}`, { areas: ALL_AREAS.filter((a) => !named.includes(a)) });
+      const holder = atCombat(character(`holder-${checked}`, { areas: named.length ? named : [VARLAMORE] }), givenAt(row));
+      const stranger = atCombat(character(`stranger-${checked}`, { areas: ALL_AREAS.filter((a) => !named.includes(a)) }), givenAt(row));
       // nonArea(row): the task must first pass the gates the area gate does not control
       // (levels, stats, quests, task-unlock rows).
       const expectedHolder = nonArea(row) && (row.placed.length === 0 || openTiles.length > 0);
@@ -351,7 +359,7 @@ test("a fresh Demonic Pacts character is offered exactly the tasks reachable fro
     const master = Data.get().masters.get(row.masterId);
     await t.test(`${row.fixture.master}: ${row.entry.task.displayName}`, () => {
       const name = row.entry.task.displayName;
-      const offered = Tasks.eligible(fresh, master, row.entry, new Set());
+      const offered = Tasks.eligible(atCombat(fresh, givenAt(row)), master, row.entry, new Set());
       // No counting tile: left to the master. Otherwise reachable iff a counting tile sits in
       // Varlamore or on a square the league opens to everyone - and is not sealed (the fresh
       // character has done no quests); for Krystilia only her Wilderness placements count.
@@ -367,6 +375,56 @@ test("a fresh Demonic Pacts character is offered exactly the tasks reachable fro
       assert.equal(offered, expected, `fresh character offered "${name}": expected ${expected}`);
     });
   }
+});
+
+test("each task is given between the league's combat levels, the maximum with combat checks off too", () => {
+  const player = character("thresholds", { areas: ALL_AREAS });
+  const checksOff = core.CacheDefinitions.getVarbitId("combat_level_reqs_disabled");
+  const offered = (row, combat, off = false) => {
+    player.getPacketSender().sendVarbit(checksOff, off ? 1 : 0);
+    return Tasks.eligible(atCombat(player, combat), Data.get().masters.get(row.masterId), row.entry, new Set());
+  };
+  const wrong = [];
+  let maxima = 0;
+  let minima = 0;
+  for (const row of rows) {
+    if (row.isBoss || !nonArea(row)) continue;
+    const { master, monster, min, max } = row.fixture;
+    const expect = (combat, off, expected) => {
+      if (offered(row, combat, off) !== expected) wrong.push(`${master} ${monster} at ${combat}${off ? ", checks off" : ""}: not ${expected}`);
+    };
+    if (max !== null) {
+      maxima += 1;
+      expect(max, false, true);
+      expect(max + 1, false, false);
+      expect(max + 1, true, false);
+    } else expect(126, false, true);
+    if (min !== null) {
+      minima += 1;
+      expect(min, false, true);
+      // Krystilia never checks a combat level.
+      expect(min - 1, false, row.masterId === KRYSTILIA);
+      expect(min - 1, true, true);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(maxima > 40 && minima > 100, `rows covered: ${maxima} maxima, ${minima} minima`);
+});
+
+test("the main game and other leagues keep their own combat levels", () => {
+  const row = (name) => rows.find((r) => r.fixture.master === "Turael" && norm(r.entry.task.displayName) === name);
+  const drakes = rows.find((r) => r.fixture.master === "Duradel" && norm(r.entry.task.displayName) === "drakes");
+  const main = character("main-levels", { profile: "main" });
+  assert.ok(Tasks.eligible(atCombat(main, 126), Data.get().masters.get(row("birds").masterId), row("birds").entry, new Set()));
+  assert.ok(Tasks.eligible(atCombat(main, 74), Data.get().masters.get(drakes.masterId), drakes.entry, new Set()));
+  const asked = (type) => {
+    const player = character(`league-${type}`);
+    player.setAttribute("league:type", type);
+    const request = { player, task: row("birds").entry.task, min: 0, max: Infinity };
+    for (const handler of custom["slayer:task-combat"] ?? []) handler(request);
+    return request.max;
+  };
+  assert.deepEqual([4, 5, 6].map(asked), [Infinity, Infinity, 25]);
 });
 
 /** The Blue Dragons row (a counting task, not a boss). */

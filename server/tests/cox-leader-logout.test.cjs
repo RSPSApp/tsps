@@ -388,7 +388,7 @@ test("a leader who logs out on the mountain, with others already inside, is wait
   assertGone(raid, party);
 });
 
-// The raid is being built for 3 ticks, and whoever clicked first is a raider a tick before they stand on its map.
+// Whoever clicked first is in 2 ticks after their click is handled, and those behind them are raiders a tick before they stand on its map.
 for (const [who, leaderFirst, ticks] of [["the leader", true, [1, 2, 3]], ["a General", false, [2, 3, 4]]]) {
   test(`the raid is being built for ${who} as the leader logs out: the General inside plays on, on a map that lasts`, async (t) => {
     for (const after of ticks) {
@@ -448,7 +448,7 @@ test("whoever the raid is being built for, and a leader who logs out meanwhile, 
   await enter(second, third);
   await cox.logout(leader);
   await enter(fourth, fifth);
-  assert.deepEqual([names(party.raid), refused(fourth, fifth)], [nameOf(third, fourth), nameOf(fifth)], "the second is on the way");
+  assert.deepEqual([names(party.raid), refused(fourth, fifth)], [nameOf(second, third, fourth), nameOf(fifth)], "the last place is the leader's");
   cox.ticks(6);
   const back = cox.comeBack(leader);
   await clickEntrance(back);
@@ -493,9 +493,7 @@ test("the raid begins with everyone in: Begin waits for whoever it is being buil
   t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
   await enter(second, leader, third);
   const { raid } = party;
-  await cox.press(leader, cox.Shared.INTERFACE.PARTY_TAB, 14);
-  await firstOption(leader);
-  assert.deepEqual([raid.stage, told(leader, ON_THE_WAY)], [cox.RaidState.STAGE.WAITING, true]);
+  assert.deepEqual([raid.arriving === second.player, inside(raid, second)], [true, false], "Begin asks for this, and refuses");
   cox.until(() => [leader, second, third].every((client) => inside(raid, client)));
   await beginRaid(leader);
   assert.deepEqual([raid.stage, raid.original.size, raid.scale], [cox.RaidState.STAGE.STARTED, 3, 3]);
@@ -528,7 +526,7 @@ test("a raid that has begun lets nobody in: not by the entrance, nor by a Reload
   cox.place(reloader, cox.beside(raid, steps));
   await cox.clickObject(reloader, steps, "Reload");
   cox.until(() => reloader.player.getPacketSender().isChatboxInterface(OPTIONS));
-  // They are in the new raid 3 ticks later. By then the others have entered it, the lead has passed on and it has begun.
+  // They are to be in the new raid 2 ticks later. By then the others have entered it, the lead has passed on and it has begun.
   await reloader.connection.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: 1 }]);
   cox.ticks(1);
   assert.equal(raid.destroyed, true, "reloaded");
@@ -539,7 +537,7 @@ test("a raid that has begun lets nobody in: not by the entrance, nor by a Reload
   cox.Shared.api().emitCustomEvent("friends-chat:join", { player: reloader.player, owner: party.channelKey });
   party.raid.start();
   cox.ticks(6);
-  assert.deepEqual([names(party.raid), told(reloader, STARTED)], [nameOf(second), true]);
+  assert.deepEqual([names(party.raid), cox.Shared.onMount(reloader.player)], [nameOf(second), true]);
   cox.Shared.api().emitCustomEvent("friends-chat:join", { player: third.player, owner: party.channelKey });
   await clickEntrance(third);
   cox.ticks(6);

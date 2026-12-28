@@ -47,6 +47,7 @@ test("the failed potion supplies the vial for Safalaan's blood", async (t) => {
   await h.converse(f, () => h.talk(f, safalaan), ["Yes."]);
   assert.equal(inventory.getAmount(EMPTY), 0);
   assert.equal(inventory.getAmount(BLOOD), 1);
+  assert.equal(inventory.get(3).getId(), BLOOD, "filled where it is, not in the first free slot (t4460)");
 });
 
 test("the blood potion unlocks the door and returns its vial in place", async (t) => {
@@ -55,6 +56,7 @@ test("the blood potion unlocks the door and returns its vial in place", async (t
   assert.equal(f.player.getPacketSender().getVarbit(6396), 85);
   assert.equal(f.player.getInventory().get(3).getId(), EMPTY);
   assert.equal(h.shown(f).text, "You pour the potion into the slot and hear a click as the door unlocks.");
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /the door<br>unlocks/);
 });
 
 test("pouring a second potion with a full inventory leaves the earlier copy alone", async (t) => {

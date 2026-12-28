@@ -1,5 +1,5 @@
 // Fallen From Grace's items on the ground (Keenan's hat, the journal, the warning note): each player on the quest has their own,
-// also after others have been there. Real players, packets, plugins, cache and map.
+// also after others have been there; and the notebook the rocks give back. Real players, packets, plugins, cache and map.
 // From server/: node --test tests/fallen-from-grace-floor-items.test.cjs
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
@@ -9,7 +9,7 @@ const JOURNAL = [2569, 8660, 0], NOTE = [2575, 8657, 0], CAVERN = [2573, 8640, 0
 let core, I;
 before(async () => {
   h.key = "fallen_from_grace";
-  await h.setup([[2556, 2198], [2572, 8658]], { definitions: true });
+  await h.setup([[2556, 2198], [2572, 8658], [2601, 2249]], { definitions: true });
   core = h.core; I = core.ItemIdentifiers;
 });
 after(() => h.teardown());
@@ -88,4 +88,27 @@ test("the journal can be read, and both lie there for a player who logs in there
   const stairs = [...core.MapObjects.mapObjects.values()].flat().find((object) => object.getId() === core.ObjectIdentifiers.STAIRCASE_272).getLocation();
   await h.clickObject(down, core.ObjectIdentifiers.STAIRCASE_272, [stairs.getX(), stairs.getY()]);
   assert.deepEqual([both(down), down.player.getLocation().getY()], [[1, 1], BASEMENT[1]], "came down the stairs");
+});
+
+test("the rocks by the monolith give a lost notebook back, during the quest and after it", async (t) => {
+  const ROCKS = { id: 62371, x: 2601, y: 2249 };
+  const amount = (f) => f.player.getInventory().getAmount(I.SCRAWLED_NOTEBOOK);
+  const search = async (f) => {
+    await h.dispatch(f, { type: "object_option", ...ROCKS, clickType: 1 });
+    h.ticks(f, 4);
+  };
+  for (const done of [false, true]) {
+    const f = h.actor(t, { stage: done ? h.quest().completionValue : NOTEBOOK, at: [2601, 2248, 0] });
+    await search(f);
+    assert.equal(amount(f), 1, done ? "after the quest" : "during it");
+    await search(f);
+    assert.equal(amount(f), 1, "one is enough");
+  }
+  const full = h.actor(t, { stage: NOTEBOOK, at: [2601, 2248, 0] });
+  full.player.getInventory().add(new core.Item(I.BUCKET, 28), false);
+  await search(full);
+  assert.equal(amount(full), 0, "no room, no notebook");
+  full.player.getInventory().deleteNumber(I.BUCKET, 1);
+  await search(full);
+  assert.equal(amount(full), 1, "and it is still there once there is room");
 });

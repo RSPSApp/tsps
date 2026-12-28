@@ -4882,9 +4882,10 @@ test("the sail cloth shows Set or Un-set as the sails are set, re-sent before th
   const cloth = { id: 29516, x: 3, y: 4, level: 1, shape: 10, rotation: 0, sailCloth: true, opFlags: SAIL_CLOTH_OPS.unset };
   const boat = BoatManager.spawn(1, { ...RAFT, locs: [cloth] }, AT_SEA);
   const sent = [];
-  const viewer = (name) => ({ name, getLocalPlayers: () => [], getPacketSender: () => ({ sendObject: (loc) => sent.push([name, loc.getId(), loc.getOpFlags()]) }) });
-  const player = { ...viewer("helmsman"), getLocalPlayers: () => [crewmate] };
-  const crewmate = { ...viewer("crewmate"), getLocalPlayers: () => [player] };
+  const viewer = (name) => ({ name, getPacketSender: () => ({ sendObject: (loc) => sent.push([name, loc.getId(), loc.getOpFlags()]) }) });
+  const player = viewer("helmsman");
+  const viewersOf = BoatManager.viewersOf;
+  BoatManager.viewersOf = (seen) => (seen === boat ? [player, viewer("crewmate")] : []);
   try {
     setSailClothOps(player, boat, true);
     assert.deepEqual(sent, [["helmsman", 29516, 0b10000], ["crewmate", 29516, 0b10000]], "only Un-set (op5) while set");
@@ -4894,6 +4895,7 @@ test("the sail cloth shows Set or Un-set as the sails are set, re-sent before th
     assert.deepEqual(sent.map(([, , flags]) => flags), [0b10, 0b10], "only Set (op2) while not");
     assert.equal(BoatManager.deckLocChanges(boat).count, 0, "not queued again for WorldEntitySync");
   } finally {
+    BoatManager.viewersOf = viewersOf;
     BoatManager.dispose(boat);
   }
 });

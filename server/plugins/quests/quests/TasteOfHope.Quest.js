@@ -35,9 +35,9 @@
  *   owner-only NPCs at the canonical tiles rather than instanced copies.
  * - The Ver Sinhaza roof route is wired as click-to-teleport, each obstacle to its
  *   own landing (ROOF_LANDINGS). Its three steam vents puff together every 14
- *   ticks (rsprox-395 map_anims and sound); which tick of the cycle is ours. The
- *   steam does not damage or refuse a climb: no recording shows one (the Wiki's
- *   15-20 damage and knock-back are not wired).
+ *   ticks (rsprox-395 map_anims and sound); which tick of the cycle is ours. A
+ *   vent climbed while it blows deals 15-20 damage and keeps the climber below
+ *   (Wiki); no recording shows one, so no message or animation is played.
  * - Ranis changes form mid-fight through Ranis.TasteOfHope.js (combat, takeoff,
  *   flying, landing, enrage): he casts Blood Barrage on the ground, throws blood
  *   bombs in the air, and his last phase is the fast, weak enrage. The rates are ours
@@ -61,9 +61,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     CountdownTask,
     Equipment,
     Graphic,
+    HitDamage,
+    HitMask,
     Item,
     ItemIdentifiers,
     Location,
+    Misc,
     NpcIdentifiers,
     Skill,
     TaskManager,
@@ -352,6 +355,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // The roof vents puff together every 14 ticks (rsprox-395-rev231: west, east and north spots plus sound 3142,
   // 6 loops, range 8).
   const STEAM_CYCLE_TICKS = 14;
+  const STEAM_TICKS = 5; // it blows for as long as its spotanims play (seqs 8018, 8020 and 8021: 148 client cycles)
+  const STEAM_DAMAGE = Object.freeze([15, 20]);
   const STEAM_SOUND = 3142;
   const STEAM_SOUND_LOOPS = 6;
   const STEAM_SOUND_RANGE = 8;
@@ -392,6 +397,18 @@ module.exports = function registerTasteOfHopeQuest(api) {
     }
     player.getInventory().adds(itemId, amount);
     return true;
+  }
+
+  /** Safalaan fills the empty vial where it is in the pack (rsprox 243/975926 tick 4460). */
+  function fillVial(player) {
+    const inventory = player.getInventory();
+    const vial = inventory.getItems().find((item) => item?.getId() === VIAL_ITEM_ID);
+    if (held(player, VIAL_OF_BLOOD_ITEM_ID)) {
+      if (vial) inventory.deleteNumber(VIAL_ITEM_ID, 1);
+    } else if (vial) {
+      vial.setId(VIAL_OF_BLOOD_ITEM_ID);
+      inventory.refreshItems();
+    } else give(player, VIAL_OF_BLOOD_ITEM_ID, 1);
   }
 
   function forceGive(player, itemId, amount = 1) {
@@ -971,19 +988,14 @@ module.exports = function registerTasteOfHopeQuest(api) {
   /**
    * The canonical purchase prompt's "Yes." checks the coins and the room; the flail and the coins move
    * together with Vertida's item box, as live does (rsprox 1637 tick 2452: the inventory update arrives
-   * with the box, not at Yes on tick 2450).
+   * with the box, not at Yes on tick 2450). Returns the talk that refuses the player, or null.
    */
   function buyAnotherFlail(player) {
     flailBought.delete(player);
-    if (!held(player, COINS_ITEM_ID, 20000)) {
-      player.sendMessage("You need 20,000 coins to buy another flail.");
-      return;
-    }
-    if (freeSlots(player) < 1) {
-      player.sendMessage("You don't have enough inventory space.");
-      return;
-    }
+    if (!held(player, COINS_ITEM_ID, 20000)) return FLAIL_UNPAID_STEPS;
+    if (freeSlots(player) < 1) return FLAIL_NO_ROOM_STEPS;
     flailBought.add(player);
+    return null;
   }
 
   /**
@@ -1027,6 +1039,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     { type: "line", speaker: "Vertida Sefalatis", text: "I'll be here when you do.", speaker_ids: [8220, 8221, 8222, 8223] },
     { type: "end" },
   ];
+  /** Yes with a full pack (the Wiki's transcript; not captured): the refusal in the place of "Here you go", not after it. */
+  const FLAIL_NO_ROOM_STEPS = [
+    { player: "Sounds good to me. I'll take it." },
+    { type: "line", speaker: "Vertida Sefalatis", text: "I'm afraid you don't have enough room for it. Come back when you do.", speaker_ids: [8220, 8221, 8222, 8223] },
+    { type: "end" },
+  ];
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
@@ -1035,8 +1053,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
     if (event.prompt === FLAIL_PROMPT) {
       // Told by the question itself, so a talk closed here leaves nothing behind.
       if (text !== "Yes." || !sellsFlails(npcId)) return;
-      buyAnotherFlail(player);
-      if (!held(player, COINS_ITEM_ID, 20000)) event.steps = FLAIL_UNPAID_STEPS;
+      const refusal = buyAnotherFlail(player);
+      if (refusal) event.steps = refusal;
       return;
     }
     if (warningPending.has(player) && (text === "Yes." || text === "No.")) {
@@ -1166,8 +1184,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
         advance(player, STAGE_SPIED);
         return;
       case "lZWjHD": // receive: Vial of blood
-        if (held(player, VIAL_ITEM_ID)) player.getInventory().deleteNumber(VIAL_ITEM_ID, 1);
-        if (!held(player, VIAL_OF_BLOOD_ITEM_ID)) give(player, VIAL_OF_BLOOD_ITEM_ID, 1);
+        fillVial(player);
         setBit(player, BIT_BLOOD_VIAL);
         return;
       case "u67nbM": // message: You give Harpert 1,000 coins
@@ -1649,6 +1666,11 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const landing = ROOF_LANDINGS[`${location.x},${location.y},${location.z}`];
     if (!landing) return false;
     event.handled = true;
+    // Wiki: a vent climbed while it blows steam "will deal 15-20 Hitpoints of damage and knock you back down".
+    if (objectId === VENT_ID && World.getProcessCycle() % STEAM_CYCLE_TICKS < STEAM_TICKS) {
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Misc.randomInclusive(...STEAM_DAMAGE), HitMask.RED)]);
+      return true;
+    }
     teleport(player, landing);
     return true;
   }
@@ -1852,7 +1874,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const chain = new DialogueChainBuilder();
     if (unlock) {
       player.getPacketSender().sendSound(2419, 1, 40);
-      chain.add(new StatementDialogue(0, "You pour the potion into the slot and hear a click as the door unlocks."));
+      chain.add(new StatementDialogue(0, "You pour the potion into the slot and hear a click as the door<br>unlocks."));
     } else {
       chain.add(new StatementDialogue(0, "You pour the potion into the slot but nothing happens."),
         new PlayerDialogue(1, "Hmmm. That doesn't seem right."));

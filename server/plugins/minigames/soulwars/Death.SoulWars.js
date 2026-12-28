@@ -104,9 +104,11 @@ function died(event) {
   ghosts.set(player, game.elapsed + Common.data.ghostTicks);
   Common.varbit(player, "soul_wars_recent_death", 1);
   ghostLook(player, true);
+  Common.attackOption(player, false);
   Common.later(Common.data.ghostTicks, () => {
     Common.varbit(player, "soul_wars_recent_death", 0);
     ghostLook(player, false);
+    if (Match.gameOf(player) === game) Common.attackOption(player, true);
   });
 }
 

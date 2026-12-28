@@ -271,6 +271,11 @@ function plant(player, game, plot, crop, seed) {
         }
     });
 }
+/**
+ * Normal worlds, rsprox 243/971002 t204-t219 and 243/976016 t1391-t1406: the table's question, the amount prompt, then on
+ * the answer the arm out and a box without its "Click here to continue", and a tick later the seeds with the box's button.
+ */
+const SEED_TABLE = { question: "What kind of crop will you grow?", amount: "How many seeds would you like to take? (1-10000)", taken: "You grab some seeds.", animation: 832, delay: 10 };
 const SEED_TABLE_RANGE = 4;
 const MAX_SEEDS = 10000;
 const holdsTithe = (player, crop) => player.getInventory().contains(Data.itemId(crop.name + " seed"))
@@ -290,10 +295,17 @@ function askSeedAmount(player, crop, table) {
         if (seedTableRefused(player, crop, table)) return;
         const seed = Data.itemId(crop.name + " seed");
         const count = Math.min(Math.floor(Number(amount)) || 0, MAX_SEEDS - player.getInventory().getAmount(seed));
-        if (count > 0) Patches.give(player, seed, count);
+        if (count <= 0) return;
+        if (player.getInventory().isFull() && !player.getInventory().contains(seed)) { player.getInventory().full(); return; }
+        player.performAnimation(new core.Animation(SEED_TABLE.animation, SEED_TABLE.delay));
+        core.ItemStatementDialogue.send(player, seed, SEED_TABLE.taken, false);
+        Patches.after(player, 1, () => {
+            if (Patches.give(player, seed, count)) player.getDialogueManager().startDialogues(
+                new core.DialogueChainBuilder().add(new core.ItemStatementDialogue(0, seed, SEED_TABLE.taken)));
+        });
     } };
     player.setEnteredAmountAction(action);
-    player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+    player.getPacketSender().sendEnterAmountPrompt(SEED_TABLE.amount);
 }
 function titheObject(event) {
     const { player, object } = event;
@@ -317,10 +329,10 @@ function titheObject(event) {
     }
     if (id === core.ObjectIdentifiers.SEED_TABLE) {
         event.handled = true;
-        Patches.choose(player, CROPS.map(c => [`${c.name} seeds (level ${c.level})`, () => {
+        Patches.choose(player, [...CROPS.map(c => [`${c.name} seed (level ${c.level})`, () => {
             if (seedTableRefused(player, c, object)) return;
             askSeedAmount(player, c, object);
-        }]));
+        }]), ["Nothing", () => {}]], 0, SEED_TABLE.question);
         return;
     }
     const game = GAMES.get(player);

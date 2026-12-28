@@ -189,8 +189,12 @@ export class ItemOnGroundManager {
 
             // Nor does a fresh drop join its owner's pile that everyone can see already, or anyone could take it at
             // once: rsprox_transcripts/243/923975.txt adds 40 coins at tick 1125 beside 120 from tick 984, and the
-            // two go apart, at 1324 and 1183.
-            if (item_.getState() !== item.getState()) {
+            // two go apart, at 1324 and 1183. A pile this cycle's pass has just turned public still takes one: players act
+            // on the last owner-only tick before live's reveal. rsprox 243/920587's arrow of tick 20404 joins the pile
+            // from 20305, 99 ticks earlier; at 100 it is a new pile (rsprox 242/911987 ticks 6652, 6752).
+            const lastPrivateTick = item_.revealedCycle === World.getProcessCycle()
+                && item.getState() === State.SEEN_BY_PLAYER && item.getgoesGlobal();
+            if (item_.getState() !== item.getState() && !lastPrivateTick) {
                 continue;
             }
 

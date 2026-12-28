@@ -131,6 +131,9 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - Player and NPC sync measure range from root tiles, and a deck area counts as the main world for who-sees-whom. An NPC aboard is in a player's view exactly while its boat is, whatever the NPC view distance: live sends a world entity's NPCs along with it (rsprox 907, 936, 944, 948, 966, 1004, 3467 and 3863). When a player on a deck enters a viewer's list, the encoder writes its world-view id, and a player the viewer already sees who boards or leaves a boat is removed for one frame and added back with the new one. The client places them on the boat.
   - `NPC_INFO` gains the viewer's root tile in its header (server and client), so a player on a deck sees main-world NPCs where they are.
   - While a player is on a deck, the normal map keeps following their root tile, so the sea streams as the boat moves.
+  - What plays on a boat (its deck locs' animations, the sail cloth's options, a cannon's flash) and the balls its cannons
+    fire go to every client that has the boat (`BoatManager.viewersOf`), up to 32 tiles off, not only to those within the
+    15 tiles players are seen from (rsprox 235/1016 tick 17257: shots from a boat some 35 tiles away).
 - **Deck locs** (helm, sails) are sent per viewer as loc spawns in the deck scene.
 
 ## Content (plugins)
@@ -288,7 +291,7 @@ ticks in each without the part for it.
 Boat combat: sea creatures, the boat's cannons (manned by the player or a crewmate), ranged and
 magic from the deck, the boat's HP and repairs, harvesting corpses, and bounty tasks
 ([port-tasks.md](port-tasks.md)). Code: `SeaCombat.Sailing.js` and `seacombat/` (`Cannon`,
-`Effects`, `Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`), `crew/Cannon.Crew.js`,
+`Effects`, `Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`, `EnemyCrew`), `crew/Cannon.Crew.js`,
 `crew/Repair.Crew.js`, `porttasks/Bounty.PortTasks.js`; static ships' cannon fire stays in
 `ShipCombat.Sailing.js`. Data: `data/sea-combat.json`. Tests: `server/tests/sea-combat.test.cjs`.
 
@@ -387,7 +390,9 @@ Bounty tasks, Repair kits).
   Someone **ashore** a creature only fights back (Wiki, Bull shark: "they will not attack except in
   retaliation"), a kraken with its own projectile. For the aggressive kinds that is inferred: in rsprox
   1203, 3998 and 1211 a player stands ashore 12 and 13 tiles from krakens for some 260 ticks,
-  unattacked, but never nearer. Missing: bull sharks following a player along the shore (Wiki).
+  unattacked, but never nearer. A **bull shark** follows someone ashore within 5 tiles of it
+  (`follows` in the data; Wiki, and rsprox 243/975110 ticks 137-159, 243/976035 ticks 9776-9901) until the
+  shore stops it, without attacking.
 - **The boat's HP.** `boat_hp_npc_tiny/small/medium` stands on the deck (raft and skiff (3,3), sloop
   (3,8), captured for the skiff and sloop) while the player is aboard; hits on the boat show as
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,
@@ -432,6 +437,12 @@ Bounty tasks, Repair kits).
   takes them no nearer, "I can't reach that!" (captured). The client faces a target in another
   world view from where the player stands in the world, relative to the deck it turns with
   (`PlayerMovementSync.acrossDeckOrientation`).
+- **An enemy ship's crew** (`EnemyCrew.SeaCombat.js`; Wiki: The Red Reef; rsprox 238/4152 ticks 749-903, 241/900144
+  ticks 3854-4037) is fought the same way: bows and spells at the weapon's own range, no melee. In the ship's data
+  (`static-ships.json`) each has a `role`. The captain shoots an iron arrow every five ticks at a player within seven
+  tiles, unprovoked, and Protect from Missiles stops it; the others shoot only as the last one aboard. An NPC's shot
+  across decks lands by the distance at sea (`Projectile.arrivalCycles`), as it does ashore. With both
+  cannoneers dead the ship's cannons stop. Seven ticks after the last of them dies, the ship counts as sunk.
 - **Not from a facility.** At the helm an Attack click on any NPC, at sea or ashore, is answered on its tick with "You
   cannot do that while operating a boat facility." (rsprox, 13 clicks, such as 948 ticks 1800 and 18074 and 1004 tick
   5593). The player looks at the NPC for that tick and turns back on the next, nobody walks and the steering goes on. A

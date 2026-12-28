@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-28, branch fix/scar-stepping-stones-after-quest: the Scar's two stepping stones can be crossed after Desert Treasure II too. The click walks to the shore and hops over both, as recorded (rsprox 1703); it was answered with \"I can't reach that!\". Verified by server/tests/leviathan-site.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/leviathan-site.test.cjs"
+  ]
+}

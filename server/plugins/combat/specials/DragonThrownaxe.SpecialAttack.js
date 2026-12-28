@@ -4,7 +4,8 @@ const IMPACT_GRAPHIC = 1318;
 
 function showSwing({ Animation, Graphic, GraphicHeight }, thrower) {
   thrower.performAnimation(new Animation(SPECIAL_ANIMATION));
-  thrower.performGraphic(new Graphic(SPECIAL_VFX, 0, GraphicHeight.HIGH));
+  // In the launch graphic's slot, whose place it takes. Ours: no recording read shows this one's slot.
+  thrower.performGraphicInSlot(1, new Graphic(SPECIAL_VFX, 0, GraphicHeight.HIGH));
 }
 
 function showImpact({ Graphic }, target) {

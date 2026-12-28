@@ -64,10 +64,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Ammunition,
     CombatFactory,
     CombatRange,
+    CombatSpells,
     CombatType,
+    MagicCombatMethod,
     RangedCombatMethod,
     RangedWeapon,
     Skill,
+    Sounds,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, giveReward, questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
@@ -920,8 +923,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         return;
       }
       if (inChat(player)) return; // opened on the way here
+      // No line: none of the main game's descents has one (231/03019, 243/921893, 923126, 923469, 923860).
       approachRoot(player);
-      player.sendMessage("You tie the rope to the root and climb down into the cave.");
       return;
     }
     if (itemId === ROPE_ITEM_ID && objectId === CREVICE_OBJECT_ID) {
@@ -1376,6 +1379,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const TARGET_HIT_XP = 4;
   /** Beside it the usual 4/3 Hitpoints a damage (3bcd4d93 t1251, 090b2699 t3278, 3b14d17c t8535). */
   const TARGET_HITPOINTS_XP = TARGET_HIT_XP / 3;
+  /** A spell's damage pays the usual 2 Magic a damage beside its base experience. */
+  const TARGET_SPELL_XP = 2;
 
   /** player -> what they are doing at a channel; dropped by a click elsewhere, a step, a teleport, a death or a logout. */
   const channelWork = new WeakMap();
@@ -1578,6 +1583,54 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     ownLevelUps.set(player, {});
     award(player, Skill.HITPOINTS, TARGET_HITPOINTS_XP);
     award(player, Skill.RANGED, TARGET_HIT_XP);
+    bringTargetDown(player, room);
+    return true;
+  }
+
+  /**
+   * Wiki: the target is attacked "with Ranged or Magic", the attack must do damage, and the channel needs 37 Ranged
+   * even then. A combat spell that can do damage is one hit on it. Ours, as no recording casts one: it always hits, and
+   * the target is down after the arrow's six ticks. Crumble Undead is refused: the target is not undead.
+   */
+  function handleTargetSpell(event) {
+    const { player, npc, npcId, spell } = event;
+    const room = ROOMS.find((candidate) => candidate.channelNpcIds?.has(npcId));
+    if (!room || !questActive(player) || quest.getStage(player) < STAGE_DUNGEON || quest.getStage(player) >= STAGE_CHANNELS) return;
+    if (!(CombatSpells.getCombatSpell(event.spellId)?.maximumHit() > 0)) return;
+    event.handled = true;
+    if (shotAtTarget.has(player) || inChat(player)) return;
+    if (CombatSpells.getCombatSpell(event.spellId) === CombatSpells.CRUMBLE_UNDEAD) {
+      player.sendMessage("This spell only affects skeletons, zombies, ghosts and shades."); // Wiki: Crumble Undead
+      return;
+    }
+    if (!mayClearChannel(player, room) || !payForSpell(event)) return;
+    const delay = spell.castProjectile(player, npc)?.getTiming().endCycleOffset ?? 0;
+    const graphic = spell.endGraphic(), sound = MagicCombatMethod.impactSoundFor(spell), at = npc.getLocation();
+    if (graphic) npc.performGraphic(graphic.withDelay(delay));
+    if (sound) {
+      Sounds.playAreaSound({
+        soundId: sound.getId(), source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), delay: delay + sound.getDelay(),
+        radius: MagicCombatMethod.IMPACT_SOUND_RADIUS,
+      });
+    }
+    award(player, Skill.HITPOINTS, TARGET_HITPOINTS_XP);
+    award(player, Skill.MAGIC, TARGET_SPELL_XP);
+    bringTargetDown(player, room);
+  }
+
+  /** Takes the runes, which pays the spell's base experience: a level-up from that is the shot's own box, not another chat. */
+  function payForSpell({ player, consumeRunes }) {
+    const owner = { awarding: true };
+    ownLevelUps.set(player, owner);
+    let paid = false;
+    player.getPacketSender().withChatboxOwner(owner, () => { paid = consumeRunes(); });
+    owner.awarding = false;
+    if (!paid) ownLevelUps.delete(player);
+    return paid;
+  }
+
+  /** The arrow or spell is on its way: the target is down six ticks on. */
+  function bringTargetDown(player, room) {
     const shot = {};
     shotAtTarget.set(player, shot);
     const fly = (left) => Scenes.later(player, 1, () => {
@@ -1593,7 +1646,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       else ownLevelUps.delete(player);
     });
     fly(TARGET_DOWN_TICKS);
-    return true;
   }
 
   /** The killing blow lands seven ticks before onPlayerDeath; the arrow takes six and the rope's scenes are as short: all end here. */
@@ -1896,6 +1948,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcRoute(handleRangingTargetRoute);
   api.onNpcInteraction(handleRangingTarget);
+  api.onSpellOnNpc(handleTargetSpell);
   api.onObjectInteraction("Cupboard", { Search: searchCupboard });
   api.onNpcDeathAnimation(handleGolemDeath);
   api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);

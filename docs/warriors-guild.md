@@ -27,7 +27,7 @@ The plugin lives under `areas/` so that its door and ladder handlers run before 
   - While it's on, the equipment tab becomes the defence styles (interface 411), and the quest, prayer, magic, options, emote and music tabs are hidden.
   - The catapult fires every 8 ticks. A block gives 10 Defence XP and 1 token.
   - Stepping off the target puts the shield back in the inventory.
-- **Shot put:** the heavy doors need 50 base Strength. The north door gives 0-11 XP and the south door 0-1.
+- **Shot put:** the heavy doors need 50 base Strength. A door stands turned open while the player goes through and shuts two ticks later (rsprox 226/1698 ticks 3660-3662). The north door gives 0-11 XP and the south door 0-1.
   - A shot's power is X = Strength + run energy + style (30/20/10) + 5 for dusted hands - weight (18 or 22).
   - It lands with probability X/250. Otherwise it fails: it "either drop[s] on their toe, taking one point of damage in the process, or hit[s] the referee outside the cage" (Warriors' Guild, Wiki rev 15435047). A Ref hit by the shot calls out overhead "Oi! Watch where you're throwing that [player name]!" (Transcript:Ref, rev 15242058). Either way the energy is spent and no XP or tokens are given (Calculator:Shot put, rev 15211456).
   - It flies 1-14 yards by the Wiki's X thresholds, gives X * 0.7 Strength XP, and costs X * 0.1 run energy.

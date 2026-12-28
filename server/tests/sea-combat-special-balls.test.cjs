@@ -397,5 +397,7 @@ test("on a static ship they do the plain ball's damage, with their own impact", 
   t.mock.method(StaticShips, "damage", (_ship, damage) => { hits.push(damage); return { damage, hitpoints: 100, sunk: false }; });
   assert.equal(ShipCombat._test.attackWorldEntity({ player: world.player, entityIndex: ship.boat.entityIndex, clickType: 2, handled: false }), true);
   await world.ticks(6);
-  assert.deepEqual([world.flights, hits, shown.includes(KINDS.incendiary.impact), shown.includes(3541)], [[3773], [50], true, false]);
+  // The pirates' captain shoots arrows at the player meanwhile.
+  const balls = world.flights.filter((id) => id >= KINDS.incendiary.projectile);
+  assert.deepEqual([balls, hits, shown.includes(KINDS.incendiary.impact), shown.includes(3541)], [[3773], [50], true, false]);
 });

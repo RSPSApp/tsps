@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, fix/blood-moon-unbankable-items: the quest's 92 items whose own Wiki page says they are not bankable (the Vampyrium supplies, Spines, and the keys, books and puzzle items) are refused by the bank and the deposit box, with the recorded line (rsprox 239/4288, ticks 17987-17989). One banked before can still be taken out. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/Unbankable.TheBloodMoonRises.js",
+    "server/tests/blood-moon-supplies.test.cjs"
+  ]
+}

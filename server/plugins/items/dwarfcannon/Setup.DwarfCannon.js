@@ -144,6 +144,7 @@ function addPart(cannon) {
   Cannon.areaSound(player.getLocation(), Data.SOUND.SETUP);
   Cannon.save(cannon);
   Cannon.sendVars(cannon);
+  Cannon.startTimer(cannon, Data.TIMER.DECAY);
 }
 
 function nextPart(cannon) {

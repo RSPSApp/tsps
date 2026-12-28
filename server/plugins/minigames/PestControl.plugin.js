@@ -555,6 +555,8 @@ class PestControlMatch {
     this.elapsedTicks = 0;
     this.lastCycle = World.getProcessCycle(); // Match starts on the launch cycle; do not count remaining players processed later on the same tick.
     this.ended = false;
+    /** [won, reason] from the tick the game is decided until `finish` a tick later. */
+    this.ending = null;
     this.shieldOrder = choosePortalOrder();
     this.shieldsDropped = 0;
     this.pendingShieldShouts = [];
@@ -717,19 +719,23 @@ class PestControlMatch {
     const cycle = World.getProcessCycle();
     if (cycle === this.lastCycle) return;
     this.lastCycle = cycle;
+    if (this.ending) {
+      this.finish(...this.ending);
+      return;
+    }
     this.elapsedTicks++;
     this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
 
     if (this.knight.getHitpoints() <= 0) {
-      this.finish(false, KNIGHT_KILLED_TEXT);
+      this.end(false, KNIGHT_KILLED_TEXT);
       return;
     }
     if ([...this.portals.values()].every((portal) => portal.dead)) {
-      this.finish(true, "All four portals have been destroyed!");
+      this.end(true, "All four portals have been destroyed!");
       return;
     }
     if (this.elapsedTicks >= GAME_TICKS) {
-      this.finish(true, "The Void Knight completed the ritual!");
+      this.end(true, "The Void Knight completed the ritual!");
       return;
     }
 
@@ -1042,6 +1048,15 @@ class PestControlMatch {
         send(`portal-dead-${portal.index}`, true, () => sender.sendInterfaceDisplayState((GAME_OVERLAY << 16) | (13 + portal.index), false));
       }
     }
+  }
+
+  /**
+   * The game is decided: the jingle plays now, and again as everyone is moved to the jetty a tick later (won: rsprox
+   * 241/911525 t286-287 and t711-712, 237/4006 t284-285; lost: 237/4040 t491-492).
+   */
+  end(won, reason) {
+    this.ending = [won, reason];
+    for (const player of this.players.keys()) player.getPacketSender().sendJingle(won ? WIN_JINGLE : LOSS_JINGLE);
   }
 
   finish(won, reason) {

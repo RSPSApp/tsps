@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-28, branch fix/wizards-guild-door-shuts: the Wizards' Guild's two double doors in Yanille are pass-through doors, as live has them. Open steps the player onto the clicked leaf's row if they stand beside it, both leaves open inwards with synth 46, the player walks one tile through, and the door is shut two ticks later. Before, a door stayed open for 500 ticks. Sources: rsprox 3139 (revision 232) ticks 2427-2432, west door, and 2497-2499 and 2519-2521, east door opened by others; 911601 (revision 241) ticks 327-331. In 3139 the opener stands still for one more tick before the door opens; 911601 does not, and ours follows 911601. Verified by server/tests/ardougne-magic-guild-diary.test.cjs. Not tested in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/ardougne-magic-guild-diary.test.cjs",
+    "docs/wizards-guild.md"
+  ]
+}

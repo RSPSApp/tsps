@@ -48,6 +48,12 @@ test("a bank item's left click is the entry a plugin put on top", () => {
     assert.deepEqual(seen[0], { surface: "widget", menu: false, widgetId: BANK_ITEMS, childIndex: 3, itemId: 4151 });
 });
 
+test("item id 0 (Dwarf remains) is an item too", () => {
+    const remains = { ...whip, itemId: 0, name: "Dwarf remains" };
+    const seen = withPlugin(() => assert.equal(primary(remains).option, "Withdraw-All"));
+    assert.deepEqual(seen[0], { surface: "widget", menu: false, widgetId: BANK_ITEMS, childIndex: 3, itemId: 0 });
+});
+
 test("a component without an item keeps its own left-click order", () => {
     const orb: SimpleMenuEntry[] = [{ option: "Activate" }, { option: "Setup" }];
     const context = { surface: "widget", menu: false, widgetId: (160 << 16) | 19, childIndex: -1, itemId: -1 } as const;

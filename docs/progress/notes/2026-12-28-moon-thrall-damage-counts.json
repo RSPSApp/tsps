@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/Moons of Peril",
+  "note": "2026-12-28, fix/moon-thrall-damage-counts: A thrall's hits on a Moon of Peril now count towards Sit Back and Relax (deal 100 damage with thralls). A Moon's own hitpoints are locked, so its hits never reached the task. What a hit takes off the player's own fight is counted: nothing while the Moon is away, and no more than it had left. Verified by the `moons-of-peril*`, thrall and `kings-and-single-boss-combat-achievements` test files: 178 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/moonsofperil/Arena.MoonsOfPeril.js",
+    "server/plugins/achievements/combatachievements/tasks/Thralls.CombatAchievements.js",
+    "server/tests/moons-of-peril-combat-achievements.test.cjs"
+  ]
+}

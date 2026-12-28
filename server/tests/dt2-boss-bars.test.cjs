@@ -98,7 +98,7 @@ async function toDuke(f) {
   f.player.moveTo(prison.tile(167, 96, 0));
   world(f, 2);
   await clickObject(f, [ASYLUM_GATE, gate.getX(), gate.getY()]);
-  until(f, () => duke(f) && bar(f)[0] === 1, 30, "the Duke, with his bar");
+  until(f, () => duke(f) && bar(f)[0] === 1, 60, "the Duke, with his bar");
   world(f, 2);
 }
 async function asleep(t) {

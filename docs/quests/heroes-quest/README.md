@@ -88,11 +88,12 @@ No rsprox.net recording was decoded here.
   song at the kitchen's panel, silence and then Landlubber (138 ticks 500 and 502; one crossing, and
   none on the way back). Grip's own place and paces (138: first seen at 2773,3192, back at 2774,3192,
   walks 2773-2775,3191-3193 until he is lured), kept on his row for the solo route.
-- **open** (2026-12-26) The Wiki, not built, and in no public recording. Achietties starts the quest
-  only for a player with 53 Cooking, 53 Fishing, 50 Mining and 25 Herblore of their own; the Wiki has
-  them boostable and not needed to start. Grip's keyring opens the treasure room only for a player who
+- **open** (2026-12-26) The Wiki, not built, and in no public recording. Grip's keyring opens the treasure room only for a player who
   has once had a miscellaneous key. A Black Arm member who has finished can get another key from Grip
   to help a partner.
+- **fixed** (2026-12-28) Achietties refused a player whose own levels were below 53 Cooking, 53 Fishing,
+  50 Mining or 25 Herblore. The Wiki has them boostable and not needed to start: she now warns such a
+  player in a message box, and the quest starts.
 - **open** (2026-12-26) Charlie, before and after he has a talk of his own, answers with Achietties's
   greeting: he has no page of his own, and falls back on the first of the quest's.
 - **fixed** (2026-12-18) Closing the chat on "You hand Straven the candlestick." lost the candlestick

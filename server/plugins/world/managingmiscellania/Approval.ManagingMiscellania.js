@@ -13,6 +13,15 @@
  * Coal mined there is handed to Miner Magnus, who thanks the player (rsprox capture 1757, rev 227:
  * "You manage to mine some coal, and give it to Miner Magnus.", no coal, and his "Thanks!").
  *
+ * Maples cut on Miscellania go to Lumberjack Leif: "You get some maple logs and give them to Lumberjack Leif.", no log,
+ * and his "Thanks!" on the logs that raise approval, 104 of the 210 in five recordings (rsprox 227/910508 ticks
+ * 2764-7704, 227/910438). Etceteria's evergreens, teaks and mahoganies go to Carpenter Kjallak and "only give
+ * experience, not logs" (Wiki: Etceteria, Carpenter Kjallak). Ours: his line and thanks, as Leif's.
+ *
+ * Tuna, lobsters and swordfish go to Fisherman Frodi: "You catch a raw tuna and give it to Fisherman Frodi.", no fish, even
+ * with a full inventory (rsprox 243/970869 tick 2445, 227/910508 ticks 1909-2575; Wiki: Fisherman Frodi), and his "Thanks!"
+ * with the approval. The three spots on the islands are all his.
+ *
  * Wiki: https://oldschool.runescape.wiki/w/Managing_Miscellania#Approval
  */
 
@@ -40,14 +49,45 @@ function eligible(player) {
 }
 
 const MINER = "Miner Magnus";
+const LUMBERJACK = "Lumberjack Leif";
+const FISHERMAN = "Fisherman Frodi";
+const CARPENTER = "Carpenter Kjallak";
+/** Etceteria is the islands' eastern half. */
+const ETCETERIA_X = 2560;
+
+function thank(player, name) {
+  player.getLocalNpcs?.().find((npc) => npc.getDefinition()?.getName() === name)?.forceChat("Thanks!");
+}
+
+/** Who takes a log cut here, or null where the player keeps it. */
+function logTaker(player, logId) {
+  if (!Common.onIslands(player)) return null;
+  const i = Common.items();
+  if (player.getLocation().getX() < ETCETERIA_X) return logId === i.MAPLE_LOGS ? LUMBERJACK : null;
+  return [i.LOGS, i.TEAK_LOGS, i.MAHOGANY_LOGS].includes(logId) ? CARPENTER : null;
+}
+
+/** "woodcutting:hand-over": anyone's logs, whether or not they rule (Wiki: Lumberjack Leif, "whenever you cut them there"). */
+function handOverLog(request) {
+  request.taker ??= logTaker(request.player, request.logId);
+}
 
 /** "mining:hand-over": a regent's coal goes to Miner Magnus, who says so. */
 function handOverCoal(request) {
   const { player } = request;
   if (request.taker || request.itemId !== Common.items().COAL || !eligible(player)) return;
   request.taker = MINER;
-  const miner = player.getLocalNpcs().find((npc) => npc.getDefinition()?.getName() === MINER);
-  if (miner) miner.forceChat("Thanks!");
+  thank(player, MINER);
+}
+
+/** "fishing:hand-over": anyone's fish, as the logs (Wiki: Miscellania, resources collected there "will be sent directly to the citizens"). */
+function handOverFish(request) {
+  if (isFrodis(request.itemId) && Common.onIslands(request.player)) request.taker ??= FISHERMAN;
+}
+
+function isFrodis(itemId) {
+  const i = Common.items();
+  return [i.RAW_TUNA, i.RAW_LOBSTER, i.RAW_SWORDFISH].includes(itemId);
 }
 
 function onMined({ player, itemId }) {
@@ -65,17 +105,17 @@ function onGem({ player, itemId }) {
 function onChopped({ player, logId, logAmount }, random = Math.random) {
   if (logAmount === 0 || !eligible(player)) return;
   const i = Common.items();
-  if (logId === i.MAPLE_LOGS) {
-    if (random() < 0.5) raise(player, 1);
-  } else if ((logId === i.TEAK_LOGS || logId === i.MAHOGANY_LOGS) && Common.royalTrouble(player)) {
-    raise(player, 1);
-  }
+  if (logId === i.MAPLE_LOGS ? random() >= 0.5
+    : !(logId === i.TEAK_LOGS || logId === i.MAHOGANY_LOGS) || !Common.royalTrouble(player)) return;
+  raise(player, 1);
+  const taker = logTaker(player, logId);
+  if (taker) thank(player, taker);
 }
 
 function onFished({ player, itemId }, random = Math.random) {
-  const i = Common.items();
-  if (!eligible(player) || ![i.RAW_TUNA, i.RAW_LOBSTER, i.RAW_SWORDFISH].includes(itemId)) return;
-  if (random() < 0.5) raise(player, 1);
+  if (!eligible(player) || !isFrodis(itemId) || random() >= 0.5) return;
+  raise(player, 1);
+  thank(player, FISHERMAN);
 }
 
 /** What the islanders sell in their talk, and the chance that buying it raises approval. */
@@ -120,6 +160,8 @@ function onKilled({ killer, npc }) {
 module.exports = function registerApproval(api) {
   Common.bind(api);
   api.onCustomEvent("mining:hand-over", handOverCoal);
+  api.onCustomEvent("woodcutting:hand-over", handOverLog);
+  api.onCustomEvent("fishing:hand-over", handOverFish);
   api.onCustomEvent("mining:success", onMined);
   api.onCustomEvent("mining:gem", onGem);
   api.onCustomEvent("woodcutting:success", onChopped);
@@ -130,4 +172,4 @@ module.exports = function registerApproval(api) {
   api.onNpcDeath(onKilled);
 };
 
-module.exports._test = { raise, handOverCoal, onMined, onGem, onChopped, onFished, onSold, onTended, onStolen, onKilled };
+module.exports._test = { raise, handOverCoal, handOverFish, onMined, onGem, onChopped, onFished, onSold, onTended, onStolen, onKilled };

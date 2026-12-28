@@ -1,0 +1,158 @@
+{
+  "_source": "Wiki, Transcript:Mahjarrat notes; scroll, title and colours from its two interface pictures. `after` is the quest whose completion adds the paragraph.",
+  "a-j": {
+    "title": "Zemouregal's Notes - Part I",
+    "intro": "Notes on my fellow Mahjarrat",
+    "entries": [
+      {
+        "name": "Akthanakos",
+        "text": [
+          "This is an individual who has not been seen since the God Wars, but his presence is still felt on Gielinor. He's presumably still loyal to Zaros.",
+          {
+            "after": "enakhras_lament",
+            "text": "Akthanakos has re-emerged. Apparently, he and Enakhra were engaged in a continual struggle for thousands of years. He still lives those outdated Zarosian ideals. I just don't get it. I know Zaros freed us, but he'll never understand the path of chaos. If Akthanakos can be caught, he could be a good choice for a sacrifice soon."
+          }
+        ]
+      },
+      {
+        "name": "Azzanadra",
+        "text": [
+          "A powerful adversary and Zaros's champion. Has been contained since the God Wars. We have not dared free him for a ritual yet. We should do so soon, while Zamorakian numbers are still high enough to handle him.",
+          {
+            "after": "desert_treasure_i",
+            "text": "Reports indicate that Zaros's champion is free. This is bad news - he is a real danger. We should be vigilant. The next ritual could be a real test."
+          }
+        ]
+      },
+      {
+        "name": "Bilrach",
+        "text": [
+          "Bilrach is of average power for our kind. He seems willing to go along with what I suggest, so he will be useful for now.",
+          "The next ritual approaches and unusually, Bilrach is yet to have appeared. I wonder what he's up to."
+        ]
+      },
+      {
+        "name": "Enakhra",
+        "text": [
+          "Another who has not been seen since the God Wars, but whose presence is still felt. She would seem to be the only surviving female Mahjarrat left on this plane.",
+          {
+            "after": "enakhras_lament",
+            "text": "Well, Enakhra has re-emerged at last. She reported to us that she had been in a continual struggle with Akthanakos all this time. I'd hoped her return might have meant an opportunity to sire more of our race, but she spurned my offer. Pah!"
+          }
+        ]
+      },
+      {
+        "name": "Hazeel",
+        "text": [
+          "One of the Zamorak-aligned faction. A worthy warrior. Generally, I'd consider Hazeel an ally.",
+          "Hazeel seems to be gaining in power. He has gained many followers and much territory.",
+          "Disaster has struck for Hazeel: Saradomin-worshipping human filth have conquered his teritory and put him into a state of torpor. The question is, will his followers be able to revive him before the next ritual?",
+          {
+            "after": "hazeel",
+            "text": "Well, his followers may have left things rather last- minute, but they've managed it - Hazeel is back in play!"
+          }
+        ]
+      },
+      {
+        "name": "Jhallan",
+        "text": [
+          "One of the weakest of our race. He did not even dare attend the last ritual, so he will be even weaker now. I'm ashamed to even call him a Mahjarrat."
+        ]
+      }
+    ]
+  },
+  "k-z": {
+    "title": "Zemouregal's Notes - Part II",
+    "intro": "Notes on my fellow Mahjarrat",
+    "entries": [
+      {
+        "name": "Khazard",
+        "text": [
+          "Khazard is the youngest of our race on Gielinor. He was born towards the end of the God Wars, shortly before the death of his mother, Palkeera. Under Hazeel's tutelage, he is becoming a force to be reckoned with.",
+          "This young Mahjarrat is proving adept at manipulating weak-minded humans. As such, he has built up a sizeable territory and following."
+        ]
+      },
+      {
+        "name": "Kharshai",
+        "text": [
+          "A Mahjarrat of merely average power. Generally has kept himself out of trouble by going along with the majority, but with no specific close allies he could be in danger at some point.",
+          "Strangely, Kharshai has disappeared. I did not think him so weak that he would be one of the Mahjarrat who chose to miss the last ritual. Maybe I overestimated him."
+        ]
+      },
+      {
+        "name": "Lamistard",
+        "struck": true,
+        "text": [
+          {
+            "struck": true,
+            "text": "A fairly weak Mahjarrat. I don't like him much, though like most of us these days he is at least Zamorak-aligned. Could be the next one we choose to lose the next fight."
+          },
+          {
+            "struck": true,
+            "text": "Well, he failed to turn up this time. Guess he knew he was in trouble."
+          },
+          {
+            "struck": true,
+            "text": "Well, what do you know - the snivelling weasel tunnelled into my basement. He's my prisoner now. It's an easy decision to make him the next sacrifice and my fellow Mahjarrat seem happy to go along with me on this one."
+          },
+          "Lamistard terminated in Gielinor's 16th Ritual."
+        ]
+      },
+      {
+        "name": "Lucien",
+        "text": [
+          "Lucien is a powerful mage and my cousin. I trust him at least as much as any of the others - which still isn't very much.",
+          "Lucien seems to have been getting very powerful of late.",
+          {
+            "after": "while_guthix_sleeps",
+            "text": "Lucien is now getting exceedingly powerful. Could he really have found the Stone? I guess I should try to be nice to him for a bit."
+          }
+        ]
+      },
+      {
+        "name": "Mizzarch",
+        "struck": true,
+        "text": [
+          {
+            "struck": true,
+            "text": "Mizzarch aligns with the Zarosians, but they don't seem to consider him much of an ally. Understandable, given that he's rather weak. He seems an easy target for the sacrifice."
+          },
+          "Mizzarch terminated in Gielinor's 15th Ritual."
+        ]
+      },
+      {
+        "name": "Ralvash",
+        "struck": true,
+        "text": [
+          {
+            "struck": true,
+            "text": "An individual of average power. He's an ugly fellow. I think his eye sockets are too close together."
+          },
+          "Ralvash terminated in Gielinor's 17th Ritual."
+        ]
+      },
+      {
+        "name": "Sliske",
+        "text": [
+          "One of the more powerful of our number. Sliske has particularly strong shapeshifting capabilities and powers over shadows. Lurking in those shadows seems to be his preference, as he only shows his face around the rituals. I would love to catch this guy, but he's a slippery fellow.",
+          {
+            "after": "desert_treasure_ii",
+            "text": "Word from Hazeel is that Sliske has reappeared in a dramatic fashion, even by his standards. He's managed to dig up Zaros' old horn and claims the upcoming ritual will be 'the final Ritual of the Mahjarrat'. Sounds like things are going to get interesting."
+          }
+        ]
+      },
+      {
+        "name": "Wahisietel",
+        "text": [
+          "A Mahjarrat of average power. He doesn't seem to like me much. Not surprising given that he still seems to hold his Zarosian sympathies. He'd be a good candidate for sacrifice."
+        ]
+      },
+      {
+        "name": "Zemouregal",
+        "text": [
+          "This is me. I am amazing."
+        ]
+      }
+    ]
+  }
+}

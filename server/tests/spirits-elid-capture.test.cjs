@@ -570,6 +570,75 @@ function archer(t) {
   }
 }
 
+/** A spell cast on the target by packet, from the player's spellbook. */
+async function castAtTarget(f, name) {
+  const { widgetId, itemId } = h.core.CacheDefinitions.getSpellByName(name);
+  await f.connection.dispatch([{ type: "spell_on_npc", targetIndex: target().getIndex(), spellWidget: widgetId, spellChild: -1, spellItemId: itemId }]);
+  f.connection.processTurnPackets();
+}
+
+test("a combat spell brings the target down too, with 37 Ranged and only if it can do damage (Wiki)", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const mage = (ranged) => {
+    const f = actor(t, { stage: 27, at: [3372, 9556, 0], items: [], attributes: { [BITS]: GOLEMS_BEATEN } });
+    f.player.getInventory().adds(I.AIR_RUNE, 10).adds(I.MIND_RUNE, 10).adds(I.WATER_RUNE, 10).adds(I.EARTH_RUNE, 10).adds(I.BODY_RUNE, 10);
+    if (!target()) h.spawn(f, 4765, [3379, 9556, 0]);
+    level(f, "RANGED", ranged);
+    level(f, "MAGIC", 50);
+    return f;
+  };
+  const minds = (f) => f.player.getInventory().getAmount(I.MIND_RUNE);
+
+  const low = mage(36);
+  await castAtTarget(low, "Wind Strike");
+  h.ticks(low, 10);
+  assert.deepEqual([minds(low), varbit(low, 1451)], [10, 0]);
+  assert.ok(heard(low, "You need a Ranged level of at least 37 to clear this channel.") !== null);
+
+  const f = mage(37), before = ["RANGED", "MAGIC", "HITPOINTS"].map((skill) => xp(f, skill));
+  await castAtTarget(f, "Confuse");
+  h.ticks(f, 10);
+  assert.deepEqual([f.player.getInventory().getAmount(I.BODY_RUNE), varbit(f, 1451)], [10, 0], "a spell that does no damage");
+
+  const cast = f.tick;
+  await castAtTarget(f, "Wind Strike");
+  await castAtTarget(f, "Wind Strike"); // another while it flies is not a second one
+  assert.deepEqual([minds(f), varbit(f, 1451)], [9, 0]);
+  h.ticks(f, 12);
+  assert.equal(heard(f, "You manage to shoot down the target.") - cast, 6);
+  assert.equal(varbit(f, 1451), 1);
+  const gained = ["RANGED", "MAGIC", "HITPOINTS"].map((skill, i) => xp(f, skill) - before[i]);
+  assert.deepEqual(gained.slice(0, 2), [17.5, 7.5]);
+  assert.ok(Math.abs(gained[2] - 4 / 3) < 0.1, String(gained[2]));
+
+  await castAtTarget(f, "Wind Strike");
+  h.ticks(f, 3);
+  assert.equal(minds(f), 9, "the channel is clear: nothing is spent");
+});
+
+test("a level-up from the spell's base experience does not stop the shot, and Crumble Undead does nothing (Wiki)", async (t) => {
+  const { ItemIdentifiers: I, Skill, SkillManager } = h.core;
+  const f = actor(t, { stage: 27, at: [3372, 9556, 0], items: [], attributes: { [BITS]: GOLEMS_BEATEN } });
+  const pack = f.player.getInventory();
+  pack.adds(I.AIR_RUNE, 10).adds(I.MIND_RUNE, 10).adds(I.EARTH_RUNE, 10).adds(I.CHAOS_RUNE, 10);
+  if (!target()) h.spawn(f, 4765, [3379, 9556, 0]);
+  level(f, "RANGED", 37);
+  level(f, "MAGIC", 40);
+
+  await castAtTarget(f, "Crumble Undead");
+  h.ticks(f, 10);
+  assert.ok(heard(f, "This spell only affects skeletons, zombies, ghosts and shades.") !== null);
+  assert.deepEqual([pack.getAmount(I.CHAOS_RUNE), pack.getAmount(I.EARTH_RUNE), varbit(f, 1451)], [10, 10, 0]);
+
+  // Three short of level 41: the 5.5 the cast itself pays brings the level.
+  f.player.getSkillManager().setExperience(Skill.MAGIC, SkillManager.getExperienceForLevel(41) - 3);
+  await castAtTarget(f, "Wind Strike");
+  assert.deepEqual([pack.getAmount(I.MIND_RUNE), f.player.getSkillManager().getMaxLevel(Skill.MAGIC)], [9, 41]);
+  h.ticks(f, 12);
+  assert.ok(heard(f, "You manage to shoot down the target.") !== null);
+  assert.equal(varbit(f, 1451), 1);
+});
+
 test("an arrow in flight: a teleport is not held where it lands", async (t) => {
   const f = archer(t);
   assert.ok(await shoot(f));
@@ -1087,9 +1156,10 @@ test("the cavern darkens by the light carried (278: 3bcd4d93 t1659-1771; rsprox.
 test("a player who dies on the rope down the root is let go at once, on any tick, and never reaches the cave", async (t) => {
   for (let wait = 1; wait <= 12; wait++) {
     const f = actor(t, { stage: 20, at: [3371, 3129, 0], items: [ROPE] });
+    const uses = ropeUses(t, f);
     await f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: ROPE, target: { kind: "loc", id: 6382, x: 3369, y: 3132 } }]);
-    for (let i = 0; i < 6 && !said(f).length; i++) h.tick(f);
-    assert.deepEqual(said(f), ["You tie the rope to the root and climb down into the cave."]);
+    for (let i = 0; i < 6 && !uses.length; i++) h.tick(f);
+    assert.equal(uses.length, 1, "the rope is used on the root");
     h.ticks(f, wait);
     if (tileOf(f)[1] > 9000) { assert.ok(wait >= 12, `landed after ${wait}`); continue; }
     const stage = h.stage(f);
@@ -1103,15 +1173,29 @@ test("a player who dies on the rope down the root is let go at once, on any tick
   }
 });
 
-/** The rope used on the root from `from`, its first message shown: tick 0. */
+/** Notes the tick on which each rope is really used on the root, as the server hands the use to the plugins. */
+function ropeUses(t, f) {
+  const uses = [];
+  const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+  const emit = PM.emitItemOnObject;
+  PM.emitItemOnObject = function (event) {
+    if (event.player === f.player && event.itemId === ROPE && event.objectId === 6382) uses.push(f.tick);
+    return emit.call(this, event);
+  };
+  t.after(() => { PM.emitItemOnObject = emit; });
+  return uses;
+}
+
+/** The rope used on the root from `from`: that tick is tick 0. */
 async function onTheRope(t, from = [3371, 3129], items = [ROPE]) {
   const f = dressed(actor(t, { stage: 20, at: [...from, 0], items }));
   f.cameras = [];
+  const uses = ropeUses(t, f);
   const sender = f.player.getPacketSender(), move = sender.sendCameraMoveTo.bind(sender);
   sender.sendCameraMoveTo = (...args) => { f.cameras.push(f.tick); return move(...args); };
   await f.connection.dispatch([{ type: "inventory_use_on", slot: f.player.getInventory().getSlotForItemId(ROPE), itemId: ROPE, target: { kind: "loc", id: 6382, x: 3369, y: 3132 } }]);
-  for (let i = 0; i < 6 && !said(f).length; i++) h.tick(f);
-  assert.deepEqual(said(f), ["You tie the rope to the root and climb down into the cave."]);
+  for (let i = 0; i < 6 && !uses.length; i++) h.tick(f);
+  assert.equal(uses.length, 1, "the rope is used on the root");
   return f;
 }
 const free = (f) => [varbit(f, 12393), f.player.getMovementQueue().isMovementBlocked(), f.player.getForceMovement() ?? null];

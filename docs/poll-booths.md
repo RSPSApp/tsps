@@ -2,7 +2,8 @@
 
 `server/plugins/objects/PollBooths.plugin.js` handles `Use` on every poll booth. It opens the poll
 window (`ballot`, interface 928) on its Poll History page. This server has no polls, so the page
-lists none. The window's Close button (928:4) is in `interface/CloseButtons.plugin.js`.
+lists none. The account tab's three poll buttons (109:60, 109:61 and 109:67) open the same window.
+Its Close button (928:4) is in `interface/CloseButtons.plugin.js`.
 
 The coloured booths on the map (`pollbooth_*`, locs 8720 and 26813-26818) are multilocs on varbit
 4337 `poll_playershouldvote`; both forms are named "Poll booth" and offer `Use`. Tutorial Island's
@@ -22,7 +23,9 @@ continued, see [tutorial-island.md](tutorial-island.md). Before its step it does
   third box is continued the step goes from 520 to 525 and the window opens, on the same tick. A second
   Use shows the boxes and the window again (241/911401 ticks 868-873).
 - **From the account tab** (3904 and 3909, rev 235; 4043, rev 237): its poll buttons set varbit 10066 to 2 or 3 on the click. `ballot` opens in the floater as an
-  overlay, then script 8324 `ballot_list_begin_loading` runs.
+  overlay, then script 8324 `ballot_list_begin_loading` runs. The Poll History button (109:67) lists the
+  polls on that same tick (3909 tick 9925). A click with the window open answers "The Poll menu is
+  already open." (3909 tick 9920).
 - **Its Poll History** (3909 tick 9925): script 8325 `ballot_list_build` follows with the year, a
   bit per year that had polls (bit 0 is 2013), and the polls' titles, dates, ids and filters.
 - **Close** (3909 tick 9922, 4043 tick 1249): a click on `ballot:close` gets a plain `if_closesub`.
@@ -35,5 +38,4 @@ continued, see [tutorial-island.md](tutorial-island.md). Before its step it does
 
 ## Not covered
 
-- The account tab's poll buttons (109:60, 109:61 and 109:67) still do nothing.
 - Running polls and voting.

@@ -25,6 +25,7 @@ module.exports = function attachStore(context) {
   const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item, Location, PathFinder, StatementDialogue } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
+  const { holdsHammer } = require("../../items/Hammers");
 
   // ---------------------------------------------------------------------------
   // Ids (cache gamevals in comments)
@@ -40,7 +41,6 @@ module.exports = function attachStore(context) {
   const PLANK = I.PLANK; // 960 woodplank
   const STEEL_NAILS = I.STEEL_NAILS; // 1539 nails
   const NAILS = [I.BRONZE_NAILS, I.IRON_NAILS, I.STEEL_NAILS, I.BLACK_NAILS, I.MITHRIL_NAILS, I.ADAMANTITE_NAILS, I.RUNE_NAILS];
-  const HAMMERS = [I.HAMMER, I.HAMMER_2];
   const SWAMP_PASTE = I.SWAMP_PASTE; // 1941
   const STEEL_BAR = I.STEEL_BAR; // 2353
   const COAL = I.COAL; // 453
@@ -132,7 +132,7 @@ module.exports = function attachStore(context) {
   const stage = (player) => state.stage(player);
   const inRange = (player, from, until) => { const s = stage(player); return s >= from && s < until; };
   const ownsPage = (pages) => !Array.isArray(pages) || pages.some((entry) => entry?.page === PAGE);
-  const hasHammer = (player) => HAMMERS.some((id) => common.held(player, id));
+  const hasHammer = (player) => holdsHammer(api.core, player) || common.held(player, I.HAMMER_2);
   const countOf = (player, ids) => ids.reduce((sum, id) => sum + player.getInventory().getAmount(id), 0);
   const npcIdOf = (event) => event.definition?.getId?.() ?? event.npcId;
 

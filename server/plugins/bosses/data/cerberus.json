@@ -200,7 +200,7 @@
     "killCountVarp": 1525,
     "slayerXp": 690,
     "monster": "Cerberus",
-    "_slayerXp": "monsters-complete's slayer_xp; the NPC definition doesn't load that field yet"
+    "_slayerXp": "monsters-complete's slayer_xp, which the NPC definition loads too"
   },
   "messages": {
     "noTask": "You need a hellhound or Cerberus Slayer task to fight Cerberus.",

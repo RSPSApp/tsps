@@ -220,6 +220,31 @@ test("as captured: leaving the gap asks; any answer gives its response and opens
   assert.equal(inAndOut(), false, "a free pass");
 });
 
+test("a door may give one of its two tips before the question (Wiki, Transcript:Gate of War)", (t) => {
+  const rolls = [];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.5);
+  const leave = (...next) => {
+    rolls.push(...next);
+    prompts.length = 0;
+    const player = createPlayer({ x: 2039, y: 5244 });
+    openDoor(player, door(2039, 5244));
+    return player;
+  };
+  for (const [roll, tip] of [
+    [0, "Why not upgrade to a Jagex Account for the latest two-factor authentication options?"],
+    [0.99, "Don't forget to set up two-factor authentication options for your account!"],
+  ]) {
+    const player = leave(0.5, 0, roll); // asks, with a tip: this one
+    assert.deepEqual(player.log, [`say Rickety Door|${tip}`]);
+    player.next();
+    assert.match(player.log.at(-1), /^say Rickety Door\|To pass you must answer me this: /);
+    while (!prompts.length) player.next();
+    assert.ok(prompts.at(-1).pairs.length > 0, "the question's own options");
+  }
+  assert.match(leave(0.5, 0.02).log[0], /^say Rickety Door\|To pass/, "mostly there is no tip");
+  tasks.length = 0;
+});
+
 test("three in ten ways out pass without a question; no way in asks (estimate from recordings)", (t) => {
   let seed = 1;
   t.mock.method(Math, "random", () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646);

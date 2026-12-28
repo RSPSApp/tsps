@@ -1,0 +1,30 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-28, fix/hope-vial-in-place: The vial of blood takes the empty vial's own inventory slot instead of the first free one, and the box for the unlocked door breaks before \"unlocks.\" Recorded: rsprox 243/975926 ticks 4460 and 4529. Verified by the `taste-of-hope*` test files: 15 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "hope-vial-in-place",
+        "name": "The vial of blood's slot and the unlocked door's box",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0df9160347864bb2b6e2176a2f6fd527",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 524",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The vial of blood takes the empty vial's slot (t4460); the unlocked door's box and its line break (t4529)."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/tests/taste-of-hope-serafina.test.cjs"
+  ]
+}

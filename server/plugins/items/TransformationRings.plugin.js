@@ -263,7 +263,9 @@ function endOnMove({ player }) {
 }
 
 function unmorphButton({ player }) {
-  if (active.has(player) && player.getPacketSender().isChatboxInterface(UNMORPH_GROUP)) unmorph(player);
+  // Sailing's drink scenes show the same button: without a ring's form the press goes on to them.
+  if (!active.has(player)) return false;
+  if (player.getPacketSender().isChatboxInterface(UNMORPH_GROUP)) unmorph(player);
   // A late click belongs to this control, never to a newer conversation.
   return true;
 }

@@ -911,12 +911,14 @@ test("a gate in an instance is a door to that player's routes while their client
 test("in a private area drawn from the map the scene moves with the player, with no rebuild sent", () => {
   const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
   const { sceneBase } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
-  const area = new (class extends PrivateArea {})([]);
+  const { Boundary } = require("../dist/game/model/Boundary");
+  const area = new (class extends PrivateArea {})([new Boundary(AT.x - 64, AT.x + 128, AT.y - 64, AT.y + 64, 0)]);
   const me = player(0, 0);
   try {
-    me.setArea(area);
     ClientView.track(me, core.World);
     tick(2);
+    me.setArea(area);
+    tick(1);
     const before = sceneBase(me);
     me.setLocation(new core.Location(AT.x + 48, AT.y, 0));
     tick(2);

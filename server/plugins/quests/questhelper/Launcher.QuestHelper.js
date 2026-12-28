@@ -36,6 +36,16 @@ function bridgeEnv(env,javaHome,token,port){
   return {...child,JAVA_HOME:javaHome,QUEST_HELPER_TOKEN:token,QUEST_HELPER_PORT:String(port),QUEST_HELPER_BIND:'127.0.0.1',QUEST_HELPER_EXIT_WITH_PARENT:'1'};
 }
 
+// Without a limit Java takes up to a quarter of the machine's memory. This is enough for hundreds of players asking.
+const HEAP_MB=768;
+const JAVA_OPTION_VARIABLES=['JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'];
+/** The bridge's heap limit as a Java argument; none when the admin's own Java options set one. */
+function heapArguments(env){
+  if(!env.QUEST_HELPER_HEAP_MB&&JAVA_OPTION_VARIABLES.some(name=>/-Xmx|MaxRAMPercentage|MaxHeapSize/.test(env[name]??'')))return [];
+  const asked=Number(env.QUEST_HELPER_HEAP_MB);
+  return [`-Xmx${Number.isInteger(asked)&&asked>0?asked:HEAP_MB}m`];
+}
+
 class QuestHelperLauncher {
   constructor({env=process.env,root=ROOT,spawnImpl=spawn,fetchImpl=globalThis.fetch,exists=fs.existsSync,findJava=findJavaHome,freePort=freeLoopbackPort,log=console.log,attempts=120,interval=500}={}) {
     Object.assign(this,{env,root,spawnImpl,fetchImpl,exists,findJava,freePort,log,attempts,interval});
@@ -87,7 +97,7 @@ class QuestHelperLauncher {
     if(this.state!=='starting')return false;
     let child;
     try{child=this.spawnImpl(path.join(javaHome,'bin',javaExecutable()),
-      ['-Djava.awt.headless=true','-XX:+EnableDynamicAgentLoading','-cp',path.join(install,'lib','*'),'local.questbridge.BridgeServer',String(this.port)],
+      [...heapArguments(this.env),'-Djava.awt.headless=true','-XX:+EnableDynamicAgentLoading','-cp',path.join(install,'lib','*'),'local.questbridge.BridgeServer',String(this.port)],
       // stdin stays an open pipe: the bridge exits when it closes, so a killed server leaves no JVM.
       {cwd:install,windowsHide:true,stdio:['pipe','pipe','pipe'],
        env:bridgeEnv(this.env,javaHome,this.token,this.port)});}

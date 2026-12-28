@@ -11,6 +11,7 @@ const { ItemIds } = require("../dist/util/IdEnums");
 const ToxicStaff = require("../plugins/items/ToxicStaffOfTheDead.plugin");
 
 const poisoned = [];
+let itemAction;
 ToxicStaff.register({
   core: {
     ItemIdentifiers: ItemIds,
@@ -18,11 +19,12 @@ ToxicStaff.register({
     CombatFactory: { poisonEntity: (target, severity, orb) => poisoned.push({ target, severity, orb }) },
   },
   persistAttribute() {},
-  onItemAction() {},
+  onItemAction(handler) { itemAction = handler; },
   onItemOnItem() {},
   onCustomEvent() {},
   onCombatHitResolved() {},
   onPlayerProcess() {},
+  onPlayerDeathItemDrop() {},
 });
 
 function item(id, meta = {}) {
@@ -152,17 +154,55 @@ test('charging leaves unrelated target items and their materials untouched', () 
 });
 
 test('"item:fill-charges" hands out a full staff, charging an uncharged one; other items are left alone', () => {
-  for (const id of [ItemIds.TOXIC_STAFF_OF_THE_DEAD, ItemIds.TOXIC_STAFF_UNCHARGED_]) {
+  for (const [id, charged] of [
+    [ItemIds.TOXIC_STAFF_OF_THE_DEAD, ItemIds.TOXIC_STAFF_OF_THE_DEAD],
+    [ItemIds.TOXIC_STAFF_UNCHARGED_, ItemIds.TOXIC_STAFF_OF_THE_DEAD],
+    [ItemIds.TOXIC_STAFF_DEADMAN_, ItemIds.TOXIC_STAFF_DEADMAN_],
+    [ItemIds.TOXIC_STAFF_UNCHARGED__3, ItemIds.TOXIC_STAFF_DEADMAN_],
+  ]) {
     const staff = item(id);
     const event = { item: staff, handled: false };
     ToxicStaff._test.fillCharges(event);
-    assert.equal(event.handled, true);
-    assert.equal(staff.getId(), ItemIds.TOXIC_STAFF_OF_THE_DEAD);
-    assert.equal(ToxicStaff._test.charges(staff), ToxicStaff._test.MAX_CHARGES);
+    assert.equal(event.handled, true, `${id}`);
+    assert.equal(staff.getId(), charged, `${id}`);
+    assert.equal(ToxicStaff._test.charges(staff), ToxicStaff._test.MAX_CHARGES, `${id}`);
   }
   const other = item(12924);
   const event = { item: other, handled: false };
   ToxicStaff._test.fillCharges(event);
   assert.equal(event.handled, false);
   assert.deepEqual(other.meta, {});
+});
+
+test("the Deadman toxic staff charges, uncharges, checks, saves at the poison roll and goes through fill-charges", () => {
+  const staff = item(ItemIds.TOXIC_STAFF_UNCHARGED__3);
+  const p = createPlayer({ weapon: staff, scales: 500 });
+  ToxicStaff._test.chargeStaff({
+    player: p, usedItem: staff, usedWithItem: item(ItemIds.ZULRAHS_SCALES),
+    usedItemId: ItemIds.TOXIC_STAFF_UNCHARGED__3, usedWithItemId: ItemIds.ZULRAHS_SCALES, handled: false,
+  });
+  assert.equal(staff.getId(), ItemIds.TOXIC_STAFF_DEADMAN_);
+  assert.equal(ToxicStaff._test.charges(staff), 500);
+  const event = { player: p, item: staff, itemId: staff.getId(), option: "Check", handled: false };
+  itemAction(event);
+  assert.equal(event.handled, true);
+  assert.equal(p.messages.at(-1), "Your toxic staff has 500 charges left.");
+  const uncharged = createPlayer({ weapon: staff });
+  assert.equal(ToxicStaff._test.uncharge({ player: uncharged, item: staff }), true);
+  assert.equal(staff.getId(), ItemIds.TOXIC_STAFF_UNCHARGED__3);
+  assert.equal(ToxicStaff._test.charges(staff), 0);
+
+  poisoned.length = 0;
+  const charged = item(ItemIds.TOXIC_STAFF_DEADMAN_, { "toxic-staff-charges": 100 });
+  const wielder = createPlayer({ weapon: charged });
+  const npc = { isNpc: () => true, isVenomed: () => false };
+  const hit = { isAccurate: () => true, getTotalDamage: () => 5 };
+  const original = Math.random;
+  try {
+    Math.random = () => 0.1;
+    ToxicStaff._test.onHitResolved({ attacker: wielder, target: npc, hit });
+    assert.equal(poisoned.length, 1);
+  } finally {
+    Math.random = original;
+  }
 });

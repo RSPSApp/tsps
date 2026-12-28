@@ -92,7 +92,7 @@ function incoming(player, damage, type, healthLeft) {
   return damageHit.getDamage();
 }
 
-const POWER_OF_DEATH_STAVES = [I.STAFF_OF_THE_DEAD, I.STAFF_OF_LIGHT, I.STAFF_OF_BALANCE, I.TOXIC_STAFF_OF_THE_DEAD];
+const POWER_OF_DEATH_STAVES = [I.STAFF_OF_THE_DEAD, I.STAFF_OF_LIGHT, I.STAFF_OF_BALANCE, I.TOXIC_STAFF_OF_THE_DEAD, I.TOXIC_STAFF_DEADMAN_];
 
 function press(player) {
   const drains = [];
@@ -176,6 +176,11 @@ test("the staff of the dead family and the Kodai wand save runes on offensive sp
     assert.equal(cast(staff, true, 0.15).saved, false);
     assert.equal(cast(staff, false, 0).saved, false, "not for utility spells");
   }
+  for (const staff of [I.TOXIC_STAFF_DEADMAN_]) {
+    assert.equal(cast(staff, true, 0.1).saved, true, `${staff} saves runes`);
+    assert.equal(cast(staff, true, 0.2).saved, false, `${staff} outside the roll`);
+  }
+  assert.equal(cast(I.TOXIC_STAFF_UNCHARGED__3, true, 0.1).saved, false, "the uncharged form does not save, as the plain uncharged one does not");
   assert.match(cast(I.STAFF_OF_THE_DEAD, true, 0).message, /Staff of the dead/);
   assert.equal(cast(I.KODAI_WAND, true, 0.14).saved, true);
   assert.equal(cast(I.KODAI_WAND, true, 0.16).saved, false);

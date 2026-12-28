@@ -202,6 +202,20 @@ function dismantle({ player, item }) {
   return true;
 }
 
+/**
+ * PvP death, unprotected: the staff loses its charges, the unused scales fall for the killer, and the
+ * uncharged staff is left in its place (Wiki: Toxic staff (Deadman), "Charging"; base Toxic staff page).
+ */
+function deathItemDrop(event) {
+  const { player, killer, item, location } = event;
+  if (event.kept || !event.shouldDropItems || !item || !chargedIds.has(item.getId()) || restricted(item)
+    || !core.PlayerDeathTask.isPvpDeath(player, killer, location)) return;
+  const lost = charges(item);
+  if (lost > 0) core.PlayerDeathTask.dropLoot(event, new Item(zulrahScalesId, lost));
+  item.setId(unchargedByCharged.get(item.getId()));
+  item.setMetaValue(CHARGES_META_KEY, undefined);
+}
+
 function handleItemAction(event) {
   if (!chargedIds.has(event.itemId) && !chargedByUncharged.has(event.itemId)) return;
   const option = String(event.option ?? "").toLowerCase();
@@ -224,17 +238,20 @@ module.exports = {
   name: "ToxicStaffOfTheDead",
   description: "Charges the Toxic staff of the dead with Zulrah's scales, drains scales in combat and gives its hits a chance to envenom the target.",
   members: true,
-  _test: { charges, isWieldingCharged, consumeCharges, processCombatUpkeep, onHitResolved, chargeStaff, uncharge, fillCharges, MAX_CHARGES },
+  _test: { charges, isWieldingCharged, consumeCharges, processCombatUpkeep, onHitResolved, chargeStaff, uncharge, fillCharges, deathItemDrop, MAX_CHARGES },
   register(api) {
     core = api.core;
     zulrahScalesId = core.ItemIdentifiers.ZULRAHS_SCALES;
     unchargedByCharged = new Map([
       [core.ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD, core.ItemIdentifiers.TOXIC_STAFF_UNCHARGED_],
       [core.ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD_2, core.ItemIdentifiers.TOXIC_STAFF_UNCHARGED_],
+      // Deadman: Annihilation weapon scroll's cosmetic form.
+      [core.ItemIdentifiers.TOXIC_STAFF_DEADMAN_, core.ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3],
     ]);
     chargedIds = new Set(unchargedByCharged.keys());
     chargedByUncharged = new Map([
       [core.ItemIdentifiers.TOXIC_STAFF_UNCHARGED_, core.ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD],
+      [core.ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3, core.ItemIdentifiers.TOXIC_STAFF_DEADMAN_],
     ]);
     snakeHelmIds = new Set([
       core.ItemIdentifiers.SERPENTINE_HELM,
@@ -248,5 +265,6 @@ module.exports = {
     api.onCustomEvent("item:fill-charges", fillCharges);
     api.onCombatHitResolved(onHitResolved);
     api.onPlayerProcess(({ player }) => processCombatUpkeep(player));
+    api.onPlayerDeathItemDrop(deathItemDrop);
   },
 };

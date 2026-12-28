@@ -1,0 +1,15 @@
+{
+ "item": "Account types & game modes/Deadman Mode",
+ "note": "2026-12-28, branch fix/deadman-cosmetics: Nigel's Armageddon weapon scroll, Armageddon cape fabric and Annihilation weapon scroll unlock permanent per-account Deadman ornaments; using a matching weapon, imbued god cape, crystal armour piece or Bow of Faerdhinen (c) on Nigel switches it between its normal and Deadman form while keeping metadata, crystal pieces revert to the default Meilyr/Hefin forms, Deadman weapons carry their plain item's aliases, and an unprotected PvP death normalises a Deadman weapon or crystal piece to its plain form for the killer (Deadman imbued god capes break through broken-items.json and pay the killer 96,000 coins). Wiki: Armageddon weapon scroll, Armageddon cape fabric, Annihilation weapon scroll, Deadman mode cosmetic overrides. No recording shows the switches or the PvP normalisation. Verified by server/tests/deadman-cosmetics.test.cjs. Task statuses unchanged.",
+ "implementedIn": [
+  "server/plugins/items/DeadmanCosmetics.plugin.js",
+  "server/plugins/items/data/deadman-cosmetics.json",
+  "server/plugins/items/data/broken-items.json",
+  "server/plugins/items/ToxicStaffOfTheDead.plugin.js",
+  "server/data/definitions/item-gameplay.json",
+  "docs/weapon-data.md",
+  "docs/settings.md",
+  "docs/items-kept-on-death.md",
+  "server/tests/deadman-cosmetics.test.cjs"
+ ]
+}

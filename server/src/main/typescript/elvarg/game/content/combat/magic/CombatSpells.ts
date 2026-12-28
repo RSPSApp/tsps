@@ -378,6 +378,7 @@ const IBAN_BLAST_STAVES = new Set([
 ]);
 const FLAMES_OF_ZAMORAK_STAVES = new Set([
     ItemIdentifiers.ZAMORAK_STAFF, ItemIdentifiers.STAFF_OF_THE_DEAD, 12902, ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD,
+    ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3, ItemIdentifiers.TOXIC_STAFF_DEADMAN_,
     ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_,
 ]);
 

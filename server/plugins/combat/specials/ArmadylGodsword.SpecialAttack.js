@@ -18,7 +18,8 @@ module.exports = function registerArmadylGodswordSpecialAttack(api) {
 
   api.registerCombatSpecial({
     id: "armadyl_godsword",
-    itemIds: [ItemIdentifiers.ARMADYL_GODSWORD],
+    // Deadman: the Armageddon weapon scroll's cosmetic form.
+    itemIds: [ItemIdentifiers.ARMADYL_GODSWORD, ItemIdentifiers.ARMADYL_GODSWORD_DEADMAN_],
     drainAmount: DRAIN,
     strengthMultiplier: 1.375,
     accuracyMultiplier: 2,

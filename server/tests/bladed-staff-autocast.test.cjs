@@ -57,6 +57,7 @@ function wielding(weaponId, spellbook = MagicSpellbook.NORMAL) {
 
 const BLADED_STAVES = [
   ItemIdentifiers.STAFF_OF_THE_DEAD, ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD,
+  ItemIdentifiers.TOXIC_STAFF_DEADMAN_, ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3,
   ItemIdentifiers.STAFF_OF_LIGHT, ItemIdentifiers.STAFF_OF_BALANCE,
 ];
 
@@ -135,6 +136,10 @@ test("bladed staves refuse the ancient selector but keep standard and Arceuus au
   const arceuus = switching(MagicSpellbook.ARCEUUS, ItemIdentifiers.KODAI_WAND,
     ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD, CombatSpells.SKELETAL_GRASP);
   assert.equal(arceuus.getCombat().getAutocastSpell(), CombatSpells.SKELETAL_GRASP);
+  for (const id of [ItemIdentifiers.TOXIC_STAFF_DEADMAN_, ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3]) {
+    const deadman = switching(MagicSpellbook.ARCEUUS, ItemIdentifiers.KODAI_WAND, id, CombatSpells.SKELETAL_GRASP);
+    assert.equal(deadman.getCombat().getAutocastSpell(), CombatSpells.SKELETAL_GRASP, `${id} Arceuus autocast`);
+  }
 });
 
 test("native Zuriel and LMS staff copies can select an Ancient autocast", async (t) => {
@@ -150,6 +155,7 @@ test("native Zuriel and LMS staff copies can select an Ancient autocast", async 
     { name: 'inactive Zuriel', id: core.CacheDefinitions.getObjId('zuriels_staff_bh_inactive'), allowed: false, equips: false },
     { name: 'Harmonised Nightmare', id: ItemIdentifiers.HARMONISED_NIGHTMARE_STAFF, allowed: false, equips: true },
     { name: 'Staff of the Dead', id: ItemIdentifiers.STAFF_OF_THE_DEAD, allowed: false, equips: true },
+    { name: 'Volatile Nightmare staff (Deadman)', id: ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF_DEADMAN_, allowed: true, equips: true },
   ];
   for (const { name, id, allowed, equips } of cases) {
     assert.ok(id > 0, `${name} exists in the active cache`);

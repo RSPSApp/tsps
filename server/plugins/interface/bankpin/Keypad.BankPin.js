@@ -12,6 +12,9 @@
 const Common = require("./Common.BankPin");
 
 const MAX_PIN = 9999;
+/** bankpin_anticracker, set as live sets it on a wrong entry (rsprox-2973-rev230 tick 22). */
+const ANTICRACKER_VARBIT = 1011;
+const WRONG_SOUND = 2277;
 /** Script 686's answers for the keypad's Exit and "I don't know it." buttons. */
 const EXIT_ANSWER = 12345;
 const FORGOTTEN_ANSWER = 54321;
@@ -76,7 +79,11 @@ function check(player, pin) {
   const { lockout, messages } = Common.data;
   const steps = Object.keys(lockout).map(Number).sort((a, b) => a - b);
   const step = steps.filter((count) => failures >= count).pop();
-  player.sendMessage(messages.wrong);
+  // As live (rsprox-2973 tick 22; also rsprox-1432, rsprox-1614): the anticracker varbit,
+  // a red message box (229) with synth 2277, not a plain game message.
+  player.getPacketSender().sendVarbit(ANTICRACKER_VARBIT, 1);
+  Common.core.StatementDialogue.send(player, messages.wrong);
+  player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
   if (step !== undefined) {
     const seconds = lockout[step];
     Common.set(player, "lockedUntil", Common.now() + seconds * 1000);

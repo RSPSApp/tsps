@@ -65,12 +65,17 @@ function fakePlayer(name = 'pintest') {
     setEnteredAmountAction: (action) => { player.amount = action; },
     getCurrentBankTab: () => 0,
     getBank: () => ({ open: () => { player.banksOpened++; bankOpen.add(player); } }),
-    getPacketSender: () => ({
-      sendInterfaceRemoval: () => { player.interface = -1; },
-      sendInterface: (id) => { player.interface = id; },
-      sendString: (text, uid) => { player.strings[uid] = text; },
-      sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; },
-      sendSoundEffect: (id) => { player.sounds.push(id); },
+    getPacketSender: () => (player.sender ??= {
+      sendInterfaceRemoval: () => { player.interface = -1; return player.sender; },
+      sendInterface: (id) => { player.interface = id; return player.sender; },
+      sendString: (text, uid) => { player.strings[uid] = text; return player.sender; },
+      sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; return player.sender; },
+      sendSoundEffect: (id) => { player.sounds.push(id); return player.sender; },
+      sendVarbit: (id, value) => { (player.varbits ??= {})[id] = value; return player.sender; },
+      sendTypedMessage: (type, text) => { (player.typedMessages ??= []).push([type, text]); return player.sender; },
+      sendChatboxInterface: (id) => { player.chatbox = id; return player.sender; },
+      sendClientScript: () => player.sender,
+      sendInterfaceFlagsRange: () => player.sender,
     }),
   };
   return player;
@@ -307,6 +312,12 @@ test('wrong entries: a lockout after two, three and four, kept over logout; a ri
   wrong();
   assert.equal(Common.get(player, 'failures'), 1);
   assert.equal(Keypad.lockedSeconds(player), 0);
+  // As live (rsprox-2973 tick 22): anticracker set, red mesbox (229) with synth 2277, no plain game message.
+  assert.equal(player.varbits[1011], 1, 'bankpin_anticracker set');
+  assert.ok(player.sounds.includes(2277), 'synth 2277 plays');
+  assert.equal(player.strings[(229 << 16) | 3], '<col=7f0000>That number was incorrect.<br>Please try again.', 'the message box text');
+  assert.ok(player.typedMessages.some(([, text]) => text === '<col=7f0000>That number was incorrect. Please try again.'), 'the mesbox chat line');
+  assert.ok(!player.messages.includes(Common.data.messages.wrong), 'not a plain game message');
   wrong();
   assert.equal(Keypad.lockedSeconds(player), 10);
   Settings.canBank({ player, allow: null, source: 'open' });

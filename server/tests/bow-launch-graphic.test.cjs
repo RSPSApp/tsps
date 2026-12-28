@@ -10,11 +10,13 @@ before(async () => { ({ core, api } = await World.start([[3222, 3218]])); });
 after(() => World.stop());
 
 /** What the archer shows on the first shot with `gear`, as [slot, id]: the last graphic put in each slot. */
-function firstShot(t, gear, special = false) {
+function firstShot(t, gear, special = false, { demon = false, x = 3225 } = {}) {
   const it = World.player(t, [3222, 3218]);
   World.wear(it, ...gear);
-  const npc = api.spawnNpc({ id: core.NpcIdentifiers.HILL_GIANT, x: 3225, y: 3218, z: 0, wanderRadius: 0 });
+  const npc = api.spawnNpc({ id: core.NpcIdentifiers.HILL_GIANT, x, y: 3218, z: 0, wanderRadius: 0 });
   t.after(() => api.removeNpc(npc));
+  // The harness loads no monster attributes, which the scorching bow reads.
+  if (demon) t.mock.method(npc.getCurrentDefinition(), "hasAttribute", (attribute) => attribute === "demon");
   const sent = [];
   for (const [name, slotOf] of [["performGraphic", () => 0], ["performGraphicInSlot", (slot) => slot]]) {
     const play = it[name].bind(it);
@@ -42,4 +44,12 @@ test("an ogre bow's arrow is in slot 0 (rsprox 243/923857 t81)", (t) => {
 
 test("a special's own launch takes the shot's place in slot 1", (t) => {
   assert.deepEqual(firstShot(t, ["DRAGON_THROWNAXE"], true), [[1, 1317]]);
+});
+// The thrownaxe and the scorching bow are recorded (rsprox 227/1856 t3986, 227/1756 t5615), and so is
+// the atlatl's special, a melee-reach swing (rsprox 231/911269 t7137).
+test("the rune thrownaxe, scorching bow and atlatl specials show theirs in slot 1 too", (t) => {
+  assert.deepEqual(firstShot(t, ["RUNE_THROWNAXE"], true), [[1, 257]]);
+  assert.deepEqual(firstShot(t, ["SCORCHING_BOW", "RUNE_ARROW"], true, { demon: true }), [[1, 2806]]);
+  const eclipse = ["ECLIPSE_ATLATL", "ECLIPSE_MOON_HELM", "ECLIPSE_MOON_CHESTPLATE", "ECLIPSE_MOON_TASSETS"];
+  assert.deepEqual(firstShot(t, eclipse, true, { x: 3223 }), [[1, 2797]]);
 });

@@ -166,8 +166,29 @@ test('Deposit-all says when some or none of the tools could be stored, and nothi
     assert.deepEqual(f.messages.splice(0), ['None of your items could be deposited.']);
     f.inventory.deleteNumber(noted('Bucket'), 10);
     depositAll();
-    assert.deepEqual(f.messages, [], 'the potato is not a tool, so there is nothing to say');
+    assert.deepEqual(f.messages.splice(0), ["You didn't have anything to deposit."], 'the potato is not a tool (tick 148)');
+    f.click('farming_tools:deposit_all');
+    assert.deepEqual(f.messages.splice(0), ["You didn't have anything to deposit."], 'the store button says the same (tick 104)');
     assert.equal(f.count('Potato'), 1);
+});
+// rsprox 4221 ticks 1201 and 1226: Deposit-all with a watering can and a gardening trowel carried stores both and says
+// "You deposit all of your items.".
+test('Deposit-all says it deposited everything when every tool fitted', t => {
+    const f = prepare(t);
+    const npc = core.NPC.create(core.CacheDefinitions.getNpcId('farming_tools_leprechaun'), new core.Location(2810, 3464, 0));
+    const depositAll = () => Services.farmingNpc({ player: f.player, npc, clickType: 1,
+        definition: { getName: () => 'Tool Leprechaun', getActions: () => ['Deposit-all'] } });
+    f.add('Watering can(8)'); f.add('Gardening trowel'); f.add('Potato');
+    depositAll();
+    assert.equal(f.stored('Watering can(8)'), 1);
+    assert.equal(f.stored('Gardening trowel'), 1);
+    assert.equal(f.count('Potato'), 1);
+    assert.deepEqual(f.messages.splice(0), ['You deposit all of your items.']);
+    f.add('Rake');
+    f.open();
+    f.click('farming_tools:deposit_all');
+    assert.equal(f.stored('Rake'), 1);
+    assert.deepEqual(f.messages.splice(0), ['You deposit all of your items.'], 'the store button says the same');
 });
 test('a double deposit cannot exceed capacity or consume the remainder', t => {
     const f = prepare(t, { Rake: 99 });

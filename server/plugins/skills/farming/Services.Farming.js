@@ -43,6 +43,8 @@ const PROTECTION_SETTING = 295;
 const PROTECTION_NO_ASK_VARBIT = 98; // settings_warning_confirmation_farming_protection
 const NOTED_TEXT = "The leprechaun exchanges your items for banknotes.";
 const NOTED_ONE_TEXT = "The leprechaun exchanges your item for a banknote.";
+const NOTHING_TO_DEPOSIT = "You didn't have anything to deposit.";
+const ALL_DEPOSITED = "You deposit all of your items.";
 const SOME_NOT_DEPOSITED = "Some of your items couldn't be deposited.";
 const NONE_DEPOSITED = "None of your items could be deposited.";
 const COMPOST_NAMES = ["", "Compost", "Supercompost", "Ultracompost", "Rotten tomato"];
@@ -615,23 +617,27 @@ function storeTool(player, slot, maximum = Infinity, quiet = false) {
 }
 /**
  * Deposit-all, from the leprechaun's option or his store's button (rsprox 4221, rev 238, normal world 367): every tool
- * that fits is stored with no line per item, then "Some of your items couldn't be deposited." when tools are left over
- * (ticks 327 and 1191, with noted buckets past the store's 1,000) or "None of your items could be deposited." when none
- * fitted (ticks 344 and 353). Other items carried don't count. Ours: nothing is said when every tool fitted, or when no
- * tool was carried (no recording).
+ * that fits is stored with no line per item, then one line for the lot. Other items carried don't count.
+ * - "You didn't have anything to deposit." when no tool was carried (ticks 104 and 148);
+ * - "You deposit all of your items." when every tool carried was stored (ticks 1201 and 1226);
+ * - "Some of your items couldn't be deposited." when tools are left over (ticks 327 and 1191, with noted buckets past
+ *   the store's 1,000);
+ * - "None of your items could be deposited." when none fitted (ticks 344 and 353).
  */
 function depositAllTools(player) {
     const inventory = player.getInventory(), storable = (item) => item && item.getId() >= 0 && toolCapacity(toolName(item.getId())) > 0;
-    let stored = false;
+    let carried = false, stored = false;
     for (let slot = 0; slot < inventory.capacity(); slot++) {
         const item = inventory.forSlot(slot);
         if (!storable(item)) continue;
+        carried = true;
         const id = item.getId(), before = inventory.getAmount(id);
         storeTool(player, slot, Infinity, true);
         if (inventory.getAmount(id) < before) stored = true;
     }
-    if (!inventory.getValidItems().some(storable)) return;
-    player.sendMessage(stored ? SOME_NOT_DEPOSITED : NONE_DEPOSITED);
+    if (!carried) player.sendMessage(NOTHING_TO_DEPOSIT);
+    else if (!inventory.getValidItems().some(storable)) player.sendMessage(ALL_DEPOSITED);
+    else player.sendMessage(stored ? SOME_NOT_DEPOSITED : NONE_DEPOSITED);
 }
 function farmingItemOnNpc(event) {
     const { player, target, itemId: id } = event;

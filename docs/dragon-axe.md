@@ -44,6 +44,12 @@ A second activation at zero energy refused the action. The depleted infernal
 axe, inactive crystal axe, ornamented dragon axe and inactive crystal felling
 axe also boosted 58 → 61 and spent all energy through the special control.
 
+## Echo axe
+
+The [Echo axe](https://oldschool.runescape.wiki/w/Echo_axe) has the same special. Rsprox recording **3275**
+(ticks 4879 and 29992) shows it with the dragon axe's animation 2876, graphic 479 and sound 2531, taking all
+the energy. Trailblazer Reloaded's axe (custom item 50003) copies it.
+
 ## Evidence limits
 
 The available activation captures are for the ordinary dragon axe. Variant

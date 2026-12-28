@@ -87,7 +87,7 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   }
   assert.equal(hasLightSource(fakePlayer()), false);
 
-  // 9s warning, 18s swarm, then 1 damage per tick.
+  // 9s warning, 18s swarm, two ticks later 1 damage per tick.
   assert.equal(darknessTickMessage(DARKNESS_WARNING_TICKS - 1), null);
   assert.equal(
     darknessTickMessage(DARKNESS_WARNING_TICKS),
@@ -95,8 +95,8 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   );
   assert.equal(darknessTickMessage(DARKNESS_SWARM_TICKS), "Tiny biting insects swarm all over you!");
   assert.equal(takesDarknessDamage(DARKNESS_WARNING_TICKS), false);
-  assert.equal(takesDarknessDamage(DARKNESS_SWARM_TICKS - 1), false);
-  assert.equal(takesDarknessDamage(DARKNESS_SWARM_TICKS), true);
+  assert.equal(takesDarknessDamage(DARKNESS_SWARM_TICKS + 1), false);
+  assert.equal(takesDarknessDamage(DARKNESS_SWARM_TICKS + 2), true);
 });
 
 test("the caves warn, swarm and damage an unlit player until a light is lit", async () => {
@@ -150,7 +150,10 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
 
   area.process(player); // tick 30
   assert.equal(messages[1], "Tiny biting insects swarm all over you!");
-  assert.equal(damage.length, 1, "one damage on the swarm tick");
+  area.process(player);
+  assert.equal(damage.length, 0, "no bite with the line nor a tick after it");
+  area.process(player);
+  assert.equal(damage.length, 1, "the first two ticks after it (rsprox 3199 t10419-10421)");
   area.process(player);
   assert.equal(damage.length, 2, "one damage per tick after");
 
@@ -160,7 +163,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
   assert.equal(attributes.get("darkness:no-light-ticks"), undefined);
 
   inventory.length = 0;
-  for (let tick = 0; tick < 30; tick++) area.process(player);
+  for (let tick = 0; tick < 32; tick++) area.process(player);
   assert.ok(damage.length > 2, "timer restarts when the light goes away");
 
   area.postLeave(player);
@@ -287,6 +290,9 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   assert.equal(damage.length,0);
   cave.process(player);
   assert.equal(messages.at(-1),"Tiny biting insects swarm all over you!");
+  cave.process(player);
+  assert.equal(damage.length,0,"the first bite is two ticks after the line");
+  cave.process(player);
   assert.equal(damage.length,1);
   const candle = new core.Item(core.ItemIdentifiers.LIT_CANDLE);
   inventory.push(candle);
@@ -415,9 +421,9 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
 
   assert.equal(attack(unlit), false, "no attacking without a light");
   assert.equal(attack(lit), null);
-  for (let tick = 0; tick < 31; tick++) { dungeon.process(unlit); dungeon.process(lit); }
+  for (let tick = 0; tick < 33; tick++) { dungeon.process(unlit); dungeon.process(lit); }
   assert.deepEqual(messages.get(unlit), ["You hear tiny insects skittering over the ground...", "Tiny biting insects swarm all over you!"]);
-  assert.equal(damage.get(unlit).length, 2, "one damage on the swarm tick and each tick after");
+  assert.equal(damage.get(unlit).length, 2, "one damage two ticks after the swarm line and each tick after");
   assert.deepEqual(messages.get(lit), []);
   assert.equal(damage.get(lit).length, 0, "a lit candle keeps the insects away");
   assert.equal(lit.getAttribute("darkness:no-light-ticks"), undefined);

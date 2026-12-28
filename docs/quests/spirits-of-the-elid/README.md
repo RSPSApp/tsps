@@ -160,8 +160,9 @@ Newest first.
     blow that kills its player, or after a logout, it counts for nothing and the target can be shot again. A player who dies as the
     water runs keeps the channel but gets no line of the machinery. A shot that is allowed always hits; the hitsplat on the target is not shown.
   - Any combat spell that can do damage brings the target down too (Wiki: "Attack it with Ranged or Magic"), and the channel
-    still takes 37 Ranged. It uses its runes and pays its base experience, 2 Magic and 4/3 Hitpoints. **Ours (no public
-    recording casts one):** it always hits, and the target is down after the arrow's six ticks.
+    still takes 37 Ranged. It uses its runes and pays its base experience, 2 Magic and 4/3 Hitpoints. Crumble Undead is refused:
+    the target is not undead (Wiki). **Ours (no recording we found casts a spell at it):** it always hits, and the target is
+    down after the arrow's six ticks.
 - **fixed (live capture, 2026-12-23)** The golems' fights.
   - A golem steps in beside the player, not in the doorway: one of three tiles two north of the player at the white door,
     3371,9547 or 3371,9549 at the grey one, 3369,9555, 3370,9555 or 3370,9556 at the black one. On that tick it says "You may

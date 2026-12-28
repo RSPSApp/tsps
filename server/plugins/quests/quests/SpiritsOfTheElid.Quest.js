@@ -1590,7 +1590,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   /**
    * Wiki: the target is attacked "with Ranged or Magic", the attack must do damage, and the channel needs 37 Ranged
    * even then. A combat spell that can do damage is one hit on it. Ours, as no recording casts one: it always hits, and
-   * the target is down after the arrow's six ticks.
+   * the target is down after the arrow's six ticks. Crumble Undead is refused: the target is not undead.
    */
   function handleTargetSpell(event) {
     const { player, npc, npcId, spell } = event;

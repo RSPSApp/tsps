@@ -358,7 +358,8 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
   function handlePanel(event) {
     const { player, buttonId } = event;
     const pillar = open.get(player);
-    if (!pillar || player.getPacketSender().getChatboxGroupId() !== PANEL || !usable(player)) return;
+    // Song of the Elves' library uses the same panel: a press that is not ours goes on to it.
+    if (!pillar || player.getPacketSender().getChatboxGroupId() !== PANEL || !usable(player)) return false;
     event.handled = true;
     if (buttonId === uid(CLOSE)) player.getPacketSender().sendInterfaceRemoval();
     else if (buttonId === uid(REMOVE)) takeOut(player, pillar);

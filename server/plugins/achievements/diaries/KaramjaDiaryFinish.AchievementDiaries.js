@@ -76,27 +76,20 @@ function sailed({ player, destination }) {
 }
 
 /**
- * The crossbow shortcut is both grapples: the first lands on the island in the river and gives nothing, the second
- * on the far shore gives the task (rsprox 227/1858 ticks 21219 and 21236-21239, going south). The landings are
- * 3142 and 3136 for the north channel, 3133 and 3127 for the south (agility-shortcuts.json, "Strong Tree (Karamja)").
+ * The crossbow shortcut is one bank-to-bank grapple: fire from one shore, swim to the island,
+ * walk it, grapple to the far shore, and the task completes on the second swim (rsprox-361
+ * ticks 6187-6207 going south; rsprox-1858 ticks 21257-21275 going north). The finish event
+ * carries the tile the grapple started from: a start on the island (3136 or 3133) is a single
+ * channel jump and does not count.
  */
-const STRONG_TREE_LANDINGS = new Map([[3136, "north"], [3133, "south"]]);
-const STRONG_TREE_FAR_SHORES = { north: 3127, south: 3142 };
-/** By player on the island: the shore they left, so grappling back to it is not a crossing. */
-const strongTreeFrom = new WeakMap();
+const STRONG_TREE_FAR_SHORE = new Map([[3142, 3127], [3127, 3142]]);
 
-function strongTreeGrappled(player) {
-  const y = player.getLocation().getY();
-  if (STRONG_TREE_LANDINGS.has(y)) {
-    strongTreeFrom.set(player, STRONG_TREE_LANDINGS.get(y));
-    return;
-  }
-  if (y === STRONG_TREE_FAR_SHORES[strongTreeFrom.get(player)]) complete(player, TASK.crossbow);
-  strongTreeFrom.delete(player);
+function strongTreeGrappled(player, start) {
+  if (STRONG_TREE_FAR_SHORE.get(start?.y) === player.getLocation().getY()) complete(player, TASK.crossbow);
 }
 
-function obstacle({ player, shortcut, method }) {
-  if (shortcut === "Strong Tree (Karamja)" && method === "grapple") strongTreeGrappled(player);
+function obstacle({ player, shortcut, method, start }) {
+  if (shortcut === "Strong Tree (Karamja)" && method === "grapple") strongTreeGrappled(player, start);
   if (shortcut === "Stepping stones (Western Brimhaven Dungeon)") complete(player, TASK.steppingStones);
 }
 

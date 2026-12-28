@@ -4949,7 +4949,7 @@
     },
     {
       "name": "Strong Tree (Karamja)",
-      "object": 17074,
+      "object": [17074,17075,17076],
       "at": [2873,3134,0],
       "option": "Grapple",
       "level": 53,

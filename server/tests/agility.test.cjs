@@ -1697,9 +1697,18 @@ test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (W
 
 test("the Strong Tree grapple crosses both channels in one click, as recorded (rsprox-361)", () => {
   const tree = [2873, 3134, 0];
+  hooks.events.length = 0;
   const geared = createPlayer(2874, 3142, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
-  operate(geared, 17074, tree);
+  const ticks = timeline(geared, 17074, tree);
   assert.deepEqual(tileOf(geared), [2874, 3127, 0], "one click: island, then the south bank");
+  const walked = ticks.map((entry) => entry.tile);
+  assert.ok(walked.some((tile) => tile[0] === 2875 && tile[1] === 3135), "walks round the tree on its east side (rsprox-361 ticks 6191-6199)");
+  assert.ok(!walked.some((tile) => tile[0] === 2874 && (tile[1] === 3134 || tile[1] === 3135)), "never through the 2x2 tree");
+  const swimTick = ticks.findIndex((entry) => entry.animations.includes(4464));
+  const secondFire = ticks.findIndex((entry, index) => index > swimTick && entry.animations.includes(4230));
+  assert.ok(secondFire - swimTick >= 12, `the second shot follows the island walk and pause (swim ${swimTick}, fire ${secondFire})`);
+  const crossed = hooks.events.find((event) => event.name === "agility:obstacle" && event.payload.shortcut === "Strong Tree (Karamja)");
+  assert.equal(crossed?.payload.start?.y, 3142, "the finish event carries the bank tile the crossing started from");
   assert.equal(geared.state.animations.filter((anim) => anim === 4230).length, 2, "fired at each tree");
   assert.ok(geared.state.animations.includes(4464) && geared.state.animations.includes(4465), "the recorded swims");
   assert.ok(geared.state.sounds.includes(2928) && geared.state.sounds.includes(2929), "fire and swim sounds");
@@ -1713,6 +1722,15 @@ test("the Strong Tree grapple crosses both channels in one click, as recorded (r
   assert.deepEqual(islander.state.spam.filter((line) => line.includes("successfully grapple")), [
     "You successfully grapple the tree on the island.",
   ]);
+});
+
+test("the Strong Tree stays grappleable while its ropes are out (17075/17076)", () => {
+  const tree = [2873, 3134, 0];
+  for (const treeId of [17075, 17076]) {
+    const islander = createPlayer(2874, 3136, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
+    operate(islander, treeId, tree);
+    assert.deepEqual(tileOf(islander), [2874, 3142, 0], `tree ${treeId} (ropes out) still grapples to the north bank`);
+  }
 });
 
 test("as captured (rsprox 4001, rev 237): a grapple wall fades out 5 ticks into the climb, lands with the fade in, and clears BUSY 2 ticks later", () => {

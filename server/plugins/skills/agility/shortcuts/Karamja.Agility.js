@@ -116,14 +116,32 @@ function treeLeg(from, to, channelName, dir, first) {
   ];
 }
 
+/**
+ * The island walk between channels, as captured (rsprox-361 ticks 6191-6204 going south;
+ * rsprox-1858 ticks 21261-21272 going north): round the 2x2 tree on its east side
+ * (x 2875), a pause of four ticks halfway, then on to the far island tile; the next shot
+ * follows a few ticks after arriving.
+ */
+function islandWalk(dir) {
+  const [first, second] = dir === "south"
+    ? [[[2875, 3136], [2875, 3135]], [[2875, 3134], [2875, 3133], [2874, 3133]]]
+    : [[[2875, 3133], [2875, 3134], [2875, 3135]], [[2875, 3136], [2874, 3136]]];
+  return [
+    { walk: first, arrive: true },
+    { wait: 4 },
+    { walk: second, arrive: true },
+    { wait: 3 },
+  ];
+}
+
 /** The legs from the end tile the player stands on: both channels from a bank, one from the island. */
 function treeCrossing(pos, north, south) {
   const legs = [];
   const ends = [
-    { tile: north[0], run: () => legs.push(...treeLeg(north[0], north[1], "north", "south", true), { walk: [south[1]], arrive: true }, { wait: 1 }, ...treeLeg(south[1], south[0], "south", "south", false)) },
+    { tile: north[0], run: () => legs.push(...treeLeg(north[0], north[1], "north", "south", true), ...islandWalk("south"), ...treeLeg(south[1], south[0], "south", "south", false)) },
     { tile: north[1], run: () => legs.push(...treeLeg(north[1], north[0], "north", "north", true)) },
     { tile: south[1], run: () => legs.push(...treeLeg(south[1], south[0], "south", "south", true)) },
-    { tile: south[0], run: () => legs.push(...treeLeg(south[0], south[1], "south", "north", true), { walk: [north[1]], arrive: true }, { wait: 1 }, ...treeLeg(north[1], north[0], "north", "north", false)) },
+    { tile: south[0], run: () => legs.push(...treeLeg(south[0], south[1], "south", "north", true), ...islandWalk("north"), ...treeLeg(north[1], north[0], "north", "north", false)) },
   ];
   const nearest = ends.sort((a, b) =>
     (Math.abs(a.tile[0] - pos.x) + Math.abs(a.tile[1] - pos.y)) - (Math.abs(b.tile[0] - pos.x) + Math.abs(b.tile[1] - pos.y)))[0];

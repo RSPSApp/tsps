@@ -177,7 +177,8 @@ blow is judged by the summoner's sword and place, which is ours). How many is re
 - The first climb out of the temple is stopped by falling rocks: the message, spotanim 271, a shake and
   a hit of 1 (1901; 3333 t2232, 572 t1233). The next climb arrives in the storm: "You must fight your
   way against a sandstorm!", overlay 296, sound 1314 (1906); going down closes it (2027).
-- After going down, rocks fall again some ticks later with no message (2036; 572 3 ticks, 3333 18).
+- After going down, rocks fall again some ticks later with no message (2036; 572 3 ticks, 3333 18), and
+  again and again on one who stays below (db1de8c7 13996, 14001, 14031). Ours are 2 to 30 ticks apart.
 
 ## Dialogue
 
@@ -222,8 +223,7 @@ player's own (db1de8c7 14311; ours is an area sound). Hits of 1 in Uzer during t
 
 Five more hits of 1 are falling rocks in the temple, each a tick after spotanim 271, the shake and the collapse sound:
 6fda120d 4471 and db1de8c7 14229, the rocks 2 and 13 ticks after the climb down lands (4468, 14215); and db1de8c7 13997, 14002 and
-14032, on a player who stayed below after the first climb was stopped (13976). Ours has rocks fall once after a climb down,
-3 to 18 ticks after the click, and none on one who stays below.
+14032, on a player who stayed below after the first climb was stopped (13976).
 
 Agrith-Naar regains a hitpoint every 20 ticks: e188f12e 194, 214, 234, 254, 274 and 294, worked out from his boss bar and the hits
 on him, and db1de8c7 has the same interval. Ours has the server's default of 100, as on main: the shared list of

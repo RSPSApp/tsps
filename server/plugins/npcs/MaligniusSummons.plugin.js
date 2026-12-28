@@ -9,7 +9,7 @@
  * - 3: the bolt lands. About half the time it is a fungus, and he curses; otherwise a zombie, a skeleton, a ghost or a skeleton
  *   mage, evenly, which says its own words.
  * - 6: the creature turns to him and walks along with him.
- * - 24: it falls apart; 27: it, or the fungus, is gone, and the creature leaves a puff of smoke a tick later.
+ * - 24: it falls apart, still walking with him; 27: it, or the fungus, is gone, and the creature leaves a puff of smoke a tick later.
  *
  * Not built: he turns away from whoever he faces two ticks before the cast. Ours: which of the seen tiles, evenly, out of those
  * nothing stands on; and he casts nothing while he isn't there.
@@ -112,8 +112,6 @@ function step(summons, random) {
       break;
     case FALL_AT:
       if (!npc) break;
-      npc.setFollowing(null);
-      npc.getMovementQueue().reset();
       npc.performAnimation(new core.Animation(creature.fall));
       break;
     case GONE_AT:

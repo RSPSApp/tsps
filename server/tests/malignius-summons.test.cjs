@@ -111,13 +111,16 @@ for (const [index, [id, says, sound, fall]] of [[1784, "DUUUHHH", 905, 5587], [1
     assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], TILE, "it stands still at first");
     s.run(18);
     assert.equal(npc.getLocation().getDistance(s.malignius.getLocation()), 1, "beside him");
-    const at = [npc.getLocation().getX(), npc.getLocation().getY()], animations = [];
+    const animations = [];
     const { performAnimation } = npc;
     npc.performAnimation = function (animation) { animations.push(animation.getId()); return performAnimation.call(this, animation); };
     s.run(1);
     assert.deepEqual(animations, [fall]);
+    s.malignius.setLocation(s.malignius.getLocation().transform(0, 2)); // he walks on as it falls apart
     s.run(2);
     assert.ok(s.creature() === npc, "26 ticks from the cast");
+    assert.equal(npc.getLocation().getDistance(s.malignius.getLocation()), 1, "still walking with him at 25 and 26");
+    const at = [npc.getLocation().getX(), npc.getLocation().getY()];
     s.run(1);
     assert.ok(!s.creature() && !npc.isRegistered(), "27 ticks from the cast");
     s.run(3);

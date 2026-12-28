@@ -74,7 +74,8 @@ no music area plays: only Rhapsody, which the clan hall piano plays and unlocks 
 
 In Area mode the session starts a random track of the area on entering it, and keeps the playing
 track when the player moves on to another area that plays it too; moving within an area changes
-nothing, and neither does a tile with no area (a gap between two), which keeps the last one. A track plays for its cache length (DB table 44, column 3, in ticks) plus one tick. Then
+nothing, and neither does a tile with no area (a gap between two), which keeps the last one. A track plays for its cache length (DB table 44, column 3, in ticks) plus one tick, or
+plus three when it was sent with the usual fade-in (0/60/60/0). Then
 the server sends track 147 (silence) with fade-out speed 20 and sets the current-track varp 3883 to
 -1; two ticks later it starts another of the area's tracks, picked at random but never the one
 that just ended, with zero fades. An area with one track plays it again. Entering an area unlocks
@@ -87,9 +88,14 @@ length from then. A plugin handing the music back after its own (`Music.areaTrac
 the area's tracks the same way.
 
 As captured (rsprox, 1,857 track ends in Area mode): the gap is two ticks in all but a few that
-an area change cut short. Tracks started after a gap end exactly length + 1 ticks later (1,482 of
-1,551); tracks started by an area change (with the 60-cycle fade-in) end at length + 1 or length + 3
-about equally, and the server uses + 1. In the 33 multi-track areas seen, none of 247 picks
+an area change cut short. In every mode the fades a song is sent with decide its end: with
+0/60/60/0 it is length + 3 (3,171 of 3,212 songs that played out: Area 236/03934 ticks 2366 to
+2702, Shuffle 236/03934 ticks 3731 to 4067, Single 240/911348 ticks 1151 to 1429),
+with none it is length + 1 (19,160 of 19,719, e.g. 236/03934 ticks 2704 to 3038). The song before
+does not matter: the five that faded in after silence or a jingle ended at + 3 too (226/01696 ticks 606
+to 1009, 227/00552 ticks 14834 to 15275). Of the 1,088 faded songs sent only once 1,080 ended at + 3; six
+others ended when the song they replaced was due to (232/00424 ticks 9727, 9731 and
+10016), and two ended five and six ticks early for no reason seen (235/03414 tick 379, 241/911608 tick 729). In the 33 multi-track areas seen, none of 247 picks
 repeated the track that had just ended (e.g. 237/04001, Yanille's Big Chords and Magic Dance
 alternating). Across 12 Area-mode recordings (641 track starts, the player's tile at each), the
 tile's Wiki area lists the track that started 462 times; most of the rest are starts on tiles the

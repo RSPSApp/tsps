@@ -37,6 +37,7 @@ import {
   PlayerAppearance,
   PlayerSyncState,
   PlayerView,
+  SONG_FADE_DEFAULTS,
   SONG_NO_FADES,
   SongFades,
 } from "./protocol/ClientProtocol";
@@ -248,15 +249,16 @@ export class PlayerSession {
     this.musicWaitsForWindow = true;
   }
 
-  /** Starts an area track; it plays for its cache length plus a tick, then the area moves on. */
+  /** Starts an area track; it plays to its end (`areaTrackEnd`), then the area moves on. */
   private startAreaTrack(player: Player, track: number, fades?: SongFades): void {
     this.lastMusicTrack = track;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
-    this.musicTrackEndsAt = this.areaTrackEnd(track);
+    const sent = fades ?? this.songFades(track) ?? SONG_FADE_DEFAULTS;
+    this.musicTrackEndsAt = this.areaTrackEnd(track, sent);
     this.startingAreaTrack = true;
     try {
-      player.getPacketSender().sendSong(track, fades ?? this.songFades(track));
+      player.getPacketSender().sendSong(track, sent);
     } finally {
       this.startingAreaTrack = false;
     }
@@ -289,9 +291,14 @@ export class PlayerSession {
     else this.startShuffleTrack(player, -1, false);
   }
 
-  private areaTrackEnd(track: number): number {
+  /**
+   * The tick a track sent now ends on: its cache length and a tick later, or three ticks when it fades in. The fades
+   * decide, not the song before: of 3,212 recorded songs that faded in and played out 3,171 ended at length + 3, the
+   * five after silence or a jingle too (rsprox 226/01696 ticks 606 and 1009); 19,160 of 19,719 without fades at + 1.
+   */
+  private areaTrackEnd(track: number, fades: SongFades = SONG_NO_FADES): number {
     const length = Music.lengthTicks(track);
-    return length === undefined ? -1 : this.musicTick + length + 1;
+    return length === undefined ? -1 : this.musicTick + length + (fades.fadeInDelay > 0 ? 3 : 1);
   }
 
   /**
@@ -348,16 +355,16 @@ export class PlayerSession {
 
   /**
    * Any other song sent to the client (a boss fight, a minigame) takes over from the area until the
-   * next area change; the area track sent again from its start (the volume restart) runs anew.
+   * next area change; the area track sent again from its start (the volume restart) runs anew, with `fades` as sent.
    */
-  public noteSongSent(track: number): void {
+  public noteSongSent(track: number, fades?: SongFades): void {
     this.lastSongSent = track;
     this.noteSent(track);
     this.resumedTrackAt = -1;
     if (this.startingAreaTrack) return;
     this.musicNextTrackAt = -1;
     this.musicEndedTrack = -1;
-    this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track) : -1;
+    this.musicTrackEndsAt = track === this.lastMusicTrack ? this.areaTrackEnd(track, fades) : -1;
   }
   private lastGroundItemRegion = -1;
   private lastGroundItemLevel = -1;

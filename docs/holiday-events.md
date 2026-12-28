@@ -34,9 +34,11 @@ hands over Halloween 2025's noted rewards on a later talk, says it in the chat, 
 
 **Known gaps.** Diango's Toy Store lacks the painted shortsword, kiteshield and shortbow that the Wiki lists
 (`shops.json` is generated, so this needs a new osrsreboxed-db export). These item options do nothing yet, because no
-source shows what the player does or because the server has no such option on other players: the Easter basket's Fling, the
-prop sword's Slash, the love crossbow's Enamour, the dragon candle dagger's Celebrate and the mystic cards on another player,
-the Oculus orb's Scry, and trick-or-treating another player with the treat cauldron. In Gilbert's meadow, lighting a fire,
+source shows what the player does: the Easter basket's Fling, the prop sword's Slash, the love crossbow's Enamour, the dragon
+candle dagger's Celebrate and the mystic cards on another player, and trick-or-treating another player with the treat
+cauldron. The Oculus orb's Scry is recorded (rsprox 232/3204 ticks 2420-4357) but needs a free camera mode that the server
+can't yet ask the client for. Whack with a rubber chicken works (`WhackWeapons.plugin.js`), without the fumble, whose chance
+has no source. In Gilbert's meadow, lighting a fire,
 planting and trapping are not refused as on live.
 
 ## The events

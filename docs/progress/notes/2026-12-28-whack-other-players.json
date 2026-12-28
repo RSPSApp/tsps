@@ -1,0 +1,8 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-28: other players have Whack while a rubber chicken, severed leg, golden tench or stale baguette is wielded (WhackWeapons.plugin.js). The wielder walks up and swings the weapon's own attack animation; no damage, no combat, no message (rsprox 231/418 ticks 311 and 864-867 for the severed leg; the Wiki pages for the other three). The option takes slot 5 as recorded and Recruit comes back when the weapon goes. Still missing: the rubber chicken's fumble (no source gives its chance), the prop sword's Slash, the love crossbow's Enamour, the dragon candle dagger's Celebrate and the mystic cards on another player (no source names their animations), the Easter basket's Fling (no recording) and the Oculus orb's Scry (recorded, but it needs a free camera packet in the client). whack-weapons run by the author: pass.",
+  "implementedIn": [
+    "server/plugins/items/WhackWeapons.plugin.js",
+    "server/tests/whack-weapons.test.cjs"
+  ]
+}

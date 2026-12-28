@@ -1,9 +1,10 @@
 {
   "item": "Bosses/Kalphite Queen",
-  "note": "2026-12-28, feat/kalphite-queen-ironman-room: an Ironman's roped tunnel has the normal way down, to a room Ironmen share, and the private one, to a fresh room each time. The two braziers are lit while the shared room is in use. Task statuses unchanged.",
+  "note": "2026-12-28, feat/kalphite-queen-ironman-room: an Ironman's roped tunnel has the normal way down, to a room Ironmen share, and the private one, to a fresh room each time. The two braziers are lit while the shared room is in use. A kill in either room counts for the Hard Desert Diary. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/bosses/kalphitequeen/Ironman.KalphiteQueen.js",
     "server/plugins/bosses/kalphitequeen/Encounter.KalphiteQueen.js",
-    "server/tests/kalphite-queen-ironman-rooms.test.cjs"
+    "server/tests/kalphite-queen-ironman-rooms.test.cjs",
+    "server/tests/kalphite-queen-ironman-world.test.cjs"
   ]
 }

@@ -57,6 +57,8 @@ function later(ticks, room, action) {
 function defineRoom() {
   return class IronmanQueenRoom extends core.PrivateArea {
     pluginName = "KalphiteQueen";
+    /** Her kill here counts as one in the public chamber where a private area's otherwise doesn't (the Desert Diary). */
+    isIronmanQueenRoom = true;
 
     constructor(isShared) {
       super([new core.Boundary(...CHAMBER)]);

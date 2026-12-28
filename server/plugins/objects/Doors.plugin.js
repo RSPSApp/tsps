@@ -760,6 +760,29 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 81,
     }),
+    // The Wizards' Guild's two double doors (west: rsprox 232/3139 ticks 2427-2432, 241/911601 ticks 327-331; east:
+    // 232/3139 ticks 2497-2499, 2519-2521): the opener steps onto the clicked leaf's row and walks through, both leaves
+    // open inwards, and the door is back two ticks later. ArdougneMagicGuildDiary decides who may pass (door:toggle).
+    ...[
+      { x: 2584, face: 2, inside: 2585, crossX: 2585, left: 3088, right: 3087 },
+      { x: 2597, face: 0, inside: 2596, crossX: 2597, left: 3087, right: 3088 },
+    ].map(({ x, face, inside, crossX, left, right }) => Object.freeze({
+      closed: [
+        [O.MAGIC_GUILD_DOOR, x, left, 0, face],
+        [O.MAGIC_GUILD_DOOR_2, x, right, 0, face],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, left, 0, face],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorl"), inside, left, 0, face === 2 ? 1 : 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, right, 0, face],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorr"), inside, right, 0, face === 2 ? 3 : 1],
+      ],
+      crossX,
+      standOnRow: true,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 46,
+    })),
     // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
     // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open. His front
     // door behind Garv and his treasure room's door as the partner crosses them (rsprox.com

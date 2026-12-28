@@ -5,6 +5,7 @@
 //     150"), in every shop of his rune stock, so a casket bought at a discount cannot be sold back for more than it cost.
 //  2. The street urchin is paid once; the payment is saved.
 //  3. Siamun's materials are looked at again when they are handed over, not chosen before the lines.
+//  4. Looking at a casket's runes first costs part of the discount (Wiki, Rogue Trader: "about a 6-10% cost difference").
 //  5. A line that is not on the Wiki is not in the Wiki scenes.
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
@@ -19,12 +20,20 @@ const state = (f) => f.p.getAttribute('rogue-trader:state');
 const sellPrice = (f, shopId, itemId) => core.ShopManager.sellPrice(core.ShopManager.shopsById.get(shopId), core.ItemDefinition.forId(itemId), f.p);
 const buyPrice = (shopId, itemId) => core.ShopDefinition.forId(shopId).getOriginalStock().find((s) => s.id === itemId).price ?? core.ItemDefinition.forId(itemId).getValue();
 
-async function reachOffer(f, t) {
-  constant(t, 0.0);
+async function reachOffer(f, t, afterOpening = 0) {
+  let value = 0;
+  t.mock.method(Math, 'random', () => value);
   H.setState(f, { clothes: 1, blackjacks: 1, runes: 2, stallvar: 1 });
   await H.talk(f); await H.read(f); await H.choose(f, 1); await H.read(f);
   await H.choose(f, 1); await H.read(f); await H.choose(f, 1);
+  value = afterOpening;
   return H.read(f);
+}
+
+/** What the open casket shop asks for every rune in it. */
+function dumpTotal(shopId) {
+  const { stock } = core.ShopManager.shopsById.get(shopId);
+  return core.ShopDefinition.forId(shopId).getOriginalStock().reduce((sum, { id }) => sum + stock.get(id) * buyPrice(shopId, id), 0);
 }
 
 test('1. runes sell back for half their value in the casket shop, the elemental shop and the other-runes shop', async (t) => {
@@ -71,9 +80,22 @@ test('1. the casket offer, sold back at once, loses money (the 3170 large offer:
   const offer = Number(pending.options[0].replace(/\D/g, ''));
   await H.choose(f, 2);
   const dump = f.shops[0];
+  const looked = dumpTotal(dump) / offer;
+  assert.ok(looked >= 1.06 && looked <= 1.1, `4. one by one, after a look, they cost ${looked} times the offer`);
   let back = 0;
   for (const entry of core.ShopDefinition.forId(dump).getOriginalStock()) back += entry.amount * sellPrice(f, dump, entry.id);
   assert.ok(back < offer, `selling back ${back} is less than the ${offer} paid`);
+});
+
+test('4. the elemental runes are never cheaper one by one, after a look, than all together', async (t) => {
+  for (const roll of [0, 0.4, 0.6, 0.99]) {
+    const f = H.actor(t);
+    const { pending } = await reachOffer(f, t, roll);
+    const offer = Number(pending.options[0].replace(/\D/g, ''));
+    await H.choose(f, 2);
+    const total = dumpTotal(f.shops[0]);
+    assert.ok(total >= offer, `roll ${roll}: ${total} for an offer of ${offer}`);
+  }
 });
 
 function urchinNear(f) {

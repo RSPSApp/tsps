@@ -1,4 +1,5 @@
 
+import { SharedAppearances } from "../net/SharedAppearances";
 import { Server } from '../Server';
 import { MobileList } from '../game/entity/impl/MobileList'
 import { ItemOnGround } from './entity/impl/grounditem/ItemOnGround';
@@ -1696,7 +1697,7 @@ export class World {
             });
         });
 
-        timed("flush_network_players", () => {
+        timed("flush_network_players", () => SharedAppearances.during(() => {
             World.players.forEach((player) => {
                 try {
                     if (World.shouldRunNetworkUpdates(player)) {
@@ -1707,7 +1708,7 @@ export class World {
                     player.requestLogout();
                 }
             });
-        });
+        }));
         timed("reset_player_updates", () => {
             // A bot can appear before its human observer in the player list. Keep
             // its flags until every observer has built this tick's sync frame.

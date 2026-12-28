@@ -5,6 +5,7 @@ import { PluginManager } from "../plugins/PluginManager";
 import { MAX_GAME_MESSAGE_BYTES } from "./BinaryChannel";
 import { BoatManager } from "../game/content/sailing/BoatManager";
 import { TemplatedInstanceArea, encodeIdentityScene } from "../game/model/areas/impl/TemplatedInstanceArea";
+import { SharedAppearances } from "./SharedAppearances";
 import { WorldEntitySync } from "../game/content/sailing/WorldEntitySync";
 import { Packet } from "./packet/Packet";
 import { PacketBuilder } from "./packet/PacketBuilder";
@@ -1050,8 +1051,10 @@ export class PlayerSession {
     const newlyVisible = !this.playerSyncState?.lastTiles.has(player.getIndex());
     // Equipment may have changed while this player was outside the observer's view.
     const dirty = forceAppearance || newlyVisible || player.getUpdateFlag().flagged(Flag.APPEARANCE);
-    let payload = dirty ? undefined : this.appearanceCache.get(player);
-    if (!payload) {
+    let payload = dirty ? SharedAppearances.get(player) : this.appearanceCache.get(player);
+    if (payload) {
+      if (dirty) this.appearanceCache.set(player, payload);
+    } else {
       const look = player.getAppearanceLook();
       const equipment = player.getEquipment().getItems();
       const skillAnimation = player.getSkillAnimation();
@@ -1126,6 +1129,7 @@ export class PlayerSession {
         animations
       );
       this.appearanceCache.set(player, payload);
+      SharedAppearances.add(player, payload);
     }
     const updates = this.createActorUpdates(
       player,

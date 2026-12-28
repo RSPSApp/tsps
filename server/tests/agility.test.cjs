@@ -3634,6 +3634,20 @@ test("Varrock's edge: a hop (741, sound 2461), the jump down and the landing wit
   assert.deepEqual(tileOf(player), [3236, 3417, 0]);
 });
 
+test("the ornate railings squeeze with synth 2490 (rsprox 362 ticks 5340, 6219)", () => {
+  for (const [objectId, at, landing] of [
+    [16552, [3424, 3476, 0], [3423, 3476, 0]],
+    [17000, [3425, 3484, 0], [3425, 3483, 0]],
+  ]) {
+    const player = createPlayer(at[0], at[1], at[2], 65);
+    const ticks = timeline(player, objectId, at);
+    const squeezeTick = ticks.findIndex((entry) => entry.animations.includes(746));
+    assert.ok(squeezeTick >= 0, `${at}: the squeeze plays`);
+    assert.deepEqual(ticks[squeezeTick].sounds, [2490], `${at}: synth 2490 with the squeeze`);
+    assert.deepEqual(tileOf(player), landing);
+  }
+});
+
 test("the castle-wall jump downs land with synth 2462 on the leap tick (rsprox 349, 358)", () => {
   for (const [objectId, at, landing] of [
     [17051, [3033, 3390, 1], [3033, 3390, 0]],

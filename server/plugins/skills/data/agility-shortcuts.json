@@ -1467,9 +1467,11 @@
       "between": {
         "ends": [[3423,3476,0],[3424,3476,0]],
         "cross": [
+          {"sound":2490},
           {"move":"to","anim":"SQUEEZE_WINDOW","speed":[0,50]}
         ]
-      }
+      },
+      "note": "rsprox capture 362 (rev 230): synth 2490 with the squeeze move (ticks 6217-6219)"
     },
     {
       "name": "Ornate railing (north)",
@@ -1478,9 +1480,11 @@
       "between": {
         "ends": [[3425,3483,0],[3425,3484,0]],
         "cross": [
+          {"sound":2490},
           {"move":"to","anim":"SQUEEZE_WINDOW","speed":[0,50]}
         ]
-      }
+      },
+      "note": "rsprox capture 362 (rev 230): synth 2490 with the squeeze move (tick 5340)"
     },
     {
       "name": "Rocks (Mort Myre, up)",

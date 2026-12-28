@@ -403,7 +403,10 @@ function fail(player, { logout = false, died = false } = {}) {
   const challenge = end(player);
   if (!challenge) return;
   if (challenge.result) hooks.completed(player, challenge, { logout });
-  else hooks.failed(player, challenge, { logout, died });
+  else {
+    if (!logout) Common.refreshInterface(player);
+    hooks.failed(player, challenge, { logout, died });
+  }
 }
 
 /**

@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const Names = require("../../areas/moruirek/Names.MorUiRek");
+const { SIDE_TABS, restoreSideTabs } = require("../../quests/QuestScenes");
 
 /** Completions of challenge n (1-6) are kept here and mirrored to its varp. */
 const completionsAttribute = (challenge) => `tzhaar-ket-rak:challenge-${challenge}-completions`;
@@ -87,6 +88,16 @@ function fade(player, out) {
 
 function closeFade(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+}
+
+/** The side tabs live reopens as a challenge ends (rsprox 235/03886 tick 159); its combat tab only gets its text again. */
+const REOPENED_TABS = [SIDE_TABS.stats, SIDE_TABS.journal, SIDE_TABS.worn, SIDE_TABS.prayer, SIDE_TABS.settings, SIDE_TABS.emotes];
+
+/** A challenge over, won or not: the PvP icons, the combat tab's text and the side tabs sent again. */
+function refreshInterface(player) {
+  api.emitCustomEvent("pvp-icons:remount", { player });
+  core.WeaponInterfaceManager.sendCategoryText(player);
+  restoreSideTabs(player, REOPENED_TABS);
 }
 
 /** Sends one of the data's varbits by its key there. */
@@ -222,4 +233,5 @@ module.exports = {
   get core() { return core; },
   get data() { return data; },
   get ids() { return ids; },
+  refreshInterface,
 };

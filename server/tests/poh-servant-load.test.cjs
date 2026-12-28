@@ -347,59 +347,115 @@ test("house entry does not leave the servant on an enclosed garden tile", (t) =>
   assert.equal(canStepFrom(house, at), true, `loaded on ${at.getX()},${at.getY()},${at.getZ()} with no step out`);
 });
 
-function chat(t, p) {
-  const log = [];
-  let choices = null;
-  const Core = require("../plugins/skills/construction/Core.Construction");
-  t.mock.method(Core.api, "sendMultiChatboxPrompt", (player, title, ...pairs) => {
-    if (player !== p) return true;
-    log.push({ menu: title, options: pairs.filter(x => typeof x === "string") });
-    choices = pairs.filter(x => typeof x === "function");
-    return true;
-  });
-  return {
-    log,
-    choose(n) { const list = choices; choices = null; assert.ok(list, "a menu is open"); list[n - 1](p, n - 1, ""); },
-  };
-}
-
-test("a walk guide still reaches the owner when the servant wanders every tick", (t) => {
-  const previous = NPCMovementCoordinator.WANDER_CHANCE;
-  NPCMovementCoordinator.WANDER_CHANCE = 1;
-  t.after(() => { NPCMovementCoordinator.WANDER_CHANCE = previous; });
-  const owner = player(t);
-  const save = servantSave();
+/** A house whose owner stands in the parlour, with the servant numbered `which`, and a guest at the entrance. */
+function visit(t, which, { greet = false, entrance = true } = {}) {
+  const owner = player(t), save = servantSave();
   save.doorMode = 1;
+  save.servant = { id: Servants.SERVANTS[which].id, pay: 16, greet };
   owner.setAttribute("construction:house", save);
   t.after(() => House.releaseHouse(owner, true));
   t.mock.method(House, "saveHouse", () => {});
   const house = enter(t, owner);
   const parlour = builtRooms(house).find(room => house.getRoom(room)?.roomKey === "PARLOUR");
-  const offset = openOffset(house, parlour);
-  const corner = house.roomCorner(parlour);
+  const offset = openOffset(house, parlour), corner = house.roomCorner(parlour);
   owner.moveTo(new core.Location(corner.getX() + offset.dx, corner.getY() + offset.dy, corner.getZ()));
   owner.setNeedsPlacement(false);
-  Servants.callServant(owner);
+  const npc = house.getNpcs().find(n => n.isRegistered() && n.getId() === save.servant.id);
+  const post = house.getEntryLocation();
+  npc.moveTo(new core.Location(post.getX() + (entrance ? 1 : 3), post.getY(), post.getZ()));
+  npc.getMovementCoordinator().setRadius(0);
   const guest = player(t);
   guest.moveTo(new core.Location(2954, 3224, 0));
   guest.setNeedsPlacement(false);
+  const said = [], fades = [], bows = [];
+  let choices = null;
+  const Core = require("../plugins/skills/construction/Core.Construction");
+  t.mock.method(Core.api, "sendMultiChatboxPrompt", (p, title, ...pairs) => {
+    said.push(pairs.filter(x => typeof x === "string").join("|"));
+    choices = pairs.filter(x => typeof x === "function");
+    return true;
+  });
+  const { PlayerDialogue, NpcDialogue } = Core;
+  for (const Kind of [PlayerDialogue, NpcDialogue]) {
+    const { send } = Kind.prototype;
+    t.mock.method(Kind.prototype, "send", function (p) { if (p === guest) said.push(this.getText().replaceAll("<col=000080>", "")); return send.call(this, p); });
+  }
+  const sender = guest.getPacketSender(), open = sender.sendSubInterface.bind(sender);
+  t.mock.method(sender, "sendSubInterface", (uid, id, ...rest) => { if (id === 174) fades.push([tick, rest[1].postScripts[0].args[1] === 255 ? "out" : "in"]); return open(uid, id, ...rest); });
+  t.mock.method(npc, "performAnimation", (animation) => bows.push([tick, animation.getId()]));
+  let tick = 0;
   House.visitHouse(guest, owner.getUsername(), 1);
   assert.ok(House.houseFor(guest) === house, "the guest is in the house");
-  const npc = servantOf(house);
-  guest.moveTo(house.getEntryLocation().clone());
   guest.setNeedsPlacement(false);
-  npc.moveTo(guest.getLocation().clone());
-  const talk = chat(t, guest);
-  Servants.talk({ player: guest, npc, npcId: npc.getId() });
-  assert.deepEqual(talk.log.at(-1).options, ["Take me to the owner", "Show me the way out", "Nothing, thanks"]);
-  talk.choose(1);
-  assert.equal(npc.isScriptedMovement(), true);
-  let arrived = 0;
-  for (let tick = 1; tick <= 15 && !arrived; tick++) {
-    core.World.process();
-    if (guest.getFollowing() == null && npc.getLocation().getDistance(owner.getLocation()) <= 1
-      && guest.getLocation().getDistance(npc.getLocation()) <= 2) arrived = tick;
-  }
-  assert.ok(arrived > 0 && arrived <= 15, `the guest reached the owner in ${arrived} ticks`);
-  assert.equal(npc.isScriptedMovement(), false);
+  return {
+    owner, house, npc, guest, said, fades, bows, post,
+    tick() { tick++; core.World.process(); },
+    now: () => tick,
+    talk() { Servants.talk({ player: guest, npc, npcId: npc.getId() }); },
+    next() { guest.getDialogueManager().advance(); },
+    choose(n) { const list = choices; choices = null; assert.ok(list, "a menu is open"); list[n - 1](guest, n - 1, ""); },
+  };
+}
+
+// rsprox 230/911211 (Rick), 911214 (Maid), 911215 (Cook), 911216 (Butler) and 911217 (Demon butler).
+const GUEST_TALKS = [
+  ["'Allo mate! Shall I take you to the guvner?", "Lead on.|I'll find my own way.|Can you show me out?", "All right, mate."],
+  ["Good day, sir!", "Thank you|Can you show me out?", "Do come back soon."],
+  ["Good day, sir.", "Thank you|Can you show me out?", "This house not good enough for you? All right, follow me."],
+  ["Good day, sir.", "Thank you|Can you show me out?", "Certainly. I do hope sir's visit was enjoyable."],
+  ["May the great powers smile upon you, honoured guest!", "Thank you|Can you show me out?", "I shall use my demonic powers to transport thee to the edge of this realm."],
+];
+for (const [which, [greeting, options, farewell]] of GUEST_TALKS.entries()) {
+  test(`a guest talks to servant ${which} in its own words and is shown out through black`, (t) => {
+    const f = visit(t, which);
+    f.talk();
+    f.next();
+    assert.deepEqual(f.said, [greeting, options]);
+    assert.deepEqual(f.bows, [[0, 858]]);
+    f.choose(options.split("|").length);
+    f.next();
+    assert.deepEqual(f.said.slice(2), ["Can you show me out?", farewell]);
+    f.next();
+    for (let i = 0; i < 6 && House.houseFor(f.guest); i++) f.tick();
+    assert.ok(!House.houseFor(f.guest), "outside");
+    assert.deepEqual(f.fades.map(([at, way]) => [at - f.fades[0][0], way]), [[0, "out"], [2, "in"]]);
+  });
+}
+
+test("a servant told to greet guests walks up to one, and Rick leads them to the owner (rsprox 230/911210 ticks 14-44)", (t) => {
+  const f = visit(t, 0, { greet: true, entrance: false });
+  for (let i = 0; i < 12 && !f.said.length; i++) f.tick();
+  assert.deepEqual(f.said, [GUEST_TALKS[0][0]]);
+  assert.ok(f.npc.getLocation().getDistance(f.guest.getLocation()) <= 1);
+  assert.equal(f.bows.length, 1);
+  f.next();
+  f.choose(1);
+  assert.equal(f.said.at(-1), "Lead on!");
+  f.next();
+  while (f.guest.getLocation().getDistance(f.owner.getLocation()) > 1 && f.now() < 40) f.tick();
+  assert.equal(f.guest.getLocation().getDistance(f.owner.getLocation()), 1);
+  assert.ok(f.npc.getLocation().getDistance(f.owner.getLocation()) <= 1);
+  assert.equal(f.bows.length, 2);
+  const led = f.now();
+  while (f.npc.getLocation().getDistance(f.post) > 1 && f.now() < led + 20) f.tick();
+  assert.equal(f.now() - led, 6, "back at his post");
+  assert.equal(f.npc.isScriptedMovement(), false);
+});
+
+test("a servant with no order to greet waits to be spoken to; an item used on it, or a guest's own way, is only a talk", (t) => {
+  const f = visit(t, 0);
+  for (let i = 0; i < 8; i++) f.tick();
+  assert.deepEqual(f.said, []);
+  f.guest.getInventory().add(new core.Item(core.ItemIdentifiers.DEATH_RUNE, 1));
+  const event = { player: f.guest, target: f.npc, slot: 0, itemId: core.ItemIdentifiers.DEATH_RUNE };
+  Servants.itemOnServant(event);
+  assert.equal(event.handled, true);
+  f.next();
+  f.choose(2);
+  f.next();
+  assert.deepEqual(f.said.slice(2), ["I'll find my own way.", "All right, mate, see you later!"]);
+  assert.equal(f.guest.getInventory().getAmount(core.ItemIdentifiers.DEATH_RUNE), 1);
+  f.next();
+  assert.ok(House.houseFor(f.guest) === f.house);
+  assert.deepEqual(f.fades, []);
 });

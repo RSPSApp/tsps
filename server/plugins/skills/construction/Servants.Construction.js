@@ -22,6 +22,7 @@ const SCROLL = Ids.obj("league_6_butler_scroll");
 const Instance = require("./Instance.Construction");
 const House = require("./House.Construction");
 const Estate = require("./Estate.Construction");
+const ObstacleRunner = require("../agility/ObstacleRunner.Agility");
 // Guild NPCs are the following cache morphs; varbit 2190 hides the hired candidate.
 const SERVANTS = [
   { id: Npcs.RICK, key: "poh_servant_dogsbody", type: 1, level: 20, wage: 500, capacity: 6, ticks: 100, food: Items.SHRIMPS },
@@ -46,6 +47,11 @@ const MEAL_COST = { tea: 1, dinner: 2, drinks: 0 };
 const MEAL_TICKS = { tea: 40, drinks: 27 };
 const TASK_TYPES = { bank: 1, unnote: 2, fetch: 3, sawmill: 4 };
 const TASK_LABELS = { bank: "Take to bank", unnote: "Un-note", fetch: "Fetch from bank", sawmill: "Take to sawmill" };
+// Guests (rsprox 230/911210-911218): the bow, when the servant sets off towards one, and how long it stays with the owner.
+const BOW_ANIMATION = Ids.seq("emote_bow");
+const GREET_DELAY = 2;
+const GREET_TICKS = 30; // ours: how long it tries to reach them
+const POST_TICKS = 6;
 const runtimes = new WeakMap();
 const MATERIALS = [Items.PLANK, Items.OAK_PLANK, Items.TEAK_PLANK, Items.MAHOGANY_PLANK,
   Items.SOFT_CLAY, Items.LIMESTONE_BRICK, Items.STEEL_BAR, Items.BOLT_OF_CLOTH,
@@ -171,8 +177,8 @@ function removeNpc(runtime) {
   if (!runtime.npc) return;
   const npc = runtime.npc;
   runtime.npc = undefined;
-  if (runtime.guide?.guest.getFollowing() === npc) runtime.guide.guest.setFollowing(null);
-  endGuide(runtime);
+  runtime.arrivals = undefined;
+  runtime.returnAt = undefined;
   runtime.house.leave(npc, false);
   PluginManager.removeNpc(npc);
 }
@@ -320,7 +326,7 @@ function leaveServantHouse(player, house) {
 function enterServantHouse(player, house) {
   if (house.owner !== player) {
     const runtime = house.owner && runtimes.get(house.owner);
-    if (runtime?.npc && house.save.servant?.greet) runtime.npc.forceChat(`Welcome to ${house.owner.getDisplayName()}'s house!`);
+    if (runtime?.npc && house.save.servant?.greet) (runtime.arrivals ??= []).push({ guest: player, at: World.getProcessCycle() });
     return;
   }
   if (!definition(house.save)) return;
@@ -428,7 +434,7 @@ function handOver(player, runtime, asked = false) {
 }
 function startServantTask(player, task) {
   const runtime = ownerContext(player), save = House.houseStateFor(player), servant = save.servant, def = definition(save);
-  if (!runtime || !servant || !def || runtime.due !== undefined || runtime.guide || runtime.meal) return false;
+  if (!runtime || !servant || !def || runtime.due !== undefined || runtime.meal) return false;
   if (!Number.isSafeInteger(task.amount) || task.amount < 1 || !Number.isSafeInteger(task.itemId) || task.itemId < 1) return false;
   if (!payFromMoneyBag(player)) return false;
   // The goods it still holds come first: the player's, or what the bank had no room for.
@@ -701,10 +707,14 @@ function greetGuests(player, runtime) {
   if (!present(player, runtime)) return;
   runtime.house.save.servant.greet = true;
   runtime.npc.setFollowing(null);
+  toPost(runtime);
+  persist(player);
+}
+/** To the entrance, where a servant told to greet guests stays. */
+function toPost(runtime) {
   const entry = runtime.house.getEntryLocation();
   runtime.npc.moveTo(entry);
   wanderFrom(runtime.npc, runtime.house, entry);
-  persist(player);
 }
 function bankMenu(player, runtime) {
   const def = definition(runtime.house.save);
@@ -832,6 +842,8 @@ function offerMeal(player, runtime, meal) {
  */
 function itemOnServant(event) {
   const player = event.player, runtime = ownerContext(player);
+  const visited = runtime ? null : visitedRuntime(player);
+  if (visited?.npc && event.target === visited.npc) { event.handled = true; guestTalk(player, visited); return; }
   if (!runtime || event.target !== runtime.npc) return;
   event.handled = true;
   const item = player.getInventory().getItems()[event.slot];
@@ -944,26 +956,88 @@ function returnCargo(player) {
   removeNpc(runtime);
   persist(player);
 }
-function guestMenu(guest, runtime) {
+/** The servant of the house `guest` is visiting, if its owner has one at home. */
+function visitedRuntime(guest) {
+  const house = guest.getPrivateArea();
+  return house instanceof Instance.PlayerHouseInstance && house.owner && house.owner !== guest ? runtimes.get(house.owner) : undefined;
+}
+function withGuest(guest, runtime) { return !!runtime.npc && runtime.due === undefined && visitedRuntime(guest) === runtime; }
+/** The servant's bow to a guest. */
+function bow(npc, guest, delay = 0) {
+  npc.setPositionToFace(guest.getLocation());
+  npc.performAnimation(new api.core.Animation(BOW_ANIMATION, delay));
+}
+/**
+ * A guest's talk with the servant (rsprox 230/911210, 911211 and 911214-911218): Rick offers to lead them to the owner, the
+ * others only bid them good day, and all of them show a guest out. An item used on the servant opens the same talk (911218 tick 34).
+ */
+function guestTalk(guest, runtime) {
   if (runtime.due !== undefined || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner))) { guest.sendMessage("The servant is busy."); return; }
-  api.sendMultiChatboxPrompt(guest, "How may I help you?", "Take me to the owner", () => guide(guest, runtime, false),
-    "Show me the way out", () => guide(guest, runtime, true), "Nothing, thanks", () => {});
+  const def = definition(runtime.house.save), head = runtime.npc.getId();
+  const reply = (line, situation, action) => () => { if (withGuest(guest, runtime)) converse(guest, [playerSays(line), npcSays(def, situation, head)], action); };
+  const out = ["Can you show me out?", reply("guestOut", "guestOut", () => showOut(guest, runtime))];
+  bow(runtime.npc, guest);
+  converse(guest, [npcSays(def, "guest", head)], () => {
+    if (!withGuest(guest, runtime)) return;
+    if (LINES[def.key].guestAlone) menu(guest, "Select an option",
+      "Lead on.", () => { if (withGuest(guest, runtime)) converse(guest, [playerSays("guestLead")], () => leadToOwner(guest, runtime)); },
+      "I'll find my own way.", reply("guestAlone", "guestAlone"), ...out);
+    else menu(guest, "Select an option", "Thank you", () => converse(guest, [playerSays("guestThanks")]), ...out);
+  });
 }
-function guide(guest, runtime, outside) {
-  if (guest.getPrivateArea() !== runtime.house || runtime.due !== undefined || runtime.guide || !runtime.npc || !runtime.house.owner
-    || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner)) || runtime.house.save.servant?.cargo) return;
-  runtime.guide = { guest, outside };
-  // A wander step resets the route, so the existing walk would not reach the owner.
-  runtime.npc.setScriptedMovement(true);
-  guest.setFollowing(runtime.npc);
-  guest.sendMessage("Follow me, please.");
+/** 911211 ticks 182-184: black on the last continue, outside two ticks later. */
+function showOut(guest, runtime) {
+  if (!withGuest(guest, runtime)) return;
+  ObstacleRunner.run({ player: guest }, [{ fade: "out" }, { wait: 2 },
+    { run: () => { if (guest.getPrivateArea() === runtime.house) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save)); } },
+    { fade: "in" }, { wait: 2 }]);
 }
-function endGuide(runtime) {
-  const npc = runtime.npc;
-  runtime.guide = undefined;
-  if (!npc) return;
-  npc.setScriptedMovement(false);
-  wanderFrom(npc, runtime.house, npc.getLocation());
+/** An open tile beside the owner to set a guest down on; none beside an owner in a combat ring, which has its own way in. */
+function besideOwner(house) {
+  if (require("./CombatRings.Construction").inRing(house.owner)) return undefined;
+  const at = house.owner.getLocation();
+  return LOAD_STEPS.map(([dx, dy]) => new Location(at.getX() + dx, at.getY() + dy, at.getZ()))
+    .find((tile) => inBuiltRoom(house, tile) && canStepFrom(tile, house));
+}
+/** 911210 ticks 34-44: the guest and Rick are beside the owner two ticks after the screen goes black; Rick bows, and is back at his post six ticks on. */
+function leadToOwner(guest, runtime) {
+  if (!withGuest(guest, runtime) || !besideOwner(runtime.house)) return;
+  ObstacleRunner.run({ player: guest }, [{ fade: "out" }, { wait: 2 },
+    { run: () => {
+      const tile = withGuest(guest, runtime) ? besideOwner(runtime.house) : null;
+      if (!tile) return;
+      const { npc } = runtime;
+      guest.moveTo(tile);
+      npc.getMovementQueue().reset();
+      npc.moveTo(runtime.house.owner.getLocation().clone());
+      wanderFrom(npc, runtime.house, npc.getLocation());
+      bow(npc, guest, 30);
+      if (!runtime.house.save.servant.greet) return;
+      npc.setScriptedMovement(true);
+      runtime.returnAt = World.getProcessCycle() + POST_TICKS;
+    } },
+    { fade: "in" }, { wait: 2 }]);
+}
+/** The servant told to greet guests walks up to one who has just arrived (911215 ticks 19-26), then speaks. */
+function greetArrival(runtime, cycle) {
+  const { npc } = runtime, [arrival] = runtime.arrivals;
+  const { guest, at } = arrival, tile = guest.getLocation();
+  if (cycle < at + GREET_DELAY) return;
+  const over = guest.getPrivateArea() !== runtime.house || !runtime.house.save.servant?.greet || runtime.house.save.servant.cargo || cycle > at + GREET_TICKS
+    || guest.getDialogueManager().getCurrent();
+  const near = npc.getLocation().getZ() === tile.getZ() && npc.getLocation().getDistance(tile) <= 1;
+  if (over || near) {
+    runtime.arrivals.shift();
+    if (!runtime.arrivals.length) runtime.arrivals = undefined;
+    npc.setScriptedMovement(false);
+    if (!over) guestTalk(guest, runtime);
+    return;
+  }
+  // A wander step resets the route, so the walk up would not reach the guest.
+  npc.setScriptedMovement(true);
+  // Ours: from another floor the servant comes straight back to the entrance.
+  if (npc.getLocation().getZ() !== tile.getZ()) npc.moveTo(runtime.house.getEntryLocation());
+  else PathFinder.calculateWalkRoute(npc, tile.getX(), tile.getY());
 }
 /** Back from an errand: the money bag pays a wage that is due, then the servant hands over what it brought. */
 function returnFromErrand(player, runtime) {
@@ -1015,17 +1089,13 @@ function processServant(player) {
   }
   const servant = runtime.house.save.servant;
   if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
-  if (runtime.guide && runtime.npc) {
-    const { guest, outside } = runtime.guide;
-    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { endGuide(runtime); return; }
-    const target = outside ? runtime.house.getEntryLocation() : player.getLocation();
-    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); endGuide(runtime); return; }
-    if (runtime.npc.getLocation().getDistance(target) <= 1 && guest.getLocation().getDistance(runtime.npc.getLocation()) <= 2) {
-      guest.setFollowing(null);
-      endGuide(runtime);
-      if (outside) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save));
-    } else if (cycle % 2 === 0 && runtime.npc.getLocation().getDistance(guest.getLocation()) < 6) PathFinder.calculateWalkRoute(runtime.npc, target.x, target.y);
-  }
+  if (!runtime.npc) return;
+  if (runtime.returnAt !== undefined) {
+    if (cycle < runtime.returnAt) return;
+    runtime.returnAt = undefined;
+    runtime.npc.setScriptedMovement(false);
+    if (servant?.greet && !servant.cargo) toPost(runtime);
+  } else if (runtime.arrivals) greetArrival(runtime, cycle);
 }
 function readScroll(event) {
   const player = event.player;
@@ -1056,7 +1126,7 @@ function talk(event) {
   if (house instanceof Instance.PlayerHouseInstance) {
     const runtime = house.owner && runtimes.get(house.owner);
     if (runtime?.npc !== event.npc) return true;
-    if (house.owner === player) { if (ownerContext(player) === runtime && runtime.due === undefined) ownerTalk(player, runtime); } else guestMenu(player, runtime);
+    if (house.owner === player) { if (ownerContext(player) === runtime && runtime.due === undefined) ownerTalk(player, runtime); } else guestTalk(player, runtime);
   } else if (event.npcId === Npcs.CHIEF_SERVANT) chiefTalk(event);
   else guildTalk(event, def);
   return true;

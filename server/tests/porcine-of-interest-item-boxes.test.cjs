@@ -10,7 +10,7 @@ const BOX_ITEM = (193 << 16) | 1;
 const BOX_ZOOM = 400;
 const [NOT_STARTED, ATTACKED, HAS_GOGGLES, HAS_FOOT, BOUNTY_COLLECTED, COMPLETE] = [0, 4, 5, 7, 8, 9];
 const HOLE = 40341, HOLE_AT = [3150, 3347], BESIDE_HOLE = [3150, 3349, 0];
-const EYEWAR = "This area is extremely dangerous without protective eyewear!";
+const EYEWEAR = "This area is extremely dangerous without protective eyewear!";
 const [SCRIBBLED_NOTE, GOGGLES, FOOT, COINS, LOGS] = [21664, 24942, 24944, 995, 1511];
 const [SARAH, SPRIA] = [501, 10434];
 const NOTICE_BOARD = 40307, BOARD = [3086, 3251];
@@ -100,7 +100,7 @@ test("a pack that fills up during her talk gets no goggles and no stage", async 
 test("after the quest, climbing down without the goggles worn warns first", async (t) => {
   const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
   await h.clickObject(f, HOLE, HOLE_AT);
-  assert.equal(h.shown(f).text, EYEWAR);
+  assert.equal(h.shown(f).text, EYEWEAR);
   assert.deepEqual(boxes(f), [[GOGGLES, BOX_ZOOM]]);
   await h.continueLine(f);
   assert.equal(h.shown(f).who, "menu");
@@ -108,6 +108,21 @@ test("after the quest, climbing down without the goggles worn warns first", asyn
   h.ticks(f, 10);
   assert.ok(f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 10587 && args[1] === 1), "the stop warning is set");
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
+});
+
+test("answering No. to the eyewear prompt stays out, sets no stop warning, and warns again on the next click", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).who, "menu");
+  await h.choose(f, "No.");
+  h.ticks(f, 6);
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getZ(), at.getX() === 3158 && at.getY() === 9713], [0, false], "still on the surface beside the hole");
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 10587 && args[1] === 1), "the stop warning is not set");
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR, "the warning shows again");
 });
 
 // f63dde9689ae49f994b8686b3d13c38a t7334, t7355; 657b862185944d3ca694360fa98f96e1 t1064, t1089; 554f05c8cb2a47e583ba6ae4fca47675 t1343, t1348

@@ -1,0 +1,9 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-28, branch fix/level-up-kept-after-talk: a level gained in a conversation, and the combat level announced a tick after a skill's, are no longer lost when something cancels the player's tasks before they are told. Leaving by Misthalin Mystery's rowboat with a talk open did that: the level was gained, but no message, jingle or pop-up came. The two waits in SkillLevelUp.plugin.js now have task keys of their own. Verified by server/tests/level-up-kept-after-talk.test.cjs and sea-slug-reward.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "docs/settings.md",
+    "server/plugins/interface/SkillLevelUp.plugin.js",
+    "server/tests/level-up-kept-after-talk.test.cjs"
+  ]
+}

@@ -224,7 +224,7 @@ With pop-ups disabled, players kept skilling and fighting straight through their
 
 Blocking level-up pop-ups end active batches for Crafting, log splitting, orb charging and the shipwrights' workbench. After pressing Continue, restart the action to use the remaining materials.
 
-Experience paid in the middle of a conversation lands at once, but its level-up (message, jingle, graphic and pop-up) waits until the conversation has closed and comes the tick after (the user's Mahogany Homes captures, rev 241/242: 20261111T012755 t897 experience, t902 last line, t903 level-up; 20261029T203602 t7336-7346), so it no longer cuts a reward conversation short.
+Experience paid in the middle of a conversation lands at once, but its level-up (message, jingle, graphic and pop-up) waits until the conversation has closed and comes the tick after (the user's Mahogany Homes captures, rev 241/242: 20261111T012755 t897 experience, t902 last line, t903 level-up; 20261029T203602 t7336-7346), so it no longer cuts a reward conversation short. That wait, and the tick before a combat level is announced, have task keys of their own: something that cancels the player's tasks meanwhile (Misthalin Mystery's rowboat) does not lose the level-up.
 
 World owners can set `"SkillLevelUp:interruptActions": false` in world.json's `pluginConfig` (or world.local.json) to keep actions running on level-up. This skips the blocking skill/combat pop-ups while retaining chat messages, total-level announcements, graphics and sounds. The default is `true`, which follows the player's existing pop-up preference. Restart the server after changing the world configuration.
 

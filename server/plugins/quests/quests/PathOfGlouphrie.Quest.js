@@ -507,6 +507,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         "<col=ff0000>QUEST COMPLETE!</col>",
       ];
     }
+    if (stage >= STAGE_FINAL_CUTSCENE) {
+      return [
+        "<col=800000>Hazelmere</col> saved me from the terrorbirds' trap. I should",
+        "speak to him at his house, east of Yanille.",
+      ];
+    }
     if (stage >= STAGE_BIRDS_DEAD) {
       return ["The terrorbirds are dead. I should look beyond the heavy door to the east."];
     }

@@ -149,6 +149,7 @@ test("a logout mid-scene is saved in the chamber, and the heavy door starts the 
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   tick(f, 10);
   assert.equal(inCopy(f), false, "it does not start by itself then");
+  assert.match(h.quest().buildJournal(f.player, h.quest()).join(" "), /heavy door/);
   await clickDoor(f);
   until(f, FIRST_LINE);
   assert.deepEqual([inCopy(f), where(f.player)], [true, ROOM_AT]);
@@ -186,6 +187,9 @@ test("a player who is gone or dead the tick after the last bird has the door ins
 
 test("a player who left during Hazelmere's last words hears them from him again", async (t) => {
   const f = h.actor(t, { stage: 48, at: HOUSE });
+  const journal = () => h.quest().buildJournal(f.player, h.quest()).join(" ");
+  assert.match(journal(), /Hazelmere.* at his house/);
+  assert.doesNotMatch(journal(), /heavy door/);
   const hazelmere = h.spawn(f, 1422, [2678, 3086, 1]);
   await h.talk(f, hazelmere);
   assert.equal(h.shown(f)?.text, "Phew, that was a close one! Thanks for saving me.");

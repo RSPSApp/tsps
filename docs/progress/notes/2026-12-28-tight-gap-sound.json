@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-28, branch fix/tight-gap-sound: both Goblin Village tight-gap crossings (16468, Falador easy diary) now play synth 2451 three loops on the middle sidestep tile, as in rsprox-350-rev230 (ticks 127-129 from the east, 357-359 from the west); they were silent. Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/agility.test.cjs"
+  ]
+}

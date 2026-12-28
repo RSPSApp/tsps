@@ -3668,6 +3668,29 @@ test("Varrock's edge: a hop (741, sound 2461), the jump down and the landing wit
   assert.deepEqual(tileOf(player), [3236, 3417, 0]);
 });
 
+test("the Goblin Village tight-gap sidesteps with synth 2451 thrice on the middle tile (rsprox 350)", () => {
+  withDiaries({ complete: ["falador:easy"] }, () => {
+    // [loc tile, start tile, first sidestep anim, middle tile, far tile, finish anim]
+    for (const [at, taken, firstAnim, middle, far, finishAnim] of [
+      [[2928, 3521, 0], [2928, 3520, 0], 752, [2927, 3522, 0], [2926, 3522, 0], 758],
+      [[2927, 3522, 0], [2927, 3523, 0], 753, [2928, 3521, 0], [2928, 3520, 0], 759],
+    ]) {
+      const player = createPlayer(...taken, 14);
+      const ticks = timeline(player, 16468, at);
+      const animTick = ticks.findIndex((entry) => entry.animations.includes(firstAnim));
+      assert.ok(animTick >= 0, `${at}: the sidestep turn plays`);
+      const soundTick = ticks.findIndex((entry) => entry.sounds.includes(2451));
+      assert.equal(soundTick, animTick + 1, `${at}: synth 2451 one tick after the turn, with the middle step (rsprox-350 ticks 127-129, 357-359)`);
+      assert.deepEqual(ticks[soundTick].sounds, [2451], `${at}: only the sidestep sound that tick`);
+      assert.deepEqual(ticks[soundTick].tile, middle, `${at}: on the middle tile with the sound`);
+      assert.deepEqual(ticks[animTick + 2]?.tile, far, `${at}: on the far tile the tick after`);
+      const finishTick = ticks.findIndex((entry, index) => index > animTick && entry.animations.includes(finishAnim));
+      assert.equal(finishTick, animTick + 4, `${at}: the closing animation four ticks after the turn`);
+      assert.deepEqual(tileOf(player), far);
+    }
+  });
+});
+
 test("the ornate railings squeeze with synth 2490 (rsprox 362 ticks 5340, 6219)", () => {
   for (const [objectId, at, landing] of [
     [16552, [3424, 3476, 0], [3423, 3476, 0]],

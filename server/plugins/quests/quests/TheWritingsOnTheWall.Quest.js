@@ -1930,7 +1930,9 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     }
     getMusicTrack(player) {
       const stage = stageOf(player);
-      if (stage < this.from || stage > this.until || (hearing.has(player) && Scenes.chatOpen(player))) return null;
+      // Read or walked away from, Hudson's leave is over once its chat is shut: a later talk here keeps the song.
+      if (hearing.has(player) && !Scenes.chatOpen(player)) hearing.delete(player);
+      if (stage < this.from || stage > this.until || hearing.has(player)) return null;
       return ELEMENTARY;
     }
   }

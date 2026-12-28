@@ -98,6 +98,22 @@ test("Elementary waits until Hudson's leave has been read (rsprox 243/923220 tic
   assert.equal(playing(f), ELEMENTARY);
 });
 
+test("Elementary keeps playing through a later talk when Hudson's last line was walked away from", async (t) => {
+  const f = actor(t, 2, [1520, 3438]);
+  const hudson = own(f, (npc) => npc.getId() === HUDSON);
+  await h.talk(f, hudson);
+  for (let i = 0; i < 20 && h.stage(f) === 2; i++) await h.continueLine(f);
+  h.ticks(f, 3);
+  f.player.getDialogueManager().reset(); // what a walk away does
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 3);
+  assert.equal(playing(f), ELEMENTARY);
+  await h.talk(f, hudson);
+  h.ticks(f, 3);
+  assert.ok(h.shown(f), "a second talk is open");
+  assert.equal(playing(f), ELEMENTARY);
+});
+
 const DOORS = [
   { name: "front", door: [50800, [1785, 3520]], from: [1784, 3523], through: [[1785, 3520], [1785, 3521]] },
   { name: "back", door: [50801, [1788, 3527]], from: [1787, 3524], through: [[1788, 3527], [1788, 3526]] },

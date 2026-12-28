@@ -77,7 +77,7 @@ function harness(questModule, completedQuests = new Set()) {
   const quest = registered.at(-1);
 
   function player() {
-    const attributes = new Map(), items = new Map(), bankItems = new Map(), varbits = new Map(), configs = new Map(), strings = new Map(), messages = [], xp = [], cameras = [], animations = [], sounds = [], session = {};
+    const attributes = new Map(), items = new Map(), bankItems = new Map(), varbits = new Map(), configs = new Map(), strings = new Map(), messages = [], xp = [], cameras = [], animations = [], sounds = [];
     let location = new core.Location(2502, 3852, 1), registered = true;
     const sender = new Proxy({
       sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
@@ -116,7 +116,6 @@ function harness(questModule, completedQuests = new Set()) {
       moveTo: (value) => { location = value; },
       sendMessage: (message) => messages.push(message),
       performAnimation: (animation) => animations.push(animation.getId()),
-      getSession: () => session,
       getHitpoints: () => 99,
       isRegistered: () => registered,
       getTeleportSerial: () => 0,
@@ -966,6 +965,9 @@ test('Royal Trouble: the tunnel lands on the captured walkable ledge', () => {
   const h = harness(royal(), new Set(['fremennik_trials', 'heroes_quest', 'throne_of_miscellania'])), p = h.player();
   h.quest.setStage(p, 20);
   p.attributes.set('royal-trouble:royal-misc', 90);
+  // Only here: with a session the quest takes this player for a real one, and plays its throne scenes.
+  const session = {};
+  p.getSession = () => session;
   p.moveTo(new core.Location(2510, 10287, 1));
   h.object(p, 15188);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2510, 10287], 'the move comes a tick later');

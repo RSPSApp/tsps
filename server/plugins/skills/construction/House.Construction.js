@@ -2103,14 +2103,23 @@ function overlayLoc(id, location, type, face) {
   return new GameObject(id, location.clone(), type, face, null);
 }
 
+function clearSeatStandIn(seat) {
+  if (seat.overlay && seat.house.standIns) seat.house.standIns.delete(seat.overlay);
+}
+
 function swapSeatLoc(seat, id) {
   const drawn = drawnSeat(seat);
   if (!drawn) return;
+  clearSeatStandIn(seat);
   seat.overlay = overlayLoc(id, drawn.getLocation(), drawn.getType(), drawn.getFace());
+  // A redraw, or a player who comes in while the seat is taken, is sent this after the furniture
+  // (the workbench stool does the same). Without it the chair is drawn, then hidden a tick later.
+  if (seat.house.standIns) seat.house.standIns.add(seat.overlay);
   showHouseLoc(seat.house, seat.overlay);
 }
 
 function restoreSeatLoc(seat) {
+  clearSeatStandIn(seat);
   const drawn = drawnSeat(seat);
   if (drawn) showHouseLoc(seat.house, drawn);
   if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);

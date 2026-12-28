@@ -815,7 +815,9 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   the chest's collision.
 - **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
   with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
-  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  the seat to its invisible loc. That loc stays a house stand-in while the seat is taken, so a
+  player who comes in, or whose furniture is drawn again, is sent it after the furniture.
+  A walk click, or Sit-on on the seat already sat on, gets the
   player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
   (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
   the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints

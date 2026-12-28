@@ -261,3 +261,62 @@ test("a later exactmove drops an ordinary loc click; the click that stood the pl
   assert.ok(!seated.p.getLocation().equals(bench.getLocation()), "the seated click stood the player up");
   assert.ok(seated.p.getLocation().getDistance(seatedTable.getLocation()) <= 1, "and walked to the table");
 });
+
+test("a guest sees the chair hide and come back, and a player who comes in while it is taken is sent the invisible chair", (t) => {
+  const who = actor(t, { parlour: { CHAIR_1: "OAK_CHAIR" } });
+  Object.assign(who.p.getAttribute("construction:house"), { owned: true, location: 1, style: 0, locked: false });
+  const chair = seatOf(who.house, "OAK_CHAIR");
+  const guestChannel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const guest = new Player(new PlayerSession(guestChannel));
+  guest.setUsername("pohsitguest"); guest.setAttribute("bot-skip-persistence", true);
+  guest.setLongUsername(core.Misc.stringToLongBigInt(guest.getUsername()));
+  guest.setLocation(new core.Location(2954, 3224, 0)); guest.setNeedsPlacement(false);
+  assert.equal(core.World.getPlayers().add(guest), true);
+  t.after(() => {
+    try { House.releaseHouse(guest, true); } finally { core.World.getPlayers().remove(guest); }
+    core.TaskManager.cancelTasks(guest);
+  });
+  assert.equal(House.canVisitHouse(guest, who.house), true);
+  House.visitHouse(guest, who.p.getUsername(), 1);
+  assert.equal(House.houseFor(guest), who.house);
+  const seen = [];
+  t.mock.method(guest.getPacketSender(), "sendObject", (object) => {
+    if (object.getLocation().equals(chair.getLocation())) seen.push(object.getId());
+  });
+
+  who.p.moveTo(frontOf(chair, "parlour")); who.p.setNeedsPlacement(false);
+  sit(who, chair);
+  settle(who);
+  const hidden = C.getLocId("poh_invisible_chair4");
+  assert.equal(seen.at(-1), hidden, "the guest is sent the invisible chair");
+  assert.equal(who.house.standIns.size, 1);
+
+  const drawn = [];
+  const lateChannel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const late = new Player(new PlayerSession(lateChannel));
+  late.setUsername("pohsitlate"); late.setAttribute("bot-skip-persistence", true);
+  late.setLongUsername(core.Misc.stringToLongBigInt(late.getUsername()));
+  late.setLocation(new core.Location(2954, 3224, 0)); late.setNeedsPlacement(false);
+  assert.equal(core.World.getPlayers().add(late), true);
+  t.after(() => {
+    try { House.releaseHouse(late, true); } finally { core.World.getPlayers().remove(late); }
+    core.TaskManager.cancelTasks(late);
+  });
+  t.mock.method(late.getPacketSender(), "sendObject", (object) => {
+    if (object.getLocation().getX() === chair.getLocation().getX() && object.getLocation().getY() === chair.getLocation().getY()) drawn.push(object.getId());
+  });
+  House.visitHouse(late, who.p.getUsername(), 1);
+  assert.equal(House.houseFor(late), who.house);
+  assert.deepEqual(drawn.filter(id => id === chair.getId() || id === hidden), [chair.getId(), hidden],
+    "the entering player is sent the chair, then the invisible chair");
+
+  seen.length = 0;
+  who.house.redrawFurniture();
+  assert.equal(seen.at(-1), hidden, "a redraw leaves the taken chair hidden");
+
+  who.p.setNeedsPlacement(false);
+  who.p.getMovementQueue().requestWalk(frontOf(seatOf(who.house, "OAK_CHAIR"), "parlour"), false);
+  settle(who);
+  assert.equal(who.house.standIns.size, 0);
+  assert.equal(seen.at(-1), chair.getId(), "standing up puts the chair back for the guest");
+});

@@ -24,7 +24,7 @@ const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE }
 /** Persisted player attribute, beside the pool a saved bot account belongs to (its script): its traits, what a plan may pick it by. */
 const TRAITS_ATTRIBUTE = "bots:traits";
 const { applySetup, planSetup, ONBOARDED_ATTRIBUTE } = require("../accounts/setup/Setup.AccountSetup");
-const Kit = require("../player-sdk/runtime/Kit.PlayerSdk");
+const Kit = require("../accounts/setup/Kit.AccountSetup");
 
 const host = {
   api: null,

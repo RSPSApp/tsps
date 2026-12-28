@@ -34,7 +34,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { choiceKey } = require("../runtime/Script.PlayerSdk");
 const Llm = require("./Llm.PlayerSdk");
-const Kit = require("../runtime/Kit.PlayerSdk");
+const Kit = require("../../accounts/setup/Kit.AccountSetup");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
@@ -1642,7 +1642,7 @@ function withholdsCurrency(S, killer, victim, itemId) {
 }
 
 /**
- * Whether a dying bot's kit is withheld (`kitDrops` off, Kit.PlayerSdk): a player killed it, or nobody did and what it leaves would
+ * Whether a dying bot's kit is withheld (`kitDrops` off, Kit.AccountSetup): a player killed it, or nobody did and what it leaves would
  * lie on the floor. Not when a bot killed it (that is `noBotDrops` and `publicBotLoot`), nor when it goes to the bot's own grave.
  */
 function withholdsKit(S, killer, victim) {

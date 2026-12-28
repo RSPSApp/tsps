@@ -18,6 +18,8 @@ const { CHARGES_META_KEY, MAX_CHARGES, buffs, onMaxHit, onAttackRoll, onHitResol
 const resolvers = [];
 const itemActions = new Map();
 const specials = [];
+/** What content answers to "combat:consume-charge"; nothing unless a test sets it. */
+let onConsume = null;
 const core = PluginManager.getCoreApi();
 Zorya.register({
     core,
@@ -27,6 +29,7 @@ Zorya.register({
     onItemOnItem: () => {},
     onCombatHitResolved: () => {},
     onCustomEvent: () => {},
+    emitCustomEvent: (name, event) => { if (name === 'combat:consume-charge') onConsume?.(event); },
 });
 
 const NPC = { isPlayer: () => false, getLocation: () => ({ getX: () => 1, getY: () => 0 }), getSize: () => 1 };
@@ -135,6 +138,25 @@ test('every cast spends a charge, base max hit is 18 at 3 ticks, and the last ch
     assert.equal(method.canAttack(built.player, NPC), false);
     assert.match(built.messages.at(-1), /no charges/);
     assert.equal(specials[0].drainAmount, 50);
+});
+
+test('content that saves charges is asked for each cast, and may give some back up to 20,000', (t) => {
+    t.after(() => { onConsume = null; });
+    const cast = (charges, answer) => {
+        const built = playerWithTome({ charges });
+        const method = resolvers[0].resolve(built.player);
+        onConsume = (event) => {
+            assert.deepEqual([event.player, event.itemId, event.magic], [built.player, I.ZORYAS_TOME, true]);
+            Object.assign(event, answer);
+        };
+        method.canAttack(built.player, NPC);
+        method.finished(built.player, NPC);
+        return [built.tome.getId(), Zorya._test.chargesOf(built.tome)];
+    };
+    assert.deepEqual(cast(1, { skip: true }), [I.ZORYAS_TOME, 1], 'the last charge kept');
+    assert.deepEqual(cast(5, { skip: true, extra: 1 }), [I.ZORYAS_TOME, 6]);
+    assert.deepEqual(cast(MAX_CHARGES, { skip: true, extra: 1 }), [I.ZORYAS_TOME, MAX_CHARGES]);
+    assert.deepEqual(cast(5, {}), [I.ZORYAS_TOME, 4], 'nothing saved');
 });
 
 test("Zorya's flow: the special buffs accuracy and damage, a landed hit buffs the next three attacks at 2 ticks", (t) => {

@@ -18,7 +18,7 @@
  *
  * The captions are the transcript's Narration lines, so the words stay the transcript's.
  */
-const { createQuestScenes, holdSceneClicks, setCutsceneInterface } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks, playsOwnSong, setCutsceneInterface } = require("../QuestScenes");
 
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -122,7 +122,7 @@ module.exports = function createMakingHistoryScenes(api) {
     setCutsceneInterface(player, true);
     player.setUntargetable(true);
     sendSceneVars(player, true);
-    player.getSession().silenceMusic();
+    if (!playsOwnSong(api, player)) player.getSession().silenceMusic();
     player.getPacketSender().sendJingle(OUTPOST_JINGLE, 0);
   }
 

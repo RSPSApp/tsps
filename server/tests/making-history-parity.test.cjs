@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
 
 const JORRAL = [3490, [2437, 3347]], ERIN = [8722, [2658, 3316]], BLANIN = [3496, [2674, 3670]], DRON = [3495, [2656, 3698]];
@@ -342,6 +343,13 @@ for (const type of ["NORMAL", "TELE_TAB"]) for (const at of [0, 1, 2, 10, 56]) {
     assert.equal(f.player.isUntargetable(), false);
     assert.equal(isHeld(f), false);
     assert.equal(fadeUp(f), false);
+  });
+}
+for (const mode of MODES) {
+  test(`the tour leaves the player's own song on in ${mode} mode`, async (t) => {
+    const f = await enter(t, "the tour of the outpost"), check = ownSong(f.player, mode);
+    h.ticks(f, 63);
+    check(141);
   });
 }
 const send = (f, packet) => f.connection.dispatch([packet]);

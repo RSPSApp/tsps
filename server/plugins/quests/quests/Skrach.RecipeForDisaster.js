@@ -337,7 +337,8 @@ module.exports = function createSkrach(api, rfd) {
         sender(player).sendCameraMoveTo(2656, 2968, 375, { rate: 100, rate2: 100 });
       });
       later(player, 9, () => {
-        sender(player).sendVarbit(TREE_VARBIT, 1).sendCameraMoveTo(2656, 2968, 400, { rate: 100, rate2: 100 }).sendSong(147);
+        sender(player).sendVarbit(TREE_VARBIT, 1).sendCameraMoveTo(2656, 2968, 400, { rate: 100, rate2: 100 });
+        Scenes.stopSong(player);
       });
       later(player, 11, () => {
         sender(player).sendVarbit(TREE_VARBIT, 2);

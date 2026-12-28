@@ -206,7 +206,9 @@ questions above.
 - In the normal realm she then waits 8 ticks before her bind or next special (3281: 3803 to 3811 and 5456 to 5464; 3299:
   15709 to 15717 and 15853 to 15861). In the Shadow Realm the wait is the exit's 7 ticks.
 - Sounds: 7297 goes with souls that fly into her, so a full result has only 7415 and 7312.
-- Every hit she takes plays 7487, an area sound (range 9) at her centre: all 55 in 226/01703, a normal world.
+- Every tick she takes a hit plays 7487 once, an area sound (range 9) at her centre: all 55 in 226/01703 and all 34 in
+  229/911000, normal worlds. Rebounds (1703: 15848 and 15849) and the killing blow (16244) have it too, and two hits on one
+  tick have one (3299: 15713).
 - No normal-world recording has a full result; both are Grid Master (3299).
 
 With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.

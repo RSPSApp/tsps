@@ -503,7 +503,6 @@ function soulDied(fight, npc) {
 function hurtBoss(fight, amount) {
   const hit = new Common.core.HitDamage(amount, Common.core.HitMask.RED);
   hit.setSource(fight.player);
-  hit.onApplied(() => Common.bossHitSound(fight));
   fight.boss.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 function clear(fight) {

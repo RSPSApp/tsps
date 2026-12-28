@@ -406,18 +406,6 @@ test('special incoming damage reduction uses current realm and soul vulnerabilit
     modifyHit({ npc: f.boss, hit });
     assert.equal(hit.parts[0].getDamage(), 40);
 });
-test('rsprox 226/01703: every hit she takes plays 7487 as an area sound at her centre', () => {
-    const f = fixture(), area = [], sender = f.player.getPacketSender();
-    f.player.getPacketSender = () => new Proxy(sender, { get: (target, key) => key === 'sendAreaSound' ? (...args) => { area.push(args); return sender; } : target[key] });
-    const parts = [new core.HitDamage(20, core.HitMask.RED), new core.HitDamage(5, core.HitMask.RED)];
-    modifyHit({ npc: f.boss, hit: { getHits: () => parts, updateTotalDamage() { } } });
-    assert.deepEqual(area, [], 'not before the hit lands');
-    f.boss.setRegistered(true);
-    f.boss.getCombat().getHitQueue().addPendingDamage(parts);
-    f.boss.getCombat().getHitQueue().process(1);
-    const centre = core.Projectile.centreOf(f.boss);
-    assert.deepEqual(area, [[7487, centre.getX(), centre.getY(), 0, 1, 0, 9]], 'once for an attack of two hits');
-});
 test('seeds finish on all light tiles; dark tile hurts and timeout deals 75', () => {
     const f = fixture();
     startSpecial(f.fight, 'seeds');

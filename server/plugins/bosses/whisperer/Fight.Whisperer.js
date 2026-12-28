@@ -533,12 +533,15 @@ function modifyHit({ npc, hit }) {
       for (const part of hit.getHits())
         part.setDamage(0);
   }
-  else {
-    if (fight.special)
-      hit.multiplyRolls(fight.shadow ? .4 : .3);
-    hit.getHits()[0]?.onApplied(() => Common.bossHitSound(fight));
-  }
+  else if (fight.special)
+    hit.multiplyRolls(fight.shadow ? .4 : .3);
   hit.updateTotalDamage();
+}
+/** "combat:damage-apply": everything she takes as it lands, so what is no attack (a rebound, a thrall, poison) too. */
+function damageLands({ target }) {
+  const fight = fightOf(target);
+  if (fight?.alive() && target === fight.boss)
+    Common.bossHitSound(fight);
 }
 function dropContext({ player, npc, context }) {
   const fight = fightOf(npc);
@@ -713,6 +716,7 @@ function attach(api) {
   api.onNpcDeathAnimation(onDeathAnimation);
   api.onNpcDeath(onDeath);
   api.onNpcHitModify(modifyHit);
+  api.onCustomEvent('combat:damage-apply', damageLands);
   api.onCombatHitRoll(Rewards.attack);
   api.onCombatHitRoll(bindingCounter);
   api.onCustomEvent('npc-drops:context', dropContext);

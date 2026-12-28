@@ -155,6 +155,37 @@ test("a failed chant's damage, sanity loss and healing all land with its message
   assert.deepEqual(hits.filter(([at]) => at > tick), [], "and nothing a tick later");
 });
 
+// 1703: 55 ticks with a hit, 55 sounds; 15848 and 15849 are rebounds of 2, 16244 is the killing blow. 3299, 15713: 28 and 75
+// on one tick, one sound.
+test("her hit sound plays once on every tick she takes something: a rebound, two hits at once and the killing blow", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6378], equipment: ["Ring of recoil"] });
+  const { boss, player, core } = v, sender = player.getPacketSender(), taken = [], sounds = [], rebounds = [];
+  const add = boss.addTickHit.bind(boss), play = sender.sendAreaSound.bind(sender);
+  boss.addTickHit = (hit) => {
+    if (taken.at(-1) !== v.tickNow()) taken.push(v.tickNow());
+    if (hit.isReflected()) rebounds.push(v.tickNow());
+    return add(hit);
+  };
+  sender.sendAreaSound = (id, ...args) => {
+    if (id === 7487) {
+      const centre = core.Projectile.centreOf(boss);
+      assert.deepEqual(args, [centre.getX(), centre.getY(), centre.getZ(), 1, 0, 9]);
+      sounds.push(v.tickNow());
+    }
+    return play(id, ...args);
+  };
+  v.until(() => rebounds.length > 0, 60, "a rebound");
+  const queue = boss.getCombat().getHitQueue();
+  for (const damage of [28, 75]) queue.addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+  v.ticks(2);
+  assert.ok(taken.length >= 2);
+  enrage(v);
+  v.until(() => v.fight.shadow, 12, "she pulls the player into the Shadow Realm");
+  v.lethalHit(boss);
+  v.until(() => v.fight.over, 5, "she is beaten");
+  assert.deepEqual(sounds, taken);
+});
+
 test("Desert Treasure II's Whisperer punches for 16 to 30, twice", async (t) => {
   const v = await fight(t, { quest: true });
   const punches = [];

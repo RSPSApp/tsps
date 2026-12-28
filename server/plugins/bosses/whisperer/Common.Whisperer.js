@@ -131,9 +131,14 @@ function sounds(player, entries) {
   for (const [id, delay] of entries)
     sound(player, id, delay);
 }
-/** Her own hit sound, an area sound at her centre: on all 55 hits she takes in rsprox 226/01703 (normal world), and
- * on hits of 0 (3285, 3299). */
+/** Her own hit sound, an area sound at her centre, once on every tick she takes a hit of any kind: on all 55 in rsprox
+ * 226/01703 and all 34 in 229/911000 (normal worlds), rebounds (1703, 15848 and 15849) and the killing blow (16244)
+ * included. Also on hits of 0 (3285, 3299). */
 function bossHitSound(fight) {
+  const now = api.core.World.getProcessCycle();
+  if (fight.hitSoundTick === now)
+    return;
+  fight.hitSoundTick = now;
   const at = api.core.Projectile.centreOf(fight.boss), [id, range] = data.sounds.bossHitArea;
   fight.player.getPacketSender().sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, 0, range);
 }

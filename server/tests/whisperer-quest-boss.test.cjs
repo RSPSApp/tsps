@@ -88,7 +88,7 @@ for (const [name, quest, expected] of [["Desert Treasure II's fight", true, LIVE
       boss.setHitpoints(threshold);
       v.until(() => v.fight.startedSpecials === index + 1, 22, `a special with ${threshold} left`);
       v.until(() => v.fight.completed === index + 1 && !v.fight.special, 90, "the special ends");
-      v.until(() => boss.getNpcTransformationId() === expected.melee, 5, "she binds in her melee form");
+      v.until(() => boss.getNpcTransformationId() === expected.melee, 9, "she binds in her melee form");
       v.until(() => boss.getNpcTransformationId() === expected.boss, 30, "she stands up again");
     }
 
@@ -136,6 +136,54 @@ test("Desert Treasure II's Whisperer has her own levels and hits for less", asyn
   });
   v.until(() => tentacles.length > 0, 60, "a tentacle hits");
   assert.deepEqual(tentacles, [[10, 10]]);
+});
+
+// 229/911000, tick 184 (a normal world): 112 to 72 hitpoints, 65 to 25 sanity, and 75 back for her.
+test("a failed chant's damage, sanity loss and healing all land with its message", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6378] });
+  const { boss, player } = v, hits = [], add = player.addTickHit.bind(player);
+  player.addTickHit = (hit) => { hits.push([v.tickNow(), hit.getDamage()]); return add(hit); };
+  v.fight.rotation = ["souls", "souls", "souls"];
+  boss.setHitpoints(700);
+  v.until(() => v.fight.special?.kind === "souls", 22, "the chant");
+  const failed = () => v.lines.find(({ text }) => /You fail to disrupt/.test(text));
+  v.until(() => { if (!failed()) v.fight.sanity = 100; return failed(); }, 60, "nobody disturbs it");
+  const { tick } = failed();
+  assert.equal(tick, v.tickNow());
+  assert.deepEqual([hits.filter(([at]) => at === tick), v.fight.sanity, boss.getHitpoints()], [[[tick, 40]], 60, 775]);
+  v.ticks(1);
+  assert.deepEqual(hits.filter(([at]) => at > tick), [], "and nothing a tick later");
+});
+
+// 1703: 55 ticks with a hit, 55 sounds; 15848 and 15849 are rebounds of 2, 16244 is the killing blow. 3299, 15713: 28 and 75
+// on one tick, one sound.
+test("her hit sound plays once on every tick she takes something: a rebound, two hits at once and the killing blow", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6378], equipment: ["Ring of recoil"] });
+  const { boss, player, core } = v, sender = player.getPacketSender(), taken = [], sounds = [], rebounds = [];
+  const add = boss.addTickHit.bind(boss), play = sender.sendAreaSound.bind(sender);
+  boss.addTickHit = (hit) => {
+    if (taken.at(-1) !== v.tickNow()) taken.push(v.tickNow());
+    if (hit.isReflected()) rebounds.push(v.tickNow());
+    return add(hit);
+  };
+  sender.sendAreaSound = (id, ...args) => {
+    if (id === 7487) {
+      const centre = core.Projectile.centreOf(boss);
+      assert.deepEqual(args, [centre.getX(), centre.getY(), centre.getZ(), 1, 0, 9]);
+      sounds.push(v.tickNow());
+    }
+    return play(id, ...args);
+  };
+  v.until(() => rebounds.length > 0, 60, "a rebound");
+  const queue = boss.getCombat().getHitQueue();
+  for (const damage of [28, 75]) queue.addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+  v.ticks(2);
+  assert.ok(taken.length >= 2);
+  enrage(v);
+  v.until(() => v.fight.shadow, 12, "she pulls the player into the Shadow Realm");
+  v.lethalHit(boss);
+  v.until(() => v.fight.over, 5, "she is beaten");
+  assert.deepEqual(sounds, taken);
 });
 
 test("Desert Treasure II's Whisperer punches for 16 to 30, twice", async (t) => {

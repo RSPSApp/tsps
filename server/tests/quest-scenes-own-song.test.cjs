@@ -73,29 +73,51 @@ for (const [name, scene] of Object.entries(SCENES)) for (const mode of MODES) {
   });
 }
 
-test("in Area mode the base's song stops for Zemouregal's last line at the second balcony, and starts again after it", async (t) => {
-  const f = secondBalcony(t), session = f.player.getSession(), send = session.sendClientPacket.bind(session), songs = [];
+/** Every song the client is sent from here on, with the line up at the time. */
+function songsSent(f) {
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session), songs = [];
   const SONG = encodePlaySong(0)[0];
   session.sendClientPacket = (packet, ...rest) => {
     if (packet[0] === SONG) songs.push([packet.readUInt16BE(packet.length - 10), h.shown(f)?.text]);
     return send(packet, ...rest);
   };
+  return songs;
+}
+
+test("in Area mode the base's song stops for Zemouregal's last line at the second balcony, and starts again after it", async (t) => {
+  const f = secondBalcony(t), session = f.player.getSession(), songs = songsSent(f);
   assert.equal(session.getCurrentMusicTrack(), base.music);
   lookOver(f);
   for (let i = 0; i < 100 && songs.length < 2; i++) await (h.shown(f)?.text ? h.continueLine(f) : h.tick(f));
   assert.deepEqual(songs.map(([id]) => id), [balcony2.silence, base.music]);
 });
 
+const atRantz = (t) => {
+  h.key = "recipe_for_disaster";
+  const f = h.actor(t, { at: [2630, 2985, 0], stage: 4, attributes: { "recipe-for-disaster:skrach-progress": 30 } });
+  h.ticks(f, 3);
+  return f;
+};
+function treeFalls(f) {
+  const event = action(f, h.core.NpcIdentifiers.RANTZ, "6X9u3T");
+  let over = false;
+  event.wait(() => { over = true; });
+  h.ticks(f, 30);
+  assert.equal(over, true, "the scene is over");
+}
 for (const mode of MODES) {
   test(`Skrach Uglogwee's falling tree leaves the player's own song on in ${mode} mode`, (t) => {
-    h.key = "recipe_for_disaster";
-    const f = h.actor(t, { at: [2630, 2985, 0], stage: 4, attributes: { "recipe-for-disaster:skrach-progress": 30 } });
-    h.ticks(f, 3);
-    const check = ownSong(f.player, mode), event = action(f, h.core.NpcIdentifiers.RANTZ, "6X9u3T");
-    let over = false;
-    event.wait(() => { over = true; });
-    h.ticks(f, 30);
-    assert.equal(over, true, "the scene is over");
+    const f = atRantz(t), check = ownSong(f.player, mode);
+    treeFalls(f);
     check();
   });
 }
+
+test("in Area mode the music stops as Skrach Uglogwee's tree falls, and the area's starts again at Rantz's cave (rsprox 243/975759 ticks 675-676)", (t) => {
+  const f = atRantz(t), songs = songsSent(f), silence = h.core.Music.SILENCE_TRACK;
+  treeFalls(f);
+  const ids = songs.map(([id]) => id);
+  assert.equal(ids.filter((id) => id === silence).length, 1);
+  assert.equal(ids.at(-2), silence);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), ids.at(-1));
+});

@@ -727,13 +727,18 @@ module.exports = function registerHazeelCultQuest(api) {
       new NpcDialogue(0, NpcIdentifiers.CLAUS_THE_CHEF, "Oi - I don't want people messing around with my range!")));
   }
 
-  /** Inspect on the range (Wiki transcript, Hazeel Cult). */
+  /** Inspect on the range (Wiki transcript, Hazeel Cult); on Hazeel's side, with the poison in hand, the offer to pour it. */
   function inspectRange(event) {
     if (event.objectId !== POISON_RANGE_ID || !actionOf(event).includes("inspect")) return;
     event.handled = true;
-    const { DialogueChainBuilder, StatementDialogue } = api.core;
-    event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new StatementDialogue(0, "A pot of soup is bubbling away on the range.")));
+    const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
+    const { player } = event;
+    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, "A pot of soup is bubbling away on the range."));
+    if (side(player) === SIDE_HAZEEL && quest.getStage(player) === STAGE_CHOSEN_SIDE && has(player, POISON)) {
+      chain.add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Pour the poison into the pot?",
+        "Yes.", () => pourPoison(player), "No.", () => {}) }));
+    }
+    player.getDialogueManager().startDialogues(chain);
   }
 
   function pourPoison(player) {

@@ -93,6 +93,20 @@ test("Inspect on the range names the soup, before the quest and after", async (t
   }
 });
 
+for (const [answer, poisonLeft, stage] of [["Yes.", 0, 5], ["No.", 1, 4]]) {
+  test(`Inspect with the poison offers to pour it: ${answer}`, async (t) => {
+    const f = enter(t, { side: HAZEEL, stage: 4, items: ["POISON"], at: BY_THE_RANGE });
+    await f.connection.dispatch([{ type: "object_option", id: RANGE.objectId, x: RANGE.x, y: RANGE.y, clickType: 1 }]);
+    h.ticks(f, 3);
+    assert.equal(h.shown(f)?.text, "A pot of soup is bubbling away on the range.");
+    await h.continueLine(f);
+    await h.choose(f, answer);
+    h.ticks(f, 3);
+    assert.deepEqual([amount(f, "POISON"), h.stage(f)], [poisonLeft, stage]);
+    assert.equal(h.shown(f)?.text ?? null, poisonLeft ? null : "You pour the poison into the pot and it dissolves into the soup.");
+  });
+}
+
 test("Scruffy stands by the mansion until the poisoning, and has a grave once Alomone has sent the player on", (t) => {
   const spawn = require("../data/definitions/npc-spawns.json").find(({ id }) => id === DOG);
   assert.deepEqual([spawn.x, spawn.y, spawn.level, spawn.direction, spawn.wanderRadius], [...DOG_TILE, 6, 0]);

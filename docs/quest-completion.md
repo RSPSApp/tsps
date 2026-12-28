@@ -27,7 +27,7 @@ The song comes back, with no fades, as the completion jingle ends, wherever the 
 endings with the music and master volume both sent above 0 and long enough to show it (rsprox 226/1692 tick 770: a
 9,955 ms jingle, the song at 787). In 21 it is back with the scroll instead, on the tick that closes, and in the others at
 another moment; none stays silent. Here the client brings the song back itself as the jingle ends
-([music](../server/docs/music.md)), so a closed scroll doesn't cut the jingle short.
+([music](https://github.com/RSPSApp/tsps/blob/main/server/docs/music.md)), so a closed scroll doesn't cut the jingle short.
 
 With the volume at 0 the client plays no jingle, and live then mostly sends no song until the player enters another music
 area or map square. That is what the quest recordings of revision 243 with no volume sent show (32902c15, ticks 33468 to

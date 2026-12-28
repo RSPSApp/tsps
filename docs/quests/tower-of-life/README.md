@@ -180,7 +180,7 @@ the player is down on the first floor: floors 3 and 2 keep Creature Cruelty on t
 7682). The ground floor has the yard's own throughout. Neither recording goes back up between that descent and the end of
 the quest: ours is Creature Cruelty on floors 2 and 3 until the scare, Work Work Work after it. After the quest Work Work Work plays on
 upstairs until it ends; then, or after a login upstairs, the music area around the yard plays, Upcoming or Ballad of
-Enchantment (Wiki: Work Work Work; `keepsPlayingSong`, [music](../../../server/docs/music.md)).
+Enchantment (Wiki: Work Work Work; `keepsPlayingSong`, [music](https://github.com/RSPSApp/tsps/blob/main/server/docs/music.md)).
 
 ## The Homunculus
 

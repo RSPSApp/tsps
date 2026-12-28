@@ -6,12 +6,14 @@ const createLowernielEarly = require('../plugins/quests/bmr/LowernielEarly.TheBl
 // First Blood's combo shows two sparkling tiles on its ready tick (4288 19206-19226) and a one-tile roll onto
 // the near one on the jab tick dodges; four dodged cycles let the player's damage through. Vanescula says
 // "You're supposed to avoid the spear!" after repeated spear hits (Wiki transcript). In the siege Efaritay
-// calls "Hallowed judgement!" about every 51 ticks (4288 25669, 25720, 25771) and asks for distance when
+// calls "Hallowed judgement!" about every 51 ticks (4288 25669, 25720, 25771), which heals the player 19 two
+// ticks later, and asks for distance when
 // Lowerniel is on her (Wiki).
 function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
   t.mock.method(Math, 'random', () => 0.1); // every pick a combo, every jab a left one
   const now = { t: 100 };
   const hits = [], messages = [], graphics = [], bossAnims = [], allyLines = [], efaritayLines = [];
+  const splats = [], playerLines = [], veliafLines = [], veliafAnims = [];
   class Location {
     constructor(x, y, z) { this.x = x; this.y = y; this.z = z; }
     getX() { return this.x; } getY() { return this.y; } getZ() { return this.z; }
@@ -29,7 +31,13 @@ function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
   const player = {
     getLocation: () => new Location(playerLoc.x, playerLoc.y, playerLoc.z),
     getPrayerActive: () => [],
-    getHitpoints: () => 99,
+    hp: 99,
+    getHitpoints() { return this.hp; },
+    setHitpoints(value) { this.hp = value; },
+    getSkillManager: () => ({ getMaxLevel: () => 99 }),
+    showHitsplat: (amount, splat) => splats.push([now.t, amount, splat.mine]),
+    forceChat: (line) => playerLines.push([now.t, line]),
+    performGraphicInSlot() {},
     getDisplayName: () => 'Blurite Rock',
     getPacketSender: () => ({ sendGraphic: (g, at) => graphics.push([g.getId(), at.getX(), at.getY()]), sendAreaSound() {} }),
     sendMessage: (m) => messages.push(m),
@@ -47,21 +55,30 @@ function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
     getMovementQueue: () => ({ walkStep() {} }),
   };
   const vanescula = { forceChat: (line) => allyLines.push([now.t, line]) };
+  const veliaf = {
+    getLocation: () => new Location(bx - 1, by, z),
+    forceChat: (line) => veliafLines.push([now.t, line]),
+    performAnimation: (a) => veliafAnims.push([now.t, a.id]),
+    performGraphicInSlot() {},
+  };
   const efaritayLoc = { x: bx - 6, y: by };
   const efaritay = {
     getLocation: () => new Location(efaritayLoc.x, efaritayLoc.y, z),
     forceChat: (line) => efaritayLines.push([now.t, line]),
+    performAnimation() {},
+    performGraphicInSlot() {},
   };
   const api = {
     core: {
       Animation, Graphic, Location, Projectile,
       PrayerHandler: { PROTECT_FROM_MAGIC: 10, PROTECT_FROM_MELEE: 11 },
+      Skill: { HITPOINTS: 3 },
       World: { getProcessCycle: () => now.t },
       RegionManager: { blocked: () => false, canMove: () => true },
     },
   };
   const fight = mode === 'first-blood'
-    ? { mode, boss, player, area: {}, allies: [vanescula], damageUnlocked: false, lungesDodged: 0, finished: false, ending: false }
+    ? { mode, boss, player, area: {}, veliaf, allies: [vanescula, veliaf], damageUnlocked: false, lungesDodged: 0, finished: false, ending: false }
     : { mode, boss, player, area: {}, efaritay, finished: false, ending: false };
   const early = createLowernielEarly({ api, hit: (f, amount) => hits.push(amount) });
   early.state(fight).meleeAt = 1e9; // his rolled melee is not under test
@@ -71,7 +88,7 @@ function setup(t, { mode = 'first-blood', bossHp = 3000 } = {}) {
     playerLoc.x = x; playerLoc.y = y;
   };
   return { now, hits, messages, graphics, bossAnims, allyLines, efaritayLines, fight, boss, player, early, step, roll,
-    efaritayLoc, setHp: (v) => { hp = v; } };
+    splats, playerLines, veliafLines, veliafAnims, efaritayLoc, setHp: (v) => { hp = v; } };
 }
 
 const SPARKLES = [3834, 3835, 3836, 3837, 3838, 3839, 3840];
@@ -121,12 +138,26 @@ test('First Blood: below 2,900 HP the telegraph comes without sparkles', (t) => 
   assert.equal(sparkles(f).length, 0);
 });
 
-test('Siege: Efaritay calls her judgement every 51 ticks and asks for distance when he is on her', (t) => {
+test('First Blood: once he can be hurt, Veliaf shouts his battleaxe shout and the player with him', (t) => {
+  const f = setup(t);
+  for (let i = 0; i < 160; i++) f.step();
+  assert.deepEqual(f.veliafLines, [], 'no shout before the player can hurt him');
+  f.fight.damageUnlocked = true;
+  for (let i = 0; i < 160; i++) f.step();
+  assert.ok(f.veliafLines.length >= 1);
+  assert.equal(f.veliafLines[0][1], 'Raarrrrrgggggghhhhhhh!');
+  assert.deepEqual(f.playerLines, f.veliafLines, 'the player shouts on the same tick');
+  assert.deepEqual(f.veliafAnims, f.veliafLines.map(([tick]) => [tick, 1056]));
+});
+
+test('Siege: Efaritay calls her judgement every 51 ticks, heals the player 19 with it and asks for distance when he is on her', (t) => {
   const f = setup(t, { mode: 'siege', bossHp: 2550 });
   f.efaritayLoc.x = 3170; f.efaritayLoc.y = 7853 - 4; // well clear of him
   for (let i = 0; i < 103; i++) f.step();
   const judgements = f.efaritayLines.filter(([, line]) => line === 'Hallowed judgement!').map(([tick]) => tick);
-  assert.deepEqual(judgements, [151, 202]);
+  assert.deepEqual(judgements, [106, 157]);
+  assert.deepEqual(f.splats, [[108, 19, 6], [159, 19, 6]], 'the heal shows two ticks after each');
+  assert.equal(f.player.hp, 118, 'over the maximum by one heal at most');
   assert.equal(f.efaritayLines.length, 2, 'no distance call while she is clear');
   f.efaritayLoc.x = 3170; f.efaritayLoc.y = 7853 - 1;
   f.step();

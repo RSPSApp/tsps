@@ -6868,6 +6868,8 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
     setArea: (area) => { player.area = area; },
     getLocation: () => new api.core.Location(3168, 7840, 1),
     getHitpoints: () => 99,
+    setHitpoints() {}, showHitsplat() {},
+    getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getPrayerActive: () => [],
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
     sendMessage: (message) => messages.push(message),
@@ -6892,9 +6894,9 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
   api.core.World.getProcessCycle = () => cycle;
   try {
     const messagesBefore = messages.length;
-    for (let i = 0; i < 110; i++) { cycle++; bossArea.process(boss); }
+    for (let i = 0; i < 104; i++) { cycle++; bossArea.process(boss); }
     assert.equal(efLines.filter((line) => line === 'Hallowed judgement!').length, 2,
-      'Efaritay calls her judgement every 51 ticks: the siege mode branch runs');
+      'Efaritay calls her judgement 5-15 ticks in and every 51 ticks after: the siege mode branch runs');
     assert.ok(efLines.includes('Create some distance for me, SiegeDrakanTest!'),
       'and asks for distance while he is on her');
     assert.equal(messages.length, messagesBefore, 'the fight sends the player no game message');

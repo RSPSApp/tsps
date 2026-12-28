@@ -225,6 +225,288 @@
                 "kr_knightwaves_state": 8
               }
             }
+          },
+          {
+            "params": {
+              "boss": "king-black-dragon",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Anti-dragon shield"
+              ],
+              "inventory": [
+                "Antifire potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Antifire potion(4)",
+                  100
+                ],
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "king-black-dragon",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Anti-dragon shield"
+              ],
+              "inventory": [
+                "Antifire potion(4)",
+                "Superantipoison(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Antifire potion(4)",
+                  100
+                ],
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "king-black-dragon",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Anti-dragon shield"
+              ],
+              "inventory": [
+                "Antifire potion(4)",
+                "Superantipoison(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Antifire potion(4)",
+                  100
+                ],
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "scorpia",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "scorpia",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Superantipoison(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "scorpia",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Superantipoison(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
           }
         ]
       }

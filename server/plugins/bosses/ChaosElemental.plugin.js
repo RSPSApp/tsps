@@ -271,7 +271,21 @@ function shuffleInPlace(values) {
   }
 }
 
+const Banks = require("./Banks.Bosses");
+
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Chaos Elemental",
+  restingStyle: "magic",
+  bank: Banks.EDGEVILLE,
+  // Ours: it stands in the open, so these are the ground the fight stays on, where to wait for it and the way up to it.
+  lair: { minX: 3238, maxX: 3286, minY: 3908, maxY: 3950, z: 0 },
+  centre: [3261, 3921, 0],
+  entrance: { tile: [3240, 3905, 0], inside: [3261, 3918, 0] },
+};
+
 module.exports = {
+  bossFight,
   DISARMED_ATTRIBUTE,
   DAMAGED_ATTRIBUTE,
   name: "ChaosElemental",

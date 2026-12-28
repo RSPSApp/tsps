@@ -90,9 +90,13 @@ function closeFade(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
 }
 
-/** Prayers off and every level back to where it rests, Hitpoints and Prayer included, a divine potion's hold ended with no line. */
+/**
+ * Prayers off and every level back to where it rests, Hitpoints and Prayer included, a divine potion's hold ended with no
+ * line. Disease is cured with the one step of immunity a pool leaves (varp to -1 in all 51 recorded endings, rsprox 237/01151 tick 451).
+ */
 function restoreLevels(player) {
   api.emitCustomEvent("potions:end-divine", { player });
+  api.emitCustomEvent("disease:cure", { player, immunity: 1 });
   core.PrayerHandler.deactivatePrayers(player, false);
   const skills = player.getSkillManager();
   for (const skill of core.Skill.values()) {

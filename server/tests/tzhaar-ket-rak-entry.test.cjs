@@ -416,6 +416,20 @@ test('a challenge won, tick by tick: the lines and the dark at 5, outside at 8, 
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+test('a challenge won while diseased: cured with the lines, and the levels stay restored (rsprox 237/01151 t451)', async (t) => {
+  const f = await win(t);
+  const disease = () => { const query = { player: f.player }; h.PM.emitCustomEvent('disease:state', query); return query.value; };
+  h.PM.emitCustomEvent('disease:inflict', { player: f.player, value: 20 });
+  h.ticks(f, 4);
+  assert.equal(disease(), 20, 'until the lines');
+  h.tick(f);
+  assert.equal(disease(), -1);
+  const levels = () => h.core.Skill.values().map((skill) => f.player.getSkillManager().getCurrentLevel(skill));
+  const restored = levels();
+  h.ticks(f, 40);
+  assert.deepEqual([levels(), disease()], [restored, 0]);
+});
+
 for (const [number, before, after, attributes = {}] of [
   [1, [], ["TzHaar-Ket-Rak's Speed-Trialist"]],
   [2, ['Facing Jad Head-on III'], ['The II Jad Challenge']],

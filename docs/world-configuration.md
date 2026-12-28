@@ -1147,6 +1147,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence; dust devils and choke devils against Ranged defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, unlock Halloween skins and demonic red skin; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
+| `MaligniusSummons` | MaligniusSummons | npcs | yes | Malignius Mortifer raises creatures and fungi by his wizards west of Port Sarim. |
 | `MartinThwait` | MartinThwait | npcs | yes | Martin Thwait's Lost and Found needs 50 Thieving and 50 Agility, or 99 Thieving, on Talk-to and Trade. |
 | `MistagOre` | MistagOre | npcs | yes | Mistag buys unnoted iron and silver ore at 80% of their value. (members only) |
 | `Mogre` | Mogre | npcs | yes | Lets players throw fishing explosives at Ominous Fishing Spots at Mudskipper Point to lure out a Mogre that attacks them. (members only) |

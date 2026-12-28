@@ -75,6 +75,7 @@ function dissolve({ player, item, itemId, slot, interfaceId }) {
     "Yes, dissolve the whip.", () => {
       if (inventory.getItems()[slot] !== item || item.getId() !== itemId || item.getAmount() !== 1) return;
       item.setId(I.KRAKEN_TENTACLE);
+      item.setMetaValue(CHARGES_META_KEY, undefined);
       if (ornamented) {
         // The ornament kit is not part of the whip that dissolves (the same refund as running out of charges).
         inventory.forceAdd(player, new core.Item(I.SHATTERED_RELICS_VARIETY_ORNAMENT_KIT, 1));

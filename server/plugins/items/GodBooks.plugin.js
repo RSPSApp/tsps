@@ -35,9 +35,13 @@ let pluginApi;
 const sermons = new WeakMap();
 const gods = Object.entries(data.gods).map(([name, god], index) => ({ name, index, ...god }));
 const godByDamaged = new Map(gods.map((god) => [god.damaged, god]));
-/** Every complete form of a god's book, the plain one and its Shattered Relics ornamented one. */
-const godByComplete = new Map(gods.flatMap((god) => [god.complete, ...(god.ornamented ?? [])].map((id) => [id, god])));
-const completeIds = (god) => [god.complete, ...(god.ornamented ?? [])];
+const ornamentedForms = (god) => god.ornamented ?? [];
+/** Every complete form of a god's book, the plain one and its Shattered Relics ornamented ones: its god and preach animation. */
+const formByComplete = new Map(gods.flatMap((god) => [
+  [god.complete, { god, preachSequence: god.preachSequence }],
+  ...ornamentedForms(god).map((form) => [form.id, { god, preachSequence: form.preachSequence }]),
+]));
+const completeIds = (god) => [god.complete, ...ornamentedForms(god).map((form) => form.id)];
 const godByPage = new Map(gods.flatMap((god) => god.pages.map((id, page) => [id, { god, page }])));
 
 function initialize(api) {
@@ -105,14 +109,18 @@ function addPage({ player, usedItemId, usedItemSlot, usedWithItemId, usedWithIte
 
 /** Preach on a complete book: the passage menu, once there is special energy to pay. */
 function preach({ player, itemId }) {
-  const god = godByComplete.get(itemId);
-  if (!god) return false;
+  const form = formByComplete.get(itemId);
+  if (!form) return false;
+  const { god, preachSequence } = form;
   if (sermons.has(player)) return true;
   if (player.getSpecialPercentage() < SPECIAL_COST) {
     player.sendMessage(MESSAGES.noSpecial);
     return true;
   }
-  const choices = Object.keys(god.passages).flatMap((passage) => [passage, sermon.bind(null, god, passage)]);
+  const choices = Object.keys(god.passages).flatMap((passage) => [
+    passage,
+    (chosen) => sermon(god, passage, chosen, preachSequence),
+  ]);
   pluginApi.sendMultiChatboxPrompt(player, PASSAGE_MENU_TITLE, ...choices);
   return true;
 }
@@ -121,8 +129,8 @@ function ownsBook(player, god) {
   return completeIds(god).some((id) => player.getInventory().getAmount(id) > 0 || player.getEquipment().getAmount(id) > 0);
 }
 
-/** The animation at once, then the passage's lines; the last one pays the special energy. */
-function sermon(god, passage, player) {
+/** The animation at once (the ornamented book's own when preached from it), then the passage's lines; the last one pays the special energy. */
+function sermon(god, passage, player, preachSequence = god.preachSequence) {
   if (sermons.has(player) || !ownsBook(player, god)) return;
   if (player.getSpecialPercentage() < SPECIAL_COST) {
     player.sendMessage(MESSAGES.noSpecial);
@@ -132,7 +140,7 @@ function sermon(god, passage, player) {
   sermons.set(player, key);
   const sender = player.getPacketSender();
   const lines = god.passages[passage];
-  player.performAnimation(new core.Animation(god.preachSequence));
+  player.performAnimation(new core.Animation(preachSequence));
   sender.sendVarbit(BUSY_VARBIT, 1);
   lines.forEach((line, index) => {
     const last = index === lines.length - 1;
@@ -167,8 +175,8 @@ module.exports = {
     api.onItemAction("Damaged book", { Check: checkPages });
     for (const god of gods) {
       api.onItemAction(god.bookName, { Preach: preach, Read: preach });
-      for (const name of god.ornamentedNames ?? []) {
-        api.onItemAction(name, { Preach: preach, Read: preach });
+      for (const form of ornamentedForms(god)) {
+        api.onItemAction(form.name, { Preach: preach, Read: preach });
       }
       for (let page = 1; page <= god.pages.length; page++) api.onItemOnItem(`${god.pageName} ${page}`, "Damaged book", addPage);
     }

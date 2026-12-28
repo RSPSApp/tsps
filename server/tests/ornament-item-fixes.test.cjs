@@ -86,7 +86,7 @@ function click(p, container, slot, option, subOption = null) {
 
 test("Abyssal tentacle (or) Dissolve confirms, returns the Shattered relics variety ornament kit, and keeps metadata", () => {
   const p = player();
-  const item = new core.Item(I.ABYSSAL_TENTACLE_OR_, 1, { unbankable: true, untradeable: true });
+  const item = new core.Item(I.ABYSSAL_TENTACLE_OR_, 1, { unbankable: true, untradeable: true, "abyssal-tentacle": 1234 });
   p.getInventory().setItem(0, item);
   const dissolve = click(p, p.getInventory(), 0, "Dissolve");
   assert.equal(dissolve.handled, true);
@@ -96,16 +96,17 @@ test("Abyssal tentacle (or) Dissolve confirms, returns the Shattered relics vari
     player: p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1,
   }), true);
   assert.equal(item.getId(), I.KRAKEN_TENTACLE);
-  assert.deepEqual(item.getMeta(), { unbankable: true, untradeable: true }, "restrictions survive");
+  assert.deepEqual(item.getMeta(), { unbankable: true, untradeable: true }, "restrictions survive and the charge count is cleared");
   assert.equal(p.getInventory().getAmount(I.SHATTERED_RELICS_VARIETY_ORNAMENT_KIT), 1);
   assert.equal(p.getInventory().getAmount(I.KRAKEN_TENTACLE), 1);
 
   const plain = player();
-  const tentacle = new core.Item(I.ABYSSAL_TENTACLE, 1);
+  const tentacle = new core.Item(I.ABYSSAL_TENTACLE, 1, { "abyssal-tentacle": 1234 });
   plain.getInventory().setItem(0, tentacle);
   assert.equal(click(plain, plain.getInventory(), 0, "Dissolve").handled, true);
   core.MultiChatboxPrompt.handleInterfaceActionClick({ player: plain, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 });
   assert.equal(tentacle.getId(), I.KRAKEN_TENTACLE);
+  assert.equal(tentacle.getMetaValue?.("abyssal-tentacle"), undefined, "the plain tentacle clears its charge count too");
   assert.equal(plain.getInventory().getAmount(I.SHATTERED_RELICS_VARIETY_ORNAMENT_KIT), 0, "a plain tentacle returns no kit");
 
   const worn = player();

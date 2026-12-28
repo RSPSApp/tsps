@@ -208,16 +208,16 @@ test("Preach is ignored while a sermon runs, and picking a passage re-checks ene
 });
 
 const ORNAMENTED_BOOKS = new Map([
-  [26496, "Holy book (or)"],
-  [26498, "Unholy book (or)"],
-  [26488, "Book of Balance (or)"],
-  [26494, "Book of War (or)"],
-  [26492, "Book of Law (or)"],
-  [26490, "Book of Darkness (or)"],
+  [26496, ["Holy book (or)", 9403]],
+  [26498, ["Unholy book (or)", 9404]],
+  [26488, ["Book of Balance (or)", 9405]],
+  [26494, ["Book of War (or)", 9414]],
+  [26492, ["Book of Law (or)", 9440]],
+  [26490, ["Book of Darkness (or)", 9441]],
 ]);
 
-test("every ornamented god book has Preach and Read, and a worn ornamented book preaches too", () => {
-  for (const [id, name] of ORNAMENTED_BOOKS) {
+test("every ornamented god book has Preach and Read, and a worn ornamented book preaches with its own animation", () => {
+  for (const [id, [name, preachSequence]] of ORNAMENTED_BOOKS) {
     assert.equal(typeof itemActions.get(name)?.Preach, "function", `${name} Preach`);
     assert.equal(itemActions.get(name)?.Read, itemActions.get(name)?.Preach, `${name} worn Read`);
     const player = fakePlayer([], 100);
@@ -228,9 +228,26 @@ test("every ornamented god book has Preach and Read, and a worn ornamented book 
     assert.equal(prompts.length, 1, `${name} opens its passage menu`);
     assert.deepEqual(prompts[0].pairs.filter((entry) => typeof entry === "string"), ["Wedding Ceremony", "Last Rites", "Blessings", "Preach"]);
     prompts[0].pairs[1](player);
+    assert.deepEqual(player.animations, [preachSequence], `${name} plays the ornamented book's preach animation`);
     assert.ok(tasks.length >= 2, `${name} starts its sermon`);
     tasks.forEach((task) => task.run());
     assert.equal(player.special, 75, `${name} pays 25%`);
     assert.equal(player.messages.includes(MESSAGES.noSpecial), false);
   }
+});
+
+test("preaching from an ornamented book uses its animation even when the plain book is carried, and the plain one keeps its own", () => {
+  const player = fakePlayer([ARMADYL.complete, 26492], 100);
+  prompts.length = 0;
+  tasks.length = 0;
+  preach({ player, itemId: 26492 });
+  prompts[0].pairs[1](player);
+  assert.deepEqual(player.animations, [9440], "Book of Law (or)");
+  tasks.forEach((task) => task.run());
+  const plain = fakePlayer([ARMADYL.complete], 100);
+  prompts.length = 0;
+  tasks.length = 0;
+  preach({ player: plain, itemId: ARMADYL.complete });
+  prompts[0].pairs[1](plain);
+  assert.deepEqual(plain.animations, [PREACH_ARMADYL], "plain Book of Law");
 });

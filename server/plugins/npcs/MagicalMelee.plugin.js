@@ -10,6 +10,8 @@
  * zygomites (Zygomites.plugin.js), which have more to them, and the Moss Guardian (MossGuardian.plugin.js). The Deadman
  * flaming pyrelord (12453), the Deadman vitreous warped jelly (12457) and the acidic bloodvelds use magic, not this.
  *
+ * Also the monsters whose only attack style is "Ranged melee" (Wiki): the same, against the player's Ranged defence.
+ *
  * Not a members' plugin: icefiends are on free-to-play worlds too.
  */
 const MAGICAL_MELEE = [
@@ -26,19 +28,26 @@ const MAGICAL_MELEE = [
   "BLOODTHIRSTY_BLOODVELD", "BLOODTHIRSTY_MUTATED_BLOODVELD", "BLOODTHIRSTY_JELLY", "BLOODTHIRSTY_WARPED_JELLY", "BLOODTHIRSTY_ABOMINATION",
 ];
 
-function combatMethod({ MeleeCombatMethod, CombatType }) {
-  return class MagicalMeleeCombatMethod extends MeleeCombatMethod {
+/** Wiki: Dust devil, Choke devil, Bloodthirsty choke devil (Trailblazer Reloaded). */
+const RANGED_MELEE = ["DUST_DEVIL", "DUST_DEVIL_2", "DUST_DEVIL_3", "CHOKE_DEVIL", "BLOODTHIRSTY_CHOKE_DEVIL"];
+
+/** An ordinary melee attack that rolls against another of the player's defences. */
+function meleeAgainst({ MeleeCombatMethod }, defence) {
+  return class extends MeleeCombatMethod {
     accuracyDefenceType() {
-      return CombatType.MAGIC;
+      return defence;
     }
   };
 }
 
 module.exports = {
   name: "MagicalMelee",
-  description: "Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence.",
+  description: "Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence; dust devils and choke devils against Ranged defence.",
   register(api) {
-    api.registerNpcCombatMethodProvider(MAGICAL_MELEE.map((key) => api.core.NpcIdentifiers[key]), combatMethod(api.core));
+    const { CombatType, NpcIdentifiers } = api.core;
+    for (const [keys, defence] of [[MAGICAL_MELEE, CombatType.MAGIC], [RANGED_MELEE, CombatType.RANGED]]) {
+      api.registerNpcCombatMethodProvider(keys.map((key) => NpcIdentifiers[key]), meleeAgainst(api.core, defence));
+    }
   },
   _test: { MAGICAL_MELEE },
 };

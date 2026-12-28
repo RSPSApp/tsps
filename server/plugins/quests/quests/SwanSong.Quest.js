@@ -75,6 +75,7 @@ module.exports = function registerSwanSongQuest(api) {
   const registerQueenCombat = require("./Combat.SwanSong");
   const createTrolls = require("./Trolls.SwanSong");
   const createNetting = require("./Netting.SwanSong");
+  const { hammerIds, holdsHammer } = require("../../items/Hammers");
   const { giveReward, questNamed } = require("../QuestRuntime");
   const { maySetOff, talkMaySetOff, tileOf } = require("../../world/LastClick");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -685,7 +686,7 @@ module.exports = function registerSwanSongQuest(api) {
       case "3mJNZe": // With no sheets in inventory and no repaired walls:
         return wallsRepaired(player) === 0 && sheetCount(player) === 0;
       case "On3BEQ": // If the player doesn't have a hammer:
-        return !held(player, HAMMER_ITEM_ID);
+        return !holdsHammer(api.core, player);
       case "3mtt9Q": // The nested "no hammer" jumps lost their target in the dump; skipped,
       case "xkBhJa": // the hammer is lent when the outer branch is chosen instead.
         return false;
@@ -884,7 +885,7 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, stepId } = event;
     // The "no hammer" jumps nested under these branches lost their target in the
     // transcript dump, so Franklin lends his hammer as soon as the branch is taken.
-    if ((stepId === "v4BY3N" || stepId === "9KFPTE") && !held(player, HAMMER_ITEM_ID)) {
+    if ((stepId === "v4BY3N" || stepId === "9KFPTE") && !holdsHammer(api.core, player)) {
       player.getInventory().adds(HAMMER_ITEM_ID, 1);
     }
     if (stepId === "H3mchg" || stepId === "QvhCb6") {
@@ -968,7 +969,7 @@ module.exports = function registerSwanSongQuest(api) {
       case "OH9j54": // Receive Hammer.
         if (npcId !== FRANKLIN_NPC_ID) return;
         event.handled = true;
-        if (!held(player, HAMMER_ITEM_ID)) player.getInventory().adds(HAMMER_ITEM_ID, 1);
+        if (!holdsHammer(api.core, player)) player.getInventory().adds(HAMMER_ITEM_ID, 1);
         return;
 
       case "49LcQc": // Receive Small fishing net.
@@ -1181,7 +1182,7 @@ module.exports = function registerSwanSongQuest(api) {
         bothJobsDone(player);
         return;
       }
-      if (itemId === HAMMER_ITEM_ID) {
+      if (hammerIds(api.core).includes(itemId)) {
         play(
           player,
           FRANKLIN_NPC_ID,

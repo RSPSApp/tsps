@@ -507,7 +507,9 @@ module.exports = function createStranglewood(api, ctx) {
     const stillComing = onTheWay(p), screen = ghorrock.blackout(p);
     let figure = null, over = false, talking = false;
     const step = (ticks, action) => nextTicks(p, ticks, () => {
-      if (over || !inMeeting(p)) return;
+      if (over) return;
+      // The death (or logout) handler cleared the pending flag under the black: this scene's own black still opens (its `lift` holds nothing else's).
+      if (!inMeeting(p)) { over = true; screen.lift(false); return; }
       // Whatever closes a window closes her talk too. It turns its pages within a tick, and her last word ends the meeting itself.
       if (stillComing() && !(talking && p.getDialogueManager().isActive() === false)) return action();
       // Teleported out, dead or without her talk meanwhile: she waits for the next visit.

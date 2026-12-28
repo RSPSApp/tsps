@@ -10,11 +10,15 @@ function asPlayer(entity) {
   return entity?.isPlayer?.() ? entity.getAsPlayer() : null;
 }
 
-/** Lower-case name of the item in an equipment slot, "" when empty. */
-function wornName(player, slot) {
-  const item = player?.getEquipment?.()?.getItems?.()?.[slot];
+/** Lower-case name of an item, "" for none. */
+function itemName(item) {
   const id = item?.getId?.() ?? -1;
   return id > 0 ? String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase() : "";
+}
+
+/** Lower-case name of the item in an equipment slot, "" when empty. */
+function wornName(player, slot) {
+  return itemName(player?.getEquipment?.()?.getItems?.()?.[slot]);
 }
 
 function wearing(player, slot, names) {
@@ -46,4 +50,4 @@ function addPercent(value, percent) {
   return value + Math.floor((value * percent) / 100);
 }
 
-module.exports = { asPlayer, wornName, wearing, weaponName, targetNpc, targetHasAttribute, scale, addPercent };
+module.exports = { asPlayer, itemName, wornName, wearing, weaponName, targetNpc, targetHasAttribute, scale, addPercent };

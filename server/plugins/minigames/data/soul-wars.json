@@ -1384,12 +1384,20 @@
   },
   "_bones": "Wiki: buried in a graveyard (or the base) they give the team's avatar 1% strength back, a third of that in a graveyard the team doesn't hold; a death drops one set plus every bone and fragment carried. Unrecorded: the burial line.",
   "boneStrength": 1,
-  "_activity": "Recorded: the bar (varbit soul_wars_activity_value) is 800, falling 3 a tick from 18 ticks in, reset by actions. Wiki: an empty bar removes the player, and they wait 10 minutes to rejoin. Unrecorded: the removal's line.",
+  "_activity": "Recorded: the bar (varbit soul_wars_activity_value) is 800, falling 3 a tick from 18 ticks in. What refills it, on top of that tick's drain (rsprox 227/79, 227/910335, 227/910459, 227/910460, 234/3277): a hit of one's own, 10 x (1 + damage) on an avatar and 7 x (1 + damage) on a creature, a miss counting as 0; a potion or a bandage, 75; a place taken while standing in it, 200; each fragment sacrificed, 64 with the obelisk held and 16 without. Fighting a player refills it in multiples of 7 too (227/79 ticks 175, 219, 788, 1286; 234/3277 tick 4471); the hit is not in the transcripts, so that it follows the creatures' rule is inferred. Calibrated: kills, bones and blown up barricades fill it, and a hit on a barricade counts as one on a creature. Wiki: an empty bar removes the player, and they wait 10 minutes to rejoin. Unrecorded: the removal's line.",
   "activity": {
     "max": 800,
     "drain": 3,
     "from": 18,
-    "banTicks": 1000
+    "banTicks": 1000,
+    "refill": {
+      "avatarHit": 10,
+      "creatureHit": 7,
+      "supplies": 75,
+      "capture": 200,
+      "heldFragment": 64,
+      "fragment": 16
+    }
   },
   "_zeal": "Wiki: at most 40 for a loss, 50 a draw, 60 a win; full only with 10:15 played; contributions capped at fragments 30, areas 6, avatar damage 260, bones 15. Calibrated: player kills capped at 10, and each contribution's share of its cap adding up, with 2.5 shares (a mix, not one category) for the most.",
   "zeal": {

@@ -425,6 +425,37 @@ test("the KGP's breach: the player who lay dead on the iceberg gets up as they a
   assert.equal(f.player.heldPose, null);
 });
 
+// RSProx 1858 t15632-15649: entering the course teleports to (2643,4033,1) and one tick on
+// the camera sits at (2655,4052,500) looking at (2644,4042,300) (move 1/90, look 90/90),
+// resetting 16 ticks later while the player runs on.
+test("entering the agility course plays the captured entry shot and releases it", (t) => {
+  const f = character(t, { stage: 105, at: [2658, 10368, 0] });
+  const cam = [], sender = f.player.getPacketSender();
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { cam.push([name, ...args]); return original(...args); };
+  }
+  assert.equal(f.object(21169, 2658, 10371, 0), true);
+  f.turn(4);
+  assert.deepEqual(f.where(), [2643, 4033, 1]);
+  assert.deepEqual(cam, [
+    ["sendCameraMoveTo", 2655, 4052, 500, { rate: 1, rate2: 90 }],
+    ["sendCameraLookAt", 2644, 4042, 300, { rate: 90, rate2: 90 }],
+  ]);
+  f.turn(16);
+  assert.deepEqual(cam.at(-1), ["sendCameraReset"]);
+});
+
+test("logging out during the course entry shot resets the camera", (t) => {
+  const f = character(t, { stage: 105, at: [2658, 10368, 0] });
+  const cam = [], sender = f.player.getPacketSender();
+  const reset = sender.sendCameraReset.bind(sender);
+  sender.sendCameraReset = (...args) => { cam.push(args); return reset(...args); };
+  assert.equal(f.object(21169, 2658, 10371, 0), true);
+  f.turn(4);
+  f.logout();
+  assert.ok(cam.length >= 1, "camera released on logout");
+});
 const COWBELL_PENGUIN = 836; // peng_ping_instrument
 const BONGO_PENGUIN = 838; // peng_pong_instrument
 const PLAY_REFUSAL = "You must be wearing the penguin suit to play these.";
@@ -577,6 +608,26 @@ test("a tune in the crusher pool gives the swim back, and leaves a stance set me
     f.logout();
     assert.equal(f.player.getRenderAnimations(), null, "the course takes the swim off at a logout");
     f.login();
+  }
+});
+
+test("a player taken out of the crusher pool leaves the swim there", async (t) => {
+  const ways = {
+    teleport: (f) => f.place(2662, 3989, 1),
+    "teleport out of the suit's reach": (f) => f.place(3222, 3218, 0),
+    death: (f) => { PM.emitPlayerDeath({ player: f.player }); f.place(3222, 3218, 0); },
+    "teleport during a tune": async (f) => { await f.play(I.COWBELLS); f.tick(2); f.place(2662, 3989, 1); f.tick(5); },
+  };
+  for (const [how, leave] of Object.entries(ways)) {
+    const f = await musician(t, { at: [2638, 4053, 1] });
+    f.place(2637, 4053, 1);
+    assert.deepEqual(f.where(), [2635, 4055, 0], "off the ledge into the pool");
+    assert.equal(f.stance()[0], 5688, "swimming");
+    f.place(2634, 4055, 0);
+    assert.equal(f.stance()[0], 5688, "and still a tile on");
+    await leave(f);
+    f.tick(1);
+    assert.equal(f.player.getRenderAnimations(), null, how);
   }
 });
 

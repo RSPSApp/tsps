@@ -406,14 +406,20 @@ for (const [activity, enter] of Object.entries(ACTIVITIES)) {
   });
 }
 
-test("Recruitment Drive: the room's items don't come back from the price checker after a login on the grounds", async (t) => {
+const LADY_TABLE = 2;
+for (const room of [1, LADY_TABLE, 3, 4, 5, 6, 7]) test(`Recruitment Drive, room ${room}: its items don't come back from the price checker after a login on the grounds`, async (t) => {
   const { STEEL_WARHAMMER, STEEL_CLAWS } = h.core.ItemIdentifiers;
   const { course, quest } = require("../plugins/quests/quests/RecruitmentDrive.Quest").instance;
   const f = actor(t, [2997, 3373, 0]);
   quest.setStage(f.player, 1);
-  course.travel(f.player);
+  course.travel(f.player, [room, ...[1, 2, 3, 4, 5, 6, 7].filter((other) => other !== room).slice(0, 4)]);
   h.ticks(f, 16);
-  assert.ok(course.inGrounds(f.player.getLocation()));
+  assert.ok(course.inRoom(f.player, room));
+  if (room === LADY_TABLE) { // her four lines are held for 18 ticks, and a click may not close one
+    await press(f, 387, 3);
+    assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER, "not under her held line");
+    h.ticks(f, 18);
+  }
   const inventory = f.player.getInventory();
   for (const id of [STEEL_WARHAMMER, STEEL_CLAWS]) inventory.add(new h.core.Item(id, 1), false);
   await priceChecker(f);

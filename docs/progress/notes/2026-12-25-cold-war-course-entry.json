@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Cold War",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: entering the Penguin Agility Course plays the captured entry shot (rsprox 1858 t15632-15649): one tick after the teleport to (2643,4033,1) the camera sits at (2655,4052,500) looking at (2644,4042,300) (move 1/90, look 90/90) and resets 16 ticks on while the player runs on; a logout mid-shot releases the camera.",
+  "implementedIn": ["server/tests/cold-war-play.test.cjs"]
+}

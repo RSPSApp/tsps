@@ -33,9 +33,9 @@ loc sequence ends, rather than returning to its first growth frame. Both smoothi
 and the shared renderer draw ranges are checked against the real cache.
 
 Filliman stays a ghost until his transformation line is continued; the green actor/head then
-owns subsequent lines. Search inside the grotto can start that conversation. Revealed ghasts
-retain their source positions, can move and engage their owner, and their invisible sources
-stop applying an additional food-rot attack. Pouch use covers all four invisible ghast ids.
+owns subsequent lines. Search inside the grotto can start that conversation. A revealed
+ghast is the same NPC changed to the attackable type, so it can move and fight, everyone
+sees it, and it applies no food-rot attack. Unfought, it turns invisible again after 50 ticks. Pouch use covers all four invisible ghast ids.
 
 The exterior ghost is summoned by attempting to enter the grotto after passing the swamp
 gate, rather than by gate progression or login alone. He stands at `(3440,3336,0)` between

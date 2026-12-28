@@ -85,6 +85,12 @@ Read is at tick 438, page turns and links at ticks 763-783 and 876-885.
 - **From the Wiki:** pages 19-20 and 25-28, which the player did not turn to. The text is the Wiki transcript's, and the line
   breaks and pictures follow its screenshots of those pages. The whole book matches the transcript word for word.
 
+## Farming manual (rsprox 243/974863)
+
+An indexed book (680, `plugins/quests/myarmsbigadventure/data/farming-manual.json`) of six spreads with three chapter links; My Arm's Big
+Adventure owns its Read, which opens it at any time. Pages 1-2 are as recorded (tick 11828). Pages 3-12 follow the Wiki's pictures of the
+book line by line, and the whole matches its transcript word for word.
+
 ## From the Wiki's transcripts
 
 I found none of these being read on rsprox.net or rsprox.com (searched for their titles, items and texts). Their lines are broken where live's own books break them: as many words as fit in 200 pixels of

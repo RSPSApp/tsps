@@ -3,13 +3,15 @@
  * (lines 174400-205800; the prison instance de-instances at -8768/+4160). The progress attribute
  * is dt2_ghorrock (15127) from 22, when the Assassin leaves the player at the cell door, to 60.
  */
-const { onTheWay, staying } = require("../../world/Landing");
+const { died, onTheWay, staying } = require("../../world/Landing");
+const { setCutsceneInterface } = require("../QuestScenes");
+const { sceneLayers } = require("../../world/AtmosphereOverlay");
 const createGhorrock = require("./Ghorrock.DesertTreasureII");
 
 module.exports = function registerSucellusPrison(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
   const ghorrock = createGhorrock(api);
-  const { later, sound, blackout, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate, showOpenChest } = ghorrock;
+  const { later, sound, fadeOut, fadeIn, blackout, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate, showOpenChest } = ghorrock;
   const { startTranscript, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const AREA = "desert-treasure-ii:sucellus-area";
@@ -93,9 +95,20 @@ module.exports = function registerSucellusPrison(api) {
   const DEFENCE_ENDS_AT = 200;
   const DEFENCE_TILE = [2975, 6362];
   const DEFENCE_COPY_TILES = [[2971, 6362], [2979, 6362], [2975, 6366], [2975, 6358]];
+/** The frozen ending (1703 ticks 10128-10143, from its fade): the cutscene copy in source tiles. */
+const FROZEN_ENDING = {
+  startTicks: 2, cameraTicks: 3, fadeInTicks: 4, walkTicks: 4, projectileTicks: 5, spotanimTicks: 8,
+  stateTicks: 13, restoreTicks: 15,
+  playerTile: [2985, 6358], frozenTile: [2977, 6368], frozenEnd: [2978, 6364],
+  projectileFrom: [2978, 6371], cameraMove: [2985, 6362, 470], cameraLook: [2976, 6365, 370],
+  rates: { rate: 232, rate2: 100 }, projectile: 368, spotanim: 2378,
+};
   const JHALLAN_HP = 1500;
   const JHALLAN_LINES = ["There you are!", "You won't escape me!", "Did you think I wouldn't find you?", "Going somewhere?"];
   const defences = new WeakMap();
+  /** Players whose frozen ending is playing: its record is deleted at the ending's second tick,
+   * eleven ticks before the quest step moves, so the per-tick process must not start it again. */
+  const endings = new WeakSet();
   const rationCrates = new WeakMap();
 
   api.persistAttribute?.(PROGRESS);
@@ -725,6 +738,125 @@ module.exports = function registerSucellusPrison(api) {
     player.getTimers?.()?.registers?.(api.core.TimerKey?.FREEZE, 5);
   }
 
+  /**
+   * The Assassin freezes Jhallan (1703 ticks 10128-10143): a fade to the prison's 200 and the boss
+   * HUD off, then the cutscene copy with the camera at 2985,6362/2976,6365, Jhallan (12355) walking
+   * south to 2978,6364 under projectile 368 from 2978,6371, spotanim 2378, 56 with the fade out at
+   * +13, and at +15 the interface and camera back with the player at 2978,6370 beside the Assassin.
+   * A death or teleport out stops it where the player is: the interface, camera and movement are
+   * given back and no later step moves them or sets 56.
+   */
+  function playFrozenEnding(player, area) {
+    const sender = player.getPacketSender();
+    sender.sendVarbit?.(6099, 0);
+    sender.sendVarbit?.(6100, 0);
+    sender.sendVarbit?.(12401, 0);
+    let screen = sceneLayers(player, fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
+    const reopen = () => fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    // The prison's own dusk (97) is this scene's family: if it retook the slot after somebody else's layer came and went
+    // over the black, the scene's fade still opens the screen; over somebody else's layer it does not (as at the state tick).
+    const liftOwnFade = () => {
+      const mountedLayer = sender.getSubInterfaceAt?.((161 << 16) | 1);
+      if (mountedLayer && mountedLayer !== screen.black() && mountedLayer.groupId === 97) sender.closeSubInterfaceMount?.(mountedLayer);
+      screen.lift(reopen);
+    };
+    endings.add(player);
+    let frozen = null;
+    let interfaceOn = false;
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      endings.delete(player);
+      if (frozen) removeOwnedNpc(area, frozen);
+      frozen = null;
+      if (interfaceOn) {
+        setCutsceneInterface(player, false);
+        sender.sendCameraReset?.();
+      }
+      player.getMovementQueue?.().setBlockMovement?.(false);
+    };
+    let still = onTheWay(player);
+    const stillPlaying = () => {
+      if (still() && atArea(player, area) && !died(player) && (state(player) === 54 || state(player) === 56)) return true;
+      cleanup();
+      screen.lift(reopen, false);
+      return false;
+    };
+    const tileX = (tile) => tile.getX?.() ?? tile.x;
+    const tileY = (tile) => tile.getY?.() ?? tile.y;
+    later(player, FROZEN_ENDING.startTicks, () => {
+      if (!stillPlaying()) return;
+      endDefence(player, area);
+      setCutsceneInterface(player, true);
+      interfaceOn = true;
+      player.getMovementQueue?.().reset?.();
+      player.getMovementQueue?.().setBlockMovement?.(true);
+      player.getCombat?.()?.reset?.();
+      player.moveTo(areaLocation(area, ...FROZEN_ENDING.playerTile, 2));
+      still = onTheWay(player); // asked anew: the scene's own move (serial) is not the player leaving
+      player.setPositionToFace?.(areaLocation(area, FROZEN_ENDING.playerTile[0], FROZEN_ENDING.playerTile[1] - 1, 2));
+      frozen = spawnJhallan(area, player, N.JHALLAN_5, ...FROZEN_ENDING.frozenTile);
+      frozen.setScriptedMovement?.(true);
+      frozen.setPositionToFace?.(areaLocation(area, FROZEN_ENDING.frozenTile[0], 6348, 2));
+    });
+    later(player, FROZEN_ENDING.cameraTicks, () => {
+      if (!stillPlaying()) return;
+      const move = areaLocation(area, FROZEN_ENDING.cameraMove[0], FROZEN_ENDING.cameraMove[1], 2);
+      const look = areaLocation(area, FROZEN_ENDING.cameraLook[0], FROZEN_ENDING.cameraLook[1], 2);
+      sender.sendCameraMoveTo?.(tileX(move), tileY(move), FROZEN_ENDING.cameraMove[2], FROZEN_ENDING.rates);
+      sender.sendCameraLookAt?.(tileX(look), tileY(look), FROZEN_ENDING.cameraLook[2], FROZEN_ENDING.rates);
+    });
+    later(player, FROZEN_ENDING.fadeInTicks, () => {
+      if (!stillPlaying()) return;
+      liftOwnFade();
+    });
+    later(player, FROZEN_ENDING.walkTicks, () => {
+      if (!stillPlaying()) return;
+      frozen?.getMovementQueue?.().addCheckpoint?.(areaLocation(area, ...FROZEN_ENDING.frozenEnd, 2));
+    });
+    later(player, FROZEN_ENDING.projectileTicks, () => {
+      if (!stillPlaying()) return;
+      const target = frozen?.getLocation?.() ?? areaLocation(area, ...FROZEN_ENDING.frozenEnd, 2);
+      sender.sendProjectile?.(areaLocation(area, ...FROZEN_ENDING.projectileFrom, 2), target, 0, 60, FROZEN_ENDING.projectile, 40, 20, null, 30, 16, 64, null);
+      sound(player, 171);
+    });
+    later(player, FROZEN_ENDING.spotanimTicks, () => {
+      if (!stillPlaying()) return;
+      frozen?.performGraphic?.(new api.core.Graphic(FROZEN_ENDING.spotanim));
+      sound(player, 168, 10);
+    });
+    later(player, FROZEN_ENDING.stateTicks, () => {
+      if (!stillPlaying() || state(player) !== 54) return;
+      setState(player, 56);
+      // Over the prison's own dusk (97) or an open screen the fade takes the slot; over somebody else's layer it does not.
+      const mountedLayer = sender.getSubInterfaceAt?.((161 << 16) | 1);
+      if (!mountedLayer || mountedLayer === screen.black() || mountedLayer.groupId === 97) {
+        screen = sceneLayers(player, fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
+      }
+    });
+    later(player, FROZEN_ENDING.restoreTicks, () => {
+      const [x, y] = worldTile(player, area);
+      const atCutsceneTile = x === FROZEN_ENDING.playerTile[0] && y === FROZEN_ENDING.playerTile[1];
+      if (!stillPlaying()) {
+        if (state(player) === 56 && atArea(player, area)) spawnAssassin(player, area);
+        return;
+      }
+      if (!atCutsceneTile) {
+        cleanup();
+        screen.lift(reopen, false);
+        if (state(player) === 56) spawnAssassin(player, area);
+        return;
+      }
+      cleanup();
+      player.moveTo(areaLocation(area, 2978, 6370, 2));
+      still = onTheWay(player); // asked anew: the scene's own move is not the player leaving
+      player.setPositionToFace?.(areaLocation(area, 2978, 6369, 2));
+      spawnAssassin(player, area);
+    });
+    later(player, FROZEN_ENDING.restoreTicks + 2, () => { if (stillPlaying()) liftOwnFade(); });
+  }
+
   function handleProcess(event) {
     const { player, area, cycle } = event ?? {};
     if (!player || !atArea(player, area)) return false;
@@ -732,6 +864,7 @@ module.exports = function registerSucellusPrison(api) {
     const [x, y, z] = worldTile(player, area);
     processJhallanPursuit(player, area, progress, x, y, z);
     if (progress !== 54) return false;
+    if (endings.has(player)) return true; // the frozen ending is playing out its ticks
     const storedStart = player.getAttribute(DEFENCE_START);
     let started = Number(storedStart);
     if (storedStart == null || !Number.isFinite(started)) {
@@ -762,21 +895,7 @@ module.exports = function registerSucellusPrison(api) {
     if (elapsed < DEFENCE_ENDS_AT || defence.ending) return true;
     // The Assassin freezes Jhallan (12355, projectile 368), and the player is left beside him (1703, 203731-204086).
     defence.ending = true;
-    const at = jhallan?.getLocation?.();
-    const there = onTheWay(player), screen = blackout(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
-    later(player, 2, () => {
-      // Teleported out or struck down meanwhile: the defence is still to be held (`handleResume`), and the screen opens.
-      if (!there()) return screen.lift(false);
-      endDefence(player, area);
-      const frozen = spawnJhallan(area, player, N.JHALLAN_5, ...DEFENCE_TILE);
-      frozen.setScriptedMovement?.(true);
-      if (at) player.getPacketSender().sendProjectile?.(areaLocation(area, 2978, 6371, 2), at, 0, 60, 368, 40, 20, null, 30, 16, 64, null);
-      setState(player, 56);
-      player.getCombat?.()?.reset?.();
-      player.moveTo(areaLocation(area, 2978, 6370, 2));
-      spawnAssassin(player, area);
-      screen.lift();
-    });
+    playFrozenEnding(player, area);
     return true;
   }
 
@@ -800,6 +919,7 @@ module.exports = function registerSucellusPrison(api) {
     }
     // Lit at the click, 54 two ticks later: a logout or a server stop in between saves 52 with the firecrackers lit.
     if (state(player) === 52) player.setAttribute(FIREWORKS, false);
+    for (const frozen of area.entities.filter((npc) => npc.getId?.() === N.JHALLAN_5)) removeOwnedNpc(area, frozen);
     const progress = state(player);
     if ((progress >= 36 && progress <= 50) || progress === 56) spawnAssassin(player, area);
     else {

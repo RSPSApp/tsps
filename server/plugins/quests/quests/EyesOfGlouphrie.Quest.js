@@ -134,8 +134,15 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const SINGING_BOWL_OBJECT_ID = ObjectIdentifiers.SINGING_BOWL; // 17239, Inspect / Sing-crystal
   const SINGING_BOWL_INSPECT_RANGE = 3;
   const SINGING_BOWL_INSPECT_RIM = { x: 2388, y: 9817, z: 0 }; // RSProx 310, tick 1460.
-  const BRIDGE = { x: 2388, ys: [9815, 9816] }; // 17270 and 17269, a crystal bridge with varbit 2503
   const CAVE_BOX = { minX: 2370, maxX: 2410, minY: 9800, maxY: 9840 };
+  const BRIDGE = { x: 2388, ys: [9815, 9816] }; // 17270 and 17269, a crystal bridge with varbit 2503
+  // RSProx 310 t1773-1779: the sing-crystal shot at the bowl, camera (2384,9812,400) -> (2388,9813,50)
+  // at 232/232, drifting to (2386,9810,400) at 1/1, and cam_reset six ticks on.
+  const SINGING_BOWL_LOC = "eyeglo_singing_bowl";
+  const SING_MOVE = [2384, 9812, 400];
+  const SING_DRIFT = [2386, 9810, 400];
+  const SING_LOOK = [2388, 9813, 50];
+  const singingShots = new Set();
 
   // ==========================================================================
   // Crystal disc values: colour (red 1 .. violet 7) x shape (circle 1,
@@ -157,6 +164,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const NUMBER_MAX = (1 << NUMBER_BITS) - 1;
 
   const creatures = createCreatures(api.core);
+  const Scenes = require("../QuestScenes").createQuestScenes(api);
 
   const BITS_ATTRIBUTE = "quest.the_eyes_of_glouphrie.bits";
   const BIT_BOWL_SEEN = 1 << 0;
@@ -995,6 +1003,25 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       : SINGING_BOWL_INSPECT_RIM;
   }
 
+  /**
+   * The shot of a song at Brimstail's bowl (CrystalSinging.plugin.js, which plays the animation and sound and opens the box).
+   * RSProx 310 t1779, six ticks on: cam_reset with the box. For a player who is dying, or whom a death or teleport has
+   * taken from the bowl, the box does not open.
+   */
+  function singingShot(song) {
+    if (song.loc !== SINGING_BOWL_LOC) return;
+    const { player } = song;
+    singingShots.add(player);
+    Scenes.camera(player, SING_MOVE, SING_LOOK, { rate: 232, rate2: 232 });
+    Scenes.camera(player, SING_DRIFT, SING_LOOK, { rate: 1, rate2: 1 });
+    song.end = () => {
+      if (!singingShots.delete(player)) return false;
+      player.getPacketSender().sendCameraReset();
+      const at = player.getLocation();
+      return player.getHitpoints() > 0 && at.getZ() === 0 && Math.max(Math.abs(at.getX() - SING_LOOK[0]), Math.abs(at.getY() - SING_LOOK[1])) <= 3;
+    };
+  }
+
   /** The bowl of water on the table by the entrance: he tells the player off for it, whatever the quest's stage. */
   function takeBowl({ player }) {
     startTranscript(api, player, BRIMSTAIL_SPAWN_NPC_ID, BRIMSTAIL_PAGE, TRANSCRIPT_TAKE_BOWL);
@@ -1357,6 +1384,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   function handleLogout({ player }) {
     puzzleProgress.delete(player);
+    if (singingShots.delete(player)) player.getPacketSender().sendCameraReset();
   }
 
   // eyeglo_quest as the recordings step it (docs/quests/eyes-of-glouphrie-stages.md); cache DB completes at 60.
@@ -1427,6 +1455,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onObjectInteraction("Oaknock's exchanger", { Use: useExchanger, Repair: repairMachine });
   api.onObjectInteraction("Singing bowl", { Inspect: inspectBowl });
   api.onObjectInteraction("Crystal bridge", { "Walk-across": crossBridge });
+  api.onCustomEvent("crystal-singing:song", singingShot);
   api.onObjectRoute(routeBowlInspect);
   api.onObjectInteraction("Machine panel", { Inspect: inspectPanel });
   api.onObjectInteraction("Table", { "Take-bowl": takeBowl });

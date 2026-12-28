@@ -8,7 +8,8 @@ Crystal armour is sung here too (its charges: `docs/crystal-armour.md`); the cel
 The bowls are Prifddinas' two, Brimstail's in his cave and the one in the Tree Gnome Village dungeon's storeroom, which
 the Wiki (Singing bowl) lists together. Brimstail's has the same menu and song (rsprox 230/310 ticks 1473-1779: the
 no-materials statement, then "How many would you like to make?" with the crystal saw), with its own animation
-(`eyeglo_singing_bowl_human`) and the song's box six ticks later instead of five. The way to it is the crystal bridge
+(`eyeglo_singing_bowl_human`), its camera shot (`EyesOfGlouphrie.Quest.js`) and the song's box six ticks later instead of five.
+A player who is dying by then, or no longer at the bowl, gets the camera back and no box (ours). The way to it is the crystal bridge
 (`EyesOfGlouphrie.Quest.js`), there once Oaknock's machine runs; crossing it takes a tick longer than recorded. In the storeroom a crystal chime seed is
 always sung first (`PathOfGlouphrie.Quest.js`).
 

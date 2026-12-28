@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, fix/blood-moon-bridge-song: the bridge defence plays its own song, 872, from its start until the player is back in the hall, and a portal shot down plays its closing animation (14175) and sound (11653) once, the tick after the hit; both played twice (rsprox 239/4288, ticks 23536, 23552-23555 and 23759). Verification: see PR.",
+  "implementedIn": [
+    "server/tests/blood-moon-bridge-gear.test.cjs"
+  ]
+}

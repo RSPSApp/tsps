@@ -98,10 +98,10 @@ function lastJadDown(player, challenge) {
   sendCounts(player);
   const special = number === Common.SPECIAL;
   const ordinal = special ? data.special.countName : data.ordinals[number - 1];
-  const time = Common.formatTicks(ticks);
+  const time = Common.lastedTime(player, ticks);
   player.sendMessage(Common.message("completionCount", { ordinal, count }));
   player.sendMessage(best ? Common.message("durationBest", { time })
-    : Common.message("duration", { time, best: Common.formatTicks(Number(times[number])) }));
+    : Common.message("duration", { time, best: Common.lastedTime(player, Number(times[number])) }));
   let unlocked = false;
   if (count === 1 && number < Common.SIX) {
     const next = data.ordinals[number];
@@ -192,7 +192,7 @@ function failed(player, challenge, { logout = false, died = false } = {}) {
   const kills = challenge.kills;
   const lines = [];
   if (challenge.startTick !== -1) {
-    const values = { time: Common.survivedTime(player, challenge.elapsedTicks()), end: died ? data.messages.perishing : "." };
+    const values = { time: Common.lastedTime(player, challenge.elapsedTicks()), end: died ? data.messages.perishing : "." };
     if (kills > 0) {
       lines.push(Common.message("survivedKilled", {
         ...values, count: Common.NUMBER_WORDS[kills], jads: kills === 1 ? "JalTok-Jad" : "JalTok-Jads",

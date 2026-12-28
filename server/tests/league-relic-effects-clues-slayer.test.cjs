@@ -455,11 +455,11 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
     assert.equal(slayerXp(player), 0, `${player.getUsername()} gets none off task`);
   }
 
-  // An off-task superior's Slayer XP comes once: ten times its hitpoints.
+  // An off-task superior's Slayer XP comes once: its own (rsprox 1885: 4,200, where its hitpoints are 400).
   const greater = npcOf("Greater abyssal demon");
   const beforeSuperior = slayerXp(who.relic);
   hooks.onNpcDeath({ killer: who.relic, npc: greater });
-  assert.equal(slayerXp(who.relic) - beforeSuperior, greater.getDefinition().getHitpoints() * 10);
+  assert.equal(slayerXp(who.relic) - beforeSuperior, 4200);
   // The keys: Brimstone with Great Kourend unlocked, Larran's with the Wilderness, from any kill (Wiki); none for others.
   const placed = [];
   const place = (request) => placed.push(request.drops[0].itemId);

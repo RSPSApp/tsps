@@ -38,6 +38,8 @@ module.exports = function registerColdWarQuest(api) {
     onDetransformed: (player, how) => world.detransformed(player, how),
     inScene: (player) => scenes.inScene(player),
     isPlaying: (player) => instruments.isPlaying(player),
+    // The swim put back after a tune, where the player has been taken out of the pool meanwhile.
+    onStanceBack: (player) => course.leaveSwim(player),
   });
   const instruments = createInstruments(api, ids, suit);
   const course = createCourse(api, ids, { stage: state.getStage, inSuit: suit.transformed });

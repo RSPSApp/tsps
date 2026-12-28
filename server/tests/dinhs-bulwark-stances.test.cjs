@@ -73,6 +73,34 @@ test('Pummel adds strength from the stab, slash, crush and ranged defences; Bloc
   assert.equal(DamageFormulas.calculateMaxMeleeHit(player), 17, '38');
 });
 
+test('the blazing bulwark glows as it is put on and with Shield Bash, which has its own sound (rsprox.com, rev 243 56b2b2383fd84be58f2860a742cec4ed ticks 440 and 447)', async (t) => {
+  for (const [item, glows] of [['DINHS_BULWARK', []], ['DINHS_BLAZING_BULWARK', [2623]]]) {
+    const player = World.player(t, FIELD);
+    const seen = { worn: [], slot1: [], sounds: [], animations: [] };
+    const record = (it, method, list, pick) => {
+      const real = it[method].bind(it);
+      it[method] = (...args) => { list.push(pick(...args)); return real(...args); };
+    };
+    record(player, 'performGraphic', seen.worn, (graphic) => graphic?.getId());
+    record(player, 'performGraphicInSlot', seen.slot1, (slot, graphic) => [slot, graphic?.getId()]);
+    record(player, 'performAnimation', seen.animations, (animation) => animation.getId());
+    World.wear(player, item);
+    World.tick(3);
+    World.wear(player, 'JUSTICIAR_FACEGUARD');
+    assert.deepEqual(seen.worn, glows, `${item}: as it is put on, and not with another item`);
+
+    await choose(player, 'PUMMEL');
+    record(player.getPacketSender(), 'sendAreaSound', seen.sounds, (id, x, y, z, loops, delay, radius) => [id, radius]);
+    World.armSpecial(player);
+    seen.animations.length = 0;
+    assert.ok(firstSwing(player, dummy(t)) !== null);
+    assert.deepEqual(seen.slot1, glows.map((id) => [1, id]), `${item}: with Shield Bash`);
+    assert.deepEqual(seen.sounds, [[3454, 5]], item);
+    assert.deepEqual(seen.animations, [7511], item);
+    player.getCombat().reset();
+  }
+});
+
 test('Pummel takes nothing away from a wearer with little defence', async (t) => {
   const player = bearer(t);
   await choose(player, 'PUMMEL');

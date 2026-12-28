@@ -52,7 +52,9 @@ function setup() {
       isStackable: () => id === core.ItemIdentifiers.SHRUNK_OGLEROOT,
     }) },
   };
-  const questCore = { ...core, ...stubs, TaskManager: { submit() {} } };
+  const tasks = [];
+  const movement = { reset() { return movement; }, setBlockMovement() { return movement; }, isMovementBlocked: () => false };
+  const questCore = { ...core, ...stubs, TaskManager: { submit(task) { tasks.push(task); } } };
   const custom = new Map();
   const variants = [];
   const conditions = [];
@@ -206,6 +208,8 @@ function setup() {
     moveTo(next) { location = next; },
     getIndex: () => 1,
     performAnimation() {},
+    getMovementQueue: () => movement,
+    getHitpoints: () => 99,
     getUsername: () => 'qh728-q053',
     sendMessage: (message) => messages.push(message),
     getDialogueManager: () => ({ startDialogues(chain) { statements.push(JSON.stringify(chain, (key, value) => value instanceof Map ? [...value.values()] : value)); } }),
@@ -280,6 +284,7 @@ function setup() {
     playNote,
     emit: (name, event) => api.emitCustomEvent(name, event),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
+    tasks,
     getLocation: () => location,
     setFull(value) { full = value; },
     setHerbloreLevel(level) { skillLevels.set(core.Skill.HERBLORE.getIndex(), level); },
@@ -342,7 +347,9 @@ function routeToCompletion(h) {
   h.action(5122, 'aLgFIp');
   assert.equal(h.varbits.get(3710), 2, 'the beard hangs down after its dialogue');
   h.setLocation(2966, 3464, 0);
+  h.tasks.length = 0;
   h.object(O.BEARD);
+  for (const task of h.tasks.splice(0)) task.execute();
   assert.equal(h.getLocation().getZ(), 2, 'the beard climbs to the tower top');
   assert.equal(h.variant(N.RUPERT_THE_BEARD)?.variant, 'entering-the-tower-speaking-to-rupert-in-the-tower');
   h.line(N.RUPERT_THE_BEARD, 'Ah! Straight to the point, eh, what?');

@@ -44,7 +44,7 @@
  *   gives that NPC no menu option; Juna is talked to as the loc.)
  * - The pool between the ledges is clipped. The light creatures float over it;
  *   both the Attract option and the lantern use reach one from the ledge
- *   (LANTERN_APPROACH_TILES, ATTRACT_APPROACH_TILES, projectile clip ignored), and the crossing
+ *   (LANTERN_APPROACH_TILES, ATTRACT_APPROACH_TILES, the lantern only in sight), and the crossing
  *   lands on the far side (3224,9504 from the north; 3224,9530 from the south).
  * - The chasm's rocks (6672 on the south shelf, 6673 by the north ledge) move
  *   the player to the tile beyond the rock (rock x +- 1); 6672 only goes down.
@@ -133,7 +133,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /**
    * How near the player walks before the lantern's use is answered. Inferred: from farther off they run and are
    * answered at 10 (97d9f5be t569-571, 117ff6dd t16031, t16039), nearer without a step (100229f7 t455, 97d9f5be t575,
-   * rsprox.net 1698 t6848).
+   * rsprox.net 1698 t6848). They also walk until the creature is in sight: 6 tiles from one that is not, they run
+   * two tiles first (117ff6dd t16046); every other recorded click is answered with it in sight.
    */
   const LANTERN_APPROACH_TILES = 10;
   /**
@@ -926,8 +927,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     if (npcId !== LIGHT_CREATURE_NPC_ID ||
       (event.itemId !== undefined && event.itemId !== LIT_SAPPHIRE_LANTERN_ITEM_ID) ||
       !isChasmLightCreature(event.npc?.getLocation?.() ?? event.location) || !journeyFor(event.player)) return;
-    event.range = event.itemId === undefined ? ATTRACT_APPROACH_TILES : LANTERN_APPROACH_TILES;
-    event.ignoreProjectileClip = true;
+    const attract = event.itemId === undefined;
+    event.range = attract ? ATTRACT_APPROACH_TILES : LANTERN_APPROACH_TILES;
+    event.ignoreProjectileClip = attract;
   }
 
   /**

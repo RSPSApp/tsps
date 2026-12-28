@@ -222,6 +222,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
 | `slayer:superior-spawned`, `slayer:superior-rewards` | Slayer's superiors | `{ player, npc, superior }`; `{ player, npc, normalId, drops, uniqueBoost, extraRolls }` as a superior drops: more rolls on the normal monster's table, a higher unique chance, drops of its own |
 | `slayer:reward-cost` | Slayer's reward shop | `{ player, kind, cost, bit?, itemId? }` for an unlock, extension, cancel, block or purchase; never below 0 |
+| `slayer:task-combat` | Slayer, for each task a master could give | `{ player, task, min, max }`: the combat levels it is given between; turning combat checks off lifts only `min`. Demonic Pacts sets both from its [Wiki task table](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Guide/Slayer) (`slayerTaskCombat` in leagues.json) |
 | `slayer:task-available` | Slayer, for each task, boss task and Konar area a master could give | `{ player, master, task, bossId, area, wilderness, counts(npcId, name), available }`: set `available` false to leave it out (a league's locked areas) |
 | `fairy-rings:destinations`, `spirit-trees:destinations` | FairyRings, SpiritTrees | `{ list }` -> `{ code, name, location }` for every ring with a destination; `{ player, list }` -> `{ name, location }` for the trees the player could travel to now |
 | `construction:jewellery-box-destinations` | Construction's jewellery box | `{ player, list }` -> `{ label, location, wildernessLevel }` for the ornate box's destinations (its jewellery's Wilderness level: 30 for dragonstone pieces) |
@@ -1953,7 +1954,9 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   `effect` [effect id, value]. The table names no varbit, and the ids are not the varbits' order,
   so the data's `effects` maps each of the 73 effect ids to the `talent_*` varbit its text
   describes; the recordings confirm 18 of them (237/01098, 01158). A node's value adds to its
-  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75). Each node costs one point. The node
+  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75; an NPC whose own content keeps its prayer asks for the share with `combat:npc-prayer-penetration`,
+  mostly through `plugins/combat/PrayerPenetration.js`: that share of every prayed hit lands, and the
+  accuracy roll is untouched). The combat masteries' 60% answers the same event. Each node costs one point. The node
   values are the numbers the texts show, and the Wiki's agree with every one.
 - **The screen**, as recorded (237/01098, 01102, 01149): View Demonic Pacts (656:32) closes the main
   modal, runs `league_border_pulse_stop` (3186) on the mastery highlight, mounts `talent_tree` (647)

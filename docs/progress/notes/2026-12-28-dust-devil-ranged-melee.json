@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-28, fix/dust-devil-ranged-melee: dust devils, the choke devil and the League's bloodthirsty choke devil roll their melee against Ranged defence, and Protect from Melee alone blocks it (Wiki: Ranged melee). They rolled against melee defence. Verified by real attacks on a real player. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/MagicalMelee.plugin.js",
+    "server/tests/magical-melee.test.cjs"
+  ]
+}

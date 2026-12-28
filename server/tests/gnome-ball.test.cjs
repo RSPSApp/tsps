@@ -29,6 +29,7 @@ const api = {
   onItemDropPolicy: (handler) => registered.push({ kind: "itemDrop", handler }),
   onPlayerLogout: (handler) => registered.push({ kind: "logout", handler }),
   onPlayerDisconnect: (handler) => registered.push({ kind: "disconnect", handler }),
+  onServerShutdown: (handler) => registered.push({ kind: "shutdown", handler }),
   onPlayerDeath: (handler) => registered.push({ kind: "death", handler }),
   onPlayerLogin: (handler) => registered.push({ kind: "login", handler }),
   onNpcDialogueVariant: (handler) => registered.push({ kind: "dialogueVariant", handler }),

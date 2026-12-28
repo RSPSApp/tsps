@@ -247,11 +247,17 @@ function songBox(player, productId, text = SONG) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, productId, text)));
 }
 
-/** The player's own song: the bowl's animation and sound now, its box a few ticks later, and no other song until then. */
+/**
+ * The player's own song: the bowl's animation and sound now, its box a few ticks later, and no other song until then.
+ * `crystal-singing:song` { player, loc, end }: a plugin with a scene for the bowl `loc` starts it and sets `end`, called as the
+ * box is due; no box opens if it answers false.
+ */
 function perform(player, productId, text) {
   const bowl = singingAt.get(player) ?? PRIFDDINAS;
   const sequence = core.CacheDefinitions?.getSeqId?.(bowl.sequence);
   if (sequence != null) player.performAnimation(new core.Animation(sequence));
+  const song = { player, loc: bowl.loc, end: null };
+  api.emitCustomEvent("crystal-singing:song", song);
   player.getPacketSender().sendSound(SINGING_SOUND, 1, 0);
   player.setAttribute(SING_ATTRIBUTE, true);
   core.TaskManager.submit(new (class SongTask extends core.Task {
@@ -259,6 +265,7 @@ function perform(player, productId, text) {
     execute() {
       this.stop();
       player.setAttribute(SING_ATTRIBUTE, false);
+      if (song.end?.() === false) return;
       songBox(player, productId, text);
     }
   })());

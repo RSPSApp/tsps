@@ -9,6 +9,7 @@
  */
 const Common = require("./Common.TempleTrekking");
 const Trek = require("./Trek.TempleTrekking");
+const { holdsHammer } = require("../../items/Hammers");
 const { replaceRoll } = require("../../npcs/SlayerDrops.NpcDrops");
 
 const REPAIR_ANIMATION = 3741;
@@ -99,7 +100,7 @@ function hasTool(player) {
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
   const axe = weapon > 0 && /\baxe\b/i.test(ItemDefinition.forId(weapon)?.getName?.() ?? "");
   if (axe) return "axe";
-  return player.getInventory().contains(Common.data.items.hammer) ? "hammer" : null;
+  return holdsHammer(Common.core, player) ? "hammer" : null;
 }
 
 function material(player, preferred) {

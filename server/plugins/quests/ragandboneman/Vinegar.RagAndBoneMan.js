@@ -18,7 +18,6 @@
  * Ours: a range animates as it does for cooking (both recordings used fires); with no free slot the empty pot drops to
  * the floor; walking off, another action, a teleport, a forced move, or a window, box or prompt that opens stops the pouring,
  * the adding and the polishing, one still waiting to begin too (every recording stands still to the end).
- * The potted bone's Empty option isn't implemented.
  */
 const Cookers = require("../../skills/cooking/Cookers.Cooking");
 const { afterArrival, isDelayed } = require("../../objects/ArriveDelay");

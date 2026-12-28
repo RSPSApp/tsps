@@ -58,6 +58,11 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-28) The Mysterious Figure's last fight: her prayer goes by the style of the hit itself, as recorded (1703
+  [16447]-[17195]); it went by the fight type of the weapon in hand. Every third hit she isn't praying against turns her prayer to
+  that hit's style, a miss too; a splash and a hit her prayer meets don't count. She prays against nothing when the player comes
+  back. The Voidwaker's special is judged as magic. Ours: hits of different styles count together, and damage no weapon made (a
+  dragonfire shield's) meets the prayer but isn't counted.
 - **fixed** (2026-12-23) The Stranglewood temple: a teleport tablet broken as Kasonde's cutscene starts
   ends the cutscene. Its argument, camera and interface used to follow the player to where they landed,
   and its doors were placed in the copy of the temple that was gone. A death just before the argument

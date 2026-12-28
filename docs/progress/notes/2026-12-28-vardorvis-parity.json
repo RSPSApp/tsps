@@ -1,6 +1,6 @@
 {
   "item": "Bosses/The Forgotten Four",
-  "note": "2026-12-28, branch vardorvis: Vardorvis's darts follow the captured crack trails and stay off the arena's pillars, his axes cut on the captured ticks (awakened too), he keeps chasing after a dart and darts after a player who is far off, the quest's fight scales its thresholds to 500 hitpoints, and his music and missing sounds play. Checked against private main-game recordings and rsprox.net 1156, 1703, 3285 and 3344 (docs/vardorvis.md). Verified by server/tests/vardorvis-*.test.cjs; not checked in game. Estimates remain (crack trails seen once or not at all, extra cracks, the catch-up dart's chance, the awakened axe threshold). Task statuses unchanged.",
+  "note": "2026-12-28, branch vardorvis (https://github.com/RSPSApp/tsps/pull/11272): Vardorvis's darts follow the captured crack trails and stay off the arena's pillars, his axes cut on the captured ticks (awakened too), he keeps chasing after a dart and darts after a player who is far off, the quest's fight scales its thresholds to 500 hitpoints, and his music and missing sounds play. Checked against private main-game recordings and rsprox.net 1156, 1703, 3285 and 3344 (docs/vardorvis.md). Verified by server/tests/vardorvis-*.test.cjs; not checked in game. Estimates remain (crack trails seen once or not at all, extra cracks, the catch-up dart's chance, the awakened axe threshold). Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

@@ -1,7 +1,6 @@
 /** Desert Treasure II - The Fallen Empire. */
 const { died, landing, onTheWay, staying, taken } = require("../../world/Landing");
 const { holds, sceneLayers } = require("../../world/AtmosphereOverlay");
-const { attackBonusType } = require("../../combat/effects/AttackWeapon");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 const PrayerPenetration = require("../../combat/PrayerPenetration");
 
@@ -7226,14 +7225,14 @@ module.exports = function registerDesertTreasureII(api) {
     api.removeNpc(figure);
     owned.finalFigure = null;
   }
-  /** The final figure's prayer against a player's hit: 0 melee, 3 magic, 4 ranged; null for any other hit. */
+  /** The final figure's prayer against a player's hit: 0 melee, 3 magic, 4 ranged; null for any other hit and for a burn or the like. */
   function finalFigureStyle(npc, hit) {
-    if (!npc?.__dt2FinalFigure || !hit) return null;
-    const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.() !== true) return null;
-    const attackType = attackBonusType(hit, attacker.getAsPlayer?.());
-    if (!Number.isInteger(attackType)) return null;
-    return attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
+    if (!npc?.__dt2FinalFigure || hit?.getAttacker?.()?.isPlayer?.() !== true || hit.isStatusDamage?.()) return null;
+    const { CombatType } = api.core;
+    const type = hit.getProtectionType?.() ?? hit.getCombatType?.(); // the Voidwaker's special is a melee attack with magic damage
+    if (type === CombatType.MELEE) return 0;
+    if (type === CombatType.MAGIC) return 3;
+    return type === CombatType.RANGED ? 4 : null;
   }
   function finalFigurePrays(npc, hit, style = finalFigureStyle(npc, hit)) {
     return style !== null && npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.();
@@ -7246,9 +7245,13 @@ module.exports = function registerDesertTreasureII(api) {
       for (const damage of hit.getHits?.() ?? []) damage.setDamage(0);
       hit.updateTotalDamage?.();
     }
+    // rsprox 226/01703, t16447-17195: every third hit she isn't praying against turns her prayer to its style. A miss
+    // counts; a splash (t16455, 16459) does not. Ours: damage no weapon made (a dragonfire shield's) doesn't either.
+    const splash = hit.getCombatType?.() === api.core.CombatType.MAGIC && hit.isAccurate?.() === false;
+    if (npc.__dt2FinalFigurePrayer === style || splash || hit.getAttackFightType?.() === null) return;
     npc.__dt2FinalFigureHits = (npc.__dt2FinalFigureHits || 0) + 1;
-    if (npc.__dt2FinalFigureHits % 3 === 0 && npc.__dt2FinalFigurePrayer !== style) {
-      // rsprox 1703: no text; her overhead (headicons_prayer 440) changes as she switches.
+    if (npc.__dt2FinalFigureHits % 3 === 0) {
+      // No text; her overhead (headicons_prayer 440) changes as she switches.
       npc.__dt2FinalFigurePrayer = style;
       finale.figurePrays(attacker.getAsPlayer?.() ?? attacker, npc, style);
     }

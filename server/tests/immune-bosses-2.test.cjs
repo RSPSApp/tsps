@@ -708,6 +708,36 @@ test("a prayer-piercing hit pays only for what the boss lets through", (t) => {
   }
 });
 
+test("Desert Treasure II's final figure judges a special attack by the style of its damage", (t) => {
+  holdDeath(t);
+  const player = fighter(t);
+  const { figure } = otherPrayingBosses(t);
+  const { CombatSpells, ItemIdentifiers: I } = core;
+  const against = (prayer, attack) => {
+    Object.assign(figure, { __dt2FinalFigurePrayer: prayer, __dt2FinalFigureHits: 0 });
+    figure.setHitpoints(450);
+    const { final, xp, lost } = realAttack(t, core, player, figure, attack);
+    return { dealt: final.reduce((sum, damage) => sum + damage, 0), xp, lost };
+  };
+  const nothingDone = { dealt: 0, xp: 0, lost: 0 };
+  for (const [name, attack] of Object.entries({
+    "Fire Surge": { weapon: I.STAFF_OF_FIRE, spell: CombatSpells.FIRE_SURGE.getSpell() },
+    "volatile nightmare staff": { weapon: I.VOLATILE_NIGHTMARE_STAFF, special: true },
+    voidwaker: { weapon: I.VOIDWAKER, special: true },
+  })) {
+    assert.deepEqual(against(3, attack), nothingDone, `${name}, Magic prayer`);
+    for (const prayer of [0, 4]) {
+      const { dealt, xp, lost } = against(prayer, attack);
+      assert.ok(dealt > 0 && lost === dealt && xp > 0, `${name}, prayer ${prayer}: ${dealt} made, ${lost} lost`);
+    }
+  }
+  // The Saradomin sword's blade is melee and its lightning magic.
+  const sword = { weapon: I.SARADOMIN_SWORD, special: true };
+  const blade = against(3, sword);
+  assert.ok(blade.dealt > 0 && blade.lost === blade.dealt, "the blade alone");
+  const lightning = against(0, sword);
+  assert.ok(lightning.dealt === 0 && lightning.lost > 0, "the lightning alone");
+});
 test("Karil's second hit is half the original roll before each hit meets the prayer", (t) => {
   const { player, demon, devil } = prayedTargets(t, "ranged");
   const { ItemIdentifiers: I, Equipment: E } = core;

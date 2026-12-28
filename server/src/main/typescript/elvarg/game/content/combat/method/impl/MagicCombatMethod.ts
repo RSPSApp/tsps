@@ -248,6 +248,11 @@ export class MagicCombatMethod extends CombatMethod {
         return height === undefined ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay) as T;
     }
 
+    /** The graphic a cast shows on `target`: its impact (or `swapped`, one content gave this cast), or its splash. */
+    public static landingGraphic(target: Mobile, spell: CombatSpell, accurate: boolean, swapped?: Graphic | null): Graphic | null | undefined {
+        return MagicCombatMethod.atTargetHeight(target, accurate ? swapped ?? spell.endGraphic() : spell.splashGraphic?.() ?? MagicCombatMethod.SPLASH_GRAPHIC);
+    }
+
     private static queueProjectileGraphic(hit: PendingHit): void {
         const spell = hit.getSpell();
         const target = hit.getTarget();
@@ -267,7 +272,7 @@ export class MagicCombatMethod extends CombatMethod {
                 visual.soundQueued = true;
             }
         }
-        const graphic = MagicCombatMethod.atTargetHeight(target, hit.isAccurate() ? visual.impact ?? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC);
+        const graphic = MagicCombatMethod.landingGraphic(target, spell, hit.isAccurate(), visual.impact);
         if (!graphic || typeof graphic.withDelay !== "function") return;
         const delayed = graphic.withDelay(visual.endCycleOffset + graphic.getDelay());
         target.performGraphic(delayed);
@@ -317,7 +322,7 @@ export class MagicCombatMethod extends CombatMethod {
         const spell = hit.getSpell();
         const target = hit.getTarget();
         const queued = hit.getQueuedImpact();
-        const graphic = MagicCombatMethod.atTargetHeight(target, hit.isAccurate() ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC);
+        const graphic = MagicCombatMethod.landingGraphic(target, spell, hit.isAccurate());
         if (graphic && typeof graphic.withDelay === "function") {
             const delayed = graphic.withDelay(landingCycle + graphic.getDelay());
             target.performGraphic(delayed);
@@ -528,7 +533,7 @@ export class MagicCombatMethod extends CombatMethod {
             const queuedGraphic = visual?.queued === true || hit.getQueuedImpact?.().graphic === true;
             const queuedSound = visual?.soundQueued === true || hit.getQueuedImpact?.().sound === true;
             if (accurate) {
-                const endGraphic = MagicCombatMethod.atTargetHeight(target, visual?.impact ?? previousSpell.endGraphic());
+                const endGraphic = MagicCombatMethod.landingGraphic(target, previousSpell, true, visual?.impact);
                 // A spell with no impact graphic (a grasp shows its own at the cast) sends none.
                 if (endGraphic && !queuedGraphic) target.performGraphic(endGraphic);
                 // Live (RSProx 102 tick 232, 3275): an area sound at the target's tile with range 10,
@@ -538,7 +543,7 @@ export class MagicCombatMethod extends CombatMethod {
                 if (impactSound && !queuedSound) Sounds.playAreaSoundAt(target, impactSound, MagicCombatMethod.IMPACT_SOUND_RADIUS);
               } else {
                 // Send splash graphics for the spell because it wasn't accurate
-                if (!queuedGraphic) target.performGraphic(MagicCombatMethod.atTargetHeight(target, MagicCombatMethod.SPLASH_GRAPHIC));
+                if (!queuedGraphic) target.performGraphic(MagicCombatMethod.landingGraphic(target, previousSpell, false));
                 // Also an area sound at the target (3275: 492 `sound_area id=227 range=10`).
                 if (!queuedSound) Sounds.playAreaSoundAt(target, Sound.SPELL_FAIL_SPLASH, MagicCombatMethod.IMPACT_SOUND_RADIUS);
             }

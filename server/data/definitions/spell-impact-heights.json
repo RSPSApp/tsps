@@ -6,7 +6,7 @@
     { "name": "Eagle ray", "height": 20, "ids": [15214, 15215], "sends": 23, "rsprox": ["940"] },
     { "name": "Osprey", "height": 210, "ids": [15222, 15223], "sends": 11, "rsprox": ["901", "902"] }
   ],
-  "impactsAbout": "Impacts with a height of their own on every other monster. On a player they show at 124 (Ahrim's casts, rsprox 1133 and 1134).",
+  "impactsAbout": "Impacts with a height of their own on every other monster. On a player they show at 124 from Ahrim and the other recorded casters (rsprox 1133, 1134), but the Catablepon's Weaken at 200 (Catablepon.plugin.js).",
   "impacts": [
     { "name": "Confuse", "graphic": 104, "height": 200, "sends": 4, "rsprox": ["1098", "1718", "3275"] },
     { "name": "Weaken", "graphic": 107, "height": 200, "sends": 3, "rsprox": ["1698", "3275"] }

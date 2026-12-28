@@ -164,3 +164,39 @@ test("bridge gear: a death, a teleport out or a logout give the own gear back on
     assert.equal(f.player.getAttribute(SIEGE)?.worn, undefined, `${name}: the record is spent`);
   }
 });
+
+test("bridge: song 872 plays through the defence (rsprox 239/4288 tick 23536)", (t) => {
+  const f = armed(t);
+  assert.equal(f.player.getArea().getMusicTrack(f.player), 872);
+});
+
+test("bridge: a portal shot down closes once, the tick after the hit (rsprox 239/4288 ticks 23549-23555)", (t) => {
+  const { World } = h.core;
+  const f = armed(t);
+  const area = f.player.getArea();
+  const [portal] = area.cast;
+  const { HitQueue } = require("../dist/game/content/combat/hit/HitQueue");
+  const sender = f.player.getPacketSender(), combat = f.player.getCombat();
+  const closing = [], sounds = [];
+  let hitAt = null;
+  const animate = portal.performAnimation.bind(portal), sound = sender.sendSoundEffect;
+  portal.performAnimation = (animation) => { closing.push([f.tick - hitAt, animation.getId()]); return animate(animation); };
+  sender.sendSoundEffect = function (id, ...rest) {
+    if (id === 11653) sounds.push(f.tick - hitAt);
+    return sound.call(this, id, ...rest);
+  };
+  combat.attack(portal);
+  for (let i = 0; i < 40 && portal.isRegistered() && area.cast.has(portal); i++) {
+    h.tick(f);
+    combat.preMovementProcess();
+    f.player.getMovementQueue().processEntityPursuit();
+    combat.postMovementProcess();
+    HitQueue.processAll(World.getProcessCycle());
+    if (hitAt === null && portal.getHitpoints() <= 0) hitAt = f.tick;
+  }
+  assert.notEqual(hitAt, null, "one javelin closes it");
+  assert.ok(!area.cast.has(portal), "the portal is gone");
+  assert.deepEqual(closing, [[1, 14175]], "one closing animation");
+  assert.deepEqual(sounds, [1], "one closing sound");
+  assert.equal(f.player.getAttribute(SIEGE).shots, 1);
+});

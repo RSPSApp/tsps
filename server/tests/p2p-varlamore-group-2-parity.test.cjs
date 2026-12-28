@@ -1308,9 +1308,10 @@ test('HOD ruins require all levers and icons in the random mural order, then awa
   h.quest.setStage(p, 74); p.manager.reset();
   h.namedNpcs.get('Servius, Teokan of Ralos')['Talk-to']({ player: p, npcId: 13694 });
   h.continueUntil(p, () => p.text === 'Timoiva, my child, and may the sun light your way.'); assert.equal(h.quest.getStage(p), 74);
-  p.manager.advance(); assert.equal(h.quest.getStage(p), 76); assert.equal(p.xp.length, 4);
-  assert.ok(p.xp.every(([, xp]) => xp === 8000));
-  h.quest.complete(p); assert.equal(p.xp.length, 4);
+  const before = p.xp.length; // each searched urn gave its own Thieving XP
+  p.manager.advance(); assert.equal(h.quest.getStage(p), 76);
+  assert.deepEqual(p.xp.slice(before).map(([, xp]) => xp), [8000, 8000, 8000, 8000]);
+  h.quest.complete(p); assert.equal(p.xp.length, before + 4);
 });
 
 test('HOD the tower staircase never climbs to the static upper floor, and its Exit leads out outside a trial (issue 6267)', () => {

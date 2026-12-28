@@ -429,6 +429,21 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
     flail: ItemIdentifiers.HALLOWED_FLAIL,
     stakes: ItemIdentifiers.BLISTERWOOD_STAKE,
   };
+  // The preparations' message steps that live shows beside their item (rsprox 4288 ticks 21529-22627).
+  const PREP_STEP_ITEMS = {
+    "8hlDPX": ItemIdentifiers.DAEYALT_ORE,
+    "IvJJou": PREP.leaves,
+    "wX7s_0": PREP.bowl,
+    "vCEJ7Z": PREP.stew,
+    "XQRMuK": PREP.stew,
+    "jKSpFJ": PREP.marks,
+    "EA_8Lj": PREP.marks,
+    "Dlii8g": PREP.diamond,
+    "DibQ72": PREP.blessedSickle,
+    "g4yT3S": PREP.logs,
+    "pvFOFT": PREP.diamondTablet,
+    "tVHoyN": PREP.flail,
+  };
   const ATTRIBUTE = "quest.the_blood_moon_rises.tome-uses";
   const STAGE = {
     NOT_STARTED: 0,
@@ -3072,7 +3087,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
     const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
     const packed = value === STAGE.STARTED && player.getAttribute(HIDEOUT_IVAN_PACKED);
-    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2 : 0;
+    // Back from Darkmeyer he is there to talk to (3, tick 1068), and still while he is expected in Slepe (4, tick 1124).
+    // Both show the Ivan without Trade. Live's 5 and 6 show him in Slepe and Paterdomus only, where this quest spawns its own.
+    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2
+      : value === STAGE.RETURNED ? 3
+      : value === STAGE.SLEPE && derivedSlepeNativeStage(slepeStory(player)) === 16 ? 4 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
   }
 
@@ -3474,6 +3493,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (Number(player.getAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE)) === value) return;
     player.setAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    syncHideoutIvan({ player });
   }
 
   // Quest Helper's ground floor for this scene: the front-door threshold plus the
@@ -6239,6 +6259,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const player = event?.player;
     if (!player) return;
     routes.step(player, event.stepId);
+    if (event.kind === "message" && PREP_STEP_ITEMS[event.stepId]) event.box = { items: [PREP_STEP_ITEMS[event.stepId]] };
     // The corpse-cut message step shows knife and tongs (rsprox 4288 line 72283); the altar step shows the symbol.
     if (event.kind === "message" && event.stepId === "hrxHDb" && stage(player) === STAGE.CASTLE) {
       event.box = { items: [CASTLE_KEY_ITEMS.knife, CASTLE_KEY_ITEMS.tongs] };
@@ -7462,6 +7483,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // let the completed Sins transcript win here instead of hijacking Talk-to.
     if (stage(player) === STAGE.SLEPE && npcName === "ivan strom" &&
       isAtSinsMedallionHideout(event)) {
+      // Before they meet in Slepe he says he is on his way (rsprox 4288 tick 1156).
+      if (derivedSlepeNativeStage(slepeStory(player)) === 16) {
+        event.handled = true;
+        return startTranscript(api, player, event.npcId, PAGE, "starting-out-talking-to-ivan-in-the-hideout-again");
+      }
       return false;
     }
     if (stage(player) === STAGE.PREPARATIONS && npcName === "efaritay hallow" &&
@@ -9217,7 +9243,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
           [PREP.enhancedSickle, PREP.marks, PREP.blisterwoodFlail], [[PREP.flail, 1]])) {
           player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), flail: true });
           quest.setStage(player, STAGE.PREPARATIONS);
-          player.sendMessage("You upgrade your flail by swapping out the sickle and shortening the shaft before enhancing it with pure silvthrill.");
+          boxes.box(player, "You upgrade your flail by swapping out the sickle and shortening the shaft before enhancing it with pure silvthrill.",
+            [PREP.flail]); // rsprox 4288 tick 22145
         }
       }, "No.", () => {});
       return;
@@ -9284,7 +9311,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function takePrepItem(player, id, message) {
     if (stage(player) !== STAGE.PREPARATIONS || hasItem(player, id)) return;
-    if (takeOne(player, id)) player.sendMessage(message);
+    if (takeOne(player, id)) boxes.box(player, message, [id]); // rsprox 4288 ticks 21741, 22063
   }
 
   /** One of `id`, or null (with the inventory's own full message) when there is no room: `adds` never says. */
@@ -9324,7 +9351,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     } else if (pair.has(PREP.diamondSickle)) {
       player.sendMessage("You enchant the diamond sickle.");
     } else if (pair.has(PREP.enchantedSickle)) {
-      player.sendMessage("You enhance the diamond sickle with blisterwood, making an enhanced blisterwood sickle.");
+      boxes.box(player, "You enhance the diamond sickle with blisterwood, making an enhanced blisterwood sickle.",
+        [PREP.enhancedSickle]); // rsprox 4288 tick 22117
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), sickle: true });
     } else if (pair.has(PREP.cookedStew)) {
       prepAction(player, "hallowed-preparations-making-the-amitire-stew");

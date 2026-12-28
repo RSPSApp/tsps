@@ -14,6 +14,7 @@ const VARROCK = (f) => { const l = f.player.getLocation(); return l.getX() > 320
 const PREPARED = { introStarted: true, introComplete: true, gatherStarted: true, stewFed: true, safalaanAnswered: true,
   preparationsDiscussed: true, flail: true, stakes: true, stakesConversationComplete: true, veliafFirstTalkComplete: true,
   vanesculaTalkComplete: true, veliafFollowupComplete: true, sugadintiReady: true, ivanSareiIntroComplete: true };
+const IVAN_HIDEOUT = 5049; // myq5_ivan_hideout, the multi on varbit 15467
 let api;
 
 before(async () => {
@@ -302,4 +303,26 @@ test("Safalaan, once fed, stays the one Safalaan in the palace", async (t) => {
   f.player.setAttribute(`${Q}preparations`, { ...f.player.getAttribute(`${Q}preparations`), stewFed: true });
   turn(f, 10);
   assert.equal(count(), 1);
+});
+
+test("back from Darkmeyer Ivan is in the hideout to talk to, until they meet in Slepe (rsprox 239/4288 ticks 1068-1341)", async (t) => {
+  const { NpcIdentifiers: N } = h.core;
+  const f = h.actor(t, { at: [3599, 9615, 0], stage: 25 });
+  const sent = () => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 15467).at(-1)?.args[1];
+  const ivan = h.spawn(f, IVAN_HIDEOUT, [3598, 9613, 0]);
+  const shown = () => ivan.getCurrentDefinition(f.player)?.getId?.();
+  assert.equal(sent(), 3);
+  assert.equal(shown(), N.IVAN_STROM_12);
+  await h.talk(f, ivan);
+  assert.equal(text(f), "Are you okay, Ivan?");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.quest().setStage(f.player, 30);
+  assert.equal(sent(), 4);
+  assert.equal(shown(), N.IVAN_STROM_12);
+  const said = await h.converse(f, () => h.talk(f, ivan));
+  assert.ok(said.some((line) => line.endsWith("I'll be heading over to Slepe soon. I'll meet you outside the church there.")), said.join(" / "));
+  f.player.setAttribute(`${Q}slepe-story`, { ivanMet: true });
+  turn(f, 2);
+  assert.equal(native(f), 18);
+  assert.equal(sent(), 0);
 });

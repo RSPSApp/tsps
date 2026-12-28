@@ -14,7 +14,7 @@ const PREPARATIONS = 60;
 
 before(async () => {
   h.key = "the_blood_moon_rises";
-  await h.setup([[3156, 7824], [3160, 7826]], { definitions: true });
+  await h.setup([[3156, 7824], [3160, 7826], [3155, 7832]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -95,4 +95,44 @@ test("the preparations refuse the stew's wrong orders with the recorded lines", 
   assert.deepEqual(await use(f, "AMITIRE_LEAVES", "INCOMPLETE_STEW"), ["You need to finish the stew first."]);
   assert.deepEqual(await use(f, "AMITIRE_LEAVES", "UNCOOKED_STEW"), ["You need to cook the stew first."]);
   assert.deepEqual([has(f, "INCOMPLETE_STEW"), has(f, "UNCOOKED_STEW"), has(f, "AMITIRE_LEAVES")], [1, 1, 1]);
+});
+
+/** Every item box shown until the talk closes, as [item, text]; each menu is answered from `picks`. */
+async function itemBoxes(f, picks = []) {
+  const boxes = [];
+  for (let idle = 0, i = 0; i < 200 && idle < 6; i++) {
+    const box = f.player.getDialogueManager().getCurrent?.();
+    if (typeof box?.getItemId === "function") boxes.push([box.getItemId(), box.getText()]);
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who !== "menu") await h.continueLine(f);
+    else if (picks.length) await h.choose(f, picks.shift());
+    else break;
+  }
+  return boxes;
+}
+
+test("the stew's giving, Efaritay's coins and her marks each come in an item box (rsprox 239/4288 ticks 21865, 21955 and 22013)", async (t) => {
+  const I = h.core.ItemIdentifiers, id = h.core.NpcIdentifiers.SAFALAAN_HALLOW_12;
+  const f = cook(t, PREPARATIONS, ["AMITIRE_STEW"]);
+  const safalaan = h.spawn(f, id, [3158, 7827, 1]);
+  await h.dispatch(f, { type: "inventory_use_on", slot: slot(f, "AMITIRE_STEW"), itemId: I.AMITIRE_STEW, target: { kind: "npc", id: safalaan.getIndex() } });
+  assert.deepEqual(await itemBoxes(f), [
+    [I.AMITIRE_STEW, "You give the stew to Safalaan."],
+    [I.HALLOWED_MARKS, "Efaritay shows you some old coins."],
+    [I.HALLOWED_MARKS, "Efaritay gives you the hallowed marks."],
+  ]);
+});
+
+test("the hideout cupboard shows the potato it gives in an item box (rsprox 239/4288 tick 21741)", async (t) => {
+  const { MapObjects, Location, ObjectDefinition, ItemIdentifiers: I } = h.core;
+  const f = cook(t, PREPARATIONS, []);
+  f.player.moveTo(new Location(3156, 7832, 1));
+  h.tick(f);
+  const cupboard = MapObjects.getObjectsAt(new Location(3155, 7832, 1), null)
+    .find((object) => ObjectDefinition.forPlayer(object.getId(), f.player)?.getName() === "Cupboard");
+  await h.clickObject(f, cupboard.getId(), [3155, 7832]);
+  assert.deepEqual(await itemBoxes(f, ["Potato."]), [[I.POTATO, "You take a potato from the cupboard."]]);
+  assert.equal(has(f, "POTATO"), 1);
 });

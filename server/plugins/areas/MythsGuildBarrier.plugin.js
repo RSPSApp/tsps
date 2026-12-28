@@ -12,10 +12,10 @@
  * so a Leagues area unlock that completes it opens every barrier here too.
  *
  * rsprox 224/01437, 230/00350 and 233/00778: the player stops beside the barrier and faces it
- * for a tick; on the next tick "You pass through the barrier." (spam) arrives and the player is
- * on the tile beyond it, two tiles on, in one move. The Lithkren barriers do the same
- * (rsprox 231/00722 tick 433, west through the x=1561 column; tick 499, south through the
- * y=5088 row).
+ * for a tick; on the next tick "You pass through the barrier." (spam) arrives and the player
+ * makes one two-tile step at walking speed onto the tile beyond it, over the barrier's own tile.
+ * The Lithkren barriers do the same (rsprox 231/00722 tick 436, west through the x=1561 column;
+ * tick 503, south through the y=5088 row). No recorded crossing is sent as a teleport.
  *
  * Not recorded: crossing out of the Myths' Guild (assumed the same, the other way), and the
  * refusal for a player without the quest at any of them; the Wiki gives no line for it either,
@@ -30,6 +30,9 @@ const PASS_MESSAGE = "You pass through the barrier.";
 const REFUSED = "You need to complete Dragon Slayer II to pass through the barrier.";
 /** The tick the player stands facing the barrier before the crossing (rsprox 224/01437). */
 const FACE_TICKS = 1;
+
+/** The tick each player last crossed. */
+const crossed = new WeakMap();
 
 let api = null;
 let core = null;
@@ -59,7 +62,9 @@ function across(barrier, x, y, z) {
 function pass(event) {
   if (!isBarrier(event.objectId)) return false;
   const { player, object } = event;
-  if (ObstacleRunner.isBusy(player)) return true;
+  // A second Pass sent while they faced the barrier is read on the tick they cross: it is dropped, or it
+  // would walk them straight back.
+  if (ObstacleRunner.isBusy(player) || crossed.get(player) === core.World.processCycle) return true;
   if (!questComplete(player)) {
     player.sendMessage(REFUSED);
     return true;
@@ -73,7 +78,8 @@ function pass(event) {
     { face: [barrier.x, barrier.y] },
     { wait: FACE_TICKS },
     { msg: { spam: PASS_MESSAGE } },
-    { tele: to },
+    { run: () => crossed.set(player, core.World.processCycle) },
+    { walk: [to], tilesPerTick: 2, traversalType: 1, arrive: true },
   ]);
   return true;
 }

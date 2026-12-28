@@ -20,6 +20,8 @@ const ENTRANCE_SHAPE = 10;
 const ENTRANCE_CLOSED = 1;
 const ENTRANCE_COMPLETED = 2;
 const WARDENS_OPEN = 1;
+/** `toa_ambience`: the Nexus's map track is a boss's, which restarted it on the way out of one. */
+const AMBIENCE_TRACK = 730;
 
 // Supply packs: inventory ids the shop interface draws, and its pack/take components.
 const SUPPLY_INVENTORIES = [807, 808, 809];
@@ -54,10 +56,20 @@ class NexusRoom extends Raid.Room {
       raid.pathLevels[index] += amount;
     });
     raid.sendPathLevels();
+    // Every return rebuilds the unfinished paths' doors selectable, whatever was chosen last time.
+    for (const path of PATHS) {
+      if (raid.pathsCompleted.includes(path.key)) continue;
+      const door = Shared.core().MapObjects.getType(Shared.loc(path.entrance, this.def.spawn.z), ENTRANCE_SHAPE, null);
+      if (door) this.setObject(door.getId(), path.entrance, ENTRANCE_SHAPE, door.getFace());
+    }
     for (const key of raid.pathsCompleted) {
       this.replaceObject(PATH_BY_KEY[key].entrance, ENTRANCE_SHAPE, ENTRANCE_COMPLETED);
     }
     this.startedPath = null;
+  }
+
+  getMusicTrack() {
+    return AMBIENCE_TRACK;
   }
 
   onPlayerArrive(player) {

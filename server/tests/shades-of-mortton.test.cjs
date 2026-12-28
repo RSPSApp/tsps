@@ -98,6 +98,7 @@ function fakePlayer(at = new Location(3485, 3321, 0)) {
     getLocation: () => p.location, moveTo(l) { p.location = l; },
     getInventory: () => p.inventory, sendMessage: (m) => p.messages.push(m), performAnimation() {},
     getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {}, sendVarbit() {}, sendTypedMessage: (type, m) => p.messages.push(m) }),
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
     getDialogueManager: () => ({
       startDialogues(builder) { for (const page of builder.getDialogues().values()) if (page.getText) p.pages.push(page.getText()); },
       reset() {},

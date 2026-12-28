@@ -90,6 +90,14 @@ test("mud is dug with bare hands, a tick after the crouch (a35486c4 t479-t480)",
   assert.equal(f.player.getInventory().getAmount(MUD), 1);
 });
 
+test("swamp paste does for the mud (Wiki), one of the stack", async (t) => {
+  const PASTE = h.core.ItemIdentifiers.SWAMP_PASTE;
+  const f = actor(t, [2772, 3678], { stage: 10, items: [PASTE, PASTE] });
+  await timeline(f, () => use(f, PASTE, 5848, [2772, 3679]), "Great, now the tree bark isn't slippery anymore!", 1);
+  assert.equal(f.player.getInventory().getAmount(PASTE), 1);
+  assert.equal(f.player.getAttribute("mountain-daughter:mud-on-tree"), true);
+});
+
 test("mud on the tree: live's words (a35486c4 t527)", async (t) => {
   const f = actor(t, [2772, 3678], { stage: 10, items: [MUD] });
   await timeline(f, () => use(f, MUD, 5848, [2772, 3679]), "Great, now the tree bark isn't slippery anymore!", 1);

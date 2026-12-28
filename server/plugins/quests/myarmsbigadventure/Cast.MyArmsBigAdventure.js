@@ -27,7 +27,7 @@
  * Every cast member goes when their scene ends, when the conversation closes,
  * or when the player leaves, logs out or dies.
  */
-module.exports = function createMyArmsCast(api, { PAGE, myArm }) {
+module.exports = function createMyArmsCast(api, { PAGE, myArm, cropGrows }) {
   const { Animation, CountdownTask, Location, Task, TaskManager } = api.core;
   const Scenes = require("../QuestScenes").createQuestScenes(api);
 
@@ -38,6 +38,7 @@ module.exports = function createMyArmsCast(api, { PAGE, myArm }) {
   const KNOCK_TO_SHOUT_TICKS = 5; // recorded: My Arm's attack to the dwarf's "Aaaargh"
   const SHOUT_TO_CHILD_TICKS = 3; // recorded: "Aaaargh" to the child appearing
   const SHOUT_TO_CHILD_LINE_TICKS = 13; // recorded: "Aaaargh" to "Ooh. Food for me?"
+  const CHILD_LINE_TO_GROWTH_TICKS = 3; // recorded: "Ooh. Food for me?" to the crop shooting up (243/974863 ticks 14306-14309)
   const LEAVE_TICKS = 2; // Ours: a knocked-away actor is gone after its fly-back
   const SCENE_RADIUS = 16; // Ours: further than this from where it began, the scene is over
 
@@ -243,7 +244,10 @@ module.exports = function createMyArmsCast(api, { PAGE, myArm }) {
         request.overheadTicks = SHOUT_TO_CHILD_LINE_TICKS;
       } else if (step.speaker === "Unnamed troll child") {
         const child = cast(player, "child");
-        request.before = () => animate(child, CHILD_POKE);
+        request.before = () => {
+          animate(child, CHILD_POKE);
+          Scenes.later(player, CHILD_LINE_TO_GROWTH_TICKS, () => cropGrows(player));
+        };
       }
     } else if (playing.variant === RAMPAGE_VARIANT && step.speaker === "Jagdakobo") {
       speaker = cast(player, "jagbakoba");

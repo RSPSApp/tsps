@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-28, fix/taste-of-hope-roof-vent-steam: one of the three vents over the theatre roof climbed while it blows steam deals 15-20 damage and keeps the player below; between two puffs it is climbed as before (Wiki, A Taste of Hope: \"will deal 15-20 Hitpoints of damage and knock you back down\"; Vent (Ver Sinhaza): \"Attempting to climb the vent when it emits steam will result in receiving damage and falling back\"). The steam lasts 5 ticks of the recorded 14, as long as its spotanims play in the cache. No recording shows a player hit, so no message or animation is played. The player SDK's walkTo climbs again, up to three times in all, when a way up or down a floor cost hitpoints and left the player where they stood.",
+  "implementedIn": [
+    "server/tests/taste-of-hope-ranis-fight.test.cjs",
+    "server/tests/player-sdk-walk-theatre-roof.test.cjs"
+  ]
+}

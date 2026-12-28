@@ -21,6 +21,7 @@
  *   Darkness of Hallowvale's start (t4963).
  */
 
+const { heldHammer } = require("../../items/Hammers");
 const { staying } = require("./Talk.InAidOfTheMyreque");
 
 module.exports = function attachRod(context) {
@@ -167,7 +168,8 @@ module.exports = function attachRod(context) {
 
   // --- Ivandis' tomb
 
-  const isHammer = (itemId) => itemId === I.HAMMER || itemId === I.HAMMER_2;
+  /** The hammer to hand: carried (noted too), or an Imcando hammer in either hand. */
+  const hammerOf = (player) => heldHammer(api.core, player) ?? (common.held(player, I.HAMMER_2) ? I.HAMMER_2 : undefined);
 
   /** Three ticks of building with the hammer, then the boards are gone for this player (t4480-4483). */
   function breakBoards(player, hammerId) {
@@ -177,7 +179,7 @@ module.exports = function attachRod(context) {
     common.sound(player, BOARDS_SOUND);
     for (let tick = 1; tick < BOARDS_TICKS; tick++) Held.step(hold, tick, (p) => common.anim(p, BOARDS_ANIM));
     Held.step(hold, BOARDS_TICKS, (p) => {
-      if (!common.held(p, hammerId)) return Held.breakOff(hold);
+      if (hammerOf(p) === undefined) return Held.breakOff(hold);
       Held.finish(hold);
       state.set(p, VARBIT.TOMB_BOARDS, 1);
       common.anim(p, -1);
@@ -236,7 +238,7 @@ module.exports = function attachRod(context) {
       return true;
     }
     // The boards are still up: the transcript's "Remove the boards?" with a hammer to hand.
-    const hammer = [I.HAMMER, I.HAMMER_2].find((id) => common.held(player, id));
+    const hammer = hammerOf(player);
     if (stage(player) >= STAGE.BOOK_READ && hammer !== undefined) {
       common.play(player, VELIAF, "rod-of-ivandis-making-a-new-rod-ivandis-tomb-removing-the-boards");
     } else {
@@ -468,7 +470,7 @@ module.exports = function attachRod(context) {
         // "Remove the boards?" Yes: the hammer use itself.
         event.handled = true;
         event.end = true;
-        const hammer = [I.HAMMER, I.HAMMER_2].find((id) => common.held(event.player, id));
+        const hammer = hammerOf(event.player);
         if (hammer !== undefined && state.get(event.player, VARBIT.TOMB_BOARDS) !== 1) breakBoards(event.player, hammer);
         return;
       }
@@ -501,7 +503,7 @@ module.exports = function attachRod(context) {
   api.onItemAction("The sleeping seven", { Read: readBook });
   api.onItemAction("Histories of the Hallowland", { Read: readBook });
   api.onItemAction("Modern day morytania", { Read: readBook });
-  api.onItemOnObject("Hammer", "Wooden boards", hammerOnBoards);
+  for (const name of ["Hammer", "Imcando hammer", "Imcando hammer (off-hand)"]) api.onItemOnObject(name, "Wooden boards", hammerOnBoards);
   api.onObjectInteraction("Cave entrance", { Enter: enterTomb });
   api.onObjectInteraction("Coffin", { Inspect: inspectCoffin });
   api.onItemOnObject("Soft clay", "Coffin", clayOnCoffin);

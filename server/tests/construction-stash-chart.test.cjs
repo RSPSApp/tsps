@@ -93,7 +93,15 @@ test("the wall chart space lists the S.T.A.S.H chart fourth, at the cache's leve
 test("build menu names are the row names sentence-cased, as live sends them", () => {
   const [rack] = House.hotspotChoices("SPICE_RACK");
   assert.equal(rack.name, "Spice Rack"); // the furniture row's own name
-  assert.match(House.furnitureCreationText(rack), /^Spice rack\|/); // rec 271
+  assert.equal(House.furnitureCreationText(rack), "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose spice shaker<br>of each colour"); // rec 271
+  // rsprox 229/2631 tick 24.
+  assert.deepEqual(House.hotspotChoices("RUNE_CASE").map(House.furnitureCreationText), [
+    "Rune case 1|Teak plank: 2<br>Molten glass: 2<br>Earth, Air, Fire<br>and Water runes",
+    "Rune case 2|Teak plank: 2<br>Molten glass: 2<br>Body, Cosmic, Chaos<br>and Nature runes",
+    "Rune case 3|Teak plank: 2<br>Molten glass: 2<br>Law, Blood, Soul<br>and Death runes",
+  ]);
+  const darkAltar = House.hotspotChoices("SPELLBOOK_ALTAR").find((entry) => entry.menuRowId === 5993);
+  assert.equal(House.furnitureCreationText(darkAltar), "Dark altar|Limestone brick: 10<br>Magic stone: 1<br>Arceuus signet: 1<br>5k Blood & Soul runes"); // rsprox 227/910377 tick 4071
   const telescope = House.hotspotChoices("TELESCOPE").find((entry) => entry.menuRowId === 5791);
   assert.match(House.furnitureCreationText(telescope), /^Oak telescope\|/); // rec 2804
 });

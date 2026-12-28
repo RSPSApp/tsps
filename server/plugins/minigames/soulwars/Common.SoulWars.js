@@ -72,6 +72,14 @@ function text(player, name, value) {
   if (id != null) player.getPacketSender().sendString(String(value), id);
 }
 
+/** The client's first player option, as the other PvP areas use it. */
+const ATTACK_OPTION_SLOT = 1;
+
+/** "Attack" on other players: recorded from the start of a game to its end, gone while a ghost. */
+function attackOption(player, shown) {
+  player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, shown ? "Attack" : "", shown);
+}
+
 function later(ticks, action) {
   const { Task, TaskManager } = core;
   TaskManager.submit(new (class extends Task {
@@ -155,6 +163,7 @@ module.exports = {
   addVarp,
   getVarp,
   text,
+  attackOption,
   later,
   every,
   message,

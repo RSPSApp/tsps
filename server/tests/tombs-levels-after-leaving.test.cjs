@@ -112,7 +112,7 @@ test("killed on the way out of a completed raid: no levels back before the respa
   const { raid, party: [player] } = await raiding(t);
   unsettle(player);
   raid.leave(player, { teleport: true, completed: true });
-  ticks(3);
+  ticks(2);
   assert.ok(inTombs(player), "the screen is still fading");
   player.setHitpoints(0);
   let dying = 0;

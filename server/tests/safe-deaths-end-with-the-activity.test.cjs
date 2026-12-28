@@ -15,7 +15,7 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
 
 const LUMBRIDGE = [3222, 3218, 0], VILLA = [1444, 2935, 0];
-const ISLE = "Death on the Isle", ADALA_UPSTAIRS = 14071 /* npc-spawns.json */, ADALA_FIGHTING = 13824;
+const ISLE = "Death on the Isle", ADALA_FIGHTING = 13824;
 const STAIRS_DOWN = 54714;
 const plugin = (file) => require(`../plugins/${file}`);
 let core, I;
@@ -145,14 +145,13 @@ async function downstairs(player) {
   ticks(2);
 }
 
-/** Up again, to the Adala who stands there for everyone, and on to the end of the talk with her. */
+/** Up again, to the player's own Adala, and on to the end of the talk with her. */
 async function accuseAgain(player) {
   go(player, [1445, 2933, 2]);
-  const adala = core.NPC.create(ADALA_UPSTAIRS, new core.Location(1446, 2933, 2));
-  World.getNpcs().add(adala);
+  const adala = [...World.getNpcs()].find((npc) => npc?.getOwner?.() === player && npc.getDefinition()?.getName?.() === "Adala");
+  assert.ok(adala, "she is upstairs");
   await click(player, { type: "npc_option", index: adala.getIndex(), clickType: 1 });
   until(() => player.getDialogueManager().isActive(), "she can be accused", 20);
-  World.getNpcs().remove(adala);
   player.getPacketSender().sendInterfaceRemoval();
   act(player, "fAjuOG");
   assert.equal(fighters(player).length, 1, "she fights again");

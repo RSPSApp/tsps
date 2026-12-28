@@ -14,6 +14,7 @@ const VARROCK = (f) => { const l = f.player.getLocation(); return l.getX() > 320
 const PREPARED = { introStarted: true, introComplete: true, gatherStarted: true, stewFed: true, safalaanAnswered: true,
   preparationsDiscussed: true, flail: true, stakes: true, stakesConversationComplete: true, veliafFirstTalkComplete: true,
   vanesculaTalkComplete: true, veliafFollowupComplete: true, sugadintiReady: true, ivanSareiIntroComplete: true };
+const IVAN_HIDEOUT = 5049; // myq5_ivan_hideout, the multi on varbit 15467
 let api;
 
 before(async () => {
@@ -109,7 +110,7 @@ const TALKS = {
         [`${Q}blood-hunt`]: { drawbridgeRepaired: true, cogHandedIn: true, nativeStage: 96, firstBloodThresholdReached: true, firstBloodDefeated: true } } });
       return f;
     },
-    first: "I must confess human, you fight well.", then: "And so we properly meet at last.", // it runs on into the palace
+    first: "I must confess human, you fight well.", then: "And so we properly meet at last.", held: true, // the ambush cutscene holds the player (p2 ticks 835-1027)
     leads: (f) => h.stage(f) === 60,
   },
   "the mysterious woman outside the hideout": {
@@ -127,12 +128,12 @@ const TALKS = {
       until(f, () => text(f));
       return f;
     },
-    first: "It's no use!", last: 1, // the third line is already in the hall
+    first: "It's no use!", last: 1, held: true, // the fall-back cutscene holds the player (p2 ticks 2296-2451)
     leads: (f) => native(f) === 120 && at(f) === "3168,7855,1",
   },
   "the same order after a login, inside the palace": {
     async open(t) { const f = besieged(t, "fall-back", [3168, 7855, 1]); login(f); return f; },
-    first: "It's no use!", last: 1,
+    first: "It's no use!", last: 1, held: true,
     leads: (f) => native(f) === 120 && at(f) === "3168,7855,1",
   },
   "Lowerniel at 58% in the palace hall": {
@@ -144,7 +145,7 @@ const TALKS = {
       until(f, () => text(f));
       return f;
     },
-    first: "The portal is ready, my lady!",
+    first: "The portal is ready, my lady!", held: true, // the portal-ready shot holds the hall (p3 ticks 1668-1732)
     leads: (f) => h.stage(f) === 80,
   },
   "the Wyrd breaking free": {
@@ -156,7 +157,7 @@ const TALKS = {
       until(f, () => text(f));
       return f;
     },
-    first: "Veliaf!",
+    first: "Veliaf!", // not held: the lab-reveal shot stops at the fight's start step (4G5OZg)
     leads(f) { turn(f, 6); return !text(f) && wyrdAttacks(f); },
   },
   "Lowerniel's words at the gathering": {
@@ -180,10 +181,17 @@ async function toGathering(f) {
   until(f, () => text(f));
 }
 
-/** The fight is on: the Wyrd has broken free and attacked. Its attacks are its area's own, so it has no combat target. */
+/**
+ * The fight is on: the Wyrd has broken free and come after the player. It sends no message (live sends none), and its
+ * attacks are its area's own, so it has no combat target. Until the fight runs it stands on its spawn tile, (2972, 7455), with no
+ * route; once it runs it routes after the player (this file's turns run the NPCs' areas, not their steps).
+ */
 function wyrdAttacks(f) {
-  const free = f.messages.findLastIndex((m) => /Wyrd breaks free/.test(m.text));
-  return free >= 0 && f.messages.slice(free + 1).some((m) => /^The Wyrd (hurls|punches|gathers|draws)/.test(m.text));
+  const area = f.player.getArea?.();
+  const wyrd = area && mine(f).find((n) => n.getId() === h.core.NpcIdentifiers.WYRD_8 && n.getArea?.() === area);
+  if (!wyrd) return false;
+  const l = wyrd.getLocation();
+  return l.getX() !== 2972 || l.getY() !== 7455 || wyrd.getMovementQueue().size() > 0;
 }
 
 for (const [name, talk] of Object.entries(TALKS)) {
@@ -240,13 +248,19 @@ async function teleport(f) {
   return open;
 }
 
-test("a teleport out of a talk that isn't held: it stays shut on the way and in Varrock, and the fight can be had again", async (t) => {
+test("a teleport out of a held talk is refused while the cutscene holds, works after it lets go, and the fight can be had again", async (t) => {
   const siege = await TALKS["Lowerniel at 58% in the palace hall"].open(t);
+  await teleport(siege); // the portal-ready shot holds the player: the tablet is refused
+  assert.equal(at(siege), "3168,7853,1", "still in the hall");
+  while (held(siege)) turn(siege);
   assert.deepEqual(await teleport(siege), []);
   assert.ok(VARROCK(siege), at(siege));
   assert.equal(h.stage(siege), 70);
 
   const wyrd = await TALKS["the Wyrd breaking free"].open(t);
+  // The lab-reveal shot stopped when the fight began, so the tablet is not refused:
+  // the player is in the live fight, not frozen under the shot.
+  assert.equal(held(wyrd), false, "the shot does not hold the player through the fight");
   assert.deepEqual(await teleport(wyrd), []);
   assert.ok(VARROCK(wyrd), at(wyrd));
   assert.equal(h.stage(wyrd), 90);
@@ -259,8 +273,10 @@ test("a teleport out of a talk that isn't held: it stays shut on the way and in 
   assert.equal(held(wyrd), false);
 
   const woods = await TALKS["the ambush after the forest"].open(t);
-  assert.deepEqual(await teleport(woods), []);
-  assert.ok(VARROCK(woods), at(woods));
+  await teleport(woods); // the ambush scene holds the player: the tablet is refused
+  assert.equal(at(woods), "2991,7822,0", "still at the ambush, where its walk ends");
+  login(woods); // a logout ends the scene, and the ambush opens again on the way back in
+  assert.ok(text(woods)?.startsWith("I must confess human"), "the ambush opens again after the login");
   woods.player.setAttribute(`${Q}slepe-story`, { refineryComplete: true });
   woods.player.moveTo(new h.core.Location(3161, 7712, 0));
   turn(woods);
@@ -287,4 +303,26 @@ test("Safalaan, once fed, stays the one Safalaan in the palace", async (t) => {
   f.player.setAttribute(`${Q}preparations`, { ...f.player.getAttribute(`${Q}preparations`), stewFed: true });
   turn(f, 10);
   assert.equal(count(), 1);
+});
+
+test("back from Darkmeyer Ivan is in the hideout to talk to, until they meet in Slepe (rsprox 239/4288 ticks 1068-1341)", async (t) => {
+  const { NpcIdentifiers: N } = h.core;
+  const f = h.actor(t, { at: [3599, 9615, 0], stage: 25 });
+  const sent = () => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 15467).at(-1)?.args[1];
+  const ivan = h.spawn(f, IVAN_HIDEOUT, [3598, 9613, 0]);
+  const shown = () => ivan.getCurrentDefinition(f.player)?.getId?.();
+  assert.equal(sent(), 3);
+  assert.equal(shown(), N.IVAN_STROM_12);
+  await h.talk(f, ivan);
+  assert.equal(text(f), "Are you okay, Ivan?");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.quest().setStage(f.player, 30);
+  assert.equal(sent(), 4);
+  assert.equal(shown(), N.IVAN_STROM_12);
+  const said = await h.converse(f, () => h.talk(f, ivan));
+  assert.ok(said.some((line) => line.endsWith("I'll be heading over to Slepe soon. I'll meet you outside the church there.")), said.join(" / "));
+  f.player.setAttribute(`${Q}slepe-story`, { ivanMet: true });
+  turn(f, 2);
+  assert.equal(native(f), 18);
+  assert.equal(sent(), 0);
 });

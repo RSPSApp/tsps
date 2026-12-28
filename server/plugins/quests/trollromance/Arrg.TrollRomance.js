@@ -113,6 +113,9 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
       ownerOnly: true,
     });
     if (!npc) return;
+    // He follows his challenger all over the arena: to 2901,3619, with the challenger on 2897,3619 (rsprox 243/923636
+    // t4336-4372, 243/923733 t2460-2496), 13 tiles from where he starts.
+    npc.setFlag("combat:keep-target");
     fights.set(player, { npc, state: "fighting" });
     npc.onRemove = () => handleGone(player, npc);
     setHint(player, npc);

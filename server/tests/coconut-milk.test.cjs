@@ -56,3 +56,12 @@ test('a half coconut on an empty vial: coconut milk in the vial, a shell in the 
   assert.equal(f.inv.forSlot(1).getId(), id('vial_coconut_milk'));
   assert.equal(f.inv.forSlot(0).getId(), id('coconut_shell'));
 });
+test('the Imcando hammer splits coconuts too, in either of its forms (Wiki: Imcando hammer)', async (t) => {
+  for (const [name, hammer] of [['IMCANDO_HAMMER', core.ItemIdentifiers.IMCANDO_HAMMER], ['off-hand', core.ItemIdentifiers.IMCANDO_HAMMER_OFF_HAND_]]) {
+    const f = cook(t, ['coconut', 'coconut']);
+    f.inv.setItem(2, new core.Item(hammer, 1));
+    await f.use(2, 0);
+    f.ticks(3);
+    assert.equal(f.inv.getAmount(id('coconut_half')), 2, name);
+  }
+});

@@ -180,6 +180,10 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
   const save = (player, state) => player.setAttribute(STATE, state);
   const contentOf = (player, pillar) => stateOf(player).pillars[pillar] ?? beams().PREPLACED[pillar];
   const usable = (player) => stageOf(player) >= foundStage;
+  const inTemple = (player) => {
+    const here = player.getLocation();
+    return here.getX() >= 1850 && here.getX() <= 1920 && here.getY() >= 4605 && here.getY() <= 4675;
+  };
   const sound = (player, ...ids) => ids.forEach((id) => player.getPacketSender().sendSound(id, 1, 0));
   const pillarAt = (location) => beams().pillarAt(location?.x ?? location?.getX?.(), location?.y ?? location?.getY?.(),
     location?.z ?? location?.getZ?.());
@@ -358,7 +362,8 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
   function handlePanel(event) {
     const { player, buttonId } = event;
     const pillar = open.get(player);
-    if (!pillar || player.getPacketSender().getChatboxGroupId() !== PANEL || !usable(player)) return;
+    // Song of the Elves' library uses the same panel: a press that is not ours goes on to it.
+    if (!pillar || player.getPacketSender().getChatboxGroupId() !== PANEL || !usable(player) || !inTemple(player)) return false;
     event.handled = true;
     if (buttonId === uid(CLOSE)) player.getPacketSender().sendInterfaceRemoval();
     else if (buttonId === uid(REMOVE)) takeOut(player, pillar);
@@ -671,13 +676,12 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
     const { player, objectId, location } = event;
     const option = (event.option ?? "").toLowerCase();
     const here = player.getLocation();
-    const inTemple = here.getX() >= 1850 && here.getX() <= 1920 && here.getY() >= 4605 && here.getY() <= 4675;
-    if (objectId === WALL_SUPPORT && option === "climb" && location.z === 1 && inTemple) {
+    if (objectId === WALL_SUPPORT && option === "climb" && location.z === 1 && inTemple(player)) {
       event.handled = true;
       crossWallSupports(player);
       return;
     }
-    if (objectId === LOW_WALL && option === "climb-over" && location.z === 1 && inTemple) {
+    if (objectId === LOW_WALL && option === "climb-over" && location.z === 1 && inTemple(player)) {
       event.handled = true;
       if (ObstacleRunner.isBusy(player)) return;
       const way = here.getX() < location.x ? 1 : -1;
@@ -690,7 +694,7 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
       ]);
       return;
     }
-    if (objectId === ROCK && option === "climb-down" && location.z === 1 && inTemple) {
+    if (objectId === ROCK && option === "climb-down" && location.z === 1 && inTemple(player)) {
       event.handled = true;
       if (stateOf(player).rope) climbRope(player, ROPE_DOWN_ANIM, "You climb down the rope.", ROPE_BOTTOM);
       else if (player.getInventory().getAmount(ItemIdentifiers.ROPE) < 1) {
@@ -702,7 +706,7 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
       }
       return;
     }
-    if (objectId === ROPE_MULTI && option === "climb-up" && location.z === 0 && inTemple) {
+    if (objectId === ROPE_MULTI && option === "climb-up" && location.z === 0 && inTemple(player)) {
       event.handled = true;
       if (stateOf(player).rope) climbRope(player, ROPE_UP_ANIM, "You climb up the rope.", ROPE_TOP);
     }
@@ -712,8 +716,7 @@ module.exports = function createLightPuzzle(api, { stageOf, onSolved, onDoorPass
   function tieRope(event) {
     const { player, objectId } = event;
     if (objectId !== ROCK || !usable(player)) return false;
-    const here = player.getLocation();
-    if (here.getX() < 1850 || here.getX() > 1920 || here.getY() < 4605 || here.getY() > 4675) return false;
+    if (!inTemple(player)) return false;
     event.handled = true;
     secureRope(player);
     return true;

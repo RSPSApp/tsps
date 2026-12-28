@@ -1,0 +1,200 @@
+"use strict";
+
+// Bot script: fights a boss as a player does, trip after trip (boss-fighter/). It walks to the lair, fights, prays,
+// dodges, eats and loots by what its client shows, leaves when supplies run low, restocks at a bank and goes back.
+// What a boss does comes from `sdk.data`; how this script takes it on is a table in boss-fighter/data/. How well the player
+// fights is the skill parameter. The gear, the food and what is in the bank are the account's own: a new bot's come from its plan.
+
+const Fight = require("./boss-fighter/Fight.BotScripts");
+const Supplies = require("./boss-fighter/Supplies.BotScripts");
+const { LEVEL_IDS, skillOf } = require("./boss-fighter/Skill.BotScripts");
+
+const BOSSES = Object.freeze({ scurrius: require("./boss-fighter/data/scurrius.json") });
+
+const ENTER_TRIES = 8;
+/** How long a player who died waits for its gear to be handed back before the script ends. */
+const REGEAR_TICKS = 60;
+const DEATH_MESSAGE = "Oh dear, you are dead!";
+
+const near = (at, tile, tiles) => at.z === tile.z && Math.max(Math.abs(at.x - tile.x), Math.abs(at.y - tile.y)) <= tiles;
+const wornNames = (sdk) => sdk.client.read.getEquipment().map((item) => item.name);
+
+function noteDeath(ctx) {
+  ctx.state.deaths += 1;
+  ctx.state.diedAt = ctx.sdk.client.read.tick();
+  ctx.log(`Died (${ctx.state.deaths})`);
+}
+
+/** The serial of the last death the chat tells of. */
+const lastDeath = (sdk) => sdk.client.read.getChat({ types: ["game"] }).filter(({ text }) => text === DEATH_MESSAGE).at(-1)?.serial ?? 0;
+/** Whether the player died since the last death it dealt with: outside the lair only the chat tells. One in the lair is "come out"'s. */
+const diedSince = ({ sdk, state }) => state.visit === null && state.diedAt === null && lastDeath(sdk) > state.deathSeen;
+
+async function walkTo(ctx, tile, tolerance, what) {
+  const walked = await ctx.sdk.client.actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z });
+  if (!walked.success && !diedSince(ctx)) throw new Error(`Could not reach ${what}: ${walked.message}`);
+}
+
+/** Goes in by the lair's entrance, answering its question. */
+async function enter({ sdk, params, state, log }, boss) {
+  const { read, write, actions } = sdk.client;
+  const { entrance } = boss;
+  const option = entrance.options[params.lair];
+  for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
+    const way = read.findNearbyLoc(entrance.object, { option });
+    if (!way) throw new Error(`No ${entrance.object} to go in by here`);
+    write.interactLoc(way.x, way.y, way.id, option);
+    for (let waited = 0; waited < 10; waited++) {
+      await actions.waitForTicks(1);
+      if (Fight.inLair(sdk, boss)) {
+        state.visit = Fight.newVisit();
+        return;
+      }
+      if (read.getDialog()?.options?.includes(entrance.confirm)) write.clickDialog(read.getDialog().options.indexOf(entrance.confirm));
+    }
+  }
+  log(`Could not get into ${boss.name}'s lair after ${ENTER_TRIES} tries`);
+  return "stop";
+}
+
+/**
+ * A boss as the script plays it: what `sdk.data` knows about it (its size, its attacks, its lair, its bank), and over that the
+ * script's own table: when it eats and what it always picks up.
+ */
+function bossTable(data, id) {
+  const table = BOSSES[id];
+  const monster = data.db.monsters({ npc: table.npc })[0];
+  if (!monster) throw new Error(`sdk.data.db.monsters does not know ${table.npc}`);
+  const fight = data.server.bossFight(table.npc);
+  if (!fight) throw new Error(`sdk.data.server.bossFight does not know ${table.npc}`);
+  return { ...fight, ...table, size: monster.size };
+}
+const bossOf = (ctx) => ctx.state.boss;
+
+const bossFighter = {
+  id: "boss_fighter",
+  name: "Boss fighter",
+  description: "Fights a boss trip after trip: prays, dodges, eats and loots by what it sees, leaves when supplies run low, restocks at a bank and goes back.",
+  members: true,
+  params: {
+    boss: { type: "choice", label: "Boss", choices: Object.keys(BOSSES), default: "scurrius" },
+    lair: { type: "choice", label: "Lair", choices: ["private", "public"], default: "private" },
+    skill: { type: "choice", label: "Skill", choices: [...LEVEL_IDS], default: "average" },
+    reactionTicks: { type: "number", label: "Slowest reaction in ticks; empty for the skill's", min: 0, max: 10 },
+    mistakePercent: { type: "number", label: "Chance (percent) it misses a cue; empty for the skill's", min: 0, max: 100 },
+    kills: { type: "number", label: "Kills to get (0 = forever)", default: 0, min: 0 },
+    minFood: { type: "number", label: "Leave between kills with less food than this", default: 4, min: 1, max: 28 },
+    lootValue: { type: "number", label: "Least value (coins) of loot to pick up", default: 1000, min: 0 },
+    restock: { type: "boolean", label: "Restock at a bank and go back; off ends after one trip", default: true },
+  },
+  onStart(ctx) {
+    const { sdk, state } = ctx;
+    state.boss = bossTable(sdk.data, ctx.params.boss);
+    // The trip's list is what the player carries as it starts. Once it has been in the lair that is used up in part, so until a
+    // restock is done a new start keeps the list, unless the player brought other food, or more.
+    const food = Supplies.foodCount(sdk);
+    const sameTrip = !!state.packed && state.partUsed && food <= state.packedFood && Supplies.foodIsFrom(sdk, state.packed);
+    if (!sameTrip) {
+      state.packed = Supplies.packed(sdk);
+      state.packedFood = food;
+      state.partUsed = false;
+    }
+    // A restock broken off is finished first.
+    const brokenOff = sameTrip && state.needsRestock && food < state.packedFood;
+    state.worn = wornNames(sdk);
+    state.kills = 0;
+    state.deaths = 0;
+    state.diedAt = null;
+    state.deathSeen = lastDeath(sdk);
+    state.needsRestock = brokenOff || food < Math.min(ctx.params.minFood, state.packedFood);
+    state.visit = Fight.inLair(sdk, bossOf(ctx)) ? Fight.newVisit() : null;
+  },
+  tasks: [
+    { name: "died on the way", when: diedSince, run: noteDeath },
+    {
+      name: "check supplies",
+      when: ({ state }) => state.packedFood === 0 || !state.worn.length,
+      run({ log }) {
+        log("Set out with your gear on and your food and potions in the inventory; the script packs the same again from the bank");
+        return "stop";
+      },
+    },
+    {
+      name: "fight",
+      when: (ctx) => Fight.inLair(ctx.sdk, bossOf(ctx)),
+      async run(ctx) {
+        ctx.state.visit ??= Fight.newVisit();
+        ctx.state.partUsed = true;
+        Fight.turn(ctx, bossOf(ctx), skillOf(ctx.params));
+        await ctx.sdk.client.actions.waitForTicks(1);
+      },
+    },
+    {
+      name: "come out",
+      when: ({ state }) => state.visit !== null,
+      async run(ctx) {
+        const { leaving } = ctx.state.visit;
+        ctx.state.visit = null;
+        Fight.rest(ctx);
+        if (!leaving) noteDeath(ctx);
+        else if (leaving === "kills done" || !ctx.params.restock) return "stop";
+        else ctx.state.needsRestock = true;
+        await ctx.sdk.client.actions.waitForTicks(1);
+        return undefined;
+      },
+    },
+    {
+      name: "after a death",
+      when: ({ state }) => state.diedAt !== null,
+      async run(ctx) {
+        const { sdk, state, log } = ctx;
+        const worn = wornNames(sdk);
+        if (state.worn.every((name) => worn.includes(name))) {
+          state.diedAt = null;
+          state.deathSeen = lastDeath(sdk);
+          state.needsRestock = Supplies.foodCount(sdk) < state.packedFood;
+          return undefined;
+        }
+        if (sdk.client.read.tick() - state.diedAt > REGEAR_TICKS) {
+          log("Its gear is gone: fetch it from the grave, then start the script again");
+          return "stop";
+        }
+        await sdk.client.actions.waitForTicks(1);
+        return undefined;
+      },
+    },
+    {
+      name: "restock",
+      when: ({ state }) => state.needsRestock,
+      async run(ctx) {
+        const { sdk, state, log } = ctx;
+        await walkTo(ctx, bossOf(ctx).bank, 4, "the bank");
+        if (diedSince(ctx)) return undefined;
+        const short = await Supplies.restock(sdk, state.packed);
+        if (short.length) log(`The bank ran short of ${short.join(", ")}`);
+        if (Supplies.foodCount(sdk) < ctx.params.minFood) {
+          log("Not enough food for another trip; stopping");
+          return "stop";
+        }
+        state.needsRestock = false;
+        state.partUsed = false;
+        return undefined;
+      },
+    },
+    {
+      name: "travel",
+      when: (ctx) => !near(ctx.sdk.client.read.getPlayer(), bossOf(ctx).entrance.tile, 4),
+      run: (ctx) => walkTo(ctx, bossOf(ctx).entrance.tile, 2, `${bossOf(ctx).name}'s lair`),
+    },
+    { name: "go in", run: (ctx) => enter(ctx, bossOf(ctx)) },
+  ],
+  onStop(ctx) {
+    try {
+      Fight.rest(ctx);
+    } catch {
+      // Logged out: nothing to turn off.
+    }
+  },
+};
+
+module.exports = { script: bossFighter, BOSSES, bossTable };

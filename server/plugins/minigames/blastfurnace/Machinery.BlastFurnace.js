@@ -23,6 +23,7 @@ const PART_NAMES = [
   ["blast_furnace_pipes6", "blast_furnace_pipes6_broken"],
 ];
 
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 let api, core;
 let fuel = 0, heat = 0, elapsed = 0;
 const parts = [];
@@ -201,12 +202,12 @@ function repair({ player, object }) {
   if (!ready(player, core.Skill.CRAFTING)) return;
   const part = parts.find((entry) => entry.broken && entry.object.getLocation().equals(object.getLocation()));
   if (!part) return;
-  if (!player.getInventory().contains(core.ItemIdentifiers.HAMMER)) {
+  if (!holdsHammer(core, player)) {
     player.sendMessage("You need a hammer to repair the machinery.");
     return;
   }
   setBroken(part, false);
-  animate(player, "human_hammer_hit");
+  animate(player, holdsImcandoHammer(core, player) ? "human_hammer_hit_imcando_hammer" : "human_hammer_hit");
   player.getSkillManager().addExperiences(core.Skill.CRAFTING, 50);
   contribute(player);
 }
@@ -325,9 +326,9 @@ function attach(pluginApi) {
   api.onObjectInteraction("Cogs", { Repair: repair });
   api.onObjectInteraction("Pipes", { Repair: repair });
   api.onItemOnObject("Spadeful of coke", "Stove", refuel, { noted: false });
-  api.onItemOnObject("Hammer", "Drive belt", repair, { noted: false });
-  api.onItemOnObject("Hammer", "Cogs", repair, { noted: false });
-  api.onItemOnObject("Hammer", "Pipes", repair, { noted: false });
+  for (const hammer of ["Hammer", "Imcando hammer", "Imcando hammer (off-hand)"]) {
+    for (const part of ["Drive belt", "Cogs", "Pipes"]) api.onItemOnObject(hammer, part, repair, { noted: false });
+  }
 }
 
 module.exports = { ROOM, init, attach, automated, beltRunning, canSmelt, sync, tick, contribute, contribution, leave,

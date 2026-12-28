@@ -1,0 +1,11 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-28, fix/vampyre-tier-names: Damien (9564), Vanstrom Klause, and in The Blood Moon Rises Lowerniel Drakan and the Wyrd, are now tier 3 vampyres like the Vyrewatch: of weapons, only the Ivandis flail, Blisterwood sickle, Blisterwood flail, Blisterwood stake, Hallowed flail and Sunspear hurt them. In the Sins of the Father fight Vanstrom keeps his own rule (Blisterwood flail only); his Darkness of Hallowvale form (3735) is tier 3 as well. Sources: OSRS Wiki Vampyre (attribute); rsprox 226/1637, 227/102, 237/1140, 239/4272, 239/4288, 243/923740 and 243/923787. Only weapon hits are covered. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/combat/effects/Vampyrebane.EquipmentEffects.js",
+    "server/tests/vampyrebane-hit-boundary.test.cjs",
+    "server/tests/sins-darkmeyer.test.cjs",
+    "server/tests/blood-moon-wyrd-fight.test.cjs",
+    "server/tests/blood-moon-lowerniel-portals.test.cjs"
+  ]
+}

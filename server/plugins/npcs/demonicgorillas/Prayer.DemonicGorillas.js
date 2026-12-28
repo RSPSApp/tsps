@@ -5,7 +5,8 @@
  *
  * - It protects against one style, shown by which of its three ids it is, and a hit in that
  *   style does nothing. Verac's set gets through, and so do the ancient mace and dragon sword
- *   specials (22 October 2025 update); other special attacks don't.
+ *   specials (22 October 2025 update); other special attacks don't. A league's prayer penetration lets
+ *   its share of the hit through, which does not count towards the next change (ours).
  * - Once it has taken four damaging hits and 70 damage in styles it doesn't protect against,
  *   it protects against the style of the hit that took it there: it changes id and beats its
  *   chest on the same tick.
@@ -15,7 +16,9 @@
  */
 const { DEMONIC_IDS, PRAYER_SWITCH_HITS, PRAYER_SWITCH_DAMAGE, SEQ } = require("./Data.DemonicGorillas");
 const State = require("./State.DemonicGorillas");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 
+let api = null;
 let core = null;
 
 function styleOf(combatType) {
@@ -59,20 +62,21 @@ function countOffPrayer(npc, hit) {
 
 /** As a player's hit is queued, before its XP. */
 function blockQueuedHit({ target, hit }) {
-  if (isDemonic(target) && blocks(target, hit)) nullify(hit);
+  if (isDemonic(target) && blocks(target, hit) && !PrayerPenetration.cut(api, target, hit)) nullify(hit);
 }
 
 /** As any hit lands (thralls and allies included). */
 function landHit({ npc, hit }) {
   if (!isDemonic(npc)) return;
   if (blocks(npc, hit)) {
-    nullify(hit);
+    if (!PrayerPenetration.cut(api, npc, hit)) nullify(hit);
     return;
   }
   countOffPrayer(npc, hit);
 }
 
-module.exports = function attachPrayer(api) {
+module.exports = function attachPrayer(pluginApi) {
+  api = pluginApi;
   core = api.core;
   api.onPlayerDealtDamage(blockQueuedHit);
   api.onNpcHitModify(landHit);

@@ -56,6 +56,8 @@ the rsprox index. Ticks below are counts of events across them.
     every eruption, the enraged form included.
 - While shielded, a player's hit that lands shows "The Alchemical Hydra's defences partially absorb
   your attack!" on the attack's tick.
+- The shield also takes three quarters off a thrall, a recoil, Vengeance and the explosions of the League relic Flask of
+  Fervour (Wiki, Flask of fervour (item): reduced damage, normal if lured over the correct vent; the figure is the shield's).
 
 ## Phase changes
 

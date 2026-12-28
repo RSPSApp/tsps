@@ -93,7 +93,7 @@ function channelSnapshot() {
     name: data().name,
     talkRank: 0,
     kickRank: 0,
-    users: [...viewers, ...members.keys()].map((player) => ({ name: player.getDisplayName(), rank: channelRank(player), world: Common.data.ranked.world })),
+    users: [...viewers, ...members.keys()].map((player) => ({ name: player.getDisplayName(), rank: channelRank(player), world: Common.core.GameConstants.WORLD_NUMBER })),
   };
 }
 

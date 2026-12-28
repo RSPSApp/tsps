@@ -95,6 +95,7 @@ function wielding(weapon, extra = {}) {
     sendMessage: (message) => player.messages.push(message),
     performAnimation() {},
     performGraphic() {},
+    performGraphicInSlot() {},
     ...extra,
   };
   return player;
@@ -617,7 +618,7 @@ test('Chainhit owns its projectile, sounds per hit and consumes only one axe', (
   });
   t.mock.method(CombatFactory, 'decrementAmmo', (...args) => ammunition.push(args));
   t.mock.method(Sounds, 'sendSound', (_player, sound) => sounds.push(sound.getId()));
-  scene.player.performGraphic = (graphic) => graphics.push(graphic);
+  scene.player.performGraphicInSlot = (slot, graphic) => graphics.push(graphic);
   scene.method.start(scene.player, scene.target);
   const hits = scene.method.hits(scene.player, scene.target);
   scene.method.finished(scene.player, scene.target);

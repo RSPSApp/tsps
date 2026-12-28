@@ -30,6 +30,7 @@ function buildApi({ onTask = false, fullDharoks = () => false } = {}) {
     const register = (kind) => (modifier) => (modifiers[kind] ??= []).push(modifier);
     const api = {
         core: { ItemIdentifiers, Skill, Equipment, ItemDefinition, CombatType, hitTargetOf: require("../dist/game/content/combat/EquipmentEffects").hitTargetOf },
+        onServerStartup() {},
         registerMeleeHitModifier: register('meleeHit'),
         registerRangedHitModifier: register('rangedHit'),
         registerMagicHitModifier: register('magicHit'),

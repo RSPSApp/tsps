@@ -186,6 +186,10 @@
    "name": "Fancier boots"
   }
  ],
+ "tips": [
+  "Why not upgrade to a Jagex Account for the latest two-factor authentication options?",
+  "Don't forget to set up two-factor authentication options for your account!"
+ ],
  "questions": [
   {
    "question": "What do you do if someone asks you for your password or bank PIN to make you a member for free?",

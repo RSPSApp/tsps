@@ -175,11 +175,13 @@ altar's middle star is always 106.
   island attacks there too (f2d78b67 10406, 10462); "The aura of Fillimans camp protects you from the swamp." is the swamp's
   decay turned away, with no ghast near (bf485a95 1801, e4757109 1041). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,
-  a star at the ghast and sound 432; the level 30 ghast two ticks later. A ghast whose attack
+  a star at the ghast and sound 432; two ticks later the same NPC is the level 30 ghast, for everyone (1635 1101, d3035462 29). Unfought it is
+  invisible again 50 ticks after that (1635 1121-1171, 1141-1191, 1289-1339, 1349-1399). Killed, it comes back invisible 39 ticks after it is
+  gone (d3035462 138-177, 294-333, 1635 1219-1258). A ghast whose attack
   the pouch answers strikes too (1093; d3035462 27, 186, 342, rsprox.net 1635 1055-1347); one the player uses the pouch on stands
   still (b63de824 3683, 3734, 3768). With the first, 1635 shows the player's block and d3035462 the player's animation cleared. The last charge adds "You
   have nothing left in your druid pouch!" (b63de824 3768, d3035462 342). As it starts to fall (1089, sound 434): the burst 265,
-  30 Prayer experience for its owner, within 3 tiles of it (Wiki), and during the quest the count and its line (b63de824 3721,
+  30 Prayer experience for its killer, within 3 tiles of it (Wiki), and during the quest the count and its line (b63de824 3721,
   3757, 3801, d3035462 136, 292, 438).
 - **Altar of nature** (1494, 1516): "You recharge your prayer points at the altar of nature." up
   to two above the level, then "You have already boosted your prayer points.".
@@ -196,8 +198,7 @@ nothing picked (80). The not-started line is as before.
 
 ## Not covered
 
-- The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
-- A revealed ghast nobody fights turns invisible again on live: after 50 to 70 ticks in seven of eight reverts in rsprox.net 1635 (1121-1171, 1141-1191, 1161-1231, 1289-1339, 1309-1369, 1329-1399, 1349-1399) and once after 25 ticks (1269-1294); ours stays until it is killed.
+- A revealed ghast nobody fights turns invisible again 50 ticks later. Three in rsprox.net 1635 took 60 or 70 (1161-1231, 1309-1369, 1329-1399) and one 25 (1269-1294), unexplained; ours always takes 50.
 - Two ghasts once attack on one tick, a miss and a rot (872da677 1536); here one player sees one attempt at a time.
 - Only an entrance starts the decay's timer on live: rsprox.net 1638 stands on the island from 3572 to 4236 and walks in from Fairy Ring BKR from 789 to 1004 without a strike until crossing the north gate at 1014. Here any step into the swamp without a timer starts one, as before.
 - A decay strike waits for as long as a chat stays open. The longest recorded wait is 121 ticks (872da677 1085-1206); no recording shows a limit.

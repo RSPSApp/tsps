@@ -10,7 +10,7 @@ module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES
  // unread notes, a missing hammer, low levels and Emberlight's charges, and the pick when both an
  // Arclight and a battlestaff are carried; live consumes the bow and the staff's materials at once,
  // ours at the result, so an interrupted craft keeps them.
- const SYNAPSE=29580,HAMMER=2347,IRON_BAR=2351,SCORCHING_BOW=29591,PURGING_STAFF=29594,EMBERLIGHT=29589;
+ const SYNAPSE=29580,IRON_BAR=2351,SCORCHING_BOW=29591,PURGING_STAFF=29594,EMBERLIGHT=29589;
  const CRAFT_SOUND=4545,CHATQUIZ2=555,CHATQUIZ3=556,HUMAN_SMITHING=898,STRINGING_MAGIC_LONGBOW=6689;
  const recipes=[
   {name:'scorching bow',output:SCORCHING_BOW,base:[70],skill:Skill.FLETCHING,ticks:5,anims:[[0,STRINGING_MAGIC_LONGBOW]],made:'while-guthix-sleeps:made-scorching-bow',
@@ -21,6 +21,7 @@ module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES
    text:'The synapse writhes as you hammer it into the sword, flaring fire throughout it. Shards of crystal break off, but what remains hardens into a burning, obsidian-like material.'},
  ];
  const NEED_IRON_BAR='You need an iron bar to do that.';
+ const {holdsHammer}=require('../../items/Hammers');
  const NEED_BASE='You require either a battlestaff and an iron bar or Arclight to make a weapon out of this.';
  const SLIDES_OFF='You try to attach the synapse to the sword. The blade sizzles for a moment, but the synapse just slides off it again.';
  const INSPECT_UNREAD="I'm not sure what to do with this... Maybe I could ask one of the heroes that confronted Lucien for some ideas.";
@@ -83,7 +84,7 @@ module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES
   const inv=p.getInventory(),manager=p.getSkillManager();
   if(!held(p,SYNAPSE)||!r.base.some(id=>held(p,id)))return false;
   if(r.output===PURGING_STAFF&&!held(p,IRON_BAR)){box(p,[IRON_BAR],NEED_IRON_BAR);return false;}
-  if(r.anvil&&!held(p,HAMMER)){p.sendMessage('You need a hammer to work at the anvil.');return false;}
+  if(r.anvil&&!holdsHammer(api.core,p)){p.sendMessage('You need a hammer to work at the anvil.');return false;}
   if(r.output===PURGING_STAFF&&manager.getMaxLevel(Skill.SMITHING)<55){p.sendMessage('You need an unboosted Smithing level of 55.');return false;}
   if(manager.getCurrentLevel(r.skill)<74){
    if(p.getHitpoints()<6){p.sendMessage("I'm not sure I want to try that when I'm this injured.");return false;}

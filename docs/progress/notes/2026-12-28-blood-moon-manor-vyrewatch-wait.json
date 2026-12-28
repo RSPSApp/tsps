@@ -1,0 +1,33 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, branch fix/manor-vyrewatch-wait: in the fight in Crombwick Manor three of the five Vyrewatch stand where they were placed before they go for the player, as recorded (rsprox 239/4288): 16127 until 8 ticks after the landing (tick 1505), 16126 until 23 (tick 1520). All five came at once, and one of them stood in the way of Veliaf's first steps. Ours: 16129, which never left its tile in the recording, comes with 16126, and none of them fights Ivan or Veliaf. Verified by server/tests/blood-moon-manor-fight.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-manor-fight.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "the-blood-moon-rises-manor-vyrewatch",
+        "name": "When the manor's Vyrewatch leave their tiles",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "239/4288",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "16125 and 16128 step on t1498, 16127 on t1505, and 16126 comes back in from t1520; 16129 never leaves its tile (t1497-1579)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The manor's Vyrewatch fight Ivan and Veliaf live; ours only go for the player."
+        ]
+      }
+    ]
+  }
+}

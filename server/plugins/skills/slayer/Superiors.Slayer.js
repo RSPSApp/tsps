@@ -4,8 +4,8 @@
  * Superior Slayer monsters (data/slayer-superiors.json): with Bigger and Badder unlocked and
  * not toggled off (slayer_toggleoff_superiormobs), an on-task kill ("slayer:task-kill" from
  * Tasks.Slayer.js) spawns the monster's superior where it died, 1 time in 200. It waits to be
- * attacked, unless it is one of the data's `attacksFirst` (rsprox 01862: the Basilisk Sentinel is not). A superior gives ten times its hitpoints
- * in Slayer XP, on task or not (on task through the task's kill, so Mortimer's XP modifier counts
+ * attacked, unless it is one of the data's `attacksFirst` (rsprox 01862: the Basilisk Sentinel is not). A superior gives its own Slayer XP
+ * (Experience.Slayer.js; ten times its hitpoints when nothing tells it), on task or not (on task through the task's kill, so Mortimer's XP modifier counts
  * it), and rolls the superior unique tables (Mortimer's superior unique modifier raises their
  * chance). A slain superior brings another only when content gives it a chance
  * ("slayer:superior-again"). One its player ignores or leaves behind goes (docs/slayer.md).
@@ -14,6 +14,7 @@ const DATA = require("../data/slayer-superiors.json");
 const Data = require("./Data.Slayer");
 const State = require("./State.Slayer");
 const Tasks = require("./Tasks.Slayer");
+const { ownXp } = require("./Experience.Slayer");
 
 let api = null;
 let core = null;
@@ -188,13 +189,19 @@ function tableBoost(table, rules) {
   return rules.reduce((boost, rule) => (names.some((name) => rule.pattern.test(name)) ? boost * rule.multiplier : boost), 1);
 }
 
+/** A superior's Slayer XP, by the id it died as. */
+function superiorXp(npc, npcId = npc.getId()) {
+  const definition = npc.getCurrentDefinition?.() ?? npc.getDefinition();
+  return ownXp(npcId, definition) ?? definition.getHitpoints() * DATA.xpPerHitpoint;
+}
+
 /**
- * "slayer:task-kill" { player, npc, xp }: a superior's own XP (npcKilled) replaces the task's
+ * "slayer:task-kill" { player, npc, npcId, xp }: a superior's own XP (npcKilled) replaces the task's
  * (taskXp is what the completion message counts); a normal monster may bring its superior.
  */
 function taskKillEvent(event) {
   if (isSuperior(event.npc)) {
-    event.xp *= DATA.xpPerHitpoint;
+    event.xp = superiorXp(event.npc, event.npcId);
     onTaskKills.add(event.npc);
     return;
   }
@@ -244,14 +251,13 @@ function normalIdOf(superior) {
 }
 
 /** A superior's Slayer XP off task (on task, the task's kill gave it). */
-function npcKilled({ killer, npc }) {
+function npcKilled({ killer, npc, npcId }) {
   if (!killer?.isPlayer?.() || !isSuperior(npc)) return;
   // "slayer:superior-killed" { player, npc }: a superior killed, on task or off (a league's "Defeat 25 Superior slayer monsters").
   api.emitCustomEvent("slayer:superior-killed", { player: killer, npc });
   superiorAgain(killer, npc);
   if (onTaskKills.has(npc)) return;
-  const hitpoints = (npc.getCurrentDefinition?.() ?? npc.getDefinition()).getHitpoints();
-  killer.getSkillManager().addExperiences(core.Skill.SLAYER, hitpoints * DATA.xpPerHitpoint);
+  killer.getSkillManager().addExperiences(core.Skill.SLAYER, superiorXp(npc, npcId));
 }
 
 /** 1 in this many per unique table (Wiki): lower for superiors that need more Slayer. */

@@ -1,0 +1,5 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-28, branch toa-parity: a round over every room of the Tombs of Amascut against live recordings: timing, facing, movement, projectiles, graphics, sounds, music and fades in all boss and path rooms and the lobby; boss kills restore stats; the cache of runes opens; invocations are kept with the save. Verified by server/tests/toa-parity-*.test.cjs and tombs-of-amascut.test.cjs; not yet played through in a client. Rules and what is left out: docs/tombs-of-amascut.md. Task statuses unchanged.",
+  "implementedIn": ["server/tests/toa-parity-akkha.test.cjs", "server/tests/toa-parity-baba.test.cjs", "server/tests/toa-parity-kephri.test.cjs", "server/tests/toa-parity-lobby.test.cjs", "server/tests/toa-parity-wardens.test.cjs", "server/tests/toa-parity-zebak.test.cjs"]
+}

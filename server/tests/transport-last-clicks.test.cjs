@@ -50,7 +50,7 @@ const charterTo = (slug) => () => onComponent(h.core.CacheDefinitions.getCompone
  * npc: id and tile, with the option (op); obj: loc id or gameval and tile, with its option (the first if none); at: the player's tile; then `picks`, the
  * menus' answers (a map's or a list's as the client's packet). to: the landing (`random`: anywhere up to that many tiles west and south of it);
  * cost: the coins it takes, item: [id, amount] of anything else. stages: quests not complete, by key; read: an item id and its option, with no NPC or obj;
- * once: the quest has moved on by the last click, and goes on without the trip.
+ * once: the quest has moved on by the last click, and goes on without the trip. movesMidTalk: a scene in the talk moves the player (WGS's interrogation, to 2987,3342) before the landing, so that move is not the trip's.
  */
 const TRIPS = {
   "carpet, menu": { npc: [17, 3311, 3109, 0], at: [3311, 3108, 0], op: "Travel", picks: ["Uzer"], cost: 200, to: [3470, 3113, 0], ticks: 80 },
@@ -132,7 +132,7 @@ const TRIPS = {
   "iceberg, the hide unfinished": { npc: [828, 2707, 3734, 0], at: [2707, 3733, 0], op: "Talk-to", stages: { cold_war: 5 }, attributes: { "cold-war:hide": 1 }, picks: ["Yes"] },
   "Fishing Colony": { npc: [1783, 2991, 3269, 0], at: [2991, 3268, 0], op: "Talk-to", stages: { swan_song: 120 }, items: [POT, POT_LID],
     attributes: { "quest.swan_song.bones-given": 7, "quest.swan_song.crafter-told": 1 }, picks: [/spoken to the master crafter/], once: true },
-  "Lletya from the valley": { npc: [8897, 3051, 4486, 0], at: [3051, 4485, 0], op: "Talk-to", stages: { song_of_the_elves: 120 }, attributes: { "quest.song_of_the_elves.valley-figure": true }, picks: ["Beautiful."], to: [2353, 3172, 0] },
+  "Lletya from the valley": { npc: [8897, 3051, 4486, 0], at: [3051, 4485, 0], op: "Talk-to", stages: { song_of_the_elves: 120 }, attributes: { "quest.song_of_the_elves.valley-figure": true }, picks: ["Beautiful."], to: [2333, 3172, 0] },
   "Burthorpe from the Sphinx": { npc: [4209, 3300, 2784, 0], at: [3300, 2783, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 6 }, worn: [CATSPEAK], picks: [/^Ask/, /^View/, /teleport me/] },
   "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [] },
   "Dondakan's mine": { npc: [4891, 2822, 10167, 0], at: [2822, 10166, 0], op: "Talk-to", with: (f) => { wear(f, "HEAD_SLOT", GOLD_HELMET); evenly(f); }, picks: [/shoot me/], ticks: 80 },
@@ -158,7 +158,7 @@ const TRIPS = {
   "Akrisae's cell": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 620 }, with: robed, picks: [/ready/], to: [4136, 4849, 2] },
   "Ice Mountain": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 400 }, picks: [/./], to: [3006, 3499, 0] },
   "Draynor, for the spy": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 220 }, picks: [/^Yes/], once: true, to: [3093, 3248, 0] },
-  "Port Sarim from Falador": { npc: [13511, 2990, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 240 }, picks: [/Port Sarim/], once: true, to: [3013, 3258, 0] },
+  "Port Sarim from Falador": { npc: [13511, 2990, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 240 }, picks: [/Port Sarim/], once: true, to: [3013, 3258, 0], movesMidTalk: true },
   "the graveyard with Safalaan": { npc: [8216, 3700, 3190, 0], at: [3700, 3189, 0], op: "Talk-to", stages: { sins_of_the_father: 122 }, picks: [], to: [3706, 3187, 0] },
   "the ghetto with Vertida": { npc: [8220, 3627, 9617, 0], at: [3627, 9616, 0], op: "Talk-to", stages: { darkness_of_hallowvale: 190 }, picks: [/lead the way/] },
   "Ivandis' tomb": { npc: [9530, 3722, 3358, 1], at: [3722, 3357, 1], op: "Talk-to", stages: { the_blood_moon_rises: 30 }, with: (f) => f.player.setAttribute("quest.the_blood_moon_rises.slepe-story", { monksCleared: true, upstairsTalked: true, booksPlaced: true, writingsGiven: true, writingsRead: true }), attributes: { "quest.sins_of_the_father.tome-chapters": 6 }, picks: [/^Lead/], to: [3507, 9860, 0] },
@@ -259,7 +259,7 @@ async function click(f, trip, before = () => {}) {
   const picks = [...trip.picks];
   let clicks = 0;
   for (let idle = 0; clicks < 90 && idle < 5;) {
-    if (f.player.getMovementQueue().isMovementBlocked() || place(f).join() !== from) break;
+    if ((f.player.getMovementQueue().isMovementBlocked() || place(f).join() !== from) && !(trip.movesMidTalk && showing(f))) break;
     const line = h.shown(f);
     if (!line && !showing(f)) { idle++; h.tick(f); continue; }
     idle = 0;
@@ -301,7 +301,7 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       let stood;
       await click(f, trip, (n) => {
         if (stood) return false;
-        if (n === clicks - 1) { set(f); stood = place(f); }
+        if (n === clicks - 1) { set(f); if (state === "not beside" && trip.movesMidTalk) { const [x, y, z] = place(f); f.player.moveTo(new h.core.Location(x + 6, y, z)); h.ticks(f, 2); } stood = place(f); }
       });
       h.ticks(f, trip.ticks ?? 30);
       assert.deepEqual(place(f), stood, state);

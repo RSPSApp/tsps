@@ -161,7 +161,7 @@ test("given the recorded player's stuns, bites and damage, the boss attacks on t
 
   // The rumble and the rocks start with the loop's end where there is one, and the damage comes with the roar.
   const heard = (id) => seen.sounds.filter((sound) => sound[1] === id).map(([at]) => at + 8366);
-  assert.deepEqual(heard(7043), [8387, 8412, 8437, 8460, 8494, 8516, 8556, 8569]);
+  assert.deepEqual(heard(7043), [8387, 8412, 8437, 8460, 8494, 8516, 8556, 8569, 8569], "twice as it enrages");
   assert.deepEqual(heard(1678), [8387, 8412, 8437, 8460, 8494, 8515, 8555, 8569]);
   const staying = seen.tiles.filter(({ at, id }) => id >= 2477 && id <= 2480 && at <= ENRAGE - 8366).map(({ at }) => at + 8366);
   assert.deepEqual([...new Set(staying)], heard(1678));

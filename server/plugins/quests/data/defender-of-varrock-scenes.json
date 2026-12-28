@@ -75,6 +75,7 @@
     "music": 780,
     "silence": 147,
     "jingle": 304,
+    "zemouregalMusic": 779,
     "camera": { "move": [2081, 5344, 670], "look": [2081, 5358, 660] },
     "tint": { "in": [0, 0, 5461, 180, 110], "out": [5461, 180, 0, 0, 50] },
     "arrav": { "id": 12612, "at": [2081, 5355, 1], "facing": "south", "vanish": 10136 },

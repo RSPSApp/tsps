@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Magic",
+  "note": "2026-12-28, branch fix/tele-group-moonclan-visit: Tele Group Moonclan's window goes only to players beside the caster who have been to Lunar Isle; it went to everyone who accepts aid. Source: the OSRS Wiki's Tele Group Moonclan page (\"previously visited Lunar Isle to receive this window\"); the recordings of the spell (rsprox 591, 594) are its caster's and show no window. Having been there is read from Lunar Diplomacy's stage once the captain has sailed the player to the island. Verified by server/tests/teleother.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/Teleother.plugin.js",
+    "server/tests/teleother.test.cjs"
+  ]
+}

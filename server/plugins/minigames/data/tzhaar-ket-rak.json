@@ -47,7 +47,8 @@
     "arenaTicks": 17,
     "arena": 500,
     "arenaFades": { "fadeOutDelay": 0, "fadeOutSpeed": 0, "fadeInDelay": 0, "fadeInSpeed": 0 },
-    "outside": 502
+    "outside": 502,
+    "victoryJingle": 76
   },
   "_healers": "rsprox: five Yt-HurKot come for each Jad once its health bar is under half, and go when it dies. rsprox 2026-11-16 (two First Challenges): they appear scattered 2-4 tiles out from the Jad's footprint and each walks to the nearest tile beside it (a side, never a corner); it heals as it gets there and then every 4 ticks on its own count, and keeps doing so with the Jad at full health (the Jad's spotanim 444 at height 256 with each heal). One the player draws off (a hit or a splash) goes for the player and never heals again. Healers stack only through the engine's NPC flag (World.clearedNpcFlags): in 20261116T202915 and T211301 the drawn-off healers chasing a player who ran through them shared a tile on about 40% of ticks, 27 of 29 stacks forming on a tile the player had just crossed; with no one crossing them (20261116T192826) a healer on its way to heal waited behind another and never healed. Healed amounts, from the health bar: 19 heals restored 174-197 (run 3), 30 heals topped it up from under half by about the 21st (run 1) - about 10 a heal, well under the Inferno healers' 15-24 (Wiki Yt-HurKot). The spread is not readable off a 30-step bar; 5-15 is calibrated round that mean.",
   "healers": { "perJad": 5, "spawnDistance": [2, 4], "healTicks": 4, "healMin": 5, "healMax": 15, "healAnim": 2639, "healGraphic": 444, "healGraphicHeight": 256 },

@@ -131,6 +131,9 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - Player and NPC sync measure range from root tiles, and a deck area counts as the main world for who-sees-whom. An NPC aboard is in a player's view exactly while its boat is, whatever the NPC view distance: live sends a world entity's NPCs along with it (rsprox 907, 936, 944, 948, 966, 1004, 3467 and 3863). When a player on a deck enters a viewer's list, the encoder writes its world-view id, and a player the viewer already sees who boards or leaves a boat is removed for one frame and added back with the new one. The client places them on the boat.
   - `NPC_INFO` gains the viewer's root tile in its header (server and client), so a player on a deck sees main-world NPCs where they are.
   - While a player is on a deck, the normal map keeps following their root tile, so the sea streams as the boat moves.
+  - What plays on a boat (its deck locs' animations, the sail cloth's options, a cannon's flash) and the balls its cannons
+    fire go to every client that has the boat (`BoatManager.viewersOf`), up to 32 tiles off, not only to those within the
+    15 tiles players are seen from (rsprox 235/1016 tick 17257: shots from a boat some 35 tiles away).
 - **Deck locs** (helm, sails) are sent per viewer as loc spawns in the deck scene.
 
 ## Content (plugins)
@@ -387,7 +390,9 @@ Bounty tasks, Repair kits).
   Someone **ashore** a creature only fights back (Wiki, Bull shark: "they will not attack except in
   retaliation"), a kraken with its own projectile. For the aggressive kinds that is inferred: in rsprox
   1203, 3998 and 1211 a player stands ashore 12 and 13 tiles from krakens for some 260 ticks,
-  unattacked, but never nearer. Missing: bull sharks following a player along the shore (Wiki).
+  unattacked, but never nearer. A **bull shark** follows someone ashore within 5 tiles of it
+  (`follows` in the data; Wiki, and rsprox 243/975110 ticks 137-159, 243/976035 ticks 9776-9901) until the
+  shore stops it, without attacking.
 - **The boat's HP.** `boat_hp_npc_tiny/small/medium` stands on the deck (raft and skiff (3,3), sloop
   (3,8), captured for the skiff and sloop) while the player is aboard; hits on the boat show as
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,

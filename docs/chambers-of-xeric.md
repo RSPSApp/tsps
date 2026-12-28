@@ -87,7 +87,17 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
    - you need a chat-channel and a party;
    - you can't enter a started raid;
    - before the leader is in, only Generals and up may enter.
-3. The raid is built on the first entry ("Please wait a few moments as your raid is being constructed...", 3 ticks).
+3. The raid is built for the first who enters (rsprox.net 2528, rev 229, a solo leader, t421-431). Counted from the tick they are at the entrance:
+   - 1 tick later the screen goes black: overlay 174 and `948 [0, 255, 0, 0, 15]`, with the combat target's HUD hidden (303, script 2249);
+   - 2 ticks later they are inside, with "Inviting party..." and sound 1952;
+   - 3 ticks later the points overlay and the party tab open;
+   - the party tab's raiders and highest combat level (varbits 5424 and 12285) follow 8 ticks after they are inside, and are 0 from the tab's opening until then (ours: a raid begun sooner has them at once). Until then the scale (9540) is the party's scaling: 50 for a party scaled to 50 (820 t1333-1340), 0 when it is cleared (2528).
+
+   The recording has no line about the raid being constructed in its 17 builds, so there is none.
+
+   Entering a raid that already stands is the same way in (820 t2336-2339: at the entrance, black, inside with sound 1952, the overlay; the maintainers' review of #11077 found the same in 236/911325 t8213-8216, which isn't public), with two differences: there is no "Inviting party...", and the counts are full with the overlay. Ours: so for a second raider right behind the first too, while the first still waits for theirs. Login's return to a raid keeps its own fade.
+
+   As the first raider lands, the rest of the party on Mount Quidamortem read "Your party has entered the dungeons! Come and join them now." with sound 1952 (820 t2324; the maintainers' review of #11077 found the same in 227/910528 t4650 and 227/910565 t3763, which aren't public). A click that never lands tells nobody. A later raider's entry tells nobody either: 820 has the line once, though the party grew before the recording player went in (t2324-2339; read from the counts). On a Reload the same line goes out as the leader lands in the new raid (ours: no recording found shows what others see then).
 4. A player who dies between the click and being let in stays where they fell, and one who teleports goes where the teleport takes them, as on the other ways in. Neither is in the raid. Their party is still theirs. While anyone else is inside or on their way, a leader's place is kept for them (ours). Clicking Enter again changes nothing. If whoever the raid is being built for logs out or leaves the channel and nobody else is in, it closes.
 
 ## The raid
@@ -106,7 +116,19 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Scale** (820: a party scaled to 50 reports "24+ players"): the raid scales to the higher of its raiders and the party's scale. Monsters, the Olm's phases, caps, varbit 9540, and the team size in messages and personal bests use it. Team-size Combat Achievements (Solo, Trio, 5-Scale) count the raiders who started it: no source says a scaled raid counts as its scale.
 
-**Reload** (the first room's steps, 2528): before the raid begins, the leader can generate a new layout ("Reload the raid to generate a new layout?"). Anyone else inside is put out (Wiki). The answer to this question, and to the party tab's "Begin the raid.", counts only from whoever leads the party at that moment, still in that raid.
+**Reload** (the first room's steps, 2528): before the raid begins, the leader can generate a new layout ("Reload the raid to generate a new layout?"). Anyone else inside is put out (Wiki), a tick after the answer. The leader goes from one raid straight into the next and is never outside, the same 16 times (t471-686): the screen goes black with the answer (`948 [0, 255, 0, 0, 50]`), 2 ticks later they are on the new raid's start tile with "Inviting party..." and no entry sound, a tick later the overlay and tab open again, and the tab's counts, cleared with it (the scale to the party's scaling), come back 8 ticks after they are inside. A next reload that lands at or before that tick leaves them out (t611-619); one that lands later still gets them, even in the black (t527, t565).
+- In those 2 ticks only the transferring leader is barred from teleporting and dropping items by the transfer. A cancelled transfer uses the same item and movement checks as ejection. The existing inside marker covers both waits, so shutdown recovery removes late pickups too (our safety choices, no public recording).
+- A leader who dies in them gets up on Mount Quidamortem with their own items, one who logs out is saved there, and one who leaves the channel is put out there (ours: no public recording).
+
+The fade starts when the answer is handled. In 2528 the answer packet precedes the fade by zero or one tick. The timing here does not reproduce varp 1427 (490971522 at first landing, then -1 on each reload landing and a new value four ticks later), varp 2926, entry varbits 13069, 13071 and 4605 or the repeated side tabs.
+
+**Open differences on the way in** (820 t1331-1340 and t2337-2339, 2528 t421-431):
+- Live clears the fade's caption (`174:4`) before each fade. Our client unloads that overlay when it closes, so nothing is seen of it.
+- Once counted, live's varbit 9540 is the party's scaling plus its raiders: 53 for 3 raiders scaled to 50 and 54 for 4 (820 t1340, t2430). Ours is the higher of the two, 50, as in **Scale** above.
+- In the tick after the overlay, live marks party members who aren't inside in grey (7f7f7f) on the tab (820 t1334); ours are white like the rest until the raid begins, and the list comes with the overlay.
+- Varp 1427 changes for the party on the mountain with the line that tells them to come (820 t2324), and is not sent.
+
+The answer to the Reload question, and to the party tab's "Begin the raid.", counts only from whoever leads the party at that moment, still in that raid.
 
 **The instance** (`CoxMap`):
 - Rooms are 4x4 chunks of the cache's raid map: chunk x 408, 412 or 416 for the path turning west, going straight or turning east; chunk y and plane per room.
@@ -151,7 +173,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The raid is destroyed when its leader leaves it for good (the steps, an escape crystal, leaving the channel) and no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed."), and when the last raider inside is gone.
 - A leader who logs out ends nobody else's raid (Wiki: a logout takes you out once "the raid party has all left"). The lead passes to a raider inside who can kick from the channel. If there is none, the raid goes on and waits for its leader, whoever else leaves, dies or logs out, for as long as someone is inside. The leader is still its leader on their return. No recording shows this, so what the others see meanwhile is ours: nothing changes for them.
 - A raid takes 100 raiders. Until it begins, a leader who is logged out counts as one of them, and so does whoever it is being built for.
-- "No-one may join the party after the raid begins.": it begins with everyone in. While somebody is still on their way in (4 ticks at most, the fade included), Begin says so and the leader asks again (ours). It then counts those who got in, and from then on neither the entrance nor a Reload asked for before lets anyone in.
+- "No-one may join the party after the raid begins.": it begins with everyone in. While somebody is still on their way in (2 ticks at most, the fade included), Begin says so and the leader asks again (ours). It then counts those who got in, and from then on neither the entrance nor a Reload asked for before lets anyone in.
 - When a raid ends and its leader isn't in the party's channel, the party is disbanded, so that the channel can make another.
 - Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found."). Before the raid has begun, only its leader is put back in, to begin it; the others walk in again, or out by the steps.
 - A raider who is logged out as the Olm falls is still one of the party (Wiki: a logout takes you out once the raid party has all left). They have the target time's points and their own rolls with the rest, kept in the chest while the raid lasts, and their count, messages, best time and Combat Achievements on their return. A unique drawn by someone who left for good is still lost.

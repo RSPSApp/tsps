@@ -49,11 +49,14 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 let actorIndex = 0;
-function actor(t, kind, { rescued = false, full = false } = {}) {
+function actor(t, kind, { rescued = false, full = false, frames = { PORTAL_1: 'TEAK_PORTAL_FRAME' } } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   const conn = new ClientConnection(channel); conn.player = p;
+  // The destination menu's rows, read from the menu script (217) as the client gets them.
+  const scripts = [], sender = p.getPacketSender(), sendScript = sender.sendClientScript.bind(sender);
+  t.mock.method(sender, 'sendClientScript', (...args) => { scripts.push(args); return sendScript(...args); });
   const errors = [], warnings = [], warn = console.warn.bind(console);
   t.mock.method(console, 'error', (...args) => errors.push(args));
   t.mock.method(console, 'warn', (...args) => {
@@ -85,7 +88,7 @@ function actor(t, kind, { rescued = false, full = false } = {}) {
   p.setAttribute('tyss:arceuus-spellbook-unlocked', true);
   const save = Instance.createDefaultHouseSave(); save.location = 6;
   save.rooms[1][4][6] = kind === 'chamber'
-    ? { roomKey: 'PORTAL_CHAMBER', rotation: 0, furniture: { PORTAL_1: 'TEAK_PORTAL_FRAME', TELEPORT_FOCUS: 'TELEPORT_FOCUS' } }
+    ? { roomKey: 'PORTAL_CHAMBER', rotation: 0, furniture: { ...frames, TELEPORT_FOCUS: 'TELEPORT_FOCUS' } }
     : { roomKey: 'PORTAL_NEXUS', rotation: 0, furniture: { PORTAL_NEXUS: 'MARBLE_PORTAL_NEXUS' } };
   p.setAttribute('construction:house', save);
   assert.equal(core.World.getPlayers().add(p), true);
@@ -120,14 +123,14 @@ function actor(t, kind, { rescued = false, full = false } = {}) {
   const room = house.save.rooms[1][4][6];
   const find = key => Object.values(room.furnitureByLocation).find(f => f.hotspotKey === key);
   const furnishing = find(kind === 'chamber' ? 'TELEPORT_FOCUS' : 'PORTAL_NEXUS');
-  const frame = kind === 'chamber' ? find('PORTAL_1') : furnishing;
+  const frame = kind === 'chamber' ? find(Object.keys(frames)[0]) : furnishing;
   assert.ok(furnishing); assert.ok(frame);
   const object = house.furnitureObjects.find(candidate => {
     const at = candidate.getLocation();
     return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, candidate.getId(), candidate.getType()) === furnishing;
   });
   assert.ok(object, 'the seeded furniture was drawn in the real owned house');
-  return { p, conn, house, room, furnishing, frame, object };
+  return { p, conn, house, room, furnishing, frame, object, scripts };
 }
 
 function objectAction(f, action) {
@@ -162,20 +165,34 @@ function assertContext(f) {
   assert.equal(f.p.getSkillManager().getMaxLevel(core.Skill.CONSTRUCTION), 99);
 }
 
-async function chamberReady(f, destination) {
+// Direct-portal as rsprox 230/2852 (world 367) records it: the rune notice, "Redirect which portal?", then the
+// destination menu (187), where a pick directs the portal at once (ticks 397-410).
+const MENU_LABELS = { 'ape atoll teleport': 'Marim', 'varrock teleport': 'Varrock', 'kourend castle teleport': 'Kourend Castle',
+  'senntisten teleport': 'Senntisten', 'moonclan teleport': 'Lunar Isle', 'salve graveyard teleport': 'Salve Graveyard',
+  'barrows teleport': 'Barrows', 'ardougne teleport': 'Ardougne', 'watchtower teleport': 'Yanille',
+  'arceuus library teleport': 'Arceuus Library', 'paddewwa teleport': 'Paddewwa', 'trollheim teleport': 'Trollheim',
+  'lumbridge teleport': 'Lumbridge' };
+async function chamberMenu(f) {
   objectAction(f, 'direct-portal');
-  await prompt(f, /which portal/i, /^portal 1:/i);
-  for (let i = 0; i < 30; i++) {
-    const pending = core.MultiChatboxPrompt.getPending(f.p);
-    assert.ok(pending); assert.match(pending.title, /configure destinations/i);
-    if (pending.options.some(s => s.toLowerCase() === destination)) {
-      await prompt(f, /configure destinations/i, new RegExp(`^${destination}$`, 'i'));
-      assertContext(f);
-      return;
-    }
-    await prompt(f, /configure destinations/i, /^more destinations$/i);
-  }
-  assert.fail(`destination ${destination} missing from real prompt pages`);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, 'the rune notice is a message box');
+  await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  f.conn.processTurnPackets();
+  await prompt(f, /^redirect which portal\?$/i, /^1: /);
+  assert.equal(f.p.getInterfaceId(), core.CacheDefinitions.getInterfaceId('menu'), 'the destination menu (187)');
+}
+async function pickDestination(f, destination) {
+  const call = f.scripts.findLast(args => args[0] === 217 && args.includes('Select a destination'));
+  assert.ok(call, 'the destination menu was sent');
+  const slot = call[call.indexOf('Select a destination') + 1].split('|').indexOf(MENU_LABELS[destination]);
+  assert.notEqual(slot, -1, `${destination} is a row of the menu`);
+  const menu = core.CacheDefinitions.getComponentId('menu:lj_layer1');
+  await f.conn.dispatch([{ type: 'widget_action', widgetId: menu, groupId: menu >>> 16, childId: menu & 0xffff, slot, buttonNum: 1, itemId: -1 }]);
+  f.conn.processTurnPackets();
+  assertContext(f);
+}
+async function chamberReady(f, destination) {
+  await chamberMenu(f);
+  await pickDestination(f, destination);
 }
 
 function nexusOpen(f) {
@@ -240,7 +257,7 @@ test('chamber: 99 noted bananas cannot pay the 100-banana cost', async t => {
   const cost = setupCost(f, 'chamber', 'ape atoll teleport');
   f.p.getInventory().delete(1964, 1);
   assert.equal(f.p.getInventory().getAmount(1964), 99);
-  await chamberReady(f, 'ape atoll teleport'); await prompt(f, /consume these runes/i, /^yes$/i);
+  await chamberReady(f, 'ape atoll teleport');
   assert.deepEqual(f.frame.destinations, existing);
   for (const [id, amount] of cost) assert.equal(f.p.getInventory().getAmount(id), amount - (id === 1964 ? 1 : 0));
 });
@@ -255,7 +272,7 @@ for (const [label, unnoted, noted, allowed] of [['22 unnoted and 80 noted banana
     f.p.getInventory().add(new core.Item(1963, unnoted), false);
     assert.equal(f.p.getInventory().getAmount(1963), unnoted);
     assert.equal(f.p.getInventory().getAmount(1964), noted);
-    await chamberReady(f, 'ape atoll teleport'); await prompt(f, /consume these runes/i, /^yes$/i);
+    await chamberReady(f, 'ape atoll teleport');
     if (allowed) {
       assert.deepEqual(f.frame.destinations, ['ape atoll teleport']);
       // The notes go first: all 80 noted and 20 of the unnoted, leaving 2.
@@ -295,7 +312,7 @@ for (const kind of ['chamber', 'nexus']) {
         assert.equal(f.p.getSpellbook(), core.MagicSpellbook.ARCEUUS);
       }
       const cost = setupCost(f, kind, name);
-      if (kind === 'chamber') { await chamberReady(f, name); await prompt(f, /consume these runes/i, /^yes$/i); }
+      if (kind === 'chamber') await chamberReady(f, name);
       else { await nexusReady(f, 8); await nexusConfirm(f); }
       for (const [id, amount] of cost) assert.equal(f.p.getInventory().getAmount(id), allowed ? 0 : amount);
       if (kind === 'chamber') assert.deepEqual(f.frame.destinations, allowed ? [name] : existing);
@@ -312,18 +329,18 @@ for (const kind of ['chamber', 'nexus']) {
     const f = actor(t, kind, { rescued: true }), name = 'ape atoll teleport';
     const existing = seedExisting(f, kind);
     const cost = setupCost(f, kind, name);
-    if (kind === 'chamber') await chamberReady(f, name); else await nexusReady(f, 8);
+    if (kind === 'chamber') await chamberMenu(f); else await nexusReady(f, 8);
     f.p.setAttribute('recipe-for-disaster:rescues', 0);
     const check = { player: f.p, rescue: 'king-awowogei', complete: false };
     PM.emitCustomEvent('recipe-for-disaster:rescue-status', check); assert.equal(check.complete, false);
-    if (kind === 'chamber') await prompt(f, /consume these runes/i, /^yes$/i); else await nexusConfirm(f);
+    if (kind === 'chamber') await pickDestination(f, name); else await nexusConfirm(f);
     for (const [id, amount] of cost) assert.equal(f.p.getInventory().getAmount(id), amount);
     if (kind === 'chamber') assert.deepEqual(f.frame.destinations, existing);
     else assert.deepEqual(f.p.getAttribute('construction:nexus'), existing);
   });
   test(`${kind}: unrelated Varrock remains configurable without the rescue`, async t => {
     const f = actor(t, kind), name = 'varrock teleport', cost = setupCost(f, kind, name);
-    if (kind === 'chamber') { await chamberReady(f, name); await prompt(f, /consume these runes/i, /^yes$/i); }
+    if (kind === 'chamber') await chamberReady(f, name);
     else {
       const target = [...Nexus.destinations().values()].find(d => d.spellName === name);
       assert.ok(target); await nexusReady(f, target.id); await nexusConfirm(f);
@@ -740,7 +757,7 @@ test('nexus: Boat dropped without runes is refused as captured', async t => {
   assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1_temp')), 0);
 });
 
-test('nexus: Boat can be added after Pandemonium, and a pick does not invent a landing', async t => {
+test('nexus: Boat can be added after Pandemonium, and a pick without a boat to go to stays in the house', async t => {
   const f = actor(t, 'nexus');
   const pandemonium = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'pandemonium');
   assert.ok(pandemonium);
@@ -755,9 +772,9 @@ test('nexus: Boat can be added after Pandemonium, and a pick does not invent a l
   const rows = core.CacheDefinitions.getComponentId('telenexus_teleport:rows1');
   await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: rows, childIndex: 0 }]);
   f.conn.processTurnPackets();
-  // No recording shows using Boat or Last Boat from the nexus; the pick must not invent a landing.
+  // The spell's refusal. With a boat to go to: portal-nexus-scry.test.cjs.
   assert.ok(House.houseFor(f.p), 'Boat pick stays in the house');
-  assert.ok(messages.includes("That destination isn't available yet."), messages.join(' | '));
+  assert.deepEqual(messages, ['Your boat needs to have a greater teleport focus on it for you to do that.']);
 });
 
 test('nexus: Boat is refused on Done until Pandemonium is complete', async t => {
@@ -821,7 +838,7 @@ for (const [name, key, line] of [
       const target = kind === 'nexus' ? [...Nexus.destinations().values()].find(d => d.spellName === name) : null;
       if (kind === 'nexus') assert.ok(target);
       const direct = async () => {
-        if (kind === 'chamber') { await chamberReady(f, name); await prompt(f, /consume these runes/i, /^yes$/i); }
+        if (kind === 'chamber') await chamberReady(f, name);
         else { await nexusReady(f, target.id); await nexusConfirm(f); }
       };
       q.setStage(f.p, 0); assert.equal(q.isComplete(f.p), false);
@@ -865,7 +882,7 @@ test('chamber: Ardougne needs Edmond\'s scroll read, not just Plague City starte
   PM.emitCustomEvent('quest:get-stage', stage);
   assert.ok(Number(stage.stage) < 30, 'a complete Plague City is stage 29; the scroll is 30');
   const existing = seedExisting(f, 'chamber'), cost = setupCost(f, 'chamber', name);
-  await chamberReady(f, name); await prompt(f, /consume these runes/i, /^yes$/i);
+  await chamberReady(f, name);
   assert.ok(messages.some(m => /Edmond's magic scroll to direct this teleport/.test(m)), messages.join(' | '));
   for (const [id, amount] of cost) assert.equal(f.p.getInventory().getAmount(id), amount);
   assert.deepEqual(f.frame.destinations, existing);
@@ -883,7 +900,7 @@ for (const kind of ['chamber', 'nexus']) {
     const target = kind === 'nexus' ? [...Nexus.destinations().values()].find(d => d.spellName === name) : null;
     if (kind === 'nexus') assert.ok(target);
     const direct = async () => {
-      if (kind === 'chamber') { await chamberReady(f, name); await prompt(f, /consume these runes/i, /^yes$/i); }
+      if (kind === 'chamber') await chamberReady(f, name);
       else { await nexusReady(f, target.id); await nexusConfirm(f); }
     };
     q.setStage(f.p, q.completionValue); assert.equal(q.isComplete(f.p), true, 'the quest itself is done');
@@ -983,4 +1000,168 @@ test('nexus: closing the configuration sends no restore (it never stopped input)
   f.conn.processTurnPackets();
   assert.equal(f.p.getInterfaceId(), -1);
   assert.equal(log.includes(`script ${RESTORE_INPUT}`), false);
+});
+
+/** What the owner is shown and hears: box chat lines, box texts as sent (with their <br>), sounds and animations. */
+function record(t, f) {
+  const sender = f.p.getPacketSender(), seen = { boxes: [], statements: [], sounds: [], anims: [], portalAnims: [] };
+  const typed = sender.sendTypedMessage.bind(sender), sound = sender.sendSound.bind(sender);
+  const objectAnim = sender.sendObjectAnimation.bind(sender), perform = f.p.performAnimation.bind(f.p), statement = core.StatementDialogue.send;
+  t.mock.method(sender, 'sendTypedMessage', (type, text, ...rest) => { if (type === core.ChatType.MESBOX) seen.boxes.push(text); return typed(type, text, ...rest); });
+  t.mock.method(core.StatementDialogue, 'send', (player, text, ...rest) => { seen.statements.push(text); return statement(player, text, ...rest); });
+  t.mock.method(sender, 'sendSound', (...args) => { seen.sounds.push(args[0]); return sound(...args); });
+  t.mock.method(sender, 'sendObjectAnimation', (object, animation) => { seen.portalAnims.push(animation.getId()); return objectAnim(object, animation); });
+  t.mock.method(f.p, 'performAnimation', animation => { seen.anims.push(animation.getId()); return perform(animation); });
+  return seen;
+}
+
+/** The loc the house draws for portal frame `furniture`. */
+function drawnId(f, furniture = f.frame) {
+  return f.house.furnitureObjects.find(object => {
+    const at = object.getLocation();
+    return f.house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType()) === furniture;
+  })?.getId();
+}
+
+/** Direct-portal up to "Redirect which portal?", which is left open. */
+async function redirectPrompt(f) {
+  objectAction(f, 'direct-portal');
+  await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  f.conn.processTurnPackets();
+  return core.MultiChatboxPrompt.getPending(f.p);
+}
+
+// rsprox 236/3952 tick 225: the menu with the destinations added on 25 February 2026 after Civitas illa Fortis.
+// Ours: Troll Stronghold, Weiss and Boat are left out, as no teleport here sends a portal there.
+const RECORDED_PORTAL_MENU = "Varrock|Lumbridge|Falador|Camelot|Ardougne|Yanille|Kharyrll|Lunar Isle|Senntisten|Annakarl|Waterbirth Island|Fishing Guild|Marim|Kourend Castle|Troll Stronghold|Catherby|Ghorrock|Carrallanger|Weiss|Arceuus Library|Draynor Manor|Battlefront|Mind Altar|Salve Graveyard|Fenkenstrain's Castle|West Ardougne|Harmony Island|Cemetery|Barrows|Ape Atoll Dungeon|Civitas illa Fortis|Trollheim|Paddewwa|Lassar|Dareeyak|Ourania|Barbarian Outpost|Port Khazard|Ice Plateau|Respawn|Boat|Cancel";
+const OURS_LEFT_OUT = ['Troll Stronghold', 'Weiss', 'Boat'];
+
+// rsprox 230/2852 (world 367): the rune notice (tick 397), "Redirect which portal?" (399), the destination menu (401),
+// the current destination refused in a box (52), and a directed portal redirected straight from the pick: the runes,
+// XP, human_use_scrying_pool, its shrink and synth 967, then the portal, the animation again and synth 968 two ticks
+// later (410-412).
+test('chamber: Direct-portal follows the recording, from the rune notice to the redirected portal', async t => {
+  const f = actor(t, 'chamber');
+  f.frame.destinations = ['arceuus library teleport'];
+  const cost = setupCost(f, 'chamber', 'varrock teleport');
+  const seen = record(t, f);
+  objectAction(f, 'direct-portal');
+  assert.deepEqual(seen.boxes, ['To direct a portal you need enough runes for <col=800000>100<col=000000> castings of that <col=000000>teleport spell. (Combination runes, pouches and staffs cannot be used.)']);
+  await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p), { title: 'Redirect which portal?',
+    options: ['1: Arceuus Library', '2: <str>No portal frame</str>', '3: <str>No portal frame</str>', 'Cancel'] });
+  await prompt(f, /^redirect which portal\?$/i, /^1: /);
+  const menu = f.scripts.findLast(args => args[0] === 217);
+  assert.ok(menu.includes('Select a destination'));
+  assert.equal(menu[menu.indexOf('Select a destination') + 1], RECORDED_PORTAL_MENU.split('|').filter(label => !OURS_LEFT_OUT.includes(label)).join('|'));
+  await pickDestination(f, 'arceuus library teleport');
+  assert.equal(seen.boxes.at(-1), 'That portal already leads there.');
+  assert.deepEqual(f.frame.destinations, ['arceuus library teleport']);
+  for (const [id, amount] of cost) assert.equal(f.p.getInventory().getAmount(id), amount);
+  const xp = () => f.p.getSkillManager().getExperience(core.Skill.MAGIC), before = xp();
+  await chamberMenu(f);
+  await pickDestination(f, 'varrock teleport');
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, 'no rune list or question');
+  assert.deepEqual(f.frame.destinations, ['varrock teleport']);
+  for (const [id] of cost) assert.equal(f.p.getInventory().getAmount(id), 0);
+  assert.equal(xp() - before, 175);
+  assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645], [3642], [967]]);
+  for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
+  assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645, 3645], [3642], [967, 968]]);
+  // Ours: Varrock's teak portal here is ObjectIdentifiers.VARROCK_PORTAL, the Varrock-first look
+  // (poh_portal_teak_varrock_varrock1st, 33092), where 2852 tick 412 drew poh_portal_teak_varrock (13615).
+  const varrock = Portals.houseDestinations().find(d => d.name === 'varrock teleport');
+  assert.equal(drawnId(f), varrock.portalIds[0], 'the redirected portal stands');
+});
+
+// rsprox 230/2852 ticks 4138 (Lumbridge) and 4390, 230/2853 tick 8574: into an empty frame the new portal,
+// human_use_scrying_pool and synth 968 all come on the pick, with no shrink and no 967.
+test('chamber: an empty frame takes its portal on the pick, with synth 968 and no shrink', async t => {
+  const f = actor(t, 'chamber');
+  setupCost(f, 'chamber', 'lumbridge teleport');
+  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_empty'));
+  const seen = record(t, f);
+  await chamberReady(f, 'lumbridge teleport');
+  assert.deepEqual(f.frame.destinations, ['lumbridge teleport']);
+  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_lumbridge'), 'the portal stands on the pick');
+  assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645], [], [968]]);
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645], [], [968]], 'nothing more follows');
+});
+
+// The redraw after a directed portal's pick is the house's, so a walk click in the next two ticks (which cancels the
+// player's own tasks) still leaves the new portal standing.
+test('chamber: a walk click after redirecting a portal does not stop it being redrawn', async t => {
+  const f = actor(t, 'chamber');
+  f.frame.destinations = ['arceuus library teleport'];
+  setupCost(f, 'chamber', 'lumbridge teleport');
+  const seen = record(t, f);
+  await chamberReady(f, 'lumbridge teleport');
+  assert.deepEqual(seen.sounds, [967]);
+  const queue = f.p.getMovementQueue(), reset = queue.walkToReset.bind(queue);
+  let resets = 0;
+  t.mock.method(queue, 'walkToReset', () => { resets++; return reset(); });
+  const at = f.p.getLocation();
+  await f.conn.dispatch([{ type: 'move', worldX: at.getX() - 1, worldY: at.getY(), modifierFlags: 0, run: false }]);
+  f.conn.processTurnPackets();
+  assert.ok(resets > 0, 'the walk click cancelled the player\'s tasks');
+  for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
+  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_lumbridge'), 'the new portal stands');
+  assert.deepEqual([seen.anims, seen.sounds], [[3645, 3645], [967, 968]]);
+});
+
+// Wiki (Portal chamber, cost table): Trollheim is its own destination (law and fire runes, Eadgar's Ruse); Troll
+// Stronghold is paid with stony basalt. The rev 236 portals for Trollheim are named poh_portal_<tier>_trollheim.
+test('chamber: Trollheim is its own row, and its portal is the teak Trollheim portal', async t => {
+  const f = actor(t, 'chamber'), q = questOf('eadgars_ruse');
+  assert.ok(q);
+  q.setStage(f.p, q.completionValue);
+  const cost = setupCost(f, 'chamber', 'trollheim teleport');
+  await chamberMenu(f);
+  const menu = f.scripts.findLast(args => args[0] === 217), rows = menu[menu.indexOf('Select a destination') + 1].split('|');
+  assert.equal(rows.includes('Troll Stronghold'), false, 'no Troll Stronghold row directs a Trollheim portal');
+  await pickDestination(f, 'trollheim teleport');
+  assert.deepEqual(f.frame.destinations, ['trollheim teleport']);
+  for (const [id] of cost) assert.equal(f.p.getInventory().getAmount(id), 0);
+  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_trollheim'));
+  const pending = await redirectPrompt(f);
+  assert.equal(pending.options[0], '1: Trollheim');
+});
+
+// rsprox 230/2852 ticks 2387 and 4116, 230/2853 tick 5671: the rune refusal is a message box, broken into lines.
+test('chamber: too few runes for a portal is the recorded message box', async t => {
+  const f = actor(t, 'chamber');
+  const seen = record(t, f);
+  await chamberReady(f, 'varrock teleport');
+  assert.equal(seen.statements.at(-1), 'You do not have enough runes. To create a portal you need enough<br>runes for <col=800000>100<col=000000> castings of that teleport spell.<br>(Combination runes, pouches and staffs cannot be used.)');
+  assert.equal(seen.boxes.at(-1), 'You do not have enough runes. To create a portal you need enough runes for <col=800000>100<col=000000> castings of that teleport spell. (Combination runes, pouches and staffs cannot be used.)');
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, 'a message box');
+  assert.equal(f.frame.destinations, undefined);
+  assert.deepEqual([seen.anims, seen.sounds], [[], []]);
+});
+
+// rsprox 230/2853 ticks 7091 and 7426, 236/3952 ticks 143 and 147: "Redirect which portal?" lists the three hotspots
+// by number, a hotspot without a frame struck, and picking that row answers in a message box.
+test('chamber: "Redirect which portal?" numbers the three hotspots and strikes one without a frame', async t => {
+  const f = actor(t, 'chamber', { frames: { PORTAL_3: 'TEAK_PORTAL_FRAME', PORTAL_1: 'TEAK_PORTAL_FRAME' } });
+  const third = Object.values(f.room.furnitureByLocation).find(value => value.hotspotKey === 'PORTAL_3');
+  const first = Object.values(f.room.furnitureByLocation).find(value => value.hotspotKey === 'PORTAL_1');
+  assert.ok(third && first);
+  third.destinations = ['camelot teleport'];
+  const seen = record(t, f);
+  const pending = await redirectPrompt(f);
+  assert.deepEqual(pending, { title: 'Redirect which portal?', options: ['1: Nowhere', '2: <str>No portal frame</str>', '3: Camelot', 'Cancel'] });
+  await prompt(f, /^redirect which portal\?$/i, /^2: /);
+  assert.equal(seen.boxes.at(-1), 'You should build a portal frame first.');
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, 'a message box');
+  assert.notEqual(f.p.getInterfaceId(), core.CacheDefinitions.getInterfaceId('menu'), 'no destination menu');
+  await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  f.conn.processTurnPackets();
+  setupCost(f, 'chamber', 'varrock teleport');
+  await redirectPrompt(f);
+  await prompt(f, /^redirect which portal\?$/i, /^3: /);
+  await pickDestination(f, 'varrock teleport');
+  assert.ok(third.destinations.length === 1 && third.destinations[0] === 'varrock teleport', 'row 3 directs the PORTAL_3 frame');
+  assert.equal(first.destinations, undefined, 'the PORTAL_1 frame is untouched');
 });

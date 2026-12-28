@@ -111,7 +111,7 @@ Name branches `type/short-description`: `fix/`, `feat/`, `docs/`, `test/` or `re
 
 - Behaviour comes from live recordings, then the OSRS Wiki, never another private server ([sources](server/docs/agents/sources.md)).
 - Never hand-edit [generated data](AGENTS.md#generated-data), including to resolve a conflict.
-- Content changes update the progress record in the same PR ([guide](docs/progress/README.md#updating-content)). A [note file](docs/progress/README.md#note-files) avoids conflicts with other PRs.
+- Content changes update the progress record in the same PR ([guide](docs/progress/README.md#updating-content)). A [note file](docs/progress/README.md#note-files) avoids conflicts with other PRs. List the recordings you followed in its [`parity` field](docs/progress/README.md#evidence-in-a-note), not only in its text.
 - Correct existing docs that your change makes untrue. Extend the page that covers the topic before adding another.
 
 **Commit deliberately.** Use one commit per logical step, with a message that says what changed. Stage paths by name and read the staged diff:

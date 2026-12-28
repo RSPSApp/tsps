@@ -1038,9 +1038,12 @@ A room whose stairs lead to another floor first shows a red warning box, then th
 (16 recordings, rev 229-230): "Warning: If you remove this room you may be unable to access the
 basement from the ground floor." for a basement room with stairs up (dungeon stairs, the
 oubliette's ladder), "... the basement level." for a ground floor room with stairs down, and
-"... the upper floor from the ground." for an upper floor hall. Not covered: recording 2575
-shows the basement-level warning on a study, which holds no stairs; Remove on stair furniture,
-which on live goes on to removing the room at the other end (recordings 251, 2551, 2864).
+"... the upper floor from the ground." for an upper floor hall. The stairs in the room are the
+whole condition: in 96 removals over 40 recordings every room with such stairs warned and no
+other room did, also with no way left to the other floor's room (2853 t9205) or with other
+stairs still leading there (2609 t848, 2621 t3499). An oubliette warns with its ladder (2864
+t535) and not without (2859 t87). In recording 2575 the warning at t49 is for the hall clicked at
+t46, which stays; the study removed at t57 had its own click at t53 and no warning.
 
 Remove-room on stair furniture (staircases, the oubliette's ladder, the throne room's trapdoors)
 removes the room at its other end (rsprox captures: recordings 2551, 2608, 2611, 2613, 2617, 2620,

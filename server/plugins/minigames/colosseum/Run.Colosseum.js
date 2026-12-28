@@ -866,7 +866,7 @@ class ColosseumRun {
       // Capture: the way out does not replay the arena's track while the fade runs. With the
       // instance left, the music area re-resolves to the building's own track (782); marking it
       // as playing keeps the engine quiet until the teleport.
-      player.getSession?.()?.setCurrentMusicTrack?.(Shared.MUSIC.COLOSSEUM);
+      if (!Shared.ownSong(player)) player.getSession?.()?.setCurrentMusicTrack?.(Shared.MUSIC.COLOSSEUM);
       Shared.fadeMove(player, () => {
         player.moveTo(Shared.loc(Shared.LOBBY_RESPAWN));
         Shared.api().emitCustomEvent("boss-hud:reset", { player });

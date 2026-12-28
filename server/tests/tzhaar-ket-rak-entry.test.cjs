@@ -13,7 +13,7 @@ const LANDING = [2271, 5344];
 const OUTSIDE = [2544, 5111];
 const MENU = 187;
 const [AREA, SHUFFLE, SINGLE] = [0, 1, 2];
-const [SILENCE, INFERNO, MOR_UL_REK] = [147, 500, 502];
+const [SILENCE, INFERNO, MOR_UL_REK, OWN_SONG] = [147, 500, 502, 76];
 let Challenge, busy, minimap, inInferno;
 
 before(async () => {
@@ -242,8 +242,8 @@ test('the scoreboard clicked with the menu open: the menu ends busy, the board s
   assert.deepEqual(sent(f, busy).map(([, value]) => value), [1, 0, 1]);
 });
 
-test('in Shuffle mode, the recorded one: silence at the pick, the Inferno track at 17, the city track outside', async (t) => {
-  const f = await enter(t, { mode: SHUFFLE });
+test('in Area mode, the recorded one: silence at the pick, the Inferno track at 17, the city track outside (rsprox 237/01151 t164-181)', async (t) => {
+  const f = await enter(t, { mode: AREA });
   f.songs = f.songs.filter(([tick]) => tick >= f.pick);
   to(f, 13);
   await click(f, 2);
@@ -253,9 +253,12 @@ test('in Shuffle mode, the recorded one: silence at the pick, the Inferno track 
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
 });
 
-for (const [name, mode] of [['Shuffle', SHUFFLE], ['Area', AREA]]) {
-  test(`${name} mode, the last Jad down: silence and the victory jingle, the city track outside (rsprox 227/00228 t79-82, 237/01151 t451-454)`, async (t) => {
+for (const [name, mode, own] of [['Area', AREA, false], ['Shuffle', SHUFFLE, true], ['Single', SINGLE, true]]) {
+  const what = own ? "the victory jingle, and the player's own song goes on" : 'silence and the victory jingle, the city track outside (rsprox 227/00228 t79-82, 237/01151 t451-454)';
+  test(`${name} mode, the last Jad down: ${what}`, async (t) => {
     const f = await enter(t, { mode, precise: true });
+    const session = f.player.getSession();
+    if (own) session.setCurrentMusicTrack(OWN_SONG);
     to(f, 30);
     f.songs = [];
     const jingles = [];
@@ -268,18 +271,20 @@ for (const [name, mode] of [['Shuffle', SHUFFLE], ['Area', AREA]]) {
     for (let i = 0; i < 5 && challenge.endAt === -1; i++) h.tick(f);
     const won = f.tick;
     assert.deepEqual(jingles, [[won, 76]]);
-    assert.deepEqual(f.songs, [[won, SILENCE, 0, 0, 0, 0]]);
+    // The player's own song goes out again under the jingle, for the client to go back to.
+    assert.deepEqual(f.songs, [[won, own ? OWN_SONG : SILENCE, 0, 0, 0, 0]]);
     const lasted = `1:0${((won - f.pick - 18) * 0.6).toFixed(2)}`;
     assert.ok(f.messages.some((m) => m.text === `Challenge duration: <col=ff0000>${lasted}</col> (new personal best)`), 'two decimals');
     while (Challenge.challengeOf(f.player)) h.tick(f);
     h.ticks(f, 3);
-    assert.deepEqual(f.songs.slice(1).map(([tick, ...song]) => song), [[MOR_UL_REK, 0, 0, 0, 0]]);
-    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
+    assert.deepEqual(f.songs.slice(1).map(([tick, ...song]) => song), own ? [] : [[MOR_UL_REK, 0, 0, 0, 0]]);
+    assert.equal(session.getCurrentMusicTrack(), own ? OWN_SONG : MOR_UL_REK);
+    assert.notEqual(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true);
   });
 }
 
-test('in Shuffle mode, out during the silence: the city track, and the area music no longer held', async (t) => {
-  const f = await enter(t, { mode: SHUFFLE });
+test('in Area mode, out during the silence: the city track, and the area music no longer held', async (t) => {
+  const f = await enter(t, { mode: AREA });
   to(f, 9);
   h.PM.emitCustomEvent('escape-crystal:escape', { player: f.player, handled: false });
   h.ticks(f, 20);
@@ -287,20 +292,26 @@ test('in Shuffle mode, out during the silence: the city track, and the area musi
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
 });
 
-test('in Shuffle mode, switched to Area during the silence: the area music comes at 17 by itself', async (t) => {
-  const f = await enter(t, { mode: SHUFFLE });
+test('in Area mode, switched to Single during the silence: the city track they last heard at once, on after leaving, and the area music no longer held', async (t) => {
+  const f = await enter(t, { mode: AREA });
   to(f, 9);
-  f.player.setAudioSetting(h.core.Music.MODE_VARP, AREA);
+  f.player.setAudioSetting(h.core.Music.MODE_VARP, SINGLE);
   to(f, 20);
-  assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), [[0, SILENCE], [17, INFERNO]]);
+  const heard = () => songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]);
+  assert.deepEqual(heard(), [[0, SILENCE], [10, MOR_UL_REK]]);
+  assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
   Challenge.end(f.player);
+  h.ticks(f, 10);
+  assert.deepEqual(h.at(f), OUTSIDE);
+  assert.equal(heard().length, 2, 'nothing sent outside');
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), MOR_UL_REK);
 });
 
-for (const [name, mode, expected] of [['Area', AREA, [[3, INFERNO]]], ['Single', SINGLE, []]]) {
-  test(`in ${name} mode the music is left as it was`, async (t) => {
+for (const [name, mode] of [['Shuffle', SHUFFLE], ['Single', SINGLE]]) {
+  test(`in ${name} mode the player's own song goes on through the entry`, async (t) => {
     const f = await enter(t, { mode });
     to(f, 20);
-    assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), expected);
+    assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), []);
     Challenge.end(f.player);
   });
 }

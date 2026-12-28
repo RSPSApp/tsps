@@ -1,0 +1,11 @@
+{
+  "id": "sarachnis",
+  "name": "Sarachnis",
+  "npc": "Sarachnis",
+  "safeHitpoints": 45,
+  "alwaysLoot": [
+    "Sarachnis cudgel",
+    "Giant egg sac(full)",
+    "Jar of eyes"
+  ]
+}

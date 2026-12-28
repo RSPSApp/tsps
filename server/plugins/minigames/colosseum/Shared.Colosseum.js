@@ -7,6 +7,8 @@
  * docs/fortis-colosseum.md records the live capture these ids and tiles come from.
  */
 
+const { playsOwnSong } = require("../../quests/QuestScenes");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -294,12 +296,16 @@ function forceAngle(player, pitch, yaw) {
   player.getPacketSender().sendClientScript(SCRIPT_FORCE_ANGLE, pitch, yaw);
 }
 
+/** The run's songs are the Area mode's (every recorded run's): on Single or Shuffle the player's own song goes on. */
+const ownSong = (player) => playsOwnSong(api(), player);
+
 /**
  * Plays a track with its fades. `sendSong` only notes the song - it does not update what a
  * jingle resumes (`lastMusicTrack`), so a popup's jingle after the victory silence would
  * resurrect this track (R1 plays nothing there); the two are kept in step here.
  */
 function playSong(player, trackId, fades) {
+  if (ownSong(player)) return;
   player.getPacketSender().sendSong(trackId, fades);
   player.getSession?.().setCurrentMusicTrack?.(trackId);
 }
@@ -319,6 +325,10 @@ function playJingle(player, jingleId, length) {
 
 /** The victory jingle as captured: silence, the jingle, then silence fading out. */
 function playVictoryJingle(player) {
+  if (ownSong(player)) {
+    player.getPacketSender().sendJingle(MUSIC.VICTORY_JINGLE, MUSIC.VICTORY_JINGLE_LENGTH);
+    return;
+  }
   playSong(player, MUSIC.SILENCE, MUSIC_NO_FADES);
   playJingle(player, MUSIC.VICTORY_JINGLE, MUSIC.VICTORY_JINGLE_LENGTH);
   playSong(player, MUSIC.SILENCE, MUSIC_KILL_TAIL_FADES);
@@ -369,5 +379,5 @@ module.exports = {
   FINAL_WAVE, WAVES_BEFORE_SOL, ATTR, SOUND, MUSIC, MUSIC_WAVE_FADES, MUSIC_NO_FADES,
   MUSIC_KILL_TAIL_FADES, MUSIC_REFRESH_SILENCE_FADES, MUSIC_REFRESH_TICKS, HEAL_SPLAT, SCRIPT_FORCE_ANGLE, MINIMAP_STATE_VARBIT,
   loc, inArena, gloryOf, syncGlory, rankOf, later, afterInput, flushAfterInput, repeat, statement, options, minimusSays, fade, fadeMove,
-  npcSay, sound, areaSound, forceAngle, playSong, playJingle, playVictoryJingle,
+  npcSay, sound, areaSound, forceAngle, ownSong, playSong, playJingle, playVictoryJingle,
 };

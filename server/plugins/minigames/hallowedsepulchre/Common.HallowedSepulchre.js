@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { playsOwnSong } = require("../../quests/QuestScenes");
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const OVERLAY_HUD_UID = (161 << 16) | 8;
@@ -130,8 +131,9 @@ function closeHud(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
 }
 
+/** The Sepulchre's songs and its silence are the Area mode's, as recorded: on Single or Shuffle the player's own song goes on. */
 function song(player, name) {
-  player.getPacketSender().sendSong(data.songs[name]);
+  if (!playsOwnSong(api, player)) player.getPacketSender().sendSong(data.songs[name]);
 }
 
 function jingle(player, name) {

@@ -1,6 +1,6 @@
 // The bar a boss bot has to clear: the same fight on ten seeds, each won only when the script gets its kill and
 // comes out without having died. The kit is the one the default plan gives a new bot. Run after `yarn build`.
-const { scenario } = require("./scenario.cjs");
+const { scenario, boot } = require("./scenario.cjs");
 const { applySetup } = require("../../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../../plugins/player-sdk/plan/Plan.PlayerSdk");
 
@@ -49,15 +49,23 @@ async function bossScenario(t, { at, seed, params, boss, respawns = true }) {
   return { ...s, spawned };
 }
 
+function npcsOf({ World }) {
+  const all = [];
+  World.getNpcs().forEach((npc) => { if (npc) all.push(npc); });
+  return all;
+}
+
 /** `{ won, lines }`: how many of the fights were won, and a line on each. */
 async function seededFights(t, { params, maxTicks = 1500, seeds = SEEDS, ...setup }) {
   const lines = [];
   let won = 0;
   const asked = { skill: "expert", kills: 1, ...params };
   for (let seed = 1; seed <= seeds; seed++) {
+    const before = new Set(npcsOf(await boot()));
     const s = await bossScenario(t, { ...setup, seed, params: asked, respawns: false });
     const run = await s.runScript("boss_fighter", asked, { maxTicks });
-    for (const npc of s.spawned) s.core.World.getNpcs().remove(npc);
+    // Everything the fight brought into the world goes, a boss's minions too: one left over would be in the next fight.
+    for (const npc of npcsOf(s.core)) if (!before.has(npc)) s.core.World.getNpcs().remove(npc);
     const killed = run.logs.some((line) => /Kill 1:/.test(line));
     const died = run.logs.some((line) => /^Died|Died \(/.test(line));
     const win = run.status === "finished" && killed && !died;

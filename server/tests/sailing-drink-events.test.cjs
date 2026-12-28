@@ -385,6 +385,13 @@ test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
  f.p.getDialogueManager().advance();assert.equal(out.getChatboxGroupId(),-1);
 });
 
+for(const mode of ['SHUFFLE_MODE','SINGLE_MODE'])test(`Alone at Sea leaves the player's own song playing in ${mode}`,t=>{
+ const f=captain(t),songs=[];f.p.setAudioSetting(c.Music.MODE_VARP,c.Music[mode]);
+ t.mock.method(f.p.getPacketSender(),'sendSong',id=>{songs.push(id);return f.p.getPacketSender();});
+ apply(f,'alone_at_sea');ticks(148);
+ assert.deepEqual(songs,[]);assert.equal(scenes.states.has(f.p),false);
+});
+
 for(const [key,quest,destination,wake]of [['elven_wine','regicide',[2216,3158],'And wake up somewhere strange.'],['portal_perry','enter_the_abyss',[3039,4829],'And wake up somewhere strange.'],['slug_balm',null,[2697,3283],'You wake up somewhere strange with your strength and mind sapped.']])test(`recorded ${key} relocation lands at +3 and wakes at +6`,t=>{
  const f=captain(t);if(quest)completed(f.p,quest);const before=f.p.getLocation().clone();apply(f,key);ticks(2);assert.ok(f.p.getLocation().equals(before));ticks(1);
  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],destination);assert.equal(f.messages.includes(wake),false);

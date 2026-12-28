@@ -236,6 +236,15 @@ for the drunk dragon gives 105, so ours fits its Strength boost as 2 + 6%; other
 captured. They register through `registerDrink`, so a cocktail is no potion sip (neither capture changes
 `tracking_potions_sipped`). The Gnome Restaurant delivery versions (the ones with an Empty option) still do nothing.
 
+The poison chalice (Stankers', by the Coal Trucks) is there too, with one of its Wiki page's seven results
+by the page's odds: 9 in 32 heals 15% and gives Thieving +1; 8 lowers Attack, Strength and Defence by 1 and
+gives Crafting +1; 7 does nothing; 4 heals 5%; 2 takes 5%; 1 takes up to 49 Hitpoints and 1 to 3 of those
+three skills; 1 heals 30% and gives them +4. It leaves a cocktail glass. Damage that would kill is not
+taken. No recording drinks one, so three things are ours: the lines are spam, as the kebab's same "very
+dodgy" line is (rsprox.net 1104 tick 20583), with no "You drink" line before them; each skill rolls its
+own 1 to 3; and the worst result takes the most of 49, 39, 29, 19 and 9 that leaves 3 Hitpoints, which
+fits the hits a player reports on the page's talk page.
+
 Not covered, because the Wiki gives only formulas for their stat changes or no figures: chocolatey milk, the other teas and the tea flask, and
 the other spirits and quest drinks, which still do nothing.
 

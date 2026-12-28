@@ -1,0 +1,5 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-26, branch fix/chambers-reload-entry-rsprox-parity: a Reload takes the leader straight from one raid into the next: the screen goes black with the answer and they are on the new start tile 2 ticks later, never outside and without the entry sound (rsprox.net 2528, rev 229, a normal world, t471-686, 16 reloads). The entry a raid is built for fades a tick after the entrance and is inside 2 ticks after it (t421-424), and the party tab's counts follow 8 ticks later. The line about the raid being constructed is gone: the recording has none in 17 builds. What a death, a logout or leaving the channel does in a reload's 2 ticks has no public recording and is ours: outside, with personal items. Verified by server/tests/cox-reload-and-entry.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/cox-reload-and-entry.test.cjs"]
+}

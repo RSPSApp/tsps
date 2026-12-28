@@ -8,7 +8,9 @@
  * beside the fire or a tick after arriving there on foot, and a tick later the player faces the fire. No message, sound,
  * animation or damage.
  *
- * Ours: the refusal's line, and no contract asked for on the way out, so nobody is shut in.
+ * Ours: the refusal's line, no contract asked for on the way out, so nobody is shut in, and what a click read on the tick
+ * the player faces the fire does, as none is recorded: a Pass, a walk, a spell or a click on another player is dropped;
+ * food is eaten, and an attack on something in reach swings.
  */
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 const { CONTRACT_SIGNED_ATTRIBUTE } = require("../bosses/yama/Common.Yama");
@@ -37,7 +39,10 @@ function pass({ player, object, objectId }) {
     { wait: 1 },
     // Forced: the click already faces this tile, and live sends the facing again a tick after the step.
     { run: () => player.forcePositionToFace(new core.Location(fire.x, fire.y, fire.z)) },
-  ]);
+    // Held for the rest of this tick too: a second Pass read now would take them straight back.
+    { wait: 1 },
+    // Food eaten or a swing made on that tick plays on.
+  ], { keepAnimation: true });
   return true;
 }
 

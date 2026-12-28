@@ -9,6 +9,7 @@ const { Flag } = require("../dist/game/model/Flag");
 const FIRE = 56370;
 const FLAME = [1462, 10092];
 const DEMONS = [1461, 10092], SHALE = [1463, 10092];
+const SHARK = 385, EATING = 829, PUNCH = 422;
 const SIGNED = { "yama:contract-signed": true };
 
 before(() => h.setup([[...FLAME]]));
@@ -87,6 +88,62 @@ test("two clicks on one tick pass once", async (t) => {
   h.ticks(f, 6);
   assert.deepEqual(h.at(f), SHALE);
 });
+
+for (const [what, from, to, beyond] of [["in", DEMONS, SHALE, [1464, 10092]], ["out", SHALE, DEMONS, [1460, 10092]]]) {
+  test(`${what}: a second Pass read a tick after the crossing does not return, and one read a tick later does`, async (t) => {
+    const f = stand(t, from);
+    await click(f);
+    h.turn(f);
+    assert.deepEqual(h.at(f), to);
+    await click(f);
+    for (let i = 0; i < 6; i++) { h.turn(f); assert.deepEqual(h.at(f), to, `tick ${i + 1}`); }
+    const again = stand(t, from);
+    await click(again);
+    h.turn(again);
+    h.turn(again);
+    await click(again);
+    h.turn(again);
+    assert.deepEqual(h.at(again), from);
+  });
+
+  test(`${what}: eating read a tick after the crossing is not cut off`, async (t) => {
+    const f = stand(t, from);
+    f.player.getInventory().add(new h.core.Item(SHARK, 1), false);
+    const sent = h.animationsSent(t, f, [...beyond, 0]);
+    await click(f);
+    h.turn(f);
+    await h.eat(f, SHARK);
+    for (let i = 0; i < 6; i++) h.turn(f);
+    assert.deepEqual(h.at(f), to);
+    assert.equal(f.player.getInventory().getAmount(SHARK), 0);
+    const eaten = [[f.tick - 5, EATING]];
+    assert.deepEqual(sent, { player: eaten, onlooker: eaten });
+  });
+
+  test(`${what}: nor is a swing read a tick after the crossing`, async (t) => {
+    const f = stand(t, from), sent = h.animationsSent(t, f, [...beyond, 0]);
+    const goblin = h.spawn(f, h.core.NpcIdentifiers.GOBLIN, [...beyond, 0]);
+    await click(f);
+    h.turn(f);
+    await f.connection.dispatch([{ type: "npc_option", index: goblin.getIndex(), clickType: goblin.getCurrentDefinition(f.player).getActions().indexOf("Attack") + 1 }]);
+    for (let i = 0; i < 3; i++) h.turn(f); // short of a second swing
+    assert.deepEqual(h.at(f), to);
+    const swung = [[f.tick - 2, PUNCH]];
+    assert.deepEqual(sent, { player: swung, onlooker: swung });
+  });
+
+  test(`${what}: a walk click counts from two ticks after the crossing`, async (t) => {
+    const f = stand(t, from);
+    await click(f);
+    h.turn(f);
+    await walk(f, beyond);
+    h.turn(f);
+    assert.deepEqual(h.at(f), to);
+    await walk(f, beyond);
+    h.turn(f);
+    assert.deepEqual(h.at(f), beyond);
+  });
+}
 
 test("the way in needs Yama's contract, the way out does not", async (t) => {
   const outside = stand(t, DEMONS, {});

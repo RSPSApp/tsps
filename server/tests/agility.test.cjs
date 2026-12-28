@@ -1435,6 +1435,16 @@ test("Stepping stone (Champions' Guild south) hops as local captures 1002281/100
   }
 });
 
+test("Stepping stone (Mort Myre Swamp): the leap line lands on the far shore, both ways (rsprox 1695 ticks 10469-10476; 361)", () => {
+  for (const [from, to] of [[[3417, 3325, 0], [3422, 3325, 0]], [[3422, 3325, 0], [3417, 3325, 0]]]) {
+    const player = createPlayer(...from, 99);
+    timeline(player, 13504, [3419, 3325, 0]);
+    assert.deepEqual(tileOf(player), to, `from ${from}`);
+    assert.deepEqual(player.state.spam, ["You leap to the shore."], `from ${from}`);
+    assert.deepEqual(player.state.messages, player.state.spam, `from ${from}: spam only`);
+  }
+});
+
 test("logging out on the Champions' Guild south stones lands on the far shore with both XP drops", () => {
   const player = createPlayer(3193, 3346, 0, 52);
   const object = gameObject(62412, 3193, 3344, 0);
@@ -4214,3 +4224,4 @@ test("Broken Raft checks the grapple requirements on both approaches", async (t)
   await t.test("Ranged boosted above base reaches the grapple requirement", () =>
     check("raftboostra", west, 8, 19, 37, true, true, { baseRanged: 36 }));
 });
+

@@ -1448,7 +1448,8 @@
       "name": "Stepping stone (Mort Myre Swamp)",
       "object": 13504,
       "level": 50,
-      "between": {"ends":[[3417,3325,0],[3422,3325,0]],"cross":[{"use":"hops","args":["object","to"]}]}
+      "between": {"ends":[[3417,3325,0],[3422,3325,0]],"cross":[{"use":"hops","args":["object","to"]},{"msg":{"spam":"You leap to the shore."}}]},
+      "note": "rsprox 1695 (rev 226) ticks 10469-10476: click the stone at 3419,3325, run to it, then one exact move over both hops (human_spot_jump 741, delays 15/28 cycles, synth 2461 delay 5) and the spam \"You leap to the shore.\" on the tick after landing; also rsprox 361 (tick 2963 and back). The cross keeps the generic hops timing: ours."
     },
     {
       "name": "Ornate railing",

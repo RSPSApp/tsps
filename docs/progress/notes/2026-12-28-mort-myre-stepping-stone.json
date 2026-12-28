@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-28, branch fix/mort-myre-stepping-stone: crossing the Mort Myre Swamp stepping stone (13504 at 3419,3325, between 3417,3325 and 3422,3325) ends with the spam line \"You leap to the shore.\" in both directions (rsprox 1695 ticks 10469-10476; rsprox 361 tick 2963 and back). Before, the crossing hopped silently. The cross keeps its generic hops timing; live draws both hops in one exact move (741, delays 15/28 cycles, synth 2461 delay 5) with the line the tick after landing, which ours does not claim. Verified by server/tests/agility.test.cjs (187/187). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/agility.test.cjs"
+  ]
+}
